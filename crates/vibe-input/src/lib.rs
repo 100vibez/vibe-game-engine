@@ -6,6 +6,8 @@
 //! - Touch input for mobile devices
 //! - Named actions that are pressed or have a value, and their bindings read from a file
 //! - The cursor held in the window for a camera that turns with the mouse ([`CursorGrab`])
+//! - Input recorded frame by frame and played again with a fixed time step
+//!   ([`InputRecorder`], [`InputPlayer`])
 
 // Module declarations
 pub mod action;
@@ -13,6 +15,9 @@ mod action_value;
 mod bindings_file;
 pub mod keyboard;
 pub mod mouse;
+mod player;
+mod recorder;
+mod recording;
 mod systems;
 pub mod touch;
 
@@ -21,10 +26,13 @@ pub use action::{ActionBindings, InputActions, InputBinding};
 pub use bindings_file::BindingsError;
 pub use keyboard::{KeyState, Keyboard};
 pub use mouse::{ButtonState, Mouse};
+pub use player::InputPlayer;
+pub use recorder::InputRecorder;
+pub use recording::{InputRecording, RecordingError};
 pub use systems::InputPlugin;
 pub use touch::{Touch, Touches};
 // The types of keys, buttons and touches are those of the window reports.
-pub use vibe_core::{CursorGrab, KeyCode, MouseButton, TouchPhase};
+pub use vibe_core::{CursorGrab, KeyCode, MouseButton, TouchPhase, WindowReport};
 
 /// Version information for the input crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

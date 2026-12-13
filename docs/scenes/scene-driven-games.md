@@ -37,6 +37,7 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `project(project)` | Start on a project made in the editor: its start scene, its folder as the asset root, its name as the title. See [A game on a project](#a-game-on-a-project) |
 | `scene_pack(pack, index)` | Read every scene that is named by a path from a pack of runtime scenes. See [Scenes from a pack](#scenes-from-a-pack) |
 | `scene_pack_bytes(pack, index)` | The same, for a pack that is in memory |
+| `scene_pack_from(reader)` | The same, for a pack that the game reads through a reader of its own |
 | `render_pipeline_config(config)` | Renderer settings. See [Rendering Overview](../rendering/overview.md) |
 | `plugin(plugin)` | Add a plugin |
 | `resource(value)` | Insert a resource |
@@ -68,7 +69,7 @@ fn main() {
 ```
 
 - `Project::open` takes the folder of the project or its project file. It reads the file and writes nothing ([REQ-ASSET-019](../requirements/assets/REQ-ASSET-019.md)).
-- The initial scene is the start scene of the project: `startup.default_scene` of the project file, in the first content folder. With the content folder `Content` and `default_scene = "Scenes/Grey.vscene"`, that is `Content/Scenes/Grey.vscene`. The editor opens the same file when it opens the project, unless it opens again the scenes that were open in it last ([REQ-ASSET-020](../requirements/assets/REQ-ASSET-020.md)).
+- The initial scene is the start scene of the project: `startup.default_scene` of the project file, in the first content folder. With the content folder `Content` and `default_scene = "Scenes/Courtyard.vscene"`, that is `Content/Scenes/Courtyard.vscene`. The editor opens the same file when it opens the project, unless it opens again the scenes that were open in it last ([REQ-ASSET-020](../requirements/assets/REQ-ASSET-020.md)).
 - The asset root is the folder of the project, so the paths that the editor writes, such as `Content/Models/robot.glb`, are read as the editor reads them. The title of the window is the name of the project, and the `Project` is a resource for the systems of the game ([REQ-ASSET-021](../requirements/assets/REQ-ASSET-021.md)).
 - A project without a start scene leaves the initial scene as it was. A start scene that cannot be read is an `InitialSceneError`, as below.
 - Another scene of the project is named in the same way: `project.scene_file("Scenes/Two.vscene")` gives the file for `Scenes::change_to`.
@@ -182,11 +183,13 @@ fn start(mut worlds: ResMut<Worlds>, mut commands: Commands) {
 ```
 
 - An open world has its always loaded part in the running world, and the cells that are near a load point. `Worlds::state` says what became of the request, and `Worlds::cells` what is loaded.
+- Loading does not stop a frame. The always loaded part and each cell are read on another thread, and then put into the running world unit by unit, within a budget of time for each frame: `WorldLoadSettings::budget`, 2 milliseconds unless the game changes it. A unit is an entity with everything under it, and appears whole. So a world is `WorldState::Waiting` for some frames before it is `Open`, and a cell is `CellState::Loading` before it is `Loaded`.
+- `Worlds::is_ready` says whether the world is open and no cell is loading. A game waits for it before it shows a place, for example behind a loading screen.
 - The resource `WorldLoadSettings` has the two distances: a cell is loaded when a load point is nearer than `load_distance` to the box around its content, on the ground, and removed when none is nearer than `load_distance` and `remove_margin` together. A cell of each level of the grid has twice the distances of the level under it.
-- A cell is read and spawned in one frame, before the systems of the game run.
+- Units appear at one point of the frame, before the systems of the game run. A cell that no load point is near any more before it is loaded is dropped.
 - A cell that is removed takes its entities with it. An entity that the game made in code stays. A cell that is loaded again is as the build made it: what the game changed in it is not kept.
 - `Worlds::close` removes all of the world. `Scenes::change_to` does not close a world.
-- A game without a pack of scenes opens the world from its text file. The whole scene is then loaded, and load points have no effect. So a game runs without a build while it is made.
+- A game without a pack of scenes opens the world from its text file. The whole scene is then loaded in one frame, and load points have no effect. So a game runs without a build while it is made.
 
 ## Game logic
 

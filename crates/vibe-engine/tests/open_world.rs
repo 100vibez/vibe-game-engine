@@ -13,8 +13,8 @@ use std::sync::{Mutex, Once};
 
 use both_ways::{engine_writers, seen, text, Seen, Writer};
 use town_pack::{
-    game, game_with, id, load_point, loaded, names, open, registry, sources, town, worlds, Door,
-    Pack, DISTANCES, HOUSE_CELL, MENU, MILL_CELL, TOWN, TREE_CELL,
+    game, game_with, id, load_point, loaded, names, open, registry, run, sources, town, worlds,
+    Door, Pack, DISTANCES, HOUSE_CELL, MENU, MILL_CELL, TOWN, TREE_CELL,
 };
 use uuid::Uuid;
 use vibe_engine::assets::{build_asset_pack, AssetReader, AssetRoot};
@@ -85,6 +85,7 @@ fn req_scene_037_an_open_world_has_its_always_loaded_part() {
     assert!(matches!(state(&app, town), WorldState::Waiting));
     assert_eq!(names(&mut app), ["Made in code"]);
 
+    run(&mut app, &[town]);
     for _ in 0..3 {
         app.update();
         let WorldState::Open(always_loaded) = state(&app, town) else {
@@ -113,6 +114,7 @@ fn req_scene_037_a_world_that_cannot_be_opened_is_failed_and_logged_once() {
     // The same world a second time: its entities have the ids of the first.
     let town = open(&mut app, TOWN);
     let again = open(&mut app, TOWN);
+    run(&mut app, &[menu, none, town, again]);
     for _ in 0..3 {
         app.update();
     }
@@ -178,6 +180,7 @@ fn req_scene_037_a_cell_that_cannot_be_read_is_failed_and_the_world_stays_open()
     let broken = open(&mut app, name);
     load_point(&mut app, 0.0, 0.0);
 
+    run(&mut app, &[broken]);
     for _ in 0..4 {
         app.update();
     }
@@ -239,7 +242,7 @@ fn req_scene_037_with_every_cell_loaded_the_world_is_the_text_scene() {
     let mut app = reaching_all(&Pack::of_town());
     let world = open(&mut app, TOWN);
     load_point(&mut app, 0.0, 0.0);
-    app.update();
+    run(&mut app, &[world]);
 
     let WorldState::Open(always_loaded) = state(&app, world) else {
         panic!("the town is not open");
@@ -266,7 +269,7 @@ fn req_scene_037_closing_a_world_removes_all_of_it() {
     app.world_mut().spawn(Name::new("Made in code"));
     let town = open(&mut app, TOWN);
     load_point(&mut app, 0.0, 0.0);
-    app.update();
+    run(&mut app, &[town]);
     assert_eq!(names(&mut app).len(), 8);
     assert_eq!(app.world().resource::<EntityIdMap>().len(), 7);
 
@@ -280,7 +283,7 @@ fn req_scene_037_closing_a_world_removes_all_of_it() {
     assert!(app.world().resource::<Worlds>().cells(town).is_empty());
 
     let again = open(&mut app, TOWN);
-    app.update();
+    run(&mut app, &[again]);
     assert!(state(&app, again).is_open());
     assert_eq!(loaded(&app, again).len(), 3);
     assert_eq!(names(&mut app).len(), 8);
@@ -314,11 +317,11 @@ fn play(game: Game, path: &str) -> (App, WorldRequest) {
     app.insert_resource(Asked::default());
     app.insert_resource::<SceneSources>(sources(vec![]));
     app.add_startup_system(start);
-    for _ in 0..3 {
-        app.update();
-    }
+    app.update();
     let asked = app.world().resource::<Asked>().0;
-    (app, asked.expect("the system ran"))
+    let asked = asked.expect("the system ran");
+    run(&mut app, &[asked]);
+    (app, asked)
 }
 
 /// Criterion 14: the same game with and without a pack. Without one, the world is opened

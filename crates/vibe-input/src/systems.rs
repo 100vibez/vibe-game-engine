@@ -1,12 +1,17 @@
 //! The systems that write the input state from what the window reported (REQ-CORE-013).
 
-use crate::{InputActions, Keyboard, Mouse, Touches};
+use crate::player::play_input;
+use crate::recorder::record_input;
+use crate::{InputActions, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
 use vibe_core::ecs::{EventReader, ResMut, SystemOrder};
 use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowInput, WindowReport};
 
 /// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`] and
 /// [`InputActions`], and the systems of the phase `Input` that write the first three in
 /// each frame.
+///
+/// It also adds [`InputPlayer`] and [`InputRecorder`], and their systems first in the phase
+/// `Input`, before the clock, whose length of the frame they set while they play or record.
 ///
 /// The state is the same for every system of the later phases of a frame. What holds for
 /// one frame only, such as "pressed in this frame", is cleared when the next frame starts.
@@ -19,6 +24,12 @@ impl Plugin for InputPlugin {
         world.init_resource::<Mouse>();
         world.init_resource::<Touches>();
         world.init_resource::<InputActions>();
+        world.init_resource::<InputPlayer>();
+        world.init_resource::<InputRecorder>();
+        app.add_system_in(
+            Phase::Input,
+            (play_input, record_input).chain().before(StartOfFrame),
+        );
         app.add_system_in(
             Phase::Input,
             (write_keyboard, write_mouse, write_touches)

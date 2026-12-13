@@ -2,15 +2,36 @@
 //! (`devlog/roadmap/demo-game.md`).
 //!
 //! The game is the project in `demo/project`, which the editor opens. This crate starts the
-//! engine on it: the engine reads the project file and runs its start scene
-//! (ADR-0023). The game logic of the demo will be added here.
+//! engine on it: the engine reads the project file and runs its start scene (ADR-0023).
+//!
+//! The levels are built from the components of this crate ([`components`]), which the
+//! scenes name: the [`Player`] walks, looks, jumps and carries a [`Pickup`] onto a
+//! [`PressurePlate`], which opens a [`Door`]; a [`LevelExit`] changes to the next scene.
+//!
+//! When the systems run:
+//!
+//! | Phase | Systems |
+//! |---|---|
+//! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a player in an exit changes the scene |
+//! | `FixedStep`, before physics | Picking up, dropping and throwing; carrying; the doors move |
+//! | `FixedStep`, after physics | The plates find whether something is on them |
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 
 use vibe_engine::assets::project::Project;
+use vibe_engine::physics::{sync_removed_bodies, sync_velocities_from_rapier};
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::{LampShadows, QualityTier, SunShadows};
+
+pub mod bindings;
+pub mod carry;
+pub mod components;
+mod exit;
+pub mod player;
+mod puzzle;
+
+pub use components::{Door, LevelExit, Pickup, Player, PlayerState, PressurePlate};
 
 /// The project folder of the demo in this repository, where the crate was built.
 pub const PROJECT_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../project");
@@ -23,7 +44,8 @@ pub fn project_folder(mut arguments: impl Iterator<Item = OsString>) -> PathBuf 
         .map_or_else(|| PathBuf::from(PROJECT_FOLDER), PathBuf::from)
 }
 
-/// The game on a project, as the demo runs it.
+/// The game on a project, as the demo runs it: its components, its systems and the
+/// bindings of the project (`Config/Bindings.json`) over the defaults.
 #[must_use]
 pub fn game(project: Project) -> Game {
     // The sun of the scenes casts shadows, so the renderer has to draw them.
@@ -32,5 +54,48 @@ pub fn game(project: Project) -> Game {
         lamp_shadows: LampShadows::of(QualityTier::High),
         ..Default::default()
     };
-    Game::new().project(project).render_pipeline_config(config)
+    let actions = bindings::bindings_of(&project);
+    Game::new()
+        .project(project)
+        .render_pipeline_config(config)
+        .resource(actions)
+        .register_component::<Player>("Player")
+        .register_component::<Pickup>("Pickup")
+        .register_component::<PressurePlate>("PressurePlate")
+        .register_component::<Door>("Door")
+        .register_component::<LevelExit>("LevelExit")
+        .plugin(DemoPlugin)
+}
+
+/// The systems of the demo. [`game`] adds it.
+pub struct DemoPlugin;
+
+impl Plugin for DemoPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_startup_system(player::free_cursor_with_escape);
+        app.add_system(
+            (
+                player::set_up_players,
+                player::set_up_pickups,
+                player::steer_players,
+                player::grab_cursor,
+                exit::leave_by_exits,
+            )
+                .chain(),
+        );
+        app.add_system_in(
+            Phase::FixedStep,
+            (carry::use_things, carry::carry, puzzle::move_doors)
+                .chain()
+                .before(sync_removed_bodies),
+        );
+        app.add_system_in(
+            Phase::FixedStep,
+            puzzle::press_plates.after(sync_velocities_from_rapier),
+        );
+    }
+
+    fn name(&self) -> &'static str {
+        "DemoPlugin"
+    }
 }

@@ -35,6 +35,7 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 | Touch | Multiple touches |
 | Gamepad | Not supported |
 | Actions | Named actions that are pressed, or have a value from two or four keys or from the motion of the mouse; their bindings read from a file |
+| Recording | The input of a run recorded frame by frame to a file, and played again in place of the devices with a fixed time step |
 
 See [Input](../systems/input.md). Missing parts are listed there, and recorded as requirements of the area `INPUT` in the [requirements index](../requirements/catalog.md).
 

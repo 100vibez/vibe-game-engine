@@ -17,7 +17,7 @@ Games depend on `vibe-engine`, which re-exports the others.
 | `vibe-engine` | The `Game` builder, the connection between the ECS and the renderer, the fly camera, the prelude | |
 | `vibe-core` | `App`, plugins, `Time`, transforms and hierarchy, the window | `vibe_engine::core` |
 | `vibe-renderer` | Renderer, lights, materials, meshes, render settings | `vibe_engine::renderer` |
-| `vibe-input` | `Keyboard`, `Mouse`, `Touches`, input actions | `vibe_engine::input` |
+| `vibe-input` | `Keyboard`, `Mouse`, `Touches`, input actions, recorded input | `vibe_engine::input` |
 | `vibe-physics` | Rigid body and collider components, the Rapier world | `vibe_engine::physics` |
 | `vibe-scene` | `SceneDocument`, the entity builder, the spawner | `vibe_engine::scene` |
 | `vibe-assets` | Texture and glTF loading, asset identifiers, the asset pack format | `vibe_engine::assets` |
@@ -42,7 +42,7 @@ brings in what most games need:
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
 | Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
 | Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed` |
-| Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab` |
+| Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab`, `InputRecorder`, `InputPlayer`, `InputRecording` |
 | Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |
 | Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |
 | ECS | `Component`, `Resource`, `Entity`, `World`, `Commands`, `Query`, `Res`, `ResMut`, `OptionalRes`, `SystemOrder`, `With`, `Without`, and the macros `component!`, `resource!`, `event!`, `system_group!` |

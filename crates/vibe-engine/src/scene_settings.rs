@@ -67,10 +67,33 @@ pub(crate) fn insert_runtime_scene_settings(
     insert_settings(world, &own)
 }
 
+/// The names of the settings of a scene that become resources.
+const SETTINGS: [&str; 2] = ["AmbientLight", "FogSettings"];
+
+/// The entities of a runtime scene that carry a setting of the scene, in their order:
+/// what [`insert_runtime_scene_settings`] reads of the scene. A thread that reads a scene
+/// and gives it on in pieces keeps these, for [`insert_settings_of`].
+pub(crate) fn carriers_of_settings(scene: &RuntimeScene) -> Vec<RuntimeEntity> {
+    let carries = |entity: &&RuntimeEntity| {
+        let names = entity.components.iter().map(|(name, _)| name.as_str());
+        entity.source_ids.is_empty() && names.into_iter().any(|name| SETTINGS.contains(&name))
+    };
+    scene.entities.iter().filter(carries).cloned().collect()
+}
+
+/// Inserts the settings that the entities of [`carriers_of_settings`] carry, with the
+/// warnings of [`insert_runtime_scene_settings`].
+pub(crate) fn insert_settings_of(
+    world: &mut World,
+    carriers: &[RuntimeEntity],
+) -> Vec<SpawnWarning> {
+    let carriers: Vec<&RuntimeEntity> = carriers.iter().collect();
+    insert_settings(world, &carriers)
+}
+
 fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<SpawnWarning> {
     let mut warnings = Vec::new();
-    if let Some(ambient) = first_setting::<AmbientLight, E>(spawned, "AmbientLight", &mut warnings)
-    {
+    if let Some(ambient) = first_setting::<AmbientLight, E>(spawned, SETTINGS[0], &mut warnings) {
         log::info!(
             "Inserting AmbientLight as resource: color={:?}, intensity={}",
             ambient.color,
@@ -78,7 +101,7 @@ fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<Sp
         );
         world.insert_resource(ambient);
     }
-    if let Some(fog) = first_setting::<FogSettings, E>(spawned, "FogSettings", &mut warnings) {
+    if let Some(fog) = first_setting::<FogSettings, E>(spawned, SETTINGS[1], &mut warnings) {
         log::info!(
             "Inserting FogSettings as resource: enabled={}, mode={:?}, density={}",
             fog.enabled,

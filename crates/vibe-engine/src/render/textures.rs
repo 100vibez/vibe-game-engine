@@ -7,9 +7,10 @@ use std::time::Duration;
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
 use vibe_assets::{AssetId, EncodedImage, GltfScene, NormalGreen};
-use vibe_renderer::work::{CountedDevice, CountedQueue, WorkCounter};
+use vibe_renderer::work::{CountedDevice, WorkCounter};
 
 use super::copies::{Made, Makers};
+use super::texture_upload::{LevelData, Uploads};
 use super::TextureSettings;
 
 /// The picture that a texture shows.
@@ -77,6 +78,7 @@ struct OnGpu {
 pub(super) struct Textures {
     device: wgpu::Device,
     queue: wgpu::Queue,
+    uploads: Uploads,
     importer: Arc<TextureImporter>,
     loaded: HashMap<Key, OnGpu>,
     /// Pictures that could not be made into textures. They are reported once, and not tried
@@ -103,6 +105,7 @@ impl Textures {
         Self {
             device: device.clone(),
             queue: queue.clone(),
+            uploads: Uploads::default(),
             importer: Arc::new(settings.importer(device, queue)),
             loaded: HashMap::new(),
             failed: HashSet::new(),
@@ -255,12 +258,21 @@ impl Textures {
     }
 
     /// Makes a texture and fills it, or returns the error if the memory is not enough.
-    fn upload(&self, name: &str, texture: &GpuTexture) -> Result<wgpu::Texture, wgpu::Error> {
+    fn upload(&mut self, name: &str, texture: &GpuTexture) -> Result<wgpu::Texture, wgpu::Error> {
         #[cfg(test)]
         if let Some(error) = self.refusal(texture) {
             return Err(error);
         }
-        upload(&self.device, &self.queue, name, texture)
+        let on_gpu = make(&self.device, name, texture)?;
+        let levels: Vec<_> = (0..texture.levels.len())
+            .map(|level| LevelData {
+                bytes: &texture.levels[level],
+                bytes_per_row: texture.bytes_per_row(level),
+            })
+            .collect();
+        self.uploads
+            .fill(&self.device, &self.queue, &on_gpu, &levels)?;
+        Ok(on_gpu)
     }
 
     /// Frees the textures of every picture for which `is_kept` says no, and forgets what is
@@ -332,10 +344,9 @@ pub(super) fn format(content: TextureContent, is_compressed: bool) -> wgpu::Text
     }
 }
 
-/// Makes a texture and fills it, or returns the error if the memory is not enough for that.
-fn upload(
+/// Makes a texture without contents, or returns the error if the memory is not enough for it.
+fn make(
     device: &wgpu::Device,
-    queue: &wgpu::Queue,
     name: &str,
     source: &GpuTexture,
 ) -> Result<wgpu::Texture, wgpu::Error> {
@@ -359,39 +370,9 @@ fn upload(
     });
     // Nothing may be written into a texture that was not made: that is an error of another
     // kind, which ends the program.
-    if let Some(error) = pollster::block_on(memory.pop()) {
-        return Err(error);
-    }
-    let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-    write_levels(queue, &texture, source);
     match pollster::block_on(memory.pop()) {
         Some(error) => Err(error),
         None => Ok(texture),
-    }
-}
-
-/// Fills a texture with the levels of its source.
-fn write_levels(queue: &wgpu::Queue, texture: &wgpu::Texture, source: &GpuTexture) {
-    for (i, data) in source.levels.iter().enumerate() {
-        queue.upload_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture,
-                mip_level: i as u32,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            data,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(source.bytes_per_row(i)),
-                rows_per_image: None,
-            },
-            // The last levels are smaller than a block, but a whole block is copied.
-            texture
-                .size()
-                .mip_level_size(i as u32, wgpu::TextureDimension::D2)
-                .physical_size(texture.format()),
-        );
     }
 }
 

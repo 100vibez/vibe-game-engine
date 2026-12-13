@@ -2,8 +2,8 @@
 //! (REQ-CORE-013). It changes nothing else in the world.
 
 use crate::ecs::{Commands, EventReader};
-use crate::WindowReport;
 use crate::{App, KeyCode, MouseButton, PendingResize, TouchPhase, WindowConfig, WindowHandle};
+use crate::{InputSource, WindowReport, World};
 use std::collections::HashSet;
 use std::sync::Arc;
 use winit::{
@@ -65,6 +65,16 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
         _ => return None,
     };
     Some(report)
+}
+
+/// Hands a report over to the world, unless it is input and a recording plays in place of the
+/// devices (REQ-INPUT-015).
+fn hand_over(world: &mut World, report: WindowReport) {
+    let held = world.get_resource::<InputSource>() == Some(&InputSource::Recording);
+    if held && report.is_input() {
+        return;
+    }
+    world.send_event(report);
 }
 
 /// What an event of a device is as a report for the world, if it is one.
@@ -213,7 +223,7 @@ impl ApplicationHandler for AppRunner {
                     synthetic: is_synthetic,
                 };
                 if let Some(report) = self.keys.report_of(change) {
-                    self.app.world_mut().send_event(report);
+                    hand_over(self.app.world_mut(), report);
                 }
             }
             event => {
@@ -221,7 +231,7 @@ impl ApplicationHandler for AppRunner {
                     self.keys.focus_lost();
                 }
                 if let Some(report) = report_of(&event) {
-                    self.app.world_mut().send_event(report);
+                    hand_over(self.app.world_mut(), report);
                 }
             }
         }
@@ -234,7 +244,7 @@ impl ApplicationHandler for AppRunner {
         event: DeviceEvent,
     ) {
         if let Some(report) = device_report_of(&event) {
-            self.app.world_mut().send_event(report);
+            hand_over(self.app.world_mut(), report);
         }
     }
 
@@ -270,6 +280,51 @@ mod tests {
 
     /// REQ-INPUT-001, criterion 2: no report, so nothing changes the state of a key. Every
     /// key code has a key (REQ-INPUT-008); a key that the system does not identify has none.
+    /// REQ-INPUT-015, criterion 3: while a recording plays, only the size gets through.
+    #[test]
+    fn req_input_015_the_window_input_is_held_back_while_a_recording_plays() {
+        let mut app = App::new();
+        let input = [
+            WindowReport::Key {
+                key: KeyCode::Space,
+                pressed: true,
+            },
+            WindowReport::PointerMoved { x: 1.0, y: 2.0 },
+            WindowReport::PointerEntered,
+            WindowReport::PointerLeft,
+            WindowReport::RawMotion { x: 3.0, y: 4.0 },
+            WindowReport::MouseButton {
+                button: MouseButton::Left,
+                pressed: true,
+            },
+            WindowReport::Scrolled { x: 0.0, y: 1.0 },
+            WindowReport::Touch {
+                id: 1,
+                x: 5.0,
+                y: 6.0,
+                phase: TouchPhase::Started,
+            },
+            WindowReport::Focused(false),
+        ];
+        let size = WindowReport::Resized {
+            width: 640,
+            height: 480,
+        };
+        let world = app.world_mut();
+        for &report in input.iter().chain([&size]) {
+            hand_over(world, report);
+        }
+        assert_eq!(world.event_count::<WindowReport>(), input.len() + 1);
+
+        let mut app = App::new();
+        let world = app.world_mut();
+        world.insert_resource(InputSource::Recording);
+        for &report in input.iter().chain([&size]) {
+            hand_over(world, report);
+        }
+        assert_eq!(world.event_count::<WindowReport>(), 1, "only the size");
+    }
+
     #[test]
     fn req_input_001_a_key_without_a_mapping_is_not_reported() {
         let unknown = [

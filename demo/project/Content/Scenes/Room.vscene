@@ -1,0 +1,540 @@
+{
+  "format_version": 2,
+  "id": "0f0ce4a5-4980-5451-9574-136aa63b699e",
+  "name": "Room",
+  "entities": [
+    {
+      "id": "3f72b777-9288-55bb-a59d-485b04912b44",
+      "name": "Floor",
+      "transform": {
+        "position": [
+          0.0,
+          -0.5,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          1.0,
+          10.0
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.5,
+            0.5,
+            0.5,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "40d92925-03aa-5638-84a5-1718973940a3",
+      "name": "WallBack",
+      "transform": {
+        "position": [
+          0.0,
+          2.0,
+          5.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          4.0,
+          0.5
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.55,
+            0.55,
+            0.55,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "53a90327-4734-5933-b557-0a2b0a0dc08b",
+      "name": "WallFront",
+      "transform": {
+        "position": [
+          0.0,
+          2.0,
+          -5.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          4.0,
+          0.5
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.55,
+            0.55,
+            0.55,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "3cb653b6-610d-5eb9-98a5-71db3bd163c7",
+      "name": "WallLeft",
+      "transform": {
+        "position": [
+          -5.25,
+          2.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.5,
+          4.0,
+          11.0
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.55,
+            0.55,
+            0.55,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "a8da7014-7451-5137-b4a5-5fb1e04df82d",
+      "name": "WallRight",
+      "transform": {
+        "position": [
+          5.25,
+          2.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.5,
+          4.0,
+          11.0
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.55,
+            0.55,
+            0.55,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "9c5265ac-163f-507b-b0e7-861fab4c23ef",
+      "name": "Player",
+      "transform": {
+        "position": [
+          0.0,
+          0.92,
+          3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "CharacterController": {},
+        "Collider": {
+          "shape": {
+            "Capsule": {
+              "half_height": 0.6,
+              "radius": 0.3
+            }
+          }
+        },
+        "Player": {},
+        "RigidBody": "KinematicPositionBased"
+      },
+      "enabled": true
+    },
+    {
+      "id": "541f1fb4-1fe8-5f46-9ae4-2f04488ce14d",
+      "name": "Camera",
+      "parent": "9c5265ac-163f-507b-b0e7-861fab4c23ef",
+      "transform": {
+        "position": [
+          0.0,
+          0.7,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Camera": {
+          "is_active": true,
+          "projection": {
+            "Perspective": {
+              "aspect": 1.7777777910232544,
+              "far": 500.0,
+              "fov": 70.0,
+              "near": 0.1
+            }
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e03a44da-5b98-5b07-b2a8-7870c8352512",
+      "name": "Exit",
+      "transform": {
+        "position": [
+          0.0,
+          1.5,
+          -4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          3.0,
+          3.0,
+          1.5
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          },
+          "sensor": true
+        },
+        "LevelExit": {
+          "scene": "Scenes/Courtyard.vscene"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "6b3dd657-82a2-569d-9fe9-ebd640bf7dec",
+      "name": "ExitMark",
+      "transform": {
+        "position": [
+          0.0,
+          0.01,
+          -4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          3.0,
+          0.02,
+          1.5
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.2,
+            0.6,
+            0.3,
+            1.0
+          ],
+          "emissive": [
+            0.2,
+            0.9,
+            0.3
+          ],
+          "emissive_intensity": 2.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8e481216-f08c-5564-89c6-013bc3c8a755",
+      "name": "Sun",
+      "transform": {
+        "position": [
+          0.0,
+          10.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "DirectionalLight": {
+          "cast_shadows": true,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "direction": [
+            -0.4,
+            -1.0,
+            -0.3
+          ],
+          "intensity": 1.2,
+          "shadow_bias": 0.002,
+          "shadow_distance": 40.0,
+          "shadow_resolution": 2048
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "bf927a8e-fbde-56be-b6bf-ca032bc4b488",
+      "name": "Sky",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Skybox": {
+          "intensity": 1.0,
+          "picture": null,
+          "rotation": 0.0
+        }
+      },
+      "enabled": true
+    }
+  ]
+}

@@ -1,7 +1,11 @@
 //! A running game opens a world, and the engine keeps the cells near the load points of the
-//! game in the running world (REQ-SCENE-037).
+//! game in the running world (REQ-SCENE-037). The parts of a world are read off the main
+//! thread and put into the running world within a budget for each frame (REQ-SCENE-039).
 
 mod cells;
+mod loading;
+mod parts;
+mod reading;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -11,11 +15,13 @@ use vibe_core::ecs::World;
 use vibe_core::App;
 
 use crate::game::{read_scene, spawn_document, SceneSource};
-use crate::packed_scenes::{spawn_runtime_scene, PackedScenes};
-use crate::scene::{Cell, SceneError, SceneHandle, SceneSpawner};
+use crate::packed_scenes::PackedScenes;
+use crate::scene::{Cell, SceneError, SceneHandle};
 use crate::scenes::do_scene_requests;
-use cells::{load_points, OpenCell};
+use cells::OpenCell;
 pub use cells::{CellState, LoadPoint, WorldLoadSettings};
+use parts::Part;
+use reading::{ReadId, Reader, What};
 
 /// One request to open a world. [`Worlds::open`] returns it, and [`Worlds::state`] says
 /// what became of it.
@@ -25,14 +31,14 @@ pub struct WorldRequest(u64);
 /// What became of a request to open a world.
 #[derive(Clone, Debug)]
 pub enum WorldState {
-    /// The engine has not done the request yet. It does so before the systems of the next
-    /// frame run.
+    /// The world is not open yet: the engine has not come to the request, or the always
+    /// loaded part of the world is being read or put into the running world.
     Waiting,
     /// The world is open: its always loaded part is in the running world. The handle names
-    /// the spawn of that part ([`SceneSpawner::entities`]).
+    /// the spawn of that part ([`SceneSpawner::entities`](crate::scene::SceneSpawner::entities)).
     Open(SceneHandle),
-    /// The world could not be read or its always loaded part could not be spawned. The
-    /// running world is as it was before the request.
+    /// The world could not be read or its always loaded part could not be spawned.
+    /// Nothing of it is in the running world.
     Failed(Arc<SceneError>),
     /// The world was open, and was closed since.
     Closed,
@@ -58,13 +64,14 @@ enum Ask {
     Close,
 }
 
-/// A world that is open.
+/// A world that is open, or on its way to it.
 struct OpenWorld {
     /// The name of the world in the pack.
     name: String,
-    always_loaded: SceneHandle,
-    /// The cells that have content, in the order of the header of the world. A world that
-    /// was opened from its text scene has none.
+    always_loaded: Part,
+    /// The cells that have content, in the order of the header of the world. There are
+    /// none before the header is read, and none for a world that was opened from its text
+    /// scene.
     cells: Vec<OpenCell>,
 }
 
@@ -75,21 +82,40 @@ struct OpenWorld {
 /// ([`ScenePackSettings::worlds`](crate::ScenePackSettings::worlds)). The game names it by
 /// the path of its text scene. An open world has its always loaded part in the running
 /// world, and the cells that are near a [`LoadPoint`] of the game
-/// ([`WorldLoadSettings`]). The engine loads and removes cells once in a frame, in the
-/// phase `Input`, after the requests for scenes ([`Scenes`](crate::Scenes)) and before the
-/// systems of the game run. A cell is read and spawned in that one step.
+/// ([`WorldLoadSettings`]).
+///
+/// **Loading does not stop a frame.** The always loaded part and each cell are read from
+/// the pack and decoded on another thread, and frames go on meanwhile. Once in a frame, in
+/// the phase `Input`, after the requests for scenes ([`Scenes`](crate::Scenes)) and before
+/// the systems of the game run, the engine puts units of the parts that were read into
+/// the running world, until the budget of the frame is used
+/// ([`WorldLoadSettings::budget`]). A unit is an entity with everything under it, as the
+/// build step made it. It appears whole: no system sees a part of a unit, and no entity
+/// appears between two systems of one frame. A cell is [`CellState::Loaded`] in the frame
+/// in which its last unit appears, and a world is [`WorldState::Open`] in the frame in
+/// which the last unit of its always loaded part appears. The cells of a world are
+/// loaded once it is open.
+///
+/// One thing of a unit can come later: a component that names an entity of a unit of the
+/// same part that is not there yet. It is put on its entity in the frame in which the
+/// last unit of the part appears. So a loaded cell and an open world have all of it.
+///
+/// Cells are read in the order of their distance to a load point, the nearest first, and
+/// of the cells that were read the nearest gets its units first.
 ///
 /// The entities of a cell are one spawn, with a handle of its own ([`CellState::Loaded`]).
 /// A cell that is removed takes its entities that are alive with it, wherever the game
-/// moved them. An entity that the game made in code stays. A cell that is loaded again is
-/// as the build made it: what the game changed in it is not kept.
+/// moved them. An entity that the game made in code stays. A cell that no load point is
+/// near any more before it is loaded is dropped: its units that appeared are removed, and
+/// the others never appear. A cell that is loaded again is as the build made it: what the
+/// game changed in it is not kept.
 ///
 /// A cell that cannot be read or spawned is written to the log once. Its state is
 /// [`CellState::Failed`] until the world is closed, and the other cells are loaded.
 ///
 /// A game without a pack of scenes (`Game::scene_pack`) opens a world from its text scene.
-/// The whole scene is then in the running world, the world has no cells, and load points
-/// have no effect.
+/// The whole scene is then read and spawned in one frame, the world has no cells, and load
+/// points have no effect.
 ///
 /// A change of scene ([`Scenes::change_to`](crate::Scenes::change_to)) does not close a
 /// world. Two worlds can be open at once; the same world cannot, because its entities
@@ -110,9 +136,14 @@ pub struct Worlds {
     next: u64,
     asked: Vec<(WorldRequest, Ask)>,
     states: HashMap<WorldRequest, WorldState>,
+    /// The worlds that are open, and those that are on their way to it.
     open: BTreeMap<WorldRequest, OpenWorld>,
     /// The pack that worlds are read from. `None` reads their text scenes.
     pack: Option<Arc<PackedScenes>>,
+    reader: Reader,
+    /// What each read that the thread has is for: a world, and for a cell its place among
+    /// the cells of the world.
+    reads: HashMap<ReadId, (WorldRequest, Option<usize>)>,
 }
 vibe_core::resource!(Worlds);
 
@@ -148,9 +179,7 @@ impl Worlds {
     pub fn cells(&self, world: WorldRequest) -> Vec<(Cell, CellState)> {
         let cells = self.open.get(&world).map(|open| open.cells.iter());
         let cells = cells.into_iter().flatten();
-        cells
-            .map(|cell| (cell.of.cell, cell.state.clone()))
-            .collect()
+        cells.map(|cell| (cell.of.cell, cell.state())).collect()
     }
 
     /// The state of one cell of an open world. [`CellState::NotLoaded`] for a cell without
@@ -159,75 +188,83 @@ impl Worlds {
     pub fn cell(&self, world: WorldRequest, cell: Cell) -> CellState {
         let cells = self.open.get(&world).map(|open| open.cells.iter());
         let found = cells.and_then(|mut cells| cells.find(|known| known.of.cell == cell));
-        found.map_or(CellState::NotLoaded, |cell| cell.state.clone())
+        found.map_or(CellState::NotLoaded, OpenCell::state)
     }
 
+    /// Whether the world is open and none of its cells is loading: every cell that a load
+    /// point was near when the engine last looked is in the running world, or failed. A
+    /// game waits for this before it shows a place.
+    ///
+    /// The engine looks once in a frame, before the systems of the game. So a load point
+    /// that a system moves counts from the next frame on.
+    #[must_use]
+    pub fn is_ready(&self, world: WorldRequest) -> bool {
+        let Some(open) = self.open.get(&world) else {
+            return false;
+        };
+        let is_open = matches!(open.always_loaded, Part::Loaded(_));
+        is_open && !open.cells.iter().any(|cell| cell.part.is_loading())
+    }
+
+    /// Starts to open a world. From a pack, its header and its always loaded part are
+    /// given to the thread. Without a pack, its text scene is read and spawned here.
     fn open_now(&mut self, world: &mut World, request: WorldRequest, scene: &Path) {
-        let opened = match &self.pack {
-            Some(pack) => open_from_pack(world, pack, scene),
-            None => open_from_text(world, scene),
-        };
-        let state = match opened {
-            Ok(open) => {
-                let state = WorldState::Open(open.always_loaded);
-                self.open.insert(request, open);
-                state
+        let name = scene.to_string_lossy().into_owned();
+        let always_loaded = match &self.pack {
+            Some(pack) => {
+                let read = self.reader.send(pack, What::World(scene.to_owned()));
+                self.reads.insert(read, (request, None));
+                Part::Reading(read)
             }
-            Err(error) => {
-                log::error!("The world '{}' is not opened: {error}", scene.display());
-                WorldState::Failed(Arc::new(error))
+            None => {
+                let document = read_scene(SceneSource::File(scene.to_owned()));
+                match document.and_then(|document| spawn_document(world, document)) {
+                    Ok(spawn) => Part::Loaded(spawn),
+                    Err(error) => return self.fail(world, request, &name, error),
+                }
             }
         };
+        if let Part::Loaded(spawn) = always_loaded {
+            self.states.insert(request, WorldState::Open(spawn));
+        }
+        let cells = Vec::new();
+        self.open.insert(
+            request,
+            OpenWorld {
+                name,
+                always_loaded,
+                cells,
+            },
+        );
+    }
+
+    /// Notes that a world is not opened, and takes out what is there of it.
+    fn fail(&mut self, world: &mut World, request: WorldRequest, name: &str, error: SceneError) {
+        log::error!("The world '{name}' is not opened: {error}");
+        if let Some(mut open) = self.open.remove(&request) {
+            open.always_loaded.remove(world);
+        }
+        let state = WorldState::Failed(Arc::new(error));
         self.states.insert(request, state);
     }
 
     fn close_now(&mut self, world: &mut World, request: WorldRequest) {
-        let Some(open) = self.open.remove(&request) else {
+        let Some(mut open) = self.open.remove(&request) else {
             log::warn!("A world that is not open was asked to be closed");
             return;
         };
         // The cells first: an entity of a cell can be under one of the always loaded part.
-        for cell in open.cells {
-            cell.remove(world);
+        for cell in &mut open.cells {
+            cell.part.remove(world);
         }
-        remove_spawn(world, open.always_loaded);
+        open.always_loaded.remove(world);
         self.states.insert(request, WorldState::Closed);
     }
 }
 
-/// Removes a spawn of a world. The handle is of this world and was not removed, so this
-/// does not fail.
-fn remove_spawn(world: &mut World, spawn: SceneHandle) {
-    if let Err(error) = SceneSpawner::despawn(world, spawn) {
-        log::warn!("{error}");
-    }
-}
-
-/// Reads the header and the always loaded part of a world from the pack, and spawns that
-/// part. No cell is read.
-fn open_from_pack(
-    world: &mut World,
-    pack: &PackedScenes,
-    scene: &Path,
-) -> Result<OpenWorld, SceneError> {
-    let packed = pack.world(scene)?;
-    let always_loaded = spawn_runtime_scene(world, &packed.always_loaded)?;
-    let cells = packed.header.cells.into_iter().map(OpenCell::new);
-    Ok(OpenWorld {
-        name: packed.name,
-        always_loaded,
-        cells: cells.collect(),
-    })
-}
-
-/// Reads the text scene of a world and spawns it whole.
-fn open_from_text(world: &mut World, scene: &Path) -> Result<OpenWorld, SceneError> {
-    let document = read_scene(SceneSource::File(scene.to_owned()))?;
-    Ok(OpenWorld {
-        name: scene.to_string_lossy().into_owned(),
-        always_loaded: spawn_document(world, document)?,
-        cells: Vec::new(),
-    })
+fn settings_of(world: &World) -> WorldLoadSettings {
+    let settings = world.get_resource::<WorldLoadSettings>().copied();
+    settings.unwrap_or_default()
 }
 
 /// Does the requests for scenes and then those for worlds, and loads and removes the cells
@@ -254,12 +291,11 @@ fn do_world_requests(world: &mut World) {
         }
     }
     if let Some(pack) = worlds.pack.clone() {
-        let points = load_points(world);
-        let settings = world.get_resource::<WorldLoadSettings>().copied();
-        let settings = settings.unwrap_or_default();
-        for open in worlds.open.values_mut() {
-            cells::keep_near(world, &pack, &open.name, &mut open.cells, &points, settings);
-        }
+        worlds.take_what_was_read(world);
+        worlds.put_units(world, settings_of(world).budget);
+        // After the units: a world that opened in this frame asks for its cells in it,
+        // so that it is not ready before they are loaded.
+        worlds.keep_near(world, &pack);
     }
     world.insert_resource(worlds);
 }
