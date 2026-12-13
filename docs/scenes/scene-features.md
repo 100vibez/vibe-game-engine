@@ -85,10 +85,10 @@ Last compared with the code: 2026-12-06.
 
 | Feature | Vibe | Today | Step |
 |---|---|---|---|
-| Bounds for each entity, known without loading it | ❌&nbsp;No | A function of the build step computes a box around each entity. Nothing uses it yet | 3 ([REQ-SCENE-033](../requirements/scene/REQ-SCENE-033.md); the header has a box for each cell, [REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
-| Cells of a grid, computed by the build | ❌&nbsp;No | A function of the build step divides a scene into units that are loaded as one, each in a cell. Nothing uses it yet | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
+| Bounds for each entity, known without loading it | ❌&nbsp;No | The build step computes a box around each entity of a world, and the header of the world has the box around the content of each cell. No game reads it yet | 3 ([REQ-SCENE-033](../requirements/scene/REQ-SCENE-033.md); the header has a box for each cell, [REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| Cells of a grid, computed by the build | ❌&nbsp;No | The build step divides a world into units that are loaded as one, each in a cell, and writes each cell as an entry of the pack. No game loads a cell yet | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
 | A grid with levels, so that large things load from further away | ❌&nbsp;No | The same function puts a unit into the lowest level whose cells are as long as the unit | 3 ([REQ-SCENE-034](../requirements/scene/REQ-SCENE-034.md)) |
-| A header of the world that is read alone | ❌&nbsp;No | | 3 ([REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
+| A header of the world that is read alone | ❌&nbsp;No | The pack has it, and the reader of a pack opens a world without reading a cell. No game opens a world yet | 3 ([REQ-SCENE-036](../requirements/scene/REQ-SCENE-036.md)) |
 | Load points: load near them, remove far from them | ❌&nbsp;No | | 3 ([REQ-SCENE-037](../requirements/scene/REQ-SCENE-037.md)) |
 | Content that is always loaded | ❌&nbsp;No | | 3 ([REQ-SCENE-035](../requirements/scene/REQ-SCENE-035.md)) |
 | Named layers that the game turns on and off | ❌&nbsp;No | | 3 ([REQ-SCENE-035](../requirements/scene/REQ-SCENE-035.md), [REQ-SCENE-038](../requirements/scene/REQ-SCENE-038.md)) |
