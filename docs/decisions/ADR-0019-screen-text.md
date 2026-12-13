@@ -56,7 +56,7 @@ Option 3 for the component, option 2 for the font, option 2 for the place in the
 ## Not decided here
 
 - Text in the world (REQ-TEXT-006). It can use `TextLook` and the font assets.
-- Buttons, menus, and anything that reacts to input or places several things beside each other.
+- Buttons, menus, and anything that reacts to input or places several things beside each other. Decided in [ADR-0029](ADR-0029-game-ui.md).
 - Several sizes or colours in one text. `vibe-text` can lay it out; the component has no form for it yet.
 - A choice of weight in a font file that has several, and fonts of the operating system.
 - The controls for the component in the editor.

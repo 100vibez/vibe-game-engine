@@ -32,3 +32,27 @@ impl DisplayScale {
         }
     }
 }
+
+/// The size of the last picture that the engine drew, in pixels: the size of the window's
+/// inside on the display.
+///
+/// The engine writes it after it draws, when it changed. Menus find the cursor against it
+/// (`vibe_engine::ui`), so a click lands on what the player saw. A program without a window
+/// puts its own size into the world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenSize {
+    /// The width.
+    pub width: u32,
+    /// The height.
+    pub height: u32,
+}
+vibe_core::resource!(ScreenSize);
+
+impl ScreenSize {
+    /// Writes the size into the world, if it is another than before.
+    pub(super) fn put_into(self, world: &mut World) {
+        if world.get_resource() != Some(&self) {
+            world.insert_resource(self);
+        }
+    }
+}

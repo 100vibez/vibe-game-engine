@@ -84,5 +84,5 @@ Three rules come with the decision:
 
 ## Not decided here
 
-- **Interface inside games.** Games need a retained interface that artists can lay out and that is saved in scenes. egui is not that. Whether part of `vibe-ui` survives for this purpose is a separate decision; until then the engine offers no in-game interface beyond the debug overlay.
+- **Interface inside games.** Games need a retained interface that artists can lay out and that is saved in scenes. egui is not that. Whether part of `vibe-ui` survives for this purpose is a separate decision; until then the engine offers no in-game interface beyond the debug overlay. Decided in [ADR-0029](ADR-0029-game-ui.md): menus of the engine's own, a component drawn by the renderer; laying them out in the editor is still open.
 - **`egui_tiles` or `egui_dock`.** The spike used `egui_tiles`. `egui_dock` has close buttons on tabs and built-in scrolling; `egui_tiles` has grids and freer layouts. The issue that builds the real shell chooses. Chosen: the editor uses `egui_tiles` (#94).
