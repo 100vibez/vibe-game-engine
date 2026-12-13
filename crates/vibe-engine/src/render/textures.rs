@@ -447,10 +447,11 @@ mod tests {
     /// is the one of the picture, so nothing asks for it again.
     #[test]
     fn req_rnd_041_a_picture_that_comes_back_while_it_is_made_keeps_its_sampler() {
-        let Some((device, queue)) = crate::render::test_gpu::limited() else {
+        let Some(gpu) = crate::render::test_gpu::headless(4, 4) else {
             return;
         };
-        let mut textures = Textures::new(&device, &queue, &TextureSettings::default());
+        let settings = TextureSettings::default();
+        let mut textures = Textures::new(&gpu.device, &gpu.queue, &settings);
         let id = TextureId::File(AssetId::new(1));
         let key = (id, TextureContent::Color);
         let pixel = GpuTexture {
@@ -468,6 +469,7 @@ mod tests {
         let taken = textures.take((id, "art.png"), &[TextureContent::Color], Ok(vec![pixel]));
 
         assert_eq!(taken, Ok(()));
+        assert!(textures.view(id, TextureContent::Color).is_some());
         assert!(textures.sampled(id, TextureContent::Color).is_some());
 
         // With nothing that is made, the next removal forgets all of it.

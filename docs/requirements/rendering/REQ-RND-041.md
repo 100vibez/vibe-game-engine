@@ -39,7 +39,7 @@ Tests of pictures are in `crates/vibe-engine/tests/render_features/texture_setti
 | 2 | `req_rnd_041_a_picture_ends_at_its_edges_or_repeats` |
 | 3 | `req_rnd_041_without_smaller_versions_the_pixels_of_the_picture_are_drawn`, and `req_rnd_041_a_texture_without_smaller_versions_has_one_level` in the importer |
 | 4 | `req_rnd_041_without_compression_the_colours_are_those_of_the_picture`, and `req_rnd_041_a_texture_without_compression_has_the_pixels_of_the_picture` in the importer |
-| 5 | `req_rnd_041_each_texture_of_a_material_has_its_own_sampler` and `req_rnd_041_one_material_can_mix_hard_and_soft_textures`. The test of criterion 2 has the picture inside the model and the settings beside it |
+| 5 | `req_rnd_041_each_texture_of_a_material_has_its_own_sampler` and `req_rnd_041_one_material_can_mix_hard_and_soft_textures`. The test of criterion 2 has the picture inside the model and the settings beside it. `req_rnd_041_a_picture_that_comes_back_while_it_is_made_keeps_its_sampler` in `crates/vibe-engine/src/render/textures.rs`: a picture that is removed and loaded again while a thread makes its texture |
 | 6 | `req_rnd_041_textures_of_different_settings_are_kept_apart` in the importer |
 | 7 | `req_rnd_041_a_picture_with_an_unknown_value_is_drawn_without_settings`, and `req_rnd_041_a_value_that_is_not_known_is_an_error_with_the_file` in `import_settings.rs`. The line in the log is read in the code |
 | 8 | `req_rnd_041_a_pack_has_the_settings_that_change_a_texture` in `import_settings.rs`, and `req_rnd_041_a_pack_gives_the_same_picture` |
