@@ -113,7 +113,7 @@ The viewport shows the active scene from an orbit camera, drawn by the engine as
 | Grid | Shows or hides the grid. On at the start |
 | Play, Pause, Stop | See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
 
-The text next to the buttons says "Editing", "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled.
+The text next to the buttons says "Editing", "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled, and Stop ends it, also when it only writes the component types.
 
 ### Camera
 

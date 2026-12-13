@@ -29,7 +29,7 @@ The program of the game runs in a process of its own (REQ-EDITOR-078). Its error
 
 ## Verification
 
-Tests named `req_editor_080_*`: in `crates/vibe-editor/tests/play_game.rs` with small programs that crash, fail as a build does and do not exist, and in `crates/vibe-editor/src/session/game.rs` for the levels of criterion 2. Criterion 7 is by inspection: the outputs are read on threads of their own and handed over through a channel, and the end of the program is asked with `try_wait` (`crates/vibe-editor/src/game_process.rs`).
+Tests named `req_editor_080_*`: in `crates/vibe-editor/tests/play_game/` with small programs that crash, fail as a build does and do not exist, and in `crates/vibe-editor/src/session/game.rs` for the levels of criterion 2. Criterion 7 is by inspection: the outputs are read on threads of their own and handed over through a channel, and the end of the program is asked with `try_wait` (`crates/vibe-editor/src/game_process.rs`).
 
 ## Notes
 

@@ -24,10 +24,12 @@ The file of the component types is out of date after a change of the types of th
 3. A program that fails is an error in the Console (REQ-EDITOR-080), and the editor keeps the types that it knew.
 4. In play mode, or while a program of the game runs, the types are not written, with a warning.
 5. Play writes the types first (REQ-EDITOR-078).
+6. Stop, in the toolbar and by its key, ends a program that writes the types, so that one that does not end can be cancelled.
+7. A program that ends well without changing the file is a warning, and the types are not read again.
 
 ## Verification
 
-Tests in `crates/vibe-editor/tests/play_game.rs`, named `req_editor_081_*`, with a small program that writes a type of its own. `req_editor_081_the_file_menu_writes_the_types` checks the menu item with `egui_kittest`: disabled without a program, and writing the types with one.
+Tests in `crates/vibe-editor/tests/play_game/`, named `req_editor_081_*`, with a small program that writes a type of its own. `req_editor_081_the_file_menu_writes_the_types` checks the menu item with `egui_kittest`: disabled without a program, and writing the types with one. `req_editor_081_a_run_of_the_types_can_be_stopped` checks criterion 6 with the toolbar, and `req_editor_081_a_program_that_writes_no_types_is_a_warning` criterion 7.
 
 ## Notes
 

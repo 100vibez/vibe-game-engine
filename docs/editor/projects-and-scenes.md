@@ -135,7 +135,9 @@ package = "vibe-demo"        # run with `cargo run --package vibe-demo`
 
 The game gets the folder of the project as its first argument and runs in that folder. It starts on the scene that the environment variable `VIBE_START_SCENE` names, which a game made with `Game` does by itself. Every line that the program writes is shown in the Console after `game: `, errors and warnings in their colours, and so is its end: a game that fails to build or crashes is reported there, and the editor goes on. When the game ends by itself, play mode ends. Without a `[game]` section Play runs nothing, and says so in the Console.
 
-**File > Write Component Types** runs the program to write `Components.vtypes` again without playing, for example after a change of the components of the game, and the Inspector then offers the new types.
+**File > Write Component Types** runs the program to write `Components.vtypes` again without playing, for example after a change of the components of the game, and the Inspector then offers the new types. Stop ends it, for example when a build takes too long.
+
+Stop ends the program and, on Unix, the programs that it started, such as Cargo's compilers. Every game made with `Game` honours `VIBE_START_SCENE`; the programs that a game starts inherit it.
 
 In play mode the scene cannot be changed:
 

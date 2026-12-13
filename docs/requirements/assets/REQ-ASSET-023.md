@@ -23,11 +23,12 @@ Play writes the open scene, saved or not, into the project's `.vibe/` folder and
 2. Without the variable, or with it empty, the initial scene is the one that the game gave.
 3. Everything else that the game set stays: its project, its asset root, its components and its systems.
 4. The name of the variable is the public constant `vibe_engine::START_SCENE`.
+5. The file is read from the disk also when the game reads its scenes from a pack (`Game::scene_pack`).
 
 ## Verification
 
-`req_asset_023_the_named_scene_is_opened_in_place_of_the_initial_one` in `crates/vibe-engine/src/game/start_scene.rs` checks criteria 1 and 2 with `Game::into_app` and `App::update`, without a window, by giving the value of the variable to the game, so that the test does not change the environment of the other tests. Criterion 3 is by inspection: the variable changes only the initial scene. `crates/vibe-editor/tests/play_game.rs` starts a program with the variable that the editor sets (REQ-EDITOR-078).
+`req_asset_023_the_named_scene_is_opened_in_place_of_the_initial_one` in `crates/vibe-engine/src/game/start_scene.rs` checks criteria 1 and 2, and `req_asset_023_the_named_scene_is_read_from_the_disk_with_a_pack_of_scenes` criterion 5, with `Game::into_app` and `App::update`, without a window, by giving the value of the variable to the game, so that the test does not change the environment of the other tests. Criterion 3 is by inspection: the variable changes only the initial scene. `crates/vibe-editor/tests/play_game/` starts a program with the variable that the editor sets (REQ-EDITOR-078).
 
 ## Notes
 
-The variable is read by `Game::into_app`, and so by `Game::run`. A game that reads its scenes from a pack looks the scene up in the pack by that path, as for `Game::scene`; the editor plays games that read files.
+The variable is read by `Game::into_app`, and so by `Game::run`, in every build of every game made with `Game`, as `VIBE_WRITE_COMPONENT_TYPES` is (ADR-0033). A program that the game starts inherits it; a game that starts another game removes it from that program's environment.
