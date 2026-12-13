@@ -158,29 +158,31 @@ mod tests {
         }
     }
 
+    /// How far, in pixels, `jitter` moves the picture of a point that is `depth` away.
+    fn offset_at(depth: f32, proj: Mat4, jitter: [f32; 2], size: Vec2) -> Vec2 {
+        let mut moved = proj;
+        apply_jitter_to_projection(&mut moved, jitter, size.x, size.y);
+        let point = Vec3::new(0.3, -0.2, -depth);
+        let shown = |proj: Mat4| proj.project_point3(point).truncate() * size / 2.0;
+        shown(proj) - shown(moved)
+    }
+
     // REQ-RND-021, criterion 7
     #[test]
     fn req_rnd_021_the_offset_is_the_same_part_of_a_pixel_at_every_depth() {
         let size = Vec2::new(480.0, 270.0);
-        let projections = [
-            directx::perspective(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 1000.0),
-            directx::orthographic(-8.0, 8.0, -4.5, 4.5, 0.1, 1000.0),
-        ];
-        for proj in projections {
-            for frame in 0..16 {
-                let jitter = get_jitter_offset(frame, 16);
-                let mut moved = proj;
-                apply_jitter_to_projection(&mut moved, jitter, size.x, size.y);
-                for depth in [1.0, 30.0, 900.0] {
-                    let point = Vec3::new(0.3, -0.2, -depth);
-                    let shown = |proj: &Mat4| proj.project_point3(point).truncate() * size / 2.0;
-                    let offset = shown(&proj) - shown(&moved);
-                    let expected = Vec2::from(jitter);
-                    assert!(
-                        offset.abs_diff_eq(expected, 1e-3),
-                        "{offset} pixels in place of {expected} at a depth of {depth}"
-                    );
-                }
+        let perspective =
+            directx::perspective(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 1000.0);
+        let flat = directx::orthographic(-8.0, 8.0, -4.5, 4.5, 0.1, 1000.0);
+        for frame in 0..16 {
+            let jitter = get_jitter_offset(frame, 16);
+            let near_expected = |offset: Vec2| offset.abs_diff_eq(Vec2::from(jitter), 1e-3);
+            for depth in [1.0, 30.0, 900.0] {
+                let offsets = [perspective, flat].map(|proj| offset_at(depth, proj, jitter, size));
+                assert!(
+                    offsets.into_iter().all(near_expected),
+                    "{offsets:?} pixels in place of {jitter:?} at a depth of {depth}"
+                );
             }
         }
     }
