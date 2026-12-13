@@ -134,7 +134,9 @@ pub mod prelude {
     pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 
     // ===== INPUT =====
-    pub use crate::input::{InputActions, KeyCode, Keyboard, Mouse, MouseButton, Touches};
+    pub use crate::input::{
+        CursorGrab, InputActions, KeyCode, Keyboard, Mouse, MouseButton, Touches,
+    };
 
     // ===== PHYSICS =====
     pub use crate::physics::{

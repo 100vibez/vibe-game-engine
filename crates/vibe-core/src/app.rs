@@ -5,6 +5,7 @@
 //! that is drawn.
 
 use crate::clock::{advance_time, Clock};
+use crate::cursor_grab::{follow_window, tell_window, CursorGrab, WindowCursor};
 use crate::ecs::{world_system, IntoSystem, Resource, SystemOrder, Systems, World};
 use crate::events::{drop_read_events, EventLists};
 use crate::frame::{Frame, Phase, StartOfFrame, WindowInput};
@@ -56,9 +57,9 @@ pub struct App {
 impl App {
     /// Creates a new application with an empty world and the systems that start a frame.
     ///
-    /// The resources [`Time`], [`Clock`](crate::Clock) and [`FixedTime`](crate::FixedTime)
-    /// are there. The input state comes with the plugin of `vibe-input`, which a `Game` and
-    /// the default plugins of the engine add.
+    /// The resources [`Time`], [`Clock`](crate::Clock), [`FixedTime`](crate::FixedTime) and
+    /// [`CursorGrab`] are there. The input state comes with the plugin of `vibe-input`, which
+    /// a `Game` and the default plugins of the engine add.
     #[must_use]
     pub fn new() -> Self {
         let mut world = World::new();
@@ -66,6 +67,8 @@ impl App {
         world.insert_resource(Clock::default());
         world.insert_resource(crate::FixedTime::default());
         world.insert_resource(EventLists::default());
+        world.insert_resource(CursorGrab::default());
+        world.insert_resource(WindowCursor::default());
 
         let mut app = Self {
             world,
@@ -84,8 +87,11 @@ impl App {
         );
         app.add_system_in(
             Phase::Input,
-            note_resize.after(StartOfFrame).in_group(WindowInput),
+            (note_resize, follow_window)
+                .after(StartOfFrame)
+                .in_group(WindowInput),
         );
+        app.add_system_in(Phase::Collect, tell_window);
         app
     }
 

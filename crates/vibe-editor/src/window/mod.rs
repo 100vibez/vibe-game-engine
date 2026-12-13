@@ -64,6 +64,10 @@ pub struct RunReport {
     /// The title of the window when the run ended, as the window reports it. `None` when no
     /// window was opened. Empty where the platform cannot report it: X11 and Wayland.
     pub window_title: Option<String>,
+    /// Whether the window was minimised, as [`RunOptions::minimise_after_frames`] asks. It is
+    /// not when the system never said that the window can be seen, for example while the
+    /// screen is locked.
+    pub minimised: bool,
 }
 
 /// Why the editor window could not run.
@@ -119,6 +123,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         frames_skipped: 0,
         minimise_after_frames: options.minimise_after_frames,
         seen_visible: false,
+        minimised: false,
         last_frame: None,
         exit_after_frames: options.exit_after_frames,
         deadline: options.exit_after.map(|limit| Instant::now() + limit),
@@ -135,6 +140,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
             idle_at_end: app.last_frame.map(|at| at.elapsed()),
             frames_skipped: app.frames_skipped,
             window_title: app.window_title,
+            minimised: app.minimised,
         }),
     }
 }
@@ -149,6 +155,8 @@ struct App {
     minimise_after_frames: Option<u64>,
     /// Whether the system has said that the window can be seen.
     seen_visible: bool,
+    /// Whether the window was minimised.
+    minimised: bool,
     /// When the last frame was presented.
     last_frame: Option<Instant>,
     exit_after_frames: Option<u64>,
@@ -196,6 +204,7 @@ impl App {
                     .is_some_and(|frames| self.frames_presented >= frames);
                 if frames_done && self.seen_visible {
                     self.minimise_after_frames = None;
+                    self.minimised = true;
                     gpu.minimise();
                 }
                 // A run that counts frames draws them one after the other.

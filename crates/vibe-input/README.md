@@ -9,8 +9,9 @@ The state of the keyboard, the mouse and touch for the Vibe game engine.
 | `Keyboard` | Resource: which keys are down, went down or went up in this frame |
 | `Mouse` | Resource: the pointer position and movement, the wheel, the buttons |
 | `Touches` | Resource: the fingers on the screen, each a `Touch` with an id, a position and a phase |
-| `InputActions` | Resource: names mapped to keys, mouse buttons and touch, so that a game asks for "Jump" |
-| `ActionBindings` | The keys, buttons and touch of one name |
+| `InputActions` | Resource: names mapped to keys, mouse buttons, touch and the motion of the mouse, so that a game asks for "Jump" or for the value of "Move". Read from and written to a file of bindings in JSON |
+| `ActionBindings` | The bindings of one name: buttons, two keys of an axis, four keys of a vector, the motion of the mouse times a sensitivity |
+| `CursorGrab` | Resource of `vibe-core`, given here too: holds and hides the cursor in the window for a camera that turns with the mouse |
 | `InputPlugin` | Adds the four resources, and the systems that write the first three in each frame |
 
 `KeyCode`, `MouseButton` and `TouchPhase` are the types of `vibe-core`, re-exported here. There is no support for gamepads.
@@ -52,11 +53,11 @@ app.add_system(jump);
 app.update();
 ```
 
-`Keyboard` and `Mouse` have `pressed`, `just_pressed` and `just_released`. `Mouse` also has `position`, `delta` (how far the pointer moved), `raw_delta` (how far the mouse itself moved, also while the pointer is held in place) and `scroll`. `Touches` has `iter`, `get`, `first`, `is_touching`, `just_started` and `just_ended`. "Just pressed" and "just released" hold for one frame; a quick tap is both in the same frame.
+`InputActions` has `pressed`, `just_pressed` and `just_released` for the buttons of an action, `axis` and `vector` for its value, and `apply_file` and `write_file` for a file of bindings. `Keyboard` and `Mouse` have `pressed`, `just_pressed` and `just_released`. `Mouse` also has `position`, `delta` (how far the pointer moved), `raw_delta` (how far the mouse itself moved, also while the pointer is held in place) and `scroll`. `Touches` has `iter`, `get`, `first`, `is_touching`, `just_started` and `just_ended`. "Just pressed" and "just released" hold for one frame; a quick tap is both in the same frame.
 
 ## Documentation
 
-[Input](../../docs/systems/input.md) in the book describes every method, the fly camera and the known limits.
+[Input](../../docs/systems/input.md) in the book describes every method, actions with a value, the file of bindings, holding the cursor, the fly camera and the known limits.
 
 ## License
 

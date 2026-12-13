@@ -47,7 +47,7 @@ When the window loses the focus, every key, mouse button and touch that is down 
 | `just_pressed(key)` | Went down in this frame |
 | `just_released(key)` | Went up in this frame |
 
-`KeyCode` names the letters `A` to `Z`, the digits `Digit0` to `Digit9`, the four arrows `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, the left and right `Shift`, `Control` and `Alt` keys, such as `ShiftLeft`, and `F1` to `F12`. A key that is not in this list, such as Home or a key of the number pad, is not reported ([REQ-INPUT-001](../requirements/input/REQ-INPUT-001.md)).
+`KeyCode` has every key that the window library names, with its name there ([REQ-INPUT-008](../requirements/input/REQ-INPUT-008.md)): the letters `A` to `Z`, the digits `Digit0` to `Digit9`, punctuation such as `Minus`, `BracketLeft` and `Semicolon`, the modifiers such as `ShiftLeft`, `ControlRight`, `AltLeft` and `SuperLeft`, navigation such as `Home`, `PageUp` and `Delete`, the arrows such as `ArrowUp`, the number pad such as `Numpad0` and `NumpadEnter`, and `F1` to `F35`. `KeyCode::ALL` lists them. A key that the system does not identify is not reported ([REQ-INPUT-001](../requirements/input/REQ-INPUT-001.md)).
 
 A key is named by its place on the keyboard, not by what is printed on it: `KeyCode::W` is the key at the place of W on a US keyboard, whatever the layout.
 
@@ -117,7 +117,116 @@ app.add_system(jump);
 app.update();
 ```
 
-`pressed`, `just_pressed` and `just_released` take the name and the three input resources. They are true when any of the bindings of the action is. A touch binding stands for any finger: pressed while one touches the screen, just pressed when one starts, just released when one ends. An action with a name that was not added is never pressed. `add_action` with a name that exists replaces its bindings; `remove_action` removes it, `get_bindings` gives them, and `is_empty` tells whether there is no action at all.
+`pressed`, `just_pressed` and `just_released` take the name and the three input resources. They are true when any of the buttons of the action is: a key, a mouse button or touch. A touch binding stands for any finger: pressed while one touches the screen, just pressed when one starts, just released when one ends. An action with a name that was not added is never pressed. `add_action` with a name that exists replaces its bindings; `remove_action` removes it, `get_bindings` gives them, and `is_empty` tells whether there is no action at all.
+
+### Actions with a value
+
+An action also has a value, as in Unity's Input System, Unreal's Enhanced Input and Godot's `Input.get_vector`. `vector` gives it in two dimensions, x to the right and y up; `axis` gives its x. They take the same arguments as `pressed`.
+
+| Binding | Made with | Value |
+|---|---|---|
+| A key, a mouse button, touch | `with_key`, `with_mouse_button`, `with_touch` | (1, 0) while it is down |
+| Two keys | `with_axis(negative, positive)` | -1, 0 or 1 on x; 0 while both are down |
+| Four keys | `with_vector(up, down, left, right)` | One key gives length 1; two keys at right angles give a diagonal of length 1, not 1.41 |
+| The motion of the mouse | `with_mouse_motion(sensitivity)` | `Mouse::raw_delta` of the frame times the sensitivity, with y up. `InputBinding::MouseMotion` with `invert_y` turns y around |
+
+The keys and buttons of one action are added, and a sum longer than 1 is shortened to 1, so W and the up arrow together are not faster than one of them ([REQ-INPUT-009](../requirements/input/REQ-INPUT-009.md)). The motion of the mouse is added after that, with no limit ([REQ-INPUT-010](../requirements/input/REQ-INPUT-010.md)). The keys of an axis or of four directions, and the motion of the mouse, give a value only: they do not make the action pressed.
+
+```rust
+use vibe_engine::input::{ActionBindings, InputPlugin};
+use vibe_engine::prelude::*;
+
+fn bind(mut actions: ResMut<InputActions>) {
+    actions.add_action(
+        "Move",
+        ActionBindings::new()
+            .with_vector(KeyCode::W, KeyCode::S, KeyCode::A, KeyCode::D)
+            .with_vector(KeyCode::ArrowUp, KeyCode::ArrowDown, KeyCode::ArrowLeft, KeyCode::ArrowRight),
+    );
+    // Radians for each unit of the mouse.
+    actions.add_action("Look", ActionBindings::new().with_mouse_motion(0.002));
+}
+
+fn walk_and_look(actions: Res<InputActions>, keyboard: Res<Keyboard>, mouse: Res<Mouse>, touches: Res<Touches>) {
+    let (right, forward) = actions.vector("Move", &keyboard, &mouse, &touches);
+    let (yaw, pitch) = actions.vector("Look", &keyboard, &mouse, &touches);
+    println!("walk {right} {forward}, turn {yaw} {pitch}");
+}
+
+let mut app = App::new();
+app.add_plugin(InputPlugin);
+app.add_startup_system(bind);
+app.add_system(walk_and_look);
+app.update();
+```
+
+The motion of the mouse in an action is that of one frame. Multiply a speed of walking by the time of the frame, but not the turn: the mouse moved that far in that frame.
+
+### Bindings from a file
+
+A player changes the bindings in a file, which the game reads over its own ([REQ-INPUT-012](../requirements/input/REQ-INPUT-012.md)). The file is JSON, because the game writes it, as every text file that a program writes ([ADR-0017](../decisions/ADR-0017-file-formats.md)). Each action has a list of bindings; each binding is written by its name in snake case, and keys and buttons by their names:
+
+```json
+{
+  "actions": {
+    "Jump": [{ "key": "Space" }, "touch"],
+    "Look": [{ "mouse_motion": { "sensitivity": 0.002, "invert_y": false } }],
+    "Move": [{ "vector": { "up": "W", "down": "S", "left": "A", "right": "D" } }],
+    "Turn": [{ "axis": { "negative": "Q", "positive": "E" } }],
+    "Use": [{ "key": "F" }, { "mouse_button": "Left" }, { "mouse_button": { "Other": 4 } }]
+  }
+}
+```
+
+| Method | Does |
+|---|---|
+| `apply_file(path)` | Each action that the file names gets the bindings of the file; the other actions keep those of the game. When the file is missing, or is not a file of bindings, nothing changes, the reason goes to the log (information for a missing file, a warning for a bad one) and is returned as a `BindingsError` |
+| `write_file(path)` | Writes every action, the actions in the order of their names. A game can write its defaults for the player to change |
+| `from_json(text)`, `to_json()` | The same, with the text |
+
+A file is read whole or not at all: one bad binding leaves every action as the game set it. The game names the file and the folder; the engine gives it no ending of its own.
+
+```rust,no_run
+use vibe_engine::input::ActionBindings;
+use vibe_engine::prelude::*;
+
+let mut actions = InputActions::new();
+actions.add_action("Jump", ActionBindings::new().with_key(KeyCode::Space));
+// Missing on the first run: the game's bindings stay.
+let _ = actions.apply_file("controls.json");
+```
+
+## Holding the cursor
+
+A first-person game holds the cursor in the window and hides it, so that the mouse turns the camera as far as the player moves it, and a click does not land in another window. Godot calls this the captured mouse mode, Unity a locked cursor. The resource `CursorGrab`, which every `App` has, does it ([REQ-INPUT-011](../requirements/input/REQ-INPUT-011.md)):
+
+| Method | Does |
+|---|---|
+| `grab()` | Holds and hides the cursor. Does nothing while the window does not have the focus, and returns whether the cursor is held |
+| `release()` | Frees and shows the cursor |
+| `is_grabbed()` | Whether the cursor is held |
+| `set_release_key(Some(key))` | A key whose press frees the cursor, such as `KeyCode::Escape`. There is none by default |
+
+The cursor is also freed when the window loses the focus, for example on Alt+Tab or Cmd+Tab. It is not held again by itself when the focus comes back: the game calls `grab` again, usually when the player clicks into the window.
+
+```rust
+use vibe_engine::prelude::*;
+
+fn set_up(mut cursor: ResMut<CursorGrab>) {
+    cursor.set_release_key(Some(KeyCode::Escape));
+}
+
+fn click_to_play(mouse: Res<Mouse>, keyboard: Res<Keyboard>, mut cursor: ResMut<CursorGrab>) {
+    if mouse.just_pressed(MouseButton::Left) && !cursor.is_grabbed() {
+        cursor.grab();
+    }
+    if keyboard.just_pressed(KeyCode::Escape) {
+        println!("show the pause menu");
+    }
+}
+```
+
+In the phase `Input` the resource follows the focus and the release key from what the window reported, so every later system of the frame sees the same state. In the phase `Collect`, when the state changed, the window is told: it locks the cursor in place where it can (macOS, Wayland, the web), and keeps it inside the window where it cannot (Windows, X11). While it is held, the motion of the mouse is in `Mouse::raw_delta` and in actions of the motion of the mouse; `Mouse::delta` and `Mouse::position` follow the hidden cursor, which may not move. When the window refuses to hold the cursor, the reason goes to the log and the cursor stays visible.
 
 ## The fly camera
 
@@ -139,4 +248,4 @@ The camera turns left and right about the world's up axis, and up and down to 89
 
 ## Known limitations
 
-The engine has no function that grabs or hides the pointer, there are no gamepads, no text input in the characters that the keyboard layout gives, and no binding of an action to the wheel or to a combination of keys.
+There are no gamepads, no text input in the characters that the keyboard layout gives, no binding of an action to the wheel or to a combination of keys, and no processor of a value beyond the sensitivity and the inverted y of the mouse, such as a dead zone. Whether a real window holds the cursor is checked by hand, not by a test.

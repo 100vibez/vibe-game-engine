@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
-use vibe_assets::{AssetId, EncodedImage, GltfScene};
+use vibe_assets::{AssetId, EncodedImage, GltfScene, NormalGreen};
 use vibe_renderer::work::{CountedDevice, CountedQueue, WorkCounter};
 
 use super::copies::{Made, Makers};
@@ -35,6 +35,14 @@ impl PictureSource {
         match self {
             Self::File(picture) => picture.bytes(),
             Self::InModel(scene, texture) => &scene.textures[*texture].data,
+        }
+    }
+
+    /// Where green points if the picture is a normal map.
+    fn normal_green(&self) -> NormalGreen {
+        match self {
+            Self::File(picture) => picture.normal_green(),
+            Self::InModel(scene, _) => scene.normal_green,
         }
     }
 }
@@ -179,7 +187,8 @@ impl Textures {
         let name = name.to_owned();
         let work = move || {
             let _work = counter.as_ref().map(WorkCounter::enter);
-            let textures = importer.import(&name, source.bytes(), &contents);
+            let green = source.normal_green();
+            let textures = importer.import_with(&name, source.bytes(), &contents, green);
             made(textures.map_err(|err| err.to_string()), &name, &contents)
         };
         makers.make(work, lost);
