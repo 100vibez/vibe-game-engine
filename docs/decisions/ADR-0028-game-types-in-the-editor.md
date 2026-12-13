@@ -1,4 +1,4 @@
-# ADR-0027: The game writes a description of its components for the editor, and play mode starts the game
+# ADR-0028: The game writes a description of its components for the editor, and play mode starts the game
 
 | Field | Value |
 |---|---|

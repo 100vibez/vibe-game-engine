@@ -1,5 +1,5 @@
 //! The descriptions of registered component types, which a game writes for the editor
-//! (ADR-0027).
+//! (ADR-0028).
 
 use vibe_renderer::{ScreenPlace, TextAlign, TextFacing, TextUnits};
 

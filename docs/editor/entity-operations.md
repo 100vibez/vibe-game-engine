@@ -133,7 +133,7 @@ Another shape keeps the radius and the half height of the one before. A convex h
 
 ### Components of the game
 
-A game describes the components that it registers, and writes the descriptions into the file `Components.vtypes` in the folder of its project ([ADR-0027](../decisions/ADR-0027-game-types-in-the-editor.md)). The editor reads the file when it opens the project, and Add Component lists those components after the built-in ones. A new one has the values of a new component of the game.
+A game describes the components that it registers, and writes the descriptions into the file `Components.vtypes` in the folder of its project ([ADR-0028](../decisions/ADR-0028-game-types-in-the-editor.md)). The editor reads the file when it opens the project, and Add Component lists those components after the built-in ones. A new one has the values of a new component of the game.
 
 ```rust
 use vibe_engine::scene::{ComponentType, FieldKind};

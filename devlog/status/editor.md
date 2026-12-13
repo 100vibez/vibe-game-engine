@@ -2,7 +2,7 @@
 
 The editor is the `vibe-editor` crate: a native desktop application on `winit`, `wgpu` and egui ([ADR-0002](../../docs/decisions/ADR-0002-editor-ui-toolkit.md)). The move from `vibe-ui` to egui was tracked in issue #57, which is closed.
 
-**Status (2026-12-13):** the interface is complete on egui and every feature has automated tests. The viewport draws the scene with the engine's renderer (`SceneRenderer`), as a game does. The Inspector adds and edits the components that the game of a project describes in `Components.vtypes` ([ADR-0027](../../docs/decisions/ADR-0027-game-types-in-the-editor.md), #573).
+**Status (2026-12-13):** the interface is complete on egui and every feature has automated tests. The viewport draws the scene with the engine's renderer (`SceneRenderer`), as a game does. The Inspector adds and edits the components that the game of a project describes in `Components.vtypes` ([ADR-0028](../../docs/decisions/ADR-0028-game-types-in-the-editor.md), #573).
 
 This file is a summary. What the editor does is stated by the requirements `REQ-EDITOR-*` in `docs/requirements/editor/`, and described for users in `docs/editor/`.
 
@@ -51,7 +51,7 @@ Every requirement names its tests. The check of #471 found criteria without a te
 
 | Item | Issue | Waits for |
 |---|---|---|
-| Play mode that runs the scene: it starts the program of the game on the scene (ADR-0027) | none | G8 of the demo plan |
+| Play mode that runs the scene: it starts the program of the game on the scene (ADR-0028) | none | G8 of the demo plan |
 | Writing `Components.vtypes` again from the editor | none | G8, which names the program of the game |
 | File operations in the Assets pane | none | |
 

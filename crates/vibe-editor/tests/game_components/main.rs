@@ -1,5 +1,5 @@
 //! Tests of the components that a game describes for the editor (REQ-EDITOR-073 to
-//! REQ-EDITOR-077, ADR-0027), with no window.
+//! REQ-EDITOR-077, ADR-0028), with no window.
 //!
 //! The game is made in the test: the type `Door` below, registered and described as a game
 //! does it. Fields are found by their accessible name: the component, the path of the

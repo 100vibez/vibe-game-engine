@@ -1,5 +1,5 @@
 //! The component types that the editor knows: those that the engine describes, and those
-//! that the game of the open project describes in its file (REQ-EDITOR-073, ADR-0027).
+//! that the game of the open project describes in its file (REQ-EDITOR-073, ADR-0028).
 
 use std::path::{Component, Path};
 

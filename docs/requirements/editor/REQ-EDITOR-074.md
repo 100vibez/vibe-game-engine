@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #573; ADR-0027 |
+| Source | Issue #573; ADR-0028 |
 | Crates | `vibe-editor`, `vibe-scene` |
 
 ## Requirement
@@ -15,7 +15,7 @@ For a component whose type the editor knows, the Inspector SHALL show every fiel
 
 ## Rationale
 
-The Inspector showed a value by what its JSON is (REQ-EDITOR-014). A variant of an enum is a text there, and a colour and a position are lists of numbers with no names, so a typed text that is not a variant gave a component that a game cannot read. A field that the scene left out was not shown at all. A type that the game or the engine describes (ADR-0027) says what each field holds.
+The Inspector showed a value by what its JSON is (REQ-EDITOR-014). A variant of an enum is a text there, and a colour and a position are lists of numbers with no names, so a typed text that is not a variant gave a component that a game cannot read. A field that the scene left out was not shown at all. A type that the game or the engine describes (ADR-0028) says what each field holds.
 
 ## Acceptance criteria
 

@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #573; ADR-0027 |
+| Source | Issue #573; ADR-0028 |
 | Crates | `vibe-editor`, `vibe-scene`, `vibe-engine` |
 
 ## Requirement
@@ -15,7 +15,7 @@ The editor SHALL offer in Add Component each component type that the game of the
 
 ## Rationale
 
-A game registers its own components (`Game::register_component`), and the levels of the demo game are built from them (`devlog/roadmap/demo-game.md`, line G7). The Inspector offered nine built-in components, from a list in the editor, so a component of a game could be put into a scene only by writing its file by hand. ADR-0027 decides that the game describes its types and writes them into its project, and that the editor reads them and runs no code of the game.
+A game registers its own components (`Game::register_component`), and the levels of the demo game are built from them (`devlog/roadmap/demo-game.md`, line G7). The Inspector offered nine built-in components, from a list in the editor, so a component of a game could be put into a scene only by writing its file by hand. ADR-0028 decides that the game describes its types and writes them into its project, and that the editor reads them and runs no code of the game.
 
 ## Acceptance criteria
 
@@ -32,4 +32,4 @@ Tests in `crates/vibe-editor/tests/game_components/offered.rs`, named `req_edito
 
 ## Notes
 
-The editor knows the types of the engine from `vibe_engine::component_registry`, which describes them too. The built-in components keep their place in the menu (REQ-EDITOR-067). Nothing writes the file again by itself yet: a user runs the game with the variable and opens the project again. Play mode that runs the game (G8 of the demo plan) will do it, as ADR-0027 says.
+The editor knows the types of the engine from `vibe_engine::component_registry`, which describes them too. The built-in components keep their place in the menu (REQ-EDITOR-067). Nothing writes the file again by itself yet: a user runs the game with the variable and opens the project again. Play mode that runs the game (G8 of the demo plan) will do it, as ADR-0028 says.

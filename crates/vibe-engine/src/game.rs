@@ -275,7 +275,7 @@ impl Game {
     ///
     /// This method does not return until the game exits. When the environment variable
     /// [`WRITE_COMPONENT_TYPES`] names a file, the game writes its component types there
-    /// and returns at once, without a window (ADR-0027).
+    /// and returns at once, without a window (ADR-0028).
     pub fn run(self) {
         if self.write_component_types_if_asked() {
             return;

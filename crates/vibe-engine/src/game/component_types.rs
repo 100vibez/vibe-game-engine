@@ -1,5 +1,5 @@
 //! A game describes its component types for the editor, and writes them into its project
-//! (ADR-0027).
+//! (ADR-0028).
 
 use std::path::Path;
 

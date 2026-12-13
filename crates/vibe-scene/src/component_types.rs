@@ -1,5 +1,5 @@
 //! What the editor knows about the component types of a game: their names, the data of a
-//! new component, and the kinds of the fields that the data does not show (ADR-0027).
+//! new component, and the kinds of the fields that the data does not show (ADR-0028).
 //!
 //! A game describes its types in its [`ComponentRegistry`](crate::ComponentRegistry) and
 //! writes them into the folder of its project, as [`COMPONENT_TYPES_FILE`]. The editor reads

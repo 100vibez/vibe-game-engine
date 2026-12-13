@@ -77,7 +77,7 @@ pub struct ComponentRegistry {
     type_names: HashMap<TypeId, String>,
     /// Names that are settings of the whole scene, not components.
     settings: HashSet<String>,
-    /// What the editor is told about the types, by name (ADR-0027).
+    /// What the editor is told about the types, by name (ADR-0028).
     descriptions: HashMap<String, ComponentType>,
 }
 vibe_core::resource!(ComponentRegistry);
