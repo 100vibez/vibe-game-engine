@@ -25,6 +25,7 @@ An item that cannot act is shown disabled. An item with a [shortcut](keyboard-sh
 | New Project... | Shows the New Project dialog |
 | Open Project... | Shows the project browser |
 | Save Project | Saves every changed scene that already has a file, then the project file and the asset registry |
+| Write Component Types | Runs the program of the game to write `Components.vtypes` again, and reads it. Enabled when the project names a program and no game runs. See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
 | New Scene | Adds an untitled scene in a new tab |
 | Open Scene... | Opens a scene file in a new tab |
 | Open Recent Scene | Up to ten scene files opened or saved last, newest first |
@@ -112,7 +113,7 @@ The viewport shows the active scene from an orbit camera, drawn by the engine as
 | Grid | Shows or hides the grid. On at the start |
 | Play, Pause, Stop | See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
 
-The text next to the buttons says "Editing", "Playing" or "Paused".
+The text next to the buttons says "Editing", "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled.
 
 ### Camera
 

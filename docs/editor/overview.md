@@ -38,5 +38,5 @@ Such values have to be written in the JSON file by hand or by code. The editor k
 
 ### Other gaps
 
-- Play, Pause and Stop do not run anything. Play takes a copy of the scene and Stop puts it back; in between the scene cannot be changed.
+- Play runs the program of the game in a window of its own, when the project names it; the editor does not show the running game, and the game cannot be paused from the editor. Without a program, Play runs nothing.
 - Deleting or reparenting several entities is one undo step for each entity.
