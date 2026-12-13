@@ -55,7 +55,10 @@ pub use spawned::{InScene, SceneHandle};
 pub use spawner::SceneSpawner;
 pub use stamp::{SceneStamp, TypeStamp};
 pub use tags::Tags;
-pub use world::{AlwaysLoaded, Cell, GridSettings, Unit, WhyAlwaysLoaded, WorldParts};
+pub use world::{
+    AlwaysLoaded, BuiltWorld, Cell, CellOfWorld, GridSettings, Unit, WhyAlwaysLoaded, WorldHeader,
+    WorldParts, WORLD_HEADER_VERSION,
+};
 
 /// Version information for the scene crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

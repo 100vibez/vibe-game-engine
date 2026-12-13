@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-033 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -47,7 +47,7 @@ A mesh that moves by itself in a running game, such as a model with an animation
 
 ### As built (issue #544)
 
-Criteria 2 to 11: the boxes. **Open, so the status is `Accepted`:** criterion 1. The build step of a pack is not told yet which scenes are worlds, because nothing of a world is in a pack before REQ-SCENE-034 and REQ-SCENE-036. Until then a caller computes the boxes of a scene with the function below.
+Criteria 2 to 11: the boxes. Criterion 1 came with issue #560: the settings of the build of a pack name the scenes that are worlds, `ScenePackSettings::worlds`, and give the `ModelBoxes`, `ScenePackSettings::models` (REQ-SCENE-036). A caller can also compute the boxes of a scene alone, with the function below.
 
 **The function** is `EntityBoxes::of(scene, sources, registry, models)` of `vibe-scene`. It puts the entities of every instance in, checks the scene as the spawner does, and gives for each entity that is spawned two boxes, by the id of the entity: `of_entity`, the entity alone, and `with_everything_under`. A box is an `AxisBox`, with its smallest and its largest corner.
 
