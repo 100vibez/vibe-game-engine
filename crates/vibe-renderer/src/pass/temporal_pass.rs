@@ -252,3 +252,6 @@ impl Node for TemporalPass {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
