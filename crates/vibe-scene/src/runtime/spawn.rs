@@ -5,7 +5,7 @@ use serde_json::Value;
 use vibe_core::ecs::{Entity, World};
 
 use super::{RuntimeEntity, RuntimeScene};
-use crate::entity_ref::{with_new_ids, NewIds};
+use crate::entity_ref::{with_entities, with_new_ids, NewIds};
 use crate::fields::setting_of;
 use crate::spawner::{spawn_entities, spawn_entities_of_part, with_registry};
 use crate::validate::{check, check_part};
@@ -87,43 +87,98 @@ impl SceneSpawner {
         spawn_with_ids(world, scene, registry, None)
     }
 
-    /// Spawns one part of a built world ([`BuiltWorld`](crate::BuiltWorld)) into the world
-    /// that has the part with its parents: a cell, when the always loaded part is spawned.
+    /// Spawns one unit of a part of a built world ([`BuiltWorld`](crate::BuiltWorld)):
+    /// entities of a cell, or of the always loaded part, that are put into the world
+    /// together ([`RuntimeScene::into_units`]).
     ///
-    /// It is one spawn, with a handle of its own, as [`SceneSpawner::spawn_runtime`] makes
-    /// one. An entity whose parent is not in the part gets the entity that the
-    /// [`EntityIdMap`] of the world has for the id of the parent, and is put last in the
-    /// list of its children. A component of the part can name such an entity too
-    /// ([`EntityRef`](crate::EntityRef)).
+    /// With `into`, the entities are added to that spawn, after those that it has. With
+    /// `None` they are a new spawn, and its handle is returned. So the units of a part are
+    /// put into a world one by one, and the part is still one spawn. No entity is also a
+    /// new spawn without an entity.
     ///
-    /// [`SceneSpawner::despawn`] removes the part, and leaves the entities above it.
+    /// An entity whose parent is not in the unit gets the entity that the [`EntityIdMap`]
+    /// of the world has for the id of the parent, and is put last in the list of its
+    /// children. A component of the unit can name such an entity too
+    /// ([`EntityRef`](crate::EntityRef)): one that is in the world then, of any unit or
+    /// part.
+    ///
+    /// [`SceneSpawner::despawn`] removes the spawn, and leaves the entities above it.
     ///
     /// # Errors
     ///
-    /// [`SceneError::ParentNotInWorld`] for a parent that is not in the part and not alive
+    /// [`SceneError::NotSpawned`] when the spawn `into` was removed,
+    /// [`SceneError::ParentNotInWorld`] for a parent that is not in the unit and not alive
     /// in the world, and the errors of [`SceneSpawner::spawn_runtime_with`]. Nothing is
     /// spawned then.
-    pub fn spawn_runtime_part_reporting(
+    pub fn spawn_runtime_unit_reporting(
         world: &mut World,
-        part: &RuntimeScene,
+        into: Option<SceneHandle>,
+        unit: &[RuntimeEntity],
     ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
-        with_registry(world, |world, registry| spawn_part(world, part, registry))
+        with_registry(world, |world, registry| {
+            spawn_unit(world, into, unit, registry)
+        })
+    }
+
+    /// Reads components of entities of a part again, and puts each on the entity that the
+    /// world has for the id. It is for a component that names an entity
+    /// ([`EntityRef`](crate::EntityRef)) of a unit that was put into the world after its
+    /// own: the component was left out then, with a warning, and can be read once that
+    /// unit is there.
+    ///
+    /// Each entity of `entities` carries the components that are read again, and no
+    /// others. An entity that is no longer in the world is passed over. The warnings are
+    /// those of the components that still cannot be used.
+    pub fn spawn_runtime_components_reporting(
+        world: &mut World,
+        entities: &[RuntimeEntity],
+    ) -> Vec<SpawnWarning> {
+        with_registry(world, |world, registry| {
+            read_again(world, entities, registry)
+        })
     }
 }
 
-fn spawn_part(
+fn read_again(
     world: &mut World,
-    part: &RuntimeScene,
+    entities: &[RuntimeEntity],
+    registry: &ComponentRegistry,
+) -> Vec<SpawnWarning> {
+    let ids = world.remove_resource::<EntityIdMap>().unwrap_or_default();
+    let alive = |data: &RuntimeEntity| ids.get_entity(data.id).filter(|it| world.contains(*it));
+    let found: Vec<(Entity, &RuntimeEntity)> = entities
+        .iter()
+        .filter_map(|data| Some((alive(data)?, data)))
+        .collect();
+    let (mut new_ids, mut warnings) = (None, Vec::new());
+    let (ids, ()) = with_entities(ids, || {
+        for (entity, data) in found {
+            let mut read = Read {
+                registry,
+                new_ids: &mut new_ids,
+                warnings: &mut warnings,
+            };
+            read.spawn_components(world, entity, data);
+        }
+    });
+    world.insert_resource(ids);
+    warnings
+}
+
+fn spawn_unit(
+    world: &mut World,
+    into: Option<SceneHandle>,
+    unit: &[RuntimeEntity],
     registry: &ComponentRegistry,
 ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
     let ids = world.get_resource::<EntityIdMap>();
-    check_part(&part.entities, |id| {
+    check_part(unit, |id| {
         let known = ids.and_then(|ids| ids.get_entity(id));
         known.is_some_and(|entity| world.contains(entity))
     })?;
-    let spawned: Vec<&RuntimeEntity> = part.entities.iter().collect();
+    let spawned: Vec<&RuntimeEntity> = unit.iter().collect();
     let (mut new_ids, mut warnings) = (None, Vec::new());
-    let handle = spawn_entities_of_part(world, &spawned, |world, entity, data| {
+    let handle = spawn_entities_of_part(world, into, &spawned, |world, entity, data| {
         let mut read = Read {
             registry,
             new_ids: &mut new_ids,

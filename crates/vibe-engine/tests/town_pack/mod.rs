@@ -5,10 +5,13 @@
 // Each test program uses a part of this.
 #![allow(dead_code)]
 
+pub mod yard;
+
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -18,8 +21,8 @@ use vibe_engine::assets::{AssetReader, AssetRoot};
 use vibe_engine::core::App;
 use vibe_engine::prelude::*;
 use vibe_engine::scene::{
-    AxisBox, Cell, CellOfWorld, ComponentData, ComponentRegistry, EntityData, GridSettings,
-    RuntimeScene, SceneDocument, SceneError, SceneSources,
+    AxisBox, Cell, CellOfWorld, ComponentData, ComponentRegistry, EntityData, EntityRef,
+    GridSettings, RuntimeScene, SceneDocument, SceneError, SceneSources,
 };
 use vibe_engine::{
     build_scene_pack, component_registry, ScenePack, ScenePackError, ScenePackReport,
@@ -52,9 +55,17 @@ pub struct DoorWithLock {
 }
 vibe_engine::component!(DoorWithLock);
 
+/// A lock that a key opens: a component that names another entity.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lock {
+    pub key: EntityRef,
+}
+vibe_engine::component!(Lock);
+
 pub fn registry() -> ComponentRegistry {
     let mut registry = component_registry();
     registry.register::<Door>("Door");
+    registry.register::<Lock>("Lock");
     registry
 }
 
@@ -206,19 +217,28 @@ pub fn names_of(scene: &RuntimeScene) -> Vec<&str> {
         .collect()
 }
 
-/// The distances of the games of the tests: a cell of level 0 is loaded when a load point
+/// The settings of the games of the tests: a cell of level 0 is loaded when a load point
 /// is nearer than 10, and removed when none is nearer than 14.
 pub const DISTANCES: WorldLoadSettings = WorldLoadSettings {
     load_distance: 10.0,
     remove_margin: 4.0,
+    // Everything that was read is put into the running world in one frame.
+    budget: Duration::from_secs(1),
 };
 
-/// A game with a pack of scenes and the distances of the tests. It opens no window.
-pub fn game_with(pack: &Pack, distances: WorldLoadSettings) -> App {
+/// A game with a pack of scenes and settings for the loading of its worlds. It opens no
+/// window.
+pub fn game_with(pack: &Pack, settings: WorldLoadSettings) -> App {
+    game_reading(pack.reader(), settings)
+}
+
+/// A game that reads its pack of scenes through a reader.
+pub fn game_reading(pack: AssetReader, settings: WorldLoadSettings) -> App {
     Game::new()
         .register_component::<Door>("Door")
-        .resource(distances)
-        .scene_pack_bytes(pack.pack.clone(), pack.index.clone())
+        .register_component::<Lock>("Lock")
+        .resource(settings)
+        .scene_pack_from(pack)
         .into_app()
 }
 
@@ -230,6 +250,28 @@ pub fn game() -> App {
 /// Asks for a world to be opened, as a system of the game does.
 pub fn open(app: &mut App, world: &str) -> WorldRequest {
     app.world_mut().resource_mut::<Worlds>().open(world)
+}
+
+/// Runs a frame, and then frames until none of the worlds waits to be opened or has a
+/// cell that is loading. The parts of a world are read on another thread, so the number
+/// of frames is not fixed.
+pub fn run(app: &mut App, worlds: &[WorldRequest]) {
+    let started = Instant::now();
+    loop {
+        app.update();
+        let all = app.world().resource::<Worlds>();
+        let is_settled = |world: &WorldRequest| match all.state(*world) {
+            WorldState::Waiting => false,
+            WorldState::Open(_) => all.is_ready(*world),
+            _ => true,
+        };
+        if worlds.iter().all(is_settled) {
+            return;
+        }
+        let waited = started.elapsed();
+        assert!(waited < Duration::from_secs(30), "the worlds are loading");
+        std::thread::sleep(Duration::from_micros(200));
+    }
 }
 
 /// Makes a load point at a place on the ground.

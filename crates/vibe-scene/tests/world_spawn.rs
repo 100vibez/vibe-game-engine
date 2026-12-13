@@ -9,8 +9,8 @@ use vibe_core::ecs::{Entity, World};
 use vibe_core::{Children, ChildrenIds, Name, Parent, Transform};
 use vibe_scene::{
     BuiltWorld, ComponentData, ComponentRegistry, EntityData, EntityIdMap, EntityRef, GridSettings,
-    InScene, ModelBoxes, RuntimeScene, SceneDocument, SceneError, SceneHandle, SceneSources,
-    SceneSpawner, SpawnProblem,
+    InScene, ModelBoxes, RuntimeEntity, RuntimeScene, SceneDocument, SceneError, SceneHandle,
+    SceneSources, SceneSpawner, SpawnProblem,
 };
 
 const GRID: GridSettings = GridSettings {
@@ -111,7 +111,7 @@ fn ids_under(world: &World, parent: Entity) -> Vec<u128> {
 }
 
 fn part(world: &mut World, part: &RuntimeScene) -> SceneHandle {
-    let spawned = SceneSpawner::spawn_runtime_part_reporting(world, part);
+    let spawned = SceneSpawner::spawn_runtime_unit_reporting(world, None, &part.entities);
     let (handle, warnings) = spawned.expect("the part spawns");
     assert_eq!(warnings, []);
     handle
@@ -183,7 +183,7 @@ fn req_scene_037_a_cell_without_its_parent_in_the_world_is_refused() {
     let mut world = new_world();
     let refused = |world: &mut World| {
         let before = world.entity_count();
-        let spawned = SceneSpawner::spawn_runtime_part_reporting(world, &house_cell);
+        let spawned = SceneSpawner::spawn_runtime_unit_reporting(world, None, &house_cell.entities);
         let Err(SceneError::ParentNotInWorld {
             entity,
             name,
@@ -251,7 +251,7 @@ fn req_scene_037_a_component_names_an_entity_of_a_loaded_part_only() {
     let mut world = new_world();
     part(&mut world, &always);
 
-    let spawned = SceneSpawner::spawn_runtime_part_reporting(&mut world, &gate_cell);
+    let spawned = SceneSpawner::spawn_runtime_unit_reporting(&mut world, None, &gate_cell.entities);
     let (alone, warnings) = spawned.expect("the gate is spawned");
 
     let [warning] = &warnings[..] else {
@@ -277,4 +277,211 @@ fn req_scene_037_a_component_names_an_entity_of_a_loaded_part_only() {
     part(&mut world, &gate_cell);
     let lock = world.get::<Lock>(entity_of(&world, 4)).expect("the lock");
     assert_eq!(lock.key.entity(), entity_of(&world, 2));
+}
+
+/// A square with five things in one cell: a well, a stall with a box that has a coin in
+/// it, a lamp, and a bench. The box is written before the stall.
+fn square() -> RuntimeScene {
+    let mut scene = SceneDocument::new("Square");
+    scene.entities = vec![
+        point(1, "Well", 1.0, 1.0),
+        point(3, "Box", 0.0, 0.0).with_parent(id(2)),
+        point(2, "Stall", 2.0, 2.0),
+        point(5, "Lamp", 3.0, 3.0),
+        point(4, "Coin", 0.0, 0.0).with_parent(id(3)),
+        lock(point(6, "Bench", 4.0, 4.0), 5),
+    ];
+    let sources = SceneSources::new(|_| Err(SceneError::Io(std::io::ErrorKind::NotFound.into())));
+    let models = ModelBoxes::new(|file| Err(format!("{file} is not there")));
+    let built = BuiltWorld::build(&scene, &sources, &registry(), &models, GRID);
+    let built = built.expect("the world is built");
+    let [cell] = &built.cells[..] else {
+        panic!("the square has {} cells", built.cells.len());
+    };
+    assert_eq!(built.parts.units.len(), 4);
+    cell.clone()
+}
+
+fn names_in(unit: &[RuntimeEntity]) -> Vec<&str> {
+    unit.iter().map(|entity| entity.name.as_str()).collect()
+}
+
+fn names_of(units: &[Vec<RuntimeEntity>]) -> Vec<Vec<&str>> {
+    units.iter().map(|unit| names_in(unit)).collect()
+}
+
+/// Criterion 5: a cell is divided into the units of the build step, each an entity with
+/// everything under it. Every entity is in one unit, also one that is written before its
+/// parent.
+#[test]
+fn req_scene_039_a_cell_is_divided_into_its_units() {
+    let cell = square();
+    let written = ["Well", "Box", "Stall", "Lamp", "Coin", "Bench"];
+    assert_eq!(names_in(&cell.entities), written);
+
+    let units = cell.into_units().expect("the cell has units");
+
+    assert_eq!(
+        names_of(&units),
+        [
+            vec!["Well"],
+            vec!["Box", "Stall", "Coin"],
+            vec!["Lamp"],
+            vec!["Bench"]
+        ]
+    );
+
+    // A part of a world can have a parent in another part: the entity is a unit.
+    let (always, house_cell, gate_cell) = parts();
+    let of = |part: RuntimeScene| part.into_units().expect("the part has units");
+    assert_eq!(names_of(&of(always)), [["Street"]]);
+    assert_eq!(names_of(&of(house_cell)), [["House", "Door"]]);
+    assert_eq!(names_of(&of(gate_cell)), [["Gate"]]);
+    let empty = RuntimeScene {
+        entities: Vec::new(),
+        ..square()
+    };
+    assert_eq!(of(empty).len(), 0);
+}
+
+/// A part that the build step did not make is refused, and not divided: an id that is
+/// used twice, and an entity that is its own ancestor.
+#[test]
+fn req_scene_039_a_part_with_a_ring_of_parents_has_no_units() {
+    let mut twice = square();
+    twice.entities[3].id = id(1);
+    assert!(
+        matches!(twice.into_units(), Err(SceneError::DuplicateEntity { .. })),
+        "an id that is used twice"
+    );
+
+    let mut ring = square();
+    // The stall goes under the coin, which is under the box, which is under the stall.
+    ring.entities[2].parent = Some(id(4));
+    assert!(
+        matches!(ring.into_units(), Err(SceneError::ParentCycle { .. })),
+        "an entity that is its own ancestor"
+    );
+}
+
+/// Criteria 5 and 6: the units of a cell are put into a world one by one, into one spawn.
+/// Each appears whole, with its entities under each other. The spawn has the entities of
+/// every unit that was put, and removing it takes them all.
+#[test]
+fn req_scene_039_the_units_of_a_cell_become_one_spawn() {
+    let units = square().into_units().expect("the cell has units");
+    let mut world = new_world();
+    let put = |world: &mut World, into, unit: usize| {
+        let spawned = SceneSpawner::spawn_runtime_unit_reporting(world, into, &units[unit]);
+        spawned.expect("the unit is spawned")
+    };
+    let count = |world: &mut World| world.query::<&Name>().iter(world).count();
+
+    let (spawn, warnings) = put(&mut world, None, 0);
+    assert_eq!((warnings, count(&mut world)), (vec![], 1));
+    let (same, warnings) = put(&mut world, Some(spawn), 1);
+    assert_eq!((same, warnings, count(&mut world)), (spawn, vec![], 4));
+    let stall = entity_of(&world, 2);
+    let the_box = entity_of(&world, 3);
+    assert_eq!(ids_under(&world, stall), [3]);
+    assert_eq!(ids_under(&world, the_box), [4]);
+    assert_eq!(
+        world.get::<Parent>(entity_of(&world, 4)).map(Parent::get),
+        Some(the_box)
+    );
+    for number in 1..=4 {
+        let of = world.get::<InScene>(entity_of(&world, number));
+        assert_eq!(of.map(|of| of.0), Some(spawn), "entity {number}");
+    }
+
+    put(&mut world, Some(spawn), 2);
+    let (_, warnings) = put(&mut world, Some(spawn), 3);
+    // The bench names the lamp, a unit that was put before it.
+    assert_eq!(warnings, []);
+    let bench = world.get::<Lock>(entity_of(&world, 6)).expect("the lock");
+    assert_eq!(bench.key.entity(), entity_of(&world, 5));
+    let entities = SceneSpawner::entities(&world, spawn).expect("the spawn");
+    assert_eq!(entities.len(), 6);
+    assert_eq!(count(&mut world), 6);
+
+    SceneSpawner::despawn(&mut world, spawn).expect("the spawn is removed");
+    assert_eq!(count(&mut world), 0);
+    let ids = world.get_resource::<EntityIdMap>().expect("the map of ids");
+    assert!((1..=6).all(|number| ids.get_entity(id(number)).is_none()));
+}
+
+/// A unit is not added to a spawn that was removed, and a unit that is refused leaves the
+/// spawn as it was.
+#[test]
+fn req_scene_039_a_unit_is_not_added_to_a_spawn_that_is_gone() {
+    let units = square().into_units().expect("the cell has units");
+    let mut world = new_world();
+    let put = |world: &mut World, into, unit: usize| {
+        SceneSpawner::spawn_runtime_unit_reporting(world, into, &units[unit])
+    };
+    let count = |world: &mut World| world.query::<&Name>().iter(world).count();
+    let (spawn, _) = put(&mut world, None, 0).expect("the well");
+
+    // The well is there already: its id cannot be used again.
+    let again = put(&mut world, Some(spawn), 0);
+    assert!(
+        matches!(again, Err(SceneError::IdInWorld { .. })),
+        "{again:?}"
+    );
+    assert_eq!(count(&mut world), 1);
+    let entities = SceneSpawner::entities(&world, spawn).expect("the spawn");
+    assert_eq!(entities.len(), 1);
+
+    SceneSpawner::despawn(&mut world, spawn).expect("the spawn is removed");
+    let into_nothing = put(&mut world, Some(spawn), 1);
+    assert!(
+        matches!(into_nothing, Err(SceneError::NotSpawned(_))),
+        "{into_nothing:?}"
+    );
+    assert_eq!(count(&mut world), 0);
+}
+
+/// A component that names an entity of a unit that is put later is left out, with a
+/// warning, and is read again when that unit is there. An entity that is gone by then is
+/// passed over, and a component that still cannot be read gives its warning again.
+#[test]
+fn req_scene_039_a_component_is_read_again_when_the_entity_that_it_names_is_there() {
+    let units = square().into_units().expect("the cell has units");
+    let [_, _, lamp, bench] = &units[..] else {
+        panic!("the square has {} units", units.len());
+    };
+    let mut world = new_world();
+    let put = |world: &mut World, into, unit: &[RuntimeEntity]| {
+        let spawned = SceneSpawner::spawn_runtime_unit_reporting(world, into, unit);
+        spawned.expect("the unit is spawned")
+    };
+
+    // The bench names the lamp, and is put before it.
+    let (spawn, warnings) = put(&mut world, None, bench);
+    let [warning] = &warnings[..] else {
+        panic!("{warnings:?}");
+    };
+    assert_eq!(
+        (warning.entity_id, warning.component.as_str()),
+        (id(6), "Lock")
+    );
+    assert!(world.get::<Lock>(entity_of(&world, 6)).is_none());
+
+    let still = SceneSpawner::spawn_runtime_components_reporting(&mut world, bench);
+    assert_eq!(still, warnings, "the lamp is not there yet");
+    assert!(world.get::<Lock>(entity_of(&world, 6)).is_none());
+
+    put(&mut world, Some(spawn), lamp);
+    let none = SceneSpawner::spawn_runtime_components_reporting(&mut world, bench);
+    assert_eq!(none, []);
+    let lock = world.get::<Lock>(entity_of(&world, 6)).expect("the lock");
+    assert_eq!(lock.key.entity(), entity_of(&world, 5));
+    let count = world.query::<&Name>().iter(&world).count();
+    assert_eq!(count, 2, "no entity was made");
+
+    let the_bench = entity_of(&world, 6);
+    world.despawn(the_bench);
+    let none = SceneSpawner::spawn_runtime_components_reporting(&mut world, bench);
+    assert_eq!(none, []);
+    assert!(!world.contains(the_bench));
 }

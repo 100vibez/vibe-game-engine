@@ -40,17 +40,19 @@ Tests named `req_scene_037_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 
 ### As built (issue #584)
 
-A game opens a world and its cells follow the load points: criteria 1 to 9 and 11 to 14, and criterion 10 in part. **Open, so the status is `Accepted`:** the state `loading` of a cell and the value that says whether every wanted cell is loaded (criterion 10). A cell is read and spawned in one step of one frame, so no system sees a cell that is loading, and every wanted cell is loaded or failed when the systems of the game run. Both come with REQ-SCENE-039. Layers (criteria 12 and 14) wait for REQ-SCENE-035: there are none, so every unit counts as on.
+A game opens a world and its cells follow the load points: criteria 1 to 14. **Open, so the status is `Accepted`:** layers (criteria 12 and 14) wait for REQ-SCENE-035: there are none, so every unit counts as on.
 
-**Opening.** The resource `Worlds` of `vibe-engine`: `open(path)` gives a `WorldRequest`, and `state(request)` a `WorldState`, which is `Waiting`, `Open` with the handle of the spawn of the always loaded part, `Failed` with the error, or `Closed`. `close(request)` removes the world. The engine does these once in a frame, in the phase `Input`, after the requests for scenes (REQ-SCENE-025) and before the systems of the game. A world that cannot be opened is written to the log once, and the running world is as it was.
+Issue #591 closed criterion 10, with REQ-SCENE-039: a cell has the state `Loading` while it is read and while its units are put into the running world, and `Worlds::is_ready(request)` says whether the world is open and none of its cells is loading. A failed cell is not waited for. The engine looks at the load points once in a frame, before the systems of the game, so a load point that a system moves counts from the next frame on.
+
+**Opening.** The resource `Worlds` of `vibe-engine`: `open(path)` gives a `WorldRequest`, and `state(request)` a `WorldState`, which is `Waiting`, `Open` with the handle of the spawn of the always loaded part, `Failed` with the error, or `Closed`. `close(request)` removes the world. The engine does these once in a frame, in the phase `Input`, after the requests for scenes (REQ-SCENE-025) and before the systems of the game. A world from a pack is `Waiting` while its always loaded part is read and put into the running world (REQ-SCENE-039). A world that cannot be opened is written to the log once, and nothing of it is in the running world.
 
 **Load points.** The component `LoadPoint` marks an entity. Its place is that of its `Transform` when it has no parent, and that of its `GlobalTransform` under a parent, which is one frame old. A place that is not a finite number is no load point.
 
 **Distances.** The resource `WorldLoadSettings` has `load_distance` (default 128, the default side of a cell) and `remove_margin` (default 16). The remove distance is the two together. A distance is measured on the ground, from the load point to the box around the content of the cell (REQ-SCENE-036), and is zero over the box. A cell of level *n* has the distances times 2ⁿ. The engine reads the settings in every frame.
 
-**In each frame**, for each open world: first the loaded cells that are at the remove distance or farther from every load point are removed, then the cells that are not loaded and nearer than the load distance are loaded, the nearest first. Cells at the same distance are loaded in the order of the header.
+**In each frame**, for each open world: the cells that are at the remove distance or farther from every load point are removed, those that are loaded and those that are loading. The cells that are not loaded and nearer than the load distance are given to the thread that reads them, the nearest first. Cells at the same distance are in the order of the header.
 
-**A cell** is one spawn of `SceneSpawner::spawn_runtime_part_reporting`, in `vibe-scene`. An entity of the cell without a parent in the cell is put under the entity that the map of ids has for its parent, which is of the always loaded part. Removing the cell is `SceneSpawner::despawn`: the entities of the spawn that are alive are removed, an entity of the game under one of them stays without a parent, and the entity above the cell no longer has the entities of the cell in its list of children. `Worlds::cells(request)` and `Worlds::cell(request, cell)` give a `CellState`: `NotLoaded`, `Loaded` with the handle of the spawn, or `Failed` with the error.
+**A cell** is one spawn, which `SceneSpawner::spawn_runtime_unit_reporting` of `vibe-scene` makes unit by unit. An entity of the cell without a parent in the cell is put under the entity that the map of ids has for its parent, which is of the always loaded part. Removing the cell is `SceneSpawner::despawn`: the entities of the spawn that are alive are removed, an entity of the game under one of them stays without a parent, and the entity above the cell no longer has the entities of the cell in its list of children. `Worlds::cells(request)` and `Worlds::cell(request, cell)` give a `CellState`: `NotLoaded`, `Loading`, `Loaded` with the handle of the spawn, or `Failed` with the error.
 
 **A failed cell** is written to the log once and is not tried again while the world is open.
 
@@ -67,9 +69,9 @@ A game opens a world and its cells follow the load points: criteria 1 to 9 and 1
 - In each frame, every cell of the header is compared with every load point. Nothing looks the cells up by their place in the grid.
 - `Game` has no world as its first scene: a startup system opens it.
 - `Scenes::change_to` does not close a world.
-- No time was measured.
+- The times that were measured are in REQ-SCENE-039.
 
-Tests: `crates/vibe-engine/tests/open_world.rs` and `crates/vibe-engine/tests/world_cells.rs`, with the world of `crates/vibe-engine/tests/town_pack/mod.rs`, and `crates/vibe-scene/tests/world_spawn.rs`.
+Tests: `crates/vibe-engine/tests/open_world.rs`, `crates/vibe-engine/tests/world_cells.rs` and, for the value of criterion 10, `crates/vibe-engine/tests/world_loading.rs`, with the world of `crates/vibe-engine/tests/town_pack/mod.rs`, and `crates/vibe-scene/tests/world_spawn.rs`.
 
 ## Notes
 
