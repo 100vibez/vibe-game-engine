@@ -1,11 +1,16 @@
 //! Sends the levels of a texture to the GPU, without losing the GPU when the memory for
 //! sending them is not enough (ADR-0032).
 
+use std::collections::VecDeque;
+
 use vibe_renderer::work::CountedDevice;
 
-/// The most bytes that are sent in one buffer. A large texture needs several: with all its
-/// levels it can be larger than the largest buffer that WebGPU guarantees.
-const LARGEST_PART: usize = 32 << 20;
+/// The most bytes that are sent in one buffer.
+const LARGEST_PART: usize = 16 << 20;
+
+/// The most bytes in buffers that the GPU has not read yet. Before more are sent, it is
+/// waited for. On some GPUs writing becomes slow when more memory is in use (ADR-0032).
+const MOST_AT_ONCE: usize = 2 * LARGEST_PART;
 
 /// A level of a texture as it is sent.
 pub(super) struct LevelData<'a> {
@@ -43,46 +48,76 @@ struct Part {
     pieces: Vec<Piece>,
 }
 
-/// Fills all levels of `texture`, or returns the error if the memory for sending them is not
-/// enough. Nothing is sent then.
-pub(super) fn fill_texture(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    texture: &wgpu::Texture,
-    levels: &[LevelData<'_>],
-) -> Result<(), wgpu::Error> {
-    fill_in_parts(device, queue, texture, levels, LARGEST_PART)
+/// Sends textures, and knows what the GPU may still have to read.
+#[derive(Default)]
+pub(super) struct Uploads {
+    /// The submissions and their bytes, the oldest first.
+    sent: VecDeque<(wgpu::SubmissionIndex, usize)>,
 }
 
-fn fill_in_parts(
+impl Uploads {
+    /// Fills all levels of `texture`, or returns the error if the memory for sending them is
+    /// not enough. The contents of the texture are then not complete.
+    pub fn fill(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        texture: &wgpu::Texture,
+        levels: &[LevelData<'_>],
+    ) -> Result<(), wgpu::Error> {
+        for part in split(levels, LARGEST_PART) {
+            self.make_room(device, part.size);
+            // There is none when the GPU is lost, and then nothing to wait for.
+            if let Some(submission) = send(device, queue, texture, levels, &part)? {
+                self.sent.push_back((submission, part.size));
+            }
+        }
+        Ok(())
+    }
+
+    /// Waits until the GPU has read so much that `size` more bytes can be sent.
+    fn make_room(&mut self, device: &wgpu::Device, size: usize) {
+        while self.bytes() + size > MOST_AT_ONCE {
+            let Some((submission, _)) = self.sent.pop_front() else {
+                return;
+            };
+            let wait = wgpu::PollType::Wait {
+                submission_index: Some(submission),
+                timeout: None,
+            };
+            if let Err(error) = device.poll(wait) {
+                // Only more memory is in use then.
+                log::debug!("Not waited for a texture: {error}");
+            }
+        }
+    }
+
+    fn bytes(&self) -> usize {
+        self.sent.iter().map(|(_, bytes)| bytes).sum()
+    }
+}
+
+/// Sends a part of the levels in a buffer of its own.
+fn send(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     texture: &wgpu::Texture,
     levels: &[LevelData<'_>],
-    largest: usize,
-) -> Result<(), wgpu::Error> {
-    let parts = split(levels, largest);
-    let buffers = parts.iter().map(|part| {
-        let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let buffer = device.make_upload_buffer("Texture Upload", part.size as u64);
-        match pollster::block_on(memory.pop()) {
-            Some(error) => Err(error),
-            None => Ok(buffer),
-        }
-    });
-    let buffers = buffers.collect::<Result<Vec<_>, _>>()?;
-
+    part: &Part,
+) -> Result<Option<wgpu::SubmissionIndex>, wgpu::Error> {
+    let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+    let buffer = device.make_upload_buffer("Texture Upload", part.size as u64);
+    if let Some(error) = pollster::block_on(memory.pop()) {
+        return Err(error);
+    }
+    write(&buffer, part, levels);
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("Texture Upload"),
     });
-    for (part, buffer) in parts.iter().zip(&buffers) {
-        write(buffer, part, levels);
-        for piece in &part.pieces {
-            copy(&mut encoder, buffer, texture, piece, &levels[piece.level]);
-        }
+    for piece in &part.pieces {
+        copy(&mut encoder, &buffer, texture, piece, &levels[piece.level]);
     }
-    queue.submit([encoder.finish()]);
-    Ok(())
+    Ok(queue.submit([encoder.finish()]))
 }
 
 /// Divides the rows of all levels into parts of at most `largest` bytes. A row that is larger

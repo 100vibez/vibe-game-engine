@@ -76,10 +76,10 @@ fn req_rnd_026_the_gpu_stays_when_only_the_memory_for_sending_is_missing() {
         bytes_per_row: SIDE * 4,
     };
     let Some(taken) = fill_memory(&device) else {
-        eprintln!("skipped: the memory of this GPU cannot be limited");
+        eprintln!("skipped: this GPU gives more memory than its limit");
         return;
     };
-    let filled = fill_texture(&device, &queue, &texture, &[level]);
+    let filled = Uploads::default().fill(&device, &queue, &texture, &[level]);
     assert!(!is_lost.load(Ordering::Relaxed), "the GPU is lost");
     let Err(error) = filled else {
         // Only the driver decides, and other programs can free memory at any time.
@@ -171,7 +171,9 @@ fn a_texture_has_the_bytes_that_were_sent() {
         });
         let levels: Vec<_> = levels.collect();
         for largest in [LARGEST_PART, 20_000] {
-            fill_in_parts(device, queue, &texture, &levels, largest).expect("there is memory");
+            for part in split(&levels, largest) {
+                send(device, queue, &texture, &levels, &part).expect("there is memory");
+            }
             for (i, level) in (0..).zip(&levels) {
                 let found = read(device, queue, &texture, (i, level));
                 assert!(found == level.bytes, "level {i} of {format:?}, {largest}");
@@ -211,4 +213,25 @@ fn rows_are_divided_into_parts() {
     );
     // A row that is larger than a part is sent alone.
     assert_eq!(split(&[level(2, 1024, &BYTES)], 1000).len(), 2);
+}
+
+/// The GPU is waited for before the bytes that it has not read become too many.
+#[test]
+fn only_so_much_is_sent_at_once() {
+    let Some(context) = headless(8, 8) else {
+        return;
+    };
+    let (device, queue) = (&context.device, &context.queue);
+    let texture = texture(device, [2048; 2], 1, wgpu::TextureFormat::Rgba8Unorm);
+    let bytes = vec![7; 2048 * 2048 * 4];
+    let level = || LevelData {
+        bytes: &bytes,
+        bytes_per_row: 2048 * 4,
+    };
+    let mut uploads = Uploads::default();
+    for sent in [1, 2, 2, 2] {
+        let filled = uploads.fill(device, queue, &texture, &[level()]);
+        filled.expect("there is memory");
+        assert_eq!(uploads.bytes(), sent * bytes.len());
+    }
 }

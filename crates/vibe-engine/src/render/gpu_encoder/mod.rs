@@ -46,7 +46,7 @@ use vibe_assets::gpu_texture::{
 };
 use vibe_renderer::work::CountedDevice;
 
-use super::texture_upload::{fill_texture, LevelData};
+use super::texture_upload::{LevelData, Uploads};
 
 /// Smaller textures are compressed on the processor, which is faster than starting the
 /// GPU for them.
@@ -224,7 +224,8 @@ impl GpuTextureEncoder {
                 bytes_per_row: 4 * level.width,
             })
             .collect();
-        fill_texture(&self.device, &self.queue, &texture, &levels)
+        Uploads::default()
+            .fill(&self.device, &self.queue, &texture, &levels)
             .map_err(|err| err.to_string())?;
         Ok(texture)
     }
