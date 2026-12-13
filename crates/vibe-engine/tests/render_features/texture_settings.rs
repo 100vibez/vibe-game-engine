@@ -223,20 +223,23 @@ fn req_rnd_041_a_picture_ends_at_its_edges_or_repeats() {
 
 /// Criterion 3: a fine pattern that is drawn smaller is grey with smaller versions, and shows
 /// single pixels without them.
+///
+/// Both read the nearest pixel. A linear filter may take several samples for a pixel of the
+/// screen, and how many is up to the driver, so it can give grey without smaller versions.
 #[test]
 fn req_rnd_041_without_smaller_versions_the_pixels_of_the_picture_are_drawn() {
     let art = board(256, [BLACK, WHITE]);
-    let settings = ImportSettings {
+    let one_size = ImportSettings {
         generate_mips: Some(false),
-        ..Default::default()
+        ..nearest()
     };
 
-    let smaller = require_gpu!(shine("smaller", &art, None));
-    let one_size = require_gpu!(shine("one_size", &art, Some(settings)));
+    let smaller = require_gpu!(shine("smaller", &art, Some(nearest())));
+    let one_size = require_gpu!(shine("one_size", &art, Some(one_size)));
 
     let (smaller, one_size) = (between(&smaller, 1), between(&one_size, 1));
     assert!(smaller > 0.99, "{smaller} of the pixels are grey");
-    assert!(one_size < 0.8, "{one_size} of the pixels are grey");
+    assert_eq!(one_size, 0.0, "the share of grey pixels");
 }
 
 /// Criterion 4: a picture that is not compressed is drawn in every byte as in a game that
