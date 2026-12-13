@@ -39,9 +39,9 @@ See [Input](../systems/input.md). Missing parts are listed there, and recorded a
 
 ## Physics
 
-Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events; ray casts. The picture shows a moving body between its last two steps, so it moves evenly at any rate of the display. Bodies and colliders can come from a scene file.
+Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events; ray casts; characters that walk, climb steps and slopes, jump and push boxes. The picture shows a moving body between its last two steps, so it moves evenly at any rate of the display. Bodies and colliders can come from a scene file.
 
-Not there yet: no event reports the force of a contact, and there are no joints or character controller. See [Physics](../systems/physics.md).
+Not there yet: no event reports the force of a contact, and there are no joints. See [Physics](../systems/physics.md).
 
 ## Audio
 

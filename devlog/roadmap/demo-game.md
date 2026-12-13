@@ -77,7 +77,7 @@ choice between real alternatives.
 |---|---|---|---|
 | G1 | **Demo project and crate**: a project folder with its `.vproject`, scenes and fetched content, and a crate that runs it | Somewhere for the demo to live. A new workspace member changes the root `Cargo.toml`, so it has its own issue. | Yes: where it lives, and how a game finds its project |
 | G2 | **The engine reads the project**: start scene and content folders from the `.vproject` | Today only the editor reads it (`crates/vibe-editor/src/project.rs`) | With G1 |
-| G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: what the engine offers over Rapier's |
+| G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: [ADR-0025](../../docs/decisions/ADR-0025-character-controller.md). Built in #563: REQ-PHYS-020 to REQ-PHYS-024 |
 | G4 | **Ray casts with normals and filters**, and shape casts | Picking up and using things; the ground under the player | No |
 | G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file | Walking and looking; keys the player can change later | No |
 | G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | No |

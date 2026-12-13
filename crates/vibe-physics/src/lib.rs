@@ -44,6 +44,8 @@ pub mod advanced {
 }
 
 mod changes;
+#[cfg(feature = "3d")]
+mod character;
 mod components;
 mod config;
 mod events;
@@ -61,6 +63,10 @@ pub mod prelude {
     //! Convenient re-exports for common usage.
 
     pub use crate::changes::{sync_changed_transforms, sync_changed_velocities};
+    #[cfg(feature = "3d")]
+    pub use crate::character::{
+        move_characters, CharacterController, CharacterMotion, CharacterState,
+    };
     pub use crate::components::*;
     pub use crate::config::PhysicsConfig;
     pub use crate::events::*;
@@ -73,6 +79,8 @@ pub mod prelude {
 }
 
 pub use changes::{sync_changed_transforms, sync_changed_velocities};
+#[cfg(feature = "3d")]
+pub use character::{move_characters, CharacterController, CharacterMotion, CharacterState};
 pub use components::*;
 pub use config::*;
 pub use events::*;

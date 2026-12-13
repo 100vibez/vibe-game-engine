@@ -129,8 +129,9 @@ pub mod prelude {
 
     // ===== PHYSICS =====
     pub use crate::physics::{
-        Collider, ColliderShape, Damping, ExternalForce, ExternalImpulse, GravityScale,
-        PhysicsConfig, PhysicsPlugin, RigidBodyType, Velocity,
+        CharacterController, CharacterMotion, CharacterState, Collider, ColliderShape, Damping,
+        ExternalForce, ExternalImpulse, GravityScale, PhysicsConfig, PhysicsPlugin, RigidBodyType,
+        Velocity,
     };
 
     // ===== SCENE (High-level) =====

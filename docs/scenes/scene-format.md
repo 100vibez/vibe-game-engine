@@ -203,7 +203,7 @@ The spawner finds the type of a component by its name in a `ComponentRegistry` (
 | Registry | Names |
 |---|---|
 | `ComponentRegistry::with_builtins()`, of `vibe-scene` | The rendering components of this section |
-| `vibe_engine::component_registry()`, which a `Game` uses | Those, and the physics components `RigidBody` and `Collider` |
+| `vibe_engine::component_registry()`, which a `Game` uses | Those, and the physics components `RigidBody`, `Collider` and `CharacterController` |
 | A game | Its own types, with `Game::register_component::<Health>("Health")` |
 
 The spawner uses the registry that is a resource of the world, and the built-in one when the world has none. A program that spawns scenes without `Game` and wants the physics components inserts `vibe_engine::component_registry()` as a resource.
@@ -409,6 +409,7 @@ With the registry of the engine, a scene gives an entity the components of `vibe
 |---|---|
 | `RigidBody` | `"Dynamic"`, `"Static"`, `"KinematicPositionBased"` or `"KinematicVelocityBased"` |
 | `Collider` | `shape`, and optionally `sensor`, `friction`, `restitution` and `density`. A field that is left out takes the default of `vibe_physics::Collider` |
+| `CharacterController` | Optionally `max_step_height`, `max_slope_degrees`, `snap_to_ground`, `skin`, `jump_height`, `gravity_scale` and `mass`. A field that is left out takes the default of `vibe_physics::CharacterController` ([Characters](../systems/physics.md#characters), [REQ-PHYS-024](../requirements/physics/REQ-PHYS-024.md)) |
 
 | Shape | Data |
 |---|---|
