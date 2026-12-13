@@ -13,6 +13,10 @@ buffer, the 72 textures it uses, the license and the pictures that come with the
 of them is checked against `fetch_sponza.sha256`, next to this script. A second run that finds
 the files in place downloads nothing.
 
+Green points down in the normal maps of the scene, and glTF says up. The script writes a
+`.vmeta` file beside each of them that says so, and the engine reads it (REQ-RND-038). For a
+copy of the scene from before, run the script again with the same folder.
+
 The scene is licensed under CC BY 4.0, with the note "For personal use and educational use.
 Limited commercial use for marketing and print purposes." (credits_license.txt). It is a test
 scene: it is never committed and never shipped with the engine or a game.
@@ -22,9 +26,11 @@ Needs only the Python standard library.
 
 import argparse
 import hashlib
+import json
 import shutil
 import sys
 import urllib.request
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -69,6 +75,40 @@ def wrong_files(scene, sums):
         if not path.is_file() or sha256(path) != digest:
             wrong.append(name)
     return wrong
+
+
+def settings_of_maps(scene):
+    """Returns {path: text} of the `.vmeta` files of the normal maps that the glTF file uses."""
+    gltf = json.loads((scene / GLTF).read_text(encoding="utf-8"))
+    uses = [m["normalTexture"]["index"] for m in gltf["materials"] if "normalTexture" in m]
+    maps = {gltf["images"][gltf["textures"][index]["source"]]["uri"] for index in uses}
+    settings = {}
+    for name in sorted(maps):
+        meta = {
+            "schema_version": 1,
+            "guid": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{URL}#{name}")),
+            "source_path": name,
+            "type": "texture2d",
+            "import": {"normal_green": "down"},
+        }
+        settings[scene / f"{name}.vmeta"] = json.dumps(meta, indent=2)
+    return settings
+
+
+def without_settings(scene):
+    """The normal maps of `scene` whose `.vmeta` file is missing or is not the one of this script."""
+    settings = settings_of_maps(scene).items()
+    return [path for path, text in settings
+            if not path.is_file() or path.read_text(encoding="utf-8") != text]
+
+
+def write_settings(scene):
+    missing = without_settings(scene)
+    texts = settings_of_maps(scene)
+    for path in missing:
+        path.write_text(texts[path], encoding="utf-8")
+    if missing:
+        print(f"Wrote the settings of {len(missing)} normal maps.")
 
 
 def need_space(folder, size):
@@ -153,6 +193,7 @@ def fetch(args):
     scene = dest / FOLDER
     if scene.is_dir() and not wrong_files(scene, sums):
         print(f"{scene} is complete; nothing to download.")
+        write_settings(scene)
         report(scene)
         return
     archive, delete = obtain_archive(args, dest)
@@ -163,6 +204,7 @@ def fetch(args):
         sys.exit(f"{len(wrong)} unpacked files differ from {SUMS.name}, first {wrong[0]}.")
     if delete:
         archive.unlink()
+    write_settings(scene)
     report(scene)
 
 
@@ -173,6 +215,11 @@ def check(folder):
         print(f"{len(wrong)} files are missing or differ, for example:")
         for name in wrong[:10]:
             print(f"  {name}")
+        sys.exit(1)
+    missing = without_settings(scene)
+    if missing:
+        print(f"The settings of {len(missing)} normal maps are missing. "
+              "Run the script without --check to write them.")
         sys.exit(1)
     print(f"All files of {scene} match {SUMS.name}.")
 
