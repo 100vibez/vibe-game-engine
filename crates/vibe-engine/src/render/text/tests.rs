@@ -213,7 +213,8 @@ fn req_ui_005_a_menu_that_did_not_change_is_not_laid_out_or_sent_again() {
     assert_eq!(target.layouts(), 3, "one for each item");
     assert_eq!(box_uploads(&target), Some(1));
 
-    // The focus moves: the boxes are sent again, and no text is laid out.
+    // The focus moves: the boxes are sent again, and no text is laid out or drawn.
+    let glyphs = target.text.screen.counters().glyphs_rasterized;
     let mut state = MenuState::default();
     state.focus(2);
     target.world.insert(menu, state);
@@ -221,6 +222,7 @@ fn req_ui_005_a_menu_that_did_not_change_is_not_laid_out_or_sent_again() {
     target.draw();
     assert_eq!(target.layouts(), 3);
     assert_eq!(box_uploads(&target), Some(2));
+    assert_eq!(target.text.screen.counters().glyphs_rasterized, glyphs);
 
     // A new label: only that text is laid out.
     let mut menu = target.world.get_mut::<Menu>(menu).expect("a menu");

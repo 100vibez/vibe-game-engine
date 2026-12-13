@@ -104,7 +104,7 @@ The resource `MenuWantsCursor` is true while a menu takes the input. A game that
 
 Menus are drawn over the finished picture, in the render pass of the texts on the screen: first every `TextOnScreen`, then each menu from the back, its boxes and then its texts. The debug overlay is in front of all. A box is one quad, with round corners and a border ([REQ-UI-005](../requirements/ui/REQ-UI-005.md)).
 
-A menu that does not change is not laid out again, and nothing of it is sent to the GPU. When the focus moves, only its boxes are sent again. A game without menus makes no GPU object for them.
+A menu that does not change is not laid out again, and nothing of it is sent to the GPU. When the focus moves, no text is laid out again; the boxes and the quads of the glyphs are sent again. A game without menus makes no GPU object for them.
 
 ## HUD and prompts
 
