@@ -1,6 +1,9 @@
 //! Spawns a scene from its text and from its runtime form, and compares the two worlds
 //! (REQ-SCENE-028).
 
+// Each test program uses a part of this.
+#![allow(dead_code)]
+
 use std::collections::BTreeMap;
 
 use serde::Serialize;

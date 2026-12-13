@@ -61,6 +61,21 @@ pub enum SceneError {
         name: String,
     },
 
+    /// The parent of an entity of a part of a world is not in the part and not in the
+    /// running world (REQ-SCENE-037).
+    #[error(
+        "Entity '{name}' ({entity}) has the parent {parent}, which is not in its part of \
+         the world and not in the running world"
+    )]
+    ParentNotInWorld {
+        /// The entity that names the parent.
+        entity: uuid::Uuid,
+        /// The name of that entity.
+        name: String,
+        /// The parent that is missing.
+        parent: uuid::Uuid,
+    },
+
     /// An entity of a scene has an id that an entity of the world has already.
     #[error("Entity '{name}' has the id {entity}, which an entity of the world has already")]
     IdInWorld {
