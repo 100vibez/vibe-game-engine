@@ -2,15 +2,17 @@
 //! first to load a world in parts: where each entity is, and how large.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::validate::{spawned_entities, validate};
 use crate::{ComponentRegistry, EntityData, ModelError, SceneDocument, SceneError, SceneSources};
 
 /// A box with its sides along the axes.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AxisBox {
     /// The corner with the smallest coordinates.
     pub min: Vec3,
@@ -90,13 +92,20 @@ type BoxOfModel = dyn Fn(&str) -> Result<AxisBox, String> + Send + Sync;
 ///
 /// The scene crate reads no model. A caller that has the reader of assets gives the
 /// function; `vibe-engine` has one.
-pub struct ModelBoxes(Box<BoxOfModel>);
+#[derive(Clone)]
+pub struct ModelBoxes(Arc<BoxOfModel>);
 
 impl ModelBoxes {
     /// Boxes from a function, which gets the path as the component names it. Its error
     /// says why the model cannot be read.
     pub fn new(box_of: impl Fn(&str) -> Result<AxisBox, String> + Send + Sync + 'static) -> Self {
-        Self(Box::new(box_of))
+        Self(Arc::new(box_of))
+    }
+}
+
+impl std::fmt::Debug for ModelBoxes {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("ModelBoxes")
     }
 }
 
