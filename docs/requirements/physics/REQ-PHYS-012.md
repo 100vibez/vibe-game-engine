@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-012 |
 | Area | Physics |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #50; `crates/vibe-physics/src/systems.rs`, now `sync.rs` (`sync_new_colliders`) |
 | Crates | `vibe-physics` |
 
@@ -31,11 +31,10 @@ The rationale describes the code before issue #306.
 6. In each case a ray cast aimed at the position of the entity returns no hit for it.
 7. The rigid body of the entity, and the colliders of other entities added in the same update, are created as usual.
 8. Replacing the component with a `Collider` whose shape can be built creates the collider.
-9. With the `2d` feature, criteria 1, 5, 6, 7 and 8 hold for `ColliderShape::ConvexPolygon` with no points.
 
 ## Verification
 
-Tests named `req_phys_012_*` in `crates/vibe-physics/tests/invalid_shapes.rs`, for criteria 1 to 8. They use a `vibe_core::App` with `PhysicsPlugin` and assert the handles and the number of colliders. For criterion 5 the test installs a `log::Log` implementation that collects the records. Criterion 9 has no test: it waits for the 2D job of REQ-PHYS-007.
+Tests named `req_phys_012_*` in `crates/vibe-physics/tests/invalid_shapes.rs`, for criteria 1 to 8. They use a `vibe_core::App` with `PhysicsPlugin` and assert the handles and the number of colliders. For criterion 5 the test installs a `log::Log` implementation that collects the records.
 
 ## Notes
 
@@ -49,6 +48,6 @@ Alternatives:
 
 Criterion 4: the library does not check that an index names a vertex, so the engine checks every index before it builds the mesh.
 
-**As built (issue #306).** A `Collider` that changes to a shape that cannot be built loses the collider it had, with the same warning. The warning is written once for each change of the component. The 2D code for `ConvexPolygon` is written in the same way and compiles, but no test runs it, so the status is `Implemented` and not `Verified`.
+**As built (issue #306).** A `Collider` that changes to a shape that cannot be built loses the collider it had, with the same warning. The warning is written once for each change of the component. The 2D code for `ConvexPolygon` is written in the same way and compiles, but no test runs it. It was criterion 9 of this requirement, and since the acceptance of ADR-0014 (2026-12-13) it is criterion 5 of [REQ-PHYS-007](REQ-PHYS-007.md).
 
 Criterion 8 is a case of REQ-PHYS-004.

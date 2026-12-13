@@ -27,10 +27,13 @@ Three system parameters of `vibe_core::ecs` have an entity in their methods: a q
 6. An operation is added to a list by a requirement.
 7. The systems of the workspace use these types, and no behaviour changes.
 8. Going over a million rows with the engine's query takes no longer than before the change, within the noise of the measurement. The pull request gives both times.
+9. A record of a removal is dropped as an event of [REQ-CORE-012](REQ-CORE-012.md) is: at most two frames in which the fixed step ran after the removal. A system that runs in every frame, or in the fixed step, gets each removal once before that. After 1000 such frames with removals, the number of records is below a bound that does not depend on the number of frames.
 
 ## Verification
 
 Tests named `req_core_009_*` in `crates/vibe-core/tests/ecs_types.rs` cover criteria 2 to 5, each with a system that runs in a schedule. Criterion 1 holds when the workspace compiles. Criterion 7 is the test suite. Criterion 8 is measured with the program of REQ-CORE-007.
+
+Criterion 9: tests of the same name in `crates/vibe-core/tests/removals.rs`, with readers in every phase and in the fixed step and with the length of each frame set by the test, and in `crates/vibe-core/src/events/tests.rs`, which count the records that the world keeps.
 
 ## Notes
 
@@ -43,3 +46,5 @@ The lists of criteria 2 and 3 are what the workspace calls today, plus the only 
 A trial outside the repository built the three as wrappers and ran them in systems.
 
 [REQ-CORE-004](REQ-CORE-004.md) added two operations to the commands of criterion 3: give an entity a parent, and take its parent away. Removing an entity removes every entity under it.
+
+Criterion 9 was added with issue #616. Until then nothing dropped the records of removals, so the memory of a game grew with every entity that it removed: a game that loaded and removed one cell of 45 entities of a world 1000 times had 11.4 MB in use, and has 0.44 MB with the records dropped. The records are dropped where the events are, at the start of a frame and only when the fixed step has run since the last time, for the reason that REQ-CORE-012 gives. The cost is the same: while the fixed step does not run, the records are kept. Dropping the records does not move the start from which code that reads the world outside a system sees a change.
