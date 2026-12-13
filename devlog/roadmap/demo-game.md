@@ -89,7 +89,7 @@ choice between real alternatives.
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
 | G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors | The look of a game | No |
-| G15 | **Recorded input**: record what the player does and play it back with a fixed time step. In review: issue #565, pull request #598, REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
+| G15 | **Recorded input**: record what the player does and play it back with a fixed time step. Done in #598 (issue #565): REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
 
 Not needed for this demo: skinning and animation, scripting, particles, gamepads, networking,
 saved games. Each may follow later; the demo does not wait for them.
@@ -116,8 +116,14 @@ The courtyard, built from primitives, played with `cargo run`.
   run the game without a window, one fixed step in each frame, with keys and mouse motion
   given frame by frame: each piece alone (`pieces.rs`) and the whole level from the start to
   the exit (`playthrough.rs`).
-- **Left for the check:** the same playthrough from a recorded file, once #565 is merged; and
-  the same run on x86 and ARM (#600).
+- **The recorded playthrough, issue #605.** `playthrough.rs` plays
+  `demo/game/tests/recordings/courtyard.json` with `InputPlayer` and checks that the player
+  reaches the ledge, the box, the plate, the open gate and the room, in that order, and that
+  two runs of the recording in one process end the same. The file is made from the acts
+  written in the test by `InputRecorder`, and made again with
+  `cargo test -p vibe-demo --test playthrough -- --ignored make_the_recording`; a test fails
+  when the file is not the recording of the acts.
+- **Left:** the same run on x86 and ARM (#600).
 - **Check:** a test plays the level from recorded input, from the start to the exit, and
   passes in CI.
 
