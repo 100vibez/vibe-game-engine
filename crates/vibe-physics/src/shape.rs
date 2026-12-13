@@ -8,6 +8,8 @@ use rapier2d::prelude::*;
 use rapier3d::prelude::*;
 
 use crate::components::ColliderShape;
+#[cfg(feature = "3d")]
+use crate::components::ModelShapeState;
 
 /// In how many parts a round shape is cut when a scale that is not the same on every axis
 /// turns it into a shape with flat faces.
@@ -24,6 +26,8 @@ pub(crate) fn name(shape: &ColliderShape) -> &'static str {
         ColliderShape::Cone { .. } => "Cone",
         ColliderShape::ConvexHull { .. } => "ConvexHull",
         ColliderShape::TriMesh { .. } => "TriMesh",
+        ColliderShape::ModelTriMesh(_) => "ModelTriMesh",
+        ColliderShape::ModelConvexHull(_) => "ModelConvexHull",
     }
 }
 
@@ -82,6 +86,14 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
                 return None;
             }
             SharedShape::trimesh(vertices.clone(), indices.clone()).ok()?
+        }
+        // Cooked by the engine (REQ-PHYS-025). Scaling copies it, which is far quicker than
+        // cooking.
+        ColliderShape::ModelTriMesh(_) | ColliderShape::ModelConvexHull(_) => {
+            match shape.model_state()? {
+                ModelShapeState::Cooked(cooked) => cooked.shared().clone(),
+                ModelShapeState::Waiting | ModelShapeState::Failed => return None,
+            }
         }
     };
     Some(built)

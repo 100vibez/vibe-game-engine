@@ -301,3 +301,33 @@ fn req_editor_072_nothing_is_changed_in_play_mode() {
         assert!(is_disabled(&harness, field), "{field}");
     }
 }
+
+/// REQ-PHYS-025, criterion 6: the editor adds the shapes made from a model.
+#[test]
+fn req_phys_025_the_editor_offers_the_shapes_made_from_models() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with(&dir, "Collider", sphere());
+
+    for name in ["ModelTriMesh", "ModelConvexHull"] {
+        choose(&mut harness, "Collider shape", name);
+        assert_eq!(value(&harness, "Collider shape"), name);
+        harness.get_by_label("the model of the Mesh");
+        let written = component(&harness, "Collider")["shape"].clone();
+        assert_eq!(written, json!({ name: { "model": null, "mesh": null } }));
+        let (world, entity, warnings) = spawn(&harness);
+        assert!(warnings.is_empty(), "{name}: {warnings:?}");
+        let shape = &world.get::<Collider>(entity).expect("a collider").shape;
+        assert_eq!(serde_json::to_value(shape).expect("json"), written);
+    }
+
+    // The model and the mesh stay when the kind changes.
+    let mut data = sphere();
+    data["shape"] = json!({ "ModelConvexHull": { "model": "models/rock.glb", "mesh": "Rock" } });
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with(&dir, "Collider", data);
+    harness.get_by_label("models/rock.glb, mesh 'Rock'");
+    choose(&mut harness, "Collider shape", "ModelTriMesh");
+    let shape = component(&harness, "Collider")["shape"].clone();
+    let kept = json!({ "ModelTriMesh": { "model": "models/rock.glb", "mesh": "Rock" } });
+    assert_eq!(shape, kept);
+}

@@ -415,8 +415,21 @@ With the registry of the engine, a scene gives an entity the components of `vibe
 | `Box` | `half_extents`: three numbers |
 | `Sphere` | `radius` |
 | `Capsule`, `Cylinder`, `Cone` | `half_height`, `radius`, along the Y axis |
+| `ModelTriMesh`, `ModelConvexHull` | `model`: the path of a model file, or `null` for the model that the `Mesh` of the entity draws. `mesh`: the place of a mesh in the file from 0, its name, or `null` for every mesh that the model places. A field that is left out is `null` |
 
-The scene builder writes the same shape with `rigid_body`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder`.
+A floor whose collider is the triangles of the model that it draws, and a rock whose collider is the convex hull of one mesh of another file ([Colliders from models](../systems/physics.md#colliders-from-models)):
+
+```json
+"Mesh": { "source": { "Asset": "models/floor.glb" } },
+"RigidBody": "Static",
+"Collider": { "shape": { "ModelTriMesh": {} } }
+```
+
+```json
+"Collider": { "shape": { "ModelConvexHull": { "model": "models/rocks.glb", "mesh": "Rock" } } }
+```
+
+The scene builder writes the same shape with `rigid_body`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder`. It has no function for a shape made from a model.
 
 `PhysicsPlugin`, which is part of `DefaultPlugins`, creates the body and the collider from these components and moves the body ([Physics](../systems/physics.md), [REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
 
