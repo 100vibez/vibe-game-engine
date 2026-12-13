@@ -7,9 +7,10 @@ use std::time::Duration;
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
 use vibe_assets::{AssetId, EncodedImage, GltfScene, NormalGreen};
-use vibe_renderer::work::{CountedDevice, CountedQueue, WorkCounter};
+use vibe_renderer::work::{CountedDevice, WorkCounter};
 
 use super::copies::{Made, Makers};
+use super::texture_upload::{fill_texture, LevelData};
 use super::TextureSettings;
 
 /// The picture that a texture shows.
@@ -362,37 +363,14 @@ fn upload(
     if let Some(error) = pollster::block_on(memory.pop()) {
         return Err(error);
     }
-    let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-    write_levels(queue, &texture, source);
-    match pollster::block_on(memory.pop()) {
-        Some(error) => Err(error),
-        None => Ok(texture),
-    }
-}
-
-/// Fills a texture with the levels of its source.
-fn write_levels(queue: &wgpu::Queue, texture: &wgpu::Texture, source: &GpuTexture) {
-    for (i, data) in source.levels.iter().enumerate() {
-        queue.upload_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture,
-                mip_level: i as u32,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            data,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(source.bytes_per_row(i)),
-                rows_per_image: None,
-            },
-            // The last levels are smaller than a block, but a whole block is copied.
-            texture
-                .size()
-                .mip_level_size(i as u32, wgpu::TextureDimension::D2)
-                .physical_size(texture.format()),
-        );
-    }
+    let levels: Vec<_> = (0..source.levels.len())
+        .map(|level| LevelData {
+            bytes: &source.levels[level],
+            bytes_per_row: source.bytes_per_row(level),
+        })
+        .collect();
+    fill_texture(device, queue, &texture, &levels)?;
+    Ok(texture)
 }
 
 #[cfg(test)]

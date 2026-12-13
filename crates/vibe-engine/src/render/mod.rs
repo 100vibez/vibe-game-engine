@@ -23,6 +23,7 @@ mod state;
 mod test_gpu;
 mod text;
 mod texture_settings;
+mod texture_upload;
 mod textures;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};

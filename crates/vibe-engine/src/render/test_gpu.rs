@@ -40,3 +40,33 @@ pub(super) fn headless(width: u32, height: u32) -> Option<RenderContext> {
     eprintln!("skipped: {error}");
     None
 }
+
+/// A GPU that may use only a small part of its memory. `wgpu` then gives the same error as
+/// when all of it is used. The first limit that leaves room for a device is taken. `None` if
+/// there is no such device; whether the backend keeps to the limit is for the caller to see.
+pub(super) fn limited() -> Option<(wgpu::Device, wgpu::Queue)> {
+    keep_driver_loaded();
+    (1..=100).find_map(|percent| {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::all().with_env(),
+            memory_budget_thresholds: wgpu::MemoryBudgetThresholds {
+                for_resource_creation: Some(percent),
+                for_device_loss: None,
+            },
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
+        let options = wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            ..Default::default()
+        };
+        let adapter = pollster::block_on(instance.request_adapter(&options)).ok()?;
+        let description = wgpu::DeviceDescriptor {
+            required_limits: wgpu::Limits {
+                max_texture_dimension_2d: adapter.limits().max_texture_dimension_2d,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        pollster::block_on(adapter.request_device(&description)).ok()
+    })
+}

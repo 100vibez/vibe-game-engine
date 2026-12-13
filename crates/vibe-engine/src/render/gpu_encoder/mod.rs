@@ -44,7 +44,9 @@ use vibe_assets::gpu_texture::{
     blocks_of_level, is_close_enough, variant, BlockCompressionEncoder, EncodeError, Level,
     MipChain, TextureContent, TextureEncoder,
 };
-use vibe_renderer::work::{CountedDevice, CountedQueue};
+use vibe_renderer::work::CountedDevice;
+
+use super::texture_upload::{fill_texture, LevelData};
 
 /// Smaller textures are compressed on the processor, which is faster than starting the
 /// GPU for them.
@@ -132,7 +134,7 @@ impl GpuTextureEncoder {
             .unwrap_or_else(PoisonError::into_inner);
         let compressor = compressor.get_or_insert_with(|| Bc7Compressor::new(&self.device));
 
-        let source = self.upload(levels);
+        let source = self.upload(levels)?;
         let sizes = levels
             .iter()
             .map(|level| variant.blocks_byte_size(level.width, level.height));
@@ -203,7 +205,7 @@ impl GpuTextureEncoder {
 
     /// Sends the levels to the GPU as they are. The encoder works with the stored values,
     /// so the format is not sRGB.
-    fn upload(&self, levels: &[Level]) -> wgpu::Texture {
+    fn upload(&self, levels: &[Level]) -> Result<wgpu::Texture, String> {
         let texture = self.device.make_texture(&wgpu::TextureDescriptor {
             label: Some("Texture to Compress"),
             size: size_of(&levels[0]),
@@ -215,24 +217,16 @@ impl GpuTextureEncoder {
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
-        for (mip_level, level) in (0..).zip(levels) {
-            self.queue.upload_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &texture,
-                    mip_level,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                &level.pixels,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(4 * level.width),
-                    rows_per_image: None,
-                },
-                size_of(level),
-            );
-        }
-        texture
+        let levels: Vec<_> = levels
+            .iter()
+            .map(|level| LevelData {
+                bytes: &level.pixels,
+                bytes_per_row: 4 * level.width,
+            })
+            .collect();
+        fill_texture(&self.device, &self.queue, &texture, &levels)
+            .map_err(|err| err.to_string())?;
+        Ok(texture)
     }
 
     fn read(&self, buffer: &wgpu::Buffer) -> Result<Vec<u8>, String> {

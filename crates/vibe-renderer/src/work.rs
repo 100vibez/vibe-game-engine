@@ -197,6 +197,14 @@ pub trait CountedDevice {
     fn make_buffer(&self, desc: &wgpu::BufferDescriptor<'_>) -> wgpu::Buffer;
     /// [`DeviceExt::create_buffer_init`], counted with its contents.
     fn make_buffer_init(&self, desc: &BufferInitDescriptor<'_>) -> wgpu::Buffer;
+    /// A buffer of `size` bytes that is mapped, to fill with data for a copy to a texture or
+    /// another buffer. Counted as a buffer, and its bytes as sent.
+    ///
+    /// When the memory is not enough for it, the device stays, and an error scope for
+    /// [`wgpu::ErrorFilter::OutOfMemory`] gets the error. All other ways to send data take a
+    /// buffer that `wgpu` makes itself, and without memory for that one the device is lost
+    /// (ADR-0031).
+    fn make_upload_buffer(&self, label: &str, size: wgpu::BufferAddress) -> wgpu::Buffer;
     /// [`wgpu::Device::create_texture`], counted.
     fn make_texture(&self, desc: &wgpu::TextureDescriptor<'_>) -> wgpu::Texture;
     /// [`DeviceExt::create_texture_with_data`], counted with its contents.
@@ -234,6 +242,20 @@ impl CountedDevice for wgpu::Device {
             add(&totals.uploaded_bytes, len(desc.contents));
         });
         self.create_buffer_init(desc)
+    }
+
+    fn make_upload_buffer(&self, label: &str, size: wgpu::BufferAddress) -> wgpu::Buffer {
+        count(|totals| {
+            add(&totals.buffers, 1);
+            add(&totals.uploaded_bytes, size);
+        });
+        self.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size,
+            // Without `MAP_WRITE`, `wgpu` would map another buffer that it makes itself.
+            usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: true,
+        })
     }
 
     fn make_texture(&self, desc: &wgpu::TextureDescriptor<'_>) -> wgpu::Texture {
