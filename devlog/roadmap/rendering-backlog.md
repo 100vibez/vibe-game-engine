@@ -81,10 +81,10 @@ After the check of every file against the code (#471), with the changes since, o
 
 | Status | Count |
 |---|---|
-| Verified | 176 |
+| Verified | 181 |
 | Implemented | 13 |
-| Accepted | 1 |
-| Proposed | 13 |
+| Accepted | 2 |
+| Proposed | 12 |
 | Rejected | 1 |
 | Superseded | 1 |
 

@@ -72,6 +72,11 @@ log = "0.4"
 # unless a game asks for them, so the `fontconfig` feature is off.
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
 
+# Audio (ADR-0027). Rodio opens the sound device and mixes. Its default decoders come from
+# Symphonia, whose licence (MPL-2.0) deny.toml does not allow, so they are off: lewton reads
+# Ogg Vorbis and hound reads WAV, through rodio.
+rodio = { version = "0.23", default-features = false, features = ["playback", "lewton", "hound"] }
+
 # Physics
 rapier2d = "0.36"
 rapier3d = "0.36"

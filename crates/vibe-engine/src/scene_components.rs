@@ -1,15 +1,18 @@
 //! The component types that a scene of a game can have.
 
+use vibe_audio::{AudioListener, AudioSource};
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_scene::ComponentRegistry;
 
 /// The registry that a [`Game`](crate::Game) spawns its scenes with: the built-in components
-/// of the scene crate and the physics components.
+/// of the scene crate, the physics components and the sound components.
 ///
 /// | Name in a scene | Type |
 /// |---|---|
 /// | `RigidBody` | [`RigidBodyType`] |
 /// | `Collider` | [`Collider`]; a field that is left out takes its default |
+/// | `AudioSource` | [`AudioSource`]; a field that is left out takes its default |
+/// | `AudioListener` | [`AudioListener`], written `{}` |
 ///
 /// A `Collider` adds the box of its shape to the box of its entity, when the boxes of a
 /// world are computed ([`EntityBoxes`](vibe_scene::EntityBoxes)).
@@ -22,5 +25,7 @@ pub fn component_registry() -> ComponentRegistry {
     registry.register::<RigidBodyType>("RigidBody");
     registry.register_with_defaults::<Collider>("Collider");
     registry.extent::<Collider>(crate::world_boxes::extent_of_collider);
+    registry.register_with_defaults::<AudioSource>("AudioSource");
+    registry.register_with_defaults::<AudioListener>("AudioListener");
     registry
 }

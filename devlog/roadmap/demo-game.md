@@ -153,4 +153,4 @@ These are answered in the decision records named above, not here:
 - How the editor learns the components of a game: from a description the game writes out, or by
   building the game into the editor.
 - Whether play mode runs inside the editor's process or starts the game.
-- Which audio library (for example `kira` or `rodio` on `cpal`), and which UI toolkit for games.
+- Which UI toolkit for games. (The audio library is rodio: ADR-0027.)
