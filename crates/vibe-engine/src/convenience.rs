@@ -3,6 +3,7 @@
 //! This module provides helper types that bundle common functionality
 //! to reduce boilerplate when starting a new game.
 
+use vibe_audio::AudioPlugin;
 use vibe_core::{App, CorePlugin, Plugin};
 use vibe_physics::PhysicsPlugin;
 
@@ -13,6 +14,8 @@ use vibe_physics::PhysicsPlugin;
 /// - [`InputPlugin`](vibe_input::InputPlugin) - The input resources and the systems that write them
 /// - `AssetPlugin` - The table of asset names and the systems that derive the handles
 /// - [`PhysicsPlugin`] - Physics simulation
+/// - [`AudioPlugin`] - Sounds and music; the sound device is opened when the first
+///   `AudioSource` appears
 ///
 /// Drawing needs no plugin: `Game` adds the system that draws the frame with
 /// `setup_renderer`.
@@ -39,6 +42,7 @@ impl Plugin for DefaultPlugins {
         app.add_plugin(vibe_input::InputPlugin);
         app.add_plugin(crate::asset_handles::AssetPlugin);
         app.add_plugin(PhysicsPlugin);
+        app.add_plugin(AudioPlugin);
     }
 
     fn name(&self) -> &'static str {

@@ -7,7 +7,7 @@
 //! that of the picture.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -119,7 +119,9 @@ fn req_editor_019_a_picture_is_read_from_the_cache_folder_while_the_image_is_unc
     assert_eq!(kept.len(), 1, "the picture of brick.png is kept: {kept:?}");
 
     // A kept picture of 2 by 2 pixels: shown, it can only come from the cache folder.
-    let mut marker = Vec::new();
+    // The first 24 bytes name the version of the image.
+    let mut marker = std::fs::read(&kept[0]).expect("kept picture is read");
+    marker.truncate(24);
     marker.extend(2u32.to_le_bytes());
     marker.extend(2u32.to_le_bytes());
     marker.extend([255u8; 16]);
@@ -132,6 +134,44 @@ fn req_editor_019_a_picture_is_read_from_the_cache_folder_while_the_image_is_unc
     write_image(&content.join("Textures/brick.png"), [20, 160, 60]);
     let harness = showing_brick(reopen(&dir, &content));
     assert_eq!(picture_sizes(&harness, "brick.png"), [PICTURE]);
+}
+
+/// Changes brick.png to an image of another shape, whose time is what `time` makes of that of the
+/// kept picture, presses Refresh, and waits for the new picture.
+fn refresh_after_a_change(time: impl Fn(SystemTime) -> SystemTime) {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, content) = session(&dir);
+    let mut harness = showing_brick(session);
+    let kept = std::fs::metadata(&cached_files(&content)[0]).expect("a picture is kept");
+
+    let path = content.join("Textures/brick.png");
+    let wide = image::RgbaImage::from_pixel(64, 16, image::Rgba([200, 30, 30, 255]));
+    wide.save(&path).expect("image is written");
+    let file = std::fs::File::options().write(true).open(&path);
+    file.and_then(|file| file.set_modified(time(kept.modified()?)))
+        .expect("the time of the image is set");
+
+    toolbar_button(&harness, "Refresh").click();
+    harness.run();
+    let start = Instant::now();
+    while picture_sizes(&harness, "brick.png") != [[128, 32]] {
+        assert!(start.elapsed() < THUMBNAIL_TIMEOUT, "no new picture");
+        std::thread::sleep(Duration::from_millis(10));
+        harness.run();
+    }
+}
+
+/// The clock of a file system has steps of some milliseconds, so an image can change at the
+/// same time as its picture was kept (#592).
+#[test]
+fn req_editor_019_an_image_that_changed_in_the_same_moment_is_read_again() {
+    refresh_after_a_change(|kept| kept);
+}
+
+/// A copy can bring its old time along (#592).
+#[test]
+fn req_editor_019_an_older_file_in_the_place_of_the_image_is_read_again() {
+    refresh_after_a_change(|kept| kept - Duration::from_secs(3600));
 }
 
 #[test]

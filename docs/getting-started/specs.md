@@ -34,7 +34,7 @@ Only the crate `bevy_ecs` is used. The app loop, the renderer and everything els
 | `vibe-physics` | Rapier integration | `vibe-core` |
 | `vibe-scene` | Scene documents, the entity builder, spawning | `vibe-core`, `vibe-renderer` |
 | `vibe-assets` | Texture and glTF loading, asset identifiers, asset packs | `vibe-core` |
-| `vibe-audio` | Placeholder; no audio is implemented | |
+| `vibe-audio` | Sounds and music, volumes, sound placed in the world | `vibe-core`, `vibe-assets` |
 | `vibe-text` | Fonts and text layout, without the GPU | |
 | `vibe-engine` | The crate games depend on: `Game`, the prelude, the link between ECS and renderer | all of the above |
 | `vibe-editor` | Scene editor (binary), built on egui | `vibe-core`, `vibe-renderer`, `vibe-scene`, `vibe-assets`, `vibe-text` |

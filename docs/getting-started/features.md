@@ -40,13 +40,15 @@ See [Input](../systems/input.md). Missing parts are listed there, and recorded a
 
 ## Physics
 
-Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events; ray casts. The picture shows a moving body between its last two steps, so it moves evenly at any rate of the display. Bodies and colliders can come from a scene file.
+Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events; ray casts; characters that walk, climb steps and slopes, jump and push boxes. The picture shows a moving body between its last two steps, so it moves evenly at any rate of the display. Bodies and colliders can come from a scene file.
 
-Not there yet: no event reports the force of a contact, and there are no joints or character controller. See [Physics](../systems/physics.md).
+Not there yet: no event reports the force of a contact, and there are no joints. See [Physics](../systems/physics.md).
 
 ## Audio
 
-Not implemented.
+Sounds and music from WAV and Ogg Vorbis files, played once or in a loop, decoded at once or while they play, by `AudioPlugin`, which is part of `DefaultPlugins`: volume and pitch for each sound, volumes for music, effects and all sounds, and sounds placed in the world, quieter with distance and from the left or the right of the listener on the camera. The components `AudioSource` and `AudioListener` can come from a scene file. Without a sound device a game runs and plays nothing.
+
+Not there yet: no MP3, FLAC or Opus, no effects such as reverb or Doppler, and sounds are not in the asset stores. See [Audio](../systems/audio.md).
 
 ## Editor
 

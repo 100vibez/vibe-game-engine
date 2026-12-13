@@ -77,14 +77,14 @@ choice between real alternatives.
 |---|---|---|---|
 | G1 | **Demo project and crate**: a project folder with its `.vproject`, scenes and fetched content, and a crate that runs it. **Done** (#561, pull request #568): `demo/project/` and the crate `vibe-demo` in `demo/game/`, [ADR-0023](../../docs/decisions/ADR-0023-demo-and-game-projects.md) | Somewhere for the demo to live. A new workspace member changes the root `Cargo.toml`, so it has its own issue. | Yes: where it lives, and how a game finds its project |
 | G2 | **The engine reads the project**: start scene and content folders from the `.vproject`. **Done** (#561, pull request #568): `Project::open` and `Game::project`, REQ-ASSET-019 to 021 | Until #561 only the editor read it (`crates/vibe-editor/src/project.rs`) | With G1 |
-| G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: what the engine offers over Rapier's |
+| G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: [ADR-0025](../../docs/decisions/ADR-0025-character-controller.md). Built in #570 (issue #563): REQ-PHYS-020 to REQ-PHYS-024 |
 | G4 | **Ray casts with normals and filters**, and shape casts | Picking up and using things; the ground under the player | No |
 | G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file. Issue #564, pull request #569: REQ-INPUT-008 to 012 | Walking and looking; keys the player can change later | Written: `docs/decisions/ADR-0024-actions-with-a-value.md`, because the public API of `vibe-input` changes (`devlog/process/sdlc.md`, 4.3) |
 | G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | Yes: [ADR-0030](../../docs/decisions/ADR-0030-colliders-from-models.md). Built in #583 (issue #582): REQ-PHYS-025 to REQ-PHYS-028 |
 | G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: [ADR-0028](../../docs/decisions/ADR-0028-game-types-in-the-editor.md), the game writes `Components.vtypes`. In review: #580 (REQ-EDITOR-073 to 077) |
 | G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Decided in ADR-0028: the editor starts the program of the game on the scene. How it names and starts the program is still open |
 | G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | No |
-| G10 | **Audio**: sounds and music, volume, sounds placed in 3D | `crates/vibe-audio` plays nothing | Yes: which library |
+| G10 | **Audio**: sounds and music, volume, sounds placed in 3D | Done in #577: rodio, [ADR-0027](../../docs/decisions/ADR-0027-sound.md), REQ-AUDIO-001 to 005 | Yes: which library |
 | G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing | The main and pause menus | Yes: which toolkit |
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
@@ -154,4 +154,4 @@ These are answered in the decision records named above, not here:
 - How the editor learns the components of a game, and whether play mode runs inside the
   editor's process: answered by ADR-0028. The game writes a description of its components into
   its project, and play mode starts the program of the game.
-- Which audio library (for example `kira` or `rodio` on `cpal`), and which UI toolkit for games.
+- Which UI toolkit for games. (The audio library is rodio: ADR-0027.)

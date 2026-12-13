@@ -29,7 +29,7 @@ A picture tells textures apart faster than a name. The old interface prepares th
 
 Tests with `egui_kittest` in `crates/vibe-editor/tests/assets/main.rs`, named `req_editor_019_*`. The snapshot is `tests/snapshots/assets_pane.png`.
 
-`crates/vibe-editor/tests/assets/thumbnails.rs` checks criterion 2 and criterion 4 through the project's cache folder, the frames and the textures that egui holds: `req_editor_019_pictures_are_made_on_a_background_thread`, `req_editor_019_a_picture_is_read_from_the_cache_folder_while_the_image_is_unchanged` and `req_editor_019_refresh_reads_the_pictures_again_from_the_files`.
+`crates/vibe-editor/tests/assets/thumbnails.rs` checks criterion 2 and criterion 4 through the project's cache folder, the frames and the textures that egui holds: `req_editor_019_pictures_are_made_on_a_background_thread`, `req_editor_019_a_picture_is_read_from_the_cache_folder_while_the_image_is_unchanged` and `req_editor_019_refresh_reads_the_pictures_again_from_the_files`. An image counts as unchanged while its time and its length are those that it had when its picture was asked for (#592): `req_editor_019_an_image_that_changed_in_the_same_moment_is_read_again` and `req_editor_019_an_older_file_in_the_place_of_the_image_is_read_again`.
 
 The limit of eight requests in one frame is checked by `req_editor_019_at_most_eight_pictures_are_asked_for_in_a_frame_of_two_passes`, a unit test in `crates/vibe-editor/src/shell/assets/thumbnails.rs`. It runs one frame of egui in two passes, which a test through `egui_kittest` cannot do: its harness runs at least two frames when it starts (#491).
 
