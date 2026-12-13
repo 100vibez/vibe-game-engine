@@ -49,7 +49,7 @@ Everything else is sent as before: the rows of objects, uniforms, glyphs and the
 
 ## Consequences
 
-- The counts of a frame (`FrameCounts`) in which a texture is loaded have the buffers for it, and the bytes as they are sent. A row in a buffer has a multiple of 256 bytes, so these are a few more than the texture has. A frame without loading has the same counts as before.
+- The counts of a frame (`FrameCounts`) in which a texture is loaded have the buffers for it, which `wgpu` made uncounted before, and the bytes as they are sent. A row in a buffer has a multiple of 256 bytes, which adds most for small textures. The first frame of `materials-64` in `tools/benchmark/counts.json` has 192 textures of materials: 192 buffers more, and 53.0 MB sent in place of 49.5 MB. Every frame without loading has the same counts as before.
 - A texture of more than 32 MB, or several that are added one after the other, can wait for the GPU, also in a running game. One of 4096×4096 pixels has 22 MB when it is compressed and does not wait if it is the only one in its frame.
 - When `wgpu` treats a lack of memory in `write_texture` as an error that a program can handle, this can be taken back.
 - A lost device is still not made again (option 3).

@@ -52,11 +52,11 @@
       "first_frame": {
         "draw_calls": 271,
         "triangles": 1775056,
-        "buffers": 70,
+        "buffers": 262,
         "textures": 245,
         "bind_groups": 138,
         "pipelines": 34,
-        "uploaded_bytes": 49513156
+        "uploaded_bytes": 52959428
       },
       "frames": {
         "draw_calls": 7776,
