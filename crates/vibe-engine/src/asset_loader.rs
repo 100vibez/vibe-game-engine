@@ -7,7 +7,7 @@ use std::path::Path;
 
 use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
-    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, NormalGreen,
+    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, PictureSettings,
 };
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Resource, World};
@@ -32,14 +32,14 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
     match named {
         Named::Model(_) => {
             let mut scene = GltfLoader::load_with(reader, file).map_err(|err| err.to_string())?;
-            scene.normal_green = normal_green(reader, file);
+            scene.picture_settings = picture_settings(reader, file);
             Ok(Content::Model(scene))
         }
         Named::Image(_) => {
             let image = EncodedImage::new(bytes()?);
             let image = image.map_err(|err| err.to_string())?;
-            let green = normal_green(reader, file);
-            Ok(Content::Image(image.with_normal_green(green)))
+            let settings = picture_settings(reader, file);
+            Ok(Content::Image(image.with_settings(settings)))
         }
         Named::Sky(_) => {
             let picture = HdrLoader::load_from_bytes(&bytes()?);
@@ -60,15 +60,15 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
     }
 }
 
-/// Where green points in the normal maps of a file, by the settings beside it (REQ-RND-038).
-/// Settings that cannot be read do not keep the asset from being loaded.
-fn normal_green(reader: &AssetReader, file: &str) -> NormalGreen {
+/// How textures are made from the pictures of a file and read, by the settings beside it
+/// (REQ-RND-038, REQ-RND-041). Settings that cannot be read do not keep the asset from being
+/// loaded.
+fn picture_settings(reader: &AssetReader, file: &str) -> PictureSettings {
     let settings = ImportSettings::beside(reader, file).unwrap_or_else(|err| {
         log::error!("The import settings of '{file}' are not used: {err}");
         None
     });
-    let green = settings.and_then(|settings| settings.normal_green);
-    green.unwrap_or_default()
+    settings.unwrap_or_default().picture()
 }
 
 /// Loads assets into the stores of a world that has no systems. A world without the stores

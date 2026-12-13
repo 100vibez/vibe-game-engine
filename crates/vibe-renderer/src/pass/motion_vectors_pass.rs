@@ -394,7 +394,6 @@ impl ObjectMotion {
             device,
             &material_layout,
             &textures.material_views(),
-            &textures.sampler,
             "Object Motion Default Material",
         );
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

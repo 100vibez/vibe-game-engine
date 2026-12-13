@@ -1,8 +1,8 @@
-//! The settings that a pack has to carry beside its assets (REQ-RND-038).
+//! The settings that a pack has to carry beside its assets (REQ-RND-038, REQ-RND-041).
 
 use std::io;
 
-use crate::{vmeta_path_for, AssetPath, AssetReader, AssetRoot, ImportSettings};
+use crate::{vmeta_path_for, AssetPath, AssetReader, AssetRoot, ImportSettings, PictureSettings};
 
 use super::AssetPackError;
 
@@ -24,7 +24,7 @@ pub(super) fn names_of_settings(
             file: vmeta_path_for(&file).to_string_lossy().into_owned(),
             error: io::Error::new(io::ErrorKind::InvalidData, error),
         })?;
-        if settings.is_some_and(|settings| settings.normal_green.is_some()) {
+        if settings.is_some_and(|settings| settings.picture() != PictureSettings::default()) {
             found.push(settings_name);
         }
     }

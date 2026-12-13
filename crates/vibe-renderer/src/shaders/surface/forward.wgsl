@@ -35,9 +35,13 @@ const HAS_OCCLUSION_TEXTURE: u32 = 16u;
 @group(4) @binding(0) var base_color_texture: texture_2d<f32>;
 @group(4) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
 @group(4) @binding(2) var normal_texture: texture_2d<f32>;
-@group(4) @binding(3) var material_sampler: sampler;
+@group(4) @binding(3) var base_color_sampler: sampler;
 @group(4) @binding(4) var emissive_texture: texture_2d<f32>;
 @group(4) @binding(5) var occlusion_texture: texture_2d<f32>;
+@group(4) @binding(6) var metallic_roughness_sampler: sampler;
+@group(4) @binding(7) var normal_sampler: sampler;
+@group(4) @binding(8) var emissive_sampler: sampler;
+@group(4) @binding(9) var occlusion_sampler: sampler;
 
 // Row of the object that the pixel belongs to.
 var<private> object_row: u32;
@@ -140,7 +144,7 @@ fn apply_normal_mapping(T: vec3<f32>, N: vec3<f32>, bitangent_sign: f32, uv: vec
 
     // Sample normal map and convert from [0, 1] to [-1, 1]. Z is not stored,
     // because the length is always 1.
-    let mapped = textureSampleBias(normal_texture, material_sampler, uv, camera.camera_position.w).xy * 2.0 - 1.0;
+    let mapped = textureSampleBias(normal_texture, normal_sampler, uv, camera.camera_position.w).xy * 2.0 - 1.0;
     let z = sqrt(max(1.0 - dot(mapped, mapped), 0.0));
 
     // Apply normal scale (strength)
@@ -175,7 +179,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
 
     var base_color = model.base_color;
     if has_texture(flags, HAS_BASE_COLOR_TEXTURE) {
-        base_color *= textureSampleBias(base_color_texture, material_sampler, in.uv, camera.camera_position.w);
+        base_color *= textureSampleBias(base_color_texture, base_color_sampler, in.uv, camera.camera_position.w);
     }
     // Holes are cut, and not blended.
     let cutoff = model.texture_params.z;
@@ -202,17 +206,17 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     surface.roughness = model.metallic_roughness.y;
     if has_texture(flags, HAS_METALLIC_ROUGHNESS_TEXTURE) {
         // Red is roughness and green is metalness.
-        let sampled = textureSampleBias(metallic_roughness_texture, material_sampler, in.uv, camera.camera_position.w);
+        let sampled = textureSampleBias(metallic_roughness_texture, metallic_roughness_sampler, in.uv, camera.camera_position.w);
         surface.roughness *= sampled.r;
         surface.metallic *= sampled.g;
     }
     surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z;
     if has_texture(flags, HAS_EMISSIVE_TEXTURE) {
-        surface.emissive *= textureSampleBias(emissive_texture, material_sampler, in.uv, camera.camera_position.w).rgb;
+        surface.emissive *= textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w).rgb;
     }
     surface.occlusion = 1.0;
     if has_texture(flags, HAS_OCCLUSION_TEXTURE) {
-        let sampled = textureSampleBias(occlusion_texture, material_sampler, in.uv, camera.camera_position.w).r;
+        let sampled = textureSampleBias(occlusion_texture, occlusion_sampler, in.uv, camera.camera_position.w).r;
         surface.occlusion = mix(1.0, sampled, model.texture_params.y);
     }
     surface.pixel = vec2<i32>(in.clip_position.xy);

@@ -47,7 +47,7 @@ pub use bindings::{
     create_camera_bind_group_layout, create_fog_bind_group_layout, create_ibl_bind_group,
     create_ibl_bind_group_layout, create_lighting_bind_group_layout,
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    create_shadow_bind_group_layout, MaterialTextureViews,
+    create_shadow_bind_group_layout, MaterialTextureViews, SampledView,
 };
 pub use forward::PbrPipeline;
 pub use surface_shader::{SurfaceEntry, SurfaceShader};

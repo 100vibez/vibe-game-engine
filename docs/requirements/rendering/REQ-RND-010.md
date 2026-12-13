@@ -45,4 +45,4 @@ That criteria 5 and 6 report a problem once was checked by inspection: a model a
 
 Depends on REQ-RND-009. REQ-RND-004 (normal maps) and REQ-RND-005 (mipmaps) apply to these textures too.
 
-Not covered: a second set of texture coordinates, texture transforms (`KHR_texture_transform`), compressed textures (KTX2) and the sampler settings of the file. Textures always repeat, as they do for a `Material`.
+Not covered: a second set of texture coordinates, texture transforms (`KHR_texture_transform`), compressed textures (KTX2) and the sampler settings of the file. Textures repeat, as they do for a `Material`, unless the settings beside the picture or the model say otherwise (REQ-RND-041).

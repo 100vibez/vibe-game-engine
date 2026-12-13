@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 /// A model of two squares next to each other that face the camera. The left one
 /// uses material 0 and the right one material 1. `content` has the materials,
 /// textures and images.
-pub(super) fn two_squares(content: Value) -> (Value, Vec<u8>) {
+pub(crate) fn two_squares(content: Value) -> (Value, Vec<u8>) {
     let mut floats: Vec<f32> = Vec::new();
     for x in [-2.0, 0.0] {
         floats.extend([x, -1.0, 0.0, x + 2.0, -1.0, 0.0]);

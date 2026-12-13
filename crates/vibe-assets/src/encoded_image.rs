@@ -4,7 +4,7 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use crate::texture::TextureError;
-use crate::NormalGreen;
+use crate::PictureSettings;
 
 /// The content of a picture file, such as a PNG or a JPEG, as it was read.
 ///
@@ -22,7 +22,7 @@ pub struct EncodedImage {
     bytes: Arc<[u8]>,
     width: u32,
     height: u32,
-    normal_green: NormalGreen,
+    settings: PictureSettings,
 }
 
 impl EncodedImage {
@@ -47,22 +47,22 @@ impl EncodedImage {
             bytes: bytes.into(),
             width,
             height,
-            normal_green: NormalGreen::default(),
+            settings: PictureSettings::default(),
         })
     }
 
-    /// Says where green points if the picture is used as a normal map. A new picture has
-    /// [`NormalGreen::Up`].
+    /// Says how textures are made from the picture and read. A new picture has the default
+    /// settings.
     #[must_use]
-    pub fn with_normal_green(mut self, green: NormalGreen) -> Self {
-        self.normal_green = green;
+    pub fn with_settings(mut self, settings: PictureSettings) -> Self {
+        self.settings = settings;
         self
     }
 
-    /// Where green points if the picture is used as a normal map.
+    /// How textures are made from the picture and read.
     #[must_use]
-    pub fn normal_green(&self) -> NormalGreen {
-        self.normal_green
+    pub fn settings(&self) -> PictureSettings {
+        self.settings
     }
 
     /// The bytes of the file.

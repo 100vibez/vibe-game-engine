@@ -69,82 +69,41 @@ pub fn create_shadow_bind_group_layout(
     })
 }
 
-/// Creates a material texture bind group layout for PBR rendering.
+/// The bindings of a material: the texture and the sampler of each, in the order base colour,
+/// metallic and roughness, normal, emissive and occlusion.
+///
+/// The shaders that only need the opacity of the base colour read the first pair.
+const MATERIAL_BINDINGS: [(u32, u32); 5] = [(0, 3), (1, 6), (2, 7), (4, 8), (5, 9)];
+
+/// Creates the bind group layout for the textures of a material. Each texture has a sampler of
+/// its own (ADR-0034).
 ///
 /// Layout: Group 4
-/// - Binding 0: Base color texture
-/// - Binding 1: Metallic-roughness texture
-/// - Binding 2: Normal map texture
-/// - Binding 3: Material sampler
-/// - Binding 4: Emissive texture
-/// - Binding 5: Occlusion texture
+/// - Binding 0: Base color texture, sampled with binding 3
+/// - Binding 1: Metallic-roughness texture, sampled with binding 6
+/// - Binding 2: Normal map texture, sampled with binding 7
+/// - Binding 4: Emissive texture, sampled with binding 8
+/// - Binding 5: Occlusion texture, sampled with binding 9
 pub fn create_material_texture_bind_group_layout(device: &Device, label: &str) -> BindGroupLayout {
+    let texture = wgpu::BindingType::Texture {
+        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+        view_dimension: wgpu::TextureViewDimension::D2,
+        multisampled: false,
+    };
+    let sampler = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
+    let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty,
+        count: None,
+    };
+    let entries: Vec<_> = MATERIAL_BINDINGS
+        .into_iter()
+        .flat_map(|(view, with)| [entry(view, texture), entry(with, sampler)])
+        .collect();
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
-        entries: &[
-            // binding 0: base_color_texture (texture_2d<f32>)
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            // binding 1: metallic_roughness_texture (texture_2d<f32>)
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            // binding 2: normal_texture (texture_2d<f32>)
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            // binding 3: material_sampler (sampler)
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            // binding 4: emissive_texture (texture_2d<f32>)
-            wgpu::BindGroupLayoutEntry {
-                binding: 4,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            // binding 5: occlusion_texture (texture_2d<f32>)
-            wgpu::BindGroupLayoutEntry {
-                binding: 5,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-        ],
+        entries: &entries,
     })
 }
 
@@ -309,18 +268,27 @@ pub(crate) fn shadow_bind_group(
     })
 }
 
-/// Texture views of a material. Unused slots need a fallback texture.
+/// A texture, and what reads it.
+#[derive(Clone, Copy)]
+pub struct SampledView<'a> {
+    /// The texture.
+    pub view: &'a TextureView,
+    /// How the shaders read it: its filter, and what is outside its edges.
+    pub sampler: &'a Sampler,
+}
+
+/// Textures of a material. Unused slots need a fallback texture.
 pub struct MaterialTextureViews<'a> {
     /// Base colour, with opacity in alpha.
-    pub base_color: &'a TextureView,
+    pub base_color: SampledView<'a>,
     /// Roughness in green and metallic in blue.
-    pub metallic_roughness: &'a TextureView,
+    pub metallic_roughness: SampledView<'a>,
     /// Tangent-space normal map.
-    pub normal: &'a TextureView,
+    pub normal: SampledView<'a>,
     /// Emitted light.
-    pub emissive: &'a TextureView,
+    pub emissive: SampledView<'a>,
     /// Ambient occlusion in red.
-    pub occlusion: &'a TextureView,
+    pub occlusion: SampledView<'a>,
 }
 
 /// Creates a material texture bind group.
@@ -328,27 +296,30 @@ pub fn create_material_texture_bind_group(
     device: &Device,
     layout: &BindGroupLayout,
     views: &MaterialTextureViews<'_>,
-    sampler: &Sampler,
     label: &str,
 ) -> BindGroup {
-    let texture = |binding, view| wgpu::BindGroupEntry {
-        binding,
-        resource: wgpu::BindingResource::TextureView(view),
-    };
+    let views = [
+        views.base_color,
+        views.metallic_roughness,
+        views.normal,
+        views.emissive,
+        views.occlusion,
+    ];
+    let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+    let entries: Vec<_> = MATERIAL_BINDINGS
+        .into_iter()
+        .zip(views)
+        .flat_map(|((view, with), texture)| {
+            [
+                entry(view, wgpu::BindingResource::TextureView(texture.view)),
+                entry(with, wgpu::BindingResource::Sampler(texture.sampler)),
+            ]
+        })
+        .collect();
     device.make_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,
-        entries: &[
-            texture(0, views.base_color),
-            texture(1, views.metallic_roughness),
-            texture(2, views.normal),
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            texture(4, views.emissive),
-            texture(5, views.occlusion),
-        ],
+        entries: &entries,
     })
 }
 

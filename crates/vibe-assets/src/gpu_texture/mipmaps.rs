@@ -20,7 +20,8 @@ pub struct Level {
 pub struct MipChain {
     /// What the image holds.
     pub content: TextureContent,
-    /// The sizes, from the largest to the smallest one.
+    /// The sizes, from the largest to the smallest one. An encoder gets only the largest one
+    /// for a picture whose settings turn the others off.
     pub levels: Vec<Level>,
     /// Whether any pixel is transparent. Encoders need to know, because some drop the
     /// transparency of images that they are told to be solid.

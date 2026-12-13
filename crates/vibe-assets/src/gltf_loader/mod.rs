@@ -9,7 +9,7 @@ mod materials;
 use std::path::Path;
 use thiserror::Error;
 
-use crate::{AssetReader, NormalGreen};
+use crate::{AssetReader, PictureSettings};
 
 pub use materials::{GltfAlphaMode, GltfMaterial, GltfTexture};
 
@@ -87,9 +87,9 @@ pub struct GltfScene {
     /// All textures in the scene.
     pub textures: Vec<GltfTexture>,
 
-    /// Where green points in the normal maps that are inside the file. The loader gives what
-    /// glTF says. The engine sets what the import settings of the file say.
-    pub normal_green: NormalGreen,
+    /// How textures are made from the pictures inside the file and read. The loader gives the
+    /// defaults. The engine sets what the import settings of the file say.
+    pub picture_settings: PictureSettings,
 }
 
 /// GLTF file loader.
@@ -261,7 +261,7 @@ impl GltfLoader {
             meshes,
             materials,
             textures,
-            normal_green: NormalGreen::default(),
+            picture_settings: PictureSettings::default(),
         })
     }
 

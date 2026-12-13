@@ -2,6 +2,7 @@ use std::sync::atomic::AtomicUsize;
 
 use super::super::{compressed_bytes, EncodeError};
 use super::*;
+use crate::{TextureEdges, TextureFilter};
 
 /// Counts how often it is used, and writes a number into all blocks.
 #[derive(Default)]
@@ -44,6 +45,13 @@ fn png(width: u32, height: u32, value: u8) -> Vec<u8> {
         .write_to(&mut bytes, image::ImageFormat::Png)
         .expect("a picture can be encoded");
     bytes.into_inner()
+}
+
+fn green_points(normal_green: NormalGreen) -> PictureSettings {
+    PictureSettings {
+        normal_green,
+        ..Default::default()
+    }
 }
 
 fn files(folder: &Path) -> usize {
@@ -178,7 +186,7 @@ fn green_that_points_down_is_turned_around_in_normal_maps_only() {
     let contents = [TextureContent::Normal, TextureContent::Color];
     let pixels = TextureImporter::new(None, None);
     let import = |green: u8, points: NormalGreen| {
-        let textures = pixels.import_with("test", &encode(green), &contents, points);
+        let textures = pixels.import_with("test", &encode(green), &contents, green_points(points));
         textures.expect("a png")
     };
 
@@ -197,7 +205,7 @@ fn a_normal_map_is_kept_once_for_each_way_that_green_points() {
     let source = png(256, 256, 10);
     let contents = [TextureContent::Normal, TextureContent::Color];
     let import = |points| {
-        let textures = importer.import_with("test", &source, &contents, points);
+        let textures = importer.import_with("test", &source, &contents, green_points(points));
         textures.expect("a png")
     };
 
@@ -210,4 +218,107 @@ fn a_normal_map_is_kept_once_for_each_way_that_green_points() {
     import(NormalGreen::Up);
     assert_eq!(encoder.calls.load(Ordering::Relaxed), 3);
     assert_eq!(files(folder.path()), 3);
+}
+
+/// Textures of a picture without smaller versions.
+const ONE_SIZE: PictureSettings = PictureSettings {
+    normal_green: NormalGreen::Up,
+    filter: TextureFilter::Linear,
+    edges: TextureEdges::Repeat,
+    generate_mips: false,
+    compression: PictureCompression::Blocks,
+};
+
+// REQ-RND-041, criterion 3
+#[test]
+fn req_rnd_041_a_texture_without_smaller_versions_has_one_level() {
+    let image = image::RgbaImage::from_fn(8, 8, |x, y| image::Rgba([x as u8 * 30, 9, y as u8, 80]));
+    let mut source = std::io::Cursor::new(Vec::new());
+    image
+        .write_to(&mut source, image::ImageFormat::Png)
+        .expect("a picture can be encoded");
+    let compressed: Arc<dyn TextureEncoder> = Arc::new(Counting::default());
+    for encoder in [None, Some(compressed)] {
+        let importer = TextureImporter::new(encoder, None);
+        let import = |settings| {
+            let contents = [TextureContent::Color, TextureContent::Occlusion];
+            let textures = importer.import_with("test", source.get_ref(), &contents, settings);
+            textures.expect("a png")
+        };
+
+        let one_size = import(ONE_SIZE);
+        let all_sizes = import(PictureSettings::default());
+
+        for (one, all) in one_size.iter().zip(&all_sizes) {
+            assert_eq!((one.levels.len(), all.levels.len()), (1, 4));
+            assert_eq!(one.levels[0], all.levels[0]);
+            assert_eq!(one.is_compressed, all.is_compressed);
+            // The light that the surface throws back does not depend on the setting.
+            assert_eq!(one.average_color, all.average_color);
+        }
+    }
+}
+
+// REQ-RND-041, criterion 4
+#[test]
+fn req_rnd_041_a_texture_without_compression_has_the_pixels_of_the_picture() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder.clone()), Some(folder.path().to_path_buf()));
+    let settings = PictureSettings {
+        compression: PictureCompression::None,
+        ..Default::default()
+    };
+
+    let textures = importer.import_with(
+        "test",
+        &png(256, 256, 77),
+        &[TextureContent::Color],
+        settings,
+    );
+
+    let texture = textures.expect("a png").remove(0);
+    assert!(!texture.is_compressed);
+    assert_eq!(texture.levels[0], [77, 50, 100, 255].repeat(256 * 256));
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 0);
+    assert_eq!(files(folder.path()), 0, "only compressed textures are kept");
+}
+
+// REQ-RND-041, criterion 6
+#[test]
+fn req_rnd_041_textures_of_different_settings_are_kept_apart() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder.clone()), Some(folder.path().to_path_buf()));
+    let source = png(256, 256, 10);
+    let import = |settings| {
+        let textures = importer.import_with("test", &source, &[TextureContent::Color], settings);
+        textures.expect("a png").remove(0)
+    };
+    let uncompressed = PictureSettings {
+        compression: PictureCompression::None,
+        ..Default::default()
+    };
+    let sampled = PictureSettings {
+        filter: TextureFilter::Nearest,
+        edges: TextureEdges::Clamp,
+        ..Default::default()
+    };
+    let first = [PictureSettings::default(), ONE_SIZE, uncompressed].map(import);
+    assert_eq!(
+        first.each_ref().map(|texture| texture.levels.len()),
+        [9, 1, 9]
+    );
+    assert_eq!(
+        first.each_ref().map(|texture| texture.is_compressed),
+        [true, true, false]
+    );
+
+    // Each is found again, and none in the place of another.
+    let again = [PictureSettings::default(), ONE_SIZE, uncompressed].map(import);
+    assert_eq!(again, first);
+    // How a texture is read changes nothing in it, so it is compressed once.
+    assert_eq!(import(sampled), first[0]);
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 2);
+    assert_eq!(files(folder.path()), 2);
 }

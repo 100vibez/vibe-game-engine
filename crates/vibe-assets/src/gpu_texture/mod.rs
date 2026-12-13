@@ -90,7 +90,8 @@ pub struct GpuTexture {
     pub width: u32,
     /// Height of the largest level in pixels.
     pub height: u32,
-    /// The data of each level, from the largest one to a single pixel.
+    /// The data of each level, from the largest one to a single pixel. Only the largest one
+    /// for a picture whose settings ask for no smaller versions.
     pub levels: Vec<Vec<u8>>,
     /// The average of a colour texture, in linear light.
     pub average_color: [f32; 3],

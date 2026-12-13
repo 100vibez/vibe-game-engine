@@ -9,8 +9,8 @@ use crate::common::*;
 
 mod files;
 
-use files::{folder, two_squares};
-pub(crate) use files::{write_file, write_glb, write_gltf, write_image};
+use files::folder;
+pub(crate) use files::{two_squares, write_file, write_glb, write_gltf, write_image};
 
 const RED: [u8; 4] = [230, 20, 20, 255];
 const BLUE: [u8; 4] = [20, 20, 230, 255];

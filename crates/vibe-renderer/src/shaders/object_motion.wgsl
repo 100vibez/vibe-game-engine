@@ -29,7 +29,7 @@ struct ModelUniform {
 const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
 
 @group(2) @binding(0) var base_color_texture: texture_2d<f32>;
-@group(2) @binding(3) var material_sampler: sampler;
+@group(2) @binding(3) var base_color_sampler: sampler;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -74,7 +74,7 @@ fn fs_masked(in: VertexOutput) -> @location(0) vec2<f32> {
     let params = objects[in.row].texture_params;
     var alpha = objects[in.row].base_color.a;
     // Sampled always, as the GPU needs neighbouring pixels to do the same.
-    let sampled = textureSample(base_color_texture, material_sampler, in.uv).a;
+    let sampled = textureSample(base_color_texture, base_color_sampler, in.uv).a;
     if (u32(params.x) & HAS_BASE_COLOR_TEXTURE) != 0u {
         alpha *= sampled;
     }

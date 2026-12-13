@@ -86,7 +86,7 @@ fn test_gltf_scene_creation() {
         meshes: vec![],
         materials: vec![],
         textures: vec![],
-        normal_green: Default::default(),
+        picture_settings: Default::default(),
     };
 
     assert_eq!(scene.meshes.len(), 0);

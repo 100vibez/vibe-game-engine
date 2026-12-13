@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
-use vibe_assets::{AssetId, EncodedImage, GltfScene, NormalGreen};
+use vibe_assets::{AssetId, EncodedImage, GltfScene, PictureSettings, TextureEdges, TextureFilter};
 use vibe_renderer::work::{CountedDevice, WorkCounter};
+use vibe_renderer::{create_material_sampler, SampledView};
 
 use super::copies::{Made, Makers};
 use super::texture_upload::{LevelData, Uploads};
@@ -39,11 +40,11 @@ impl PictureSource {
         }
     }
 
-    /// Where green points if the picture is a normal map.
-    fn normal_green(&self) -> NormalGreen {
+    /// How textures are made from the picture and read.
+    fn settings(&self) -> PictureSettings {
         match self {
-            Self::File(picture) => picture.normal_green(),
-            Self::InModel(scene, _) => scene.normal_green,
+            Self::File(picture) => picture.settings(),
+            Self::InModel(scene, _) => scene.picture_settings,
         }
     }
 }
@@ -64,6 +65,9 @@ pub(super) const MATERIAL_CONTENTS: [TextureContent; 5] = [
 /// A texture is known by its picture, and by what it is used for. One image can hold
 /// roughness and occlusion, for example, and becomes a texture for each.
 type Key = (TextureId, TextureContent);
+
+/// What decides the sampler of a texture.
+type Sampling = (TextureFilter, TextureEdges);
 
 /// A texture on the GPU.
 struct OnGpu {
@@ -88,6 +92,10 @@ pub(super) struct Textures {
     making: HashSet<Key>,
     /// Average colour of each colour texture.
     average_colors: HashMap<TextureId, Vec3>,
+    /// How the textures of each picture are read (REQ-RND-041).
+    samplings: HashMap<TextureId, Sampling>,
+    /// The samplers in use, one for each kind.
+    samplers: HashMap<Sampling, wgpu::Sampler>,
     /// Memory that the textures need.
     bytes: usize,
     /// Time that loading has taken.
@@ -111,6 +119,8 @@ impl Textures {
             failed: HashSet::new(),
             making: HashSet::new(),
             average_colors: HashMap::new(),
+            samplings: HashMap::new(),
+            samplers: HashMap::new(),
             bytes: 0,
             time: Duration::ZERO,
             #[cfg(test)]
@@ -126,6 +136,21 @@ impl Textures {
     /// Returns a loaded texture.
     pub fn view(&self, id: TextureId, content: TextureContent) -> Option<&wgpu::TextureView> {
         Some(&self.loaded.get(&(id, content))?.view)
+    }
+
+    /// Returns a loaded texture with the sampler that the settings of its picture ask for.
+    pub fn sampled(&self, id: TextureId, content: TextureContent) -> Option<SampledView<'_>> {
+        let view = self.view(id, content)?;
+        let sampler = self.samplers.get(self.samplings.get(&id)?)?;
+        Some(SampledView { view, sampler })
+    }
+
+    /// Notes how the textures of a picture are read.
+    fn set_sampling(&mut self, id: TextureId, settings: PictureSettings) {
+        let sampling = (settings.filter, settings.edges);
+        self.samplings.insert(id, sampling);
+        let sampler = || sampler(&self.device, sampling);
+        self.samplers.entry(sampling).or_insert_with(sampler);
     }
 
     /// The average of a colour texture, in linear light.
@@ -183,6 +208,8 @@ impl Textures {
         }
         self.making
             .extend(contents.iter().map(|content| (id, *content)));
+        let settings = source.settings();
+        self.set_sampling(id, settings);
         let (importer, counter) = (self.importer(), WorkCounter::current());
         let made = move |textures, name: &str, contents: &[TextureContent]| Made::Textures {
             id,
@@ -198,8 +225,7 @@ impl Textures {
         let name = name.to_owned();
         let work = move || {
             let _work = counter.as_ref().map(WorkCounter::enter);
-            let green = source.normal_green();
-            let textures = importer.import_with(&name, source.bytes(), &contents, green);
+            let textures = importer.import_with(&name, source.bytes(), &contents, settings);
             made(textures.map_err(|err| err.to_string()), &name, &contents)
         };
         makers.make(work, lost);
@@ -289,6 +315,7 @@ impl Textures {
         self.bytes -= freed;
         self.failed.retain(|(id, _)| is_kept(*id));
         self.average_colors.retain(|id, _| is_kept(*id));
+        self.samplings.retain(|id, _| is_kept(*id));
     }
 
     /// Forgets textures that a thread made and that are not taken.
@@ -330,6 +357,18 @@ fn does_not_fit(name: &str, texture: &GpuTexture, error: &wgpu::Error) -> String
         texture.height,
         texture.bytes() as f64 / 1e6
     )
+}
+
+fn sampler(device: &wgpu::Device, (filter, edges): Sampling) -> wgpu::Sampler {
+    let filter = match filter {
+        TextureFilter::Linear => wgpu::FilterMode::Linear,
+        TextureFilter::Nearest => wgpu::FilterMode::Nearest,
+    };
+    let edges = match edges {
+        TextureEdges::Repeat => wgpu::AddressMode::Repeat,
+        TextureEdges::Clamp => wgpu::AddressMode::ClampToEdge,
+    };
+    create_material_sampler(device, filter, edges)
 }
 
 pub(super) fn format(content: TextureContent, is_compressed: bool) -> wgpu::TextureFormat {

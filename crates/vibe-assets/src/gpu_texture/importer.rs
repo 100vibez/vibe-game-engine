@@ -8,7 +8,7 @@ use xxhash_rust::xxh3::{xxh3_128, xxh3_64};
 
 use super::{ktx2_file, normal_angle, GpuTexture, MipChain, TextureContent, TextureEncoder};
 use crate::texture::{Texture, TextureError, TextureLoader};
-use crate::NormalGreen;
+use crate::{NormalGreen, PictureCompression, PictureSettings};
 
 /// Changes when the same image and encoder give another result than before, for
 /// example because mipmaps are made in another way. Older files are then not used.
@@ -61,11 +61,12 @@ impl TextureImporter {
         source: &[u8],
         contents: &[TextureContent],
     ) -> Result<Vec<GpuTexture>, TextureError> {
-        self.import_with(name, source, contents, NormalGreen::Up)
+        self.import_with(name, source, contents, PictureSettings::default())
     }
 
-    /// Prepares an image as [`Self::import`] does. `green` says where green points when the
-    /// image is used as a normal map. The texture always has green pointing up.
+    /// Prepares an image as [`Self::import`] does, with the settings of the picture: where
+    /// green points when it is used as a normal map, whether it has smaller versions, and
+    /// whether it is compressed. In the texture, green always points up.
     ///
     /// # Errors
     ///
@@ -75,10 +76,13 @@ impl TextureImporter {
         name: &str,
         source: &[u8],
         contents: &[TextureContent],
-        green: NormalGreen,
+        settings: PictureSettings,
     ) -> Result<Vec<GpuTexture>, TextureError> {
-        let files = self.files(source, contents, green);
-        let kept: Vec<_> = files.iter().zip(contents).map(read_kept).collect();
+        let files = self.files(source, contents, settings);
+        let read = |(file, content): (&Option<PathBuf>, &TextureContent)| {
+            read_kept(file.as_ref()?, *content, settings)
+        };
+        let kept: Vec<_> = files.iter().zip(contents).map(read).collect();
         if !kept.is_empty() && kept.iter().all(Option::is_some) {
             return Ok(kept.into_iter().flatten().collect());
         }
@@ -88,8 +92,8 @@ impl TextureImporter {
         Ok(textures
             .map(|((kept, file), &content)| {
                 kept.unwrap_or_else(|| {
-                    let chain = chain(&image, content, green);
-                    let (texture, is_final) = self.compress(name, chain);
+                    let chain = chain(&image, content, settings.normal_green);
+                    let (texture, is_final) = self.compress(name, chain, settings);
                     if let Some(file) = file.as_ref().filter(|_| is_final) {
                         self.keep(file, &texture);
                     }
@@ -99,22 +103,31 @@ impl TextureImporter {
             .collect())
     }
 
-    /// The file for each content, if files are used.
+    /// What compresses a picture with these settings.
+    fn encoder(&self, settings: PictureSettings) -> Option<&Arc<dyn TextureEncoder>> {
+        let encoder = self.encoder.as_ref();
+        encoder.filter(|_| settings.compression == PictureCompression::Blocks)
+    }
+
+    /// The file for each content, if files are used. Settings that give other textures give
+    /// other names. The filter and the edges change nothing in a texture.
     fn files(
         &self,
         source: &[u8],
         contents: &[TextureContent],
-        green: NormalGreen,
+        settings: PictureSettings,
     ) -> Vec<Option<PathBuf>> {
-        let (Some(encoder), Some(folder)) = (&self.encoder, &self.folder) else {
+        let (Some(encoder), Some(folder)) = (self.encoder(settings), &self.folder) else {
             return vec![None; contents.len()];
         };
         let source = xxh3_128(source);
         let process = xxh3_64(format!("{VERSION} {}", encoder.id()).as_bytes());
         let name = |content: &TextureContent| {
-            let turned = is_turned(*content, green).then_some("-green-down");
-            let (content, turned) = (content.name(), turned.unwrap_or_default());
-            format!("{source:032x}-{content}{turned}-{process:016x}.ktx2")
+            let turned = is_turned(*content, settings.normal_green).then_some("-green-down");
+            let one_size = (!settings.generate_mips).then_some("-one-size");
+            let (turned, one_size) = (turned.unwrap_or_default(), one_size.unwrap_or_default());
+            let content = content.name();
+            format!("{source:032x}-{content}{turned}{one_size}-{process:016x}.ktx2")
         };
         contents
             .iter()
@@ -124,16 +137,27 @@ impl TextureImporter {
 
     /// Returns the texture, and whether an encoder has made or refused it, so that it will
     /// be the same next time.
-    fn compress(&self, name: &str, chain: MipChain) -> (GpuTexture, bool) {
+    fn compress(
+        &self,
+        name: &str,
+        mut chain: MipChain,
+        settings: PictureSettings,
+    ) -> (GpuTexture, bool) {
+        // The smallest version has the average, so it is read before the versions are dropped.
+        let average_color = chain.average_color();
+        if !settings.generate_mips {
+            chain.levels.truncate(1);
+        }
         let (width, height) = (chain.levels[0].width, chain.levels[0].height);
         let whole_blocks = width % 4 == 0 && height % 4 == 0;
-        if self.encoder.is_some() && !whole_blocks {
+        let encoder = self.encoder(settings);
+        if encoder.is_some() && !whole_blocks {
             log::info!(
                 "Texture '{name}' is not compressed, because its size of {width}x{height} \
                  is not a multiple of 4"
             );
         }
-        let encoder = self.encoder.as_ref().filter(|_| whole_blocks);
+        let encoder = encoder.filter(|_| whole_blocks);
         let blocks = encoder.and_then(|encoder| {
             let failed = |err| log::warn!("Texture '{name}' is not compressed: {err}");
             encoder.encode(&chain).map_err(failed).ok()
@@ -145,7 +169,7 @@ impl TextureImporter {
             is_compressed: blocks.is_some(),
             width,
             height,
-            average_color: chain.average_color(),
+            average_color,
             levels: blocks
                 .unwrap_or_else(|| chain.levels.into_iter().map(|level| level.pixels).collect()),
         };
@@ -208,11 +232,16 @@ fn is_close_enough(name: &str, chain: &MipChain, blocks: &[Vec<u8>]) -> bool {
 }
 
 /// Reads a kept texture. A file that is missing or damaged is made again.
-fn read_kept((file, &content): (&Option<PathBuf>, &TextureContent)) -> Option<GpuTexture> {
-    let file = file.as_ref()?;
+fn read_kept(
+    file: &Path,
+    content: TextureContent,
+    settings: PictureSettings,
+) -> Option<GpuTexture> {
     let bytes = std::fs::read(file).ok()?;
     let damaged = |err| log::warn!("'{}' is made again: {err}", file.display());
-    ktx2_file::read(&bytes, content).map_err(damaged).ok()
+    ktx2_file::read(&bytes, content, settings.generate_mips)
+        .map_err(damaged)
+        .ok()
 }
 
 /// Writes a file so that nobody ever sees a part of it, also when the program is stopped

@@ -44,7 +44,7 @@ The public names are for the maintainer to choose: `NormalGreen`, `ImportSetting
 
 ## Consequences
 
-- The other fields of `ImportSettings` (`srgb`, `compression`, `max_size` and more) still have no effect when a game loads an asset. This record gives the next one its way: read with the asset, and added to the pack.
+- The other fields of `ImportSettings` (`srgb`, `compression`, `max_size` and more) still have no effect when a game loads an asset. (Since [ADR-0034](ADR-0034-a-sampler-for-each-texture.md), `generate_mips` and `compression` have one, and `filter` and `edges` are new. The settings of a picture go together through `PictureSettings`, which replaces `with_normal_green`, `EncodedImage::normal_green` and `GltfScene::normal_green`.) This record gives the next one its way: read with the asset, and added to the pack.
 - An `AssetReader` that a game writes has to return `NotFound` for a file that does not exist. With another kind of error, each asset gets a line in the log.
 - The setting is written by hand. The editor has no field for it.
 - A change of the setting is seen when the asset is loaded the next time.

@@ -6,7 +6,7 @@
 use crate::pass::{KeptBindGroups, LightBuffers};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, ColorTargetState, Device, FragmentState, MultisampleState,
-    PrimitiveState, RenderPipeline, Sampler, TextureFormat, VertexState,
+    PrimitiveState, RenderPipeline, TextureFormat, VertexState,
 };
 
 use crate::objects::create_objects_layout;
@@ -285,13 +285,11 @@ impl PbrPipeline {
         &self,
         device: &Device,
         views: &bindings::MaterialTextureViews<'_>,
-        sampler: &Sampler,
     ) -> BindGroup {
         bindings::create_material_texture_bind_group(
             device,
             &self.material_texture_bind_group_layout,
             views,
-            sampler,
             "PBR Material Texture Bind Group",
         )
     }

@@ -279,11 +279,8 @@ impl OpaquePass {
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
-        let untextured = pipeline.create_material_texture_bind_group(
-            device,
-            &default_textures.material_views(),
-            &default_textures.sampler,
-        );
+        let untextured =
+            pipeline.create_material_texture_bind_group(device, &default_textures.material_views());
 
         // Shadow comparison sampler
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
