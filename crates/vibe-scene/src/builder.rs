@@ -238,25 +238,11 @@ impl<'a> EntityBuilder<'a> {
         self
     }
 
-    /// Adds an orthographic camera component.
+    /// Adds a camera without perspective, whose view is `height` world units high. The
+    /// width follows the shape of the picture.
     #[must_use]
-    pub fn camera_orthographic(mut self, size: f32) -> Self {
-        let half = size / 2.0;
-        let camera = Camera {
-            projection: Projection::Orthographic {
-                left: -half,
-                right: half,
-                bottom: -half,
-                top: half,
-                near: 0.1,
-                far: 1000.0,
-            },
-            ..Default::default()
-        };
-        if let Ok(data) = ComponentData::from_value(&camera) {
-            self.entity.components.insert("Camera".to_string(), data);
-        }
-        self
+    pub fn camera_orthographic(self, height: f32) -> Self {
+        self.camera(Camera::orthographic(height, 0.1, 1000.0))
     }
 
     /// Adds a custom camera component.
