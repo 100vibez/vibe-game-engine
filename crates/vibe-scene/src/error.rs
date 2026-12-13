@@ -122,6 +122,10 @@ pub enum SceneError {
     )]
     Model(Box<ModelError>),
 
+    /// The bytes of the header of a built world cannot be read or written (REQ-SCENE-036).
+    #[error("The header of the world cannot be used: {0}")]
+    WorldHeader(String),
+
     /// The grid of a world cannot be used (REQ-SCENE-034).
     #[error("The grid of the world cannot be used: {0}")]
     Grid(String),

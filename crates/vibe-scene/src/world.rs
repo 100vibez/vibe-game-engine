@@ -1,9 +1,17 @@
 //! The parts of a world (REQ-SCENE-034): the units that are loaded as one, each in a cell
 //! of a grid with levels, and the entities that are always loaded.
 
+mod built;
+mod header;
+
 use std::collections::HashMap;
 
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+pub use built::BuiltWorld;
+pub(crate) use header::WORLD_MARK;
+pub use header::{CellOfWorld, WorldHeader, WORLD_HEADER_VERSION};
 
 use crate::validate::spawned_entities;
 use crate::{
@@ -16,7 +24,7 @@ use crate::{
 /// Level 0 has square cells with the side `cell_side`. Each level has cells of twice the
 /// side of the level under it, so with the defaults the cells are 128, 256, 512 and 1024
 /// units long. What is larger than a cell of the highest level is always loaded.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GridSettings {
     /// The side of a cell of level 0, in the units of the world. The default is 128.
     pub cell_side: f32,
@@ -63,7 +71,7 @@ impl GridSettings {
 ///
 /// The cell `x`, `z` of a level with the side `s` holds the points from `x * s` up to, and
 /// not with, `(x + 1) * s` on the axis x, and the same on z.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Cell {
     /// The level of the grid. Level 0 has the smallest cells.
     pub level: u32,
