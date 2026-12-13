@@ -278,6 +278,7 @@ has it and how far it is.
 | The pull request says `Closes #N` | Merging closes the issue; a workflow then removes its status labels |
 | Change shared files (`.github/`, root `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`) under their own issue | These are where unrelated work collides |
 | Generated files are not committed | `docs/requirements/catalog.md` and `docs/SUMMARY.md` changed in every requirements pull request and conflicted |
+| The number of requirements of a status is not written in a document; `python3 scripts/requirements_index.py --check` prints it | The numbers in the development log put six pull requests in conflict at the same time, and were wrong after some merges |
 
 An issue is a unit of work and is closed when the work is merged. A requirement is a statement
 that stays true and is never closed. An issue for requirement work names the requirement and

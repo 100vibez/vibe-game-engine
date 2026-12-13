@@ -77,18 +77,9 @@ All other rendering requirements are verified: every criterion has a test.
 
 ### All requirements of the engine
 
-After the check of every file against the code (#471), with the changes since, on 2026-12-13 (#561):
+`python3 scripts/requirements_index.py --check` prints how many requirements have each status. The numbers are not written here, because every pull request that verifies a requirement would change them.
 
-| Status | Count |
-|---|---|
-| Verified | 192 |
-| Implemented | 14 |
-| Accepted | 3 |
-| Proposed | 10 |
-| Rejected | 1 |
-| Superseded | 1 |
-
-The tests that the check found missing were written in #474. They found bugs, and some gaps need a change of the code or a feature before they can be tested. Each requirement names what is still open under *Verification*, with its own issue (#488 to #498).
+Every file was checked against the code on 2026-12-12 (#471). The tests that the check found missing were written in #474. They found bugs, and some gaps need a change of the code or a feature before they can be tested. Each requirement names what is still open under *Verification*, with its own issue (#488 to #498).
 
 ### Promised in the design or in a decision, without a requirement
 
