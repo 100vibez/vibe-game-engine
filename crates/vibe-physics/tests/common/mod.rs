@@ -78,3 +78,9 @@ pub fn counts(app: &App) -> (usize, usize) {
     let physics = physics(app);
     (physics.bodies().len(), physics.colliders().len())
 }
+
+/// A collider at a place, with no body.
+pub fn collider_at(app: &mut App, at: Vec3, collider: Collider) -> Entity {
+    let transform = vibe_core::Transform::from_xyz(at.x, at.y, at.z);
+    app.world_mut().spawn((transform, collider))
+}

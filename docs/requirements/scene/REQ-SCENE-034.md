@@ -54,7 +54,8 @@ The defaults of the two settings are chosen in the pull request, from a measurem
 The units and the cells: criteria 1, 2, 4 to 8 and 10, and criterion 3 without its last part. **Open, so the status is `Accepted`:**
 
 - "No entity under it is marked" (criterion 3). There are no marks before REQ-SCENE-035.
-- "The report of the build" (criterion 9). The result of the function below has everything that the criterion asks for. The build step of a pack does not call it yet, because nothing of a world is in a pack before REQ-SCENE-036.
+
+"The report of the build" (criterion 9) came with issue #560: the report of the build of a pack has the result of the function below for each world, in `BuiltWorldReport::parts` (REQ-SCENE-036).
 
 **The function** is `WorldParts::of(scene, sources, registry, models, grid)` of `vibe-scene`. It computes the boxes (REQ-SCENE-033) and gives a `WorldParts`: the units and the entities that are always loaded, both in the order of the scene.
 

@@ -98,6 +98,11 @@ impl Gpu {
         }
     }
 
+    /// Minimises the window.
+    pub fn minimise(&self) {
+        self.window.set_minimized(true);
+    }
+
     /// The title of the window as the window reports it. Empty where the platform cannot
     /// report it: X11 and Wayland.
     pub fn window_title(&self) -> String {

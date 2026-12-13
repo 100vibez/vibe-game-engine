@@ -75,8 +75,8 @@ mod world_boxes;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
 pub use scene_pack::{
-    build_scene_pack, build_scene_pack_files, BuiltSceneReport, PackedSceneError, ScenePack,
-    ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
+    build_scene_pack, build_scene_pack_files, BuiltSceneReport, BuiltWorldReport, PackedSceneError,
+    PackedWorld, ScenePack, ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
 };
 pub use world_boxes::model_boxes;
 

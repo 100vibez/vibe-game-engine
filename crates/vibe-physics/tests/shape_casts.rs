@@ -1,0 +1,137 @@
+//! A shape that is moved in a straight line gives the first collider it touches
+//! (REQ-PHYS-018).
+#![cfg(feature = "3d")]
+
+mod common;
+
+use common::*;
+use glam::{Quat, Vec3};
+use vibe_core::App;
+use vibe_physics::prelude::*;
+
+/// How close a computed length or coordinate must be to the expected one.
+const CLOSE: f32 = 1e-3;
+
+fn close(a: Vec3, b: Vec3) -> bool {
+    a.abs_diff_eq(b, CLOSE)
+}
+
+/// Casts a shape that is not turned, with no filter.
+fn cast(app: &App, shape: &ColliderShape, from: Vec3, to: Vec3, max: f32) -> Option<ShapeHit> {
+    let filter = QueryFilter::new();
+    physics(app).shape_cast(shape, from, Quat::IDENTITY, to, max, &filter)
+}
+
+#[test]
+fn req_phys_018_a_sphere_falls_onto_a_box() {
+    let mut app = app_without_gravity();
+    let floor = collider_at(&mut app, Vec3::ZERO, Collider::cuboid(1.0, 1.0, 1.0));
+    steps(&mut app, 1);
+
+    let ball = ColliderShape::sphere(0.5);
+    let hit = cast(&app, &ball, Vec3::new(0.2, 5.0, 0.0), Vec3::NEG_Y, 10.0);
+    let hit = hit.expect("the sphere lands on the box");
+    assert_eq!(hit.entity, floor);
+    assert!((hit.distance - 3.5).abs() < CLOSE, "{}", hit.distance);
+    assert!(close(hit.point, Vec3::new(0.2, 1.0, 0.0)), "{}", hit.point);
+    assert!(close(hit.normal, Vec3::Y), "{}", hit.normal);
+    // Not far enough to reach it.
+    assert_eq!(
+        cast(&app, &ball, Vec3::new(0.2, 5.0, 0.0), Vec3::NEG_Y, 3.4),
+        None
+    );
+}
+
+#[test]
+fn req_phys_018_a_sphere_meets_a_sphere_on_the_line_between_their_centres() {
+    let mut app = app_without_gravity();
+    collider_at(&mut app, Vec3::ZERO, Collider::sphere(1.0));
+    steps(&mut app, 1);
+
+    let ball = ColliderShape::sphere(0.5);
+    let hit = cast(&app, &ball, Vec3::new(5.0, 0.5, 0.0), Vec3::NEG_X, 10.0);
+    let hit = hit.expect("the spheres meet");
+    // The centres are 1.5 apart when they touch: x² + 0.5² = 1.5².
+    let centre = Vec3::new(2f32.sqrt(), 0.5, 0.0);
+    let normal = centre / 1.5;
+    assert!(
+        (hit.distance - (5.0 - centre.x)).abs() < CLOSE,
+        "{}",
+        hit.distance
+    );
+    assert!(close(hit.normal, normal), "{}", hit.normal);
+    assert!(close(hit.point, normal), "{}", hit.point);
+}
+
+#[test]
+fn req_phys_018_a_capsule_hits_a_wall_in_its_way_and_misses_one_beside_it() {
+    let mut app = app_without_gravity();
+    let wall = Collider::cuboid(0.5, 2.0, 1.0);
+    let wall = collider_at(&mut app, Vec3::new(2.0, 0.0, 0.0), wall);
+    steps(&mut app, 1);
+
+    let body = ColliderShape::capsule(0.5, 0.25);
+    let hit = cast(&app, &body, Vec3::new(-5.0, 0.0, 0.0), Vec3::X, 20.0);
+    let hit = hit.expect("the capsule hits the wall");
+    assert_eq!(hit.entity, wall);
+    assert!((hit.distance - 6.25).abs() < CLOSE, "{}", hit.distance);
+    assert!((hit.point.x - 1.5).abs() < CLOSE, "{}", hit.point);
+    assert!(close(hit.normal, Vec3::NEG_X), "{}", hit.normal);
+
+    // Beside the wall: 1.25 from its side, more than the radius.
+    let beside = Vec3::new(-5.0, 0.0, 1.3);
+    assert_eq!(cast(&app, &body, beside, Vec3::X, 20.0), None);
+    // Short of the wall.
+    assert_eq!(
+        cast(&app, &body, Vec3::new(-5.0, 0.0, 0.0), Vec3::X, 6.0),
+        None
+    );
+}
+
+#[test]
+fn req_phys_018_a_turned_box_lands_on_its_corner() {
+    let mut app = app_without_gravity();
+    let floor = Collider::cuboid(5.0, 0.5, 5.0);
+    collider_at(&mut app, Vec3::new(0.0, -0.5, 0.0), floor);
+    steps(&mut app, 1);
+
+    let cube = ColliderShape::cuboid(0.5, 0.5, 0.5);
+    let turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_4);
+    let filter = QueryFilter::new();
+    let from = Vec3::new(0.0, 5.0, 0.0);
+    let hit = physics(&app).shape_cast(&cube, from, turn, Vec3::NEG_Y, 10.0, &filter);
+    let hit = hit.expect("the box lands");
+    // Turned by 45°, the lowest corner is 0.5·√2 under the centre.
+    let expected = 5.0 - 0.5 * 2f32.sqrt();
+    assert!((hit.distance - expected).abs() < CLOSE, "{}", hit.distance);
+    assert!(close(hit.normal, Vec3::Y), "{}", hit.normal);
+}
+
+#[test]
+fn req_phys_018_a_shape_that_starts_in_a_collider_hits_it_at_zero() {
+    let mut app = app_without_gravity();
+    let block = collider_at(&mut app, Vec3::ZERO, Collider::cuboid(1.0, 1.0, 1.0));
+    steps(&mut app, 1);
+
+    let ball = ColliderShape::sphere(0.5);
+    let hit = cast(&app, &ball, Vec3::new(0.0, 1.2, 0.0), Vec3::Y, 10.0);
+    let hit = hit.expect("the sphere starts in the box");
+    assert_eq!((hit.entity, hit.distance), (block, 0.0));
+}
+
+#[test]
+fn req_phys_018_no_hit_for_a_shape_that_cannot_be_built_or_a_zero_direction() {
+    let mut app = app_without_gravity();
+    collider_at(&mut app, Vec3::ZERO, Collider::cuboid(1.0, 1.0, 1.0));
+    steps(&mut app, 1);
+
+    let from = Vec3::new(0.0, 5.0, 0.0);
+    let no_points = ColliderShape::ConvexHull { points: Vec::new() };
+    assert_eq!(cast(&app, &no_points, from, Vec3::NEG_Y, 10.0), None);
+    let ball = ColliderShape::sphere(0.5);
+    assert_eq!(cast(&app, &ball, from, Vec3::ZERO, 10.0), None);
+    // The length of the direction does not matter.
+    let long = cast(&app, &ball, from, Vec3::new(0.0, -7.0, 0.0), 10.0);
+    let long = long.expect("the sphere lands");
+    assert!((long.distance - 3.5).abs() < CLOSE, "{}", long.distance);
+}

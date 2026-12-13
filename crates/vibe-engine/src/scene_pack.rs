@@ -1,8 +1,9 @@
 //! The build step that writes runtime scenes into a pack (REQ-SCENE-026), with the stamp
 //! of what they were built with (REQ-SCENE-029). It builds again only what changed
-//! (REQ-SCENE-030).
+//! (REQ-SCENE-030). A scene that is named as a world is written in parts (REQ-SCENE-036).
 
 mod read;
+mod worlds;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -14,18 +15,19 @@ use vibe_assets::{
     AssetReader, AssetRoot,
 };
 use vibe_scene::{
-    BuiltScene, ComponentRegistry, KeptAsText, KeptScenes, RuntimeScene, SceneError, SceneSources,
-    SceneStamp, SpawnWarning,
+    BuiltScene, ComponentRegistry, GridSettings, KeptAsText, KeptScenes, ModelBoxes, RuntimeScene,
+    SceneError, SceneSources, SceneStamp, SpawnWarning,
 };
 
-pub use read::{PackedSceneError, ScenePack};
+pub use read::{PackedSceneError, PackedWorld, ScenePack};
+pub use worlds::BuiltWorldReport;
 
 /// The name under which a pack of scenes has its stamp (REQ-SCENE-029). No scene of a pack
 /// has this name.
 pub const SCENE_STAMP_NAME: &str = "scenes.vstamp";
 
 /// How the build step of scenes works.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub struct ScenePackSettings {
     /// Whether a warning stops the build. Without it, the warnings are returned with the
     /// report and the pack is written.
@@ -40,6 +42,18 @@ pub struct ScenePackSettings {
     /// Whether every scene is built, also one that the folder has. The folder is written
     /// again.
     pub build_every_scene: bool,
+    /// The names of the scenes that are built as worlds (REQ-SCENE-036). A world is in the
+    /// pack in parts: a header, the part that is always loaded, and one part for each cell
+    /// that has content. [`ScenePack::world`] reads it. A name that is also among the
+    /// scenes of the build is a world. The folder of `kept_in` keeps nothing of a world: a
+    /// world is built every time.
+    pub worlds: Vec<String>,
+    /// The grid of the worlds.
+    pub grid: GridSettings,
+    /// What gives the box of a model file, for an entity of a world whose mesh comes from
+    /// a file: [`model_boxes`](crate::model_boxes). Without it, a world with such an entity
+    /// is not built.
+    pub models: Option<ModelBoxes>,
 }
 
 /// What the build step found in one scene.
@@ -62,6 +76,8 @@ pub struct BuiltSceneReport {
 pub struct ScenePackReport {
     /// The scenes of the pack, each once, in the order of their names.
     pub scenes: Vec<BuiltSceneReport>,
+    /// The worlds of the pack, each once, in the order of their names.
+    pub worlds: Vec<BuiltWorldReport>,
     /// What the scenes were built with. The pack has it under [`SCENE_STAMP_NAME`], and
     /// [`ScenePack`] checks it when the pack is opened.
     pub stamp: SceneStamp,
@@ -82,7 +98,8 @@ pub enum ScenePackError {
     /// Scenes have warnings, and [`ScenePackSettings::warnings_are_errors`] is set. Every
     /// scene with a warning is here.
     Warnings(Vec<BuiltSceneReport>),
-    /// A scene has the name that the pack keeps for its stamp, [`SCENE_STAMP_NAME`].
+    /// A scene has a name that the pack keeps for something else: for its stamp,
+    /// [`SCENE_STAMP_NAME`], or for a part of a world of the same build.
     ReservedName(String),
     /// The pack cannot be written.
     Pack(AssetPackError),
@@ -110,7 +127,8 @@ impl fmt::Display for ScenePackError {
             }
             Self::ReservedName(name) => write!(
                 out,
-                "A scene cannot have the name '{name}': the pack keeps it for its stamp"
+                "A scene cannot have the name '{name}': the pack keeps it for its stamp or for \
+                 a part of a world"
             ),
             Self::Pack(error) => error.fmt(out),
         }
@@ -127,30 +145,56 @@ impl std::error::Error for ScenePackError {
     }
 }
 
-/// The runtime scenes of a build and their stamp, as bytes, before a pack is written.
-struct Built {
-    reports: Vec<BuiltSceneReport>,
-    stamp: SceneStamp,
+/// What a pack gets, before it is written: the bytes of each entry under its name, and the
+/// runtime scenes that the stamp is made of.
+#[derive(Default)]
+struct Entries {
+    names: Vec<String>,
     bytes: HashMap<String, Vec<u8>>,
+    scenes: Vec<RuntimeScene>,
+}
+
+impl Entries {
+    /// Adds an entry. A name that the pack already has is refused.
+    fn add(&mut self, name: String, bytes: Vec<u8>) -> Result<(), ScenePackError> {
+        if name == SCENE_STAMP_NAME || self.bytes.contains_key(&name) {
+            return Err(ScenePackError::ReservedName(name));
+        }
+        self.names.push(name.clone());
+        self.bytes.insert(name, bytes);
+        Ok(())
+    }
+}
+
+/// The scenes and the worlds of a build and their stamp, before a pack is written.
+struct Built {
+    scenes: Vec<BuiltSceneReport>,
+    worlds: Vec<BuiltWorldReport>,
+    stamp: SceneStamp,
+    entries: Entries,
 }
 
 impl Built {
-    /// The names of what the pack gets: the scenes and the stamp.
-    fn names(&self) -> Vec<String> {
-        let scenes = self.reports.iter().map(|scene| scene.name.as_str());
-        let names = scenes.chain([SCENE_STAMP_NAME]);
-        names.map(str::to_owned).collect()
-    }
-
-    /// A reader that gives the bytes of each runtime scene and of the stamp under its
-    /// name, for the function that writes a pack.
-    fn into_reader(self) -> (Vec<BuiltSceneReport>, SceneStamp, AssetReader) {
-        let bytes = self.bytes;
+    /// The names of what the pack gets, and a reader that gives the bytes of each name,
+    /// for the function that writes a pack.
+    fn names_and_reader(&mut self) -> (Vec<String>, AssetReader) {
+        let names = std::mem::take(&mut self.entries.names);
+        let bytes = std::mem::take(&mut self.entries.bytes);
         let reader = AssetReader::new(move |file: &Path| {
             let found = file.to_str().and_then(|name| bytes.get(name));
             found.cloned().ok_or_else(|| io::ErrorKind::NotFound.into())
         });
-        (self.reports, self.stamp, reader)
+        (names, reader)
+    }
+
+    /// The report of the build, with what the pack says of itself.
+    fn report(self, pack: AssetPackReport) -> ScenePackReport {
+        ScenePackReport {
+            scenes: self.scenes,
+            worlds: self.worlds,
+            stamp: self.stamp,
+            pack,
+        }
     }
 }
 
@@ -176,24 +220,15 @@ fn build_one(
     Ok((scene.scene, scene.bytes, scene.built_now))
 }
 
-/// Builds the runtime scene of each name. No pack is written.
-fn build<N: AsRef<str>>(
-    names: &[N],
+/// Builds the runtime scene of each name, in the order of the names.
+fn build_scenes(
+    names: Vec<String>,
     sources: &SceneSources,
     registry: &ComponentRegistry,
     settings: &ScenePackSettings,
-) -> Result<Built, ScenePackError> {
-    // Each name in its one spelling: a scene is read by it, and it is its name in the pack.
-    let spelled = |given: &N| AssetPath::new(given.as_ref()).as_str().to_owned();
-    let mut names: Vec<String> = names.iter().map(spelled).collect();
-    names.sort();
-    names.dedup();
-    if let Some(reserved) = names.iter().find(|name| *name == SCENE_STAMP_NAME) {
-        return Err(ScenePackError::ReservedName(reserved.clone()));
-    }
+    entries: &mut Entries,
+) -> Result<Vec<BuiltSceneReport>, ScenePackError> {
     let mut reports = Vec::with_capacity(names.len());
-    let mut scenes = Vec::with_capacity(names.len());
-    let mut bytes = HashMap::with_capacity(names.len() + 1);
     let mut kept = settings.kept_in.as_ref().map(KeptScenes::in_folder);
     for name in names {
         let every_scene = settings.build_every_scene;
@@ -202,8 +237,8 @@ fn build<N: AsRef<str>>(
             scene: name.clone(),
             error,
         })?;
-        bytes.insert(name.clone(), of_scene);
-        scenes.push(scene.scene);
+        entries.add(name.clone(), of_scene)?;
+        entries.scenes.push(scene.scene);
         reports.push(BuiltSceneReport {
             name,
             warnings: scene.warnings,
@@ -211,24 +246,71 @@ fn build<N: AsRef<str>>(
             built,
         });
     }
+    Ok(reports)
+}
+
+/// The scenes and the worlds that have a warning, as the error of a build that stops for
+/// warnings has them.
+fn with_warnings(
+    scenes: &[BuiltSceneReport],
+    worlds: &[BuiltWorldReport],
+) -> Vec<BuiltSceneReport> {
+    let worlds = worlds.iter().map(|world| BuiltSceneReport {
+        name: world.name.clone(),
+        warnings: world.warnings.clone(),
+        kept_as_text: world.kept_as_text.clone(),
+        built: true,
+    });
+    let all = scenes.iter().cloned().chain(worlds);
+    all.filter(|scene| !scene.warnings.is_empty()).collect()
+}
+
+/// Builds the runtime scene of each name, and each world of the settings. No pack is
+/// written.
+fn build<N: AsRef<str>>(
+    names: &[N],
+    sources: &SceneSources,
+    registry: &ComponentRegistry,
+    settings: &ScenePackSettings,
+) -> Result<Built, ScenePackError> {
+    // Each name in its one spelling: a scene is read by it, and it is its name in the pack.
+    let spelled = |given: &str| AssetPath::new(given).as_str().to_owned();
+    let mut worlds: Vec<String> = settings.worlds.iter().map(|name| spelled(name)).collect();
+    worlds.sort();
+    worlds.dedup();
+    let mut names: Vec<String> = names.iter().map(|name| spelled(name.as_ref())).collect();
+    names.sort();
+    names.dedup();
+    names.retain(|name| worlds.binary_search(name).is_err());
+    let mut all = names.iter().chain(&worlds);
+    if let Some(reserved) = all.find(|name| *name == SCENE_STAMP_NAME) {
+        return Err(ScenePackError::ReservedName(reserved.clone()));
+    }
+    let mut entries = Entries::default();
+    let scenes = build_scenes(names, sources, registry, settings, &mut entries)?;
+    let built = |name: &String| worlds::build(name, sources, registry, settings, &mut entries);
+    let worlds: Vec<BuiltWorldReport> = worlds.iter().map(built).collect::<Result<_, _>>()?;
     if settings.warnings_are_errors {
-        let with_warnings = |scene: &BuiltSceneReport| !scene.warnings.is_empty();
-        let stopped: Vec<_> = reports.iter().filter(|s| with_warnings(s)).collect();
+        let stopped = with_warnings(&scenes, &worlds);
         if !stopped.is_empty() {
-            let stopped = stopped.into_iter().cloned().collect();
             return Err(ScenePackError::Warnings(stopped));
         }
     }
-    let stamp = SceneStamp::of(registry, &scenes);
+    let stamp = SceneStamp::of(registry, &entries.scenes);
     let text = stamp.to_json().map_err(|error| ScenePackError::Scene {
         scene: SCENE_STAMP_NAME.to_owned(),
         error,
     })?;
-    bytes.insert(SCENE_STAMP_NAME.to_owned(), text.into_bytes());
+    entries.names.push(SCENE_STAMP_NAME.to_owned());
+    let stamp_bytes = text.into_bytes();
+    entries
+        .bytes
+        .insert(SCENE_STAMP_NAME.to_owned(), stamp_bytes);
     Ok(Built {
-        reports,
+        scenes,
+        worlds,
         stamp,
-        bytes,
+        entries,
     })
 }
 
@@ -244,6 +326,10 @@ fn build<N: AsRef<str>>(
 /// The pack also has the stamp of the scenes, under [`SCENE_STAMP_NAME`]: the version of
 /// the runtime form, the encoding, and the fields of each component type that a scene
 /// uses. [`ScenePack`] reads the pack, and refuses it when the program has other types.
+///
+/// A scene that [`ScenePackSettings::worlds`] names is built as a world: the pack has its
+/// header under the name of the text scene, and its parts under names that begin with that
+/// name. The report has the units and the cells of each world.
 ///
 /// Every scene is built before the first byte is written. The same scenes, sources and
 /// registry give the same bytes.
@@ -262,16 +348,10 @@ pub fn build_scene_pack<N: AsRef<str>>(
     pack: impl Write + Seek,
     index: impl Write,
 ) -> Result<ScenePackReport, ScenePackError> {
-    let built = build(names, sources, registry, &settings)?;
-    let names = built.names();
-    let (scenes, stamp, reader) = built.into_reader();
+    let mut built = build(names, sources, registry, &settings)?;
+    let (names, reader) = built.names_and_reader();
     let pack = build_asset_pack(&AssetRoot::new(""), &reader, &names, pack, index);
-    let pack = pack.map_err(ScenePackError::Pack)?;
-    Ok(ScenePackReport {
-        scenes,
-        stamp,
-        pack,
-    })
+    Ok(built.report(pack.map_err(ScenePackError::Pack)?))
 }
 
 /// Builds a runtime scene for each name, as [`build_scene_pack`] does, and writes the pack
@@ -291,14 +371,8 @@ pub fn build_scene_pack_files<N: AsRef<str>>(
     pack: &Path,
     index: &Path,
 ) -> Result<ScenePackReport, ScenePackError> {
-    let built = build(names, sources, registry, &settings)?;
-    let names = built.names();
-    let (scenes, stamp, reader) = built.into_reader();
+    let mut built = build(names, sources, registry, &settings)?;
+    let (names, reader) = built.names_and_reader();
     let pack = build_asset_pack_files(&AssetRoot::new(""), &reader, &names, pack, index);
-    let pack = pack.map_err(ScenePackError::Pack)?;
-    Ok(ScenePackReport {
-        scenes,
-        stamp,
-        pack,
-    })
+    Ok(built.report(pack.map_err(ScenePackError::Pack)?))
 }
