@@ -28,9 +28,14 @@ When the memory of the GPU is not enough for a texture of a material, the engine
 | Criterion | How |
 |---|---|
 | 1 and 3 | `req_rnd_026_textures_that_do_not_fit_are_replaced_and_the_loaded_ones_stay` in `crates/vibe-engine/src/render/state/scene_objects/memory_tests.rs`: a texture of each kind does not fit, and the scene is drawn |
+| 1 | `the_gpu_refuses_a_texture_with_the_error_that_the_engine_handles` in the same file: a GPU whose memory is limited refuses a texture, and the engine leaves it out without another error |
 | 2 | `a_texture_that_does_not_fit_is_named_with_its_size` in `crates/vibe-engine/src/render/textures.rs` |
 
-The test does not fill the memory of the GPU. It makes a second device that may use only a small part of it (`MemoryBudgetThresholds` of `wgpu`), so that `wgpu` refuses each texture with the same error as for a full memory. Not every driver tells how much memory is in use; there the test is skipped with a message. It ran on an RTX 2080 Super with Vulkan on 2026-12-12.
+The tests do not fill the memory of the GPU.
+
+The first test lets the textures use no more memory than the ones that are loaded already, and the engine refuses a texture beyond that with the error that `wgpu` gives for a full memory (`Textures::fill_memory`, only in tests). From there on, the engine does what it does for a real GPU. The test runs on every GPU, and its result does not depend on the other programs on the computer.
+
+The second test shows that a real GPU refuses with that error. It makes a second device that may use only a small part of the memory (`MemoryBudgetThresholds` of `wgpu`), so that `wgpu` refuses a texture as large as the GPU allows. Not every driver tells how much memory is in use; there the test is skipped with a message. The part that a driver offers depends on what the whole computer uses (Mesa's software driver counts all memory in use, other programs included), so a texture can fit after all when other programs have freed memory in between; then the test is skipped with a message too. Its texture has all its data, so that it can be made and filled without an error. Until issue #572, the first test used this device, and it failed now and then on CI when a texture fit after all. The device ran on an RTX 2080 Super with Vulkan on 2026-12-12.
 
 ## Notes
 
