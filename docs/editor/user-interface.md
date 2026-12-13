@@ -26,6 +26,8 @@ An item that cannot act is shown disabled. An item with a [shortcut](keyboard-sh
 | Open Project... | Shows the project browser |
 | Save Project | Saves every changed scene that already has a file, then the project file and the asset registry |
 | Write Component Types | Runs the program of the game to write `Components.vtypes` again, and reads it. Enabled when the project names a program and no game runs. See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
+| Build | Builds the project into its folder `Build/`: the release program of the game, its packs and the project file. Enabled when the project names a program and no game runs. See [Build and Run](projects-and-scenes.md#build-and-run) |
+| Run Build | Starts the game of the build. Enabled when the project has a build and no game runs |
 | New Scene | Adds an untitled scene in a new tab |
 | Open Scene... | Opens a scene file in a new tab |
 | Open Recent Scene | Up to ten scene files opened or saved last, newest first |

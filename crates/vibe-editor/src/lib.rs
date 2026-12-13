@@ -10,6 +10,8 @@
 //! - [`window`]: the window that hosts the shell, and the rendering of the scene into the
 //!   viewport pane.
 //! - [`game_process`]: the program of the game, which Play starts (ADR-0033).
+//! - [`project_build`]: the parts of a build of the project that do not wait for a program
+//!   (ADR-0034).
 
 mod commands;
 pub mod game_process;
@@ -20,6 +22,7 @@ mod model_loader;
 mod picking;
 pub mod preferences;
 pub mod project;
+pub mod project_build;
 pub mod recent_projects;
 pub mod scene;
 pub mod session;

@@ -147,6 +147,18 @@ In play mode the scene cannot be changed:
 
 After Stop the scene has unsaved changes exactly when it had them before Play, and the undo history is the one of before Play.
 
+## Build and Run
+
+**File > Build** makes the game as players get it, in the folder `Build/` of the project ([ADR-0034](../decisions/ADR-0034-a-build-of-the-project.md)):
+
+1. For a package, Cargo builds the program with `cargo build --release`; a built program that the project names is taken as it is. The first build of the demo takes minutes.
+2. The program is copied into `Build/`, and the copy writes the packs: `Scenes.vpack` with every scene of the content folders, built with the component types of the game, and `Assets.vpack` with every asset that these scenes name, each with its index.
+3. The project file is written into `Build/`, naming the copied program in its section `[game]`, and the folder `Config/` is copied.
+
+The content folders are not copied: the build reads its scenes and assets from the packs. The editor goes on while the build runs. Every line of Cargo and of the program is shown in the Console, and the end is a message: "Built the project into ..." or "The build failed: ..." with the reason. Stop ends a build that runs.
+
+**File > Run Build** starts the program of the build on the folder of the build, as players start it. It does not enter play mode; its lines go to the Console, and Stop ends it. The program of the build can also be started by itself: a game made like the demo finds the project beside its program.
+
 ## Scenes in a game
 
 The runtime reads the same JSON format, and what the editor adds to a scene is in the shape that the runtime reads:

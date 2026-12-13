@@ -1,5 +1,6 @@
 //! Runs the demo game: `cargo run -p vibe-demo`, or `cargo run -p vibe-demo -- <project>`
-//! for another project folder.
+//! for another project folder. A build of the demo runs the project beside its program
+//! (ADR-0034).
 
 use std::process::ExitCode;
 

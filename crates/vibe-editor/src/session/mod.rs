@@ -8,6 +8,7 @@
 //! It reads [`EditorSession::take_notices`] to show messages in the console.
 
 mod autosave;
+mod build;
 mod component_types;
 mod components;
 mod entities;
