@@ -33,7 +33,7 @@ Unit tests in `vibe-core` and `vibe-input`, and a manual check with a grabbed cu
 | 2 | `req_input_003_raw_motion_goes_on_while_the_cursor_stays_in_place` in `crates/vibe-input/tests/systems.rs` sends device motion in one direction in five frames while the reported cursor position stays the same. **Open:** the manual check with a cursor that a window really grabs |
 | 3 | `req_input_003_the_raw_delta_and_the_cursor_delta_are_separate` in `crates/vibe-input/src/mouse.rs`; `Mouse::raw_delta`, `Mouse::delta` and the page [Input](../../systems/input.md) describe the difference |
 
-The manual check needs a person, and a game that grabs the cursor. The engine has no function for that; a game can do it only through the window of the window library, which `WindowHandle::window` gives. No test shows that a system sends device motion while its cursor is grabbed, so the status is `Implemented` and not `Verified`.
+The manual check needs a person, and a game that grabs the cursor. Since #564 a game does that with `CursorGrab` (REQ-INPUT-011). No test shows that a system sends device motion while its cursor is grabbed, so the status is `Implemented` and not `Verified`.
 
 ## Notes
 

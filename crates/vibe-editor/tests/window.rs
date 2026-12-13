@@ -164,10 +164,16 @@ fn minimised_window_autosaves() -> Result<(), Failed> {
     if report.frames_skipped == 0 && !cfg!(target_os = "macos") {
         return Ok(());
     }
+    // A window that the system never showed, as while the screen is locked, is not minimised,
+    // and wgpu gives it textures: there is nothing to check.
+    if !report.minimised {
+        eprintln!("skipped: the window was never visible, so it was not minimised");
+        return Ok(());
+    }
     // The window draws until it is minimised, and none after that.
     if report.frames_skipped == 0 {
         return Err(format!(
-            "the window went on drawing after it was minimised ({} frames); was it visible?",
+            "the window went on drawing after it was minimised ({} frames)",
             report.frames_presented
         )
         .into());

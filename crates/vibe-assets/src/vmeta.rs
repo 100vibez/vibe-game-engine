@@ -77,6 +77,9 @@ use thiserror::Error;
 use crate::guid::AssetGuid;
 use crate::path::{AssetType, AssetTypeId};
 
+mod import_settings;
+pub use import_settings::{ImportSettings, NormalGreen};
+
 /// Current schema version for .vmeta files.
 pub const VMETA_SCHEMA_VERSION: u32 = 1;
 
@@ -300,131 +303,6 @@ impl VMeta {
     #[must_use]
     pub fn parsed_asset_type(&self) -> AssetType {
         AssetType::from(self.parsed_asset_type_id())
-    }
-}
-
-/// Import settings for the asset pipeline.
-///
-/// This struct contains settings that control how an asset is imported
-/// and processed. Different asset types use different subsets of these settings.
-///
-/// # Examples
-///
-/// ```
-/// use vibe_assets::ImportSettings;
-///
-/// // Use preset for textures
-/// let tex_settings = ImportSettings::texture();
-/// assert_eq!(tex_settings.srgb, Some(true));
-/// assert_eq!(tex_settings.generate_mips, Some(true));
-///
-/// // Use preset for meshes
-/// let mesh_settings = ImportSettings::mesh();
-/// assert_eq!(mesh_settings.generate_lods, Some(true));
-///
-/// // Use preset for audio
-/// let audio_settings = ImportSettings::audio();
-/// assert_eq!(audio_settings.sample_rate, Some(44100));
-/// ```
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct ImportSettings {
-    /// Importer to use (e.g., "texture", "mesh", "audio", "scene").
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub importer: Option<String>,
-
-    // Texture settings
-    /// Whether the texture uses sRGB color space.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub srgb: Option<bool>,
-
-    /// Whether to generate mipmaps.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub generate_mips: Option<bool>,
-
-    /// Compression format (e.g., "bc7", "astc", "etc2", "none").
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub compression: Option<String>,
-
-    /// Maximum texture dimension.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_size: Option<u32>,
-
-    // Mesh settings
-    /// Whether to generate LOD levels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub generate_lods: Option<bool>,
-
-    /// Number of LOD levels to generate.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lod_levels: Option<u32>,
-
-    /// Whether to quantize vertices for compression.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quantize_vertices: Option<bool>,
-
-    /// Whether to import embedded materials from mesh files.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub import_materials: Option<bool>,
-
-    // Audio settings
-    /// Whether to stream audio from disk rather than loading fully.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub streaming: Option<bool>,
-
-    /// Target sample rate for audio.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sample_rate: Option<u32>,
-
-    /// Number of audio channels (1 = mono, 2 = stereo).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub channels: Option<u32>,
-}
-
-impl ImportSettings {
-    /// Create default texture import settings.
-    #[must_use]
-    pub fn texture() -> Self {
-        Self {
-            importer: Some("texture".to_string()),
-            srgb: Some(true),
-            generate_mips: Some(true),
-            compression: Some("bc7".to_string()),
-            ..Default::default()
-        }
-    }
-
-    /// Create default mesh import settings.
-    #[must_use]
-    pub fn mesh() -> Self {
-        Self {
-            importer: Some("mesh".to_string()),
-            generate_lods: Some(true),
-            lod_levels: Some(4),
-            quantize_vertices: Some(true),
-            import_materials: Some(true),
-            ..Default::default()
-        }
-    }
-
-    /// Create default audio import settings.
-    #[must_use]
-    pub fn audio() -> Self {
-        Self {
-            importer: Some("audio".to_string()),
-            streaming: Some(false),
-            sample_rate: Some(44100),
-            channels: Some(2),
-            ..Default::default()
-        }
-    }
-
-    /// Create default scene import settings.
-    #[must_use]
-    pub fn scene() -> Self {
-        Self {
-            importer: Some("scene".to_string()),
-            ..Default::default()
-        }
     }
 }
 

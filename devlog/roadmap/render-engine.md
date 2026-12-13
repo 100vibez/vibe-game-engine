@@ -41,7 +41,7 @@ The tracker on GitHub is #86.
 - [x] Transparency mode from model files (REQ-RND-011).
 - [x] Double-sided surfaces from model files (REQ-RND-012).
 - [x] Shadows with holes for materials with an alpha cutoff.
-- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016, accepted on 2026-12-12). It is fetched (`scripts/fetch_sponza.py`, #328), drawn, measured and shown in a window (`examples/sponza-viewer`, #483). Its normal maps and its metal doors do not look as in the supplied pictures; REQ-RND-016 lists the differences.
+- [ ] The base scene of Intel Sponza looks right and is measured (stage A, REQ-RND-016, accepted on 2026-12-12). It is fetched (`scripts/fetch_sponza.py`, #328), drawn, measured and shown in a window (`examples/sponza-viewer`, #483). Its normal maps look as in the supplied pictures since #557. Its metal doors do not; REQ-RND-016 lists the differences.
 - [x] Cheaper ambient occlusion (REQ-RND-017).
 - [x] Shadow maps that are kept (REQ-RND-018), for the sun.
 

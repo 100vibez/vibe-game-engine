@@ -82,7 +82,10 @@ fn req_asset_013_a_changed_byte_is_an_error_and_not_other_data() {
 #[test]
 fn req_asset_013_an_index_of_another_build_is_refused() {
     let (pack, _) = pack();
-    let files = AssetReader::new(|_: &Path| Ok(b"other".to_vec()));
+    let files = AssetReader::new(|file: &Path| match file.to_str() {
+        Some("a.txt") => Ok(b"other".to_vec()),
+        _ => Err(io::ErrorKind::NotFound.into()),
+    });
     let (mut other_pack, mut other_index) = (Cursor::new(Vec::new()), Vec::new());
     build_asset_pack(
         &AssetRoot::default(),

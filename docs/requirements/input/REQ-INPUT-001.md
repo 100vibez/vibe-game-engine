@@ -29,10 +29,12 @@ Unit tests in `vibe-core`:
 
 | Criterion | Test |
 |---|---|
-| 1 | `req_input_001_a_key_without_a_mapping_converts_to_nothing` in `crates/vibe-core/src/window_report.rs` converts every key code of the window library that the engine has no mapping for, and gets none |
-| 2 | `req_input_001_a_key_without_a_mapping_is_not_reported` in `crates/vibe-core/src/window_loop.rs`: the press and the release of an unmapped key give no `WindowReport`. The state of the keyboard changes only by these reports (REQ-CORE-013) |
+| 1 | `req_input_001_only_escape_converts_to_escape` in `crates/vibe-core/src/key_code.rs` converts every key code of the window library, and gets Escape only from Escape. Since #564 every key code has a key of its own (REQ-INPUT-008) |
+| 2 | `req_input_001_a_key_without_a_mapping_is_not_reported` in `crates/vibe-core/src/window_loop.rs`: the press and the release of a key that the system does not identify give no `WindowReport`. The state of the keyboard changes only by these reports (REQ-CORE-013) |
 | 3 | The conversion returns `Option<KeyCode>`; its documentation and the page [Input](../../systems/input.md) say that a key without a mapping is not reported |
 
 ## Notes
 
 **As built.** The conversion is `KeyCode::from_window`, private to `vibe-core`. It replaced the public `From<winit::keyboard::KeyCode>`, which had to give a key for every key code.
+
+Since #564 every key code of the window library has a key (REQ-INPUT-008), so the keys without a mapping are those that the system does not identify (`PhysicalKey::Unidentified`), and key codes that a later version of the window library adds.

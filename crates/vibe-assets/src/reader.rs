@@ -32,6 +32,10 @@ vibe_core::resource!(AssetReader);
 
 impl AssetReader {
     /// A reader that gets the bytes of a file from `read`.
+    ///
+    /// For a file that does not exist, `read` returns an error of the kind
+    /// [`io::ErrorKind::NotFound`]. The engine asks for files that may not be there, such as
+    /// the import settings beside an asset, and takes every other kind as a failure.
     pub fn new(read: impl Fn(&Path) -> io::Result<Vec<u8>> + Send + Sync + 'static) -> Self {
         Self {
             read: Arc::new(read),

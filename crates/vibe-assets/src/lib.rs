@@ -152,7 +152,7 @@ pub use texture::{Texture, TextureError, TextureFormat, TextureLoader};
 pub use uri::{AssetUri, UriError, ASSET_URI_SCHEME};
 pub use vmeta::{
     load_or_create_vmeta, load_or_create_vmeta_from_asset_type, vmeta_exists, vmeta_path_for,
-    ImportSettings, VMeta, VMetaError, VMETA_EXTENSION, VMETA_SCHEMA_VERSION,
+    ImportSettings, NormalGreen, VMeta, VMetaError, VMETA_EXTENSION, VMETA_SCHEMA_VERSION,
 };
 
 /// Version information for the assets crate.
