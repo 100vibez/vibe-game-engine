@@ -126,6 +126,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     assert_eq!(
         names,
         [
+            "AlwaysLoaded",
             "Camera",
             "DirectionalLight",
             "Material",
