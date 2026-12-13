@@ -8,7 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use vibe_assets::project::{
-    has_project_file, project_file_in, project_file_name, ProjectDescriptor, ResolvedPaths,
+    has_project_file, project_file_in, project_file_name, start_scene_file, ProjectDescriptor,
+    ResolvedPaths,
 };
 
 /// State of the currently loaded project.
@@ -210,7 +211,8 @@ impl ProjectState {
     ///
     /// Returns the path to the default scene if one is configured in the project
     /// descriptor's startup settings. The path is resolved relative to the primary
-    /// content directory.
+    /// content directory, by the rule that a game uses too ([`start_scene_file`],
+    /// REQ-ASSET-020).
     ///
     /// # Returns
     ///
@@ -229,9 +231,7 @@ impl ProjectState {
     /// ```
     #[must_use]
     pub fn default_scene_path(&self) -> Option<PathBuf> {
-        let default_scene = self.descriptor.startup.default_scene.as_ref()?;
-        let primary_content = self.paths.primary_content_dir()?;
-        Some(primary_content.join(default_scene))
+        start_scene_file(&self.descriptor, &self.paths)
     }
 
     /// Gets the project name from the descriptor.
