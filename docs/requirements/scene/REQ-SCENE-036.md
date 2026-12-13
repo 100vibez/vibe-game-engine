@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-036 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -42,3 +42,38 @@ The box around the units of a cell can reach out of the cell: a unit is put by t
 The names of the entries and the encoding of the header are left to the design.
 
 Whether a cell is what the build step builds again when something changed (REQ-SCENE-030) is left to the design. The pack has the same bytes either way, and the build of a pack already takes from the old pack an entry whose content did not change (REQ-ASSET-012).
+
+### As built (issue #560)
+
+A world in a pack, without layers: criteria 1, 2, 5 to 11, and criterion 3 without the layer. **Open, so the status is `Accepted`:** the layer of an entry (criterion 3) and the names of the layers (criterion 4). There are no layers before REQ-SCENE-035. When they come, the form of the header changes and its version with it.
+
+**Naming a world.** The caller of the build step names the worlds in the settings of the build, `ScenePackSettings`: `worlds` has the names of the text scenes, `grid` the grid (REQ-SCENE-034), and `models` what gives the box of a model file (REQ-SCENE-033), which is `vibe_engine::model_boxes(root, reader)`. A name that is also among the scenes of the build is a world. A world with a mesh from a model file is not built while `models` is empty, and the error says so.
+
+**The entries of a world** in the pack, for the text scene `worlds/town.vscene`:
+
+| Name | What it is |
+|---|---|
+| `worlds/town.vscene` | The header |
+| `worlds/town.vscene/always.vscene` | The part that is always loaded |
+| `worlds/town.vscene/cells/1/4_-2.vscene` | The cell of level 1 at x 4 and z -2 |
+
+A scene of the same build cannot have one of these names: the build stops with `ScenePackError::ReservedName`.
+
+**A part** is a runtime scene (REQ-SCENE-026) with the id and the name of the text scene, and with the entities of the part in the order of the scene. The parts together have each entity of the runtime scene of the whole text scene once, unchanged. An entity of a cell that has no parent in the cell has its parent in the part that is always loaded: the entity over a unit is always loaded (REQ-SCENE-034).
+
+**The header** is a `WorldHeader`: the grid, and for each cell with content a `CellOfWorld` with the cell, the box around its units and the number of its entities. The cells are in the order of their level, then x, then z. Its bytes begin with the mark `VWLD`, the version of the form (`WORLD_HEADER_VERSION`, now 1), and the encoding with its version, as the bytes of a runtime scene do. A cell takes about 30 bytes. The number of the entities of a cell is written in one to five bytes, so a header can be a few bytes longer for the same cells with more entities; nothing else in it depends on the entities.
+
+**Reading.** `ScenePack::world(name)` gives a `PackedWorld`: the header and the part that is always loaded. It reads these two entries and no other. `ScenePack::cell(world, cell)` reads one cell. A cell that the header does not have is not in the pack, and asking for it is an error of the kind "not found". `ScenePack::open(reader, registry)` opens a pack through any reader of assets; a test counts with it what is read, by name.
+
+**A name is the one or the other.** Reading a world as a scene, or a scene as a world, is an error that says what the bytes are.
+
+**The report** of the build, `ScenePackReport`, has for each world a `BuiltWorldReport`: its warnings, the header, and the `WorldParts` of REQ-SCENE-034 with each unit and each entity that is always loaded.
+
+**Limits.**
+
+- A world is built every time. The folder that keeps built scenes (REQ-SCENE-030) keeps nothing of a world. The pack still takes from the old pack each entry whose bytes did not change (REQ-ASSET-012).
+- The text scene of a world is read and its instances are put in twice in a build: once for the boxes and once for the runtime scene.
+- A component of an entity in one cell can refer to an entity in another cell. Nothing joins the two yet (REQ-SCENE-040).
+- No game opens a world yet (REQ-SCENE-037), and the program `vibe-scene-pack` builds none.
+
+Tests: `crates/vibe-engine/tests/world_pack.rs`, with the world of `crates/vibe-engine/tests/town_pack/mod.rs`.
