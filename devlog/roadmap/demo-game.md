@@ -89,7 +89,7 @@ choice between real alternatives.
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
 | G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors | The look of a game | No |
-| G15 | **Recorded input**: record what the player does and play it back with a fixed time step. In review: issue #565, REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
+| G15 | **Recorded input**: record what the player does and play it back with a fixed time step. In review: issue #565, pull request #598, REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
 
 Not needed for this demo: skinning and animation, scripting, particles, gamepads, networking,
 saved games. Each may follow later; the demo does not wait for them.
