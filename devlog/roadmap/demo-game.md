@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-13 (#558, #561, #569)
+**Last updated:** 2026-12-13 (#558, #561, #569, #599)
 
 ---
 
@@ -78,7 +78,7 @@ choice between real alternatives.
 | G1 | **Demo project and crate**: a project folder with its `.vproject`, scenes and fetched content, and a crate that runs it. **Done** (#561, pull request #568): `demo/project/` and the crate `vibe-demo` in `demo/game/`, [ADR-0023](../../docs/decisions/ADR-0023-demo-and-game-projects.md) | Somewhere for the demo to live. A new workspace member changes the root `Cargo.toml`, so it has its own issue. | Yes: where it lives, and how a game finds its project |
 | G2 | **The engine reads the project**: start scene and content folders from the `.vproject`. **Done** (#561, pull request #568): `Project::open` and `Game::project`, REQ-ASSET-019 to 021 | Until #561 only the editor read it (`crates/vibe-editor/src/project.rs`) | With G1 |
 | G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: [ADR-0025](../../docs/decisions/ADR-0025-character-controller.md). Built in #570 (issue #563): REQ-PHYS-020 to REQ-PHYS-024 |
-| G4 | **Ray casts with normals and filters**, and shape casts | Picking up and using things; the ground under the player | No |
+| G4 | **Ray casts with normals and filters**, and shape casts. **Done** (#567). The demo picks up with a ray cast and finds what is on a plate with a shape cast (#599) | Picking up and using things; the ground under the player | No |
 | G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file. Issue #564, pull request #569: REQ-INPUT-008 to 012 | Walking and looking; keys the player can change later | Written: `docs/decisions/ADR-0024-actions-with-a-value.md`, because the public API of `vibe-input` changes (`devlog/process/sdlc.md`, 4.3) |
 | G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | Yes: [ADR-0030](../../docs/decisions/ADR-0030-colliders-from-models.md). Built in #583 (issue #582): REQ-PHYS-025 to REQ-PHYS-028 |
 | G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: how the editor learns a game's types |
@@ -106,6 +106,18 @@ The courtyard, built from primitives, played with `cargo run`.
 - G1, G2 (the project and the crate), G3 (character), G4 (ray casts), G5 (input),
   G15 (recorded input), the demo's pickup, plate, door and exit, and the change to a second
   grey level.
+- **The level, issue #599.** The crate `vibe-demo` has the components `Player`, `Pickup`,
+  `PressurePlate`, `Door` and `LevelExit`, which the scenes name. The start scene of the
+  project is `Content/Scenes/Courtyard.vscene` (it was `Grey.vscene`): walk to a ledge, jump
+  onto it, pick up the box, carry it onto the plate, and the gate sinks into the ground; behind
+  it, the exit changes to `Content/Scenes/Room.vscene`, a grey room whose exit leads back. The
+  actions Move, Look, Jump, Use and Throw have defaults in code and in
+  `Config/Bindings.json` of the project, which a player changes. Tests in `demo/game/tests/`
+  run the game without a window, one fixed step in each frame, with keys and mouse motion
+  given frame by frame: each piece alone (`pieces.rs`) and the whole level from the start to
+  the exit (`playthrough.rs`).
+- **Left for the check:** the same playthrough from a recorded file, once #565 is merged; and
+  the same run on x86 and ARM (#600).
 - **Check:** a test plays the level from recorded input, from the start to the exit, and
   passes in CI.
 
