@@ -8,6 +8,7 @@
 //! It reads [`EditorSession::take_notices`] to show messages in the console.
 
 mod autosave;
+mod build;
 mod component_types;
 mod components;
 mod entities;
@@ -19,6 +20,7 @@ mod project;
 mod scenes;
 mod values;
 mod viewport;
+mod work;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;

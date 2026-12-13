@@ -45,12 +45,15 @@ impl EditorShell {
         });
     }
 
-    /// The File menu: projects, scenes and Exit.
+    /// The File menu: projects, the build, scenes and Exit.
     fn file_menu(&mut self, ui: &mut egui::Ui) {
         self.item(ui, Action::NewProject, "New Project...");
         self.item(ui, Action::OpenProject, "Open Project...");
         self.item(ui, Action::SaveProject, "Save Project");
         self.item(ui, Action::WriteComponentTypes, "Write Component Types");
+        ui.separator();
+        self.item(ui, Action::Build, "Build");
+        self.item(ui, Action::RunBuild, "Run Build");
         ui.separator();
         self.item(ui, Action::NewScene, "New Scene");
         self.item(ui, Action::OpenScene, "Open Scene...");

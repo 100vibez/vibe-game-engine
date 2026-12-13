@@ -49,6 +49,11 @@ pub enum ProjectError {
     #[error("Stop Play before opening or creating a project")]
     InPlayMode,
 
+    /// A program of the game runs: it writes the component types, builds the project or
+    /// runs its build, and belongs to the project that is open.
+    #[error("Stop the program of the game before opening or creating a project")]
+    GameRunning,
+
     /// Invalid project path provided.
     #[error("Invalid project path: {0}")]
     InvalidPath(String),

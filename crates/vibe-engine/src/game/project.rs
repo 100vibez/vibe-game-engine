@@ -1,8 +1,11 @@
-//! A game that starts on a project (REQ-ASSET-021, ADR-0023).
+//! A game that starts on a project (REQ-ASSET-021, ADR-0023), and on a build of a project
+//! (REQ-ASSET-025, ADR-0034).
 
 use vibe_assets::project::Project;
 
 use super::{Game, SceneSource};
+use crate::asset_pack::AssetPack;
+use crate::packed_scenes::ScenePackSource;
 
 impl Game {
     /// Starts the game on a project that [`Project::open`] read.
@@ -14,6 +17,11 @@ impl Game {
     ///   into the scenes are read as the editor reads them.
     /// - The title of the window is the name of the project.
     /// - The project is a resource, for the systems of the game.
+    /// - When the folder of the project holds the packs of a build ([`Project::packs`]),
+    ///   the game reads its scenes and its assets from them, as [`Game::scene_pack`] and
+    ///   [`Game::asset_pack`] make it, and opens no scene or asset file (ADR-0034). A scene
+    ///   named by a path in the folder of the project is found in the pack by its path
+    ///   against that folder.
     ///
     /// A later call of [`Game::scene`], [`Game::title`] or [`Game::resource`] with an
     /// `AssetRoot` changes what it set.
@@ -35,6 +43,14 @@ impl Game {
                 project.name(),
                 project.file().display()
             ),
+        }
+        if let Some(packs) = project.packs() {
+            log::info!(
+                "Reading the scenes and assets of the build {}",
+                project.root().display()
+            );
+            self.scene_pack = Some(ScenePackSource::Files(packs.scenes, packs.scene_index));
+            self.asset_pack = Some(AssetPack::Files(packs.assets, packs.asset_index));
         }
         self.title = project.name().to_owned();
         self.app.insert_resource(project.asset_root());

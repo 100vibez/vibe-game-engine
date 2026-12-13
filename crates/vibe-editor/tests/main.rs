@@ -9,6 +9,8 @@ mod support;
 #[path = "assets/main.rs"]
 mod assets;
 mod autosave;
+mod build_again;
+mod build_game;
 mod console;
 mod dialogs;
 #[path = "game_components/main.rs"]

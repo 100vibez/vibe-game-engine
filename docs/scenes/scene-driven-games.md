@@ -46,7 +46,8 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `describe_component(description)` | Describe a component type for the editor, which then offers it. See [Components of the game](../editor/entity-operations.md#components-of-the-game) |
 | `write_component_types(path)` | Write the described types into a file, such as `Components.vtypes` of the project |
 | `textures(settings)` | How textures are compressed, and where the result is kept |
-| `run()` | Start the game. Returns when the window is closed. With the environment variable `VIBE_WRITE_COMPONENT_TYPES`, it writes the described types into the file that the variable names and returns at once ([ADR-0028](../decisions/ADR-0028-game-types-in-the-editor.md)) |
+| `run()` | Start the game. Returns when the window is closed. With the environment variable `VIBE_WRITE_COMPONENT_TYPES`, it writes the described types into the file that the variable names and returns at once ([ADR-0028](../decisions/ADR-0028-game-types-in-the-editor.md)). With `VIBE_BUILD_PACKS`, it writes the packs of its project into the folder that the variable names and returns, or ends the process with the exit code 1 ([ADR-0034](../decisions/ADR-0034-a-build-of-the-project.md)) |
+| `build_packs(folder)` | Write the packs of the project of the game into a folder: every scene of its content folders, built with the game's component types, and every asset that they name. See [A build of a project](#a-build-of-a-project) |
 | `into_app()` | Put the game together and return its `App`, without opening a window |
 
 Each method takes and returns the `Game`, so the calls chain. Only the last of `scene`, `scene_embedded` and `scene_document` counts. Without any of them the window shows an empty scene.
@@ -76,7 +77,13 @@ fn main() {
 - A project without a start scene leaves the initial scene as it was. A start scene that cannot be read is an `InitialSceneError`, as below.
 - Another scene of the project is named in the same way: `project.scene_file("Scenes/Two.vscene")` gives the file for `Scenes::change_to`.
 
-The engine does not look for a project by itself: the game names the folder. The demo game (`demo/game/`) takes it from its first argument, or else runs `demo/project` of the repository. Why, and what shipped engines do, is in [ADR-0023](../decisions/ADR-0023-demo-and-game-projects.md).
+The engine does not look for a project by itself: the game names the folder. The demo game (`demo/game/`) takes it from its first argument, or else the folder of its program when it has a project file, as a build has, or else runs `demo/project` of the repository (`project_beside_program`). Why, and what shipped engines do, is in [ADR-0023](../decisions/ADR-0023-demo-and-game-projects.md) and [ADR-0034](../decisions/ADR-0034-a-build-of-the-project.md).
+
+### A build of a project
+
+The editor's File > Build makes the folder `Build/` of the project ([Build and Run](../editor/projects-and-scenes.md#build-and-run)). It holds the program of the game, the project file, the configuration folder and four packs: `Scenes.vpack` with `Scenes.vidx`, and `Assets.vpack` with `Assets.vidx`. The program writes the packs itself, with `Game::build_packs`, so that the scenes are built with its own component types ([REQ-ASSET-024](../requirements/assets/REQ-ASSET-024.md)).
+
+`Game::project` on a folder that has the four packs reads every scene and every asset from them, and no file of a content folder ([REQ-ASSET-025](../requirements/assets/REQ-ASSET-025.md)). A scene is in the pack under its path against the folder of the project, such as `Content/Scenes/Courtyard.vscene`; the start scene and `project.scene_file(...)` find it there, because a path in the folder of the asset root is looked up by its path against that folder. A game needs no code for a build.
 
 ## The scene
 

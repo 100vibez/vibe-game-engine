@@ -5,14 +5,16 @@
 //! a frame, moves its output to the notices and goes on when it has ended.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
+use std::process::Command;
 use std::time::SystemTime;
 
-use vibe_engine::{START_SCENE, WRITE_COMPONENT_TYPES};
+use vibe_engine::{BUILD_PACKS, START_SCENE, WRITE_COMPONENT_TYPES};
 use vibe_scene::COMPONENT_TYPES_FILE;
 
 use crate::game_process::{game_command, GameLine, GameProcess};
 
+use super::build::BuildStep;
+use super::work::{FileWork, Work};
 use super::{EditorSession, Notice, NoticeLevel};
 
 /// The folder in the project's `.vibe/` folder into which Play writes the open scene.
@@ -23,7 +25,7 @@ const UNTITLED_FILE: &str = "Untitled.vscene";
 
 /// What a run of the program of the game is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Purpose {
+pub(super) enum Purpose {
     /// Writing the component types into `file`, which was last changed at `before`; then
     /// playing the scene file `then_play`, when Play asked for the types.
     Types {
@@ -33,11 +35,15 @@ enum Purpose {
     },
     /// Playing the scene that Play wrote.
     Play,
+    /// A step of a build of the project (ADR-0034).
+    Build(Box<BuildStep>),
+    /// Running the game of the build.
+    RunBuild,
 }
 
 /// A program of the game that the session started.
 pub(super) struct GameRun {
-    process: GameProcess,
+    work: Work,
     purpose: Purpose,
 }
 
@@ -51,7 +57,7 @@ impl EditorSession {
     /// The id of the process of the program of the game that runs, if one does.
     #[must_use]
     pub fn game_process_id(&self) -> Option<u32> {
-        self.game.as_ref().map(|run| run.process.id())
+        self.game.as_ref().and_then(|run| run.work.id())
     }
 
     /// The file into which Play writes the active scene: in [`PLAY_FOLDER`] of the
@@ -90,21 +96,19 @@ impl EditorSession {
         let Some(run) = self.game.as_mut() else {
             return;
         };
-        let lines = run.process.take_lines();
-        let ended = run.process.ended();
+        let lines = shown(&mut run.purpose, run.work.take_lines());
+        let ended = run.work.ended();
         self.notices.extend(lines.iter().map(game_line_notice));
-        let status = match ended {
-            Ok(None) => return,
-            Ok(Some(status)) => Ok(status),
-            Err(error) => Err(error),
+        let Some(result) = ended else {
+            return;
         };
         let Some(mut run) = self.game.take() else {
             return;
         };
         // What arrived after the wait for the output, when the program left it open.
-        let last = run.process.take_lines();
+        let last = shown(&mut run.purpose, run.work.take_lines());
         self.notices.extend(last.iter().map(game_line_notice));
-        self.finish_run(run.purpose, status);
+        self.finish_run(run.purpose, result.err());
     }
 
     /// Starts the game for Play: writes the active scene, then runs the program to write
@@ -133,10 +137,18 @@ impl EditorSession {
         let Some(mut run) = self.game.take() else {
             return;
         };
-        let lines = run.process.take_lines();
+        let lines = shown(&mut run.purpose, run.work.take_lines());
         self.notices.extend(lines.iter().map(game_line_notice));
-        match run.process.stop() {
-            Ok(_) => self.notify(NoticeLevel::Info, "Stopped the game"),
+        let stopped = run.work.stop();
+        let what = match &run.purpose {
+            Purpose::Build(step) => {
+                step.abandon();
+                "Stopped the build"
+            }
+            _ => "Stopped the game",
+        };
+        match stopped {
+            Ok(()) => self.notify(NoticeLevel::Info, what),
             Err(error) => {
                 let message = format!("Cannot stop the game: {error}");
                 self.notify(NoticeLevel::Error, message);
@@ -175,6 +187,7 @@ impl EditorSession {
         let file = root.join(COMPONENT_TYPES_FILE);
         command.env(WRITE_COMPONENT_TYPES, &file);
         command.env_remove(START_SCENE);
+        command.env_remove(BUILD_PACKS);
         let before = modified(&file);
         let purpose = Purpose::Types {
             file,
@@ -191,6 +204,7 @@ impl EditorSession {
         };
         command.env(START_SCENE, scene);
         command.env_remove(WRITE_COMPONENT_TYPES);
+        command.env_remove(BUILD_PACKS);
         self.start_run(command, Purpose::Play, "Starting the game")
     }
 
@@ -216,12 +230,13 @@ impl EditorSession {
     }
 
     /// Starts `command` for `purpose`, with a notice that says what it does.
-    fn start_run(&mut self, command: Command, purpose: Purpose, doing: &str) -> bool {
+    pub(super) fn start_run(&mut self, command: Command, purpose: Purpose, doing: &str) -> bool {
         let program = command.get_program().to_string_lossy().into_owned();
         match GameProcess::start(command) {
             Ok(process) => {
                 self.notify(NoticeLevel::Info, format!("{doing}: {program}"));
-                self.game = Some(GameRun { process, purpose });
+                let work = Work::Program(process);
+                self.game = Some(GameRun { work, purpose });
                 true
             }
             Err(error) => {
@@ -232,50 +247,80 @@ impl EditorSession {
         }
     }
 
-    /// Reports the end of a run, and goes on with what comes after it.
-    fn finish_run(&mut self, purpose: Purpose, status: std::io::Result<ExitStatus>) {
-        let failure = match status {
-            Ok(status) if status.success() => None,
-            Ok(status) => Some(status.to_string()),
-            Err(error) => Some(error.to_string()),
-        };
-        match (purpose, failure) {
-            (
-                Purpose::Types {
-                    file,
-                    before,
-                    then_play,
-                },
-                None,
-            ) => {
-                self.report_types(&file, before);
-                let Some(scene) = then_play else {
-                    return;
-                };
-                if self.play_state.is_play_mode() && !self.start_play_run(&scene) {
-                    self.stop();
-                }
+    /// Runs `work` on files on a thread of its own for `purpose`, as a program of the game
+    /// runs: [`EditorSession::update_game`] goes on when it is done. Returns whether the
+    /// thread started; when it did not, the notice says why.
+    pub(super) fn start_files(
+        &mut self,
+        work: impl FnOnce() -> Result<(), String> + Send + 'static,
+        purpose: Purpose,
+    ) -> bool {
+        match FileWork::start("build files", work) {
+            Ok(files) => {
+                let work = Work::Files(files);
+                self.game = Some(GameRun { work, purpose });
+                true
             }
-            (Purpose::Types { then_play, .. }, Some(failure)) => {
-                let message = format!(
-                    "Cannot write the component types: the program of the game ended with \
-                     {failure}. It may have failed to build; see the lines above"
-                );
+            Err(error) => {
+                let message = format!("Cannot start the work on files: {error}");
                 self.notify(NoticeLevel::Error, message);
-                if then_play.is_some() {
-                    self.stop();
-                }
-            }
-            (Purpose::Play, None) => {
-                self.notify(NoticeLevel::Info, "The game ended");
-                self.stop();
-            }
-            (Purpose::Play, Some(failure)) => {
-                let message = format!("The game ended with {failure}");
-                self.notify(NoticeLevel::Error, message);
-                self.stop();
+                false
             }
         }
+    }
+
+    /// Reports the end of a run, and goes on with what comes after it.
+    fn finish_run(&mut self, purpose: Purpose, failure: Option<String>) {
+        match purpose {
+            Purpose::Types {
+                file,
+                before,
+                then_play,
+            } => self.finish_types(&file, before, then_play, failure),
+            Purpose::Play => self.finish_play(failure),
+            Purpose::Build(step) => self.finish_build_step(*step, failure),
+            Purpose::RunBuild => self.finish_run_of_build(failure),
+        }
+    }
+
+    /// After the run that wrote the component types: reads them, and plays `then_play`.
+    fn finish_types(
+        &mut self,
+        file: &Path,
+        before: Option<SystemTime>,
+        then_play: Option<PathBuf>,
+        failure: Option<String>,
+    ) {
+        if let Some(failure) = failure {
+            let message = format!(
+                "Cannot write the component types: the program of the game ended with \
+                 {failure}. It may have failed to build; see the lines above"
+            );
+            self.notify(NoticeLevel::Error, message);
+            if then_play.is_some() {
+                self.stop();
+            }
+            return;
+        }
+        self.report_types(file, before);
+        let Some(scene) = then_play else {
+            return;
+        };
+        if self.play_state.is_play_mode() && !self.start_play_run(&scene) {
+            self.stop();
+        }
+    }
+
+    /// After the run of Play: reports how the game ended, and leaves play mode.
+    fn finish_play(&mut self, failure: Option<String>) {
+        match failure {
+            None => self.notify(NoticeLevel::Info, "The game ended"),
+            Some(failure) => {
+                let message = format!("The game ended with {failure}");
+                self.notify(NoticeLevel::Error, message);
+            }
+        }
+        self.stop();
     }
 
     /// Reads the component types again after a program that ended well, and says whether
@@ -292,6 +337,15 @@ impl EditorSession {
         }
         self.read_game_component_types();
         self.notify(NoticeLevel::Info, "Wrote the component types of the game");
+    }
+}
+
+/// The lines of a run that are shown: all of them, apart from the messages of Cargo in a
+/// build.
+fn shown(purpose: &mut Purpose, lines: Vec<GameLine>) -> Vec<GameLine> {
+    match purpose {
+        Purpose::Build(step) => step.take_messages(lines),
+        _ => lines,
     }
 }
 
