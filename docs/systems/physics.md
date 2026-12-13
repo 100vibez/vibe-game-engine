@@ -168,6 +168,8 @@ Not followed: a change of the `Transform` of a parent does not move the body or 
 | `Cone { half_height, radius }`, along Y | `Collider::new(shape)` |
 | `ConvexHull { points }` | `Collider::new(shape)` |
 | `TriMesh { vertices, indices }` | `Collider::new(shape)` |
+| `ModelTriMesh(ModelShape)`: the triangles of a model | `Collider::model_trimesh()`. See [Colliders from models](#colliders-from-models) |
+| `ModelConvexHull(ModelShape)`: the convex hull of a model | `Collider::model_convex_hull()` |
 
 **Scale.** The shape is multiplied by the scale of the entity in the world, as it is when the collider is created or the `Collider` component changes: a `Collider::cuboid(0.5, 0.5, 0.5)` on an entity with scale `(2, 1, 1)` has half-extents `(1, 0.5, 0.5)`. A sphere, capsule, cylinder or cone whose scale is not the same on every axis becomes a convex shape with flat faces. A later change of the scale of the entity resizes the collider.
 
@@ -176,6 +178,53 @@ Not followed: a change of the `Transform` of a parent does not move the body or 
 **Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, friction, restitution, density and sensor switch. It stays the same collider, so a contact that exists goes on.
 
 **Without a body.** A collider whose entity has no `RigidBodyType` is placed where the entity is, and follows the `Transform` of the entity.
+
+### Colliders from models
+
+A collider can take its shape from the meshes of a glTF model: the model that the `Mesh` of the entity draws, or a model file of its own ([REQ-PHYS-025](../requirements/physics/REQ-PHYS-025.md), [ADR-0030](../decisions/ADR-0030-colliders-from-models.md)).
+
+```rust,no_run
+use vibe_engine::physics::{MeshOfModel, ModelShape};
+use vibe_engine::prelude::*;
+
+fn build_level(world: &mut World) {
+    // A floor: the triangles of the model that the entity draws.
+    world.spawn((
+        Transform::default(),
+        Mesh::asset("models/floor.glb"),
+        RigidBodyType::Static,
+        Collider::model_trimesh(),
+    ));
+    // A crate: the convex hull of the model that it draws.
+    world.spawn((
+        Transform::from_xyz(0.0, 3.0, 0.0),
+        Mesh::asset("models/crate.glb"),
+        RigidBodyType::Dynamic,
+        Collider::model_convex_hull(),
+    ));
+    // A rock whose collider is a simpler mesh of another file.
+    let simple = MeshOfModel::Name("RockCollision".into());
+    let shape = ModelShape::file("models/rocks.glb").with_mesh(simple);
+    world.spawn((
+        Transform::from_xyz(4.0, 0.0, 0.0),
+        Mesh::asset("models/rock.glb"),
+        RigidBodyType::Static,
+        Collider::new(ColliderShape::ModelTriMesh(shape)),
+    ));
+}
+```
+
+| `ModelShape` field | Meaning |
+|---|---|
+| `model` | The path of a model file, as `Mesh::asset` names it. `None`: the model that the `Mesh` of the entity draws |
+| `mesh` | `MeshOfModel::Index(n)`, the place of the mesh in the file from 0, or `MeshOfModel::Name(name)`. `None`: every mesh that the model places |
+
+- **Triangles or hull.** `ModelTriMesh` is for a body that does not move: a floor, a wall, stairs. Two triangle shapes do not touch each other, so a body that moves takes `ModelConvexHull`. Vertices at the same place are joined, and a body slides over the edges between triangles without bumping, from either side of the surface.
+- **Where.** Each mesh is where the nodes of the file put it, as it is drawn. A mesh that no node places is at the origin of the model. The shape has the scale of the entity, and follows a change of it ([REQ-PHYS-026](../requirements/physics/REQ-PHYS-026.md)).
+- **Before the model is loaded** the entity has no collider, and its body is disabled: it stays where it is, and joins the simulation when its collider is made. `ModelColliders::waiting` counts these entities. A body does not wait for the collider of another entity, so a crate above a floor whose collider waits falls through it. A game starts a level when `AssetQueue::is_idle` and `ModelColliders::is_idle`, or keeps `PhysicsConfig::paused` until then ([REQ-PHYS-027](../requirements/physics/REQ-PHYS-027.md)).
+- **When no shape can be made**, the entity has no collider, and its body moves as a body without one. A missing model file is logged once, by the loader. A mesh that the model does not have, a mesh without triangles, or an entity that draws no model is logged once for each change of the `Collider`.
+- **Cooking.** The shape is cooked on the thread `vibe-colliders` when the model is loaded, so a large mesh does not hold up a frame. The entities with the same model, mesh and kind share one shape ([REQ-PHYS-028](../requirements/physics/REQ-PHYS-028.md)).
+- **Left out:** convex decomposition, the levels of detail of a mesh, a collision mesh found by its name in the file, options of cooking per collider, animated meshes, and the primitive meshes of the engine.
 
 ### Collision groups
 
