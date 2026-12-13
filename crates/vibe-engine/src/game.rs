@@ -33,6 +33,7 @@
 use crate::asset_pack::AssetPack;
 use crate::convenience::DefaultPlugins;
 use crate::core::{App, Plugin, WindowConfig};
+use crate::open_worlds::{add_worlds, do_scene_and_world_requests};
 use crate::packed_scenes::{PackedScenes, ScenePackSource};
 use crate::render::setup_renderer;
 use crate::render::{RenderConfigResource, TextureSettings};
@@ -40,7 +41,7 @@ use crate::scene::{
     ComponentRegistry, SceneDocument, SceneError, SceneHandle, SceneSpawner, SpawnWarning,
 };
 use crate::scene_settings::insert_scene_settings;
-use crate::scenes::{do_scene_requests, load_initial_scene, Scenes};
+use crate::scenes::{load_initial_scene, Scenes};
 use std::path::PathBuf;
 use std::sync::Arc;
 use vibe_core::ecs::{world_system, Component, Resource, SystemOrder, World};
@@ -315,9 +316,12 @@ impl Game {
         // of a frame, before the systems of the game.
         let mut scenes = Scenes::default();
         // The pack of scenes is opened for the components of this game
-        if let Some(pack) = self.scene_pack.take() {
-            scenes.read_from_pack(PackedScenes::open(pack, &self.components));
+        let pack = self.scene_pack.take();
+        let pack = pack.map(|pack| Arc::new(PackedScenes::open(pack, &self.components)));
+        if let Some(pack) = &pack {
+            scenes.read_from_pack(Arc::clone(pack));
         }
+        add_worlds(&mut self.app, pack);
 
         // The components that a scene of this game can have
         self.app.insert_resource(self.components);
@@ -330,7 +334,7 @@ impl Game {
         self.app.add_system_in(
             Phase::Input,
             // A menu of a scene that is loaded in this frame takes the input of this frame.
-            world_system(do_scene_requests)
+            world_system(do_scene_and_world_requests)
                 .after(WindowInput)
                 .before(crate::ui::MenuInput),
         );

@@ -19,17 +19,46 @@ pub(crate) fn validate(scene: &SceneDocument) -> Result<(), SceneError> {
 /// Checks the entities of a scene, of a text scene or of a runtime scene: every id is used
 /// once, every parent is one of the entities, and no entity is its own ancestor.
 pub(crate) fn check<E: EntityParts>(entities: &[E]) -> Result<(), SceneError> {
+    check_parents(entities, |entity, parent| {
+        Err(SceneError::DanglingParent {
+            entity: entity.id(),
+            name: entity.name().to_owned(),
+            parent,
+        })
+    })
+}
+
+/// Checks the entities of a part of a world, as [`check`] does. A parent that is not one
+/// of the entities has to be in the world: `in_world` says whether it is.
+pub(crate) fn check_part<E: EntityParts>(
+    entities: &[E],
+    in_world: impl Fn(Uuid) -> bool,
+) -> Result<(), SceneError> {
+    check_parents(entities, |entity, parent| {
+        if in_world(parent) {
+            return Ok(());
+        }
+        Err(SceneError::ParentNotInWorld {
+            entity: entity.id(),
+            name: entity.name().to_owned(),
+            parent,
+        })
+    })
+}
+
+/// Checks that every id is used once and that no entity is its own ancestor. A parent that
+/// is not one of the entities is given to `outside`, with the entity that names it.
+fn check_parents<E: EntityParts>(
+    entities: &[E],
+    outside: impl Fn(&E, Uuid) -> Result<(), SceneError>,
+) -> Result<(), SceneError> {
     let by_id = entities_by_id(entities)?;
     for entity in entities {
         let Some(parent) = entity.parent() else {
             continue;
         };
         if !by_id.contains_key(&parent) {
-            return Err(SceneError::DanglingParent {
-                entity: entity.id(),
-                name: entity.name().to_owned(),
-                parent,
-            });
+            outside(entity, parent)?;
         }
     }
     find_cycle(entities, &by_id)
