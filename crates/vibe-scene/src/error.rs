@@ -122,6 +122,10 @@ pub enum SceneError {
     )]
     Model(Box<ModelError>),
 
+    /// The grid of a world cannot be used (REQ-SCENE-034).
+    #[error("The grid of the world cannot be used: {0}")]
+    Grid(String),
+
     /// Unknown component type.
     #[error("Unknown component type: {0}")]
     UnknownComponent(String),

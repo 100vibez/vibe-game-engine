@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-034 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -48,3 +48,27 @@ Two other rules were looked at:
 A grid on three axes, for a game in space or in a tall building, is not part of this requirement.
 
 The defaults of the two settings are chosen in the pull request, from a measurement. The study names a cell of 128 m as a common default.
+
+### As built (issue #550)
+
+The units and the cells: criteria 1, 2, 4 to 8 and 10, and criterion 3 without its last part. **Open, so the status is `Accepted`:**
+
+- "No entity under it is marked" (criterion 3). There are no marks before REQ-SCENE-035.
+- "The report of the build" (criterion 9). The result of the function below has everything that the criterion asks for. The build step of a pack does not call it yet, because nothing of a world is in a pack before REQ-SCENE-036.
+
+**The function** is `WorldParts::of(scene, sources, registry, models, grid)` of `vibe-scene`. It computes the boxes (REQ-SCENE-033) and gives a `WorldParts`: the units and the entities that are always loaded, both in the order of the scene.
+
+- A `Unit` has its root with its name, the ids of its entities (each before those under it), its box, and its `Cell`: the level and the place on x and z, counted in cells of that level.
+- An `AlwaysLoaded` has the entity with its name, its box with everything under it, and the reason, a `WhyAlwaysLoaded`.
+
+**The grid** is a `GridSettings`: the side of a cell of level 0 and the number of levels. The defaults are 128 and 4, so the cells are 128, 256, 512 and 1024 long. They are not from a measurement, as the notes above ask: nothing loads a cell yet, so there is nothing to measure. 128 is the figure of the study. They are to be looked at again with the first measurement of a world (REQ-SCENE-039). A side that is not more than 0, or a grid without a level, is `SceneError::Grid`.
+
+**A cell** `x`, `z` of a level with the side `s` holds the points from `x * s` up to, and not with, `(x + 1) * s`, and the same on z. So a centre on a border is in the cell with the larger coordinate, and the cells under zero have numbers under zero.
+
+**Out of the grid.** The place of a cell is a whole number of 32 bits. An entity that is further from the origin than such a number of cells reaches, or at a place that is not a number, is always loaded, with a reason of its own. So no two places share a cell. With the default side that is further than 2.7e11 units, where a position in `f32` says little anyway.
+
+**A box without an end**, such as that of a light with a range without end, does not fit and is always loaded.
+
+**Measured** (release build, 100 000 entities under 1 000 parents, 3 runs): dividing the entities adds no time that the measurement can tell from the boxes. For entities with nothing: the boxes alone 94 to 106 ms, the boxes and the parts 102 to 103 ms. The runs differ from each other by more than that for entities with meshes.
+
+Tests: `crates/vibe-scene/tests/world_parts.rs`, and the measurement in `crates/vibe-scene/tests/entity_boxes_time.rs`.
