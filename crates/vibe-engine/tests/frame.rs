@@ -42,8 +42,12 @@ fn req_core_010_the_systems_of_the_engine_are_in_their_phases() {
     ] {
         assert!(has(Phase::Input, system), "{system} in {systems:?}");
     }
-    // The clock is the first system of the frame.
-    assert!(systems_of(&systems, Phase::Input)[0].contains("advance_time"));
+    // The player and the recorder of input go first, because they set the length of the
+    // frame (REQ-INPUT-013, REQ-INPUT-015); then the clock.
+    let input = systems_of(&systems, Phase::Input);
+    assert!(input[0].contains("play_input"), "{input:?}");
+    assert!(input[1].contains("record_input"), "{input:?}");
+    assert!(input[2].contains("advance_time"), "{input:?}");
     // The window is told about its cursor (REQ-INPUT-011).
     let collect = systems_of(&systems, Phase::Collect);
     assert_eq!(collect.len(), 1, "{systems:?}");

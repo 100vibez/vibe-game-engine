@@ -57,8 +57,8 @@ pub struct App {
 impl App {
     /// Creates a new application with an empty world and the systems that start a frame.
     ///
-    /// The resources [`Time`], [`Clock`](crate::Clock), [`FixedTime`](crate::FixedTime) and
-    /// [`CursorGrab`] are there. The input state comes with the plugin of `vibe-input`, which
+    /// The resources [`Time`], [`Clock`](crate::Clock), [`FixedTime`](crate::FixedTime),
+    /// [`CursorGrab`] and [`InputSource`](crate::InputSource) are there. The input state comes with the plugin of `vibe-input`, which
     /// a `Game` and the default plugins of the engine add.
     #[must_use]
     pub fn new() -> Self {
@@ -69,6 +69,7 @@ impl App {
         world.insert_resource(EventLists::default());
         world.insert_resource(CursorGrab::default());
         world.insert_resource(WindowCursor::default());
+        world.insert_resource(crate::InputSource::default());
 
         let mut app = Self {
             world,
