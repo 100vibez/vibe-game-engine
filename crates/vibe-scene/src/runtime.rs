@@ -22,7 +22,7 @@ use crate::{EncodedComponent, SceneError};
 
 /// The version of the form of a runtime scene. It changes when [`RuntimeScene`] or
 /// [`RuntimeEntity`] changes; older bytes are then refused and the scene is built again.
-pub const RUNTIME_SCENE_VERSION: u32 = 3;
+pub const RUNTIME_SCENE_VERSION: u32 = 4;
 
 /// The first bytes of a runtime scene.
 const MAGIC: &[u8; 4] = b"VSCN";
@@ -42,6 +42,10 @@ pub struct RuntimeScene {
     /// The entities that are spawned, in the order of the text scene, with the entities of
     /// every instance put in.
     pub entities: Vec<RuntimeEntity>,
+    /// In a part of a built world: pairs of entities of the part whose units are put into
+    /// a world together, because a component of the first names the second
+    /// (REQ-SCENE-040). [`RuntimeScene::into_units`] reads it. Empty in every other scene.
+    pub together: Vec<(Uuid, Uuid)>,
 }
 
 /// An entity of a runtime scene.

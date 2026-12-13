@@ -62,6 +62,8 @@ The units and the cells: criteria 1, 2, 4 to 8 and 10, and criterion 3 without i
 - A `Unit` has its root with its name, the ids of its entities (each before those under it), its box, and its `Cell`: the level and the place on x and z, counted in cells of that level.
 - An `AlwaysLoaded` has the entity with its name, its box with everything under it, and the reason, a `WhyAlwaysLoaded`.
 
+Since issue #604 the same function then joins the units that a reference goes between (REQ-SCENE-040). A joined `Unit` has the root of the first of its units and the entities of all of them, `WhyAlwaysLoaded` has two more reasons, and `WorldParts::references` has each reference that did it. The entities that a reference made always loaded come after the others in `WorldParts::always_loaded`.
+
 **The grid** is a `GridSettings`: the side of a cell of level 0 and the number of levels. The defaults are 128 and 4, so the cells are 128, 256, 512 and 1024 long. They are not from a measurement, as the notes above ask: nothing loads a cell yet, so there is nothing to measure. 128 is the figure of the study. They are to be looked at again with the first measurement of a world (REQ-SCENE-039). A side that is not more than 0, or a grid without a level, is `SceneError::Grid`.
 
 **A cell** `x`, `z` of a level with the side `s` holds the points from `x * s` up to, and not with, `(x + 1) * s`, and the same on z. So a centre on a border is in the cell with the larger coordinate, and the cells under zero have numbers under zero.

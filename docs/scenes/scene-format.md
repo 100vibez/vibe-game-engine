@@ -203,7 +203,7 @@ The spawner finds the type of a component by its name in a `ComponentRegistry` (
 | Registry | Names |
 |---|---|
 | `ComponentRegistry::with_builtins()`, of `vibe-scene` | The rendering components of this section |
-| `vibe_engine::component_registry()`, which a `Game` uses | Those, and the physics components `RigidBody`, `Collider` and `CharacterController` |
+| `vibe_engine::component_registry()`, which a `Game` uses | Those, and the physics components of [Physics](#physics) |
 | A game | Its own types, with `Game::register_component::<Health>("Health")` |
 
 A type of a game derives `Serialize` and `Deserialize`. A game whose only dependency is `vibe-engine` takes them from `vibe_engine::advanced::serde`, which is the whole library, and names it with `#[serde(crate = "vibe_engine::advanced::serde")]` on the type, as the demo does in `demo/game/src/components.rs` ([REQ-SCENE-042](../requirements/scene/REQ-SCENE-042.md)).
@@ -412,6 +412,15 @@ With the registry of the engine, a scene gives an entity the components of `vibe
 | `RigidBody` | `"Dynamic"`, `"Static"`, `"KinematicPositionBased"` or `"KinematicVelocityBased"` |
 | `Collider` | `shape`, and optionally `sensor`, `friction`, `restitution` and `density`. A field that is left out takes the default of `vibe_physics::Collider` |
 | `CharacterController` | Optionally `max_step_height`, `max_slope_degrees`, `snap_to_ground`, `skin`, `jump_height`, `gravity_scale` and `mass`. A field that is left out takes the default of `vibe_physics::CharacterController` ([Characters](../systems/physics.md#characters), [REQ-PHYS-024](../requirements/physics/REQ-PHYS-024.md)) |
+| `Velocity` | Optionally `linear` and `angular`, three numbers each: the velocity that the body starts with |
+| `GravityScale` | A number that multiplies gravity for the body: `"GravityScale": 0.5` |
+| `Damping` | Optionally `linear` and `angular` |
+| `LockedAxes` | Optionally `translation_x`, `translation_y`, `translation_z`, `rotation_x`, `rotation_y` and `rotation_z`, each `true` or `false` |
+| `Ccd` | `"Disabled"` or `"Enabled"` |
+| `CollisionGroups` | Optionally `memberships` and `filters`, masks of 32 bits written as numbers ([Collision groups](../systems/physics.md#collision-groups)) |
+| `ExternalForce` | Optionally `force` and `torque`, three numbers each: a push in every step |
+
+For the last seven, a field that is left out takes the default of the `vibe-physics` type of the same name ([REQ-SCENE-043](../requirements/scene/REQ-SCENE-043.md)). `ExternalImpulse` is not in a scene: it acts in one step only, and a body that starts moving has a `Velocity`.
 
 | Shape | Data |
 |---|---|
