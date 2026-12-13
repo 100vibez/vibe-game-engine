@@ -2,7 +2,10 @@
 
 use uuid::Uuid;
 use vibe_physics::{Collider, RigidBodyType};
-use vibe_renderer::{Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight};
+use vibe_renderer::{
+    Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, TextInWorld,
+    TextOnScreen,
+};
 use vibe_scene::ComponentData;
 
 use super::EditorSession;
@@ -28,11 +31,15 @@ pub enum NewComponent {
     Skybox,
     /// A light from one point in a cone.
     SpotLight,
+    /// A text in the world, at the entity.
+    TextInWorld,
+    /// A text on the screen.
+    TextOnScreen,
 }
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Camera,
         Self::Collider,
         Self::DirectionalLight,
@@ -42,6 +49,8 @@ impl NewComponent {
         Self::RigidBody,
         Self::Skybox,
         Self::SpotLight,
+        Self::TextInWorld,
+        Self::TextOnScreen,
     ];
 
     /// The name of the component in a scene file, which is also its text in the menu.
@@ -57,6 +66,8 @@ impl NewComponent {
             Self::RigidBody => "RigidBody",
             Self::Skybox => "Skybox",
             Self::SpotLight => "SpotLight",
+            Self::TextInWorld => "TextInWorld",
+            Self::TextOnScreen => "TextOnScreen",
         }
     }
 
@@ -73,6 +84,8 @@ impl NewComponent {
             Self::RigidBody => ComponentData::from_value(&RigidBodyType::default()),
             Self::Skybox => ComponentData::from_value(&Skybox::default()),
             Self::SpotLight => ComponentData::from_value(&SpotLight::default()),
+            Self::TextInWorld => ComponentData::from_value(&TextInWorld::default()),
+            Self::TextOnScreen => ComponentData::from_value(&TextOnScreen::default()),
         };
         data.ok()
     }
@@ -102,7 +115,16 @@ impl EditorSession {
         let Some(data) = component.data() else {
             return false;
         };
-        let name = component.name();
+        self.insert_component(entity_id, component.name(), data)
+    }
+
+    /// Adds the component `name` with `data` to an entity, as one undo step.
+    pub(super) fn insert_component(
+        &mut self,
+        entity_id: Uuid,
+        name: &str,
+        data: ComponentData,
+    ) -> bool {
         self.set_entity_values(
             entity_id,
             None,

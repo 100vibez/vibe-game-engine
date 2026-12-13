@@ -1,4 +1,5 @@
-//! Operations on the values of one entity: its Enabled flag, its transform and its components.
+//! Operations on the values of one entity: its Enabled flag, its transform, its tags and its
+//! components.
 
 use uuid::Uuid;
 use vibe_core::Transform;
@@ -36,6 +37,37 @@ impl EditorSession {
             drag,
             |name| format!("Change the transform of '{name}'"),
             |values| values.transform = transform,
+        )
+    }
+
+    /// Adds the tag `tag` to an entity, after its other tags, as one undo step. The tag is
+    /// taken without the spaces at its ends. Returns `false` and changes nothing when the
+    /// tag is empty or the entity has it already.
+    pub fn add_entity_tag(&mut self, entity_id: Uuid, tag: &str) -> bool {
+        let tag = tag.trim();
+        if tag.is_empty() {
+            return false;
+        }
+        self.set_entity_values(
+            entity_id,
+            None,
+            |name| format!("Add the tag '{tag}' to '{name}'"),
+            |values| {
+                if !values.tags.iter().any(|own| own == tag) {
+                    values.tags.push(tag.to_owned());
+                }
+            },
+        )
+    }
+
+    /// Removes the tag `tag` from an entity, as one undo step. Returns `true` when the
+    /// entity had it.
+    pub fn remove_entity_tag(&mut self, entity_id: Uuid, tag: &str) -> bool {
+        self.set_entity_values(
+            entity_id,
+            None,
+            |name| format!("Remove the tag '{tag}' from '{name}'"),
+            |values| values.tags.retain(|own| own != tag),
         )
     }
 

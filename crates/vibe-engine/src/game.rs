@@ -49,7 +49,9 @@ use vibe_core::ecs::{world_system, Component, Resource, SystemOrder, World};
 use vibe_core::{Phase, WindowInput};
 use vibe_renderer::RenderConfig;
 
+mod component_types;
 mod project;
+pub use component_types::WRITE_COMPONENT_TYPES;
 
 /// Source of scene data.
 #[derive(Clone)]
@@ -284,8 +286,13 @@ impl Game {
 
     /// Runs the game.
     ///
-    /// This method does not return until the game exits.
+    /// This method does not return until the game exits. When the environment variable
+    /// [`WRITE_COMPONENT_TYPES`] names a file, the game writes its component types there
+    /// and returns at once, without a window (ADR-0028).
     pub fn run(self) {
+        if self.write_component_types_if_asked() {
+            return;
+        }
         self.into_app().run();
     }
 

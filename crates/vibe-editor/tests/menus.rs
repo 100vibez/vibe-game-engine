@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use egui::accesskit::{Role, Toggled};
+use egui::accesskit::Toggled;
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -341,7 +341,8 @@ fn req_editor_041_no_shortcut_works_while_a_dialog_is_open() {
 fn req_editor_041_typing_in_a_text_field_keeps_its_keys() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, picker) = shell_with_picker(session_with_entities(&dir));
-    harness.get_by_role(Role::TextInput).focus();
+    // The name field of the Inspector.
+    harness.get_by_label("Name").focus();
     harness.run();
 
     press(&mut harness, Modifiers::NONE, Key::Delete);
@@ -469,7 +470,8 @@ fn press_e_over_the_viewport(harness: &mut Shell) -> GizmoMode {
 fn req_editor_043_the_keys_do_nothing_while_typing_or_in_a_dialog() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell_with_picker(session_with_entities(&dir));
-    harness.get_by_role(Role::TextInput).focus();
+    // The name field of the Inspector.
+    harness.get_by_label("Name").focus();
     harness.run();
     let tool = press_e_over_the_viewport(&mut harness);
     assert_eq!(tool, GizmoMode::Translate, "a text field has the keyboard");

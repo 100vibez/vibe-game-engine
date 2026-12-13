@@ -2,7 +2,7 @@
 
 The Vibe Editor is a native desktop application for arranging the entities of a scene and saving them as a JSON scene file. It is the `vibe-editor` crate, built on `winit`, `wgpu` and [egui](https://github.com/emilk/egui), as decided in [ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md).
 
-This guide describes what the editor does today. It is at an early stage: it can create, rename, move, copy and delete entities, change their values and save the result, and its viewport shows the scene as a game draws it. Its Inspector adds lights, cameras, the sky, meshes, materials and physics components. It cannot yet run a scene.
+This guide describes what the editor does today. It is at an early stage: it can create, rename, move, copy and delete entities, change their values and save the result, and its viewport shows the scene as a game draws it. Its Inspector adds lights, cameras, the sky, meshes, materials, texts, physics components and the components of the game of the project. It cannot yet run a scene.
 
 The behaviour of the editor is stated by the [editor requirements](../requirements/catalog.md); each one names the test that checks it.
 
@@ -32,7 +32,7 @@ Each page has its own list. The most important ones are here.
 ### What a scene made in the editor lacks
 
 - The shapes Cube, Plane and Sphere and a dropped model are saved in the form that a game reads, and a game draws them. See [Scenes in a game](projects-and-scenes.md#scenes-in-a-game).
-- The Inspector adds the components that a game reads: camera, lights, sky, mesh, material, rigid body and collider. It cannot change a value that is not a flag, a number, a text or a list of numbers, such as the shape of a mesh.
+- The Inspector adds the components that a game reads: camera, lights, sky, mesh, material, texts, rigid body and collider, and those that the game of the project describes ([Components of the game](entity-operations.md#components-of-the-game)). It cannot change a value of a component that nobody describes when it is not a flag, a number, a text or a list of numbers.
 
 Such values have to be written in the JSON file by hand or by code. The editor keeps components that are already in a file.
 

@@ -1,15 +1,17 @@
 //! Runs the demo without a window, one fixed step in each frame, with input that a test
 //! gives frame by frame as the window would report it.
 //!
-//! The input is a list of [`Act`]s, as a recording of the player would be (#565): each frame
-//! gets the reports of the keys, buttons and motion of the mouse of that frame, and nothing
-//! reads the clock of the machine.
+//! The input is a list of [`Act`]s, as a recording of the player would be: each frame gets
+//! the reports of the keys, buttons and motion of the mouse of that frame, and nothing reads
+//! the clock of the machine. A run records the input of its acts into an [`InputRecording`]
+//! ([`Run::record`]), and plays one with the engine's `InputPlayer` ([`Run::play_recording`]).
 
 #![allow(dead_code)] // Each test file uses a part of it.
 
 use vibe_demo::{game, project_folder, Door, Pickup, Player, PlayerState, PressurePlate};
 use vibe_engine::assets::project::Project;
 use vibe_engine::core::{Clock, FixedTime, WindowReport};
+use vibe_engine::input::{InputPlayer, InputRecorder, InputRecording};
 use vibe_engine::prelude::*;
 use vibe_engine::scene::SceneDocument;
 
@@ -105,6 +107,37 @@ impl Run {
     pub fn play(&mut self, acts: &[Act]) {
         for act in acts {
             self.act(*act);
+        }
+    }
+
+    /// Does the acts while the engine's `InputRecorder` records, and gives the recording: one
+    /// frame for each frame that the acts ran.
+    pub fn record(&mut self, acts: &[Act]) -> InputRecording {
+        self.app.world_mut().resource_mut::<InputRecorder>().start();
+        self.play(acts);
+        self.app.world_mut().resource_mut::<InputRecorder>().stop()
+    }
+
+    /// Plays a recording with the engine's `InputPlayer`, to its last frame. After each frame,
+    /// `after` gets the run and the number of the frame of the recording that was played,
+    /// counted from 0.
+    pub fn play_recording(
+        &mut self,
+        recording: InputRecording,
+        mut after: impl FnMut(&mut Self, u64),
+    ) {
+        self.app
+            .world_mut()
+            .resource_mut::<InputPlayer>()
+            .play(recording);
+        loop {
+            self.frame(&[]);
+            let player = self.app.world().resource::<InputPlayer>();
+            let (played, ended) = (player.frames_played(), player.has_ended());
+            after(self, played.saturating_sub(1));
+            if ended {
+                return;
+            }
         }
     }
 
