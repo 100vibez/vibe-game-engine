@@ -1,0 +1,154 @@
+# Demo Game Plan
+
+A small game, made in the editor and run by the engine, that is as close to a real game as the
+engine can make it. It shows what the engine and the editor can do, and it finds what they
+cannot: every gap it meets becomes an issue with requirements, as any other work does.
+
+The tracker on GitHub is #558. This page says what the game is, what it needs that does not
+exist yet, and in which order the work is done. It does not decide how each part is built: the
+parts that need a decision record get one before their code.
+
+**Last updated:** 2026-12-13 (#558)
+
+---
+
+## Decided
+
+With the maintainer, on 2026-12-13:
+
+| Question | Answer | Why |
+|---|---|---|
+| Genre | First-person puzzles | It shows the renderer, the light and the physics, and needs no visible character: skinning and animation, which do not exist at all, are not on its path. |
+| Game logic | Rust, in a crate of the demo | Games already add plugins, systems and components (`Game::register_component`, `crates/vibe-engine/src/game.rs`). A scripting language would be a new subsystem, and the demo would wait for it. |
+| Content | CC0 models, materials and sounds | Real files test the importers and make it look like a game. They are fetched by a script, as Sponza is (`scripts/fetch_sponza.py`), and not kept in git. |
+
+## The game
+
+The player walks through three levels and solves a few physical puzzles in each: carry boxes
+onto plates, open doors, turn the power back on, climb. Each level ends at an exit that loads
+the next.
+
+| Scene | What happens | What it shows |
+|---|---|---|
+| Main menu | Title, Start, Quit; a slow camera over level 1 behind it | Game UI, a scene in the background, the change to a level |
+| 1. Courtyard | Outdoors by day. Learn to walk, look, jump and carry. A box on a plate opens the gate. | Sky, sun and cascaded shadows, fog, vegetation from models, the character, pickup, a sensor and a door |
+| 2. Archive | Indoors and dark. Two plates need two boxes; a lever turns the power on and the lamps light up one after another. | Many point and spot lights and their shadows, indirect light, lights changed by the game, sounds in 3D |
+| 3. Tower | Climb by stacking boxes and riding a moving platform to the top, where the last switch ends the game. | Stacks of bodies, a kinematic platform, height and a far view |
+| End | Thanks, and the authors of the content | Text, the list of CC0 sources |
+
+Esc shows a pause menu over any level: Resume, Restart level, Main menu, Quit.
+
+The demo defines its own components, which the levels are built from in the editor:
+`Player`, `Pickup`, `PressurePlate` (which door it opens), `Door`, `Lever`, `PoweredLight`,
+`MovingPlatform` (its stops), `LevelExit` (the next scene) and `SoundSource` until the engine
+has one. Links between them are `EntityRef` fields, which the scene format already resolves
+(`crates/vibe-scene/src/entity_ref.rs`).
+
+## What exists
+
+Checked on `develop` at b3f5d8d (2026-12-13).
+
+- **Scenes.** Text `.vscene` files with nested instances (prefabs) and overrides, binary packs
+  built from them, and a stamp that refuses a pack built for other component types (#519, #531,
+  #541). A game loads one scene and changes to another (`Scenes::change_to`,
+  `crates/vibe-engine/src/scenes.rs`), but no example does.
+- **Renderer.** PBR, deferred and forward, clustered lights, cascaded and point and spot
+  shadows, ambient occlusion, TAA, bloom, auto-exposure, fog, sky and IBL, text on the screen
+  and in the world (`docs/rendering/feature-matrix.md`).
+- **Physics.** Rapier 0.36: bodies of every kind, colliders, sensors with events, ray casts
+  without normals or filters (`crates/vibe-physics/`). Rapier itself has a kinematic character
+  controller (`rapier3d::control::KinematicCharacterController`), which the engine does not
+  use yet.
+- **Input.** Keyboard, mouse with raw motion, touch, and actions that are pressed or not
+  (`crates/vibe-input/src/action.rs`).
+- **Assets.** glTF meshes, materials and textures, compressed textures, asset packs, the
+  project file and the registry (`crates/vibe-assets/`).
+- **Editor.** Scene tabs, the engine's renderer in the viewport (#518), nine components to add
+  in the Inspector, models dropped from the Assets pane, and projects that open with their last
+  scenes (#549).
+
+## What is missing
+
+Each line is a piece of work for an issue. ADR means that the process asks for a decision
+record first (`devlog/process/sdlc.md`, section 4.3): a new dependency, a new public API or a
+choice between real alternatives.
+
+| # | Work | Why the demo needs it | ADR |
+|---|---|---|---|
+| G1 | **Demo project and crate**: a project folder with its `.vproject`, scenes and fetched content, and a crate that runs it | Somewhere for the demo to live. A new workspace member changes the root `Cargo.toml`, so it has its own issue. | Yes: where it lives, and how a game finds its project |
+| G2 | **The engine reads the project**: start scene and content folders from the `.vproject` | Today only the editor reads it (`crates/vibe-editor/src/project.rs`) | With G1 |
+| G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: what the engine offers over Rapier's |
+| G4 | **Ray casts with normals and filters**, and shape casts | Picking up and using things; the ground under the player | No |
+| G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file | Walking and looking; keys the player can change later | No |
+| G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | No |
+| G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: how the editor learns a game's types |
+| G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Yes: in the editor's process or the game's |
+| G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | No |
+| G10 | **Audio**: sounds and music, volume, sounds placed in 3D | `crates/vibe-audio` plays nothing | Yes: which library |
+| G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing | The main and pause menus | Yes: which toolkit |
+| G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
+| G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
+| G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors | The look of a game | No |
+
+Not needed for this demo: skinning and animation, scripting, particles, gamepads, networking,
+saved games. Each may follow later; the demo does not wait for them.
+
+## Order of the work
+
+Each milestone ends with something that can be played, and its checks pass before the next
+starts.
+
+### M1: A level in grey boxes
+
+The courtyard, built from primitives, played with `cargo run`.
+
+- G1, G2 (the project and the crate), G3 (character), G4 (ray casts), G5 (input),
+  the demo's pickup, plate, door and exit, and the change to a second grey level.
+- **Check:** a test plays the level from recorded input, from the start to the exit, and
+  passes in CI.
+
+### M2: Made in the editor
+
+The same level, built and played in the editor.
+
+- G7 (game components), G8 (play mode), G9 (build and run).
+- **Check:** the courtyard is made in the editor only, without editing a scene file by hand,
+  and runs the same from the editor and from the build.
+
+### M3: It looks and sounds like a game
+
+All scenes, with real content.
+
+- G6, G10, G11, G12, G13, G14, then the archive, the tower, the menus and the end.
+- **Check:** the whole game is played from the main menu to the end by recorded input in CI,
+  and each level has a picture compared with a stored one.
+
+### M4: Measured
+
+- Time per frame of each level on the M5 and the RTX machine, with limits taken from what
+  shipped engines reach on the same machines, in the same way as the renderer's limits
+  (`devlog/roadmap/render-engine.md`, step 1).
+- A list of what the demo found, each with an issue.
+
+## How it is checked
+
+- **Playthrough tests.** The game reads recorded input and a fixed time step, so a level is
+  played the same way each time. A test fails when the exit is not reached, or a puzzle state
+  is not what the recording expects.
+- **Pictures.** One fixed view per level, compared with a stored picture, as the render tests
+  do (`crates/vibe-engine/tests/render_features/`).
+- **Frame time.** Measured as in M4; a level that goes over its limit is a finding, and the
+  limit is not raised to fit.
+- **The editor.** M2's check is done by a person, once, and written down; what it finds
+  becomes issues.
+
+## Open questions
+
+These are answered in the decision records named above, not here:
+
+- Where the demo lives in the repository (a `demo/` folder, or under `examples/`), and whether
+  its project folder is the one the editor opens.
+- How the editor learns the components of a game: from a description the game writes out, or by
+  building the game into the editor.
+- Whether play mode runs inside the editor's process or starts the game.
+- Which audio library (for example `kira` or `rodio` on `cpal`), and which UI toolkit for games.

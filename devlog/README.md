@@ -76,7 +76,7 @@ devlog/
 
 **Status:** [Editor](status/editor.md) | [Rendering](status/rendering.md)
 
-**Roadmap:** [Rendering](roadmap/render-engine.md) | [Rendering backlog](roadmap/rendering-backlog.md)
+**Roadmap:** [Rendering](roadmap/render-engine.md) | [Rendering backlog](roadmap/rendering-backlog.md) | [Demo game](roadmap/demo-game.md)
 
 **Testing:** [Project/Assets](testing/manual-project-assets.md) | [Quick Checklist](testing/quick-checklist.md)
 
