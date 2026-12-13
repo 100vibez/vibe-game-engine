@@ -129,7 +129,8 @@ pub mod prelude {
 
     // ===== INPUT =====
     pub use crate::input::{
-        CursorGrab, InputActions, KeyCode, Keyboard, Mouse, MouseButton, Touches,
+        CursorGrab, InputActions, InputPlayer, InputRecorder, InputRecording, KeyCode, Keyboard,
+        Mouse, MouseButton, Touches,
     };
 
     // ===== PHYSICS =====

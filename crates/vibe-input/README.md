@@ -12,9 +12,12 @@ The state of the keyboard, the mouse and touch for the Vibe game engine.
 | `InputActions` | Resource: names mapped to keys, mouse buttons, touch and the motion of the mouse, so that a game asks for "Jump" or for the value of "Move". Read from and written to a file of bindings in JSON |
 | `ActionBindings` | The bindings of one name: buttons, two keys of an axis, four keys of a vector, the motion of the mouse times a sensitivity |
 | `CursorGrab` | Resource of `vibe-core`, given here too: holds and hides the cursor in the window for a camera that turns with the mouse |
-| `InputPlugin` | Adds the four resources, and the systems that write the first three in each frame |
+| `InputRecorder` | Resource: records the input of a run frame by frame, each frame one fixed step long, into an `InputRecording` |
+| `InputPlayer` | Resource: plays an `InputRecording` in place of the devices of the window, one fixed step for each frame, and says when it has ended |
+| `InputRecording` | The input of a run, frame by frame, and the step; written to and read from a file in JSON |
+| `InputPlugin` | Adds the six resources, the systems that write the first three in each frame, and those of the recorder and the player |
 
-`KeyCode`, `MouseButton` and `TouchPhase` are the types of `vibe-core`, re-exported here. There is no support for gamepads.
+`KeyCode`, `MouseButton`, `TouchPhase` and `WindowReport` are the types of `vibe-core`, re-exported here. There is no support for gamepads.
 
 `InputPlugin` adds the systems to the phase `Input`. They read what the window reported (`vibe_core::WindowReport`) and write the resources, so every later system of a frame sees the same state. A `Game` and the default plugins of the engine add the plugin. A test sends reports by hand and reads the same state as a game with a window.
 

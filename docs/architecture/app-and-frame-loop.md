@@ -8,7 +8,7 @@ The order of systems inside a phase, events and the fixed step are described in 
 
 `App::new()` gives an app with an empty world and these parts of the engine, and nothing else:
 
-- the resources `Time`, `Clock` and `FixedTime`;
+- the resources `Time`, `Clock`, `FixedTime`, `CursorGrab` and `InputSource`;
 - the event type `WindowReport`, which carries what the window reported;
 - three systems in the phase `Input`: the one that writes `Time`, the one that drops the events that every reader has had, and the one that turns a new size of the window into the resource `PendingResize`.
 
@@ -57,7 +57,7 @@ A plugin is a type that implements `Plugin`. Its method `build(&self, app: &mut 
 | Plugin | Crate | What it adds |
 |---|---|---|
 | `CorePlugin` | `vibe-core` | The system `propagate_transforms`, in the phase `Derive` ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)) |
-| `InputPlugin` | `vibe-input` | The resources `Keyboard`, `Mouse`, `Touches` and `InputActions`, and the systems that write the first three in the phase `Input`. See [Input](../systems/input.md) |
+| `InputPlugin` | `vibe-input` | The resources `Keyboard`, `Mouse`, `Touches` and `InputActions`, and the systems that write the first three in the phase `Input`. The resources `InputPlayer` and `InputRecorder`, and their systems at the start of the phase `Input`, before the clock. See [Input](../systems/input.md) |
 | `AssetPlugin` | `vibe-engine` | The table of asset names, `AssetNames`, and systems in the phase `Derive` that give an entity the handles of the assets that its `Mesh`, `Material`, `Skybox`, `TextOnScreen` and `TextInWorld` name |
 | `PhysicsPlugin` | `vibe-physics` | `PhysicsConfig` unless the app has one, the physics world, the collision events, and the systems of physics in the phase `FixedStep`. See [Physics](../systems/physics.md) |
 | `DefaultPlugins` | `vibe-engine` | `CorePlugin`, `InputPlugin`, `AssetPlugin` and `PhysicsPlugin` |
@@ -92,10 +92,10 @@ The loop then handles what the window reports ([REQ-CORE-013](../requirements/co
 |---|---|
 | That it is to be closed | Ends the loop |
 | That it is to be redrawn | Runs one frame with `App::update`, then asks for the next redraw |
-| A key, a move of the pointer, that it entered or left the window, a motion of the mouse itself, a mouse button, the wheel, a touch, a new size, a change of focus | Sends it into the world as a `WindowReport` event |
+| A key, a move of the pointer, that it entered or left the window, a motion of the mouse itself, a mouse button, the wheel, a touch, a new size, a change of focus | Sends it into the world as a `WindowReport` event. While a recording of input plays (`InputSource::Recording`), only a new size |
 | Anything else | Nothing |
 
-The loop changes nothing else in the world. Time, input and the new size are written by systems of the frame, so a test that calls `App::update` and sends `WindowReport` events by hand gets the same state as a game with a window.
+The loop changes nothing else in the world; it reads only `InputSource`. Time, input and the new size are written by systems of the frame, so a test that calls `App::update` and sends `WindowReport` events by hand gets the same state as a game with a window.
 
 ## One frame
 
@@ -105,7 +105,7 @@ Then it runs the six phases in order ([REQ-CORE-010](../requirements/core/REQ-CO
 
 | Phase | Systems of the engine |
 |---|---|
-| `Input` | The clock writes `Time` from `Clock`. Events that every reader has had are dropped ([REQ-CORE-012](../requirements/core/REQ-CORE-012.md)). A new size of the window becomes `PendingResize`. `CursorGrab` follows the focus and its release key ([REQ-INPUT-011](../requirements/input/REQ-INPUT-011.md)). The systems of `InputPlugin` write `Keyboard`, `Mouse` and `Touches` |
+| `Input` | The player and the recorder of input set the length of the frame while they play or record ([REQ-INPUT-013](../requirements/input/REQ-INPUT-013.md), [REQ-INPUT-015](../requirements/input/REQ-INPUT-015.md)). The clock writes `Time` from `Clock`. Events that every reader has had are dropped ([REQ-CORE-012](../requirements/core/REQ-CORE-012.md)). A new size of the window becomes `PendingResize`. `CursorGrab` follows the focus and its release key ([REQ-INPUT-011](../requirements/input/REQ-INPUT-011.md)). The systems of `InputPlugin` write `Keyboard`, `Mouse` and `Touches` |
 | `FixedStep` | Physics. The phase runs zero or more times, once for each fixed step of time that has passed ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)) |
 | `Update` | None, unless `FlyCameraPlugin` is added. A system of the game that names no phase is here |
 | `Derive` | `propagate_transforms` writes `GlobalTransform` ([REQ-CORE-016](../requirements/core/REQ-CORE-016.md)). The systems of `AssetPlugin` write the asset handles |
@@ -132,7 +132,7 @@ Everything runs on the main thread: the window loop, the systems of every phase 
 | `elapsed()`, `elapsed_secs()` | The total of the lengths of all frames so far |
 | `frame_count()` | The number of frames so far |
 
-The length of a frame comes from the resource `Clock`. It reads the clock of the machine; the first frame has a length of zero. A frame that took longer than `Clock::max_frame`, 250 ms by default, counts as that long, so that a pause, such as moving the window, is not followed by a jump. A test gives every frame the same length with `Clock::with_frames_of` or `Clock::set_frame`, and the clock of the machine is then not read:
+The length of a frame comes from the resource `Clock`. It reads the clock of the machine; the first frame has a length of zero. A frame that took longer than `Clock::max_frame`, 250 ms by default, counts as that long, so that a pause, such as moving the window, is not followed by a jump. A test gives every frame the same length with `Clock::with_frames_of` or `Clock::set_frame`, and the clock of the machine is then not read; `Clock::use_machine` reads it again. A recording of input that plays or records does the same with the fixed step ([Input](../systems/input.md#recording-and-playing-input)):
 
 ```rust
 use std::time::Duration;

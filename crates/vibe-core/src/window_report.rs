@@ -33,8 +33,9 @@ impl From<winit::event::MouseButton> for MouseButton {
     }
 }
 
-/// Represents the phase of a touch event.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// Represents the phase of a touch event. In a recording of input it is written as
+/// `"Started"`, `"Moved"`, `"Ended"` or `"Cancelled"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TouchPhase {
     /// Touch began - finger touched the screen
     Started,
@@ -137,6 +138,33 @@ pub enum WindowReport {
     Focused(bool),
 }
 crate::event!(WindowReport);
+
+impl WindowReport {
+    /// Whether the report is input of a device: everything but a new size of the window.
+    ///
+    /// A recording of input keeps these reports, and while a recording plays the window loop
+    /// holds them back (see [`InputSource`]).
+    #[must_use]
+    pub fn is_input(&self) -> bool {
+        !matches!(self, Self::Resized { .. })
+    }
+}
+
+/// Where the input of the frames comes from: the devices of the window, or a recording.
+///
+/// While it is [`InputSource::Recording`], the window loop hands over no report of input
+/// ([`WindowReport::is_input`]), so that a key that a person presses, or the pointer that
+/// crosses the window, does not change a run that plays from a recording. A new size of the
+/// window is still handed over. The player of `vibe-input` sets it while it plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InputSource {
+    /// The keyboard, mouse and touch of the window. The default.
+    #[default]
+    Window,
+    /// A recording that plays. The window's reports of input are dropped.
+    Recording,
+}
+crate::resource!(InputSource);
 
 #[cfg(test)]
 mod tests {
