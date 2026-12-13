@@ -116,8 +116,14 @@ The courtyard, built from primitives, played with `cargo run`.
   run the game without a window, one fixed step in each frame, with keys and mouse motion
   given frame by frame: each piece alone (`pieces.rs`) and the whole level from the start to
   the exit (`playthrough.rs`).
-- **Left for the check:** the same playthrough from a recorded file, once #565 is merged; and
-  the same run on x86 and ARM (#600).
+- **The recorded playthrough, issue #605.** `playthrough.rs` plays
+  `demo/game/tests/recordings/courtyard.json` with `InputPlayer` and checks that the player
+  reaches the ledge, the box, the plate, the open gate and the room, in that order, and that
+  two runs of the recording in one process end the same. The file is made from the acts
+  written in the test by `InputRecorder`, and made again with
+  `cargo test -p vibe-demo --test playthrough -- --ignored make_the_recording`; a test fails
+  when the file is not the recording of the acts.
+- **Left:** the same run on x86 and ARM (#600).
 - **Check:** a test plays the level from recorded input, from the start to the exit, and
   passes in CI.
 
