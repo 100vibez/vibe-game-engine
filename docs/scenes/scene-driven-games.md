@@ -169,6 +169,27 @@ Game::new()
 
 The pack of scenes is another pack than the one of `asset_pack`, which has the models and the pictures.
 
+## A world that is loaded in parts
+
+A scene that is too large to load whole is built as a world: the build step divides it into cells of a grid (`ScenePackSettings::worlds`). A game opens it through the resource `Worlds`, and marks the places that matter with `LoadPoint`:
+
+```rust
+use vibe_engine::ecs::{Commands, ResMut};
+use vibe_engine::prelude::*;
+
+fn start(mut worlds: ResMut<Worlds>, mut commands: Commands) {
+    worlds.open("worlds/town.vscene");
+    commands.spawn((Name::new("Player"), Transform::from_xyz(0.0, 1.0, 0.0), LoadPoint));
+}
+```
+
+- An open world has its always loaded part in the running world, and the cells that are near a load point. `Worlds::state` says what became of the request, and `Worlds::cells` what is loaded.
+- The resource `WorldLoadSettings` has the two distances: a cell is loaded when a load point is nearer than `load_distance` to the box around its content, on the ground, and removed when none is nearer than `load_distance` and `remove_margin` together. A cell of each level of the grid has twice the distances of the level under it.
+- A cell is read and spawned in one frame, before the systems of the game run.
+- A cell that is removed takes its entities with it. An entity that the game made in code stays. A cell that is loaded again is as the build made it: what the game changed in it is not kept.
+- `Worlds::close` removes all of the world. `Scenes::change_to` does not close a world.
+- A game without a pack of scenes opens the world from its text file. The whole scene is then loaded, and load points have no effect. So a game runs without a build while it is made.
+
 ## Game logic
 
 A plugin adds systems, and the systems find the scene's entities by `Name` or through `EntityIdMap`:

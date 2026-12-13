@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use vibe_core::ecs::World;
-use vibe_scene::{ComponentRegistry, RuntimeScene, SceneError, SceneHandle, SceneSpawner};
+use vibe_scene::{Cell, ComponentRegistry, RuntimeScene, SceneError, SceneHandle, SceneSpawner};
 
-use crate::scene_pack::{PackedSceneError, ScenePack};
+use crate::scene_pack::{PackedSceneError, PackedWorld, ScenePack};
 use crate::scene_settings::insert_runtime_scene_settings;
 
 /// Where the pack of scenes of a game is.
@@ -58,12 +58,37 @@ impl PackedScenes {
             "Loading scene '{name}' from the pack of scenes ({})",
             self.label
         );
+        self.read(&name, |pack| pack.scene(&name))
+    }
+
+    /// Opens the world that the pack has under the path that the game names its text scene
+    /// by: the header and the always loaded part. No cell is read.
+    pub(crate) fn world(&self, path: &Path) -> Result<PackedWorld, SceneError> {
+        let name = path.to_string_lossy();
+        log::info!(
+            "Opening world '{name}' from the pack of scenes ({})",
+            self.label
+        );
+        self.read(&name, |pack| pack.world(&name))
+    }
+
+    /// Reads one cell of a world of the pack.
+    pub(crate) fn cell(&self, world: &str, cell: Cell) -> Result<RuntimeScene, SceneError> {
+        self.read(world, |pack| pack.cell(world, cell))
+    }
+
+    /// Reads from the pack, for the scene or the world `name`.
+    fn read<T>(
+        &self,
+        name: &str,
+        read: impl FnOnce(&ScenePack) -> Result<T, PackedSceneError>,
+    ) -> Result<T, SceneError> {
         let read = match &self.opened {
-            Ok(pack) => pack.scene(&name).map_err(|error| Arc::new(error) as _),
+            Ok(pack) => read(pack).map_err(|error| Arc::new(error) as _),
             Err(error) => Err(Arc::clone(error) as Arc<dyn Error + Send + Sync>),
         };
         read.map_err(|error| SceneError::FromPack {
-            scene: name.into_owned(),
+            scene: name.to_owned(),
             pack: self.label.clone(),
             error,
         })

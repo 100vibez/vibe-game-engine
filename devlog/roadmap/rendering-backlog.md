@@ -68,7 +68,7 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-016, Sponza | Implemented | Criterion 5 in part: the normal maps of the file have the green channel of 3ds Max, so the relief is upside down, and the metal doors are too dark. Nobody has used the keys of the viewer by hand yet |
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
-| REQ-RND-021, motion of objects in TAA | Implemented | Criterion 1 is not met as it is written: the error at rest is 0.58 to 0.80 of the one without anti-aliasing, where 0.5 is allowed. Measured, and waits for a decision of the maintainer ([results](../research/plan-still-anti-aliasing.md#results)). A small fault is #575 |
+| REQ-RND-021, motion of objects in TAA | Implemented | Criterion 1 is not met as it is written: the error at rest is up to 0.71 of the one without anti-aliasing, where 0.5 is allowed. Measured, and waits for a decision of the maintainer ([results](../research/plan-still-anti-aliasing.md#results)) |
 | REQ-RND-024, clustered lamps | Implemented | 1.1 ms for 1,024 lamps, where 1 ms is allowed |
 | REQ-RND-025, compressed textures | Implemented | Criteria 6, 8 and 9 are not met on every machine |
 | REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
@@ -83,8 +83,8 @@ After the check of every file against the code (#471), with the changes since, o
 |---|---|
 | Verified | 193 |
 | Implemented | 13 |
-| Accepted | 2 |
-| Proposed | 11 |
+| Accepted | 3 |
+| Proposed | 10 |
 | Rejected | 1 |
 | Superseded | 1 |
 
