@@ -35,6 +35,16 @@ Each directory under `examples/` is a package you can run the same way:
 | `stress-test` | Many objects |
 | `sponza-viewer` | A walk through Intel Sponza, the scene that the engine is measured with. Its files are fetched first, see below |
 
+### The demo game
+
+The demo game is a project that the editor opens, in `demo/project/`, and a crate that runs it, in `demo/game/`. It is a grey scene of primitives for now; the plan of the game is in `devlog/roadmap/demo-game.md`.
+
+```bash
+cargo run -p vibe-demo                      # runs demo/project
+cargo run -p vibe-demo -- <project folder>  # runs another project
+cargo run -p vibe-editor                    # then File > Open Project... > demo/project
+```
+
 ### Intel Sponza
 
 The base scene of Intel Sponza is not in the repository. A script fetches it from Intel (4 GB), checks it and unpacks it into a folder that git ignores:

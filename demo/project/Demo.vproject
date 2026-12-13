@@ -1,0 +1,26 @@
+schema_version = 1
+
+[project]
+id = "7a6ff25b-2b28-490c-8173-d6127d140110"
+name = "Demo"
+version = "0.1.0"
+authors = []
+
+[engine]
+min_version = "0.1.0"
+
+[paths]
+content_roots = ["Content"]
+config_root = "Config"
+source_root = "Source"
+plugins_root = "Plugins"
+
+[startup]
+default_scene = "Scenes/Grey.vscene"
+
+[targets]
+
+[editor]
+recent_files = []
+
+[editor.settings]

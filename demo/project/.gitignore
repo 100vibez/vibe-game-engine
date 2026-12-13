@@ -1,0 +1,5 @@
+# Made by the editor when it opens the project: the asset database, caches, logs.
+.vibe/
+
+# Content that a script fetches, and that is not kept in git (ADR-0023).
+Content/Fetched/
