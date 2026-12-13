@@ -30,10 +30,11 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 
 | Device | State |
 |---|---|
-| Keyboard | Pressed, just pressed and just released, per key |
-| Mouse | Position, movement of the pointer, motion of the mouse itself, buttons, scroll wheel |
+| Keyboard | Pressed, just pressed and just released, for every key that the window library names |
+| Mouse | Position, movement of the pointer, motion of the mouse itself, buttons, scroll wheel; the cursor held and hidden in the window |
 | Touch | Multiple touches |
 | Gamepad | Not supported |
+| Actions | Named actions that are pressed, or have a value from two or four keys or from the motion of the mouse; their bindings read from a file |
 
 See [Input](../systems/input.md). Missing parts are listed there, and recorded as requirements of the area `INPUT` in the [requirements index](../requirements/catalog.md).
 

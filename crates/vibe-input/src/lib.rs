@@ -4,10 +4,13 @@
 //! - Keyboard input
 //! - Mouse and pointer input
 //! - Touch input for mobile devices
-//! - Input action mapping and bindings
+//! - Named actions that are pressed or have a value, and their bindings read from a file
+//! - The cursor held in the window for a camera that turns with the mouse ([`CursorGrab`])
 
 // Module declarations
 pub mod action;
+mod action_value;
+mod bindings_file;
 pub mod keyboard;
 pub mod mouse;
 mod systems;
@@ -15,12 +18,13 @@ pub mod touch;
 
 // Re-export commonly used types
 pub use action::{ActionBindings, InputActions, InputBinding};
+pub use bindings_file::BindingsError;
 pub use keyboard::{KeyState, Keyboard};
 pub use mouse::{ButtonState, Mouse};
 pub use systems::InputPlugin;
 pub use touch::{Touch, Touches};
 // The types of keys, buttons and touches are those of the window reports.
-pub use vibe_core::{KeyCode, MouseButton, TouchPhase};
+pub use vibe_core::{CursorGrab, KeyCode, MouseButton, TouchPhase};
 
 /// Version information for the input crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

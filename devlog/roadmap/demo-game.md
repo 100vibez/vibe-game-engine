@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-13 (#558)
+**Last updated:** 2026-12-13 (#558, #564)
 
 ---
 
@@ -79,7 +79,7 @@ choice between real alternatives.
 | G2 | **The engine reads the project**: start scene and content folders from the `.vproject` | Today only the editor reads it (`crates/vibe-editor/src/project.rs`) | With G1 |
 | G3 | **Character controller**: a capsule that walks, climbs steps and slopes, falls and jumps, on top of Rapier's | The player | Yes: what the engine offers over Rapier's |
 | G4 | **Ray casts with normals and filters**, and shape casts | Picking up and using things; the ground under the player | No |
-| G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file | Walking and looking; keys the player can change later | No |
+| G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file. Issue #564: REQ-INPUT-008 to 012 | Walking and looking; keys the player can change later | Written: `docs/decisions/ADR-0024-actions-with-a-value.md`, because the public API of `vibe-input` changes (`devlog/process/sdlc.md`, 4.3) |
 | G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | No |
 | G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: how the editor learns a game's types |
 | G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Yes: in the editor's process or the game's |
