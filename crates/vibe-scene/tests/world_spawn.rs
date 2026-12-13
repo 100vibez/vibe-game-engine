@@ -49,10 +49,9 @@ fn lock(entity: EntityData, key: u128) -> EntityData {
     with(entity, "Lock", json!({ "key": id(key) }))
 }
 
-/// A street that is too long for the grid, with two things under it: a house with a door
-/// in one cell, and a gate in another. The door is locked by the street, and the gate by
-/// the house.
-fn street() -> BuiltWorld {
+/// A street with two things under it: a house with a door, and a gate. The door is locked
+/// by the street, and the gate by the house.
+fn street() -> RuntimeScene {
     let long = Transform::IDENTITY.with_scale(Vec3::new(100.0, 1.0, 1.0));
     let mut street = EntityData::with_id(id(1), "Street");
     street.transform = long;
@@ -65,33 +64,29 @@ fn street() -> BuiltWorld {
         lock(point(4, "Gate", 0.25, 5.0), 2).with_parent(id(1)),
     ];
     let sources = SceneSources::new(|_| Err(SceneError::Io(std::io::ErrorKind::NotFound.into())));
-    let models = ModelBoxes::new(|file| Err(format!("{file} is not there")));
-    let built = BuiltWorld::build(&scene, &sources, &registry(), &models, GRID);
-    let built = built.expect("the world is built");
+    let built = RuntimeScene::build(&scene, &sources, &registry());
+    let built = built.expect("the scene is built");
     assert_eq!(built.warnings, []);
-    built
+    built.scene
 }
 
-/// The parts of the street: the always loaded part, the cell of the house and that of the
-/// gate.
+/// The street in three parts: the street as the always loaded part, the house with its
+/// door as one cell, and the gate as another.
+///
+/// The parts are made by hand. The build step puts the gate with the house, because its
+/// lock names the house (REQ-SCENE-040). These parts are for what the spawner does with a
+/// part that names an entity of another part.
 fn parts() -> (RuntimeScene, RuntimeScene, RuntimeScene) {
-    let built = street();
-    let names = |part: &RuntimeScene| -> Vec<String> {
-        let entities = part.entities.iter();
-        entities.map(|entity| entity.name.clone()).collect()
+    let street = street();
+    let part = |names: &[&str]| {
+        let entities = street.entities.iter();
+        let of_part = entities.filter(|entity| names.contains(&entity.name.as_str()));
+        RuntimeScene {
+            entities: of_part.cloned().collect(),
+            ..street.clone()
+        }
     };
-    assert_eq!(names(&built.always_loaded), ["Street"]);
-    let [house, gate] = &built.cells[..] else {
-        panic!("the street has {} cells", built.cells.len());
-    };
-    assert_eq!(
-        (names(house), names(gate)),
-        (
-            vec!["House".to_owned(), "Door".to_owned()],
-            vec!["Gate".to_owned()]
-        )
-    );
-    (built.always_loaded.clone(), house.clone(), gate.clone())
+    (part(&["Street"]), part(&["House", "Door"]), part(&["Gate"]))
 }
 
 fn new_world() -> World {
@@ -280,7 +275,8 @@ fn req_scene_037_a_component_names_an_entity_of_a_loaded_part_only() {
 }
 
 /// A square with five things in one cell: a well, a stall with a box that has a coin in
-/// it, a lamp, and a bench. The box is written before the stall.
+/// it, a lamp, and a bench. The box is written before the stall. The bench is locked by
+/// the lamp, so the build step makes one unit of the two (REQ-SCENE-040).
 fn square() -> RuntimeScene {
     let mut scene = SceneDocument::new("Square");
     scene.entities = vec![
@@ -298,8 +294,18 @@ fn square() -> RuntimeScene {
     let [cell] = &built.cells[..] else {
         panic!("the square has {} cells", built.cells.len());
     };
-    assert_eq!(built.parts.units.len(), 4);
+    assert_eq!(built.parts.units.len(), 3);
     cell.clone()
+}
+
+/// The square as a part that says nothing of references: the lamp and the bench are two
+/// units. The always loaded part of a world has such units, and so the spawner can be
+/// given a component that names an entity that is not in the world yet.
+fn square_by_parents() -> RuntimeScene {
+    RuntimeScene {
+        together: Vec::new(),
+        ..square()
+    }
 }
 
 fn names_in(unit: &[RuntimeEntity]) -> Vec<&str> {
@@ -315,7 +321,7 @@ fn names_of(units: &[Vec<RuntimeEntity>]) -> Vec<Vec<&str>> {
 /// parent.
 #[test]
 fn req_scene_039_a_cell_is_divided_into_its_units() {
-    let cell = square();
+    let cell = square_by_parents();
     let written = ["Well", "Box", "Stall", "Lamp", "Coin", "Bench"];
     assert_eq!(names_in(&cell.entities), written);
 
@@ -339,7 +345,7 @@ fn req_scene_039_a_cell_is_divided_into_its_units() {
     assert_eq!(names_of(&of(gate_cell)), [["Gate"]]);
     let empty = RuntimeScene {
         entities: Vec::new(),
-        ..square()
+        ..square_by_parents()
     };
     assert_eq!(of(empty).len(), 0);
 }
@@ -369,7 +375,9 @@ fn req_scene_039_a_part_with_a_ring_of_parents_has_no_units() {
 /// every unit that was put, and removing it takes them all.
 #[test]
 fn req_scene_039_the_units_of_a_cell_become_one_spawn() {
-    let units = square().into_units().expect("the cell has units");
+    let units = square_by_parents()
+        .into_units()
+        .expect("the cell has units");
     let mut world = new_world();
     let put = |world: &mut World, into, unit: usize| {
         let spawned = SceneSpawner::spawn_runtime_unit_reporting(world, into, &units[unit]);
@@ -414,7 +422,9 @@ fn req_scene_039_the_units_of_a_cell_become_one_spawn() {
 /// spawn as it was.
 #[test]
 fn req_scene_039_a_unit_is_not_added_to_a_spawn_that_is_gone() {
-    let units = square().into_units().expect("the cell has units");
+    let units = square_by_parents()
+        .into_units()
+        .expect("the cell has units");
     let mut world = new_world();
     let put = |world: &mut World, into, unit: usize| {
         SceneSpawner::spawn_runtime_unit_reporting(world, into, &units[unit])
@@ -446,7 +456,9 @@ fn req_scene_039_a_unit_is_not_added_to_a_spawn_that_is_gone() {
 /// passed over, and a component that still cannot be read gives its warning again.
 #[test]
 fn req_scene_039_a_component_is_read_again_when_the_entity_that_it_names_is_there() {
-    let units = square().into_units().expect("the cell has units");
+    let units = square_by_parents()
+        .into_units()
+        .expect("the cell has units");
     let [_, _, lamp, bench] = &units[..] else {
         panic!("the square has {} units", units.len());
     };

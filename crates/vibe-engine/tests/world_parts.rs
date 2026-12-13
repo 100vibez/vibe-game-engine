@@ -87,8 +87,9 @@ fn key_of(app: &mut App, name: &str) -> Option<String> {
 }
 
 /// A component that names an entity of a later unit of its part is read when the last
-/// unit of the part appears: a cell that is loaded and a world that is open have it, as a
-/// part has that is spawned in one step. It is left out until then.
+/// unit of the part appears: a world that is open has it, as a part has that is spawned
+/// in one step. It is left out until then. The always loaded part has such units; in a
+/// cell the two entities are one unit (REQ-SCENE-040, `world_references.rs`).
 #[test]
 fn req_scene_039_a_component_that_names_a_later_unit_is_there_when_the_part_is() {
     let (mut app, _) = game(Duration::ZERO);
@@ -102,25 +103,11 @@ fn req_scene_039_a_component_that_names_a_later_unit_is_there_when_the_part_is()
     assert!(state(&app, yard).is_open());
     assert_eq!(key_of(&mut app, "Wall A").as_deref(), Some("Wall C"));
 
-    load_point(&mut app, 3.0, 3.0);
-    assert_eq!(until_more(&mut app, 3), after_units(1));
-    for _ in 0..3 {
-        assert_eq!(key_of(&mut app, "One"), None);
-        app.update();
-    }
-    assert!(matches!(cell_state(&app, yard), CellState::Loading));
-    assert_eq!(key_of(&mut app, "One"), None);
-    app.update();
-    assert!(cell_state(&app, yard).is_loaded());
-    assert_eq!(key_of(&mut app, "One").as_deref(), Some("Five"));
-
     // With everything in one frame, the same.
     let (mut app, _) = game(AT_ONCE);
     let yard = open(&mut app, YARD);
-    load_point(&mut app, 3.0, 3.0);
     run(&mut app, &[yard]);
     assert_eq!(key_of(&mut app, "Wall A").as_deref(), Some("Wall C"));
-    assert_eq!(key_of(&mut app, "One").as_deref(), Some("Five"));
 }
 
 /// The cells of a world are asked for once the world is open, and not before: while the

@@ -64,7 +64,7 @@ Issue #591 closed criterion 10, with REQ-SCENE-039: a cell has the state `Loadin
 
 - The children of one always loaded entity that are in different cells are in the order in which their cells were loaded, not in the order of the text scene. The test of criterion 12 compares the children of an entity as a set, and everything else as REQ-SCENE-028 does.
 - A setting of the scene (`AmbientLight`, `FogSettings`) is read from the always loaded part only. An entity that carries one and is in a cell gives no resource.
-- A component of a cell that names an entity (`EntityRef`) is read with the entities that are in the running world then. It names an entity of the always loaded part, or of a cell that is loaded. One that names an entity of a cell that is not loaded is left out, with a warning. Nothing joins the two cells yet (REQ-SCENE-040).
+- A component of a cell that names an entity (`EntityRef`) is read with the entities that are in the running world then. It names an entity of the always loaded part, or of a cell that is loaded. One that names an entity of a cell that is not loaded is left out, with a warning. Since issue #604 a pack has no such component: the build step puts the two entities into one unit (REQ-SCENE-040).
 - An entity of the always loaded part that the game removed takes the units under it with it. A cell with a unit under such an entity fails when it is loaded later.
 - In each frame, every cell of the header is compared with every load point. Nothing looks the cells up by their place in the grid.
 - `Game` has no world as its first scene: a startup system opens it.
