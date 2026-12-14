@@ -71,9 +71,15 @@ pub fn project(dir: &TempDir, folder: &str, name: &str) -> PathBuf {
     root
 }
 
+/// How many frames `Harness::run` may draw before the interface must have settled: enough for
+/// a toast that appears during a run to be measured and slide in while those above it move up
+/// (REQ-EDITOR-152), while an interface that never stops repainting still fails.
+const MAX_STEPS: u64 = 12;
+
 pub fn harness_of(shell: EditorShell) -> Shell {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
+        .with_max_steps(MAX_STEPS)
         .with_context_setup(install_theme)
         .build_ui_state(|ui, shell: &mut EditorShell| shell.ui(ui), shell);
     harness.run();
