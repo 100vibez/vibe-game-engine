@@ -40,6 +40,7 @@ brings in what most games need:
 | Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
 | Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig`, `FlyCameraPlugin` |
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
+| Sprites | `Sprite`, `PictureRect` |
 | Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
 | Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed` |
 | Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab`, `InputRecorder`, `InputPlayer`, `InputRecording`, `CameraView`, `Ray` |

@@ -110,6 +110,7 @@ With one entity selected, **Add Component** at the end of the Inspector lists th
 | Material | The colour and surface of the mesh |
 | RigidBody | How physics moves the entity; a new one is `Dynamic` |
 | Collider | The shape that touches other bodies; a new one is a sphere with a radius of 0.5 |
+| Sprite | A picture at the entity, in the world |
 | TextInWorld | A text at the entity, in the world |
 | TextOnScreen | A text on the screen |
 

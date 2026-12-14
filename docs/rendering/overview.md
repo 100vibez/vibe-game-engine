@@ -144,7 +144,7 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 7. Sky
 8. Light on opaque objects
 9. SSR
-10. Transparent objects, from back to front. After them the texts in the world, from the first one on
+10. Transparent objects, from back to front. After them the [sprites](sprites.md) and then the texts in the world, each from the first one on
 11. TAA
 12. Scaling to the size of the window, if `output.scale` is not 1
 13. Automatic exposure: the brightness of the picture is measured

@@ -105,7 +105,7 @@ The darkest and the brightest tenth of the picture do not count, so a small lamp
 
 `config.smoothing` chooses one: `Smoothing::Temporal` for TAA, `Smoothing::Fast(FxaaSettings)` for FXAA, or `Smoothing::None`. To switch while the game runs, change `smoothing` in `RenderConfigResource`; the passes are then built again.
 
-TAA does not know how transparent objects moved. It knows it of [texts in the world](../systems/text.md#text-in-the-world).
+TAA does not know how transparent objects moved. It knows it of [sprites](sprites.md#motion) and of [texts in the world](../systems/text.md#text-in-the-world).
 
 ## Fog
 

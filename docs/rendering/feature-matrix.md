@@ -213,6 +213,12 @@ After the scene is lit.
 | Text on the screen | Glyph pictures, outlines, all scripts | ✅&nbsp;Yes | A component, and the debug overlay. ADR-0004, ADR-0019 |
 | Text in the world | Distance fields, outlines, lit or shining | ✅&nbsp;Yes | A component. ADR-0004, ADR-0021 |
 
+## 2D
+
+| Feature | Techniques | Vibe | State and plan |
+|---|---|---|---|
+| Sprites | Parts of a sheet, drawn together in one call | ✅&nbsp;Yes | A component, sorted by depth. ADR-0038 |
+
 ## Tools and checking
 
 | Feature | Techniques | Vibe | State and plan |

@@ -280,6 +280,8 @@ mod rendering_guide {
     mod pbr_pipeline {}
     #[doc = include_str!("../../../docs/rendering/materials.md")]
     mod materials {}
+    #[doc = include_str!("../../../docs/rendering/sprites.md")]
+    mod sprites {}
     #[doc = include_str!("../../../docs/rendering/shadows.md")]
     mod shadows {}
     #[doc = include_str!("../../../docs/rendering/ibl.md")]
