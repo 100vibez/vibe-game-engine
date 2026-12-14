@@ -5,7 +5,9 @@
 //! loaded project and the preferences. Every user action that changes that state is a method here.
 //!
 //! The interface ([`crate::shell`]) calls these methods and draws the state in its next frame.
-//! It reads [`EditorSession::take_notices`] to show messages in the console.
+//! It reads [`EditorSession::take_notices`] to show messages in the console,
+//! [`EditorSession::tasks`] for the long work in the status bar and
+//! [`EditorSession::open_toasts`] for the toasts.
 
 mod activity;
 mod autosave;
@@ -22,8 +24,12 @@ mod play;
 mod project;
 mod rendering;
 mod scenes;
+mod task_toasts;
+mod tasks;
+mod toasts;
 mod values;
 mod view_flags;
+mod view_mode;
 mod viewport;
 mod work;
 
@@ -40,18 +46,22 @@ use crate::scene::SceneManager;
 use crate::shapes::Shapes;
 use crate::viewport::OrbitCamera;
 
-pub use crate::gizmo::{GizmoMode, GizmoSpace};
+pub use crate::gizmo::{GizmoMode, GizmoSpace, Snapping};
 pub use activity::{Outcome, Progress, Stage, Task, TaskEnd, Units};
 pub use autosave::{autosave_path, RecoverableScene};
 pub use components::NewComponent;
 pub use entities::NewEntity;
 pub use game::PLAY_FOLDER;
 pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
-pub(crate) use picture::{Look, MarkerKind, Visible};
+pub(crate) use picture::{Look, Visible};
 pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
 pub use rendering::{viewport_config, RenderSource};
 pub use scenes::{SaveOutcome, UnsavedScene};
+pub(crate) use tasks::clock;
+pub use tasks::{TaskId, TaskStatus};
+pub use toasts::{PostedToast, Toast, ToastId, ToastLevel, ToastLink, TOAST_LIFE};
+pub use view_mode::ViewMode;
 
 /// How important a [`Notice`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +83,15 @@ pub struct Notice {
     pub message: String,
 }
 
+impl Notice {
+    /// Whether the notice is a line that a program of the game wrote, such as Cargo's
+    /// `Compiling` lines, rather than a message of the editor.
+    #[must_use]
+    pub fn is_program_output(&self) -> bool {
+        self.message.starts_with(game_notices::PROGRAM_OUTPUT)
+    }
+}
+
 /// The editor's state and its operations.
 pub struct EditorSession {
     /// The open scenes, each with its selection and undo history.
@@ -85,6 +104,12 @@ pub struct EditorSession {
     pub gizmo_space: GizmoSpace,
     /// Whether the viewport draws the grid. It is not saved.
     pub show_grid: bool,
+    /// Whether the transform tools snap, and their steps (REQ-EDITOR-141). Not saved.
+    pub snapping: Snapping,
+    /// What the picture of the viewport shows (REQ-EDITOR-145). Not saved.
+    pub view_mode: ViewMode,
+    /// Whether the viewport shows its statistics (REQ-EDITOR-146). Not saved.
+    pub show_stats: bool,
     /// The preferences, saved to [`EditorSession::preferences_path`].
     pub preferences: EditorPreferences,
     /// The loaded project, if any.
@@ -106,6 +131,10 @@ pub struct EditorSession {
     task: Option<activity::Activity>,
     /// How the last task ended, for the interface to say.
     task_end: Option<TaskEnd>,
+    /// The work in the background that the status bar lists with the task.
+    task_list: tasks::TaskList,
+    /// The toasts of the session.
+    toasts: toasts::Toasts,
     transform_drag: Option<viewport::TransformDrag>,
     picture: picture::PictureState,
     /// The render settings of the open project.
@@ -143,6 +172,9 @@ impl EditorSession {
             gizmo_mode: GizmoMode::Translate,
             gizmo_space: GizmoSpace::World,
             show_grid: true,
+            snapping: Snapping::default(),
+            view_mode: ViewMode::default(),
+            show_stats: false,
             preferences,
             project: None,
             asset_registry: None,
@@ -154,6 +186,8 @@ impl EditorSession {
             game: None,
             task: None,
             task_end: None,
+            task_list: tasks::TaskList::default(),
+            toasts: toasts::Toasts::default(),
             transform_drag: None,
             picture: picture::PictureState::default(),
             rendering: rendering::ProjectRendering::default(),

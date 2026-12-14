@@ -25,12 +25,14 @@ mod layout;
 mod menus;
 mod model_thumbnails;
 mod new_scene;
+mod notifications;
 #[path = "play_game/main.rs"]
 mod play_game;
 mod play_mode;
 mod project_settings;
 mod save_dialogs;
 mod scene_format;
+mod scene_tab_look;
 mod scene_tabs;
 #[path = "session/main.rs"]
 mod session;

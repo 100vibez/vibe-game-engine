@@ -1,17 +1,25 @@
 //! What is drawn over the picture of the scene, and the hit test that follows the meshes and
-//! the markers (REQ-EDITOR-071, criteria 4 to 8, and REQ-EDITOR-070, criteria 3 and 4).
+//! the markers (REQ-EDITOR-071, criteria 4 to 8, REQ-EDITOR-070, criteria 3 and 4, and
+//! REQ-EDITOR-147).
 
 use image::RgbaImage;
 use vibe_editor::session::{PictureReport, UnreadableFile};
-use vibe_editor::shell::theme::tokens::{TEXT_PRIMARY, VIEWPORT_SELECTION};
+use vibe_editor::shell::theme::tokens::{
+    KIND_CAMERA, KIND_LIGHT, KIND_OTHER, TEXT_ON_KIND, VIEWPORT_SELECTION,
+};
+use vibe_editor::viewport::OrbitCamera;
 use vibe_renderer::{Camera, PointLight};
 use vibe_scene::SceneDocument;
 
 use super::*;
 
-/// The colours of the overlays: the selection, and a marker that is not selected.
+/// The colours of the overlays: the selection, and the discs of the markers of a light, a
+/// camera and another entity, with their icon and their outline.
 const SELECTED: [u8; 3] = rgb(VIEWPORT_SELECTION);
-const MARKER: [u8; 3] = rgb(TEXT_PRIMARY);
+const LIGHT: [u8; 3] = rgb(KIND_LIGHT);
+const CAMERA: [u8; 3] = rgb(KIND_CAMERA);
+const OTHER: [u8; 3] = rgb(KIND_OTHER);
+const DARK: [u8; 3] = rgb(TEXT_ON_KIND);
 
 const fn rgb(colour: egui::Color32) -> [u8; 3] {
     [colour.r(), colour.g(), colour.b()]
@@ -61,10 +69,10 @@ fn window_picture(session: EditorSession) -> (RgbaImage, egui::Rect, Shell) {
     (picture, rect, harness)
 }
 
-/// The pixels of one colour within 12 points of `centre`, relative to it.
+/// The pixels of one colour within 16 points of `centre`, relative to it.
 fn pixels_of(picture: &RgbaImage, centre: egui::Pos2, colour: [u8; 3]) -> Vec<(i32, i32)> {
     let centre = (centre.x.round() as i32, centre.y.round() as i32);
-    let near = (-12..=12).flat_map(|x| (-12..=12).map(move |y| (x, y)));
+    let near = (-16..=16).flat_map(|x| (-16..=16).map(move |y| (x, y)));
     let has_colour = |(x, y): &(i32, i32)| {
         let pixel = picture.get_pixel((centre.0 + x) as u32, (centre.1 + y) as u32);
         pixel.0.iter().zip(colour).all(|(a, b)| a.abs_diff(b) <= 8)
@@ -82,24 +90,50 @@ fn req_editor_071_an_entity_without_a_mesh_has_a_marker() {
     session.set_selection(vec![entities[1].1]);
     let (picture, _, mut harness) = window_picture(session);
 
-    // Each has a shape of its own, and the selected one the colour of the selection.
+    // Each has the colour of its kind, and the selected one a ring of the selection.
     let centres = entities.map(|(point, _)| screen(&harness, point));
-    let shapes = [
-        pixels_of(&picture, centres[0], MARKER),
-        pixels_of(&picture, centres[1], SELECTED),
-        pixels_of(&picture, centres[2], MARKER),
+    let discs = [
+        pixels_of(&picture, centres[0], LIGHT),
+        pixels_of(&picture, centres[1], CAMERA),
+        pixels_of(&picture, centres[2], OTHER),
     ];
-    assert!(shapes.iter().all(|shape| shape.len() > 15), "{shapes:?}");
-    assert!(shapes[0] != shapes[1] && shapes[1] != shapes[2] && shapes[0] != shapes[2]);
-    assert!(pixels_of(&picture, centres[1], MARKER).is_empty());
+    assert!(discs.iter().all(|disc| disc.len() > 100), "{discs:?}");
+    assert!(pixels_of(&picture, centres[1], SELECTED).len() > 50);
+    assert!(pixels_of(&picture, centres[0], SELECTED).is_empty());
+    assert!(pixels_of(&picture, centres[2], SELECTED).is_empty());
 
     // The size does not follow the distance.
     harness.state_mut().session.camera.distance = 30.0;
     harness.run();
     let far = harness.render().expect("a picture");
     let centre = screen(&harness, entities[0].0);
-    let (near, far) = (shapes[0].len(), pixels_of(&far, centre, MARKER).len());
+    let (near, far) = (discs[0].len(), pixels_of(&far, centre, LIGHT).len());
     assert!(near.abs_diff(far) * 4 < near, "{near} and {far} pixels");
+}
+
+/// The disc of a marker has an icon on it in the dark colour of text on a kind, and a ring of
+/// the same dark colour that keeps it apart from a bright picture.
+#[test]
+fn req_editor_147_a_marker_is_an_icon_on_a_disc_with_an_outline() {
+    assert_eq!(TEXT_ON_KIND, vibe_editor::shell::theme::tokens::BG_BASE);
+    let dir = TempDir::new().expect("temp dir");
+    let (scene, entities) = three_without_a_mesh();
+    let mut session = session(&dir, &[]);
+    session.gizmo_mode = GizmoMode::Select;
+    *session.active_document_mut().expect("scene") = scene;
+    let (picture, _, harness) = window_picture(session);
+    for (point, _) in entities {
+        let centre = screen(&harness, point);
+        let dark = pixels_of(&picture, centre, DARK);
+        let squared = |(x, y): &(i32, i32)| x * x + y * y;
+        let icon = dark.iter().filter(|pixel| squared(pixel) <= 8 * 8).count();
+        let ring = dark
+            .iter()
+            .filter(|pixel| squared(pixel) >= 11 * 11)
+            .count();
+        assert!(icon > 10, "an icon at {centre:?}: {icon} pixels");
+        assert!(ring > 30, "a ring at {centre:?}: {ring} pixels");
+    }
 }
 
 #[test]
@@ -107,7 +141,8 @@ fn req_editor_071_a_click_selects_the_nearest_mesh_or_marker() {
     let dir = TempDir::new().expect("temp dir");
     let (mut scene, entities) = three_without_a_mesh();
     // A ball in front of the empty entity, as the camera sees it, and one behind it.
-    let towards = Vec3::new(1.0, 0.8, 1.0).normalize();
+    let camera = OrbitCamera::default();
+    let towards = (camera.eye() - camera.target).normalize();
     let empty = entities[2].0;
     let behind = scene.spawn("Behind").mesh_sphere();
     let behind = behind.position_vec(empty - towards * 2.0).color([1.0; 4]);
@@ -234,7 +269,9 @@ fn req_editor_071_play_mode_has_no_markers() {
     let (picture, _, mut harness) = window_picture(session);
     for (point, _) in entities {
         let at = screen(&harness, point);
-        assert!(pixels_of(&picture, at, MARKER).is_empty());
+        for colour in [LIGHT, CAMERA, OTHER] {
+            assert!(pixels_of(&picture, at, colour).is_empty());
+        }
         click_selects(&mut harness, point, &[], "a marker in play mode");
     }
     assert!(harness.state_mut().session.stop());
@@ -310,11 +347,13 @@ fn req_editor_068_the_pane_shows_the_picture_unchanged() {
     harness.run();
     let window = harness.render().expect("a picture");
     let corner = harness.state().viewport.rect.min;
-    // Away from the edges of the cube, where the pane can be a part of a pixel off.
+    // Away from the edges of the cube, where the pane can be a part of a pixel off, and from
+    // the controls over the picture (REQ-EDITOR-140).
+    let (width, height) = picture.dimensions();
     for (x, y) in [
-        (30, 30),
-        (300, 20),
-        (picture.width() / 2, picture.height() / 2),
+        (30, height - 30),
+        (width / 2, height - 20),
+        (width / 2, height / 2),
     ] {
         let shown = window.get_pixel(corner.x.round() as u32 + x, corner.y.round() as u32 + y);
         let drawn = picture.get_pixel(x, y);

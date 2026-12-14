@@ -3,7 +3,7 @@
 
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{
-    AmbientLight, AutoExposure, Bloom, BloomSettings, ContactShadowSettings, ContactShadows,
+    AutoExposure, Bloom, BloomSettings, CameraExposure, ContactShadowSettings, ContactShadows,
     DirectionalLight, Exposure, IndirectLight, LampShadows, Occlusion, QualityTier, Reflections,
     RenderConfig, Skybox, Smoothing, SunShadows, Tonemapping,
 };
@@ -11,33 +11,35 @@ use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 /// Where the light of the sun goes. Its length does not matter.
 pub const SUN_DIRECTION: Vec3 = Vec3::new(-0.25, -1.0, -0.2);
-/// Light of the sun that arrives on a surface facing it (irradiance).
-pub const SUN_IRRADIANCE: f32 = 4.0;
-/// Factor for the radiance of the engine's gradient.
-pub const SKY_INTENSITY: f32 = 1.0;
-/// Radiance of a white surface that gets no other light, the same everywhere.
-pub const AMBIENT: f32 = 0.1;
+/// Light of the sun that arrives on a surface facing it, in lux: a clear day.
+pub const SUN_ILLUMINANCE: f32 = 100_000.0;
+/// The colour of daylight at about 5,500 K.
+pub const SUN_COLOR: Vec3 = Vec3::new(1.0, 0.95, 0.88);
+/// The EV100 of the camera, for the courtyard, which is mostly in the shade. The automatic
+/// exposure works around it, and without the automatic exposure it is the one that is shown.
+pub const EV100: f32 = 10.0;
 /// Exposure in stops, added to the one that follows the picture.
 pub const EXPOSURE_STOPS: f32 = 0.0;
 
-/// The sun: white, with shadows.
+/// The sun, with shadows.
 #[must_use]
 pub fn sun() -> DirectionalLight {
-    DirectionalLight::new(SUN_DIRECTION, Vec3::ONE)
-        .with_intensity(SUN_IRRADIANCE)
+    DirectionalLight::new(SUN_DIRECTION, SUN_COLOR)
+        .with_intensity(SUN_ILLUMINANCE)
         .with_shadows(true)
 }
 
-/// The sky: the gradient that is built into the engine.
+/// The sky of a clear day, which follows the sun. There is no light besides these two: what
+/// reaches the arcades is their light, reflected by the walls and the floor.
 #[must_use]
 pub fn sky() -> Skybox {
-    Skybox::procedural().with_intensity(SKY_INTENSITY)
+    Skybox::procedural()
 }
 
-/// The light that arrives everywhere.
+/// The exposure that the camera of a scene with this light needs.
 #[must_use]
-pub fn ambient() -> AmbientLight {
-    AmbientLight::new(Vec3::splat(AMBIENT), 1.0)
+pub fn camera_exposure() -> CameraExposure {
+    CameraExposure::new(EV100)
 }
 
 /// The exposure follows the brightness of the picture. The limits are in stops, and the
@@ -73,18 +75,14 @@ pub fn config() -> RenderConfig {
     config
 }
 
-/// Adds the sun, the sky, the light from everywhere and the model to a scene. The scene
-/// needs a camera of its own.
+/// Adds the sun, the sky and the model to a scene. The scene needs a camera of its own, with
+/// [`camera_exposure`].
 pub fn spawn(document: &mut SceneDocument, model: &str) {
     let _ = document
         .spawn("Sun")
         .component("DirectionalLight", &sun())
         .build();
     let _ = document.spawn("Sky").component("Skybox", &sky()).build();
-    let _ = document
-        .spawn("Ambient")
-        .component("AmbientLight", &ambient())
-        .build();
     let _ = document.spawn("Sponza").mesh_asset(model).build();
 }
 
@@ -109,12 +107,15 @@ mod tests {
         let suns: Vec<_> = world.query::<&DirectionalLight>().iter(&world).collect();
         assert_eq!(suns.len(), 1);
         assert!(suns[0].direction.distance(SUN_DIRECTION.normalize()) < 1e-6);
-        assert_eq!(suns[0].intensity, SUN_IRRADIANCE);
+        assert_eq!(suns[0].intensity, SUN_ILLUMINANCE);
+        assert_eq!(suns[0].color, SUN_COLOR);
         assert!(suns[0].cast_shadows);
         let skies: Vec<_> = world.query::<&Skybox>().iter(&world).collect();
         assert_eq!(skies, [&sky()]);
         assert_eq!(world.query::<&Mesh>().iter(&world).count(), 1);
-        assert_eq!(ambient().color * ambient().intensity, Vec3::splat(AMBIENT));
+        // No light comes from nowhere.
+        let mut entities = document.entities.iter();
+        assert!(entities.all(|entity| !entity.components.contains_key("AmbientLight")));
     }
 
     /// The numbers measured so far used the defaults of the engine. When one of them

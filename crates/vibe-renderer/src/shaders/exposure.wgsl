@@ -27,8 +27,10 @@ const STEP: u32 = 4u;
 // The parts of all pixels that are too dark and too bright to count
 const IGNORED_DARK: f32 = 0.1;
 const IGNORED_BRIGHT: f32 = 0.1;
-// What the average brightness becomes: middle grey
-const MIDDLE: f32 = 0.18;
+// What the average brightness becomes. A light meter (K = 12.5, ISO 100) shows the EV100 at
+// which a luminance is 2^EV100 * 12.5 / 100, and `CameraExposure` multiplies the light by
+// 1 / (1.2 * 2^EV100). So this is the picture of a camera that is set as the meter says.
+const AVERAGE: f32 = 12.5 / 100.0 / 1.2;
 
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var picture: texture_2d<f32>;
@@ -75,7 +77,7 @@ fn choose() {
             sum += counted * f32(i);
         }
         let stops = DARKEST + sum / all / f32(BINS - 1u) * (BRIGHTEST - DARKEST);
-        wanted = clamp(log2(MIDDLE) - stops, params.lowest, params.highest);
+        wanted = clamp(log2(AVERAGE) - stops, params.lowest, params.highest);
     }
     let part = select(params.to_darker, params.to_brighter, wanted > exposure.y);
     let stops = select(mix(exposure.y, wanted, part), wanted, params.is_first == 1u);

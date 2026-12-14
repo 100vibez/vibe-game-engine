@@ -15,7 +15,9 @@ use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_renderer::Ray;
 
-use crate::gizmo::{pick_axis, GizmoAxis, GizmoDragState, GizmoMode};
+use crate::gizmo::{
+    pick_axis, snap_move, snap_scale, snap_turn, GizmoAxis, GizmoDragState, GizmoMode,
+};
 use crate::session::{EditorSession, GizmoSpace};
 use crate::world_transform::{parent_matrix, rotation_of};
 
@@ -104,12 +106,12 @@ impl Gizmo {
 
     /// The length of a handle in the scene's units.
     fn size(&self, view: &View) -> f32 {
-        view.camera_position.distance(self.position()) * SIZE_PER_DISTANCE
+        view.size_distance(self.position()) * SIZE_PER_DISTANCE
     }
 
     /// The handle under a point of the pane, and where the ray through it meets the handle.
     fn hit(&self, view: &View, point: egui::Pos2) -> (GizmoAxis, Option<Vec3>) {
-        let distance = view.camera_position.distance(self.position());
+        let distance = view.size_distance(self.position());
         let ray = ray_in_frame(&view.ray(point), self.position(), self.frame);
         pick_axis(&ray, self.mode, self.position(), distance)
     }
@@ -175,8 +177,11 @@ impl GizmoState {
             session.end_transform_drag();
             return;
         }
+        // Ctrl (Cmd on macOS) does the opposite of the switch of snapping.
+        let inverted = response.ctx.input(|input| input.modifiers.command);
+        let snap = session.snapping.on != inverted;
         if let Some(point) = response.interact_pointer_pos() {
-            follow(drag, &view.ray(point), view, session);
+            follow(drag, &view.ray(point), view, session, snap);
         }
     }
 
@@ -250,31 +255,46 @@ fn ray_in_frame(ray: &Ray, centre: Vec3, frame: Quat) -> Ray {
     }
 }
 
-/// Gives the entity of the gizmo the transform that puts the grabbed point under the pointer;
-/// the session gives the other dragged entities the same change.
-fn follow(drag: &Drag, ray: &Ray, view: &View, session: &mut EditorSession) {
+/// Gives the entity of the gizmo the transform that puts the grabbed point under the pointer,
+/// in whole steps when `snap` (REQ-EDITOR-141); the session gives the other dragged entities
+/// the same change.
+fn follow(drag: &Drag, ray: &Ray, view: &View, session: &mut EditorSession, snap: bool) {
     let (state, frame, start) = (&drag.state, drag.frame, drag.start);
     let at = state.start_position;
     let ray = ray_in_frame(ray, at, frame);
     let camera = at + frame.inverse() * (view.camera_position - at);
+    let steps = snap.then_some(session.snapping);
+    let axis = state.axis.direction();
     let transform = match state.mode {
         GizmoMode::Translate => state
             .calculate_translate_delta(&ray, camera, at)
-            .map(|position| Transform {
-                position: drag
-                    .parent
-                    .inverse()
-                    .transform_point3(at + frame * (position - at)),
-                ..start
+            .map(|position| {
+                let mut world = at + frame * (position - at);
+                if let Some(steps) = steps {
+                    let on_grid = frame == Quat::IDENTITY;
+                    world = snap_move(at, world, frame * axis, steps.move_step, on_grid);
+                }
+                let position = drag.parent.inverse().transform_point3(world);
+                Transform { position, ..start }
             }),
         GizmoMode::Rotate => state
             .calculate_rotate_delta(&ray, camera, at)
-            .map(|rotation| Transform {
-                rotation: turned(rotation, state.start_rotation, frame, drag.parent),
-                ..start
+            .map(|mut rotation| {
+                if let Some(steps) = steps {
+                    let turn = rotation * state.start_rotation.inverse();
+                    rotation = snap_turn(turn, axis, steps.rotate_step) * state.start_rotation;
+                }
+                Transform {
+                    rotation: turned(rotation, state.start_rotation, frame, drag.parent),
+                    ..start
+                }
             }),
         GizmoMode::Scale => state
             .calculate_scale_delta(&ray, camera, at)
+            .map(|scale| match steps {
+                Some(steps) => snap_scale(start.scale, scale, steps.scale_step),
+                None => scale,
+            })
             .map(|scale| Transform { scale, ..start }),
         GizmoMode::Select => None,
     };

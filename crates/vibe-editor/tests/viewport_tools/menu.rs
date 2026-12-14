@@ -123,7 +123,7 @@ fn req_editor_053_the_menu_focuses_and_resets_the_camera() {
     assert!(focused.target.distance(Vec3::new(3.0, 0.0, 0.0)) < 0.01);
 
     // The camera moved: a corner of the pane, where the focused entity is not.
-    let corner = harness.state().viewport.rect.left_top() + egui::vec2(20.0, 20.0);
+    let corner = harness.state().viewport.rect.left_bottom() + egui::vec2(20.0, -20.0);
     right_click_at(&mut harness, corner);
     choose(&mut harness, "Reset Camera");
     let camera = &harness.state().session.camera;

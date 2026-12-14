@@ -22,7 +22,7 @@ Play entered play mode at once and said "Playing" while Cargo still compiled; no
 1. A game made with `Game` whose environment has `VIBE_REPORT_SHOWN` (`vibe_engine::REPORT_SHOWN`), not empty, writes `vibe_engine::SHOWN_LINE` once on its standard output, on a line of its own, after its renderer has presented its first picture. Without the variable it writes nothing.
 2. The editor sets the variable for the run of Play that plays the scene and for Run Build, and removes it from the other runs of the program.
 3. While Play waits for the line, the Play button of the top bar (REQ-EDITOR-101) shows a spinner in place of its icon, is shown on, and a click on it does nothing; the frame of play mode says "Starting the game" (REQ-EDITOR-102). `EditorSession::game_starting` is true.
-4. When the line arrives, Play, or Run Build, ends well: the Console says "The game runs in its own window", the card says "The game is running", the frame of play mode says "Playing in the game's window", and the line itself is not shown in the Console.
+4. When the line arrives, Play, or Run Build, ends well: the Console says "The game runs in its own window", a toast says "The game is running", the frame of play mode says "Playing in the game's window", and the line itself is not shown in the Console.
 5. A game that ends before the line arrives ends the task: as failed, with its exit status, when it did not end well; with "The game ended before its window opened" otherwise.
 
 ## Verification
