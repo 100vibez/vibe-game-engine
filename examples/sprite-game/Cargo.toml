@@ -1,0 +1,13 @@
+[package]
+name = "sprite-game"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "A small 2D game: a character collects stars in a meadow"
+
+[dependencies]
+vibe-engine = { path = "../../crates/vibe-engine" }
+env_logger = "0.11"
+
+[lints]
+workspace = true
