@@ -10,7 +10,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell, FileRequest};
+use vibe_editor::shell::{install_theme, EditorShell, FileRequest};
 
 use crate::support::*;
 
@@ -83,7 +83,7 @@ fn req_editor_031_a_double_click_opens_a_project() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
         .with_step_dt(0.05)
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(|ui, shell: &mut EditorShell| shell.ui(ui), shell);
     harness.run();
 

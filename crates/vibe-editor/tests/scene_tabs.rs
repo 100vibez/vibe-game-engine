@@ -8,7 +8,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell, FileRequest};
+use vibe_editor::shell::{install_theme, EditorShell, FileRequest};
 
 use crate::support::*;
 
@@ -134,7 +134,7 @@ fn req_editor_036_the_tabs_match_the_snapshot() {
     session.create_entity("Cube");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),

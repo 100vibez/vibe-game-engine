@@ -105,8 +105,8 @@ fn play_controls(ui: &mut egui::Ui, session: &mut EditorSession) {
     }
     let (text, colour) = match state {
         PlayState::Editing => ("Editing", ui.visuals().weak_text_color()),
-        PlayState::Playing => ("Playing", egui::Color32::from_rgb(76, 175, 80)),
-        PlayState::Paused => ("Paused", egui::Color32::from_rgb(255, 152, 0)),
+        PlayState::Playing => ("Playing", crate::shell::theme::tokens::STATE_SUCCESS),
+        PlayState::Paused => ("Paused", crate::shell::theme::tokens::STATE_WARNING),
     };
     ui.colored_label(colour, text);
 }

@@ -8,7 +8,7 @@ use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::project::{ProjectError, ProjectState};
 use vibe_editor::session::{autosave_path, EditorSession, NoticeLevel};
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 
 fn session(dir: &TempDir) -> EditorSession {
     EditorSession::with_preferences_path(dir.path().join("config").join("preferences.json"))
@@ -189,7 +189,7 @@ fn req_editor_045_the_interface_shows_what_is_refused() {
     assert!(session.play());
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
@@ -221,7 +221,7 @@ fn req_editor_045_redo_and_create_empty_are_disabled_in_play_mode() {
     assert!(session.play());
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),

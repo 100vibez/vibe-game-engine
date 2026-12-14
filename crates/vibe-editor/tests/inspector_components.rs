@@ -129,7 +129,9 @@ fn req_editor_067_the_menu_lists_only_the_components_the_entity_lacks() {
     for name in session.addable_game_components(id) {
         assert!(session.add_game_component(id, &name));
     }
-    harness.run();
+    // Every section appears at once, and each grid of fields takes a frame to measure its
+    // columns: more frames than `run` allows.
+    harness.run_steps(8);
     assert!(is_disabled(&harness, "Add Component"));
 }
 

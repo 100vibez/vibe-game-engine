@@ -1,18 +1,18 @@
 //! Tests of the saved pane layout of the egui shell, through the preferences file on disk.
 //!
 //! REQ-EDITOR-037 (the layout is saved and restored) and REQ-EDITOR-038 (a saved layout that
-//! cannot be used gives the default layout).
+//! cannot be used gives the default layout); the tabs of the panes (REQ-EDITOR-092).
 
 use std::fs;
 use std::path::Path;
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use serde_json::{json, Value};
 use tempfile::TempDir;
 use vibe_editor::preferences::EditorPreferences;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 
 /// What the Assets pane shows while no project is open, as in these tests.
 const ASSETS_WITHOUT_PROJECT: &str = "No project is open";
@@ -27,7 +27,7 @@ fn harness(path: &Path) -> Harness<'static, EditorShell> {
     session.new_scene();
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
@@ -380,4 +380,25 @@ fn req_editor_066_a_chosen_layout_is_restored_at_the_next_start() {
     let mut second = harness(&path);
     assert_eq!(stored_layout(&mut second), chosen);
     assert!(tab(&second, "Hierarchy").top() > tab(&second, "Viewport").bottom());
+}
+
+#[test]
+fn req_editor_092_each_tab_is_named_by_its_pane_and_shows_which_is_active() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness(&dir.path().join("preferences.json"));
+    let toggled = |harness: &Harness<'static, EditorShell>, name: &str| {
+        harness.get_by_label(name).accesskit_node().toggled()
+            == Some(egui::accesskit::Toggled::True)
+    };
+    for name in ["Hierarchy", "Viewport", "Inspector", "Assets"] {
+        assert!(
+            toggled(&harness, name),
+            "{name} is the active tab of its group"
+        );
+    }
+    assert!(!toggled(&harness, "Console"));
+    harness.get_by_label("Console").click();
+    harness.run();
+    assert!(toggled(&harness, "Console"));
+    assert!(!toggled(&harness, "Assets"));
 }

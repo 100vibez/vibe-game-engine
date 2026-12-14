@@ -10,15 +10,17 @@ mod assets;
 mod console;
 mod console_log;
 mod dialogs;
-mod fonts;
 mod hierarchy;
+pub mod icons;
 mod inspector;
 mod layout;
 mod menu;
+mod pane_tabs;
 mod panes;
 mod saved_layout;
 mod scene_tabs;
 mod status;
+pub mod theme;
 mod viewport;
 
 use egui_tiles::Tree;
@@ -27,8 +29,8 @@ use crate::session::EditorSession;
 
 pub use console_log::{ConsoleLog, CONSOLE_LEVELS};
 pub use dialogs::{FilePicker, FileRequest};
-pub use fonts::install_fonts;
 pub use layout::{LayoutPreset, Pane};
+pub use theme::install_theme;
 pub(crate) use viewport::SELECTION_COLOUR;
 
 /// How often the shell looks at the program of the game while it runs.
@@ -100,7 +102,8 @@ impl EditorShell {
         egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
         egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
         self.collect_notices();
-        egui::CentralPanel::default().show(ui, |ui| {
+        let frame = egui::Frame::central_panel(ui.style()).inner_margin(theme::tokens::PANE_GAP);
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
             let mut behavior = panes::PaneBehavior {
                 session: &mut self.session,
                 viewport: &mut self.viewport,

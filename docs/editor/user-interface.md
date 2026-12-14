@@ -90,6 +90,8 @@ Click a tab to make its scene the active one. Click its close button to close th
 
 ## Panes
 
+The tab of each pane shows the pane's icon and its name. The panes are set apart by narrow gaps; the line between two panes turns blue under the pointer where it can be dragged.
+
 A pane can be dragged by its title to another place: next to another pane, or into the same area as another pane, where the two become tabs. Drag the border between two panes to resize them.
 
 The arrangement is saved when the window closes and restored at the next start. A hidden pane gives its room to the others and comes back where it was.
@@ -193,6 +195,10 @@ Most diagnostic output does not appear here. It goes to the terminal that the ed
 | Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
 | Camera | Camera position |
+
+## Look
+
+The editor has one dark theme. Its text is Inter in three weights, and JetBrains Mono for monospace text; its icons are Phosphor. A button or field shows when it is under the pointer, pressed, focused (a blue ring, when the keyboard moved the focus to it), selected or disabled. Text meets a contrast of 4.5:1 with what it is drawn on. The colours, sizes and fonts are those of the design of the interface (`docs/editor/design.md`, section "Design language"), in `crates/vibe-editor/src/shell/theme/tokens.rs`.
 
 ## Window title
 
