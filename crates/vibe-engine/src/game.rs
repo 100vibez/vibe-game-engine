@@ -185,6 +185,16 @@ impl Game {
         self
     }
 
+    /// Says that an entity with a component of the type `T` is always loaded in a world,
+    /// with every entity under it, as an entity with a `DirectionalLight` is
+    /// ([`ComponentRegistry::always_loaded`]). `T` is registered first, with
+    /// [`Game::register_component`].
+    #[must_use]
+    pub fn always_loaded_component<T: Component>(mut self) -> Self {
+        self.components.always_loaded::<T>();
+        self
+    }
+
     /// Adds a custom resource to the game.
     pub fn resource<R: Resource>(mut self, resource: R) -> Self {
         self.app.insert_resource(resource);

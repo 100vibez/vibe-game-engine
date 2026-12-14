@@ -80,7 +80,10 @@ fn light_and_heavy(test: &str) -> (Files, Files) {
 
 /// The bytes that a game has in use with the world open and no cell loaded, then with the
 /// first plot loaded, and then with the second.
-fn in_use_with(files: &Files) -> [usize; 3] {
+///
+/// The game is given back too, so that it ends after every count. The threads of a game end
+/// a moment after it, and what they give back then would be missing from the next count.
+fn in_use_with(files: &Files) -> (App, [usize; 3]) {
     let before = in_use();
     let mut app = files.game();
     let world = open(&mut app, PLOTS);
@@ -92,7 +95,8 @@ fn in_use_with(files: &Files) -> [usize; 3] {
     let with_the_first = in_use() - before;
     go_to(&mut app, world, point, middle_of(1));
     assert_eq!(loaded(&app, world), [cell_of(1)]);
-    [open_only, with_the_first, in_use() - before]
+    let with_the_second = in_use() - before;
+    (app, [open_only, with_the_first, with_the_second])
 }
 
 /// What the thread that reads the parts of a world may take for itself a moment sooner or
@@ -109,10 +113,10 @@ fn req_scene_041_cells_that_are_not_loaded_cost_no_more_for_what_is_in_them() {
     let (light, heavy) = light_and_heavy("not-loaded");
     assert!(heavy.bytes() > 100 * light.bytes());
     // The first game of a program makes what every later game finds made.
-    drop(light.game());
+    let _first_game = light.game();
 
-    let [light_open, light_first, light_second] = in_use_with(&light);
-    let [heavy_open, heavy_first, heavy_second] = in_use_with(&heavy);
+    let (_light_game, [light_open, light_first, light_second]) = in_use_with(&light);
+    let (_heavy_game, [heavy_open, heavy_first, heavy_second]) = in_use_with(&heavy);
 
     assert!(
         light_open.abs_diff(heavy_open) <= OF_THE_THREAD,
