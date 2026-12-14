@@ -10,7 +10,8 @@ use bevy_ecs::change_detection::Tick;
 use bevy_ecs::component::{ComponentId, Components};
 use bevy_ecs::entity::Entity as LibraryEntity;
 use bevy_ecs::query::{
-    EcsAccessType, FilteredAccess, IterQueryData, QueryData, ReadOnlyQueryData, WorldQuery,
+    EcsAccessType, FilteredAccess, FilteredAccessSet, IterQueryData, QueryData, ReadOnlyQueryData,
+    WorldQuery,
 };
 use bevy_ecs::storage::{Table, TableRow};
 use bevy_ecs::world::unsafe_world_cell::UnsafeWorldCell;
@@ -127,6 +128,15 @@ unsafe impl WorldQuery for Entity {
         <LibraryEntity as WorldQuery>::update_component_access(state, access);
     }
 
+    fn init_nested_access(
+        state: &Self::State,
+        system_name: Option<&str>,
+        access: &mut FilteredAccessSet,
+        world: UnsafeWorldCell,
+    ) {
+        <LibraryEntity as WorldQuery>::init_nested_access(state, system_name, access, world);
+    }
+
     fn init_state(world: &mut LibraryWorld) -> Self::State {
         <LibraryEntity as WorldQuery>::init_state(world);
     }
@@ -140,6 +150,10 @@ unsafe impl WorldQuery for Entity {
         set_contains_id: &impl Fn(ComponentId) -> bool,
     ) -> bool {
         <LibraryEntity as WorldQuery>::matches_component_set(state, set_contains_id)
+    }
+
+    fn update_archetypes(state: &mut Self::State, world: UnsafeWorldCell) {
+        <LibraryEntity as WorldQuery>::update_archetypes(state, world);
     }
 }
 
