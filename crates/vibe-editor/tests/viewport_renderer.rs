@@ -1,12 +1,13 @@
 //! The picture of the viewport, drawn with no window: the scene as the engine draws it
 //! (REQ-EDITOR-068), with the render settings of the project (REQ-EDITOR-095), the place of
 //! each entity (REQ-EDITOR-069), scenes that are large (REQ-EDITOR-070), what is drawn over
-//! the scene (REQ-EDITOR-071), and the projection, the view mode and the counts of the
-//! picture (REQ-EDITOR-144 to REQ-EDITOR-146).
+//! the scene (REQ-EDITOR-071), the grid (REQ-EDITOR-180), and the projection, the view mode
+//! and the counts of the picture (REQ-EDITOR-144 to REQ-EDITOR-146).
 //!
 //! The picture that a game draws is that of `HeadlessRenderer`, with a camera in the scene
 //! where the editor's camera is.
 
+mod grid;
 mod overlays;
 mod placement;
 mod view;

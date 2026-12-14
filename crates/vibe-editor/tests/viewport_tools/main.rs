@@ -313,7 +313,7 @@ fn req_editor_025_the_move_gizmo_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir, &[("Cube", Transform::IDENTITY)]);
     session.set_selection(vec![id_in(&session, "Cube")]);
-    // The lines of the grid are one pixel wide, and no two GPUs draw them alike.
+    // The picture is about the gizmo; the grid's own picture is checked by REQ-EDITOR-180.
     session.show_grid = false;
     let builder = || {
         Harness::builder()

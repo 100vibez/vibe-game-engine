@@ -3,7 +3,7 @@
 use super::{Entity, Event, Mut};
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::{Component, ComponentMutability};
-use bevy_ecs::event::Events;
+use bevy_ecs::message::Messages;
 use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::{FromWorld, World as LibraryWorld};
@@ -220,19 +220,21 @@ impl World {
     ///
     /// When the type was not added with `App::add_event`.
     pub fn send_event<E: Event>(&mut self, event: E) {
-        let Some(mut events) = self.0.get_resource_mut::<Events<E>>() else {
+        let Some(mut events) = self.0.get_resource_mut::<Messages<E>>() else {
             panic!(
                 "the event `{}` was not added. Add it with `App::add_event`",
                 std::any::type_name::<E>()
             );
         };
-        events.send(event);
+        events.write(event);
     }
 
     /// Counts the events of a type that are kept: those that a reader can still get. It is
     /// zero for a type that was not added.
     pub fn event_count<E: Event>(&self) -> usize {
-        self.0.get_resource::<Events<E>>().map_or(0, Events::len)
+        self.0
+            .get_resource::<Messages<E>>()
+            .map_or(0, Messages::len)
     }
 }
 
@@ -253,12 +255,12 @@ impl<D: QueryData, F: QueryFilter> WorldQuery<D, F> {
     }
 
     /// Reads the row of one entity. `None` when the entity does not match.
-    pub fn get<'w>(&mut self, world: &'w World, entity: Entity) -> Option<ROQueryItem<'w, D>> {
+    pub fn get<'w>(&mut self, world: &'w World, entity: Entity) -> Option<ROQueryItem<'w, '_, D>> {
         self.0.get(&world.0, entity.library()).ok()
     }
 
     /// Gives the row of one entity to change. `None` when the entity does not match.
-    pub fn get_mut<'w>(&mut self, world: &'w mut World, entity: Entity) -> Option<D::Item<'w>> {
+    pub fn get_mut<'w>(&mut self, world: &'w mut World, entity: Entity) -> Option<D::Item<'w, '_>> {
         self.0.get_mut(&mut world.0, entity.library()).ok()
     }
 }
