@@ -12,9 +12,6 @@ const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// How egui reads the same texture. It mixes colours as they are stored, and the GPU would
 /// turn those of an sRGB texture into linear light, which shows the picture too dark.
 const SHOWN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-/// How much nearer than it is the grid counts, as a share of the distance, so that it is
-/// seen on a floor that lies in its plane.
-const GRID_LIFT: f32 = 0.002;
 
 /// The texture that the pane shows, and what draws into it.
 pub struct ViewportTarget {
@@ -26,6 +23,8 @@ pub struct ViewportTarget {
     size: [u32; 2],
     textures: Textures,
     texture_id: egui::TextureId,
+    /// The GPU and the backend, for the statistics (REQ-EDITOR-146).
+    adapter: String,
 }
 
 /// The textures of one size.
@@ -51,6 +50,8 @@ impl ViewportTarget {
     /// [`RenderContext::request_device`]: vibe_engine::renderer::RenderContext::request_device
     pub fn new(gpu: GpuHandles, painter: &mut EguiPainter) -> Result<Self, String> {
         let (device, queue) = (gpu.2.clone(), gpu.3.clone());
+        let info = gpu.1.get_info();
+        let adapter = format!("{} · {}", info.name, backend_name(info.backend));
         let size = [64, 64];
         let textures = Textures::new(&device, size);
         let texture_id =
@@ -64,6 +65,7 @@ impl ViewportTarget {
             size,
             textures,
             texture_id,
+            adapter,
         })
     }
 
@@ -84,6 +86,11 @@ impl ViewportTarget {
         let target = &self.textures.color_view;
         let news = match self.scene.draw(&shell.session, target, self.size) {
             Ok(report) => {
+                // Before the overlays, which draw with the renderer too.
+                let stats = &mut shell.viewport.stats;
+                let counts = self.scene.renderer().frame_counts();
+                (stats.draw_calls, stats.triangles) = (counts.draw_calls, counts.triangles);
+                stats.adapter.clone_from(&self.adapter);
                 self.draw_over(shell);
                 shell.session.report_picture(report)
             }
@@ -117,10 +124,9 @@ impl ViewportTarget {
     fn draw_over(&mut self, shell: &EditorShell) {
         let session = &shell.session;
         if session.show_grid {
-            let aspect = self.size[0] as f32 / self.size[1] as f32;
-            let mut view_proj = session.camera.view_projection_matrix(aspect);
-            view_proj.w_axis.z -= session.camera.near * GRID_LIFT;
-            self.grid.update_camera(&self.queue, view_proj);
+            let scale = pixels_per_point(shell.viewport.rect, self.size);
+            self.grid
+                .update(&self.queue, &session.camera, self.size, scale);
             self.scene.renderer().draw_depth(&self.textures.depth);
             let mut encoder = self.encoder();
             self.draw_grid(&mut encoder);
@@ -258,5 +264,27 @@ impl Textures {
             depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
             color,
         }
+    }
+}
+
+/// How many pixels of the picture make a point of the pane: 1 before the pane was laid out.
+fn pixels_per_point(pane: egui::Rect, [_, height]: [u32; 2]) -> f32 {
+    let points = pane.height();
+    if points.is_finite() && points > 0.0 {
+        height as f32 / points
+    } else {
+        1.0
+    }
+}
+
+/// The name of a backend as its makers write it.
+fn backend_name(backend: wgpu::Backend) -> &'static str {
+    match backend {
+        wgpu::Backend::Metal => "Metal",
+        wgpu::Backend::Vulkan => "Vulkan",
+        wgpu::Backend::Dx12 => "Direct3D 12",
+        wgpu::Backend::Gl => "OpenGL",
+        wgpu::Backend::BrowserWebGpu => "WebGPU",
+        _ => "no backend",
     }
 }

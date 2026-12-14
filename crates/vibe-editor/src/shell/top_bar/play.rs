@@ -13,7 +13,7 @@ use crate::session::{EditorSession, Progress, Task};
 
 use super::super::actions::Action;
 use super::super::icons;
-use super::super::task_paint::{progress_bar, spinner, stage_text, units_text};
+use super::super::task_paint::{progress_bar, spinner, units_text};
 use super::super::theme::{self, tokens};
 
 /// The size of a button of the group, in points (`docs/editor/design.md`, "Top bar and play
@@ -288,7 +288,7 @@ fn paint_busy(ui: &Ui, rect: Rect, progress: &Progress) {
 
 /// What the game does while it is built and started: the stage, and the units of Cargo.
 fn busy_tooltip(progress: &Progress) -> String {
-    let stage = stage_text(progress);
+    let stage = progress.stage_text();
     match progress.units {
         Some(units) => format!("{stage}  ·  {}\nStop cancels it", units_text(units)),
         None => format!("{stage}\nStop cancels it"),

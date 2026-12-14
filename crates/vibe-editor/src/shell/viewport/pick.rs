@@ -29,7 +29,7 @@ pub(super) fn entity_at(
     let hits = entities.iter().filter_map(|entity| {
         let distance = match entity.look {
             Look::Mesh(..) => session.hit_mesh(&ray, entity),
-            Look::Marker(_) => markers::is_under(point, view, entity)
+            Look::Marker => markers::is_under(point, view, entity)
                 .then(|| (entity.place.w_axis.truncate() - ray.origin).dot(ray.direction)),
         };
         Some((distance?, entity.id))

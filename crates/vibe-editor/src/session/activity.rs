@@ -1,6 +1,7 @@
 //! What Play, Build and the other runs of the program of the game are doing until the game
 //! runs or the work is done, and how the last of them ended, for the interface to show
-//! (REQ-EDITOR-084 to REQ-EDITOR-087, ADR-0042).
+//! (REQ-EDITOR-084 to REQ-EDITOR-087, ADR-0042). The task is the first of the list of the
+//! status bar (`tasks.rs`), and its end is a toast (`task_toasts.rs`, ADR-0070).
 //!
 //! A task is what the user started: Play, Build, Run Build or Write Component Types. It
 //! goes through stages, each the run of a program or work on files (`game.rs`, `build.rs`),
@@ -17,6 +18,7 @@ use crate::cargo_output::{
 };
 use crate::game_process::{GameLine, GameStream, LineEnd};
 
+use super::tasks::TaskId;
 use super::{EditorSession, NoticeLevel};
 
 /// What the user started.
@@ -169,6 +171,8 @@ pub(super) enum Seen {
 
 /// A task that runs.
 pub(super) struct Activity {
+    /// Its id in the list of the status bar.
+    pub(super) id: TaskId,
     task: Task,
     stage: Stage,
     started: Instant,
@@ -181,8 +185,9 @@ pub(super) struct Activity {
 }
 
 impl Activity {
-    fn new(task: Task, stage: Stage) -> Self {
+    fn new(id: TaskId, task: Task, stage: Stage) -> Self {
         Self {
+            id,
             task,
             stage,
             started: Instant::now(),
@@ -249,7 +254,7 @@ impl Activity {
         }
     }
 
-    fn progress(&self, now: Instant) -> Progress {
+    pub(super) fn progress(&self, now: Instant) -> Progress {
         Progress {
             task: self.task,
             stage: self.stage,
@@ -280,16 +285,10 @@ impl EditorSession {
         Some(task.progress(Instant::now()))
     }
 
-    /// How the last task ended, until [`EditorSession::dismiss_task_end`] or the start of
-    /// the next task.
+    /// How the last task ended, until the start of the next task.
     #[must_use]
     pub fn task_end(&self) -> Option<&TaskEnd> {
         self.task_end.as_ref()
-    }
-
-    /// Forgets how the last task ended.
-    pub fn dismiss_task_end(&mut self) {
-        self.task_end = None;
     }
 
     /// Whether Play, or Run Build, waits for the window of the game.
@@ -313,7 +312,8 @@ impl EditorSession {
     /// Starts `task` at `stage`; the end of the task before is forgotten.
     pub(super) fn begin_task(&mut self, task: Task, stage: Stage) {
         self.task_end = None;
-        self.task = Some(Activity::new(task, stage));
+        let id = self.task_list.next_id();
+        self.task = Some(Activity::new(id, task, stage));
     }
 
     /// Goes on with `stage` in the task that runs.
@@ -340,7 +340,9 @@ impl EditorSession {
     /// Ends the task that runs, if one does, with `outcome`.
     pub(super) fn end_task(&mut self, outcome: Outcome) {
         if let Some(task) = self.task.take() {
-            self.task_end = Some(task.end(outcome));
+            let end = task.end(outcome);
+            self.post_task_end_toast(&end);
+            self.task_end = Some(end);
         }
     }
 
@@ -389,7 +391,7 @@ mod tests {
 
     #[test]
     fn req_editor_085_the_units_come_from_cargo_progress_line() {
-        let mut activity = Activity::new(Task::Play, Stage::Compiling);
+        let mut activity = Activity::new(TaskId::TEST, Task::Play, Stage::Compiling);
         activity.after_cargo = Some(Stage::WritingTypes);
         let compiling = error_line("   Compiling vibe-core v0.1.0", LineEnd::Newline);
         assert_eq!(activity.read(&compiling), Seen::Console);
@@ -421,7 +423,7 @@ mod tests {
 
     #[test]
     fn req_editor_086_the_game_says_that_it_shows_a_picture() {
-        let mut activity = Activity::new(Task::Play, Stage::Starting);
+        let mut activity = Activity::new(TaskId::TEST, Task::Play, Stage::Starting);
         let shown = GameLine::new(GameStream::Output, SHOWN_LINE);
         assert_eq!(activity.read(&shown), Seen::GameShown);
         let other = GameLine::new(GameStream::Output, "hello");
@@ -435,7 +437,7 @@ mod tests {
 
     #[test]
     fn req_editor_085_a_lock_held_by_another_cargo_is_seen() {
-        let mut activity = Activity::new(Task::Build, Stage::Compiling);
+        let mut activity = Activity::new(TaskId::TEST, Task::Build, Stage::Compiling);
         let line = "    Blocking waiting for file lock on build directory";
         activity.read(&error_line(line, LineEnd::Newline));
         assert!(activity.progress(Instant::now()).waiting);
