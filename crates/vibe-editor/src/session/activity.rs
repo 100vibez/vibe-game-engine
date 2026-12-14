@@ -1,6 +1,6 @@
 //! What Play, Build and the other runs of the program of the game are doing until the game
 //! runs or the work is done, and how the last of them ended, for the interface to show
-//! (REQ-EDITOR-084 to REQ-EDITOR-087, ADR-0039).
+//! (REQ-EDITOR-084 to REQ-EDITOR-087, ADR-0042).
 //!
 //! A task is what the user started: Play, Build, Run Build or Write Component Types. It
 //! goes through stages, each the run of a program or work on files (`game.rs`, `build.rs`),

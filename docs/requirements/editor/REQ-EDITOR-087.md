@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #659; `docs/decisions/ADR-0039-play-and-build-show-their-progress.md` |
+| Source | Issue #659; `docs/decisions/ADR-0042-play-and-build-show-their-progress.md` |
 | Crates | `vibe-editor` |
 
 ## Requirement
