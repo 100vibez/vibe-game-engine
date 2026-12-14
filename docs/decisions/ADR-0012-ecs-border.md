@@ -8,7 +8,7 @@
 
 ## Context
 
-The engine has had an ECS from the start, the library `bevy_ecs`, and no record says why. The study `devlog/research/study-ecs.md` found three things.
+The engine has had an ECS from the start, on a library, and no record says why. The study `devlog/research/study-ecs.md` found three things.
 
 **The engine uses the ECS as a container for the scene, and each large part works beside it.** Of the 119 features in [ECS Features](../architecture/ecs-features.md), the engine uses 13 in full. No system has an order to another. Time and input are written outside the schedule. The renderer is a callback that reads the whole world each frame. The systems of physics exist and no plugin adds them. The user interface and the editor have no ECS at all.
 
@@ -44,7 +44,7 @@ A requirement or a design of any part is measured against rules 2 to 7 from now 
 
 ### The border to the library
 
-8. **The library is named in one module.** `vibe_core::ecs` is the only code of the workspace that names it, and only `vibe-core` lists it as a dependency. A check in CI fails when another file or manifest does.
+8. **The library is named in one module.** `vibe_core::ecs` is the only code of the workspace that names it, and only `vibe-core` lists it as a dependency. A check in CI fails when another file or manifest does. *Changed by the addition of issue #738: the one place is a crate, `vibe-ecs`.*
 
 9. **A game works with types of the engine.** What crosses the public API of any crate is a type that the engine defines: its entity, its world, its queries and system parameters, its way to declare a component and a resource. `vibe_engine::ecs` shows them.
 
@@ -84,7 +84,7 @@ Two trials showed that B and C can be built: a game crate with a component, a re
 | 7 | World to document, through the registry | 2b | Not started |
 | 8 | User interface, editor, audio: their own studies | | The menus of games are components and systems ([ADR-0029](ADR-0029-game-ui.md)). The rest not started |
 | Apart | The glossary, and the words "prefab", "cook" and "streaming source" | | Done (#254) |
-| Apart | The upgrade of the library | 2b | Not started |
+| Apart | The upgrade of the library | 2b | Decided in the addition of issue #738; the work is issue #400 |
 
 Each line is its own issues, requirements and, where the design is not small, its own study. Each leaves the engine working. 2a changes no behaviour.
 
@@ -101,3 +101,53 @@ Step 1 of ADR-0011 is implemented after 2b, so that its new public API is writte
 - 2b, 3 and 5 change code of physics and of the renderer. They are done in agreement with the rendering work, in pull requests that do not overlap.
 - `docs/architecture/ecs.md` is written again: it describes the engine's ECS, and names the library as what is under it.
 - Not decided here: the names and number of the phases, the parallel executor, a second world for rendering, how the user interface and the editor meet the world, and whether the library is replaced.
+
+## Addition of issue #738: the border is a crate, and the library is upgraded
+
+Accepted when the pull request of issue #738 is merged, which is the maintainer's acceptance. The maintainer said on 2026-12-14 that the upgrade of the library goes ahead, and that the whole border should probably be a crate of its own, so that the library cannot get out of it.
+
+### What was found
+
+Checked on `develop` at b6d893c6. The border was the module `crates/vibe-core/src/ecs/`: 10 files, 1449 lines, 56 of them with the name of the library.
+
+Decision 8 was kept by a count of lines in `scripts/code_standards.py`. The compiler kept nothing: `vibe-core` listed the library, so each of its files could name it. The library reached out of the module in three ways:
+
+1. **Twelve of its items were public as they are**: `Component`, `Resource`, `Event`, `Tick`, `DetectChanges`, `DetectChangesMut`, `Added`, `Changed`, `With`, `Without`, `Mut` and `Ref`.
+2. **The rest of `vibe-core` went through entry points that only the crate could see.** `events.rs` used the library's list of events as a resource, one test used the library's world, and `app.rs` called a function that gives a type of the library, in three places.
+3. **A hidden public module gave six items to the macros.**
+
+The module also used two things of the rest of the crate: `Parent` and `Children`, for the hooks that keep them in agreement, and `Transform` with `GlobalTransform`, because a new world gave the second to an entity that gets the first.
+
+### Decision
+
+14. **The border is a crate, `vibe-ecs`.** It is the only code of the workspace that names the library, and its manifest is the only one that lists it, with the version. The root manifest does not name the library. The compiler keeps this now: a crate cannot name what it does not list. The manifest of `vibe-ecs` lists the names that are private to it, and the check of decision 8 reads them from there.
+
+15. **Only `vibe-core` depends on `vibe-ecs`.** `vibe_core::ecs` is a written list of the names of `vibe-ecs` that a game gets: the closed list of decision 10, in one file. Every other crate and every game takes its names from `vibe_core::ecs` and `vibe_engine::ecs` as before. No import of theirs changes.
+
+16. **What the core needs to run a world is one module, `vibe_ecs::engine`, in types of the engine.** It has the systems of a phase (`Systems`), and a trait of the world (`EngineWorld`) for the lists of events, the records of removals and a system that is run on a world directly. `vibe_core::ecs` does not show it. Nothing outside the crate reaches the library's world.
+
+17. **The hierarchy is part of the crate.** `Parent` and `Children` are declared in `vibe-ecs` with their hooks; `vibe_core::components` shows them as before. That an entity with a `Transform` gets a `GlobalTransform` is declared with `Transform`, so a world of the crate knows no component of `vibe-core`.
+
+18. **What the crate shows of the library is counted.** There are 22 such items: the twelve above, and ten for the macros (the six, and four more for the rule of decision 17). The check counts them and fails when the number changes without the baseline. Beside them, types and traits of the library stand in the signatures of public functions, where a game uses them and cannot name them: the bundle of components, the data, the filter and the iterator of a query, and the parameters of a system. The function that gave the library's form of a system can no longer be called from outside the crate.
+
+19. **The library is upgraded inside the crate, one release at a time**: 0.16, 0.17, 0.18, 0.19 and 0.20, each a pull request that leaves the engine working and runs the tests of the workspace. Each says which of the items of decision 18 changed, and what a game sees of it. An item that the library renames keeps the name that the engine gave it.
+
+### Options considered
+
+| | Option | Why not, or why |
+|---|---|---|
+| A | The module stays in `vibe-core`, kept by the count | Only a script stands between the library and the rest of the crate, and it did not see the three ways above |
+| B | A crate for the border | Chosen |
+| C | A crate, and no item of the library shown: traits and filters of the engine | The four filters need `unsafe` code like that of the entity (REQ-CORE-007), four times, read again at each release. The traits cannot be hidden while a system is a function whose parameters the library reads. Open, behind B; the count of decision 18 says how much is left |
+
+For the upgrade: all five releases in one pull request, or one release in each. One in each is chosen, because a failure of a test then points at one release, and the `unsafe` code of the entity is read once for each change of it.
+
+### Consequences
+
+- The workspace has one more member. The root `Cargo.toml` and `Cargo.lock` change.
+- `vibe-ecs` depends on `vibe-core` for its tests only, so that the examples in its documentation are written as a game writes them.
+- The nightly Miri job runs the tests of `vibe-core`. The 14 examples and 2 tests of the module are now tests of `vibe-ecs` and are not run by it; the tests of `vibe-core` that go through the border are. Adding the crate to the job is a change of `.github/`, with its own issue.
+- The rule of decision 17 uses a function that the library hides from its documentation and that its own derive macro uses. An upgrade reads it again.
+- Two tests of `vibe-core` wrote a list of children by hand. They get the list from `vibe_ecs::engine::children_by_hand`.
+- Measured with the two speed programs of `vibe-core`, release builds, three runs each on `develop` and on the branch, on one machine. A query over a million rows: 0.818 ms before and after, and 0.850 ms with the entity before and after. The system of the transforms over 100,000 entities: all moved 1.57 ms before and 1.51 ms after; 100 moved 56 µs and 60 µs; none moved 51 µs and 55 µs. The 4 µs were not explained. Marking the small functions of the crate for inlining did not change them, and was not kept.
+- Not decided here: option C, and whether the library is replaced.

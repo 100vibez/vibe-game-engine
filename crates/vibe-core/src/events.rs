@@ -1,7 +1,8 @@
 //! The event lists of an app (REQ-CORE-012).
 
-use crate::ecs::{Event, Events, World};
+use crate::ecs::{Event, World};
 use crate::App;
+use vibe_ecs::engine::EngineWorld;
 
 /// The event types of an app, and when their lists are next emptied.
 ///
@@ -20,14 +21,14 @@ crate::resource!(EventLists);
 impl EventLists {
     /// Adds an event type to the world. Does nothing when the type is there already.
     pub(crate) fn add<E: Event>(world: &mut World) {
-        if world.contains_resource::<Events<E>>() {
+        if world.has_event_list::<E>() {
             return;
         }
-        world.init_resource::<Events<E>>();
+        world.add_event_list::<E>();
         world
             .resource_mut::<EventLists>()
             .end_round
-            .push(|world| world.resource_mut::<Events<E>>().update());
+            .push(|world| world.end_round_of_events::<E>());
     }
 
     pub(crate) fn note_fixed_step(world: &mut World) {

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crate::ecs::{Changed, Entity, World};
 use crate::{component, App, Clock, FixedTime, GlobalTransform, Transform};
+use vibe_ecs::engine::EngineWorld;
 
 struct Health(#[allow(dead_code)] u32);
 component!(Health);
@@ -26,8 +27,7 @@ fn frame(app: &mut App, length: Duration) {
 
 /// The records of removals that the world has, of all component types.
 fn records(world: &mut World) -> usize {
-    let lists = world.library_mut().removed_components().iter();
-    lists.map(|(_, records)| records.len()).sum()
+    world.records_of_removals()
 }
 
 /// Makes an entity with three components and removes it: three records.

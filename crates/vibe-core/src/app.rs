@@ -6,11 +6,12 @@
 
 use crate::clock::{advance_time, Clock};
 use crate::cursor_grab::{follow_window, tell_window, CursorGrab, WindowCursor};
-use crate::ecs::{world_system, IntoSystem, Resource, SystemOrder, Systems, World};
+use crate::ecs::{world_system, IntoSystem, Resource, SystemOrder, World};
 use crate::events::{drop_read_events, EventLists};
 use crate::frame::{Frame, Phase, StartOfFrame, WindowInput};
 use crate::window_loop::note_resize;
 use crate::{Time, WindowConfig, WindowReport};
+use vibe_ecs::engine::Systems;
 
 /// Resource to signal a pending window resize.
 /// The render system should check for this and resize accordingly.
@@ -139,9 +140,7 @@ impl App {
     /// app.update();
     /// ```
     pub fn add_system_in<M>(&mut self, phase: Phase, system: impl IntoSystem<M>) -> &mut Self {
-        self.frame
-            .systems_mut(phase)
-            .add(system.into_library_systems());
+        self.frame.systems_mut(phase).add(system);
         self
     }
 
@@ -168,7 +167,7 @@ impl App {
     /// assert_eq!(app.world().entity_count(), 1);
     /// ```
     pub fn add_startup_system<M>(&mut self, system: impl IntoSystem<M>) -> &mut Self {
-        self.startup.add(system.into_library_systems());
+        self.startup.add(system);
         self
     }
 
@@ -178,7 +177,7 @@ impl App {
     /// The engine loads the initial scene of a game here, so that a startup system finds the
     /// entities of the scene. A game normally uses [`App::add_startup_system`].
     pub fn add_pre_startup_system<M>(&mut self, system: impl IntoSystem<M>) -> &mut Self {
-        self.pre_startup.add(system.into_library_systems());
+        self.pre_startup.add(system);
         self
     }
 

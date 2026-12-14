@@ -1,0 +1,23 @@
+[package]
+name = "vibe-ecs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "The entity component system of the Vibe game engine: the border to the ECS library"
+
+# The dependencies that only this crate may name (ADR-0012). `scripts/code_standards.py`
+# reads the list and counts every line of another file that names one of them.
+[package.metadata.vibe]
+private-dependencies = ["bevy_ecs"]
+
+[dependencies]
+bevy_ecs = { version = "0.15", default-features = false }
+log.workspace = true
+
+[dev-dependencies]
+# For the examples in the documentation, which are written as a game writes them. Only a
+# dependency for tests may point back at a crate that depends on this one.
+vibe-core = { path = "../vibe-core" }
+
+[lints]
+workspace = true

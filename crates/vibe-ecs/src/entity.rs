@@ -17,7 +17,7 @@ use bevy_ecs::world::World as LibraryWorld;
 ///
 /// An `Entity` names the thing while the game runs. A world gives it, when it spawns the
 /// entity or when a query reads it; nothing else makes one. It is not written to a file:
-/// the lasting name of an entity is its [`EntityId`](crate::EntityId).
+/// the lasting name of an entity is its `EntityId`.
 ///
 /// ```
 /// use vibe_core::ecs::*;

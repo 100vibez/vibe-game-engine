@@ -1,9 +1,9 @@
-//! The hierarchy of entities: `Children` is kept from `Parent` (REQ-CORE-004).
+//! The hierarchy of entities: `Parent`, and `Children`, which is kept from it (REQ-CORE-004).
 //!
-//! This is in the ECS module because the two hooks below are a feature of the library.
+//! The two components are in this crate because the hooks that keep them in agreement are a
+//! feature of the library.
 
 use super::{Commands, Entity, World};
-use crate::components::{Children, Parent};
 use bevy_ecs::component::{Component, ComponentHooks, ComponentId, StorageType};
 use bevy_ecs::entity::Entity as LibraryEntity;
 use bevy_ecs::world::{DeferredWorld, World as LibraryWorld};
@@ -42,6 +42,60 @@ impl fmt::Display for HierarchyError {
 }
 
 impl std::error::Error for HierarchyError {}
+
+/// Marks an entity as having a parent.
+///
+/// For runtime use, stores the ECS `Entity` handle.
+/// For serialization, use `ParentId` which stores the persistent `EntityId`.
+///
+/// The engine keeps the [`Children`] of the parent in agreement with this component,
+/// whichever way it is written: put with other components, put later, changed or removed.
+/// `World::set_parent` and `Commands::set_parent` also refuse a parent that is under the
+/// entity.
+#[derive(Debug, Clone, Copy)]
+pub struct Parent(pub Entity);
+
+/// The entities that have this entity as their [`Parent`].
+///
+/// The engine writes this component; a game reads it. To change the hierarchy, change the
+/// `Parent` of the child. A list that is removed from an entity that still has children is
+/// put back.
+/// For serialization, use `ChildrenIds` which stores persistent `EntityId`s.
+#[derive(Debug)]
+pub struct Children(pub(crate) Vec<Entity>);
+
+impl Parent {
+    /// Creates a new parent relationship
+    #[must_use]
+    pub fn new(entity: Entity) -> Self {
+        Self(entity)
+    }
+
+    /// Get the parent entity
+    #[must_use]
+    pub fn get(&self) -> Entity {
+        self.0
+    }
+}
+
+impl Children {
+    /// Iterate over child entities
+    pub fn iter(&self) -> impl Iterator<Item = &Entity> {
+        self.0.iter()
+    }
+
+    /// Get the number of children
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Check if there are no children
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
 
 impl Component for Parent {
     const STORAGE_TYPE: StorageType = StorageType::Table;
@@ -217,5 +271,30 @@ impl Commands<'_, '_> {
         self.queue_for_world(move |world| {
             world.remove_parent(child);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parent_get() {
+        let entity = World::new().spawn_empty();
+        let parent = Parent(entity);
+        assert_eq!(parent.get(), entity);
+    }
+
+    #[test]
+    fn test_children_iter() {
+        let mut world = World::new();
+        let e1 = world.spawn_empty();
+        let e2 = world.spawn_empty();
+        let children = Children(vec![e1, e2]);
+
+        let collected: Vec<_> = children.iter().copied().collect();
+        assert_eq!(collected, vec![e1, e2]);
+        assert_eq!(children.len(), 2);
+        assert!(!children.is_empty());
     }
 }

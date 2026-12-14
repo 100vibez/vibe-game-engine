@@ -6,7 +6,7 @@ license = "MIT"
 description = "Core engine functionality for Vibe game engine"
 
 [dependencies]
-bevy_ecs.workspace = true
+vibe-ecs = { path = "../vibe-ecs" }
 glam.workspace = true
 log.workspace = true
 winit.workspace = true

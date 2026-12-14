@@ -1,5 +1,9 @@
 {
+  "ecs_crate": {},
   "ecs_library": {},
+  "ecs_library_shown": {
+    "crates/vibe-ecs/src/lib.rs": 22
+  },
   "file_lines": {
     "crates/vibe-assets/src/packer.rs": 712,
     "crates/vibe-assets/src/registry.rs": 1043,

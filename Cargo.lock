@@ -5086,11 +5086,11 @@ dependencies = [
 name = "vibe-core"
 version = "0.1.0"
 dependencies = [
- "bevy_ecs",
  "glam 0.33.12",
  "log",
  "serde",
  "uuid",
+ "vibe-ecs",
  "winit",
 ]
 
@@ -5101,6 +5101,15 @@ dependencies = [
  "env_logger",
  "log",
  "vibe-engine",
+]
+
+[[package]]
+name = "vibe-ecs"
+version = "0.1.0"
+dependencies = [
+ "bevy_ecs",
+ "log",
+ "vibe-core",
 ]
 
 [[package]]

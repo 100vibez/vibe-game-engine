@@ -1,8 +1,9 @@
 //! The phases of a frame (REQ-CORE-010).
 
-use crate::ecs::{Systems, World};
+use crate::ecs::World;
 use crate::events::EventLists;
 use crate::fixed_time::run_fixed_steps;
+use vibe_ecs::engine::Systems;
 
 /// A part of a frame. The phases run in the order in which they are written here, and every
 /// system of a phase has finished before the next phase starts.

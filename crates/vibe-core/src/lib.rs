@@ -68,6 +68,7 @@ pub use window_handle::WindowHandle;
 pub use window_report::{InputSource, MouseButton, TouchPhase, WindowReport};
 
 pub use crate::ecs::World;
+pub use vibe_ecs::{component, event, resource, system_group};
 
 // uuid is used internally, exposed through vibe_engine::advanced
 

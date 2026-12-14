@@ -5,6 +5,7 @@ use crate::ecs::{Changed, Entity, Query, RemovedComponents, World};
 use glam::Mat4;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
+use vibe_ecs::engine::EngineWorld;
 
 /// What the walk reads of an entity.
 type Node = (
@@ -203,6 +204,7 @@ mod tests {
     use super::*;
     use crate::App;
     use glam::{Quat, Vec3};
+    use vibe_ecs::engine::children_by_hand;
 
     #[test]
     fn test_propagate_transforms_root_entity() {
@@ -349,8 +351,8 @@ mod tests {
             Parent(root),
         ));
         // Only the engine writes this list. A cycle in it is made by hand here.
-        world.insert(child, Children(vec![child, root]));
-        world.get_mut::<Children>(root).unwrap().0.push(child);
+        world.insert(child, children_by_hand(vec![child, root]));
+        world.insert(root, children_by_hand(vec![child, child]));
 
         app.update();
 
@@ -374,7 +376,7 @@ mod tests {
             GlobalTransform::default(),
             Parent(root),
         ));
-        world.get_mut::<Children>(root).unwrap().0.insert(0, gone);
+        world.insert(root, children_by_hand(vec![gone, child]));
 
         app.update();
 
