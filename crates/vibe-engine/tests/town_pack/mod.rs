@@ -5,6 +5,7 @@
 // Each test program uses a part of this.
 #![allow(dead_code)]
 
+pub mod camp;
 pub mod field;
 pub mod harbour;
 pub mod yard;

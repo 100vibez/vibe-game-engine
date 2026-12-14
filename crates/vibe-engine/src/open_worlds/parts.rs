@@ -1,5 +1,6 @@
 //! A part of an open world, its always loaded part or a cell, on its way into the running
-//! world and out of it (REQ-SCENE-039).
+//! world and out of it (REQ-SCENE-039). A scene that is loaded in the background goes the
+//! same way (REQ-SCENE-044).
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -9,7 +10,7 @@ use vibe_core::ecs::World;
 use super::reading::ReadId;
 use crate::scene::{RuntimeEntity, SceneError, SceneHandle, SceneSpawner};
 
-/// How far a part of a world is.
+/// How far a part of a world is, or a scene that is loaded in the background.
 pub(super) enum Part {
     /// Nothing of it is in the running world, and nothing is being read.
     NotLoaded,
@@ -48,8 +49,9 @@ impl Part {
     /// the part is loaded. A unit that cannot be spawned fails the part, and what is there
     /// of it is removed.
     ///
-    /// What a unit could not use is written to the log, for the world `name`.
-    pub fn put_next(&mut self, world: &mut World, name: &str) {
+    /// What a unit could not use is written to the log, for the `kind`, `World` or
+    /// `Scene`, with the name `name`.
+    pub fn put_next(&mut self, world: &mut World, kind: &str, name: &str) {
         let Self::Putting(units) = self else {
             return;
         };
@@ -69,7 +71,7 @@ impl Part {
             *self = Self::Loaded(spawn);
         }
         for warning in &warnings {
-            log::warn!("World '{name}': {warning}");
+            log::warn!("{kind} '{name}': {warning}");
         }
     }
 

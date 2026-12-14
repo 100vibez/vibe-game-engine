@@ -55,6 +55,6 @@ One system of the engine does the requests, in the phase `Input`, in the order i
 
 Tests: `crates/vibe-engine/tests/scene_requests.rs`. A new public function, `SceneDocument::validate`, gives the check of the spawner without spawning.
 
-A load is read and spawned whole in one frame. Loading without stopping the frame is step 3 of ADR-0011, and the states of criterion 5 leave room for it.
+A load is read and spawned whole in one frame. Loading without stopping the frame is step 3 of ADR-0011, and the states of criterion 5 leave room for it. Since issue #686 it is a request of its own, `Scenes::load_in_background`, with the state `SceneState::Loading` (REQ-SCENE-044). `remove` and `change_to` drop a scene that is loading in that way. Nothing else of this requirement changed.
 
 A scene that stays through a change of scene (a player, a user interface) is not part of this requirement. A game keeps such entities by making them in code, or removes scenes one by one and not with a change.

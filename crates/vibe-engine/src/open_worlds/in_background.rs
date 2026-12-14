@@ -1,0 +1,146 @@
+//! Scenes that a game asked to be loaded in the background (REQ-SCENE-044): a scene of the
+//! pack that is not a world is read on the thread that reads the parts of worlds, and its
+//! units are put into the running world within the budget that worlds have.
+//!
+//! [`Scenes`] has the requests and their states. What is on its way is kept here, with
+//! the thread and the budget.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use vibe_core::ecs::World;
+
+use super::parts::Part;
+use super::reading::{ReadId, ReadScene, What};
+use super::Worlds;
+use crate::scene::{RuntimeEntity, SceneError, SceneSpawner};
+use crate::scene_settings::insert_settings_of;
+use crate::scenes::{SceneRequest, SceneState, Scenes};
+
+/// A scene on its way into the running world.
+pub(super) struct SceneOnItsWay {
+    /// The name of the scene in the pack.
+    name: String,
+    part: Part,
+    /// The entities that carry a setting of the scene. The settings become resources when
+    /// the last unit is in the running world.
+    settings: Vec<RuntimeEntity>,
+}
+
+impl SceneOnItsWay {
+    /// Whether the scene was read and has units that wait.
+    pub fn is_putting(&self) -> bool {
+        matches!(self.part, Part::Putting(_))
+    }
+}
+
+/// Gives the scene `name` of the pack of the game to the thread, for a request of
+/// [`Scenes`]. Says whether it did: a game without a pack has no thread for it.
+pub(crate) fn load_in_background(world: &mut World, request: SceneRequest, name: PathBuf) -> bool {
+    let Some(mut worlds) = world.get_resource_mut::<Worlds>() else {
+        return false;
+    };
+    let Some(pack) = worlds.pack.clone() else {
+        return false;
+    };
+    let scene = SceneOnItsWay {
+        name: name.to_string_lossy().into_owned(),
+        part: Part::Reading(worlds.reader.send(&pack, What::Scene(name))),
+        settings: Vec::new(),
+    };
+    worlds.scenes.insert(request, scene);
+    true
+}
+
+/// Drops a scene that is on its way: its units that are in the running world are removed,
+/// and the others never appear. Says whether the request was on its way.
+pub(crate) fn drop_from_background(world: &mut World, request: SceneRequest) -> bool {
+    let worlds = world.get_resource_mut::<Worlds>();
+    let Some(mut scene) = worlds.and_then(|mut worlds| worlds.scenes.remove(&request)) else {
+        return false;
+    };
+    scene.part.remove(world);
+    true
+}
+
+/// The requests of the scenes that are on their way, in the order in which they were made.
+pub(crate) fn in_background(world: &World) -> Vec<SceneRequest> {
+    let worlds = world.get_resource::<Worlds>();
+    worlds.map_or_else(Vec::new, |worlds| worlds.scenes.keys().copied().collect())
+}
+
+impl Worlds {
+    /// Takes a scene that the thread has read: its units wait from now on to be put into
+    /// the running world. A read of a scene that was dropped since is passed over.
+    pub(super) fn scene_was_read(
+        &mut self,
+        world: &mut World,
+        id: ReadId,
+        read: Result<ReadScene, SceneError>,
+    ) {
+        let is_it =
+            |scene: &SceneOnItsWay| matches!(scene.part, Part::Reading(known) if known == id);
+        let found = self.scenes.iter().find(|(_, scene)| is_it(scene));
+        let Some(request) = found.map(|(request, _)| *request) else {
+            return;
+        };
+        match read {
+            Ok(read) => {
+                let scene = self.scenes.get_mut(&request);
+                if let Some(scene) = scene {
+                    scene.part = Part::read(read.units);
+                    scene.settings = read.settings;
+                }
+            }
+            Err(error) => {
+                self.scenes.remove(&request);
+                fail(world, request, Arc::new(error));
+            }
+        }
+    }
+
+    /// Puts one unit of a scene into the running world. Says whether the scene has more.
+    /// With its last unit the settings of the scene become resources, and the request is
+    /// loaded. A unit that cannot be spawned fails the request, and what is in the running
+    /// world of the scene is removed.
+    pub(super) fn put_unit_of_scene(&mut self, world: &mut World, request: SceneRequest) -> bool {
+        let Some(scene) = self.scenes.get_mut(&request) else {
+            return false;
+        };
+        scene.part.put_next(world, "Scene", &scene.name);
+        let state = match &scene.part {
+            Part::Putting(_) => return true,
+            Part::Loaded(spawn) => {
+                let entities = SceneSpawner::entities(world, *spawn).map_or(0, |all| all.len());
+                log::info!(
+                    "Spawned {entities} entities from the runtime scene '{}'",
+                    scene.name
+                );
+                for warning in insert_settings_of(world, &scene.settings) {
+                    log::warn!("Scene '{}': {warning}", scene.name);
+                }
+                Ok(SceneState::Loaded(*spawn))
+            }
+            Part::Failed(error) => Err(Arc::clone(error)),
+            Part::NotLoaded | Part::Reading(_) => return false,
+        };
+        self.scenes.remove(&request);
+        match state {
+            Ok(loaded) => note(world, request, loaded),
+            Err(error) => fail(world, request, error),
+        }
+        false
+    }
+}
+
+/// Writes that a scene is not loaded to the log, once, and to its request.
+fn fail(world: &mut World, request: SceneRequest, error: Arc<SceneError>) {
+    log::error!("The scene is not loaded: {error}");
+    note(world, request, SceneState::Failed(error));
+}
+
+fn note(world: &mut World, request: SceneRequest, state: SceneState) {
+    if let Some(mut scenes) = world.get_resource_mut::<Scenes>() {
+        scenes.note(request, state);
+    }
+}
