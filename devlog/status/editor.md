@@ -13,7 +13,7 @@ This file is a summary. What the editor does is stated by the requirements `REQ-
 | Part | Where | What it holds |
 |---|---|---|
 | `EditorSession` | `src/session/` | State and operations: scenes, selection, undo, project, play mode, autosave, preferences. No window and no GPU |
-| `EditorShell` | `src/shell/` | The egui interface: menus, scene tabs, panes, dialogs, status bar. No GPU of its own |
+| `EditorShell` | `src/shell/` | The egui interface: top bar, scene tabs, panes, dialogs, status bar. No GPU of its own |
 | Window | `src/window/` | `winit` and `wgpu`; draws the shell, draws the viewport with the engine's renderer, and lends its GPU to the model pictures |
 
 The session runs without a window (REQ-EDITOR-001), so the tests call it directly. The shell is tested with `egui_kittest`, which finds widgets through the accessibility tree and compares pictures with stored snapshots.
@@ -33,7 +33,8 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Console | 021 to 023 |
 | Projects, scene files, dialogs, scene tabs | 031 to 036, 039, 060 |
 | Menus and shortcuts | 040 to 043, 050 |
-| Play mode (keeps and restores the scene) | 029, 044, 045 |
+| Play mode (keeps and restores the scene) | 044, 045 |
+| Top bar: menus, play controls, project, Build, Settings; frame of play mode | 100 to 104 (029 superseded) |
 | Play runs the program of the game; Stop ends it; its output in the Console; writing the component types | 078 to 081 |
 | Progress of Play and Build: stage, Cargo's units, time, Cancel, start of the game, first error | 084 to 087 |
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
