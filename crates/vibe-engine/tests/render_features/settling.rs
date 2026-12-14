@@ -10,10 +10,12 @@ use crate::scene_renderer::{eye, lens, Caller};
 /// More pictures than any effect of the engine needs to settle.
 const AT_MOST: u32 = 2000;
 
-/// A floor, a box and the sun.
+/// A floor, a box and the sun. The floor is small, so that the probes of indirect light
+/// that cover the scene are measured in the fewest pictures: up to 1024 probes are measured
+/// in one picture, and each is measured 100 times.
 fn scene() -> SceneDocument {
     let mut scene = SceneDocument::new("Settling");
-    let floor = scene.spawn_plane().scale(10.0, 1.0, 10.0);
+    let floor = scene.spawn_plane().scale(4.0, 1.0, 4.0);
     floor.material(matte(0.5, 0.5, 0.5)).build();
     let cube = scene.spawn_cube().position(0.0, 0.5, 0.0);
     cube.material(matte(0.8, 0.3, 0.2)).build();
