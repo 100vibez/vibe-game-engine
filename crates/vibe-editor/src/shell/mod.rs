@@ -124,6 +124,7 @@ impl EditorShell {
             };
             self.tree.ui(&mut behavior, ui);
         });
+        self.import_requested_assets();
         self.task_notification(&ctx, panes.response.rect);
         self.dialogs_ui(&ctx);
         self.session.remember_open_scenes();

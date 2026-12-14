@@ -6,7 +6,9 @@
 
 mod context_menu;
 mod empty_grid;
+mod import;
 mod thumbnails;
+mod views;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -95,11 +97,12 @@ fn shell(dir: &TempDir) -> (Shell, PathBuf) {
     (harness_for(session, 0.25), content)
 }
 
-/// The height of a tile, in points: it tells a tile from a tree row or button of that name.
-const TILE_HEIGHT: f32 = 96.0;
+/// The least height of a tile, in points: it tells a tile from a tree row, a breadcrumb or a
+/// row of the list of that name, which are 24 points high.
+const MIN_TILE_HEIGHT: f32 = 60.0;
 
 fn is_tile(node: &Node<'_>) -> bool {
-    (node.rect().height() - TILE_HEIGHT).abs() < 0.5
+    node.rect().height() > MIN_TILE_HEIGHT
 }
 
 /// The tile of the grid called `name`.
@@ -165,10 +168,10 @@ fn click_at(harness: &mut Shell, pos: egui::Pos2, button: egui::PointerButton) {
     harness.run();
 }
 
-/// A point in the empty space under the first row of tiles.
+/// A point in the empty space at the right of the tiles of the content folder.
 fn empty_space(harness: &Shell) -> egui::Pos2 {
-    let rect = tile(harness, "Models").rect();
-    egui::pos2(rect.left() + 10.0, rect.bottom() + 40.0)
+    let rect = tile(harness, "notes.txt").rect();
+    egui::pos2(rect.right() + 40.0, rect.center().y)
 }
 
 /// Runs frames until the thumbnail of `name` is shown, or fails after a while.
@@ -278,7 +281,8 @@ fn req_editor_017_search_lists_matching_files_of_every_folder() {
     harness.get_by_role(search).type_text("STONE");
     harness.run();
 
-    harness.get_by_label("1 found in Content");
+    harness.get_by_label("Content / Search results");
+    harness.get_by_label("1 found");
     tile(&harness, "stone.png");
     assert!(!has_tile(&harness, "brick.png"));
     assert!(!has_tile(&harness, "notes.txt"));
@@ -293,19 +297,17 @@ fn req_editor_017_search_lists_matching_files_of_every_folder() {
 fn req_editor_017_a_type_filter_keeps_one_kind_of_file() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell(&dir);
-    assert!(is_shown_selected(&harness.get_by_label("All")));
 
     for (filter, expected) in [
-        ("Meshes", vec!["robot.glb"]),
+        ("Models", vec!["robot.glb"]),
         ("Textures", vec!["brick.png", "stone.png"]),
         ("Scenes", vec!["level.vscene"]),
         ("Other", vec!["notes.txt"]),
     ] {
-        toolbar_button(&harness, filter).click();
-        harness.run();
-        assert!(is_shown_selected(&toolbar_button(&harness, filter)));
-        assert!(!is_shown_selected(&harness.get_by_label("All")));
-        let found = format!("{} found in Content", expected.len());
+        choose_filter(&mut harness, filter);
+        // The pill shows the kind chosen, and the menu shows it selected.
+        toolbar_button(&harness, filter);
+        let found = format!("{} found", expected.len());
         harness.get_by_label(&found);
         for name in expected {
             tile(&harness, name);
@@ -313,6 +315,26 @@ fn req_editor_017_a_type_filter_keeps_one_kind_of_file() {
     }
     assert!(!has_tile(&harness, "robot.glb"));
     assert!(!has_tile(&harness, "brick.png"));
+
+    choose_filter(&mut harness, "All kinds");
+    tile(&harness, "notes.txt");
+    tile(&harness, "Models");
+}
+
+/// Opens the menu of the filter by kind and chooses `filter` in it.
+fn choose_filter(harness: &mut Shell, filter: &str) {
+    let pill = harness
+        .query_all_by_role(egui::accesskit::Role::ComboBox)
+        .next()
+        .expect("the pill of the filter");
+    pill.click();
+    harness.run();
+    let item = harness
+        .query_all_by_label(filter)
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::MenuItem)
+        .unwrap_or_else(|| panic!("a menu item called {filter}"));
+    item.click();
+    harness.run();
 }
 
 // --- REQ-EDITOR-018: selecting and opening ----------------------------------------------------
@@ -396,8 +418,7 @@ fn req_editor_060_a_json_file_that_is_no_scene_is_not_listed_or_opened_as_one() 
     double_click(&mut harness, "data.json");
     assert_eq!(harness.state().session.scenes.len(), 0);
 
-    toolbar_button(&harness, "Scenes").click();
-    harness.run();
+    choose_filter(&mut harness, "Scenes");
     assert!(has_tile(&harness, "level.vscene"));
     assert!(!has_tile(&harness, "data.json"));
 }

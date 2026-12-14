@@ -41,7 +41,7 @@ fn tile_centre(harness: &Shell, name: &str) -> egui::Pos2 {
     harness
         .query_all_by_label(name)
         .map(|node| node.rect())
-        .find(|rect| (rect.height() - 96.0).abs() < 0.5)
+        .find(|rect| rect.height() > 60.0)
         .unwrap_or_else(|| panic!("a tile called {name}"))
         .center()
 }
@@ -142,6 +142,10 @@ fn req_editor_030_tiles_of_folders_and_images_cannot_be_dragged() {
     let image = image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 30, 30, 255]));
     image.save(content.join("brick.png")).expect("image");
     let mut harness = harness(session);
+    // The smallest tiles of the grid, so that the five fit in one row of the pane.
+    let slider = egui::accesskit::Role::Slider;
+    harness.get_by_role(slider).set_value_accesskit(64.0);
+    harness.run();
 
     for name in ["Props", "brick.png"] {
         assert!(

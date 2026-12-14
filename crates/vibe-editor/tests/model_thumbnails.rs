@@ -145,6 +145,11 @@ fn cache_dir(content: &Path) -> PathBuf {
     root.join(".vibe").join("Cache").join("thumbnails")
 }
 
+/// The folder in the cache folder that keeps the pictures of models.
+fn model_pictures(content: &Path) -> PathBuf {
+    cache_dir(content).join("models-2")
+}
+
 /// How many red pixels each row of the cached picture of `model` has, from the top. The
 /// picture is read as a new start of the editor reads it.
 fn red_pixels_per_row(content: &Path, model: &Path) -> Vec<usize> {
@@ -208,7 +213,7 @@ fn req_editor_064_without_a_gpu_and_a_kept_picture_the_tile_shows_the_square() {
     watch_for_no_picture(&mut harness, None, "triangle.gltf");
 
     harness.get_by_label("triangle.gltf");
-    let cached = std::fs::read_dir(cache_dir(&content)).map_or(0, Iterator::count);
+    let cached = std::fs::read_dir(model_pictures(&content)).map_or(0, Iterator::count);
     assert_eq!(cached, 0, "nothing was drawn");
 }
 
@@ -228,7 +233,7 @@ fn req_editor_064_a_file_that_cannot_be_read_keeps_the_square() {
 }
 
 fn cached_count(content: &Path) -> usize {
-    std::fs::read_dir(cache_dir(content)).map_or(0, Iterator::count)
+    std::fs::read_dir(model_pictures(content)).map_or(0, Iterator::count)
 }
 
 #[test]

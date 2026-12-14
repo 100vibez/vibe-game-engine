@@ -1,10 +1,20 @@
 //! Drawing a mesh into the render target and reading the picture back.
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 use vibe_renderer::mesh::MeshData;
 use wgpu::util::DeviceExt;
 
+use super::scene::Part;
 use super::{MeshThumbnailRenderer, ThumbnailUniforms};
+
+/// The buffers and the bind group of one part, made before the render pass that draws it.
+struct GpuPart<'a> {
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    count: u32,
+    uniforms: wgpu::BindGroup,
+    texture: &'a wgpu::BindGroup,
+}
 
 impl MeshThumbnailRenderer {
     /// Renders a mesh to a thumbnail image.
@@ -28,54 +38,80 @@ impl MeshThumbnailRenderer {
         base_color: [f32; 4],
         texture_bind_group: Option<&wgpu::BindGroup>,
     ) -> Vec<u8> {
-        // Filter out bad vertices and reindex
-        let (filtered_mesh, min, max) = Self::filter_and_compute_bounds(mesh_data);
+        let part = Part {
+            mesh: mesh_data.clone(),
+            base_color,
+            texture: texture_bind_group,
+        };
+        self.render_parts(device, queue, vec![part])
+    }
 
-        log::debug!(
-            "Mesh thumbnail: {} -> {} vertices, {} indices",
-            mesh_data.vertices.len(),
-            filtered_mesh.vertices.len(),
-            filtered_mesh.indices.len()
-        );
+    /// Renders the parts of a model together, framed by the bounds of all of them.
+    pub(super) fn render_parts(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        parts: Vec<Part<'_>>,
+    ) -> Vec<u8> {
+        let mut min = Vec3::splat(f32::MAX);
+        let mut max = Vec3::splat(f32::MIN);
+        let mut filtered = Vec::with_capacity(parts.len());
+        for part in parts {
+            // Bad vertices are left out, and the bounds are those of the good ones.
+            let (mesh, part_min, part_max) = Self::filter_and_compute_bounds(&part.mesh);
+            if !mesh.indices.is_empty() {
+                min = min.min(part_min);
+                max = max.max(part_max);
+            }
+            filtered.push(Part { mesh, ..part });
+        }
+        if min.x > max.x {
+            min = Vec3::splat(-0.5);
+            max = Vec3::splat(0.5);
+        }
+        let view_proj = Self::camera_for_bounds(min, max);
+        let gpu_parts: Vec<GpuPart<'_>> = filtered
+            .iter()
+            .filter(|part| !part.mesh.indices.is_empty())
+            .map(|part| self.gpu_part(device, part, view_proj))
+            .collect();
 
-        // Use filtered mesh for rendering
-        let mesh_data = &filtered_mesh;
-
-        let center = (min + max) * 0.5;
-        let extent = max - min;
-        let radius = extent.length() * 0.5;
-
-        // Compute view-projection matrix
-        let view_proj = Self::compute_camera(center, radius);
-
-        // Determine if we have a texture
-        let has_texture = texture_bind_group.is_some();
-        let uniform_bind_group =
-            self.uniform_bind_group(device, view_proj, base_color, has_texture);
-
-        // The binding has to be filled; without a texture the shader does not read it.
-        let tex_bind_group = texture_bind_group.unwrap_or(&self.default_texture_bind_group);
-
-        // Render to texture
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Mesh Thumbnail Encoder"),
         });
-        self.draw_mesh(
-            device,
-            &mut encoder,
-            mesh_data,
-            &uniform_bind_group,
-            tex_bind_group,
-        );
+        self.draw_parts(&mut encoder, &gpu_parts);
         self.copy_to_readback(&mut encoder);
-
         queue.submit(std::iter::once(encoder.finish()));
-
-        // Read back pixels
         self.read_pixels(device)
     }
 
-    /// Creates the bind group of the uniforms of one picture.
+    /// The buffers and bind groups of one part.
+    fn gpu_part<'a>(
+        &'a self,
+        device: &wgpu::Device,
+        part: &Part<'a>,
+        view_proj: Mat4,
+    ) -> GpuPart<'a> {
+        let has_texture = part.texture.is_some();
+        GpuPart {
+            vertices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Mesh Thumbnail Vertex Buffer"),
+                contents: bytemuck::cast_slice(&part.mesh.vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            }),
+            indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Mesh Thumbnail Index Buffer"),
+                contents: bytemuck::cast_slice(&part.mesh.indices),
+                usage: wgpu::BufferUsages::INDEX,
+            }),
+            count: part.mesh.indices.len() as u32,
+            uniforms: self.uniform_bind_group(device, view_proj, part.base_color, has_texture),
+            // The binding has to be filled; without a texture the shader does not read it.
+            texture: part.texture.unwrap_or(&self.default_texture_bind_group),
+        }
+    }
+
+    /// Creates the bind group of the uniforms of one part.
     fn uniform_bind_group(
         &self,
         device: &wgpu::Device,
@@ -83,11 +119,11 @@ impl MeshThumbnailRenderer {
         base_color: [f32; 4],
         has_texture: bool,
     ) -> wgpu::BindGroup {
-        // Create uniforms
         let uniforms = ThumbnailUniforms {
             view_proj: view_proj.to_cols_array_2d(),
             base_color,
-            light_dir: [0.5, 0.8, 0.3, 0.0], // Normalized in shader
+            // From above, at the side of the camera, so that the faces seen are lit.
+            light_dir: [0.45, 0.8, 0.55, 0.0], // Normalized in shader
             flags: [if has_texture { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
         };
 
@@ -107,42 +143,15 @@ impl MeshThumbnailRenderer {
         })
     }
 
-    /// Records the render pass that draws the mesh into the render target.
-    fn draw_mesh(
-        &self,
-        device: &wgpu::Device,
-        encoder: &mut wgpu::CommandEncoder,
-        mesh_data: &MeshData,
-        uniform_bind_group: &wgpu::BindGroup,
-        tex_bind_group: &wgpu::BindGroup,
-    ) {
-        // Create GPU mesh
-        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Mesh Thumbnail Vertex Buffer"),
-            contents: bytemuck::cast_slice(&mesh_data.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-
-        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Mesh Thumbnail Index Buffer"),
-            contents: bytemuck::cast_slice(&mesh_data.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
-
-        let num_indices = mesh_data.indices.len() as u32;
-
+    /// Records the render pass that draws the parts into the render target.
+    fn draw_parts(&self, encoder: &mut wgpu::CommandEncoder, parts: &[GpuPart<'_>]) {
         let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Mesh Thumbnail Render Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &self.render_view,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.0,
-                        g: 0.0,
-                        b: 0.0,
-                        a: 0.0,
-                    }),
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
                     store: wgpu::StoreOp::Store,
                 },
                 depth_slice: None,
@@ -159,13 +168,14 @@ impl MeshThumbnailRenderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-
         render_pass.set_pipeline(&self.pipeline);
-        render_pass.set_bind_group(0, uniform_bind_group, &[]);
-        render_pass.set_bind_group(1, tex_bind_group, &[]);
-        render_pass.set_vertex_buffer(0, vertex_buffer.slice(..));
-        render_pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-        render_pass.draw_indexed(0..num_indices, 0, 0..1);
+        for part in parts {
+            render_pass.set_bind_group(0, &part.uniforms, &[]);
+            render_pass.set_bind_group(1, part.texture, &[]);
+            render_pass.set_vertex_buffer(0, part.vertices.slice(..));
+            render_pass.set_index_buffer(part.indices.slice(..), wgpu::IndexFormat::Uint32);
+            render_pass.draw_indexed(0..part.count, 0, 0..1);
+        }
     }
 
     /// Records the copy of the render target to the readback buffer.
