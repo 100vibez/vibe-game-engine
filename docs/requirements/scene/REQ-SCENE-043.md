@@ -41,17 +41,17 @@ Tests named `req_scene_043_*` in `crates/vibe-engine/tests/body_settings_scene.r
 
 ## Notes
 
-**Which components.** A component is in a scene when it is data that the author of a level sets and that stays true until the game changes it. The physics systems read each of the seven when the body is created, and a change later (REQ-PHYS-004, REQ-PHYS-008), so a value from a scene acts as a value from code does. The commercial engines store the same things with a body: Godot keeps the velocities, the gravity scale, the damping, the locks of the axes, continuous collision detection, the layer and mask of collision, and a constant force and torque as properties of `RigidBody3D` in its scene files; Unity keeps the damping, the constraints, the mode of collision detection and the layer, and has a `ConstantForce` component; Unreal keeps the damping, the locks, CCD and the channels of collision on the body.
+**Which components.** A component is in a scene when it is data that the author of a level sets and that stays true until the game changes it. The physics systems read each of the seven when the body is created, and a change later (REQ-PHYS-004, REQ-PHYS-008), so a value from a scene acts as a value from code does. Three engines that ship were looked at, and they store the same kinds of things with a body. All three keep the damping, the locks of the axes, continuous collision detection and the layers of collision. Two have a constant force that is stored with the body. One keeps the velocities and the gravity scale in its scene files too.
 
 | Component | In a scene | Why |
 |---|---|---|
-| `Velocity` | Yes | The velocity that a body starts with. The simulation writes it after each step, but the editor saves the scene document and not a running world, so what the simulation writes is not saved. Godot stores it; Unity and Unreal set it in code |
+| `Velocity` | Yes | The velocity that a body starts with. The simulation writes it after each step, but the editor saves the scene document and not a running world, so what the simulation writes is not saved. Of the three engines that were looked at, one stores it and two set it in code |
 | `GravityScale` | Yes | Written as a number, `"GravityScale": 0.5`. It has no fields, so nothing is left out |
 | `Damping` | Yes | |
 | `LockedAxes` | Yes | |
 | `Ccd` | Yes | Written `"Disabled"` or `"Enabled"` |
 | `CollisionGroups` | Yes | `memberships` and `filters` are numbers of 32 bits; a mask that is left out is every group |
-| `ExternalForce` | Yes | A force that stays until it is removed, as wind or a balloon. Godot's `constant_force` and Unity's `ConstantForce` are the same |
+| `ExternalForce` | Yes | A force that stays until it is removed, as wind or a balloon. Two of the three engines that were looked at have the same, as a constant force of a body |
 | `ExternalImpulse` | No | It is applied in one step and then set to zero, so a scene would save zero. A body that starts moving has a `Velocity`, which does not depend on the mass of the body. No engine of the three stores an impulse; each applies it by a call |
 | `CharacterMotion`, `CharacterState` | No | What a character is asked to do in this step, and what it did: state of each frame, written by the game and the controller |
 
