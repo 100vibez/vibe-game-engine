@@ -22,7 +22,7 @@ Several scenes can be open, and every pane shows the active one. Without the tab
 1. The tabs are between the menu bar and the panes, one per open scene, in the order the scenes were opened.
 2. The tab of the active scene is shown selected.
 3. A click on a tab makes its scene the active one, and the panes show that scene.
-4. The name on a tab is followed by a mark while closing the scene would lose changes: the scene has unsaved changes and is not an untitled scene with no entity, description or metadata.
+4. The name on a tab is followed by a mark while closing the scene would lose changes: the scene has unsaved changes and is not an untitled scene with no entity, description or metadata, nor one still as File > New Scene made it.
 5. In play mode the tabs are disabled, and so are New Scene, Open Scene, Open Recent Scene and Close Scene: `EditorSession::activate_scene` and `EditorSession::close_scene` refuse.
 6. The picture of the tabs matches a stored snapshot.
 

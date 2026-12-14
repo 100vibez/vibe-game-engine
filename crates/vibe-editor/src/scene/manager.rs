@@ -6,6 +6,8 @@
 
 use std::path::Path;
 
+use vibe_scene::SceneDocument;
+
 use super::OpenScene;
 
 /// Manages multiple open scenes in the editor.
@@ -44,8 +46,15 @@ impl SceneManager {
     ///
     /// Returns a mutable reference to the newly created scene.
     pub fn new_scene(&mut self) -> &mut OpenScene {
+        self.new_scene_with(|_| {})
+    }
+
+    /// Creates a new untitled scene, whose first entities `fill` adds, and makes it active.
+    ///
+    /// Returns a mutable reference to the newly created scene.
+    pub fn new_scene_with(&mut self, fill: impl FnOnce(&mut SceneDocument)) -> &mut OpenScene {
         let name = self.generate_untitled_name();
-        let scene = OpenScene::new_untitled(name);
+        let scene = OpenScene::new_untitled_with(name, fill);
 
         self.open_scenes.push(scene);
         let index = self.open_scenes.len() - 1;
