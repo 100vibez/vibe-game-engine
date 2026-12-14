@@ -15,10 +15,10 @@ const EFFORT: i32 = 3;
 const AVERAGE: &str = "vibe.averageColor";
 
 fn format(content: TextureContent, is_compressed: bool) -> Format {
-    use TextureContent::{Color, MetallicRoughness, Normal, Occlusion};
+    use TextureContent::{Color, MetallicRoughness, Normal, Occlusion, PremultipliedColor};
     match (content, is_compressed) {
-        (Color, true) => Format::BC7_SRGB_BLOCK,
-        (Color, false) => Format::R8G8B8A8_SRGB,
+        (Color | PremultipliedColor, true) => Format::BC7_SRGB_BLOCK,
+        (Color | PremultipliedColor, false) => Format::R8G8B8A8_SRGB,
         (Normal | MetallicRoughness, true) => Format::BC5_UNORM_BLOCK,
         (Normal | MetallicRoughness, false) => Format::R8G8_UNORM,
         (Occlusion, true) => Format::BC4_UNORM_BLOCK,
@@ -159,6 +159,7 @@ mod tests {
     fn a_file_gives_back_what_was_written() {
         for content in [
             TextureContent::Color,
+            TextureContent::PremultipliedColor,
             TextureContent::Normal,
             TextureContent::MetallicRoughness,
             TextureContent::Occlusion,

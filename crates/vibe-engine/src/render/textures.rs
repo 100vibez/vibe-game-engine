@@ -377,8 +377,12 @@ fn sampler(device: &wgpu::Device, (filter, edges): Sampling) -> wgpu::Sampler {
 pub(super) fn format(content: TextureContent, is_compressed: bool) -> wgpu::TextureFormat {
     use wgpu::TextureFormat as Format;
     match (content, is_compressed) {
-        (TextureContent::Color, true) => Format::Bc7RgbaUnormSrgb,
-        (TextureContent::Color, false) => Format::Rgba8UnormSrgb,
+        (TextureContent::Color | TextureContent::PremultipliedColor, true) => {
+            Format::Bc7RgbaUnormSrgb
+        }
+        (TextureContent::Color | TextureContent::PremultipliedColor, false) => {
+            Format::Rgba8UnormSrgb
+        }
         (TextureContent::Normal | TextureContent::MetallicRoughness, true) => Format::Bc5RgUnorm,
         (TextureContent::Normal | TextureContent::MetallicRoughness, false) => Format::Rg8Unorm,
         (TextureContent::Occlusion, true) => Format::Bc4RUnorm,

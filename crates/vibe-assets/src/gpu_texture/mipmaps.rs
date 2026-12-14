@@ -43,8 +43,8 @@ impl MipChain {
         for level in 0..width.max(height).max(1).ilog2() as usize {
             levels.push(half_size(&levels[level], content));
         }
-        let has_alpha = content == TextureContent::Color
-            && rgba.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 255);
+        let has_alpha =
+            content.channels() == 4 && rgba.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 255);
         Self {
             content,
             levels,
@@ -67,12 +67,20 @@ fn kept_channels(rgba: &[u8], content: TextureContent) -> Vec<u8> {
     let pixels = rgba.as_chunks::<4>().0.iter();
     match content {
         TextureContent::Color => rgba.to_vec(),
+        TextureContent::PremultipliedColor => pixels.flat_map(premultiplied).collect(),
         TextureContent::Normal => pixels
             .flat_map(|p| stored_direction(p[0], p[1], p[2]))
             .collect(),
         TextureContent::MetallicRoughness => pixels.flat_map(|p| [p[1], p[2]]).collect(),
         TextureContent::Occlusion => pixels.map(|p| p[0]).collect(),
     }
+}
+
+/// A colour times its transparency, in linear light.
+fn premultiplied(&[r, g, b, a]: &[u8; 4]) -> [u8; 4] {
+    let (curve, part) = (SrgbCurve::get(), f32::from(a) / 255.0);
+    let [r, g, b] = [r, g, b].map(|value| curve.encode(curve.decode(value) * part));
+    [r, g, b, a]
 }
 
 /// X and Y of a direction that a file stores with all three parts.
@@ -140,7 +148,7 @@ fn average(four: [&[u8]; 4], content: TextureContent, pixels: &mut Vec<u8>) {
         ((sum + 2) / 4) as u8
     };
     match content {
-        TextureContent::Color => {
+        TextureContent::Color | TextureContent::PremultipliedColor => {
             let curve = SrgbCurve::get();
             for channel in 0..3 {
                 let sum: f32 = four.iter().map(|pixel| curve.decode(pixel[channel])).sum();
@@ -239,6 +247,27 @@ mod tests {
         assert_eq!(chain.levels[1].pixels, [188, 188, 188, 128]);
         assert!(chain.has_alpha);
         assert!((chain.average_color()[0] - 0.5).abs() < 0.01);
+    }
+
+    // REQ-RND-044, criterion 4
+    #[test]
+    fn req_rnd_044_what_is_below_transparent_pixels_adds_no_colour() {
+        // Two white pixels, one that is half transparent, and green that is not seen.
+        let (white, half) = ([255; 4], [255, 255, 255, 128]);
+        let rgba = [white, white, half, [0, 255, 0, 0]].concat();
+        let chain = MipChain::new((2, 2), &rgba, TextureContent::PremultipliedColor);
+
+        // Half the light is 188 in sRGB.
+        let stored = [white, white, [188, 188, 188, 128], [0; 4]].concat();
+        assert_eq!(chain.levels[0].pixels, stored);
+        assert!(chain.has_alpha);
+        // The light of the smaller version is as much as its alpha: it is still white.
+        let [r, g, b, a] = chain.levels[1].pixels[..] else {
+            panic!("one pixel");
+        };
+        assert_eq!((r, g, a), (b, b, 160));
+        let light = SrgbCurve::get().decode(r);
+        assert!((light - f32::from(a) / 255.0).abs() < 0.01, "{light}");
     }
 
     #[test]
