@@ -8,14 +8,19 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
-use vibe_engine::{BUILD_PACKS, START_SCENE, WRITE_COMPONENT_TYPES};
+use vibe_assets::project::GameProgram;
+use vibe_engine::{BUILD_PACKS, REPORT_SHOWN, START_SCENE, WRITE_COMPONENT_TYPES};
 use vibe_scene::COMPONENT_TYPES_FILE;
 
-use crate::game_process::{game_command, GameLine, GameProcess};
+use crate::diagnostics::DiagnosticJoiner;
+use crate::game_process::{game_command, GameLine, GameProcess, GameStream};
 
+use super::activity::{Outcome, Seen, Stage, Task};
 use super::build::BuildStep;
 use super::work::{FileWork, Work};
-use super::{EditorSession, Notice, NoticeLevel};
+
+use super::game_notices::{error_entry_notice, game_line_notice};
+use super::{EditorSession, NoticeLevel};
 
 /// The folder in the project's `.vibe/` folder into which Play writes the open scene.
 pub const PLAY_FOLDER: &str = "Play";
@@ -45,6 +50,8 @@ pub(super) enum Purpose {
 pub(super) struct GameRun {
     work: Work,
     purpose: Purpose,
+    /// Joins the lines of each diagnostic of its error output into one notice.
+    diagnostics: DiagnosticJoiner,
 }
 
 impl EditorSession {
@@ -86,6 +93,7 @@ impl EditorSession {
             self.notify(NoticeLevel::Warn, message);
             return false;
         }
+        self.begin_task(Task::ComponentTypes, Stage::Compiling);
         self.start_types_run(None)
     }
 
@@ -93,22 +101,59 @@ impl EditorSession {
     /// reports how and goes on: after the component types, it reads them and starts the
     /// game for Play; after the game, it leaves play mode. Never waits for the program.
     pub fn update_game(&mut self) {
-        let Some(run) = self.game.as_mut() else {
-            return;
-        };
-        let lines = shown(&mut run.purpose, run.work.take_lines());
-        let ended = run.work.ended();
-        self.notices.extend(lines.iter().map(game_line_notice));
-        let Some(result) = ended else {
-            return;
-        };
         let Some(mut run) = self.game.take() else {
             return;
         };
+        let lines = run.work.take_lines();
+        let ended = run.work.ended();
+        // A diagnostic whose lines stopped coming is complete for now.
+        let quiet = lines.is_empty();
+        self.show_lines(&mut run, lines);
+        let Some(result) = ended else {
+            if quiet {
+                self.flush_diagnostic(&mut run);
+            }
+            self.game = Some(run);
+            return;
+        };
         // What arrived after the wait for the output, when the program left it open.
-        let last = shown(&mut run.purpose, run.work.take_lines());
-        self.notices.extend(last.iter().map(game_line_notice));
+        let last = run.work.take_lines();
+        self.show_lines(&mut run, last);
+        self.flush_diagnostic(&mut run);
         self.finish_run(run.purpose, result.err());
+    }
+
+    /// Reads the lines of a program for the task that runs, and moves those that a
+    /// terminal keeps to the notices, apart from the messages of Cargo in a build. The
+    /// lines of a diagnostic on the error output become one notice (REQ-EDITOR-089).
+    fn show_lines(&mut self, run: &mut GameRun, lines: Vec<GameLine>) {
+        let mut kept = Vec::with_capacity(lines.len());
+        for line in lines {
+            match self.read_task_line(&line) {
+                Seen::Console => kept.push(line),
+                Seen::Hidden => {}
+                Seen::GameShown => self.game_shown(),
+            }
+        }
+        if let Purpose::Build(step) = &mut run.purpose {
+            kept = step.take_messages(kept);
+        }
+        for line in kept {
+            if line.stream == GameStream::Output {
+                self.notices.push(game_line_notice(&line));
+                continue;
+            }
+            let entries = run.diagnostics.push(&line.text);
+            let notices = entries.into_iter().map(error_entry_notice);
+            self.notices.extend(notices);
+        }
+    }
+
+    /// Moves the diagnostic that is not yet complete to the notices.
+    fn flush_diagnostic(&mut self, run: &mut GameRun) {
+        if let Some(text) = run.diagnostics.flush() {
+            self.notices.push(error_entry_notice(text));
+        }
     }
 
     /// Starts the game for Play: writes the active scene, then runs the program to write
@@ -128,6 +173,7 @@ impl EditorSession {
         let Some(scene) = self.write_play_scene() else {
             return false;
         };
+        self.begin_task(Task::Play, Stage::Compiling);
         self.start_types_run(Some(scene))
     }
 
@@ -137,8 +183,10 @@ impl EditorSession {
         let Some(mut run) = self.game.take() else {
             return;
         };
-        let lines = shown(&mut run.purpose, run.work.take_lines());
-        self.notices.extend(lines.iter().map(game_line_notice));
+        let lines = run.work.take_lines();
+        self.show_lines(&mut run, lines);
+        self.flush_diagnostic(&mut run);
+        self.end_task(Outcome::Cancelled);
         let stopped = run.work.stop();
         let what = match &run.purpose {
             Purpose::Build(step) => {
@@ -182,12 +230,19 @@ impl EditorSession {
     /// then plays `then_play`, when it is a scene.
     fn start_types_run(&mut self, then_play: Option<PathBuf>) -> bool {
         let Some((mut command, root)) = self.game_command() else {
+            self.fail_task("The project names no program of the game that can be run");
             return false;
         };
+        if self.game_is_cargo_package() {
+            self.enter_cargo_stage(Stage::Compiling, Stage::WritingTypes);
+        } else {
+            self.enter_stage(Stage::WritingTypes);
+        }
         let file = root.join(COMPONENT_TYPES_FILE);
         command.env(WRITE_COMPONENT_TYPES, &file);
         command.env_remove(START_SCENE);
         command.env_remove(BUILD_PACKS);
+        command.env_remove(REPORT_SHOWN);
         let before = modified(&file);
         let purpose = Purpose::Types {
             file,
@@ -203,9 +258,22 @@ impl EditorSession {
             return false;
         };
         command.env(START_SCENE, scene);
+        command.env(REPORT_SHOWN, "1");
         command.env_remove(WRITE_COMPONENT_TYPES);
         command.env_remove(BUILD_PACKS);
+        self.enter_stage(Stage::Starting);
         self.start_run(command, Purpose::Play, "Starting the game")
+    }
+
+    /// Whether the project names a Cargo package as the program of its game, which Cargo
+    /// builds before it runs it.
+    fn game_is_cargo_package(&self) -> bool {
+        let Some(project) = self.project.as_ref() else {
+            return false;
+        };
+        let game = project.descriptor.game.as_ref();
+        let program = game.and_then(|game| game.program_in(&project.root).ok());
+        matches!(program, Some(GameProgram::Cargo { .. }))
     }
 
     /// The command of the program that the project names, and the folder of the project,
@@ -236,12 +304,17 @@ impl EditorSession {
             Ok(process) => {
                 self.notify(NoticeLevel::Info, format!("{doing}: {program}"));
                 let work = Work::Program(process);
-                self.game = Some(GameRun { work, purpose });
+                self.game = Some(GameRun {
+                    work,
+                    purpose,
+                    diagnostics: DiagnosticJoiner::default(),
+                });
                 true
             }
             Err(error) => {
                 let message = format!("Cannot start the program of the game {program}: {error}");
-                self.notify(NoticeLevel::Error, message);
+                self.notify(NoticeLevel::Error, message.clone());
+                self.fail_task(message);
                 false
             }
         }
@@ -258,7 +331,11 @@ impl EditorSession {
         match FileWork::start("build files", work) {
             Ok(files) => {
                 let work = Work::Files(files);
-                self.game = Some(GameRun { work, purpose });
+                self.game = Some(GameRun {
+                    work,
+                    purpose,
+                    diagnostics: DiagnosticJoiner::default(),
+                });
                 true
             }
             Err(error) => {
@@ -297,13 +374,26 @@ impl EditorSession {
                  {failure}. It may have failed to build; see the lines above"
             );
             self.notify(NoticeLevel::Error, message);
+            let reason = if self.task_stage() == Some(Stage::Compiling) {
+                format!("The game did not compile: Cargo ended with {failure}")
+            } else {
+                format!("The program of the game ended with {failure}")
+            };
+            self.fail_task(reason);
             if then_play.is_some() {
                 self.stop();
             }
             return;
         }
-        self.report_types(file, before);
+        let written = self.report_types(file, before);
         let Some(scene) = then_play else {
+            if written {
+                self.end_task(Outcome::Done(
+                    "Wrote the component types of the game".into(),
+                ));
+            } else {
+                self.fail_task("The program of the game ended without writing the types");
+            }
             return;
         };
         if self.play_state.is_play_mode() && !self.start_play_run(&scene) {
@@ -313,6 +403,7 @@ impl EditorSession {
 
     /// After the run of Play: reports how the game ended, and leaves play mode.
     fn finish_play(&mut self, failure: Option<String>) {
+        self.end_start_of_game(failure.as_deref());
         match failure {
             None => self.notify(NoticeLevel::Info, "The game ended"),
             Some(failure) => {
@@ -323,9 +414,28 @@ impl EditorSession {
         self.stop();
     }
 
+    /// Ends Play, or Run Build, whose game ended before its window showed a picture, with
+    /// `failure` when it did not end well.
+    pub(super) fn end_start_of_game(&mut self, failure: Option<&str>) {
+        if !self.game_starting() {
+            return;
+        }
+        match failure {
+            Some(failure) => {
+                let reason = format!("The game ended with {failure} before its window opened");
+                self.fail_task(reason);
+            }
+            None => {
+                let done = "The game ended before its window opened".to_owned();
+                self.end_task(Outcome::Done(done));
+            }
+        }
+    }
+
     /// Reads the component types again after a program that ended well, and says whether
-    /// it wrote `file`: whether the file exists and changed since `before`.
-    fn report_types(&mut self, file: &Path, before: Option<SystemTime>) {
+    /// it wrote `file`: whether the file exists and changed since `before`. Returns whether
+    /// it did.
+    fn report_types(&mut self, file: &Path, before: Option<SystemTime>) -> bool {
         let after = modified(file);
         if after.is_none() || after == before {
             let message = format!(
@@ -333,79 +443,15 @@ impl EditorSession {
                 file.display()
             );
             self.notify(NoticeLevel::Warn, message);
-            return;
+            return false;
         }
         self.read_game_component_types();
         self.notify(NoticeLevel::Info, "Wrote the component types of the game");
-    }
-}
-
-/// The lines of a run that are shown: all of them, apart from the messages of Cargo in a
-/// build.
-fn shown(purpose: &mut Purpose, lines: Vec<GameLine>) -> Vec<GameLine> {
-    match purpose {
-        Purpose::Build(step) => step.take_messages(lines),
-        _ => lines,
+        true
     }
 }
 
 /// When `file` was last changed, if it exists.
 fn modified(file: &Path) -> Option<SystemTime> {
     std::fs::metadata(file).and_then(|m| m.modified()).ok()
-}
-
-/// The notice of a line of the program, after `game: `. A line that starts with `error` or
-/// has `ERROR` is an error, one that starts with `warning` or has `WARN` a warning, as
-/// Cargo and the log of the engine write them; any other line is information.
-fn game_line_notice(line: &GameLine) -> Notice {
-    let text = line.text.trim_start();
-    let lower = text.to_ascii_lowercase();
-    let level = if lower.starts_with("error") || text.contains("ERROR") {
-        NoticeLevel::Error
-    } else if lower.starts_with("warning") || text.contains("WARN") {
-        NoticeLevel::Warn
-    } else {
-        NoticeLevel::Info
-    };
-    Notice {
-        level,
-        message: format!("game: {}", line.text),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::game_process::GameStream;
-
-    fn level_of(text: &str) -> NoticeLevel {
-        let line = GameLine {
-            stream: GameStream::Error,
-            text: text.to_owned(),
-        };
-        game_line_notice(&line).level
-    }
-
-    #[test]
-    fn req_editor_080_lines_have_the_level_that_their_words_give() {
-        assert_eq!(
-            level_of("error[E0425]: cannot find value"),
-            NoticeLevel::Error
-        );
-        assert_eq!(
-            level_of("[2026-12-13T10:00:00Z ERROR vibe] no scene"),
-            NoticeLevel::Error
-        );
-        assert_eq!(level_of("warning: unused variable"), NoticeLevel::Warn);
-        assert_eq!(
-            level_of("[2026-12-13T10:00:00Z WARN vibe] slow"),
-            NoticeLevel::Warn
-        );
-        assert_eq!(level_of("   Compiling vibe-demo v0.1.0"), NoticeLevel::Info);
-        let line = GameLine {
-            stream: GameStream::Output,
-            text: "hello".to_owned(),
-        };
-        assert_eq!(game_line_notice(&line).message, "game: hello");
-    }
 }

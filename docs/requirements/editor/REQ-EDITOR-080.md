@@ -19,7 +19,7 @@ The program of the game runs in a process of its own (REQ-EDITOR-078). Its error
 
 ## Acceptance criteria
 
-1. Each line of the standard output and of the error output of the program is a message of the Console, after `game: `, in the order in which it arrived from its stream, while the program runs.
+1. Each line of the standard output and of the error output of the program is a message of the Console, after `game: `, in the order in which it arrived from its stream, while the program runs. A line is what a terminal keeps: text that ends with a carriage return alone, which a terminal writes over, as Cargo's progress line, is read and not shown (REQ-EDITOR-085), and so is the line with which a game says that it shows a picture (REQ-EDITOR-086).
 2. A line that starts with `error` or has `ERROR` is an error; one that starts with `warning` or has `WARN` is a warning; any other line is information.
 3. A program that ends with an exit status that is not success while playing is an error that names the status; a program that ends well is "The game ended".
 4. A program that ends with a failure while writing the types, as a build that fails does, is an error, and the game is not started; play mode ends.

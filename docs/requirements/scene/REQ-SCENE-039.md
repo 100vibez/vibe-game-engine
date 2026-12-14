@@ -38,7 +38,7 @@ A measurement, stated in this file when the requirement is built: a load point t
 
 ### As built (issue #591)
 
-The parts of a world of a pack are read on a thread and put into the running world unit by unit, within a budget: criteria 1 to 10, with the one case under "A component that names a later unit" in which criterion 6 does not hold. **Open, so the status is `Accepted`:** that case, which is left for the always loaded part only since issue #604 (REQ-SCENE-040); and the limit in milliseconds that the notes leave to the maintainer.
+The parts of a world of a pack are read on a thread and put into the running world unit by unit, within a budget: criteria 1 to 10. Criterion 6 did not hold in one case then, which issue #604 (REQ-SCENE-040) closed for a cell and issue #662 for the always loaded part. **Open, so the status is `Accepted`:** the limit in milliseconds that the notes leave to the maintainer.
 
 **The thread.** `Worlds` of `vibe-engine` has one thread, `vibe-worlds`, which is started with the first read. A read is the header of a world with its always loaded part, or one cell: the bytes are read from the pack, expanded, checked against their hash and decoded there, and a part is divided into its units there. The reads are done in the order in which they were asked for, and the engine asks for the cells of a frame the nearest first. The entities of the always loaded part that carry a setting of the scene are found there too. A read that panics fails its part and not the thread. When the thread cannot be started, a read is done on the main thread, in the frame that asks for it.
 
@@ -54,7 +54,7 @@ The parts of a world of a pack are read on a thread and put into the running wor
 
 **A unit that cannot be spawned** fails its part: what is in the running world of the part is removed. A cell is then `Failed`, and an always loaded part fails the world.
 
-**A component that names a later unit.** A component that names an entity (`EntityRef`) is read when its unit is put. When it names an entity of a unit of the same part that is not there yet, the component is left out then, and is read again in the frame in which the last unit of the part appears: `SceneSpawner::spawn_runtime_components_reporting`. So a cell that is `Loaded` and a world that is `Open` have every such component, as a cell had that was spawned in one step. The warning of a component that cannot be read is written to the log once, when its unit is the last or when it was read again. While the part is loading, a system can see the entity without that one component. This is where criterion 6 does not hold. Since issue #604 the build step puts two such entities of a cell into one unit (REQ-SCENE-040), so no component of a cell waits. The case is left for the always loaded part, while its world is `Waiting`: an entity that is always loaded for its size is a unit of its own there, and can name an entity of a later unit.
+**A component that names a later unit** was the one case in which criterion 6 did not hold. Issue #662 closed it; see "As built (issue #662)" below.
 
 **Without a pack**, a world is read from its text scene and spawned in one frame, on the main thread, as before. **A scene that is not a world** (`Scenes`, `Game::scene`) is also read and spawned in one frame.
 
@@ -90,6 +90,25 @@ What the numbers say:
 - No world with a renderer, with models or with physics was measured, and no other machine.
 
 Tests: `crates/vibe-engine/tests/world_loading.rs` and `crates/vibe-engine/tests/world_parts.rs`, with the world and the gate of `crates/vibe-engine/tests/town_pack/yard.rs`, and `crates/vibe-scene/tests/world_spawn.rs` for the units. The measurement is `crates/vibe-engine/tests/world_crossing.rs`, which is ignored and run by hand.
+
+### As built (issue #662)
+
+Criterion 6 holds in the always loaded part too. Nothing else of the requirement changed. The status stays `Accepted` for the limit in milliseconds.
+
+**The case.** An entity that is always loaded for its size, for a mark or for a component is a unit of its own in the always loaded part. A component of it can name another entity of that part (`EntityRef`). The two were put into the running world in two frames, and the component was left out until the last unit of the part was there. A system could see the entity without that one component while the world was `Waiting`.
+
+**In the build step.** `WorldParts::of` notes each entity with each entity that a component of it names. `BuiltWorld::build` gives the always loaded part every such pair of two entities that are both always loaded, in `RuntimeScene::together`, in the order of the scene. `RuntimeScene::into_units` makes their units one unit, as it does for a joined unit of a cell (REQ-SCENE-040). So the two appear in one frame, and the component is there in that frame. Each of the two is still always loaded for its own reason: `WorldParts::always_loaded` and `WorldParts::references` did not change.
+
+**In a game.** No component of a built world waits for a later unit now. The code that read such a component again is removed: `SceneSpawner::spawn_runtime_components_reporting` of `vibe-scene`, and what `Worlds` kept for it. A component that names an entity that is not in the running world is left out, with a warning in the log, as in every scene.
+
+**The version.** A pack that was built before does not say this for its always loaded part, and the game would leave such a component out for good. So `WORLD_HEADER_VERSION` is 3: a world of an older pack is refused with the message of REQ-SCENE-036, criterion 8, and is built again. The form of the header did not change.
+
+**Limits.**
+
+- Entities of the always loaded part that name each other, directly or through others, are one unit, and a unit is not divided. Many such entities make one long frame while the world is `Waiting`. Nothing limits this, and it was not measured.
+- A world that is opened from its text scene, without a pack, is spawned in one frame as before.
+
+Tests: `req_scene_039_always_loaded_entities_that_name_each_other_appear_together` in `crates/vibe-engine/tests/world_parts.rs`, a game with a pack, with a budget of zero and with a large one; `req_scene_039_always_loaded_entities_that_name_each_other_are_one_unit` and `req_scene_039_no_unit_of_the_always_loaded_part_waits_for_another` in `crates/vibe-scene/tests/world_references/loaded.rs`. A header of version 2 is refused in `req_scene_036_a_header_of_another_version_is_refused` of `crates/vibe-engine/tests/world_pack.rs`.
 
 ## Notes
 

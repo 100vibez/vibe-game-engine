@@ -38,7 +38,7 @@ brings in what most games need:
 | Math | `Vec2`, `Vec3`, `Vec4`, `Quat`, `Mat4`, `Color` |
 | App | `App`, `Plugin`, `CorePlugin`, `Phase`, `Game`, `Time`, `FixedTime`, `WindowConfig`, `DefaultPlugins` |
 | Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
-| Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig`, `FlyCameraPlugin` |
+| Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig` (`RenderConfig::for_2d()` for a [2D game](../rendering/overview.md#a-2d-game)), `FlyCameraPlugin` |
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
 | Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
 | Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed` |

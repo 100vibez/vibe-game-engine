@@ -189,7 +189,9 @@ impl Node for OverdrawDebugPass {
         let table = resources.object_table()?;
         pass.set_bind_group(0, &camera_bind_group, &[]);
         let lists = &resources.camera_lists;
-        for list in [&lists.opaque, &lists.masked, &lists.transparent] {
+        let solid = [&lists.opaque, &lists.masked];
+        let solid = solid.iter().filter(|_| resources.settings.draws_solid());
+        for list in solid.chain([&&lists.transparent]) {
             table.draw(&mut pass, list, 1, None, |_| &self.pipeline.pipeline);
         }
 

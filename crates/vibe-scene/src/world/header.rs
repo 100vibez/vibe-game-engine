@@ -7,8 +7,13 @@ use crate::runtime::{after_head, body, head};
 use crate::{AxisBox, SceneError};
 
 /// The version of the form of the header of a world. It changes when [`WorldHeader`] or
-/// [`CellOfWorld`] changes; older bytes are then refused and the world is built again.
-pub const WORLD_HEADER_VERSION: u32 = 2;
+/// [`CellOfWorld`] changes, and when the parts of a built world change in what a game
+/// relies on; older bytes are then refused and the world is built again.
+///
+/// Version 3: the always loaded part says which of its entities are put into a world
+/// together (REQ-SCENE-039). A game no longer reads a component again that names an
+/// entity of a later unit.
+pub const WORLD_HEADER_VERSION: u32 = 3;
 
 /// The first bytes of the header of a world.
 pub(crate) const WORLD_MARK: &[u8; 4] = b"VWLD";
