@@ -3,3 +3,6 @@
 
 # Content that a script fetches, and that is not kept in git (ADR-0023).
 Content/Fetched/
+
+# The build that the editor makes: File > Build (ADR-0034).
+Build/

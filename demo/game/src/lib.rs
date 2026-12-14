@@ -19,7 +19,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use vibe_engine::assets::project::Project;
+use vibe_engine::assets::project::{project_beside_program, Project};
 use vibe_engine::physics::{sync_removed_bodies, sync_velocities_from_rapier};
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::{LampShadows, QualityTier, SunShadows};
@@ -36,12 +36,15 @@ pub use components::{Door, LevelExit, Pickup, Player, PlayerState, PressurePlate
 /// The project folder of the demo in this repository, where the crate was built.
 pub const PROJECT_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../project");
 
-/// The folder of the project to run: the first argument when there is one, or else
+/// The folder of the project to run: the first argument when there is one, or else the
+/// folder of the program when it has a project file, as a build has (ADR-0034), or else
 /// [`PROJECT_FOLDER`].
 pub fn project_folder(mut arguments: impl Iterator<Item = OsString>) -> PathBuf {
     arguments
         .next()
-        .map_or_else(|| PathBuf::from(PROJECT_FOLDER), PathBuf::from)
+        .map(PathBuf::from)
+        .or_else(project_beside_program)
+        .unwrap_or_else(|| PathBuf::from(PROJECT_FOLDER))
 }
 
 /// The game on a project, as the demo runs it: its components, its systems and the

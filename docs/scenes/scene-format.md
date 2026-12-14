@@ -256,17 +256,17 @@ struct Door {
 
 `fov` is the vertical field of view in degrees. All four fields of `Perspective` are required, but the renderer replaces `aspect` with the window's aspect ratio. Without `projection`, the camera is a 60° perspective camera with `near` 0.1 and `far` 1000.
 
-An orthographic camera needs all six fields:
+An orthographic camera has the height of its view in world units. The width follows the shape of the window. All three fields are required:
 
 ```json
 "Camera": {
   "projection": {
-    "Orthographic": {
-      "left": -10.0, "right": 10.0, "bottom": -10.0, "top": 10.0, "near": 0.1, "far": 100.0
-    }
+    "Orthographic": { "height": 20.0, "near": 0.1, "far": 100.0 }
   }
 }
 ```
+
+A `height` that is zero or negative is drawn as 10, with a warning in the log ([REQ-RND-039](../requirements/rendering/REQ-RND-039.md)).
 
 `is_active` (default `true`) chooses the camera that the frame is drawn from, and that `FlyCameraPlugin` moves. A camera whose `is_active` is false is never drawn from. With no active camera, the renderer uses a default view from above the origin. When several cameras are active, it uses the same one of them in every frame and writes a warning once (REQ-RND-033). See [Rendering Basics](../rendering/basics.md).
 

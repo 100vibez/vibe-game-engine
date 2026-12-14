@@ -1,4 +1,5 @@
-//! REQ-EDITOR-067: components are added and removed in the Inspector.
+//! REQ-EDITOR-067: components are added and removed in the Inspector. REQ-RND-039: the
+//! height of an orthographic camera is changed there.
 
 use egui_kittest::kittest::Queryable;
 use serde_json::json;
@@ -175,4 +176,31 @@ fn req_editor_067_nothing_is_added_or_removed_in_play_mode() {
     assert!(!session.add_component(id, NewComponent::Camera));
     assert!(!session.remove_component(id, "Health"));
     assert_eq!(component_names(session), ["Health"]);
+}
+
+/// Criterion 6.
+#[test]
+fn req_rnd_039_the_height_of_an_orthographic_camera_is_a_number_field() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, id) = session_with_lamp(&dir);
+    let camera = ComponentData::from_value(&Camera::orthographic(10.0, 0.5, 100.0)).expect("json");
+    let document = session.active_document_mut().expect("a scene is active");
+    let entity = document.get_entity_mut(id).expect("Lamp exists");
+    entity.components.insert("Camera".to_string(), camera);
+    let mut harness = harness_of(EditorShell::new(session));
+    harness.run();
+
+    let field = "Camera projection Orthographic height";
+    click(&mut harness, field);
+    harness.get_by_label(field).type_text("24");
+    harness.run();
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+
+    let data = &lamp(&harness.state().session).components["Camera"];
+    let orthographic = json!({ "height": 24.0, "near": 0.5, "far": 100.0 });
+    assert_eq!(
+        data.as_json()["projection"],
+        json!({ "Orthographic": orthographic })
+    );
 }

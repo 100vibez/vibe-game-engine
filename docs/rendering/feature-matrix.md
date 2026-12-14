@@ -53,7 +53,7 @@ How passes work together, and what a game can change.
 | Custom shaders and materials | Shader code or a graph editor | ❌&nbsp;No | Step 6. A graph editor is not planned |
 | Several cameras | Split screen, picture in picture | ❌&nbsp;No | Step 5 |
 | Rendering to a texture | Mirrors, screens, portals | ❌&nbsp;No | Possible only for a whole scene without a window. Step 5 |
-| Orthographic camera |  | 🟡&nbsp;Partly | Implemented, without a picture test |
+| Orthographic camera | The height of the view; the width follows the window | 🟡&nbsp;Partly | [REQ-RND-039](../requirements/rendering/REQ-RND-039.md). With temporal anti-aliasing, what is far away jumps from frame to frame, and highlights and reflections are those of a camera with perspective |
 | Asynchronous compute | Compute work next to drawing | ❌&nbsp;No | Not available in `wgpu` |
 | Variable rate shading | Fewer shading samples where it is not seen | ❌&nbsp;No | Not examined |
 

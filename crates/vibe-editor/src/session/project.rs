@@ -22,7 +22,8 @@ impl EditorSession {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::InPlayMode`] in play mode, or the error of
+    /// Returns [`ProjectError::InPlayMode`] in play mode, [`ProjectError::GameRunning`] while a
+    /// program of the game runs, or the error of
     /// [`ProjectState::load`]; the session is unchanged then.
     pub fn open_project(&mut self, path: &Path) -> Result<(), ProjectError> {
         self.editing_for_project()?;
@@ -41,7 +42,8 @@ impl EditorSession {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::InPlayMode`] in play mode, or the error of
+    /// Returns [`ProjectError::InPlayMode`] in play mode, [`ProjectError::GameRunning`] while a
+    /// program of the game runs, or the error of
     /// [`ProjectState::load`]. Either is also reported as a notice; the open scenes and the
     /// open project are unchanged then.
     pub fn switch_project(&mut self, path: &Path) -> Result<(), ProjectError> {
@@ -61,7 +63,8 @@ impl EditorSession {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::InPlayMode`] in play mode, [`ProjectError::InvalidPath`] with
+    /// Returns [`ProjectError::InPlayMode`] in play mode, [`ProjectError::GameRunning`] while a
+    /// program of the game runs, [`ProjectError::InvalidPath`] with
     /// the reason of
     /// [`EditorSession::new_project_folder`] when the name or the location cannot be used,
     /// or the error of [`ProjectState::create`]. Either is also reported as a notice, and the
@@ -84,10 +87,13 @@ impl EditorSession {
 
     /// Refuses to open or create a project in play mode, with a notice.
     fn editing_for_project(&mut self) -> Result<(), ProjectError> {
-        if self.play_state.is_editing() {
+        let error = if !self.play_state.is_editing() {
+            ProjectError::InPlayMode
+        } else if self.game.is_some() {
+            ProjectError::GameRunning
+        } else {
             return Ok(());
-        }
-        let error = ProjectError::InPlayMode;
+        };
         self.notify(NoticeLevel::Warn, error.to_string());
         Err(error)
     }
