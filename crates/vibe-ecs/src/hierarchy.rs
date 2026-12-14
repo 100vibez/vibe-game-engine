@@ -4,8 +4,9 @@
 //! feature of the library.
 
 use super::{Commands, Entity, World};
-use bevy_ecs::component::{Component, ComponentHook, HookContext, Mutable, StorageType};
+use bevy_ecs::component::{Component, Mutable, StorageType};
 use bevy_ecs::entity::Entity as LibraryEntity;
+use bevy_ecs::lifecycle::{ComponentHook, HookContext};
 use bevy_ecs::world::{DeferredWorld, World as LibraryWorld};
 use std::collections::HashSet;
 use std::fmt;

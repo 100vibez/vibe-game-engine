@@ -54,11 +54,13 @@ impl EditorSession {
         self.create_scene(starter::add_daylight);
     }
 
-    /// Creates a new scene, lets `fill` add its first entities, and makes it active.
+    /// Creates a new scene, lets `fill` add its first entities, and makes it active. The
+    /// camera of the viewport goes back to the view it starts with (REQ-EDITOR-170).
     fn create_scene(&mut self, fill: impl FnOnce(&mut SceneDocument)) {
         if self.refused_in_play("create a scene") {
             return;
         }
+        self.camera.reset();
         let scene = self.scenes.new_scene_with(fill);
         let name = scene.display_name().to_string();
         self.notify(NoticeLevel::Info, format!("Created new scene: {name}"));
@@ -66,12 +68,14 @@ impl EditorSession {
 
     /// Opens a scene file, or activates it when it is already open.
     ///
-    /// Returns `true` when the scene is now the active one. Refused in play mode; a notice
-    /// says so.
+    /// A scene that was not open is first seen from its active camera, when it has one
+    /// (REQ-EDITOR-170). Returns `true` when the scene is now the active one. Refused in play
+    /// mode; a notice says so.
     pub fn open_scene(&mut self, path: &Path) -> bool {
         if self.refused_in_play("open a scene") {
             return false;
         }
+        let was_open = self.scenes.find_by_path(path).is_some();
         match self.scenes.open_scene(path) {
             Ok((_, scene)) => {
                 let tab_id = scene.tab_id();
@@ -83,6 +87,9 @@ impl EditorSession {
                 );
                 self.add_recent_file(&path_str);
                 self.look_for_autosave(tab_id);
+                if !was_open {
+                    self.look_from_scene_camera();
+                }
                 true
             }
             Err(e) => {

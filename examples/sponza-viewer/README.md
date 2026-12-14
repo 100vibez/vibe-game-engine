@@ -34,7 +34,7 @@ draws the view of each camera at 1920×1080 without a window, under the name of 
 
 ## The light and the cameras
 
-The lights of the file have an intensity of 0, so sun, sky and exposure are ours. They are in the library of this example, with the cameras and the path of the benchmark. The viewer, `vibe-benchmark` and `vibe-reference` read them from there; what one of them draws with a value, all do. The table with the values and units is at the top of `src/lib.rs`, the cameras are in `src/cameras.rs`.
+The lights of the file have an intensity of 0, so sun, sky and exposure are ours. They are in the library of this example, with the cameras and the path of the benchmark. The viewer and `vibe-benchmark` read them from there; what one of them draws with a value, both do. `vibe-reference` takes only the direction of the sun and the path, and has a sun and a sky of its own. The table with the values and units is at the top of `src/lib.rs`, the cameras are in `src/cameras.rs`.
 
 A change of a value changes the numbers of the benchmark. Measurements from before and after it cannot be compared.
 

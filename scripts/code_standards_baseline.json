@@ -2,14 +2,13 @@
   "ecs_crate": {},
   "ecs_library": {},
   "ecs_library_shown": {
-    "crates/vibe-ecs/src/lib.rs": 22
+    "crates/vibe-ecs/src/lib.rs": 20
   },
   "file_lines": {
     "crates/vibe-assets/src/packer.rs": 712,
     "crates/vibe-assets/src/registry.rs": 1043,
     "crates/vibe-assets/src/store.rs": 510,
     "crates/vibe-assets/src/vmeta.rs": 606,
-    "crates/vibe-editor/src/grid.rs": 501,
     "crates/vibe-engine/src/render/state.rs": 674,
     "crates/vibe-physics/src/components.rs": 606,
     "crates/vibe-renderer/src/bloom.rs": 703,
@@ -39,7 +38,6 @@
   },
   "function_lines": {
     "crates/vibe-assets/src/gltf_loader/mod.rs": 1,
-    "crates/vibe-editor/src/grid.rs": 3,
     "crates/vibe-engine/src/render/state.rs": 2,
     "crates/vibe-engine/tests/render_features/models.rs": 1,
     "crates/vibe-physics/src/systems.rs": 1,
@@ -84,7 +82,6 @@
     "crates/vibe-assets/src/gltf_loader/tests.rs": 1,
     "crates/vibe-assets/src/gpu_texture/importer.rs": 1,
     "crates/vibe-assets/src/registry.rs": 3,
-    "crates/vibe-editor/src/grid.rs": 4,
     "crates/vibe-engine/src/render/setup.rs": 3,
     "crates/vibe-input/src/action.rs": 9,
     "crates/vibe-physics/src/systems.rs": 2,

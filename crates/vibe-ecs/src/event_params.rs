@@ -1,6 +1,6 @@
 //! The system parameters that read and send an event (REQ-CORE-014).
 
-use bevy_ecs::event::Event;
+use crate::Event;
 use bevy_ecs::system::SystemParam;
 
 /// Reads the events of the type `E`. Each reader gets each event once.
@@ -21,7 +21,7 @@ use bevy_ecs::system::SystemParam;
 /// The type is added to the app with `App::add_event`.
 #[derive(SystemParam)]
 pub struct EventReader<'w, 's, E: Event> {
-    inner: bevy_ecs::event::EventReader<'w, 's, E>,
+    inner: bevy_ecs::message::MessageReader<'w, 's, E>,
 }
 
 impl<E: Event> EventReader<'_, '_, E> {
@@ -52,7 +52,7 @@ impl<E: Event> EventReader<'_, '_, E> {
 /// ```
 #[derive(SystemParam)]
 pub struct EventWriter<'w, E: Event> {
-    inner: bevy_ecs::event::EventWriter<'w, E>,
+    inner: bevy_ecs::message::MessageWriter<'w, E>,
 }
 
 impl<E: Event> EventWriter<'_, E> {
