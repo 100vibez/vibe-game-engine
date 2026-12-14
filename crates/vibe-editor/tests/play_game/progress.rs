@@ -11,7 +11,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, Outcome, PlayState, Progress, Stage, Task, Units};
 use vibe_editor::shell::EditorShell;
@@ -272,17 +272,19 @@ fn req_editor_086_the_play_button_says_that_the_game_starts() {
         "Play cannot be pressed twice"
     );
     assert!(harness.query_by_label("Starting the game").is_some());
-    assert!(harness.query_by_label("3 / 4 units  ·  75%").is_some());
-    // The status bar says it too.
+    // The status bar shows the task (REQ-EDITOR-150), and a click lists it with its share.
     assert!(harness.query_by_label("3 / 4").is_some());
-
-    // Hidden, the card comes back from the status bar.
-    harness.get_by_label("Hide").click();
-    harness.run();
-    assert!(harness.query_by_label("Cancel").is_none());
+    assert!(harness.query_by_label("Cancel Play").is_some());
+    // The left of the status bar does not repeat Cargo's lines (REQ-EDITOR-156).
+    let message = harness
+        .get_by_label("Last message")
+        .accesskit_node()
+        .value();
+    let message = message.expect("a message");
+    assert!(!message.starts_with("game:"), "{message}");
     harness.get_by_label("3 / 4").click();
     harness.run();
-    assert!(harness.query_by_label("Cancel").is_some());
+    assert!(harness.query_by_label("3 / 4  ·  75%").is_some());
 
     open_gate(&harness.state().session);
     step_until(&mut harness, |shell| shell.session.task_end().is_some());
@@ -290,12 +292,13 @@ fn req_editor_086_the_play_button_says_that_the_game_starts() {
     assert!(harness
         .query_by_label("Playing in the game's window")
         .is_some());
+    assert!(harness.query_by_label("Cancel Play").is_none());
     harness.get_by_label("Stop").click();
     harness.run();
 }
 
 #[test]
-fn req_editor_084_the_card_cancels_play() {
+fn req_editor_150_the_status_bar_cancels_play() {
     let dir = TempDir::new().expect("temp dir");
     let session = session_playing_with(&dir, Some("progress::program_that_compiles"));
     let mut harness = harness_of(EditorShell::new(session));
@@ -305,12 +308,15 @@ fn req_editor_084_the_card_cancels_play() {
         let progress = shell.session.task_progress();
         progress.is_some_and(|p| p.units.is_some())
     });
-    harness.get_by_label("Cancel").click();
+    harness.get_by_label("Cancel Play").click();
     harness.run();
     let session = &harness.state().session;
     assert_eq!(outcome(session), Some(Outcome::Cancelled));
     assert_eq!(session.play_state(), PlayState::Editing);
-    assert!(harness.query_by_label("Play cancelled").is_some());
+    assert!(
+        harness.query_by_label("Play cancelled").is_some(),
+        "a toast"
+    );
 }
 
 #[test]
@@ -324,10 +330,10 @@ fn req_editor_087_show_in_console_reveals_the_first_error() {
     harness.get_by_label("Play").click();
     harness.run();
     step_until(&mut harness, |shell| shell.session.task_end().is_some());
-    assert_eq!(failed_labels(&harness), 2, "the card and the status bar");
+    assert_eq!(failed_labels(&harness), 1, "the toast");
     assert!(
         harness.query_by_label(ERROR).is_some(),
-        "the error is on the card"
+        "the error is on the toast"
     );
     assert!(harness.query_by_label("src/main.rs:42:9").is_some());
 
@@ -344,12 +350,12 @@ fn req_editor_087_show_in_console_reveals_the_first_error() {
         harness.query_by_label("Warn (1)").is_some(),
         "the warning counts"
     );
-    // The failure stays until it is dismissed.
-    assert_eq!(failed_labels(&harness), 2);
-    harness.get_by_label("Dismiss").click();
+    // The failure stays until it is closed (REQ-EDITOR-153).
+    assert_eq!(failed_labels(&harness), 1);
+    harness.get_by_label("Close Play failed").click();
     harness.run();
     assert_eq!(failed_labels(&harness), 0);
-    assert_eq!(harness.state().session.task_end(), None);
+    assert_eq!(harness.state().session.open_toasts().count(), 0);
 }
 
 /// The number of texts that say that Play failed.

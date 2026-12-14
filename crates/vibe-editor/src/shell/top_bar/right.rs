@@ -7,7 +7,7 @@ use crate::session::{EditorSession, Progress, Task};
 
 use super::super::actions::Action;
 use super::super::icons;
-use super::super::task_paint::{progress_bar, spinner, stage_text, units_text};
+use super::super::task_paint::{progress_bar, spinner, units_text};
 use super::super::theme::{self, tokens};
 use super::super::EditorShell;
 
@@ -24,7 +24,7 @@ const PROJECT_WIDTH: f32 = 220.0;
 pub(super) enum RightClick {
     /// Build the project.
     Build,
-    /// Show the card of the build that runs.
+    /// Show the build that runs in the list of tasks of the status bar.
     ShowProgress,
 }
 
@@ -88,7 +88,7 @@ fn paint_icon_button(ui: &Ui, rect: Rect, response: &Response, open: bool) {
 
 /// Build: the icon and the word; while the build runs, a spinner in place of the icon and
 /// the bar of its progress under the button. A click builds, or, while the build runs,
-/// shows its card.
+/// shows it in the list of tasks of the status bar.
 fn build_button(ui: &mut Ui, session: &EditorSession, enabled: bool) -> Option<RightClick> {
     let progress = session
         .task_progress()
@@ -141,10 +141,13 @@ fn building_button(ui: &mut Ui, progress: &Progress) -> bool {
         egui::pos2(rect.right(), top + tokens::SPACE_2),
     );
     progress_bar(ui, bar, progress.units.map(|units| units.fraction()));
-    let stage = stage_text(progress);
+    let stage = progress.stage_text();
     let tip = match progress.units {
-        Some(units) => format!("{stage}  ·  {}\nClick to see the build", units_text(units)),
-        None => format!("{stage}\nClick to see the build"),
+        Some(units) => format!(
+            "{stage}  ·  {}\nClick to see it in the list of tasks",
+            units_text(units)
+        ),
+        None => format!("{stage}\nClick to see it in the list of tasks"),
     };
     let response = shown
         .response

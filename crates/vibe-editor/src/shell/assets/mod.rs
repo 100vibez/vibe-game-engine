@@ -19,6 +19,7 @@ mod interact;
 mod kind;
 mod list;
 mod name_fit;
+mod progress;
 mod scan;
 mod search_field;
 mod thumbnails;
@@ -87,6 +88,8 @@ pub(super) struct AssetsState {
     card: f32,
     /// The folder into which the user asked to import, until the shell asks for the files.
     import_request: Option<PathBuf>,
+    /// The pictures in work, as a task of the status bar.
+    thumbnail_task: progress::ThumbnailTask,
 }
 
 impl Default for AssetsState {
@@ -98,11 +101,20 @@ impl Default for AssetsState {
             view: ViewMode::Grid,
             card: DEFAULT_CARD,
             import_request: None,
+            thumbnail_task: progress::ThumbnailTask::default(),
         }
     }
 }
 
 impl AssetsState {
+    /// Tells the session how many pictures are in work, also while the pane is hidden. The
+    /// shell calls it once per frame.
+    pub(super) fn report_thumbnails(&mut self, session: &mut EditorSession) {
+        let in_work = self.content.as_mut().map_or(0, |c| c.thumbnails.in_work());
+        let now = std::time::Instant::now();
+        self.thumbnail_task.report(session, in_work, now);
+    }
+
     /// Draws the pictures of the models that were read in the background. See
     /// [`crate::shell::EditorShell::render_model_thumbnails`].
     pub(super) fn render_model_thumbnails(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {

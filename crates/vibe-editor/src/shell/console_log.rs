@@ -86,7 +86,7 @@ impl ConsoleLog {
     }
 
     /// The kept lines, oldest first, whether shown or not.
-    pub fn lines(&self) -> impl Iterator<Item = &Notice> {
+    pub fn lines(&self) -> impl DoubleEndedIterator<Item = &Notice> {
         self.lines.iter()
     }
 
