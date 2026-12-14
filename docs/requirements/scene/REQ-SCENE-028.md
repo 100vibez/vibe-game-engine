@@ -83,7 +83,7 @@ So a component with references only stays in bytes, and every other case is text
 
 **A reference against the rule.** REQ-SCENE-022 says that a reference names an entity of the same file. A reference in a source that names an entity of the scene around it, or one that names an entity inside an instance by the id that it has in the world, finds its entity when the scene is spawned as it is, both ways. In an instance from code the text way does not rename it, so it names no entity of the instance: the component is left out with a warning. The runtime way does the same, because such a component is carried as text with no place written down. A test has both cases.
 
-**The form changed: `RUNTIME_SCENE_VERSION` is 3**, for `ids_in_text` (it is 4 since REQ-SCENE-040). Bytes of version 2 are refused.
+**The form changed: `RUNTIME_SCENE_VERSION` is 3**, for `ids_in_text` (it is 4 since REQ-SCENE-040 and 5 since REQ-SCENE-044). Bytes of version 2 are refused.
 
 **What the build costs.** The build step now puts the instances of a scene in two times (the second time for the instance that it tries), so each source is read two times, and it reads each component that names an entity two more times. The time of the build of the scene of the measurement is in the pull request. The time to load a scene as it is does not change: `ids_in_text` is read only for an instance.
 

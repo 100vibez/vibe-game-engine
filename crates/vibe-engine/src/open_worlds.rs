@@ -3,6 +3,7 @@
 //! thread and put into the running world within a budget for each frame (REQ-SCENE-039).
 
 mod cells;
+mod in_background;
 mod layers;
 mod loading;
 mod parts;
@@ -17,9 +18,11 @@ use vibe_core::App;
 
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, SceneError, SceneHandle};
-use crate::scenes::do_scene_requests;
+use crate::scenes::{do_scene_requests, SceneRequest};
 use cells::OpenCell;
 pub use cells::{CellState, LoadPoint, WorldLoadSettings};
+use in_background::SceneOnItsWay;
+pub(crate) use in_background::{drop_from_background, in_background, load_in_background};
 pub use layers::LayerState;
 use layers::{Layer, LayersOfText};
 use parts::Part;
@@ -162,6 +165,9 @@ pub struct Worlds {
     /// What each read that the thread has is for: a world, and for a cell its place among
     /// the cells of the world.
     reads: HashMap<ReadId, (WorldRequest, Option<usize>)>,
+    /// The scenes that are loaded in the background and are not loaded yet
+    /// ([`Scenes::load_in_background`](crate::Scenes::load_in_background)).
+    scenes: BTreeMap<SceneRequest, SceneOnItsWay>,
 }
 vibe_core::resource!(Worlds);
 
@@ -313,7 +319,9 @@ pub(crate) fn do_scene_and_world_requests(world: &mut World) {
 }
 
 fn do_world_requests(world: &mut World) {
-    let has_work = |worlds: &Worlds| !(worlds.asked.is_empty() && worlds.open.is_empty());
+    let has_work = |worlds: &Worlds| {
+        !(worlds.asked.is_empty() && worlds.open.is_empty() && worlds.scenes.is_empty())
+    };
     if !world.get_resource::<Worlds>().is_some_and(has_work) {
         return;
     }

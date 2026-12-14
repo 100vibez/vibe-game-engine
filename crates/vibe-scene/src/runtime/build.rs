@@ -12,6 +12,7 @@ use super::{IdInText, RuntimeEntity, RuntimeScene};
 use crate::entity_ref::{texts, with_entities, NewIds};
 use crate::from_code::as_instance;
 use crate::validate::{spawned_entities, validate};
+use crate::world::pairs_named;
 use crate::{
     derived_id, ComponentRegistry, Encoded, EncodedComponent, EntityData, EntityIdMap,
     SceneDocument, SceneError, SceneSources, SpawnProblem, SpawnWarning,
@@ -60,6 +61,10 @@ impl RuntimeScene {
     /// component with it. A component whose bytes would give another component in an
     /// instance is carried as text, and [`BuiltScene::kept_as_text`] says so. A text that
     /// names an entity is noted in [`RuntimeEntity::ids_in_text`].
+    ///
+    /// [`RuntimeScene::together`] gets each entity with each entity of the scene that a
+    /// component of it names, so that a game can put the scene into a world in units
+    /// ([`RuntimeScene::into_units`], REQ-SCENE-044).
     ///
     /// The text scene is not changed. The same scene, sources and registry give the same
     /// runtime scene.
@@ -120,7 +125,7 @@ pub(super) fn build_noting(
             id: whole.id,
             name: whole.name.clone(),
             entities: Vec::with_capacity(spawned.len()),
-            together: Vec::new(),
+            together: pairs_named(&spawned),
         },
         warnings,
         kept_as_text: Vec::new(),

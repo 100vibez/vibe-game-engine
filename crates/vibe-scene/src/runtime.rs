@@ -21,8 +21,12 @@ pub use kept::{KeptScenes, SceneOfBuild, SCENE_BUILD_VERSION};
 use crate::{EncodedComponent, SceneError};
 
 /// The version of the form of a runtime scene. It changes when [`RuntimeScene`] or
-/// [`RuntimeEntity`] changes; older bytes are then refused and the scene is built again.
-pub const RUNTIME_SCENE_VERSION: u32 = 4;
+/// [`RuntimeEntity`] changes, in its fields or in what a game relies on in them; older
+/// bytes are then refused and the scene is built again.
+///
+/// Version 5: every runtime scene says which of its entities are put into a world together
+/// ([`RuntimeScene::together`], REQ-SCENE-044). Before, only a part of a world did.
+pub const RUNTIME_SCENE_VERSION: u32 = 5;
 
 /// The first bytes of a runtime scene.
 const MAGIC: &[u8; 4] = b"VSCN";
@@ -42,9 +46,11 @@ pub struct RuntimeScene {
     /// The entities that are spawned, in the order of the text scene, with the entities of
     /// every instance put in.
     pub entities: Vec<RuntimeEntity>,
-    /// In a part of a built world: pairs of entities of the part whose units are put into
-    /// a world together, because a component of the first names the second
-    /// (REQ-SCENE-040). [`RuntimeScene::into_units`] reads it. Empty in every other scene.
+    /// Pairs of entities of the scene that are put into a world together, because a
+    /// component of the first names the second: [`RuntimeScene::into_units`] reads it. A
+    /// scene that the build step made has every such pair, in the order of its entities
+    /// (REQ-SCENE-044). A part of a built world has those that keep its units whole
+    /// (REQ-SCENE-039, REQ-SCENE-040).
     pub together: Vec<(Uuid, Uuid)>,
 }
 

@@ -68,6 +68,7 @@ impl BuiltWorld {
         let layers: Vec<String> = layers.map(|(name, _)| name.to_owned()).collect();
         let (part_of, mut cells) = cells_of(&parts, &layers);
         let (id, name) = (built.scene.id, built.scene.name);
+        let mut together = together(&parts, &part_of, built.scene.together);
         let mut always_loaded = Vec::new();
         for entity in built.scene.entities {
             let cell = part_of.get(&entity.id).and_then(|part| cells.get_mut(part));
@@ -76,7 +77,6 @@ impl BuiltWorld {
                 None => always_loaded.push(entity),
             }
         }
-        let mut together = together(&parts, &part_of);
         let mut part = |of: Option<PartOfCell>, entities: Vec<RuntimeEntity>| RuntimeScene {
             id,
             name: name.clone(),
@@ -135,12 +135,14 @@ fn cells_of(parts: &WorldParts, layers: &[String]) -> (HashMap<Uuid, PartOfCell>
 /// entities of each reference that joined units, which are in one part. In the always
 /// loaded part they are each entity of the part with each entity that a component of it
 /// names (REQ-SCENE-039): no unit of that part waits for another. An entity that an always
-/// loaded entity names is always loaded too (REQ-SCENE-040).
+/// loaded entity names is always loaded too (REQ-SCENE-040). `named` are the pairs of the
+/// whole scene, as its runtime scene has them.
 fn together(
     parts: &WorldParts,
     part_of: &HashMap<Uuid, PartOfCell>,
+    named: Vec<(Uuid, Uuid)>,
 ) -> HashMap<Option<PartOfCell>, Vec<(Uuid, Uuid)>> {
-    let named = parts.named.iter().copied();
+    let named = named.into_iter();
     let by_always_loaded = named.filter(|(entity, _)| !part_of.contains_key(entity));
     let mut together = HashMap::from([(None, by_always_loaded.collect::<Vec<_>>())]);
     for reference in &parts.references {
