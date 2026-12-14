@@ -7,9 +7,7 @@ use std::sync::Arc;
 use vibe_core::ecs::World;
 
 use super::reading::ReadId;
-use crate::scene::{
-    RuntimeEntity, SceneError, SceneHandle, SceneSpawner, SpawnProblem, SpawnWarning,
-};
+use crate::scene::{RuntimeEntity, SceneError, SceneHandle, SceneSpawner};
 
 /// How far a part of a world is.
 pub(super) enum Part {
@@ -30,10 +28,6 @@ pub(super) enum Part {
 pub(super) struct Units {
     waiting: VecDeque<Vec<RuntimeEntity>>,
     spawn: Option<SceneHandle>,
-    /// The components that could not be read when their unit was put, each on a copy of
-    /// its entity that has nothing else. One that names an entity of a later unit of the
-    /// part is among them. They are read again with the last unit.
-    left_out: Vec<RuntimeEntity>,
 }
 
 impl Part {
@@ -42,7 +36,6 @@ impl Part {
         Self::Putting(Units {
             waiting: units.into(),
             spawn: None,
-            left_out: Vec::new(),
         })
     }
 
@@ -63,7 +56,7 @@ impl Part {
         // A part without an entity is a spawn without one.
         let unit = units.waiting.pop_front().unwrap_or_default();
         let put = SceneSpawner::spawn_runtime_unit_reporting(world, units.spawn, &unit);
-        let (spawn, mut warnings) = match put {
+        let (spawn, warnings) = match put {
             Ok(put) => put,
             Err(error) => {
                 self.remove(world);
@@ -72,15 +65,8 @@ impl Part {
             }
         };
         units.spawn = Some(spawn);
-        let is_last = units.waiting.is_empty();
-        if is_last {
-            let again = std::mem::take(&mut units.left_out);
-            warnings.extend(SceneSpawner::spawn_runtime_components_reporting(
-                world, &again,
-            ));
+        if units.waiting.is_empty() {
             *self = Self::Loaded(spawn);
-        } else {
-            units.left_out.extend(take_unread(&unit, &mut warnings));
         }
         for warning in &warnings {
             log::warn!("World '{name}': {warning}");
@@ -102,31 +88,4 @@ impl Part {
         }
         *self = Self::NotLoaded;
     }
-}
-
-/// Takes the warnings of the components of a unit that could not be read, and gives each
-/// of those components on a copy of its entity that has nothing else.
-fn take_unread(unit: &[RuntimeEntity], warnings: &mut Vec<SpawnWarning>) -> Vec<RuntimeEntity> {
-    let is_unread =
-        |warning: &SpawnWarning| matches!(warning.problem, SpawnProblem::InvalidData(_));
-    let mut unread = Vec::new();
-    for warning in warnings.iter().filter(|warning| is_unread(warning)) {
-        let Some(entity) = unit.iter().find(|entity| entity.id == warning.entity_id) else {
-            continue;
-        };
-        let components = entity.components.iter();
-        let named = components.filter(|(name, _)| *name == warning.component);
-        unread.push(RuntimeEntity {
-            id: entity.id,
-            source_ids: Vec::new(),
-            name: entity.name.clone(),
-            parent: entity.parent,
-            transform: entity.transform,
-            tags: Vec::new(),
-            components: named.cloned().collect(),
-            ids_in_text: Vec::new(),
-        });
-    }
-    warnings.retain(|warning| !is_unread(warning));
-    unread
 }

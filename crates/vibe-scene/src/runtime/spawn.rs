@@ -5,7 +5,7 @@ use serde_json::Value;
 use vibe_core::ecs::{Entity, World};
 
 use super::{RuntimeEntity, RuntimeScene};
-use crate::entity_ref::{with_entities, with_new_ids, NewIds};
+use crate::entity_ref::{with_new_ids, NewIds};
 use crate::fields::setting_of;
 use crate::spawner::{spawn_entities, spawn_entities_of_part, with_registry};
 use crate::validate::{check, check_part};
@@ -119,50 +119,6 @@ impl SceneSpawner {
             spawn_unit(world, into, unit, registry)
         })
     }
-
-    /// Reads components of entities of a part again, and puts each on the entity that the
-    /// world has for the id. It is for a component that names an entity
-    /// ([`EntityRef`](crate::EntityRef)) of a unit that was put into the world after its
-    /// own: the component was left out then, with a warning, and can be read once that
-    /// unit is there.
-    ///
-    /// Each entity of `entities` carries the components that are read again, and no
-    /// others. An entity that is no longer in the world is passed over. The warnings are
-    /// those of the components that still cannot be used.
-    pub fn spawn_runtime_components_reporting(
-        world: &mut World,
-        entities: &[RuntimeEntity],
-    ) -> Vec<SpawnWarning> {
-        with_registry(world, |world, registry| {
-            read_again(world, entities, registry)
-        })
-    }
-}
-
-fn read_again(
-    world: &mut World,
-    entities: &[RuntimeEntity],
-    registry: &ComponentRegistry,
-) -> Vec<SpawnWarning> {
-    let ids = world.remove_resource::<EntityIdMap>().unwrap_or_default();
-    let alive = |data: &RuntimeEntity| ids.get_entity(data.id).filter(|it| world.contains(*it));
-    let found: Vec<(Entity, &RuntimeEntity)> = entities
-        .iter()
-        .filter_map(|data| Some((alive(data)?, data)))
-        .collect();
-    let (mut new_ids, mut warnings) = (None, Vec::new());
-    let (ids, ()) = with_entities(ids, || {
-        for (entity, data) in found {
-            let mut read = Read {
-                registry,
-                new_ids: &mut new_ids,
-                warnings: &mut warnings,
-            };
-            read.spawn_components(world, entity, data);
-        }
-    });
-    world.insert_resource(ids);
-    warnings
 }
 
 fn spawn_unit(

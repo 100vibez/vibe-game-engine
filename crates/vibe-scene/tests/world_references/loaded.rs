@@ -45,6 +45,82 @@ fn req_scene_040_a_joined_unit_is_one_unit_of_its_cell() {
     assert!(why.contains(&id(77).to_string()), "{why}");
 }
 
+/// A street that is always loaded for its size, with a name and a place of its own.
+fn street_at(number: u128, name: &str, z: f32) -> EntityData {
+    let mut street = street(number);
+    street.name = name.to_owned();
+    street.transform.position.z = z;
+    street
+}
+
+/// REQ-SCENE-039, criterion 6: the always loaded part says which of its entities are put
+/// into a world together: each entity of the part with each entity of the part that a
+/// component of it names. So a game puts the two into the running world in one frame,
+/// though each is always loaded for a reason of its own. An entity of the part that names
+/// none of it, and that none of it names, stays a unit of its own.
+#[test]
+fn req_scene_039_always_loaded_entities_that_name_each_other_are_one_unit() {
+    let world = built(vec![
+        // The first street names the last. The ring of the second names itself and an id
+        // of no entity.
+        lock(street_at(1, "North", 60.0), id(3)),
+        ring(street_at(2, "Middle", 70.0), &[2, 99]),
+        street_at(3, "South", 80.0),
+        // The door is in a cell, and the street that it names is not put with it.
+        lock(point(4, "Door", 1.0, 1.0), id(2)),
+        // Two components of the last street name the first.
+        ring(lock(street_at(5, "West", 90.0), id(1)), &[1]),
+        // Another street names the last too.
+        lock(street_at(6, "East", 100.0), id(3)),
+    ]);
+    let part = &world.always_loaded;
+    let together = [(id(1), id(3)), (id(5), id(1)), (id(6), id(3))];
+    assert_eq!(part.together, together);
+    assert_eq!(world.parts.references, []);
+    assert!(world.cells.iter().all(|cell| cell.together.is_empty()));
+
+    let bytes = part.to_bytes().expect("the bytes");
+    let read = RuntimeScene::from_bytes(&bytes).expect("the part is read");
+    let units = read.into_units().expect("the units");
+
+    assert_eq!(
+        names_of(&units),
+        [vec!["North", "South", "West", "East"], vec!["Middle"]]
+    );
+}
+
+/// REQ-SCENE-039, criterion 6: every component of the always loaded part that names an
+/// entity of that part is read with its unit. Each unit is put into a world in the order
+/// of the part, and no unit gives a warning: none waits for a unit after it.
+#[test]
+fn req_scene_039_no_unit_of_the_always_loaded_part_waits_for_another() {
+    let world = built(vec![
+        lock(street_at(1, "North", 60.0), id(3)),
+        street_at(2, "Middle", 70.0),
+        street_at(3, "South", 80.0),
+        // The gate is always loaded because the last street names it.
+        point(4, "Gate", 5.0, 5.0),
+        lock(street_at(5, "West", 90.0), id(4)),
+    ]);
+    let units = world.always_loaded.into_units().expect("the units");
+    assert_eq!(units.len(), 3);
+    let mut running = World::new();
+    running.insert_resource(registry());
+
+    let mut spawn = None;
+    for unit in &units {
+        let put = SceneSpawner::spawn_runtime_unit_reporting(&mut running, spawn, unit);
+        let (handle, warnings) = put.expect("the unit is spawned");
+        assert_eq!(warnings, [], "{:?}", names_in(unit));
+        spawn = Some(handle);
+        // Every lock that is in the world holds an entity that is in the world.
+        for named in references_in(&mut running) {
+            assert!(running.contains(named.entity()));
+        }
+    }
+    assert_eq!(references_in(&mut running).len(), 2);
+}
+
 /// A town for criterion 8: a street that is always loaded and names a gate, and things in
 /// several cells that name each other, the street, and things in other cells.
 fn town() -> BuiltWorld {
