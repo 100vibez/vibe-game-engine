@@ -299,8 +299,7 @@ fn square() -> RuntimeScene {
 }
 
 /// The square as a part that says nothing of references: the lamp and the bench are two
-/// units. The always loaded part of a world has such units, and so the spawner can be
-/// given a component that names an entity that is not in the world yet.
+/// units.
 fn square_by_parents() -> RuntimeScene {
     RuntimeScene {
         together: Vec::new(),
@@ -449,51 +448,4 @@ fn req_scene_039_a_unit_is_not_added_to_a_spawn_that_is_gone() {
         "{into_nothing:?}"
     );
     assert_eq!(count(&mut world), 0);
-}
-
-/// A component that names an entity of a unit that is put later is left out, with a
-/// warning, and is read again when that unit is there. An entity that is gone by then is
-/// passed over, and a component that still cannot be read gives its warning again.
-#[test]
-fn req_scene_039_a_component_is_read_again_when_the_entity_that_it_names_is_there() {
-    let units = square_by_parents()
-        .into_units()
-        .expect("the cell has units");
-    let [_, _, lamp, bench] = &units[..] else {
-        panic!("the square has {} units", units.len());
-    };
-    let mut world = new_world();
-    let put = |world: &mut World, into, unit: &[RuntimeEntity]| {
-        let spawned = SceneSpawner::spawn_runtime_unit_reporting(world, into, unit);
-        spawned.expect("the unit is spawned")
-    };
-
-    // The bench names the lamp, and is put before it.
-    let (spawn, warnings) = put(&mut world, None, bench);
-    let [warning] = &warnings[..] else {
-        panic!("{warnings:?}");
-    };
-    assert_eq!(
-        (warning.entity_id, warning.component.as_str()),
-        (id(6), "Lock")
-    );
-    assert!(world.get::<Lock>(entity_of(&world, 6)).is_none());
-
-    let still = SceneSpawner::spawn_runtime_components_reporting(&mut world, bench);
-    assert_eq!(still, warnings, "the lamp is not there yet");
-    assert!(world.get::<Lock>(entity_of(&world, 6)).is_none());
-
-    put(&mut world, Some(spawn), lamp);
-    let none = SceneSpawner::spawn_runtime_components_reporting(&mut world, bench);
-    assert_eq!(none, []);
-    let lock = world.get::<Lock>(entity_of(&world, 6)).expect("the lock");
-    assert_eq!(lock.key.entity(), entity_of(&world, 5));
-    let count = world.query::<&Name>().iter(&world).count();
-    assert_eq!(count, 2, "no entity was made");
-
-    let the_bench = entity_of(&world, 6);
-    world.despawn(the_bench);
-    let none = SceneSpawner::spawn_runtime_components_reporting(&mut world, bench);
-    assert_eq!(none, []);
-    assert!(!world.contains(the_bench));
 }

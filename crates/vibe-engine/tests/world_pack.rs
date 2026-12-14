@@ -194,43 +194,51 @@ fn req_scene_036_a_cell_without_content_has_no_entry() {
     }
 }
 
-/// Criterion 8: the header begins with the version of its form. A header of another
-/// version is refused with an error that names both versions.
-#[test]
-fn req_scene_036_a_header_of_another_version_is_refused() {
-    let pack = Pack::of_town();
+/// The pack of the town, written again with another version in the header of the world.
+fn town_with_version(pack: &Pack, version: u32) -> ScenePack {
     let inner = pack.reader();
-    let header = inner.read(TOWN).expect("the header");
-    let version = WORLD_HEADER_VERSION.to_le_bytes();
-    assert_eq!(&header[4..8], &version);
-    // The same pack, written again with the next version in the header.
-    let newer = AssetReader::new(move |file: &Path| {
+    let other = AssetReader::new(move |file: &Path| {
         let mut bytes = inner.read(file)?;
         if file == Path::new(TOWN) {
-            bytes[4..8].copy_from_slice(&(WORLD_HEADER_VERSION + 1).to_le_bytes());
+            bytes[4..8].copy_from_slice(&version.to_le_bytes());
         }
         Ok(bytes)
     });
     let (mut again, mut index) = (Cursor::new(Vec::new()), Vec::new());
     let names = &pack.report.pack.names;
-    build_asset_pack(&AssetRoot::new(""), &newer, names, &mut again, &mut index).expect("written");
-    let open = ScenePack::open_bytes(again.into_inner(), &index, &registry()).expect("opens");
+    build_asset_pack(&AssetRoot::new(""), &other, names, &mut again, &mut index).expect("written");
+    ScenePack::open_bytes(again.into_inner(), &index, &registry()).expect("opens")
+}
 
-    let refused = open.world(TOWN);
+/// Criterion 8: the header begins with the version of its form. A header of another
+/// version is refused with an error that names both versions: the next version, and
+/// version 2, which a pack has that was built before the always loaded part said which of
+/// its entities appear together (REQ-SCENE-039, issue #662).
+#[test]
+fn req_scene_036_a_header_of_another_version_is_refused() {
+    let pack = Pack::of_town();
+    let header = pack.reader().read(TOWN).expect("the header");
+    let version = WORLD_HEADER_VERSION.to_le_bytes();
+    assert_eq!(&header[4..8], &version);
 
-    let Err(PackedSceneError::Scene { name, error }) = refused else {
-        panic!("the world was opened: {refused:?}");
-    };
-    assert_eq!(name, TOWN);
-    assert!(matches!(error, SceneError::WorldHeader(_)), "{error:?}");
-    let text = error.to_string();
-    let versions = format!(
-        "it has the version {} and this engine reads {WORLD_HEADER_VERSION}; build it again",
-        WORLD_HEADER_VERSION + 1
-    );
-    assert!(text.ends_with(&versions), "{text}");
-    // The scenes of the pack are read as before.
-    assert_eq!(names_of(&open.scene(MENU).expect("the menu")), ["Title"]);
+    for other in [WORLD_HEADER_VERSION + 1, 2] {
+        let open = town_with_version(&pack, other);
+
+        let refused = open.world(TOWN);
+
+        let Err(PackedSceneError::Scene { name, error }) = refused else {
+            panic!("the world was opened: {refused:?}");
+        };
+        assert_eq!(name, TOWN);
+        assert!(matches!(error, SceneError::WorldHeader(_)), "{error:?}");
+        let text = error.to_string();
+        let versions = format!(
+            "it has the version {other} and this engine reads {WORLD_HEADER_VERSION}; build it again"
+        );
+        assert!(text.ends_with(&versions), "{text}");
+        // The scenes of the pack are read as before.
+        assert_eq!(names_of(&open.scene(MENU).expect("the menu")), ["Title"]);
+    }
 }
 
 /// Criterion 9: the stamp of the pack covers the component types of a world, also of an

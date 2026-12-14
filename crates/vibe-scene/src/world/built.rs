@@ -46,7 +46,9 @@ impl BuiltWorld {
     /// (REQ-SCENE-035). Each part has its entities in the order of the scene. A part with
     /// a unit that references joined (REQ-SCENE-040) says which of its entities are put
     /// into a world together ([`RuntimeScene::together`]), so such a unit is one unit for
-    /// the game too.
+    /// the game too. The always loaded part says so for each of its entities that names
+    /// another of its entities: the two appear in a game together (REQ-SCENE-039), though
+    /// each is always loaded for a reason of its own.
     ///
     /// The same scene, sources, registry, model files and grid give the same world.
     ///
@@ -129,18 +131,25 @@ fn cells_of(parts: &WorldParts, layers: &[String]) -> (HashMap<Uuid, PartOfCell>
 }
 
 /// The entities whose units are put into a world together, for each part: by its cell and
-/// its layer, and under `None` for the always loaded part. They are the two entities of
-/// each reference that joined units, which are in one part.
+/// its layer, and under `None` for the always loaded part. In a cell they are the two
+/// entities of each reference that joined units, which are in one part. In the always
+/// loaded part they are each entity of the part with each entity that a component of it
+/// names (REQ-SCENE-039): no unit of that part waits for another. An entity that an always
+/// loaded entity names is always loaded too (REQ-SCENE-040).
 fn together(
     parts: &WorldParts,
     part_of: &HashMap<Uuid, PartOfCell>,
 ) -> HashMap<Option<PartOfCell>, Vec<(Uuid, Uuid)>> {
-    let mut together: HashMap<Option<PartOfCell>, Vec<(Uuid, Uuid)>> = HashMap::new();
+    let named = parts.named.iter().copied();
+    let by_always_loaded = named.filter(|(entity, _)| !part_of.contains_key(entity));
+    let mut together = HashMap::from([(None, by_always_loaded.collect::<Vec<_>>())]);
     for reference in &parts.references {
+        let Some(part) = part_of.get(&reference.entity_id).copied() else {
+            continue;
+        };
         if reference.effect == ReferenceEffect::JoinedUnits {
-            let part = part_of.get(&reference.entity_id).copied();
             let pair = (reference.entity_id, reference.named_id);
-            together.entry(part).or_default().push(pair);
+            together.entry(Some(part)).or_default().push(pair);
         }
     }
     together
