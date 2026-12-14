@@ -67,6 +67,34 @@ The first place of the pointer after the start, and the first one after it came 
 
 `delta()` follows the pointer, so it is zero while the pointer cannot move: at the edge of the screen, or while the window holds it in place. `raw_delta()` does not depend on the pointer and goes on there ([REQ-INPUT-003](../requirements/input/REQ-INPUT-003.md)). Use `delta()` for what follows the pointer, such as dragging, and `raw_delta()` for a camera that turns with the mouse. The unit of `raw_delta()` is that of the device, not pixels, so a game multiplies it by a sensitivity that the player can set.
 
+## What is under the mouse
+
+The resource `CameraView` tells how the active camera showed the world in the last picture, which is what the player sees while the frame runs ([REQ-RND-042](../requirements/rendering/REQ-RND-042.md)). Its `ray` is everything that is seen at a point of the window, with and without perspective. Touches have their positions in the same pixels.
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+/// Tells which point of the ground is clicked.
+fn walk_to(mouse: Res<Mouse>, view: OptionalRes<CameraView>) {
+    let Some(view) = view.get().filter(|_| mouse.just_pressed(MouseButton::Left)) else {
+        return;
+    };
+    if let Some(goal) = view.ray(mouse.position()).meets_plane(Vec3::ZERO, Vec3::Y) {
+        println!("walk to {goal}");
+    }
+}
+```
+
+| Method | Returns |
+|---|---|
+| `ray(point)` | The ray that is seen at a point of the window. It starts at the near plane of the camera |
+| `point_of(world)` | Where a point of the world is in the window, in pixels. `None` when it is behind the camera or nearer than the camera draws. It can be outside the window |
+| `size()` | The size of the picture in pixels |
+
+`Ray::meets_plane(point, normal)` gives the point where the ray meets a plane: `Vec3::ZERO, Vec3::Y` for the ground, `Vec3::ZERO, Vec3::Z` for a game in the plane of X and Y. `None` means that the ray does not meet it. To find a body, give `ray.origin` and `ray.direction` to `PhysicsWorld::ray_cast` ([Physics](physics.md)).
+
+There is no `CameraView` before the first picture and while no camera is active, so a system takes it as `OptionalRes`. For another camera or another size, make one with `CameraView::new`. A program without a window puts the size of its picture into the world, as `ScreenSize`.
+
 ## Input that a menu takes
 
 A menu that is shown takes the keys and the mouse buttons that it uses, so that the game does not also act on them ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). `Keyboard::take(key)` and `Mouse::take(button)` keep one key or button, `take_all()` keeps all of them, and for the mouse also the motion and the wheel. Until the end of the frame, a taken key or button reads as up, not pressed and not released, and a taken delta as zero. The position of the pointer is not taken. `is_taken` tells whether something took it. Named actions read these states, so they follow.

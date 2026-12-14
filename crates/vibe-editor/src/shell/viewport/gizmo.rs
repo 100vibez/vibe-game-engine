@@ -15,7 +15,6 @@ use uuid::Uuid;
 use vibe_core::Transform;
 
 use crate::gizmo::{pick_axis, GizmoAxis, GizmoDragState, GizmoMode};
-use crate::picking::Ray;
 use crate::session::{EditorSession, GizmoSpace};
 use crate::world_transform::{parent_matrix, rotation_of};
 

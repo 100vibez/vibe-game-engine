@@ -5,6 +5,7 @@
 
 mod asset_paths;
 mod camera_controls;
+mod camera_view;
 mod capture;
 mod config;
 mod copies;
@@ -27,6 +28,7 @@ mod texture_upload;
 mod textures;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
+pub use camera_view::CameraViewPlugin;
 pub use capture::RenderCaptureRequest;
 pub use config::RenderConfigResource;
 pub use display_scale::{DisplayScale, ScreenSize};

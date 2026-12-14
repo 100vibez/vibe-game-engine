@@ -1,39 +1,10 @@
 //! Entity picking and selection in the 3D viewport.
 //!
-//! This module provides ray-based picking for selecting entities in the editor viewport.
-//! It includes:
-//! - [`Ray`]: A 3D ray with origin and direction
-//! - [`screen_to_ray`]: Converts screen coordinates to a world-space ray
-//! - [`ray_aabb_intersection`]: Tests ray intersection with axis-aligned bounding boxes
+//! The ray under the pointer comes from the engine ([`vibe_renderer::CameraView`]).
+//! [`ray_aabb_intersection`] tests it against axis-aligned bounding boxes.
 
-use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
-
-/// A 3D ray defined by an origin point and a direction vector.
-#[derive(Debug, Clone, Copy)]
-pub struct Ray {
-    /// The origin point of the ray in world space.
-    pub origin: Vec3,
-
-    /// The normalized direction of the ray.
-    pub direction: Vec3,
-}
-
-impl Ray {
-    /// Creates a new ray with the given origin and direction.
-    ///
-    /// The direction will be normalized.
-    pub fn new(origin: Vec3, direction: Vec3) -> Self {
-        Self {
-            origin,
-            direction: direction.normalize(),
-        }
-    }
-
-    /// Returns a point along the ray at the given distance from the origin.
-    pub fn point_at(&self, t: f32) -> Vec3 {
-        self.origin + self.direction * t
-    }
-}
+use glam::{Mat4, Vec3};
+use vibe_renderer::Ray;
 
 /// An axis-aligned bounding box (AABB).
 #[derive(Debug, Clone, Copy)]
@@ -73,51 +44,6 @@ impl Default for Aabb {
     fn default() -> Self {
         Self::unit_cube()
     }
-}
-
-/// Converts screen coordinates to a world-space ray using the camera matrices.
-///
-/// # Arguments
-///
-/// * `screen_x` - X coordinate in screen space (pixels from left)
-/// * `screen_y` - Y coordinate in screen space (pixels from top)
-/// * `viewport_width` - Width of the viewport in pixels
-/// * `viewport_height` - Height of the viewport in pixels
-/// * `view_proj` - Combined view-projection matrix
-///
-/// # Returns
-///
-/// A [`Ray`] in world space originating from the camera and passing through the screen point.
-pub fn screen_to_ray(
-    screen_x: f32,
-    screen_y: f32,
-    viewport_width: f32,
-    viewport_height: f32,
-    view_proj: Mat4,
-) -> Ray {
-    // Convert screen coordinates to Normalized Device Coordinates (NDC)
-    // NDC range: x,y in [-1, 1], z in [0, 1] for wgpu (right-handed)
-    let ndc_x = (2.0 * screen_x / viewport_width) - 1.0;
-    let ndc_y = 1.0 - (2.0 * screen_y / viewport_height);
-
-    // Invert the view-projection matrix to get world space
-    let inv_view_proj = view_proj.inverse();
-
-    // Create near and far points in NDC space
-    // wgpu uses z in [0, 1] with 0 at near and 1 at far
-    let near_ndc = Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
-    let far_ndc = Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
-
-    // Transform to world space
-    let near_world = inv_view_proj * near_ndc;
-    let far_world = inv_view_proj * far_ndc;
-
-    // Perspective divide
-    let near_world = near_world.xyz() / near_world.w;
-    let far_world = far_world.xyz() / far_world.w;
-
-    // Ray from near to far
-    Ray::new(near_world, far_world - near_world)
 }
 
 /// Tests if a ray intersects an axis-aligned bounding box using the slab method.
@@ -191,19 +117,6 @@ pub fn ray_aabb_intersection(ray: &Ray, aabb: &Aabb) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_ray_new() {
-        let ray = Ray::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0));
-        assert_eq!(ray.origin, Vec3::ZERO);
-        assert!((ray.direction.length() - 1.0).abs() < 0.001);
-    }
-
-    #[test]
-    fn test_ray_point_at() {
-        let ray = Ray::new(Vec3::ZERO, Vec3::Z);
-        assert_eq!(ray.point_at(5.0), Vec3::new(0.0, 0.0, 5.0));
-    }
 
     #[test]
     fn test_ray_aabb_intersection_hit() {

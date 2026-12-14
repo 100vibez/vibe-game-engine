@@ -10,9 +10,9 @@ use std::sync::Arc;
 use glam::{Mat4, Vec3};
 use vibe_assets::gltf_loader::{GltfAlphaMode, GltfLoader, GltfPrimitive, GltfScene};
 use vibe_assets::AssetPath;
-use vibe_renderer::{MeshData, MeshSource};
+use vibe_renderer::{MeshData, MeshSource, Ray};
 
-use crate::picking::{ray_aabb_intersection, Aabb, Ray};
+use crate::picking::{ray_aabb_intersection, Aabb};
 
 /// Triangles that are drawn with one material.
 struct Part {

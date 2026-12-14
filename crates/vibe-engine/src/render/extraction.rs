@@ -73,7 +73,7 @@ vibe_core::resource!(ExtractionCache);
 
 /// Returns an entity's world transform, as `propagate_transforms` computed it in this
 /// frame, or between two steps if physics moves it. An entity without one is at the origin.
-fn world_transform(world: &World, entity: Entity) -> Mat4 {
+pub(super) fn world_transform(world: &World, entity: Entity) -> Mat4 {
     between_steps::drawn_place(DrawnPlaces::of(world), world, entity)
 }
 

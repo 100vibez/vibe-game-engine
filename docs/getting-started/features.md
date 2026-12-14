@@ -32,6 +32,7 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 |---|---|
 | Keyboard | Pressed, just pressed and just released, for every key that the window library names |
 | Mouse | Position, movement of the pointer, motion of the mouse itself, buttons, scroll wheel; the cursor held and hidden in the window |
+| Points of the world | The ray that is seen at a point of the window, the plane that it meets, and the place of a point of the world in the window, with both kinds of camera |
 | Touch | Multiple touches |
 | Gamepad | Not supported |
 | Actions | Named actions that are pressed, or have a value from two or four keys or from the motion of the mouse; their bindings read from a file |

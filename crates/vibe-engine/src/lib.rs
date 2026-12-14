@@ -118,7 +118,9 @@ pub mod prelude {
     };
 
     // ===== RENDERER (High-level) =====
-    pub use crate::renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
+    pub use crate::renderer::{
+        Camera, CameraView, Material, Mesh, MeshSource, PrimitiveType, Projection, Ray,
+    };
 
     // ===== TEXT =====
     pub use crate::renderer::{

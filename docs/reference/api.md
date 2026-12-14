@@ -42,7 +42,7 @@ brings in what most games need:
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
 | Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
 | Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed` |
-| Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab`, `InputRecorder`, `InputPlayer`, `InputRecording` |
+| Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab`, `InputRecorder`, `InputPlayer`, `InputRecording`, `CameraView`, `Ray` |
 | Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |
 | Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |
 | ECS | `Component`, `Resource`, `Entity`, `World`, `Commands`, `Query`, `Res`, `ResMut`, `OptionalRes`, `SystemOrder`, `With`, `Without`, and the macros `component!`, `resource!`, `event!`, `system_group!` |

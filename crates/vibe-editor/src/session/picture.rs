@@ -11,10 +11,9 @@ use glam::{Mat4, Vec3};
 use serde::Deserialize;
 use uuid::Uuid;
 use vibe_assets::AssetPath;
-use vibe_renderer::{Material, Mesh, MeshSource};
+use vibe_renderer::{Material, Mesh, MeshSource, Ray};
 use vibe_scene::{EntityData, SceneDocument};
 
-use crate::picking::Ray;
 use crate::world_transform::{places, world_matrix};
 
 use super::{EditorSession, NoticeLevel};

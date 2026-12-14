@@ -1,9 +1,9 @@
 //! Drag state management for gizmo operations.
 
 use glam::{Quat, Vec3};
+use vibe_renderer::Ray;
 
 use super::{GizmoAxis, GizmoMode};
-use crate::picking::Ray;
 
 /// State of an active gizmo drag operation.
 #[derive(Debug, Clone)]

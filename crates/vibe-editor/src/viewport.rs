@@ -2,7 +2,8 @@
 
 use glam::camera::rh::proj::directx;
 use glam::camera::rh::view::look_at_mat4;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
+use vibe_renderer::{Camera, CameraView, Projection};
 
 /// Orbit camera for 3D viewport.
 #[derive(Debug, Clone)]
@@ -70,6 +71,21 @@ impl OrbitCamera {
     /// Returns the combined view-projection matrix.
     pub fn view_projection_matrix(&self, aspect_ratio: f32) -> Mat4 {
         self.projection_matrix(aspect_ratio) * self.view_matrix()
+    }
+
+    /// How the camera maps the scene to a picture of this size.
+    pub fn view(&self, size: Vec2) -> CameraView {
+        let projection = Projection::Perspective {
+            fov: self.fov,
+            aspect: size.x / size.y,
+            near: self.near,
+            far: self.far,
+        };
+        let camera = Camera {
+            projection,
+            is_active: true,
+        };
+        CameraView::new(&camera, self.view_matrix().inverse(), size)
     }
 
     /// Orbits the camera by the given delta.
