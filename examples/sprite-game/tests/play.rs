@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use sprite_game::hero::Hero;
 use sprite_game::stars::{Score, Star};
-use sprite_game::{field, game};
+use sprite_game::{field, game, ASSETS};
 use vibe_engine::core::Clock;
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
@@ -96,6 +96,19 @@ fn text(app: &mut App, name: &str) -> Option<String> {
     let found = texts.iter(world).find(|(of, _)| of.as_str() == name);
     let (_, text) = found.expect("the scene has the text");
     text.visible.then(|| text.text.clone())
+}
+
+/// The other tests of REQ-SCENE-015 do not know the components of this game.
+#[test]
+fn req_scene_015_the_scene_of_the_game_spawns_as_written() {
+    let mut app = game().into_app();
+    let registry = app.world_mut().remove_resource::<ComponentRegistry>();
+    let registry = registry.expect("the game has the registry of its scene");
+    let scene = SceneDocument::load(format!("{ASSETS}/meadow.vscene")).expect("the scene");
+
+    let spawned = SceneSpawner::spawn_with(&mut World::new(), &scene, &registry);
+    let (_, warnings) = spawned.expect("the scene spawns");
+    assert_eq!(warnings, []);
 }
 
 #[test]

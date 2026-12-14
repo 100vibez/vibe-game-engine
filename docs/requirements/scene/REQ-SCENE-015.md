@@ -32,7 +32,7 @@ A file in the repository is copied as a model for new scenes, so it has to be ri
 
 `req_scene_015_the_scene_files_of_the_repository_spawn_as_written` in `crates/vibe-scene/tests/repository_scenes.rs`. It walks the folders of the workspace, without build output and hidden folders, spawns each file whose name ends in `.vscene` into a `World`, and fails when the spawner gives a warning. `req_scene_015_the_red_cube_of_the_test_scene_is_a_red_cube` covers criterion 3.
 
-The scenes of the demo game, under `demo/`, name the physics components of the engine and the components of the game, which the registry of `vibe-scene` does not have. That test leaves the folder `demo` out, and `req_scene_015_the_scenes_of_the_demo_spawn_as_written` in `demo/game/tests/start.rs` spawns each scene of the demo's project with the registry of the demo game, and fails when the spawner gives a warning (issue #599).
+The scenes of the demo game, under `demo/`, name the physics components of the engine and the components of the game, which the registry of `vibe-scene` does not have. That test leaves the folder `demo` out, and `req_scene_015_the_scenes_of_the_demo_spawn_as_written` in `demo/game/tests/start.rs` spawns each scene of the demo's project with the registry of the demo game, and fails when the spawner gives a warning (issue #599). The scene of `examples/sprite-game` is left out and tested in the same way, by `req_scene_015_the_scene_of_the_game_spawns_as_written` in `examples/sprite-game/tests/play.rs` (issue #628).
 
 ## Notes
 
