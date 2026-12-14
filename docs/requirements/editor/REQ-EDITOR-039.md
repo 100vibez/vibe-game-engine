@@ -34,4 +34,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/scene_tabs.rs`, named `re
 
 ## Notes
 
-On macOS the shortcut is Cmd+W. The old interface has no shortcut and no menu item for this.
+On macOS the shortcut is Cmd+W. The old interface has no shortcut and no menu item for this. The close button of a tab, and closing a tab with the middle button, are REQ-EDITOR-161.

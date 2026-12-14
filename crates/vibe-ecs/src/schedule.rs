@@ -104,11 +104,12 @@ fn settings(ambiguity_detection: LogLevel) -> ScheduleBuildSettings {
 
 /// The event type of a resource, when the resource is the list of an event type and the
 /// world does not have it.
-fn missing_event(world: &LibraryWorld, resource: ComponentId) -> Option<&str> {
+fn missing_event(world: &LibraryWorld, resource: ComponentId) -> Option<String> {
     if world.contains_resource_by_id(resource) {
         return None;
     }
-    event_type(world.components().get_name(resource)?)
+    let name = world.components().get_name(resource)?;
+    event_type(&name).map(str::to_owned)
 }
 
 /// The event type of the resource that holds its list, from the name of the resource.
