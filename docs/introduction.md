@@ -1,6 +1,6 @@
 # Vibe Game Engine
 
-Vibe is a 3D game engine written in Rust. It is built on `bevy_ecs` for the entity component system, `wgpu` for rendering, `winit` for windowing and Rapier for physics, and it comes with a native scene editor.
+Vibe is a 3D game engine written in Rust. It is built on an ECS library for the entity component system, `wgpu` for rendering, `winit` for windowing and Rapier for physics, and it comes with a native scene editor.
 
 The engine is under development and has no release yet. It renders scenes with physically based lighting, shadows and post-processing, simulates rigid bodies with Rapier, loads scenes from JSON files, reads keyboard, mouse and touch input, and plays sounds and music, also placed in the world. Several parts are incomplete: a game has no user interface, and the editor does not yet show scenes through the engine's renderer. Each section of this book says what works today and what does not.
 

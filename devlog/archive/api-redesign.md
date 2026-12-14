@@ -6,7 +6,7 @@ This document tracks the API redesign to encapsulate 3rd party dependencies and 
 
 ## Problem Statement
 
-The current API leaks 3rd party dependencies (wgpu, bevy_ecs, rapier, glam) and requires 200+ lines of boilerplate for simple scenes.
+The current API leaks 3rd party dependencies (wgpu, the ECS library, rapier, glam) and requires 200+ lines of boilerplate for simple scenes.
 
 ## Target API
 
@@ -58,7 +58,7 @@ fn setup(mut scene: ResMut<SceneDocument>) {
 
 ### Phase 5: Clean Prelude ✅
 - File: `crates/vibe-engine/src/lib.rs`
-- Limited ECS exports (specific types, not `bevy_ecs::prelude::*`)
+- Limited ECS exports (specific types, not the whole prelude of the ECS library)
 - Advanced module for power users with escape hatches
 
 ### Phase 6: Convenience Bundle ✅
@@ -102,7 +102,7 @@ fn setup(mut scene: ResMut<SceneDocument>) {
 
 - [x] High-level API ready (~95 lines with manual render callback; ~45 lines target when auto-render complete)
 - [x] No wgpu types in public API (moved to advanced module)
-- [x] No bevy_ecs::prelude::* re-export (limited to specific types)
+- [x] No re-export of the whole prelude of the ECS library (limited to specific types)
 - [x] No rapier direct re-export (moved to advanced module)
 - [x] ComponentRegistry supports extensibility
 - [x] EntityBuilder provides fluent API
@@ -115,7 +115,7 @@ All 8 phases of the API redesign have been completed. The new architecture provi
 
 1. **Clean prelude** - Users import only high-level types via `vibe_engine::prelude::*`
 2. **Fluent Entity Builder** - Create scenes with readable, chainable API
-3. **Dependency isolation** - wgpu, rapier, and bevy_ecs internals hidden from users
+3. **Dependency isolation** - wgpu, rapier and the internals of the ECS library hidden from users
 4. **Escape hatches** - Power users can access low-level APIs via `vibe_engine::advanced`
 
 ### Next Steps (Future Work)

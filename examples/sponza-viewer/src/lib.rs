@@ -37,10 +37,16 @@ pub use settings::{
     SUN_DIRECTION, SUN_IRRADIANCE,
 };
 
-/// The environment variable with the path of the glTF file of the scene.
+/// The environment variable with the path of the glTF file of a copy in another place than
+/// [`FETCHED`].
 pub const VARIABLE: &str = "VIBE_SPONZA";
-/// The command that fetches the scene and prints the value of [`VARIABLE`].
+/// The command that fetches the scene to [`FETCHED`].
 pub const FETCH: &str = "python3 scripts/fetch_sponza.py";
+/// The glTF file where [`FETCH`] puts it, in the checkout that this crate was built in.
+pub const FETCHED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../external/sponza/main_sponza/NewSponza_Main_glTF_003.gltf"
+);
 
 /// Who made the scene and under which license, as its license file asks. It is shown with
 /// every picture of the viewer.
@@ -51,24 +57,25 @@ pub const CREDITS: [&str; 4] = [
     "License: CC BY 4.0 (creativecommons.org/licenses/by/4.0), for personal and educational use. Changed: own light, compressed textures.",
 ];
 
-/// The path of the glTF file, as [`VARIABLE`] gives it.
+/// The path of the glTF file: the one that [`VARIABLE`] names, or [`FETCHED`] when it is not
+/// set.
 ///
 /// # Errors
 ///
-/// When the variable is not set or names no file, with a message that says which command
-/// fetches the scene.
+/// When there is no such file, with a message that says which command fetches the scene.
 pub fn model() -> Result<String, String> {
-    model_at(std::env::var(VARIABLE).ok())
+    model_at(std::env::var(VARIABLE).ok(), FETCHED)
 }
 
-fn model_at(value: Option<String>) -> Result<String, String> {
-    let reason = match value {
+fn model_at(named: Option<String>, fetched: &str) -> Result<String, String> {
+    let reason = match named {
         Some(path) if Path::new(&path).is_file() => return Ok(path),
         Some(path) => format!("{VARIABLE} names '{path}', which is not a file"),
-        None => format!("{VARIABLE} is not set"),
+        None if Path::new(fetched).is_file() => return Ok(fetched.to_string()),
+        None => format!("it is not in external/sponza, and {VARIABLE} names no other place"),
     };
     Err(format!(
-        "Intel Sponza is missing: {reason}. Run `{FETCH}` and set {VARIABLE} as it prints."
+        "Intel Sponza is missing: {reason}. Run `{FETCH}`, which fetches it (4 GB)."
     ))
 }
 
@@ -76,28 +83,43 @@ fn model_at(value: Option<String>) -> Result<String, String> {
 mod tests {
     use super::*;
 
+    /// A file that exists.
+    const HERE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+
     #[test]
     fn req_rnd_016_without_the_scene_the_message_names_the_command() {
-        let unset = model_at(None).expect_err("no path");
+        let unset = model_at(None, "not/fetched.gltf").expect_err("no path");
         assert!(unset.contains("python3 scripts/fetch_sponza.py"), "{unset}");
-        assert!(unset.contains("VIBE_SPONZA is not set"), "{unset}");
+        assert!(unset.contains("VIBE_SPONZA"), "{unset}");
 
-        let wrong = model_at(Some("no/such/file.gltf".to_string())).expect_err("no file");
+        // A wrong path is an error also when the scene was fetched.
+        let wrong = model_at(Some("no/such/file.gltf".to_string()), HERE).expect_err("no file");
         assert!(wrong.contains("python3 scripts/fetch_sponza.py"), "{wrong}");
         assert!(wrong.contains("no/such/file.gltf"), "{wrong}");
     }
 
+    /// The command puts the scene where the programs look for it.
     #[test]
-    fn req_rnd_016_the_command_exists() {
+    fn req_rnd_016_the_command_fetches_to_the_place_that_is_read() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let script = FETCH.strip_prefix("python3 ").expect("a Python script");
-        assert!(root.join(script).is_file(), "{script}");
+        let script = std::fs::read_to_string(root.join(script)).expect("the script");
+        for line in [
+            r#"DEFAULT_DEST = ROOT / "external" / "sponza""#,
+            r#"FOLDER = "main_sponza""#,
+            r#"GLTF = "NewSponza_Main_glTF_003.gltf""#,
+        ] {
+            assert!(script.lines().any(|found| found == line), "{line}");
+        }
+        let place = "external/sponza/main_sponza/NewSponza_Main_glTF_003.gltf";
+        assert!(FETCHED.ends_with(place), "{FETCHED}");
     }
 
     #[test]
-    fn a_file_that_exists_is_the_scene() {
-        let here = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").to_string();
-        assert_eq!(model_at(Some(here.clone())), Ok(here));
+    fn req_rnd_016_the_fetched_scene_is_used_unless_the_variable_names_another() {
+        assert_eq!(model_at(None, HERE), Ok(HERE.to_string()));
+        let other = concat!(env!("CARGO_MANIFEST_DIR"), "/README.md").to_string();
+        assert_eq!(model_at(Some(other.clone()), HERE), Ok(other));
     }
 
     #[test]

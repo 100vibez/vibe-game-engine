@@ -1,223 +1,207 @@
-//! The grid of the Assets pane: one tile per folder or file, with its context menu. Model
-//! and scene tiles can be dragged to the Viewport pane.
+//! The grid of the Assets pane: one tile per folder or file. A tile has a thumbnail card on
+//! the inset colour with a strip of the kind's colour at its bottom, the name on up to two
+//! lines and the kind in small text; a folder is a large folder icon without a card.
 
-use std::path::Path;
+use egui::{Align2, Rect, Sense, Ui};
 
-use super::scan::{self, AssetKind, Entry, TypeFilter};
+use super::interact::{entry_response, EntryResponse};
+use super::kind::{describe, AssetKind};
+use super::name_fit::fit_two_lines;
+use super::scan::Entry;
 use super::thumbnails::Thumbnails;
-use super::{Action, Content, DraggedAsset};
+use super::{Action, Listing};
 use crate::shell::theme::{self, tokens};
 
-/// The size of a tile, in points.
-const TILE_SIZE: egui::Vec2 = egui::vec2(88.0, 96.0);
-/// The size of the picture or the coloured square of a tile, in points.
-const ICON_SIZE: f32 = 64.0;
-/// The space around the icon and the name inside a tile, in points.
-const TILE_PADDING: f32 = 4.0;
+/// The space between tiles, in points.
+const GAP: f32 = tokens::SPACE_4;
+/// The space around the card inside a tile, in points.
+const PADDING: f32 = tokens::SPACE_6;
+/// The height of the strip of the kind's colour under a thumbnail, in points.
+const STRIP: f32 = 2.0;
+/// The size of a kind's icon on a card, as a share of the card.
+const KIND_ICON_SHARE: f32 = 0.4;
+/// The size of a folder's icon, as a share of the card.
+const FOLDER_ICON_SHARE: f32 = 0.86;
+/// The margin of a model's picture inside its card, as a share of the card.
+const MODEL_INSET_SHARE: f32 = 0.06;
 
-/// What the grid shows besides the content folder.
-pub(super) struct View<'a> {
-    /// The search text.
-    pub search: &'a str,
-    /// The type filter.
-    pub filter: TypeFilter,
-    /// The selected asset.
-    pub selected: Option<&'a Path>,
+/// The sizes of a tile whose card is `card` points square.
+#[derive(Clone, Copy)]
+struct Metrics {
+    card: f32,
+    name_row: f32,
+    kind_row: f32,
 }
 
-impl View<'_> {
-    /// Whether the grid shows the matching files of the whole content folder.
-    fn is_searching(&self) -> bool {
-        !self.search.is_empty() || self.filter != TypeFilter::All
+impl Metrics {
+    fn new(ui: &Ui, card: f32) -> Self {
+        let body = egui::TextStyle::Body.resolve(ui.style());
+        let small = egui::TextStyle::Small.resolve(ui.style());
+        let (name_row, kind_row) = ui.fonts_mut(|f| (f.row_height(&body), f.row_height(&small)));
+        Self {
+            card,
+            name_row,
+            kind_row,
+        }
+    }
+
+    fn size(self) -> egui::Vec2 {
+        let words = 2.0 * self.name_row + self.kind_row;
+        let height = 2.0 * PADDING + self.card + tokens::SPACE_4 + words;
+        egui::vec2(self.card + 2.0 * PADDING, height)
     }
 }
 
-/// Draws a line that says what the grid shows, then the tiles.
+/// Draws the tiles of `listing` from the top of `ui`, in as many columns as fit. Returns the
+/// rectangle they take.
 pub(super) fn show(
-    ui: &mut egui::Ui,
-    content: &mut Content,
-    view: &View,
-    actions: &mut Vec<Action>,
-) {
-    let tree = &content.tree;
-    let thumbnails = &mut content.thumbnails;
-    let current = &content.current;
-    let root = &tree.entry.path;
-    let entries = if view.is_searching() {
-        let found = tree.search(view.search, view.filter);
-        ui.label(format!("{} found in {}", found.len(), tree.entry.name));
-        found
-    } else {
-        let folder = tree.find(current).unwrap_or(tree);
-        ui.label(location(root, &folder.entry.path, &tree.entry.name));
-        folder.contents()
-    };
-
-    egui::ScrollArea::vertical()
-        .id_salt("assets_grid")
-        .auto_shrink(false)
-        .show(ui, |ui| {
-            if entries.is_empty() {
-                ui.weak(if view.is_searching() {
-                    "No assets match"
-                } else {
-                    "This folder is empty"
-                });
-            }
-            ui.horizontal_wrapped(|ui| {
-                for entry in &entries {
-                    tile(ui, entry, root, view, thumbnails, actions);
-                }
-            });
-            empty_area(ui, current, actions);
-        });
-}
-
-/// The folder's path from the content folder, as "Content / Models / Props".
-fn location(root: &Path, folder: &Path, root_name: &str) -> String {
-    let relative = folder.strip_prefix(root).unwrap_or(folder);
-    let mut parts = vec![root_name.to_string()];
-    parts.extend(
-        relative
-            .components()
-            .map(|part| part.as_os_str().to_string_lossy().into_owned()),
-    );
-    parts.join(" / ")
-}
-
-fn tile(
-    ui: &mut egui::Ui,
-    entry: &Entry,
-    root: &Path,
-    view: &View,
+    ui: &mut Ui,
+    listing: &Listing<'_>,
     thumbnails: &mut Thumbnails,
     actions: &mut Vec<Action>,
-) {
-    let selected = view.selected == Some(entry.path.as_path());
-    let dragged = match entry.kind {
-        AssetKind::Model => Some(DraggedAsset::Model(entry.path.clone())),
-        AssetKind::Scene => Some(DraggedAsset::Scene(entry.path.clone())),
-        AssetKind::Folder | AssetKind::Image | AssetKind::Other => None,
-    };
-    let sense = if dragged.is_some() {
-        egui::Sense::click_and_drag()
-    } else {
-        egui::Sense::click()
-    };
-    let (rect, response) = ui.allocate_exact_size(TILE_SIZE, sense);
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::Button, true, selected, &entry.name)
-    });
-    if ui.is_rect_visible(rect) {
-        paint_tile(ui, rect, entry, selected, &response, thumbnails);
+) -> Rect {
+    let metrics = Metrics::new(ui, listing.card);
+    let tile = metrics.size();
+    let width = ui.available_width();
+    let columns = (((width + GAP) / (tile.x + GAP)).floor() as usize).max(1);
+    let rows = listing.entries.len().div_ceil(columns);
+    let height = rows as f32 * (tile.y + GAP);
+    let origin = ui.cursor().min;
+    for (index, entry) in listing.entries.iter().enumerate() {
+        let (row, column) = (index / columns, index % columns);
+        let offset = egui::vec2(column as f32 * (tile.x + GAP), row as f32 * (tile.y + GAP));
+        let rect = Rect::from_min_size(origin + offset, tile);
+        let selected = listing.selected == Some(entry.path.as_path());
+        let response = entry_response(ui, rect, entry, selected);
+        if ui.is_rect_visible(rect) {
+            paint(ui, rect, entry, metrics, selected, &response, thumbnails);
+        }
+        response.act(entry, listing.root, selected, actions);
     }
-    let relative = entry.path.strip_prefix(root).unwrap_or(&entry.path);
-    let response = response.on_hover_text(relative.display().to_string());
-
-    let is_file = entry.kind != AssetKind::Folder;
-    if response.double_clicked() {
-        actions.push(Action::Open(entry.clone()));
-    } else if response.clicked() && is_file {
-        actions.push(Action::Select(entry.path.clone()));
-    }
-    if response.secondary_clicked() && is_file && !selected {
-        actions.push(Action::Select(entry.path.clone()));
-    }
-    response.context_menu(|ui| tile_menu(ui, entry, actions));
-    if let Some(dragged) = dragged.filter(|_| response.drag_started()) {
-        response.dnd_set_drag_payload(dragged);
-    }
+    let rect = Rect::from_min_size(origin, egui::vec2(width, height));
+    ui.allocate_rect(rect, Sense::hover());
+    rect
 }
 
-fn paint_tile(
-    ui: &mut egui::Ui,
-    rect: egui::Rect,
+/// Paints one tile.
+fn paint(
+    ui: &mut Ui,
+    rect: Rect,
     entry: &Entry,
+    metrics: Metrics,
     selected: bool,
-    response: &egui::Response,
+    response: &EntryResponse,
     thumbnails: &mut Thumbnails,
 ) {
-    let visuals = ui.style().interact_selectable(response, selected);
-    if selected || response.hovered() {
-        ui.painter().rect_filled(rect, 4.0, visuals.weak_bg_fill);
+    if selected {
+        ui.painter()
+            .rect_filled(rect, tokens::RADIUS_MENU, tokens::SELECTION);
+    } else if response.hovered() {
+        ui.painter()
+            .rect_filled(rect, tokens::RADIUS_MENU, tokens::BG_HOVER);
     }
-    let icon = egui::Rect::from_center_size(
-        egui::pos2(rect.center().x, rect.top() + TILE_PADDING + ICON_SIZE / 2.0),
-        egui::Vec2::splat(ICON_SIZE),
+    let card = Rect::from_min_size(
+        rect.min + egui::vec2(PADDING, PADDING),
+        egui::Vec2::splat(metrics.card),
     );
-    let picture = match entry.kind {
-        AssetKind::Image => thumbnails.texture(ui.ctx(), &entry.path).cloned(),
+    if entry.kind == AssetKind::Folder {
+        ui.painter().text(
+            card.center(),
+            Align2::CENTER_CENTER,
+            entry.kind.icon(),
+            theme::icon_font(metrics.card * FOLDER_ICON_SHARE, true),
+            tokens::KIND_FOLDER,
+        );
+    } else {
+        paint_card(ui, card, entry, thumbnails);
+    }
+    paint_words(ui, rect, card.bottom() + tokens::SPACE_4, entry, metrics);
+}
+
+/// The card of a file: its picture, or its kind's icon, and the strip of its kind's colour.
+fn paint_card(ui: &mut Ui, card: Rect, entry: &Entry, thumbnails: &mut Thumbnails) {
+    ui.painter()
+        .rect_filled(card, tokens::RADIUS_FIELD, tokens::BG_INPUT);
+    match picture(ui, entry, thumbnails) {
+        Some(texture) => {
+            let space = if entry.kind == AssetKind::Model {
+                card.shrink(card.width() * MODEL_INSET_SHARE)
+            } else {
+                card
+            };
+            let place = fit(texture.resolution_vec2(), space);
+            let image = egui::Image::from_texture(&texture)
+                .fit_to_exact_size(place.size())
+                .corner_radius(tokens::RADIUS_FIELD)
+                .alt_text(format!("Thumbnail of {}", entry.name));
+            ui.put(place, image);
+        }
+        None => {
+            ui.painter().text(
+                card.center(),
+                Align2::CENTER_CENTER,
+                entry.kind.icon(),
+                theme::icon_font(card.width() * KIND_ICON_SHARE, false),
+                entry.kind.colour(),
+            );
+        }
+    }
+    let strip = Rect::from_min_max(egui::pos2(card.left(), card.bottom() - STRIP), card.max);
+    let corners = egui::CornerRadius {
+        sw: tokens::RADIUS_FIELD,
+        se: tokens::RADIUS_FIELD,
+        ..Default::default()
+    };
+    ui.painter()
+        .rect_filled(strip, corners, entry.kind.colour());
+}
+
+/// The picture of an image or a model, once it is ready. Asks for it otherwise.
+pub(super) fn picture(
+    ui: &Ui,
+    entry: &Entry,
+    thumbnails: &mut Thumbnails,
+) -> Option<egui::TextureHandle> {
+    match entry.kind {
+        AssetKind::Texture => thumbnails.texture(ui.ctx(), &entry.path).cloned(),
         AssetKind::Model => thumbnails.model_texture(ui.ctx(), &entry.path).cloned(),
         _ => None,
-    };
-    match picture {
-        Some(texture) => {
-            let image = egui::Image::from_texture(&texture)
-                .fit_to_exact_size(icon.size())
-                .alt_text(format!("Thumbnail of {}", entry.name));
-            ui.put(icon, image);
-        }
-        None => paint_kind(ui, icon, entry.kind),
-    }
-    let width = rect.width() - 2.0 * TILE_PADDING;
-    let galley = egui::WidgetText::from(entry.name.as_str()).into_galley(
-        ui,
-        Some(egui::TextWrapMode::Truncate),
-        width,
-        egui::TextStyle::Body,
-    );
-    let top = icon.bottom() + TILE_PADDING;
-    let position = egui::pos2(rect.center().x - galley.size().x / 2.0, top);
-    ui.painter().galley(position, galley, visuals.text_color());
-}
-
-/// A square in the colour of the kind of file, with its name.
-fn paint_kind(ui: &egui::Ui, rect: egui::Rect, kind: AssetKind) {
-    let colour = match kind {
-        AssetKind::Folder => tokens::KIND_FOLDER,
-        AssetKind::Model => tokens::KIND_MESH,
-        AssetKind::Image => tokens::KIND_TEXTURE,
-        AssetKind::Scene => tokens::KIND_SCENE,
-        AssetKind::Other => tokens::KIND_OTHER,
-    };
-    ui.painter().rect_filled(rect.shrink(4.0), 6.0, colour);
-    ui.painter().text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        kind.label(),
-        egui::FontId::proportional(theme::BODY_SIZE),
-        tokens::TEXT_ON_KIND,
-    );
-}
-
-/// The context menu of a tile. Open is offered for what can be opened: scenes and folders.
-fn tile_menu(ui: &mut egui::Ui, entry: &Entry, actions: &mut Vec<Action>) {
-    if matches!(entry.kind, AssetKind::Folder | AssetKind::Scene) && ui.button("Open").clicked() {
-        actions.push(Action::Open(entry.clone()));
-    }
-    if ui.button("Copy Path").clicked() {
-        actions.push(Action::CopyPath(entry.path.clone()));
-    }
-    if ui.button("Show in File Manager").clicked() {
-        let folder = scan::file_manager_folder(&entry.path, entry.kind);
-        actions.push(Action::ShowInFileManager(folder));
     }
 }
 
-/// The space under the tiles: a click selects no asset, and a right click opens the menu of
-/// the folder shown.
-fn empty_area(ui: &mut egui::Ui, current: &Path, actions: &mut Vec<Action>) {
-    let size = ui.available_size().max(egui::vec2(0.0, TILE_SIZE.y / 2.0));
-    let (_, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    if response.clicked() {
-        actions.push(Action::ClearSelection);
+/// The largest rectangle of the proportions of `size` centred in `space`.
+pub(super) fn fit(size: egui::Vec2, space: Rect) -> Rect {
+    if size.x <= 0.0 || size.y <= 0.0 {
+        return space;
     }
-    response.context_menu(|ui| {
-        if ui.button("Refresh").clicked() {
-            actions.push(Action::Refresh);
-        }
-        if ui.button("Show in File Manager").clicked() {
-            actions.push(Action::ShowInFileManager(current.to_path_buf()));
-        }
+    let scale = (space.width() / size.x).min(space.height() / size.y);
+    Rect::from_center_size(space.center(), size * scale)
+}
+
+/// The name, on up to two lines, and the kind under it, centred in the tile from `top`.
+fn paint_words(ui: &Ui, rect: Rect, top: f32, entry: &Entry, metrics: Metrics) {
+    let width = rect.width() - 2.0 * tokens::SPACE_4;
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let lines = ui.fonts_mut(|fonts| {
+        fit_two_lines(entry.display_name(), width, |c| fonts.glyph_width(&body, c))
     });
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let mut y = top;
+    for line in &lines {
+        painter.text(
+            egui::pos2(rect.center().x, y),
+            Align2::CENTER_TOP,
+            line,
+            body.clone(),
+            tokens::TEXT_PRIMARY,
+        );
+        y += metrics.name_row;
+    }
+    painter.text(
+        egui::pos2(rect.center().x, y),
+        Align2::CENTER_TOP,
+        describe(&entry.path, entry.kind),
+        egui::TextStyle::Small.resolve(ui.style()),
+        tokens::TEXT_SECONDARY,
+    );
 }

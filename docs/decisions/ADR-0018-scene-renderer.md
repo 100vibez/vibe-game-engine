@@ -23,7 +23,7 @@ The viewport of the editor draws coloured cubes. REQ-EDITOR-068 asks for the pic
 
 - No new type.
 - The order of the steps (transforms, reading the world, loading, drawing, pictures that failed) is written twice. It changes with the renderer, and a mistake shows as an editor that differs from the game.
-- The functions take a `World`, which is a type of `bevy_ecs` underneath (ADR-0012).
+- The functions take a `World`, which is a type of the ECS library underneath (ADR-0012).
 
 ### 2. Give `HeadlessRenderer` a device and a target from outside
 
@@ -45,7 +45,7 @@ The viewport of the editor draws coloured cubes. REQ-EDITOR-068 asks for the pic
 
 Option 3.
 
-- **`vibe_engine::render::SceneRenderer`** has five functions: `new`, `show` (a `SceneDocument`), `look_from` (a position, a rotation and a `Camera`), `resize` and `draw` (a view of a texture, and the seconds since the last picture). None takes or gives a type of `bevy_ecs`. `draw` takes a `wgpu::TextureView`: the caller is a crate of the workspace (ADR-0016), or a program that uses the same `wgpu` as the engine.
+- **`vibe_engine::render::SceneRenderer`** has five functions: `new`, `show` (a `SceneDocument`), `look_from` (a position, a rotation and a `Camera`), `resize` and `draw` (a view of a texture, and the seconds since the last picture). None takes or gives a type of the ECS library. `draw` takes a `wgpu::TextureView`: the caller is a crate of the workspace (ADR-0016), or a program that uses the same `wgpu` as the engine.
 - **`RenderContext::request_device`** becomes public, and **`RenderContext::on_device`** makes a context from what the caller has. A program asks for its device with the first and gives it to the second, so the limits are written in one place.
 - **Changes of the scene.** The caller gives the whole scene whenever it may have changed, and the renderer compares it with the one it shows. When only transforms differ, it moves the entities. Any other change spawns the scene again. The caller does not say what changed, so it cannot forget to.
 - **The editor depends on `vibe-engine`.** It comes with the pull request that implements REQ-EDITOR-068. The editor then builds everything that a game builds, and what it draws is what a game draws. `vibe-engine` does not depend on the editor, and the editor still runs no `Game`.

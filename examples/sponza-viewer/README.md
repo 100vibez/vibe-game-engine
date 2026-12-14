@@ -5,11 +5,12 @@ Walks through the base scene of Intel Sponza, the scene that the engine is measu
 ## Running
 
 ```bash
-python3 scripts/fetch_sponza.py         # 4 GB from Intel, once. Prints the next line
-export VIBE_SPONZA=<path of the .gltf file>
+python3 scripts/fetch_sponza.py         # 4 GB from Intel, once for each checkout
 cargo run --release -p sponza-viewer    # walk through it
 cargo run --release -p vibe-benchmark -- sponza   # measure it
 ```
+
+The script puts the scene into `external/sponza/`, where the programs look for it. `VIBE_SPONZA`, with the path of the `.gltf` file, names a copy in another place, for example one that several checkouts share.
 
 Without the scene, the viewer and the benchmark say which command fetches it. The scene needs about 2 GB of memory on the GPU. At the first start the textures are compressed and kept in `.vibe/Cache/textures`.
 

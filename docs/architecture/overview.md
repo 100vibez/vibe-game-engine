@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Vibe is a Cargo workspace of Rust crates. A game depends on `vibe-engine`, which re-exports the others. The engine stores game state in an ECS world from `bevy_ecs`, opens a window with `winit`, and draws with `wgpu`.
+Vibe is a Cargo workspace of Rust crates. A game depends on `vibe-engine`, which re-exports the others. The engine stores game state in an ECS world, opens a window with `winit`, and draws with `wgpu`.
 
 This page describes what the code does today.
 
@@ -8,7 +8,8 @@ This page describes what the code does today.
 
 | Crate | Contents | Vibe crates it depends on |
 |---|---|---|
-| `vibe-core` | `App`, `Plugin`, the phases of the frame, `Time`, the window and the frame loop, `Transform` and the entity hierarchy | None |
+| `vibe-ecs` | The ECS: entities, components, resources, queries, systems and their order, events, `Parent` and `Children`. The only crate that names the ECS library | None |
+| `vibe-core` | `App`, `Plugin`, the phases of the frame, `Time`, the window and the frame loop, `Transform`; the ECS names of a game, as `vibe_core::ecs` | `vibe-ecs` |
 | `vibe-input` | `Keyboard`, `Mouse`, `Touches`, `InputActions`, and `InputPlugin`, which writes them | `vibe-core` |
 | `vibe-renderer` | Camera, mesh, material and light components, shaders and render passes, drawing of text | `vibe-core`, `vibe-text` |
 | `vibe-physics` | Rigid body and collider components on top of Rapier | `vibe-core` |
@@ -16,7 +17,7 @@ This page describes what the code does today.
 | `vibe-audio` | `AudioSource` and `AudioListener` components, `AudioVolumes`, and `AudioPlugin`, which plays them through rodio | `vibe-core`, `vibe-assets` |
 | `vibe-text` | `Fonts`, `Text` and the layout of text, without the GPU | None |
 | `vibe-scene` | `SceneDocument`, the entity builder and `SceneSpawner` | `vibe-core`, `vibe-renderer` |
-| `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `SceneRenderer`, `HeadlessRenderer` and the prelude | All of the above |
+| `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `SceneRenderer`, `HeadlessRenderer` and the prelude | All of the above, except `vibe-ecs` |
 | `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-engine`, `vibe-renderer`, `vibe-scene`, `vibe-text` |
 
 `vibe-core` is not independent of the platform: it depends on `winit`. Its frame loop writes window events into the world as `WindowReport` events, and the systems of `InputPlugin` turn them into the input resources in the phase `Input`.
@@ -82,7 +83,7 @@ What is missing:
 
 ## Threads
 
-Everything runs on the main thread: window events, systems and drawing. Each phase runs its systems one after another, because the multi-threaded executor of `bevy_ecs` is not enabled. Assets are loaded on the same thread, when they are first drawn.
+Everything runs on the main thread: window events, systems and drawing. Each phase runs its systems one after another, because the multi-threaded executor of the ECS library is not enabled. Assets are loaded on the same thread, when they are first drawn.
 
 ## Platforms
 

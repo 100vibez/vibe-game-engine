@@ -42,7 +42,7 @@ Option 1 for who mixes, option 2 for the place of the poses, option 3 for change
 - **A body that has not moved** in the last step has no entry, or one with two equal poses, which gives its world matrix with the same bits. So it uploads nothing and draws no shadow map. A step of a paused simulation moves nothing, so a pause ends the motion in the picture within one step.
 - **A game** that moves a camera after a body reads `StepPoses::drawn`, the same function that the renderer uses.
 
-The public names are for the maintainer to choose: `StepPoses` with `drawn`, `after`, `record`, `clear`, `contains`, `entities` and `moved_between_steps`, and `Pose` with `of` and `mix`. None of them has a type of `bevy_ecs` in its signature.
+The public names are for the maintainer to choose: `StepPoses` with `drawn`, `after`, `record`, `clear`, `contains`, `entities` and `moved_between_steps`, and `Pose` with `of` and `mix`. None of them has a type of the ECS library in its signature.
 
 ## Consequences
 

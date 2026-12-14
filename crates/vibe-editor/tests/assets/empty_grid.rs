@@ -25,7 +25,8 @@ fn req_editor_016_an_empty_folder_says_so() {
 fn req_editor_017_a_search_that_finds_nothing_says_so() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell(&dir);
-    assert!(harness.query_by_label("No assets match").is_none());
+    let nothing = "Nothing matches \u{201c}nothing is called this\u{201d}";
+    assert!(harness.query_by_label(nothing).is_none());
 
     let search = egui::accesskit::Role::TextInput;
     harness.get_by_role(search).focus();
@@ -35,12 +36,12 @@ fn req_editor_017_a_search_that_finds_nothing_says_so() {
         .type_text("nothing is called this");
     harness.run();
 
-    harness.get_by_label("0 found in Content");
-    harness.get_by_label("No assets match");
+    harness.get_by_label("0 found");
+    harness.get_by_label(nothing);
     assert!(harness.query_by_label("This folder is empty").is_none());
 
-    harness.get_by_label("Clear").click();
+    harness.get_by_label("Clear the search").click();
     harness.run();
-    assert!(harness.query_by_label("No assets match").is_none());
+    assert!(harness.query_by_label(nothing).is_none());
     tile(&harness, "notes.txt");
 }

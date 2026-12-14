@@ -6,12 +6,12 @@
 | Area | Editor |
 | Priority | Low |
 | Status | Verified |
-| Source | Issue #70; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Source | Issue #70; issue #667; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
 ## Requirement
 
-The tile of an image file in the Assets pane SHALL show a reduced picture of the image, prepared without holding up the interface; the tile of any other file or folder SHALL show a square in the colour of its kind with the kind's name.
+The tile of an image file in the Assets pane SHALL show a reduced picture of the image, prepared without holding up the interface; the tile of any other file SHALL show the icon of its kind on its card (REQ-EDITOR-131).
 
 ## Rationale
 
@@ -19,9 +19,9 @@ A picture tells textures apart faster than a name. The old interface prepares th
 
 ## Acceptance criteria
 
-1. The tile of a `.png`, `.jpg` or `.jpeg` file shows its picture, fitted to the tile, once it is ready; until then it shows the square of its kind. The picture's accessible name is "Thumbnail of" and the file name.
+1. The tile of a `.png`, `.jpg` or `.jpeg` file shows its picture, fitted to the card, once it is ready; until then it shows the icon of its kind. The picture's accessible name is "Thumbnail of" and the file name.
 2. Pictures are decoded on a background thread, and at most eight are asked for in one frame. They are kept in the project's cache folder (`.vibe/Cache/thumbnails/`) and read from there while the image is unchanged.
-3. The tiles of folders, scenes and other files show the square of their kind: Folder, Scene or File. The tile of a model shows the square, Model, until it has a picture (REQ-EDITOR-064).
+3. The tiles of scenes and other files show the icon of their kind; a folder shows a large folder icon. The tile of a model shows the icon of models until it has a picture (REQ-EDITOR-064).
 4. Refresh reads the pictures again from the files.
 5. The picture of the pane with a thumbnail matches a stored snapshot.
 
@@ -35,4 +35,4 @@ The limit of eight requests in one frame is checked by `req_editor_019_at_most_e
 
 ## Notes
 
-The pictures of models are REQ-EDITOR-064. An image that cannot be decoded keeps the square of its kind.
+The pictures of models are REQ-EDITOR-064. An image that cannot be decoded keeps the icon of its kind.
