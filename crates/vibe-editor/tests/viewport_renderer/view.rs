@@ -5,10 +5,13 @@ use tempfile::TempDir;
 use vibe_editor::session::ViewMode;
 use vibe_editor::viewport::AxisView;
 
-use super::{assert_same_picture, picture_of_a_game};
+use super::{assert_same_picture, follow_camera, game_of};
 use crate::support::demo;
 use crate::support::viewport::{differing, shell_with, Viewport};
 
+/// The viewport and the game go on drawing while the camera changes, as a game does whose
+/// camera changes: each settles once, in perspective, and then needs only the pictures of
+/// temporal smoothing for each other projection, since the probes keep what they measured.
 #[test]
 fn req_editor_144_an_orthographic_picture_is_the_one_that_a_game_draws() {
     let dir = TempDir::new().expect("temp dir");
@@ -17,18 +20,20 @@ fn req_editor_144_an_orthographic_picture_is_the_one_that_a_game_draws() {
     session.camera.distance = 8.0;
     let mut shell = shell_with(session, demo::scene());
     let mut viewport = Viewport::new();
-    let (perspective, _) = viewport.settle(&mut shell);
+    let (perspective, pictures) = viewport.settle(&mut shell);
+    let mut game = game_of(&shell.session);
+    assert_same_picture(&perspective, &game.render(pictures).expect("a picture"));
 
-    // A viewport of its own, as the game's renderer starts with no pictures before.
     shell.session.camera.orthographic = true;
-    let (orthographic, pictures) = Viewport::new().settle(&mut shell);
+    let (orthographic, pictures) = viewport.settle(&mut shell);
     assert!(differing(&perspective, &orthographic) > 500);
-    let game = picture_of_a_game(&shell.session, pictures);
-    assert_same_picture(&orthographic, &game);
+    follow_camera(&mut game, &shell.session);
+    assert_same_picture(&orthographic, &game.render(pictures).expect("a picture"));
 
     shell.session.camera.look_along(AxisView::Top);
-    let (top, pictures) = Viewport::new().settle(&mut shell);
-    assert_same_picture(&top, &picture_of_a_game(&shell.session, pictures));
+    let (top, pictures) = viewport.settle(&mut shell);
+    follow_camera(&mut game, &shell.session);
+    assert_same_picture(&top, &game.render(pictures).expect("a picture"));
 }
 
 #[test]

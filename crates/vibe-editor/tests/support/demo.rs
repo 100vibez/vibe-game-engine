@@ -109,10 +109,14 @@ pub fn light(scene: &mut SceneDocument) {
 }
 
 /// Primitives, a child of a turned parent and the model of [`session`], with [`light`].
+///
+/// The ground is no larger than the rest needs: the probes of indirect light that cover the
+/// scene, up to 2048 of them here, are measured in 200 pictures, 1024 at a time, before the
+/// picture settles; a ground of 8 by 8 needed 300.
 pub fn scene() -> SceneDocument {
     let mut scene = SceneDocument::new("Demo");
     light(&mut scene);
-    let ground = scene.spawn_plane().scale(8.0, 1.0, 8.0);
+    let ground = scene.spawn_plane().scale(6.0, 1.0, 6.0);
     ground
         .position(0.0, -0.01, 0.0)
         .material(matte(0.35, 0.4, 0.3))
