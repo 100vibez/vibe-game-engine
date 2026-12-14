@@ -61,13 +61,12 @@ The author and the licence of each item are in [`demo/project/CREDITS.md`](https
 The base scene of Intel Sponza is not in the repository. A script fetches it from Intel (4 GB), checks it and unpacks it into a folder that git ignores:
 
 ```bash
-python3 scripts/fetch_sponza.py                   # prints the next line
-export VIBE_SPONZA=<path of the .gltf file>
+python3 scripts/fetch_sponza.py
 cargo run --release -p sponza-viewer              # walk through it
 cargo run --release -p vibe-benchmark -- sponza   # measure it
 ```
 
-The keys are in the [README of the example](https://github.com/100vibez/vibe-game-engine/blob/develop/examples/sponza-viewer/README.md).
+A copy in another place is named with `VIBE_SPONZA`, the path of its `.gltf` file. The keys are in the [README of the example](https://github.com/100vibez/vibe-game-engine/blob/develop/examples/sponza-viewer/README.md).
 
 Credits: *Sponza 2022*, [Intel Sample Library](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-processing-research/samples.html), by Frank Meinl and Anton Kaplanyan. Commissioned by Frank Meinl, sponsored by Anton Kaplanyan. Reference photos by Katica Putica, Princino.photo, Dubrovnik, Croatia. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), "for personal use and educational use", with "limited commercial use for marketing and print purposes". The engine shows it with light of its own and with compressed textures. It is a test scene only and is not shipped with the engine.
 
