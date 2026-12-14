@@ -25,6 +25,7 @@ The first version worked on the finished picture, where very bright samples have
 4. The same is true while the camera moves.
 5. It works on light before bloom and tone mapping.
 6. After a pause, such as a change of the settings, no old picture is mixed in.
+7. Criteria 1 to 3 hold for a camera without perspective too, at every distance: the samples of a frame are moved by the same part of a pixel at every depth.
 
 ## Verification
 
@@ -41,8 +42,11 @@ Picture tests are in `crates/vibe-engine/tests/render_features/temporal.rs`.
 | 3, for holes | `what_is_seen_through_a_moving_hole_does_not_smear` in `changes.rs` |
 | 5 | `req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping`: at the edge of a bar with a light of 20 are values between 1.5 and 18, which only light that is not yet tone mapped can have, and the passes run in this order |
 | 6 | `req_rnd_021_no_old_picture_is_mixed_in_after_a_pause`: the first frame after a pause is equal, bit by bit, to the first frame of a new renderer |
+| 7 | `req_rnd_021_the_offset_is_the_same_part_of_a_pixel_at_every_depth` in `crates/vibe-renderer/src/taa/jitter.rs`, `req_rnd_021_a_still_picture_without_perspective_is_smooth_at_every_distance` (from 7 and from 300 units away) and `req_rnd_021_an_object_that_moves_without_perspective_leaves_no_trail`. `req_rnd_021_a_perspective_projection_is_the_same_in_every_bit` shows that the pictures with perspective do not change |
 
 ## Notes
+
+Criterion 7 was added for 2D games ([ADR-0014](../../decisions/ADR-0014-2d-games.md), rule 1; issue #638). Before it, the offset of the samples was multiplied by the depth without perspective, and what was far away jumped by many pixels from frame to frame.
 
 Transparent objects have no motion of their own. They are mixed with the motion of what is behind them.
 

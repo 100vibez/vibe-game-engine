@@ -55,7 +55,8 @@ pub fn get_jitter_offset(frame: u32, num_samples: u32) -> [f32; 2] {
 /// Applies jitter offset to a projection matrix.
 ///
 /// This modifies the projection matrix to offset the rendered image by a
-/// sub-pixel amount, enabling temporal supersampling.
+/// sub-pixel amount, enabling temporal supersampling. The offset is the same at
+/// every depth, with and without perspective.
 ///
 /// # Arguments
 ///
@@ -72,33 +73,26 @@ pub fn get_jitter_offset(frame: u32, num_samples: u32) -> [f32; 2] {
 /// apply_jitter_to_projection(&mut proj, jitter, width as f32, height as f32);
 /// ```
 pub fn apply_jitter_to_projection(proj: &mut Mat4, jitter: [f32; 2], width: f32, height: f32) {
-    // Convert pixel offset to NDC (-1 to 1 range)
+    // From pixels to the picture, which goes from -1 to 1.
     let jitter_x = jitter[0] * 2.0 / width;
     let jitter_y = jitter[1] * 2.0 / height;
 
-    // For a perspective projection matrix (column-major):
-    //   clip.x = cols[0][0] * x + cols[2][0] * z
-    //   clip.y = cols[1][1] * y + cols[2][1] * z
-    //   clip.w = cols[2][3] * z = -z
-    //
-    // After perspective divide: ndc.x = clip.x / clip.w
-    //
-    // To add sub-pixel jitter in NDC space, we modify cols[2][0] and cols[2][1]:
-    //   clip.x' = clip.x + jitter_x * z
-    //   ndc.x' = (clip.x + jitter_x * z) / (-z) = ndc.x - jitter_x
-    //
-    // So we add the jitter to the 3rd column (index 2) of the projection matrix.
-    let cols = proj.to_cols_array_2d();
-    let mut new_cols = cols;
-    new_cols[2][0] += jitter_x;
-    new_cols[2][1] += jitter_y;
-    *proj = Mat4::from_cols_array_2d(&new_cols);
+    // The picture is clip.xy / clip.w, so the offset of the picture is the same everywhere
+    // when clip.xy changes by the offset times clip.w. The last number of each column is what
+    // it adds to clip.w: the depth with perspective, and always 1 without it.
+    let mut columns = proj.to_cols_array_2d();
+    for [x, y, _, w] in &mut columns {
+        *x -= jitter_x * *w;
+        *y -= jitter_y * *w;
+    }
+    *proj = Mat4::from_cols_array_2d(&columns);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use glam::camera::rh::proj::directx;
+    use glam::{Vec2, Vec3};
 
     #[test]
     fn test_halton_sequence() {
@@ -142,22 +136,54 @@ mod tests {
         }
     }
 
+    /// The offset that the former code added to a perspective projection, whose pictures must
+    /// not change.
+    fn added_to_the_third_column(mut proj: Mat4, jitter: [f32; 2], size: [f32; 2]) -> Mat4 {
+        proj.z_axis.x += jitter[0] * 2.0 / size[0];
+        proj.z_axis.y += jitter[1] * 2.0 / size[1];
+        proj
+    }
+
+    // REQ-RND-021, criterion 7
     #[test]
-    fn test_apply_jitter_to_projection_modifies_z_column() {
-        let mut proj = directx::perspective(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
-        let original_z = proj.col(2);
+    fn req_rnd_021_a_perspective_projection_is_the_same_in_every_bit() {
+        let proj = directx::perspective(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 100.0);
+        for frame in 0..16 {
+            let jitter = get_jitter_offset(frame, 16);
+            let mut moved = proj;
+            apply_jitter_to_projection(&mut moved, jitter, 1920.0, 1080.0);
+            let expected = added_to_the_third_column(proj, jitter, [1920.0, 1080.0]);
+            let bits = |matrix: Mat4| matrix.to_cols_array().map(f32::to_bits);
+            assert_eq!(bits(moved), bits(expected), "frame {frame}");
+        }
+    }
 
-        apply_jitter_to_projection(&mut proj, [0.5, 0.5], 1920.0, 1080.0);
+    /// How far, in pixels, `jitter` moves the picture of a point that is `depth` away.
+    fn offset_at(depth: f32, proj: Mat4, jitter: [f32; 2], size: Vec2) -> Vec2 {
+        let mut moved = proj;
+        apply_jitter_to_projection(&mut moved, jitter, size.x, size.y);
+        let point = Vec3::new(0.3, -0.2, -depth);
+        let shown = |proj: Mat4| proj.project_point3(point).truncate() * size / 2.0;
+        shown(proj) - shown(moved)
+    }
 
-        // Column 2 (z-column) should be modified for perspective jitter
-        let new_z = proj.col(2);
-        assert!(
-            (new_z[0] - original_z[0]).abs() > 0.0001,
-            "col2[0] should change"
-        );
-        assert!(
-            (new_z[1] - original_z[1]).abs() > 0.0001,
-            "col2[1] should change"
-        );
+    // REQ-RND-021, criterion 7
+    #[test]
+    fn req_rnd_021_the_offset_is_the_same_part_of_a_pixel_at_every_depth() {
+        let size = Vec2::new(480.0, 270.0);
+        let perspective =
+            directx::perspective(std::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1, 1000.0);
+        let flat = directx::orthographic(-8.0, 8.0, -4.5, 4.5, 0.1, 1000.0);
+        for frame in 0..16 {
+            let jitter = get_jitter_offset(frame, 16);
+            let near_expected = |offset: Vec2| offset.abs_diff_eq(Vec2::from(jitter), 1e-3);
+            for depth in [1.0, 30.0, 900.0] {
+                let offsets = [perspective, flat].map(|proj| offset_at(depth, proj, jitter, size));
+                assert!(
+                    offsets.into_iter().all(near_expected),
+                    "{offsets:?} pixels in place of {jitter:?} at a depth of {depth}"
+                );
+            }
+        }
     }
 }

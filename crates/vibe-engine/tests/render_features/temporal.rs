@@ -7,6 +7,7 @@ use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{Bloom, BloomSettings, RenderConfig, Smoothing};
+use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 fn config(taa: bool) -> RenderConfig {
     RenderConfig {
@@ -245,4 +246,53 @@ fn req_rnd_021_no_old_picture_is_mixed_in_after_a_pause() {
         without.as_raw() != fresh.as_raw(),
         "a history makes no difference, so the test shows nothing"
     );
+}
+
+/// The bar of the scene, seen from the same side without perspective and from `distance`.
+fn flat_edge_scene(place: f32, distance: f32) -> TestScene {
+    let mut scene = edge_scene(place);
+    scene.eye = scene.eye.normalize() * distance;
+    let mut other = SceneDocument::new("camera");
+    let camera = other.spawn("Camera").position_vec(scene.eye);
+    let camera = camera.looking_at(scene.target).camera_orthographic(7.0);
+    camera.build();
+    scene.doc.entities[0] = other.entities.remove(0);
+    scene
+}
+
+// REQ-RND-021, criterion 7
+#[test]
+fn req_rnd_021_a_still_picture_without_perspective_is_smooth_at_every_distance() {
+    for distance in [7.0, 300.0] {
+        let scene = flat_edge_scene(0.0, distance);
+        let name = |what: &str| format!("taa_flat_{distance}_{what}");
+        let without = require_gpu!(scene.shoot(&name("off"), &config(false), 1));
+        let mut renderer = require_gpu!(scene.renderer(&config(true)));
+        let with = scene.shoot_with(&mut renderer, &name("on"), 64);
+        let next = scene.shoot_with(&mut renderer, &name("next"), 1);
+        let exact = many_samples(&scene).expect("there is a GPU");
+
+        let before = difference(&without.image, &exact);
+        let after = difference(&with.image, &exact);
+        assert!(before > 0.1, "{distance}: the scene has no edges: {before}");
+        assert!(
+            after < before * 0.5,
+            "{distance}: {before} without, {after} with"
+        );
+        let flicker = with.difference(&next);
+        assert!(flicker < 0.001, "{distance}: it still changes: {flicker}");
+    }
+}
+
+// REQ-RND-021, criterion 7
+#[test]
+fn req_rnd_021_an_object_that_moves_without_perspective_leaves_no_trail() {
+    const STEP: f32 = 0.04;
+    let (start, end) = (
+        flat_edge_scene(0.0, 300.0),
+        flat_edge_scene(20.0 * STEP, 300.0),
+    );
+    check_in_motion("taa_flat_moving", &start, &end, |renderer, _| {
+        move_bar(renderer, STEP);
+    });
 }
