@@ -36,7 +36,7 @@ With 100 pixels for a unit, a picture of some hundred pixels is some units large
 ## Colours
 
 - Lights, shadows and the sky do not change a sprite. It casts no shadow, and reflections on the screen do not show it.
-- Exposure, bloom, fog and the tone curve change it, as they change everything in the world. For the colours of the file on the screen, draw without a tone curve: `tonemapping: Tonemapping::None` in `RenderConfig`.
+- Exposure, bloom, fog and the tone curve change it, as they change everything in the world. In the frame of a [2D game](overview.md#a-2d-game), `RenderConfig::for_2d()`, the colours of the file reach the screen as they are.
 - The transparency of the picture times that of `color` says how much of what is behind it is seen.
 - The colour that a file has below its transparent pixels does not show at the edges, whatever it is.
 

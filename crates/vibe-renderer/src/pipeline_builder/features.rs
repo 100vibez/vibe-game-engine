@@ -1,5 +1,6 @@
 //! The features of a frame, and the one place that turns the configuration into them.
 
+use super::background::Background;
 use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
@@ -31,6 +32,8 @@ pub struct FrameFeatures {
     sun_shadows: Option<Cascades>,
     lamp_shadows: Option<SharedLampMaps>,
     indirect_light: Option<Probes>,
+    /// In the place of the surface, when no solid objects are drawn.
+    background: Option<Background>,
     surface_depth: Option<SurfaceDepth>,
     from_depth: Option<FromDepth>,
     occlusion: Option<ScreenSpaceOcclusion>,
@@ -112,7 +115,12 @@ impl FrameFeatures {
 
     /// The features from the shadows to the transparent objects.
     fn update_scene(&mut self, config: &RenderConfig) {
-        let deferred = config.surface == Surface::Deferred;
+        // Whether the surface is lit after it was drawn, if there is one.
+        let deferred = match config.surface {
+            Surface::Deferred => Some(true),
+            Surface::Forward => Some(false),
+            Surface::None => None,
+        };
         let sun = match config.sun_shadows {
             SunShadows::Cascades(cascades) => Some(cascades),
             SunShadows::None => None,
@@ -127,7 +135,9 @@ impl FrameFeatures {
         );
         let probes = config.indirect_light == IndirectLight::Probes;
         set(&mut self.indirect_light, probes.then_some(()));
-        set(&mut self.surface_depth, Some(deferred));
+        let background = deferred.is_none().then_some(config.background);
+        set(&mut self.background, background);
+        set(&mut self.surface_depth, deferred);
         set(&mut self.from_depth, Some(()));
         let (screen_space, game) = match &config.occlusion {
             Occlusion::ScreenSpace(settings) => (Some(settings.clone()), None),
@@ -144,7 +154,7 @@ impl FrameFeatures {
         let shader = surface_shader(config);
         set(
             &mut self.surface_light,
-            Some(SurfaceSettings { deferred, shader }),
+            deferred.map(|deferred| SurfaceSettings { deferred, shader }),
         );
         set(&mut self.reflections, config.ssr_settings());
         let transparent = config.transparent == Transparent::SortedBlended;
@@ -165,6 +175,7 @@ impl FrameFeatures {
             chosen(&mut self.sun_shadows),
             chosen(&mut self.lamp_shadows),
             chosen(&mut self.indirect_light),
+            chosen(&mut self.background),
             chosen(&mut self.surface_depth),
             chosen(&mut self.from_depth),
             chosen(&mut self.occlusion),
@@ -204,11 +215,26 @@ impl FrameFeatures {
         order
     }
 
-    /// What the chosen features read that is made only on request.
+    /// What the chosen features read that is made only on request. Without a surface nothing
+    /// can make normals, so that a feature that needs them says so.
     pub(crate) fn reads(&mut self) -> Reads {
-        self.in_order()
+        let features = self.in_order();
+        let reads = features
             .iter()
-            .fold(Reads::NOTHING, |reads, feature| reads.and(feature.reads()))
+            .fold(Reads::NOTHING, |reads, feature| reads.and(feature.reads()));
+        Reads {
+            normals: reads.normals && self.surface_depth.is_some(),
+            ..reads
+        }
+    }
+
+    /// Whether a chosen feature of the engine shows the sky or is lit by it.
+    #[must_use]
+    pub fn reads_sky(&self) -> bool {
+        self.surface_light.is_some()
+            || self.indirect_light.is_some()
+            || self.transparent.is_some()
+            || self.world_text.is_some()
     }
 }
 

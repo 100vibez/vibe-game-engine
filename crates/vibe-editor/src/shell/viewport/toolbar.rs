@@ -2,6 +2,7 @@
 //! play controls.
 
 use crate::session::{EditorSession, GizmoMode, GizmoSpace, PlayState};
+use crate::shell::task_paint::{spinner, ACCENT, SUCCESS};
 
 /// The tools, in the order of the toolbar.
 const TOOLS: [GizmoMode; 4] = [
@@ -74,17 +75,23 @@ fn grid(ui: &mut egui::Ui, session: &mut EditorSession) {
 
 /// Play, Pause (Resume while paused) and Stop, each enabled when it can act, and the state.
 /// Play starts the program of the game, which cannot be paused, and Stop ends any program
-/// of the game, also one that writes the component types (ADR-0033).
+/// of the game, also one that writes the component types (ADR-0033). While the game is
+/// built and started, Play says so and cannot be pressed (REQ-EDITOR-086).
 fn play_controls(ui: &mut egui::Ui, session: &mut EditorSession) {
     let state = session.play_state();
     let running = session.game_running();
-    let can_play = state.is_editing() && !running && session.active_document().is_some();
-    if ui
-        .add_enabled(can_play, egui::Button::new("Play"))
-        .on_hover_text("F5")
-        .clicked()
-    {
-        session.play();
+    let starting = session.game_starting() && state.is_play_mode();
+    if starting {
+        starting_button(ui);
+    } else {
+        let can_play = state.is_editing() && !running && session.active_document().is_some();
+        if ui
+            .add_enabled(can_play, egui::Button::new("Play"))
+            .on_hover_text("F5")
+            .clicked()
+        {
+            session.play();
+        }
     }
     let pause_label = if state.is_paused() { "Resume" } else { "Pause" };
     let pause = egui::Button::new(pause_label);
@@ -104,9 +111,29 @@ fn play_controls(ui: &mut egui::Ui, session: &mut EditorSession) {
         session.stop();
     }
     let (text, colour) = match state {
+        _ if starting => ("Starting", ACCENT),
         PlayState::Editing => ("Editing", ui.visuals().weak_text_color()),
-        PlayState::Playing => ("Playing", egui::Color32::from_rgb(76, 175, 80)),
+        PlayState::Playing => ("Playing", SUCCESS),
         PlayState::Paused => ("Paused", egui::Color32::from_rgb(255, 152, 0)),
     };
     ui.colored_label(colour, text);
+}
+
+/// The Play button while the game is built and started: selected, with a spinner, and not
+/// pressable, so that Play cannot start a second game.
+fn starting_button(ui: &mut egui::Ui) {
+    let id = egui::IdSalt::new("play_spinner");
+    let atoms = (egui::Atom::custom(id, egui::vec2(12.0, 12.0)), "Starting…");
+    let button = egui::Button::new(atoms)
+        .selected(true)
+        .sense(egui::Sense::hover());
+    let shown = button.atom_ui(ui);
+    if let Some(rect) = shown.rect(id) {
+        spinner(ui, rect, ACCENT);
+    }
+    let response = shown
+        .response
+        .on_hover_text("The game is being built and started. Stop cancels it.");
+    // For assistive tools it is the Play button, not available.
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, false, "Play"));
 }

@@ -137,7 +137,8 @@ pub struct PassResources {
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
     /// Contains BRDF LUT, irradiance map, and prefilter map.
     pub ibl_bind_group: Option<Arc<BindGroup>>,
-    /// Cube map of the sky.
+    /// Cube map of the sky. This and the two fields below are `None` in a frame in which
+    /// nothing shows the sky or is lit by it.
     pub sky_view: Option<Arc<TextureView>>,
     /// Prefilter cubemap view for SSR resolve.
     pub ibl_prefilter_view: Option<Arc<TextureView>>,

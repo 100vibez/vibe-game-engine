@@ -68,7 +68,7 @@ fn req_rnd_024_solid_and_transparent_objects_get_the_light_of_the_same_lamps() {
         // brightest light. A lamp that is missing would be a large part of it.
         let limit = match surface {
             Surface::Forward => 0.0,
-            Surface::Deferred => 0.01 * brightest,
+            _ => 0.01 * brightest,
         };
         assert!(
             largest <= limit + 1e-6,

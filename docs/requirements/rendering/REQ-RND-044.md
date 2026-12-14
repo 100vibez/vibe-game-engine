@@ -34,7 +34,7 @@ Tests of pictures are in `crates/vibe-engine/tests/render_features/sprites/`.
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_044_a_sprite_has_the_size_and_the_colours_of_its_picture` |
+| 1 | `req_rnd_044_a_sprite_has_the_size_and_the_colours_of_its_picture`, and `req_rnd_044_in_the_frame_of_a_2d_game_a_sprite_has_the_bytes_of_its_file` |
 | 2 | The same, `req_rnd_044_the_anchor_is_at_the_entity_and_the_sprite_follows_it`, and the tests of the rows in `crates/vibe-renderer/src/sprite/tests.rs` |
 | 3 | `req_rnd_044_a_sprite_is_seen_from_both_sides_and_only_when_it_is_visible` |
 | 4 | `req_rnd_044_the_transparency_of_the_picture_and_of_the_colour_are_multiplied`, `req_rnd_044_what_is_below_transparent_pixels_does_not_show_at_an_edge`, and `req_rnd_044_what_is_below_transparent_pixels_adds_no_colour` in `crates/vibe-assets/src/gpu_texture/mipmaps.rs` |

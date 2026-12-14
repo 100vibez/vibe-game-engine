@@ -39,6 +39,15 @@ impl Caller {
 
     /// The same, with the folder that the files of a scene are read from.
     pub fn with_root(config: RenderConfig, root: AssetRoot) -> Option<Self> {
+        Self::with_format(config, root, FORMAT)
+    }
+
+    /// The same, for pictures of another format.
+    pub fn with_format(
+        config: RenderConfig,
+        root: AssetRoot,
+        format: wgpu::TextureFormat,
+    ) -> Option<Self> {
         crate::gpu_driver::keep_driver_loaded();
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all().with_env(),
@@ -59,11 +68,11 @@ impl Caller {
         let (device, queue) =
             pollster::block_on(RenderContext::request_device(&adapter)).expect("a device");
         let gpu = (instance, adapter, device.clone(), queue.clone());
-        let context = RenderContext::on_device(gpu, FORMAT, SIZE);
+        let context = RenderContext::on_device(gpu, format, SIZE);
         let textures = TextureSettings::default();
         let renderer = SceneRenderer::new(context, config, &textures, root).expect("a renderer");
         Some(Self {
-            picture: texture(&device, SIZE),
+            picture: texture(&device, SIZE, format),
             device,
             queue,
             renderer,
@@ -84,7 +93,11 @@ impl Caller {
     }
 }
 
-fn texture(device: &wgpu::Device, (width, height): (u32, u32)) -> wgpu::Texture {
+fn texture(
+    device: &wgpu::Device,
+    (width, height): (u32, u32),
+    format: wgpu::TextureFormat,
+) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Picture of the caller"),
         size: wgpu::Extent3d {
@@ -95,7 +108,7 @@ fn texture(device: &wgpu::Device, (width, height): (u32, u32)) -> wgpu::Texture 
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: FORMAT,
+        format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
         texture_binding_view_dimension: None,
@@ -365,11 +378,11 @@ fn req_rnd_036_the_size_of_the_pictures_changes() {
 
     let size = (200, 160);
     caller.renderer.resize(size.0, size.1);
-    caller.picture = texture(&caller.device, size);
+    caller.picture = texture(&caller.device, size, FORMAT);
     let picture = caller.draw(2);
     assert_eq!(picture.dimensions(), size);
     caller.renderer.resize(SIZE.0, SIZE.1);
-    caller.picture = texture(&caller.device, SIZE);
+    caller.picture = texture(&caller.device, SIZE, FORMAT);
     assert!(
         Some(caller.draw(2)) == fresh(&scene),
         "back at the first size"

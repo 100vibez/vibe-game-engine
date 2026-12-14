@@ -109,7 +109,7 @@ Notes on the table:
 - **Exposure in stops** (`output.exposure`) stays a setting of the frame, not of a slot: it applies to both versions.
 - **The debug views** become one feature at the end of the frame, which adds the pass of the chosen view only (`debug.mode`). Until #384 their four passes were part of every frame.
 - **Shared products made on request**: normals and roughness (by the surface), the depth pyramid and motion vectors (by the feature `FromDepth`, right after the depth of the surface). Each is made when some feature's `reads` asks for it, and not otherwise. Ambient occlusion does not read the pyramid, so a frame with ambient occlusion and nothing else that reads it no longer makes the pyramid; its picture is the same in every byte.
-- **2D games.** [ADR-0014](../decisions/ADR-0014-2d-games.md) asks that every slot of 3D can be "none", the surface too. The enums allow it: `Surface::None` is added with the first requirement of 2D, and a frame then still has its targets.
+- **2D games.** [ADR-0014](../decisions/ADR-0014-2d-games.md) asks that every slot of 3D can be "none", the surface too. With `Surface::None`, the feature `Background` stands in the place of the two features of the surface and clears the targets ([ADR-0039](../decisions/ADR-0039-a-frame-without-3d-objects.md)).
 
 ### The configuration
 

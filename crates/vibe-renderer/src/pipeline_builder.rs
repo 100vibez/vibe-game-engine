@@ -33,6 +33,7 @@ macro_rules! version {
     };
 }
 
+mod background;
 mod compute;
 mod debug;
 mod features;
@@ -364,6 +365,17 @@ mod tests {
             .filter(|name| name.ends_with("_debug"))
             .collect();
         assert_eq!(debug, ["overdraw_debug"]);
+    }
+
+    /// The names of the passes of a frame, or why it is not put together.
+    pub(super) fn passes_of(config: &RenderConfig) -> Result<Vec<String>, PipelineBuildError> {
+        let world = RenderWorldData {
+            target_size: (1280, 720),
+            ..Default::default()
+        };
+        let pipeline = build_forward_plus_pipeline(config, &world, &mut FrameFeatures::default())?;
+        let names = pipeline.graph.execution_order().map(|pass| pass.name());
+        Ok(names.map(str::to_string).collect())
     }
 
     /// The passes of a frame, and how many textures and buffers it declares.

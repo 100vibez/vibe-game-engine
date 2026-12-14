@@ -68,7 +68,7 @@ pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSetting
 mod game;
 pub use game::{
     BuildPacksError, Game, InitialSceneError, ProjectPacksReport, SceneSource, BUILD_PACKS,
-    START_SCENE, WRITE_COMPONENT_TYPES,
+    REPORT_SHOWN, SHOWN_LINE, START_SCENE, WRITE_COMPONENT_TYPES,
 };
 pub use open_worlds::{
     CellState, LayerState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds,

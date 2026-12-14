@@ -12,7 +12,7 @@ use vibe_editor::session::{EditorSession, NoticeLevel, PlayState, SaveOutcome};
 use vibe_editor::shell::EditorShell;
 
 use super::{editing, game_of, has, plays, root_of, session_playing_with, wait_until, Notices};
-use crate::support::{click_menu, console_has, harness_of, is_disabled};
+use crate::support::{click_menu_once, console_has, harness_of, is_disabled};
 
 /// The text after `prefix` in the first notice that has it.
 fn after(notices: &Notices, prefix: &str) -> String {
@@ -93,7 +93,7 @@ fn req_editor_081_a_run_of_the_types_can_be_stopped() {
     let mut harness = harness_of(EditorShell::new(session));
     assert!(is_disabled(&harness, "Stop"), "nothing runs");
 
-    click_menu(&mut harness, "File", "Write Component Types");
+    click_menu_once(&mut harness, "File", "Write Component Types");
     assert!(harness.state().session.game_running());
     assert!(is_disabled(&harness, "Play"));
     harness.get_by_label("Stop").click();

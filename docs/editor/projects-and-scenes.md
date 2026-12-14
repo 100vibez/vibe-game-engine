@@ -135,6 +135,20 @@ package = "vibe-demo"        # run with `cargo run --package vibe-demo`
 
 The game gets the folder of the project as its first argument and runs in that folder. It starts on the scene that the environment variable `VIBE_START_SCENE` names, which a game made with `Game` does by itself. Every line that the program writes is shown in the Console after `game: `, errors and warnings in their colours, and so is its end: a game that fails to build or crashes is reported there, and the editor goes on. When the game ends by itself, play mode ends. Without a `[game]` section Play runs nothing, and says so in the Console.
 
+### While the game is built and started
+
+From the moment Play is pressed until the window of the game shows its first picture, a card at the bottom right of the viewport says what happens, and the status bar says it in a line:
+
+- the stage: compiling the game, writing the component types, starting the game; for a build also preparing the folder, copying the program, writing the packs and writing the project file;
+- what Cargo compiles at that moment, and a bar with the units of the build that Cargo has done of those that it planned, as Cargo counts them: each library, program and build script that it compiles, and each run of a build script. Until Cargo has counted them the bar moves without an end;
+- the time since Play was pressed, and **Cancel**, which does what Stop does.
+
+The Play button says "Starting…" and cannot be pressed meanwhile; the text beside it says "Starting", then "Playing". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0039); the card then says "The game is running" and goes away after a few seconds. The × of the card hides it; a click on the line of the status bar shows it again.
+
+When the build or the game fails, the card says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that error. The whole output is in the Console, as always; each error or warning of the compiler is one entry there, with its place, its code and its notes under it, and counts once in Error or Warn.
+
+File > Build, Run Build and Write Component Types show their progress in the same way.
+
 **File > Write Component Types** runs the program to write `Components.vtypes` again without playing, for example after a change of the components of the game, and the Inspector then offers the new types. Stop ends it, for example when a build takes too long.
 
 Stop ends the program and, on Unix, the programs that it started, such as Cargo's compilers. Every game made with `Game` honours `VIBE_START_SCENE`; the programs that a game starts inherit it.

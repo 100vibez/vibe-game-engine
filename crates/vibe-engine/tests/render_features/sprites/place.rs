@@ -3,9 +3,10 @@
 use super::stage::*;
 use crate::common::*;
 use crate::texture_settings::File;
+use crate::without_surface::{assert_same_bytes, every_value};
 use vibe_engine::core::Transform;
 use vibe_engine::math::{Quat, Vec3};
-use vibe_engine::renderer::{AmbientLight, DirectionalLight, PictureRect, Sprite};
+use vibe_engine::renderer::{AmbientLight, DirectionalLight, PictureRect, RenderConfig, Sprite};
 
 const ART: [&str; 2] = ["art.png", "art.png.vmeta"];
 /// How many units of the world a pixel of the picture covers.
@@ -63,6 +64,19 @@ fn req_rnd_044_a_sprite_has_the_size_and_the_colours_of_its_picture() {
         let screen = stage.alone(Sprite::new(ART[0]), large);
         shows_art(&screen, "by default", middle);
     }
+}
+
+// REQ-RND-044, criterion 1, and REQ-RND-043, criterion 3
+#[test]
+fn req_rnd_044_in_the_frame_of_a_2d_game_a_sprite_has_the_bytes_of_its_file() {
+    let stored = every_value(WIDTH, HEIGHT);
+    let file = picture(WIDTH, HEIGHT, |x, y| stored.get_pixel(x, y).0);
+    let files = pixel_art(ART, file);
+    let stage = Stage::with(View::Flat, &files, &RenderConfig::for_2d());
+    let mut stage = require_gpu!(stage);
+    let whole = Sprite::new(ART[0]).with_pixels_per_unit(1.0);
+    let screen = stage.alone(whole, Transform::default());
+    assert_same_bytes(&screen.0, &stored, "a sprite as large as the screen");
 }
 
 // REQ-RND-044, criterion 2

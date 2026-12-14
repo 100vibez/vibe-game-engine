@@ -1,8 +1,10 @@
 //! The sky of the scene: its picture, and the maps that are drawn from it.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::Arc;
 
 use vibe_assets::AssetId;
+use vibe_renderer::pass::PassResources;
 use vibe_renderer::{Lighting, SkyMaps, SkyPicture, SkySource, Skybox};
 use wgpu::{Device, Queue};
 
@@ -18,7 +20,8 @@ enum Shown {
 
 /// Keeps the maps of the sky as the scene describes it.
 pub(super) struct SceneSky {
-    pub maps: SkyMaps,
+    /// `None` while nothing in the frame shows the sky or is lit by it.
+    maps: Option<SkyMaps>,
     shown: Shown,
     /// The last picture by its handle. `None` if it could not be loaded.
     picture: Option<(AssetId, Option<SkyPicture>)>,
@@ -29,13 +32,14 @@ pub(super) struct SceneSky {
 }
 
 impl SceneSky {
-    pub fn new(device: &Device, queue: &Queue) -> Self {
+    /// Draws the maps of the built-in sky, if the frame reads them.
+    pub fn new(device: &Device, queue: &Queue, is_read: bool) -> Self {
         let sky = Skybox::procedural();
         let source = SkySource::BuiltIn {
             intensity: sky.intensity,
         };
         Self {
-            maps: SkyMaps::new(device, queue, &source),
+            maps: is_read.then(|| SkyMaps::new(device, queue, &source)),
             shown: Shown::Scene(sky),
             picture: None,
             waiting: false,
@@ -43,9 +47,26 @@ impl SceneSky {
         }
     }
 
-    /// Draws the maps again if the sky has changed. `picture` is the handle of the picture
-    /// that `sky` names, and `stores` has its data. A picture that is not loaded yet is
-    /// shown from the frame in which it is.
+    /// Lets the maps and the picture go, for a frame that does not read them.
+    pub fn forget(&mut self) {
+        self.maps = None;
+        self.picture = None;
+    }
+
+    /// Gives the maps to the passes that read them.
+    pub fn give_to(&self, passes: &mut PassResources) {
+        let Some(maps) = &self.maps else {
+            return;
+        };
+        passes.set_ibl_bind_group(Arc::clone(maps.light()));
+        passes.sky_view = Some(Arc::clone(maps.sky()));
+        passes.ibl_prefilter_view = Some(Arc::clone(maps.mirrored()));
+        passes.ibl_prefilter_sampler = Some(Arc::clone(maps.sampler()));
+    }
+
+    /// Draws the maps again if the sky has changed, or if there are none. `picture` is the
+    /// handle of the picture that `sky` names, and `stores` has its data. A picture that is
+    /// not loaded yet is shown from the frame in which it is.
     pub fn update(
         &mut self,
         (device, queue): (&Device, &Queue),
@@ -60,7 +81,7 @@ impl SceneSky {
         };
         let is_here = |id| !matches!(stores.sky(id), Found::Waiting);
         let arrived = self.waiting && picture.is_some_and(is_here);
-        if wanted == self.shown && !arrived {
+        if wanted == self.shown && !arrived && self.maps.is_some() {
             return;
         }
         let source = match &wanted {
@@ -82,7 +103,10 @@ impl SceneSky {
                 }
             }
         };
-        self.maps.update(device, queue, &source);
+        match &mut self.maps {
+            Some(maps) => maps.update(device, queue, &source),
+            None => self.maps = Some(SkyMaps::new(device, queue, &source)),
+        }
         self.shown = wanted;
         self.version += 1;
     }

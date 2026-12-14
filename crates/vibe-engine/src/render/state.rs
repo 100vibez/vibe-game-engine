@@ -143,8 +143,6 @@ impl RenderState {
 
         let settings = frame_settings(&pipeline_config);
 
-        let sky = SceneSky::new(&context.device, &context.queue);
-
         let mut features = FrameFeatures::default();
         let graph_pipeline = build_graph_pipeline(
             &context.device,
@@ -160,6 +158,7 @@ impl RenderState {
             err
         })?;
 
+        let sky = SceneSky::new(&context.device, &context.queue, features.reads_sky());
         let targets = Targets::new(&context.device, &pipeline_config, width, height);
 
         // Create default textures
@@ -407,11 +406,17 @@ impl RenderState {
             .map(|light| -light.direction.normalize_or_zero());
         pass_resources.set_shadow_light_direction(shadow_light_direction);
 
+        // Before the sky: the first text puts the frame together again, and is lit by the sky.
+        pass_resources.world_text = self.world_text(scene_data, stores);
         let uniform_sky = self.pipeline_config.debug.uniform_sky;
         let (device, queue) = (&self.context.device, &self.context.queue);
         let (sky, picture) = (scene_data.skybox.as_ref(), scene_data.sky_picture);
-        self.sky
-            .update((device, queue), sky, picture, stores, uniform_sky);
+        if self.features.reads_sky() {
+            self.sky
+                .update((device, queue), sky, picture, stores, uniform_sky);
+        } else {
+            self.sky.forget();
+        }
 
         let data = FrameData {
             camera: &camera_for_buffer,
@@ -434,11 +439,7 @@ impl RenderState {
         pass_resources.view = Some(buffers.view());
         pass_resources.scene = Some(buffers.scene());
 
-        let sky = &self.sky.maps;
-        pass_resources.set_ibl_bind_group(Arc::clone(sky.light()));
-        pass_resources.sky_view = Some(Arc::clone(sky.sky()));
-        pass_resources.ibl_prefilter_view = Some(Arc::clone(sky.mirrored()));
-        pass_resources.ibl_prefilter_sampler = Some(Arc::clone(sky.sampler()));
+        self.sky.give_to(&mut pass_resources);
 
         self.ask_for_sprite_pictures(&scene_data.sprites, stores);
         self.bring_objects_up_to_date(&scene_data.entities, stores);
@@ -456,7 +457,6 @@ impl RenderState {
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
         pass_resources.light_version = light_version(&scene_data.lighting, self.sky.version);
-        pass_resources.world_text = self.world_text(scene_data, stores);
         pass_resources.sprites = self.sprites(scene_data);
 
         // Store current frame's camera matrices for next frame's motion vectors

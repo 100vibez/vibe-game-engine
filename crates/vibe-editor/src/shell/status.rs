@@ -1,13 +1,23 @@
 //! The status bar at the bottom of the editor, and the title of its window.
 
-use crate::session::EditorSession;
+use egui::{vec2, Align, Label, Layout, RichText, Sense};
+
+use crate::session::{EditorSession, Outcome};
+
+use super::task_paint::{
+    progress_bar, spinner, square_at_left, stage_text, units_text, ACCENT, FAILURE,
+};
 
 /// The name of the editor, with which the window title starts.
 const EDITOR_NAME: &str = "Vibe Editor";
 
-/// Draws the status bar: the selection, the number of entities of the active scene and the
-/// position of the camera.
-pub(super) fn show(ui: &mut egui::Ui, session: &EditorSession) {
+/// The width of the small progress bar of the status bar, in points.
+const BAR_WIDTH: f32 = 120.0;
+
+/// Draws the status bar: the selection, the number of entities of the active scene, the
+/// position of the camera, and at the right what the task that runs does (REQ-EDITOR-084).
+/// Gives whether the user clicked the task, to see its notification.
+pub(super) fn show(ui: &mut egui::Ui, session: &EditorSession) -> bool {
     ui.horizontal(|ui| {
         ui.label(selection_text(session));
         ui.separator();
@@ -21,7 +31,42 @@ pub(super) fn show(ui: &mut egui::Ui, session: &EditorSession) {
             "Camera: ({:.1}, {:.1}, {:.1})",
             camera.x, camera.y, camera.z
         ));
-    });
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| task(ui, session))
+            .inner
+    })
+    .inner
+}
+
+/// What the task that runs does, laid out from the right: the bar, the units, the stage and
+/// a spinner; or that the last task failed. Gives whether it was clicked.
+fn task(ui: &mut egui::Ui, session: &EditorSession) -> bool {
+    if let Some(progress) = session.task_progress() {
+        let response = ui
+            .scope(|ui| {
+                ui.add_space(6.0);
+                let (bar, _) = ui.allocate_exact_size(vec2(BAR_WIDTH, 4.0), Sense::hover());
+                progress_bar(ui, bar, progress.units.map(|units| units.fraction()));
+                if let Some(units) = progress.units {
+                    let units = RichText::new(units_text(units)).monospace().weak();
+                    ui.add(Label::new(units).selectable(false));
+                }
+                ui.add(Label::new(stage_text(&progress)).selectable(false));
+                let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+                spinner(ui, square_at_left(rect, 12.0), ACCENT);
+            })
+            .response;
+        let response = response.interact(Sense::click());
+        let response = response.on_hover_text("Show the progress of the task");
+        return response.clicked();
+    }
+    let failed = session
+        .task_end()
+        .filter(|end| matches!(end.outcome, Outcome::Failed { .. }));
+    if let Some(end) = failed {
+        let text = format!("{} failed", end.task.name());
+        ui.label(RichText::new(text).color(FAILURE));
+    }
+    false
 }
 
 /// What is selected: nothing, one entity by name, or how many entities. The text starts

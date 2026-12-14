@@ -196,12 +196,16 @@ fn req_scene_040_a_unit_that_an_always_loaded_entity_names_is_always_loaded() {
         names(&world.always_loaded),
         ["Street", "Gate", "Bar", "Fence"]
     );
-    // The fence and the gate are one unit there too. The street is not of it.
-    assert_eq!(world.always_loaded.together, [(id(4), id(2))]);
+    // The fence and the gate are one unit there too, and the street is put into a world
+    // with them: it names the fence (REQ-SCENE-039).
+    assert_eq!(
+        world.always_loaded.together,
+        [(id(1), id(4)), (id(4), id(2))]
+    );
     let together = world.always_loaded.clone().into_units();
     assert_eq!(
         names_of(&together.expect("the units")),
-        [vec!["Street"], vec!["Gate", "Bar", "Fence"]]
+        [["Street", "Gate", "Bar", "Fence"]]
     );
 }
 

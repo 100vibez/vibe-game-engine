@@ -53,7 +53,7 @@ fn main() {
 
 ## Choosing effects
 
-The configuration has one field for each job of the frame. Each field chooses one of the engine's versions of that job, and the version holds its settings. "None" is a version like any other: it adds no pass and costs nothing. By default every effect is off.
+The configuration has one field for each job of the frame. Each field chooses one of the engine's versions of that job, and the version holds its settings. "None" is a version like any other: it costs nothing. Only `Surface::None` adds a small pass, which clears the picture. By default every effect is off.
 
 | Field | Versions | Default |
 |---|---|---|
@@ -63,7 +63,8 @@ The configuration has one field for each job of the frame. Each field chooses on
 | `occlusion` | `ScreenSpace(SsaoSettings)`: darkens corners and crevices. `None` | `None` |
 | `indirect_light` | `Probes`: light from the sky only where it can reach, and light that bounces. See [Image-Based Lighting](ibl.md#indirect-light). `SkyOnly` | `SkyOnly` |
 | `reflections` | `ScreenSpace(SsrSettings)`: reflects objects that are visible on screen. `SkyOnly` | `SkyOnly` |
-| `surface` | `Deferred`, `Forward`. See below | `Deferred` |
+| `surface` | `Deferred`, `Forward`. See below. `None`: no solid objects and no sky. See [A 2D game](#a-2d-game) | `Deferred` |
+| `background` | The colour behind everything when `surface` is `None` | Black |
 | `transparent` | `SortedBlended`, `None` | `SortedBlended` |
 | `smoothing` | `Temporal`: temporal anti-aliasing. `Fast(FxaaSettings)`: fast anti-aliasing. `None` | `None` |
 | `exposure` | `Adapting(AutoExposure)`: adapts the brightness to the scene. See [Post-Processing](post-processing.md#automatic-exposure). `Fixed` | `Fixed` |
@@ -115,6 +116,30 @@ Temporal anti-aliasing and indirect light have no settings yet.
 
 `config.surface` chooses how solid objects are shaded. `Deferred` is the default: the surface of each pixel is stored first, and the light is computed once. `Forward` computes it while objects are drawn. The picture does not change.
 
+## A 2D game
+
+`RenderConfig::for_2d()` is the frame of a game without 3D objects: `surface`, `transparent` and `tonemapping` are `None`, and everything else is as in the default frame. The frame has two passes: one clears the picture and the depth, and one brings the picture to the screen.
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let mut config = RenderConfig::for_2d();
+config.background = [0x1d, 0x2b, 0x53]; // #1d2b53
+Game::new().title("A 2D game").render_pipeline_config(config).run();
+```
+
+`background` is red, green and blue as a picture file stores them and as colour pickers show them (sRGB). The colours of materials, lights, fog and texts are linear instead.
+
+In this frame a colour reaches the screen with the bytes that it has in its picture. Whatever changes colours ends that: a curve in `tonemapping`, an `exposure`, bloom, smoothing, or an `output.scale` other than 1.
+
+What holds when `surface` is `None`, whatever the rest of the configuration is:
+
+- Entities with a mesh and a solid or cut-out material are not drawn, and neither is the sky. The scene can have them.
+- Transparent objects, [sprites](sprites.md), texts in the world and a game's own features are drawn over the background. Transparent objects and texts are lit as always. So solid objects that are not drawn still cast shadows on transparent ones, if shadows are on.
+- `occlusion`, `contact_shadows` and `reflections` work on the surfaces of solid objects. With one of them the frame is not put together, and the error in the log names the setting. At the start of a game nothing is drawn then. While the game runs, the frame before goes on.
+- A game's own feature that asks for normals gets the same kind of error, with the name of its pass.
+- The sky and its light are not prepared while nothing in the frame reads them.
+
 ## Changing settings while the game runs
 
 The configuration is a resource. Systems can change it, and the next frame uses the new values:
@@ -137,7 +162,7 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 
 1. Shadow maps: the sun's, if something in them changed, then those of point and spot lights
 2. Indirect light, if it is on: rays are sent, and the probes that need it are updated
-3. Depth and the surface of each pixel: normals, roughness, reflectance, colour and glow. With `Surface::Forward`, only depth, and the surface if SSAO or SSR needs it
+3. Depth and the surface of each pixel: normals, roughness, reflectance, colour and glow. With `Surface::Forward`, only depth, and the surface if SSAO or SSR needs it. With `Surface::None`, this pass only clears the depth and the picture, and passes 7 and 8 are left out
 4. Motion of the camera and of objects, if TAA is on
 5. Depth pyramid, if SSR, SSAO or contact shadows need it
 6. SSAO
