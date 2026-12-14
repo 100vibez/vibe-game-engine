@@ -40,7 +40,7 @@ brings in what most games need:
 | Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
 | Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig` (`RenderConfig::for_2d()` for a [2D game](../rendering/overview.md#a-2d-game)), `FlyCameraPlugin` |
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
-| Sprites | `Sprite`, `PictureRect`, `SpriteAnimation`, `SpriteAnimationEnded`, `Sheet` |
+| Sprites | `Sprite`, `PictureRect`, `PixelArtView`, `SpriteAnimation`, `SpriteAnimationEnded`, `Sheet` |
 | Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
 | Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed` |
 | Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab`, `InputRecorder`, `InputPlayer`, `InputRecording`, `CameraView`, `Ray` |

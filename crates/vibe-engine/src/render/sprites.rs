@@ -11,7 +11,7 @@ use vibe_renderer::{
     SampledView, SpriteFrame, SpritePicture, SpritePlace, SpriteRow, SpriteRun, Sprites,
 };
 
-use super::extraction::{ExtractedSprites, SpriteToDraw};
+use super::extraction::{ArtGrid, CameraData, ExtractedSprites, SpriteToDraw};
 
 /// What the sprites are drawn with, and those of the frame before.
 #[derive(Default)]
@@ -59,7 +59,7 @@ impl SceneSprites {
     pub fn place<'a>(
         &mut self,
         gpu: (&wgpu::Device, &wgpu::Queue),
-        (data, view): (&ExtractedSprites, &Mat4),
+        (data, camera): (&ExtractedSprites, &CameraData),
         has_motion: bool,
         white: &SampledView<'_>,
         texture: impl Fn(AssetId) -> Option<PictureTexture<'a>>,
@@ -77,15 +77,17 @@ impl SceneSprites {
         });
         on_gpu.bind_new(gpu.0, data, texture);
 
-        let order = order_of(&data.sprites, view);
-        let sorted = || order.iter().map(|index| &data.sprites[*index as usize]);
-        let rows: Vec<SpriteRow> = sorted().map(|sprite| sprite.row).collect();
+        let order = order_of(&data.sprites, &camera.view);
+        let rows = on_gpu.rows(data, &order, camera.art_grid.as_ref());
         let runs = on_gpu.runs(data, &order);
-        let before = has_motion.then(|| places_before(&self.before, sorted()));
+        let entities = order
+            .iter()
+            .map(|index| data.sprites[*index as usize].entity);
+        let now = || entities.clone().zip(rows.iter().map(|row| row.place));
+        let before = has_motion.then(|| places_before(&self.before, now()));
         self.before.clear();
         if has_motion {
-            let now = sorted().map(|sprite| (sprite.entity, sprite.row.place));
-            self.before.extend(now);
+            self.before.extend(now());
         }
         on_gpu.sprites.place(gpu, &rows, before.as_deref(), runs)
     }
@@ -116,6 +118,35 @@ impl OnGpu {
             };
             self.pictures.insert(picture.id, known);
         }
+    }
+
+    /// The rows of the sprites in their order, on the grid of the camera if it has one.
+    fn rows(
+        &self,
+        data: &ExtractedSprites,
+        order: &[u32],
+        grid: Option<&ArtGrid>,
+    ) -> Vec<SpriteRow> {
+        let sorted = order.iter().map(|index| &data.sprites[*index as usize]);
+        let Some(grid) = grid else {
+            return sorted.map(|sprite| sprite.row).collect();
+        };
+        // Without its picture a sprite is one pixel large.
+        const NO_PICTURE: [u32; 2] = [1; 2];
+        let size = |id| self.pictures.get(id).map_or(NO_PICTURE, |known| known.size);
+        let sizes: Vec<[u32; 2]> = data.pictures.iter().map(|shown| size(&shown.id)).collect();
+        let on_grid = |sprite: &SpriteToDraw| {
+            let row = sprite.row;
+            let size = match row.rect.map(u32::from) {
+                [_, _, 0, _] => sprite.picture.map_or(NO_PICTURE, |at| sizes[at as usize]),
+                [_, _, width, height] => [width, height],
+            };
+            SpriteRow {
+                place: grid.place(&row.place, row.anchor, size),
+                ..row
+            }
+        };
+        sorted.map(on_grid).collect()
     }
 
     /// The draw calls for the sprites in their order: one for neighbours with the same
@@ -197,17 +228,17 @@ fn runs_of<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<(T, std::ops::Ra
 }
 
 /// Where each sprite was in the frame before. One that was not there has not moved.
-fn places_before<'a>(
+fn places_before(
     before: &[(Entity, SpritePlace)],
-    now: impl Iterator<Item = &'a SpriteToDraw>,
+    now: impl Iterator<Item = (Entity, SpritePlace)>,
 ) -> Vec<SpritePlace> {
     // Most frames have the same sprites in the same order, and need no search.
     let mut by_entity: Option<HashMap<Entity, SpritePlace>> = None;
-    let place = |(index, sprite): (usize, &SpriteToDraw)| match before.get(index) {
-        Some((entity, place)) if *entity == sprite.entity => *place,
+    let place = |(index, (entity, now)): (usize, (Entity, SpritePlace))| match before.get(index) {
+        Some((known, place)) if *known == entity => *place,
         _ => {
             let places = by_entity.get_or_insert_with(|| before.iter().copied().collect());
-            *places.get(&sprite.entity).unwrap_or(&sprite.row.place)
+            *places.get(&entity).unwrap_or(&now)
         }
     };
     now.enumerate().map(place).collect()

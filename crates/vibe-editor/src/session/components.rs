@@ -4,8 +4,8 @@ use uuid::Uuid;
 use vibe_engine::SpriteAnimation;
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
-    Camera, CameraExposure, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
-    Sprite, TextInWorld, TextOnScreen,
+    Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView, PointLight, Skybox,
+    SpotLight, Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_scene::ComponentData;
 
@@ -26,6 +26,8 @@ pub enum NewComponent {
     Material,
     /// A shape or a model.
     Mesh,
+    /// Keeps pixel art sharp in the view of the camera.
+    PixelArtView,
     /// A light from one point in all directions.
     PointLight,
     /// How physics moves the entity.
@@ -46,13 +48,14 @@ pub enum NewComponent {
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Camera,
         Self::CameraExposure,
         Self::Collider,
         Self::DirectionalLight,
         Self::Material,
         Self::Mesh,
+        Self::PixelArtView,
         Self::PointLight,
         Self::RigidBody,
         Self::Skybox,
@@ -73,6 +76,7 @@ impl NewComponent {
             Self::DirectionalLight => "DirectionalLight",
             Self::Material => "Material",
             Self::Mesh => "Mesh",
+            Self::PixelArtView => "PixelArtView",
             Self::PointLight => "PointLight",
             Self::RigidBody => "RigidBody",
             Self::Skybox => "Skybox",
@@ -94,6 +98,7 @@ impl NewComponent {
             Self::DirectionalLight => ComponentData::from_value(&DirectionalLight::default()),
             Self::Material => ComponentData::from_value(&Material::default()),
             Self::Mesh => ComponentData::from_value(&Mesh::default()),
+            Self::PixelArtView => ComponentData::from_value(&PixelArtView::default()),
             Self::PointLight => ComponentData::from_value(&PointLight::default()),
             Self::RigidBody => ComponentData::from_value(&RigidBodyType::default()),
             Self::Skybox => ComponentData::from_value(&Skybox::default()),

@@ -101,7 +101,7 @@ fn req_phys_003_the_picture_and_its_motion_follow_the_drawn_poses() {
 
         *plain.get_mut::<Transform>(copy).expect("a transform") = Transform::from_position(place);
         compute_global_transforms(&mut plain);
-        let scene = extract_scene_data(&mut plain, 1.0);
+        let scene = extract_scene_data(&mut plain, (1, 1));
         without.draw(&plain, &scene);
 
         let picture = with.picture();
@@ -156,7 +156,7 @@ fn req_phys_003_a_body_at_rest_uploads_nothing_and_draws_no_shadow_map() {
 
     for counts in counts(&mut with, &mut app, 8) {
         compute_global_transforms(&mut plain);
-        let scene = extract_scene_data(&mut plain, 1.0);
+        let scene = extract_scene_data(&mut plain, (1, 1));
         assert_eq!(counts, without.draw(&plain, &scene));
     }
 }
