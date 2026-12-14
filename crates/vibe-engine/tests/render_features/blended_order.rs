@@ -14,10 +14,9 @@ const GREEN: Vec3 = Vec3::new(0.0, 1.0, 0.0);
 /// Where the cameras are, which look to -Z.
 const EYE: Vec3 = Vec3::new(0.0, 0.0, 10.0);
 
-/// A camera without perspective whose view is 12 units high and fits the pictures of the
-/// tests. The only place of these tests that depends on how such a camera is described.
+/// A camera without perspective whose view is 12 units high.
 fn orthographic() -> Camera {
-    Camera::orthographic(12.0, WIDTH as f32 / HEIGHT as f32, 0.1, 100.0)
+    Camera::orthographic(12.0, 0.1, 100.0)
 }
 
 fn perspective() -> Camera {
