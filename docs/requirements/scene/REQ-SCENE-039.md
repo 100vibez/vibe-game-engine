@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-039 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine`, `vibe-scene` |
 
@@ -38,7 +38,7 @@ A measurement, stated in this file when the requirement is built: a load point t
 
 ### As built (issue #591)
 
-The parts of a world of a pack are read on a thread and put into the running world unit by unit, within a budget: criteria 1 to 10. Criterion 6 did not hold in one case then, which issue #604 (REQ-SCENE-040) closed for a cell and issue #662 for the always loaded part. **Open, so the status is `Accepted`:** the limit in milliseconds that the notes leave to the maintainer.
+The parts of a world of a pack are read on a thread and put into the running world unit by unit, within a budget: criteria 1 to 10. Criterion 6 did not hold in one case then, which issue #604 (REQ-SCENE-040) closed for a cell and issue #662 for the always loaded part. The status was `Accepted` until issue #707, for a limit in milliseconds that the notes left to the maintainer.
 
 **The thread.** `Worlds` of `vibe-engine` has one thread, `vibe-worlds`, which is started with the first read. A read is the header of a world with its always loaded part, or one cell: the bytes are read from the pack, expanded, checked against their hash and decoded there, and a part is divided into its units there. The reads are done in the order in which they were asked for, and the engine asks for the cells of a frame the nearest first. The entities of the always loaded part that carry a setting of the scene are found there too. A read that panics fails its part and not the thread. When the thread cannot be started, a read is done on the main thread, in the frame that asks for it.
 
@@ -93,7 +93,7 @@ Tests: `crates/vibe-engine/tests/world_loading.rs` and `crates/vibe-engine/tests
 
 ### As built (issue #662)
 
-Criterion 6 holds in the always loaded part too. Nothing else of the requirement changed. The status stays `Accepted` for the limit in milliseconds.
+Criterion 6 holds in the always loaded part too. Nothing else of the requirement changed. The status stayed `Accepted` then, for the limit in milliseconds.
 
 **The case.** An entity that is always loaded for its size, for a mark or for a component is a unit of its own in the always loaded part. A component of it can name another entity of that part (`EntityRef`). The two were put into the running world in two frames, and the component was left out until the last unit of the part was there. A system could see the entity without that one component while the world was `Waiting`.
 
@@ -110,9 +110,13 @@ Criterion 6 holds in the always loaded part too. Nothing else of the requirement
 
 Tests: `req_scene_039_always_loaded_entities_that_name_each_other_appear_together` in `crates/vibe-engine/tests/world_parts.rs`, a game with a pack, with a budget of zero and with a large one; `req_scene_039_always_loaded_entities_that_name_each_other_are_one_unit` and `req_scene_039_no_unit_of_the_always_loaded_part_waits_for_another` in `crates/vibe-scene/tests/world_references/loaded.rs`. A header of version 2 is refused in `req_scene_036_a_header_of_another_version_is_refused` of `crates/vibe-engine/tests/world_pack.rs`.
 
+### Status (issue #707)
+
+The maintainer decided on 2026-12-14 that the status is `Verified`, with no limit in milliseconds. A limit is not one of the criteria. The ten criteria are built and have the tests that the two sections above name. Nothing of the code or of the criteria changed for it.
+
 ## Notes
 
-No limit in milliseconds is set here. ADR-0011 leaves the limits to these requirements, "from measurements of this engine", and there is no measurement of a world yet. The maintainer sets the limit when the first one is there.
+No limit in milliseconds is set here. ADR-0011 leaves the limits to these requirements, "from measurements of this engine". The measurement above is of a game without a window and without a renderer, on one machine. A limit can be set as a new criterion when a world with a renderer has been measured.
 
 The models and pictures that the entities of a cell name are loaded as for any entity (REQ-ASSET-009). A cell is loaded when its entities are in the world; their assets can still be loading. A game waits for them with the marks of REQ-ASSET-007.
 
