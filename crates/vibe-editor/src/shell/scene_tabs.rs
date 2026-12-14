@@ -37,31 +37,77 @@ fn show_tabs(ui: &mut egui::Ui, session: &EditorSession, unsaved: &[u64]) -> Opt
     for tab in session.scenes.tab_info() {
         let is_unsaved = unsaved.contains(&tab.tab_id);
         action = show_tab(ui, &tab, is_unsaved).or(action);
-        ui.separator();
     }
     action
 }
 
 /// The tab of one scene: its name, which activates it, and a button that closes it.
 fn show_tab(ui: &mut egui::Ui, tab: &crate::scene::TabInfo, is_unsaved: bool) -> Option<TabAction> {
+    use super::theme::{self, ic};
     let name = &tab.name;
-    let (text, described) = if is_unsaved {
-        (
-            format!("{name} {UNSAVED_MARK}"),
-            format!("Scene {name}, unsaved changes"),
-        )
+    let font = egui::FontId::proportional(12.5);
+    let text_colour = if tab.active {
+        theme::TEXT
     } else {
-        (name.clone(), format!("Scene {name}"))
+        theme::TEXT_2
     };
-    let mut action = None;
-    let button = egui::Button::selectable(tab.active, text);
-    if ui.add(button).accessible_name(described).clicked() {
-        action = Some(TabAction::Activate(tab.tab_id));
+    let galley = ui.painter().layout_no_wrap(name.clone(), font, text_colour);
+    let width = galley.size().x + 64.0;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 30.0), egui::Sense::click());
+    let fill = if tab.active {
+        theme::BG_PANEL
+    } else if response.hovered() {
+        theme::BG_RAISED
+    } else {
+        egui::Color32::TRANSPARENT
+    };
+    let top = egui::CornerRadius {
+        nw: 6,
+        ne: 6,
+        sw: 0,
+        se: 0,
+    };
+    ui.painter().rect_filled(
+        rect.shrink2(egui::vec2(0.0, 0.0))
+            .with_min_y(rect.top() + 3.0),
+        top,
+        fill,
+    );
+    if tab.active {
+        let line = egui::Rect::from_min_size(
+            rect.min + egui::vec2(6.0, 3.0),
+            egui::vec2(rect.width() - 12.0, 2.0),
+        );
+        ui.painter().rect_filled(line, 1, theme::ACCENT);
     }
-    let close = egui::Button::new("\u{00d7}").frame(false).small();
-    let close = ui.add(close).on_hover_text("Close the scene");
-    if close.accessible_name(format!("Close {name}")).clicked() {
-        action = Some(TabAction::Close(tab.tab_id));
+    let mid = rect.center().y + 1.5;
+    ui.painter().text(
+        egui::pos2(rect.left() + 10.0, mid),
+        egui::Align2::LEFT_CENTER,
+        ic::SCENE.to_string(),
+        egui::FontId::new(13.0, theme::icons()),
+        theme::TEXT_2,
+    );
+    ui.painter().galley(
+        egui::pos2(rect.left() + 30.0, mid - galley.size().y / 2.0),
+        galley,
+        text_colour,
+    );
+    let (mark, family) = if is_unsaved {
+        ("\u{25cf}".to_string(), egui::FontFamily::Proportional)
+    } else {
+        (ic::CLOSE.to_string(), theme::icons())
+    };
+    ui.painter().text(
+        egui::pos2(rect.right() - 12.0, mid),
+        egui::Align2::CENTER_CENTER,
+        mark,
+        egui::FontId::new(11.0, family),
+        theme::TEXT_3,
+    );
+    let mut action = None;
+    if response.clicked() {
+        action = Some(TabAction::Activate(tab.tab_id));
     }
     action
 }

@@ -7,14 +7,14 @@ use super::{Action, Fields, TextTarget};
 
 /// Draws the section of the tags of `entity`.
 pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityData) {
-    egui::CollapsingHeader::new("Tags")
-        .default_open(true)
-        .show(ui, |ui| {
-            if !entity.tags.is_empty() {
-                ui.horizontal_wrapped(|ui| tag_buttons(fields, ui, entity));
-            }
-            new_tag(fields, ui, entity);
-        });
+    use crate::shell::theme::{self, ic};
+    let id = ui.make_persistent_id("tags_section");
+    crate::shell::proto::section(ui, id, ic::TAG, theme::TEXT_2, "Tags", |ui| {
+        if !entity.tags.is_empty() {
+            ui.horizontal_wrapped(|ui| tag_buttons(fields, ui, entity));
+        }
+        new_tag(fields, ui, entity);
+    });
 }
 
 /// Each tag, as a button that removes it.
@@ -38,7 +38,8 @@ fn tag_button(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityData, t
 /// The field whose text becomes a new tag when it loses the focus, as by Enter.
 fn new_tag(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityData) {
     ui.horizontal(|ui| {
-        let label = ui.label("New tag");
+        let label = ui.label(egui::RichText::new("New tag").color(crate::shell::theme::TEXT_2));
+        ui.add_space(112.0 - label.rect.width() - 6.0);
         let id = ui.make_persistent_id("new_tag");
         fields
             .text_field(ui, id, "", TextTarget::NewTag(entity.id))

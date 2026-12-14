@@ -16,6 +16,8 @@ const INDENT: f32 = 16.0;
 /// What the Hierarchy pane remembers between frames.
 #[derive(Default)]
 pub(super) struct HierarchyState {
+    /// PROTOTYPE: the search text.
+    search: String,
     /// Entities whose children are hidden.
     collapsed: HashSet<Uuid>,
     /// The row the next Shift + click extends the selection from.
@@ -40,6 +42,32 @@ struct Row {
     name: String,
     depth: usize,
     has_children: bool,
+    glyph: char,
+    colour: egui::Color32,
+    enabled: bool,
+}
+
+/// PROTOTYPE (#661): the icon of an entity from what it has.
+fn kind_of(entity: &vibe_scene::EntityData) -> (char, egui::Color32) {
+    use super::theme::{self, ic};
+    let has = |name: &str| entity.components.contains_key(name);
+    if has("Camera") {
+        (ic::CAMERA, theme::hex_pub(0xB48CF0))
+    } else if has("DirectionalLight") || has("PointLight") || has("SpotLight") {
+        (ic::DIRECTIONAL_LIGHT, theme::WARN)
+    } else if has("Skybox") {
+        (ic::SKY, theme::hex_pub(0x6CC4E8))
+    } else if has("Player") || has("CharacterController") {
+        (ic::CHARACTER, theme::OK)
+    } else if has("Door") || has("LevelExit") {
+        (ic::DOOR, theme::hex_pub(0x7FB0FF))
+    } else if has("Mesh") {
+        (ic::MESH, theme::hex_pub(0x7FB0FF))
+    } else if has("Collider") {
+        (ic::COLLIDER, theme::TEXT_2)
+    } else {
+        (ic::APP, theme::TEXT_3)
+    }
 }
 
 /// What the user did to the tree this frame. Applied after the rows are drawn.
@@ -68,9 +96,11 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut H
     let can_paste = !session.clipboard().is_empty();
     let mut actions = Vec::new();
 
+    header(ui, state);
     egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
             let mut tree = Tree {
                 rows: &rows,
                 selection: &selection,
@@ -90,6 +120,24 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut H
 }
 
 /// The rows of the tree in display order, skipping the children of collapsed entities.
+/// PROTOTYPE (#661): the search field and the button that creates an entity.
+fn header(ui: &mut egui::Ui, state: &mut HierarchyState) {
+    egui::Frame::new()
+        .inner_margin(egui::Margin {
+            left: 8,
+            right: 8,
+            top: 6,
+            bottom: 6,
+        })
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let width = ui.available_width() - 32.0;
+                super::proto::search_field(ui, &mut state.search, "Search entities", width);
+                super::proto::icon_button(ui, super::theme::ic::ADD, false, "Create an entity");
+            });
+        });
+}
+
 fn visible_rows(document: &SceneDocument, collapsed: &HashSet<Uuid>) -> Vec<Row> {
     fn visit(
         document: &SceneDocument,
@@ -102,11 +150,15 @@ fn visible_rows(document: &SceneDocument, collapsed: &HashSet<Uuid>) -> Vec<Row>
             return;
         };
         let children: Vec<Uuid> = document.children_of(id).map(|child| child.id).collect();
+        let (glyph, colour) = kind_of(entity);
         rows.push(Row {
             id,
             name: entity.name.clone(),
             depth,
             has_children: !children.is_empty(),
+            glyph,
+            colour,
+            enabled: entity.enabled,
         });
         if !collapsed.contains(&id) {
             for child in children {
@@ -132,74 +184,102 @@ struct Tree<'a> {
 
 impl Tree<'_> {
     fn row(&mut self, ui: &mut egui::Ui, row: &Row) {
-        ui.horizontal(|ui| {
-            ui.add_space(INDENT * row.depth as f32);
-            self.arrow(ui, row);
-            if self.state.rename.as_ref().is_some_and(|r| r.id == row.id) {
-                self.rename_field(ui);
-            } else {
-                self.label(ui, row);
-            }
-        });
-    }
-
-    /// The arrow that hides or shows the children. A row with no children gets its space.
-    fn arrow(&mut self, ui: &mut egui::Ui, row: &Row) {
-        let size = egui::Vec2::splat(ui.spacing().icon_width);
-        if !row.has_children {
-            ui.allocate_exact_size(size, egui::Sense::hover());
-            return;
-        }
-        let collapsed = self.state.collapsed.contains(&row.id);
-        let (_, response) = ui.allocate_exact_size(size, egui::Sense::click());
-        let verb = if collapsed { "Expand" } else { "Collapse" };
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{verb} {}", row.name))
-        });
-        let openness = if collapsed { 0.0 } else { 1.0 };
-        egui::collapsing_header::paint_default_icon(ui, openness, &response);
-        if response.clicked() {
-            if collapsed {
-                self.state.collapsed.remove(&row.id);
-            } else {
-                self.state.collapsed.insert(row.id);
-            }
-        }
-    }
-
-    fn label(&mut self, ui: &mut egui::Ui, row: &Row) {
+        use super::theme::{self, ic};
         let selected = self.selection.contains(&row.id);
-        let button = egui::Button::selectable(selected, row.name.as_str())
-            .sense(egui::Sense::click_and_drag());
-        let response = ui.add(button);
-
+        let width = ui.available_width();
+        let (rect, response) =
+            ui.allocate_exact_size(egui::vec2(width, theme::ROW), egui::Sense::click_and_drag());
+        let index = self.rows.iter().position(|r| r.id == row.id).unwrap_or(0);
+        let painter = ui.painter();
+        if selected {
+            painter.rect_filled(rect, 0.0, theme::SELECTION);
+            painter.rect_filled(
+                egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height())),
+                0.0,
+                theme::ACCENT,
+            );
+        } else if response.hovered() {
+            painter.rect_filled(rect, 0.0, theme::BG_HOVER);
+        } else if index % 2 == 1 {
+            painter.rect_filled(rect, 0.0, egui::Color32::from_white_alpha(4));
+        }
+        let mid = rect.center().y;
+        let x = rect.left() + 8.0 + INDENT * row.depth as f32;
+        let glyph = |x: f32, s: String, size: f32, colour: egui::Color32| {
+            painter.text(
+                egui::pos2(x, mid),
+                egui::Align2::LEFT_CENTER,
+                s,
+                egui::FontId::new(size, theme::icons()),
+                colour,
+            )
+        };
+        let text = |x: f32, s: String, size: f32, colour: egui::Color32| {
+            painter.text(
+                egui::pos2(x, mid),
+                egui::Align2::LEFT_CENTER,
+                s,
+                egui::FontId::proportional(size),
+                colour,
+            )
+        };
+        if row.has_children {
+            let caret = if self.state.collapsed.contains(&row.id) {
+                ic::EXPAND
+            } else {
+                ic::COLLAPSE
+            };
+            glyph(x, caret.to_string(), 11.0, theme::TEXT_2);
+        }
+        let dim = if row.enabled { 1.0 } else { 0.45 };
+        glyph(
+            x + 16.0,
+            row.glyph.to_string(),
+            15.0,
+            row.colour.gamma_multiply(dim),
+        );
+        let name_colour = if row.enabled {
+            theme::TEXT
+        } else {
+            theme::TEXT_3
+        };
+        text(x + 38.0, row.name.clone(), 12.5, name_colour);
+        let hidden = !row.enabled;
+        if response.hovered() || selected || hidden {
+            let eye = if hidden { ic::HIDDEN } else { ic::VISIBLE };
+            glyph(rect.right() - 44.0, eye.to_string(), 14.0, theme::TEXT_2);
+            glyph(
+                rect.right() - 22.0,
+                ic::UNLOCKED.to_string(),
+                14.0,
+                theme::TEXT_3,
+            );
+        }
         if response.double_clicked() {
             self.actions.push(Action::StartRename(row.id));
         } else if response.clicked() {
-            self.click(ui, row.id);
+            if row.has_children
+                && response
+                    .interact_pointer_pos()
+                    .is_some_and(|p| p.x < x + 14.0)
+            {
+                if !self.state.collapsed.remove(&row.id) {
+                    self.state.collapsed.insert(row.id);
+                }
+            } else {
+                self.click(ui, row.id);
+            }
         }
-        if response.secondary_clicked() && !selected {
-            self.actions.push(Action::Select(vec![row.id]));
+        if self.state.rename.as_ref().is_some_and(|r| r.id == row.id) {
+            let field = egui::Rect::from_min_max(
+                egui::pos2(x + 34.0, rect.top() + 1.0),
+                egui::pos2(rect.right() - 8.0, rect.bottom() - 1.0),
+            );
+            ui.scope_builder(egui::UiBuilder::new().max_rect(field), |ui| {
+                self.rename_field(ui)
+            });
         }
         response.context_menu(|ui| self.context_menu(ui, Some(row.id)));
-
-        if response.drag_started() {
-            let dragged = if selected {
-                self.selection.to_vec()
-            } else {
-                vec![row.id]
-            };
-            response.dnd_set_drag_payload(DraggedEntities(dragged));
-        }
-        if response.dnd_hover_payload::<DraggedEntities>().is_some() {
-            let stroke = ui.visuals().selection.stroke;
-            ui.painter()
-                .rect_stroke(response.rect, 2.0, stroke, egui::StrokeKind::Inside);
-        }
-        if let Some(dragged) = response.dnd_release_payload::<DraggedEntities>() {
-            self.actions
-                .push(Action::Reparent(dragged.0.clone(), Some(row.id)));
-        }
     }
 
     /// A click selects the row; with Ctrl (Cmd on macOS) it adds or removes it; with Shift it

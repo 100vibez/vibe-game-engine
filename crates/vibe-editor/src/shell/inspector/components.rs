@@ -18,7 +18,7 @@ const NUMBER_SPEED: f64 = 0.1;
 /// How much a whole-number field changes per point of drag.
 const WHOLE_NUMBER_SPEED: f64 = 0.25;
 /// The widest that the name of a field is drawn, in points.
-const LABEL_WIDTH: f32 = 100.0;
+const LABEL_WIDTH: f32 = 112.0;
 
 /// Draws a section for each component of `entity`, in alphabetical order.
 pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityData) {
@@ -27,19 +27,33 @@ pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityDa
     let session = fields.session;
     for name in names {
         let data = &entity.components[name];
-        egui::CollapsingHeader::new(name.as_str())
-            .id_salt(("component", name))
-            .default_open(true)
-            .show(ui, |ui| {
-                let component = Component {
-                    entity: entity.id,
-                    name,
-                    data,
-                    kind: session.component_type(name),
-                };
-                component.show(fields, ui);
-                component.remove_button(fields, ui);
-            });
+        let (glyph, colour) = component_icon(name);
+        let id = ui.make_persistent_id(("component", name));
+        crate::shell::proto::section(ui, id, glyph, colour, name, |ui| {
+            let component = Component {
+                entity: entity.id,
+                name,
+                data,
+                kind: session.component_type(name),
+            };
+            component.show(fields, ui);
+            let _ = &component;
+        });
+    }
+}
+
+/// PROTOTYPE (#661): the icon of a component section.
+fn component_icon(name: &str) -> (char, egui::Color32) {
+    use crate::shell::theme::{self, ic};
+    match name {
+        "Mesh" => (ic::MESH, theme::hex_pub(0x7FB0FF)),
+        "Material" => (ic::MATERIAL, theme::hex_pub(0xE88BC4)),
+        "Collider" => (ic::COLLIDER, theme::OK),
+        "RigidBody" => (ic::RIGID_BODY, theme::OK),
+        "Camera" => (ic::CAMERA, theme::hex_pub(0xB48CF0)),
+        "DirectionalLight" => (ic::DIRECTIONAL_LIGHT, theme::WARN),
+        "Skybox" => (ic::SKY, theme::hex_pub(0x6CC4E8)),
+        _ => (ic::SCRIPT, theme::TEXT_2),
     }
 }
 
@@ -51,12 +65,26 @@ pub(super) fn add_menu(
     entity: Uuid,
     addable: &Addable,
 ) {
-    ui.separator();
+    ui.add_space(10.0);
     let mut chosen = None;
     let any = !addable.built_in.is_empty() || !addable.game.is_empty();
     ui.add_enabled_ui(any, |ui| {
-        ui.menu_button("Add Component", |ui| {
-            chosen = clicked_item(ui, entity, addable);
+        use crate::shell::theme;
+        let text = theme::icon_text(
+            theme::ic::ADD,
+            "Add Component",
+            12.5,
+            theme::TEXT_2,
+            theme::TEXT,
+        );
+        let button = egui::Button::new(text)
+            .min_size(egui::vec2(ui.available_width() - 20.0, 28.0))
+            .fill(crate::shell::theme::BG_RAISED);
+        ui.horizontal(|ui| {
+            ui.add_space(10.0);
+            egui::containers::menu::MenuButton::from_button(button).ui(ui, |ui| {
+                chosen = clicked_item(ui, entity, addable);
+            });
         });
     });
     fields.actions.extend(chosen);
@@ -106,6 +134,8 @@ impl Component<'_> {
         }
         egui::Grid::new(("component_values", self.name))
             .num_columns(2)
+            .spacing([8.0, 4.0])
+            .min_row_height(24.0)
             .show(ui, |ui| {
                 for key in self.keys(values) {
                     let value = self.value_of(values, &key);
@@ -293,9 +323,21 @@ impl Component<'_> {
 /// The name of a field. A long name is cut short, so that the fields keep their room in a
 /// narrow pane; the whole name is shown when the pointer is over it.
 pub(super) fn label(ui: &mut egui::Ui, key: &str) {
+    let mut words = String::new();
+    for (i, word) in key.split('_').enumerate() {
+        if i > 0 {
+            words.push(' ');
+        }
+        let mut chars = word.chars();
+        if let Some(first) = chars.next() {
+            words.extend(first.to_uppercase());
+            words.push_str(chars.as_str());
+        }
+    }
     ui.scope(|ui| {
-        ui.set_max_width(LABEL_WIDTH);
-        ui.add(egui::Label::new(key).truncate());
+        ui.set_width(LABEL_WIDTH);
+        let text = egui::RichText::new(words).color(crate::shell::theme::TEXT_2);
+        ui.add(egui::Label::new(text).truncate());
     });
 }
 

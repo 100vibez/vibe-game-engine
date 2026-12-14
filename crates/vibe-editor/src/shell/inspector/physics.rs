@@ -54,7 +54,7 @@ pub(super) fn rigid_body(component: &Component<'_>, fields: &mut Fields<'_>, ui:
     let current = component.data.as_json();
     let shown = name_of(current).unwrap_or_else(|| current.to_string());
     rows("rigid_body").show(ui, |ui| {
-        ui.label("type");
+        super::components::label(ui, "type");
         let chosen = choice(ui, "RigidBody type", &shown, &kinds);
         ui.end_row();
         if let Some(kind) = chosen {
@@ -105,7 +105,7 @@ fn surface_row(
         component.row(fields, ui, key, value);
         return;
     }
-    ui.label(key);
+    super::components::label(ui, key);
     let name = format!("Collider {key}");
     if let Some((number, drag)) = real(fields, ui, value, speed, range, &name) {
         component.set(fields, key, number, drag);
@@ -121,7 +121,7 @@ fn shape_rows(fields: &mut Fields<'_>, ui: &mut egui::Ui, shape: &Value) -> Opti
 
     let shapes = new_shapes();
     let names: Vec<String> = shapes.iter().map(|(name, _)| name.clone()).collect();
-    ui.label("shape");
+    super::components::label(ui, "shape");
     let chosen = choice(ui, "Collider shape", shown, &names);
     ui.end_row();
     let mut change = chosen.map(|index| {
@@ -200,7 +200,7 @@ fn keep_sizes(new: &Value, before: Option<&Value>) -> Value {
 fn size_rows(fields: &mut Fields<'_>, ui: &mut egui::Ui, sizes: &Value) -> Option<Change> {
     let mut change = None;
     for (key, size) in sizes.as_object()? {
-        ui.label(key);
+        super::components::label(ui, key);
         let name = format!("Collider {key}");
         let new = match size.as_array() {
             Some(items) => real_row(fields, ui, items, &name),
@@ -259,7 +259,10 @@ fn summary(ui: &mut egui::Ui, text: &str) {
 }
 
 fn rows(id: &str) -> egui::Grid {
-    egui::Grid::new(("component_values", id)).num_columns(2)
+    egui::Grid::new(("component_values", id))
+        .num_columns(2)
+        .spacing([8.0, 4.0])
+        .min_row_height(24.0)
 }
 
 /// The data of a value as a scene stores it.

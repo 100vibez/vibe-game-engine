@@ -9,6 +9,7 @@ mod camera;
 mod gizmo;
 mod markers;
 mod menu;
+mod overlay;
 mod pick;
 mod toolbar;
 
@@ -39,7 +40,9 @@ pub(super) fn show(
     link: &mut ViewportLink,
     state: &mut ViewportState,
 ) {
-    toolbar::show(ui, session);
+    if std::env::var_os("MOCK_OLD").is_some() {
+        toolbar::show(ui, session);
+    }
     let rect = ui.available_rect_before_wrap();
     let scale = ui.ctx().pixels_per_point();
     link.rect = rect;
@@ -70,6 +73,7 @@ pub(super) fn show(
     let view = View::new(rect, session);
     markers::paint(&ui.painter_at(rect), &view, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
+    overlay::show(ui, rect, session);
     if let Some(text) = session.left_out_text() {
         missing(ui, rect, text);
     }

@@ -12,6 +12,10 @@ const JETBRAINS_MONO_NL: &[u8] = vibe_text::BUILTIN_FONT;
 ///
 /// egui's bundled fonts stay as a fallback for the characters these two do not have.
 pub fn install_fonts(ctx: &egui::Context) {
+    if std::env::var_os("MOCK_OLD").is_none() {
+        super::theme::install(ctx);
+        return;
+    }
     let mut fonts = FontDefinitions::default();
     for (name, bytes, family) in [
         ("Inter", INTER, FontFamily::Proportional),

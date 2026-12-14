@@ -12,13 +12,17 @@ mod console_log;
 mod dialogs;
 mod fonts;
 mod hierarchy;
+pub(crate) mod icons;
 mod inspector;
 mod layout;
 mod menu;
 mod panes;
+mod proto;
 mod saved_layout;
 mod scene_tabs;
 mod status;
+mod theme;
+mod topbar;
 mod viewport;
 
 use egui_tiles::Tree;
@@ -93,14 +97,51 @@ impl EditorShell {
     /// Draws the whole editor into `ui`.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        if std::env::var_os("MOCK_SHEET").is_some() {
+            egui::CentralPanel::default().show(ui, proto::contact_sheet);
+            return;
+        }
         self.shortcuts(&ctx);
         self.autosave(&ctx);
         self.watch_game(&ctx);
-        egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
-        egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
-        egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
+        let bar = egui::Frame::new()
+            .fill(theme::BG_BASE)
+            .inner_margin(egui::Margin::symmetric(8, 4));
+        egui::Panel::top("menu_bar")
+            .frame(bar)
+            .show_separator_line(false)
+            .show(ui, |ui| self.top_bar(ui));
+        egui::Panel::top("scene_tabs")
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::BG_BASE)
+                    .inner_margin(egui::Margin {
+                        left: 6,
+                        right: 6,
+                        top: 0,
+                        bottom: 0,
+                    }),
+            )
+            .show_separator_line(false)
+            .show(ui, |ui| self.scene_tabs(ui));
+        egui::Panel::bottom("status_bar")
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::BG_BASE)
+                    .inner_margin(egui::Margin::symmetric(10, 3)),
+            )
+            .show_separator_line(false)
+            .show(ui, |ui| topbar::status_bar(ui, &self.session));
         self.collect_notices();
-        egui::CentralPanel::default().show(ui, |ui| {
+        let central = egui::Frame::new()
+            .fill(theme::BG_BASE)
+            .inner_margin(egui::Margin {
+                left: 4,
+                right: 4,
+                top: 0,
+                bottom: 0,
+            });
+        egui::CentralPanel::default().frame(central).show(ui, |ui| {
             let mut behavior = panes::PaneBehavior {
                 session: &mut self.session,
                 viewport: &mut self.viewport,
@@ -112,6 +153,7 @@ impl EditorShell {
             };
             self.tree.ui(&mut behavior, ui);
         });
+        topbar::toast(&ctx);
         self.dialogs_ui(&ctx);
         self.session.remember_open_scenes();
     }

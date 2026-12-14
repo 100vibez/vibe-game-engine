@@ -61,12 +61,16 @@ struct Content {
 
 impl Content {
     fn load(root: &Path, cache_dir: PathBuf) -> Self {
-        Self {
+        let mut content = Self {
             tree: scan::scan(root),
             current: root.to_path_buf(),
             expanded: HashSet::from([root.to_path_buf()]),
             thumbnails: Thumbnails::new(cache_dir),
+        };
+        if let Some(dir) = std::env::var_os("MOCK_ASSETS_DIR") {
+            content.navigate(root.join(dir));
         }
+        content
     }
 
     /// Reads the content folder again, keeping the current folder when it still exists.
@@ -138,7 +142,6 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut A
 
     let mut actions = Vec::new();
     toolbar(ui, &mut state.search, &mut state.filter, &mut actions);
-    ui.separator();
     egui::Panel::left("assets_folders")
         .resizable(true)
         .default_size(TREE_WIDTH)
@@ -171,29 +174,54 @@ fn toolbar(
     filter: &mut TypeFilter,
     actions: &mut Vec<Action>,
 ) {
-    ui.horizontal(|ui| {
-        ui.add(
-            egui::TextEdit::singleline(search)
-                .hint_text("Search assets")
-                .desired_width(160.0),
-        );
-        if !search.is_empty() && ui.button("Clear").clicked() {
-            search.clear();
-        }
-        ui.separator();
-        for choice in TypeFilter::ALL {
-            if ui
-                .add(egui::Button::selectable(*filter == choice, choice.label()))
-                .clicked()
-            {
-                *filter = choice;
-            }
-        }
-        ui.separator();
-        if ui.button("Refresh").clicked() {
-            actions.push(Action::Refresh);
-        }
-    });
+    use super::theme::{self, ic};
+    egui::Frame::new()
+        .inner_margin(egui::Margin {
+            left: 8,
+            right: 8,
+            top: 6,
+            bottom: 6,
+        })
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let import = egui::Button::new(theme::icon_text(
+                    ic::ADD,
+                    "Import",
+                    12.5,
+                    theme::TEXT_2,
+                    theme::TEXT,
+                ))
+                .fill(theme::BG_RAISED)
+                .min_size(egui::vec2(0.0, 26.0));
+                ui.add(import);
+                ui.add_space(4.0);
+                super::proto::search_field(ui, search, "Search assets", 220.0);
+                let label = filter.label();
+                let shown = if *filter == TypeFilter::All {
+                    "All types"
+                } else {
+                    label
+                };
+                if super::proto::pill(ui, ic::FILTER, shown, true).clicked() {
+                    let all = TypeFilter::ALL;
+                    let i = all.iter().position(|f| f == filter).unwrap_or(0);
+                    *filter = all[(i + 1) % all.len()];
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if super::proto::icon_button(ui, ic::REFRESH, false, "Refresh").clicked() {
+                        actions.push(Action::Refresh);
+                    }
+                    super::proto::icon_button(ui, ic::LIST_VIEW, false, "List");
+                    super::proto::icon_button(ui, ic::GRID, true, "Grid");
+                    let mut size = 88.0_f32;
+                    ui.add_sized(
+                        [90.0, 20.0],
+                        egui::Slider::new(&mut size, 48.0..=160.0).show_value(false),
+                    );
+                    ui.label(theme::icon(ic::TEXTURE, 13.0, theme::TEXT_3));
+                });
+            });
+        });
 }
 
 fn apply(action: Action, ctx: &egui::Context, session: &mut EditorSession, content: &mut Content) {
