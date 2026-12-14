@@ -12,20 +12,21 @@ The levels of the demo game are made of glTF models, and their colliders have to
 
 `vibe-physics` knows nothing of assets; `vibe-engine` loads models on threads into the store `Assets<GltfScene>` (ADR-0013, REQ-ASSET-009). Cooking a large triangle mesh for the physics library (the tree of boxes over the triangles, the joined vertices) takes about 130 ms for 320 000 triangles, too long for a frame.
 
-How others do it:
+How others do it. Three shipped engines were looked at:
 
-- **Unity.** A `MeshCollider` component names a mesh (`sharedMesh`) and has a `convex` switch. A mesh that is not convex works on static colliders and kinematic bodies only; a convex one has at most 255 triangles. `cookingOptions` choose the cleaning, the welding of vertices and the speed of the cooking. A mesh is cooked when it is given to the collider, on the main thread; `Physics.BakeMesh` cooks it beforehand on any thread, from a job.
-- **Godot.** `Mesh.create_trimesh_shape()` gives a `ConcavePolygonShape3D`, for static bodies, and `Mesh.create_convex_shape(clean, simplify)` a `ConvexPolygonShape3D`. The editor does this from the Mesh menu, and also makes several convex shapes (convex decomposition); the import makes them from names such as `-col`. The points are saved in the scene, as a resource.
-- **Unreal.** The collision is part of the static mesh asset: simple collision (boxes, spheres, capsules, convex parts, made by hand or by convex decomposition) and complex collision (the triangles of one level of detail, or another mesh). "Use complex collision as simple" lets the triangles be the shape of a body that does not move. Collision is cooked in the editor and shipped cooked.
+- **How a collider gets the shape of a model.** In one, a component of its own names a mesh and has a switch for a convex shape. In one, a call makes a shape from a mesh, of its triangles or convex; the editor does this from a menu, and the import does it for meshes that are marked in their names. In one, the collision is part of the mesh asset: simple collision (boxes, spheres, capsules, convex parts, made by hand or by convex decomposition) and complex collision (the triangles of one level of detail, or another mesh).
+- **Triangles and convex shapes.** In one, a mesh that is not convex works on static colliders and kinematic bodies only, and a convex one has at most 255 triangles. In one, the shape of triangles is for static bodies. In one, a setting lets the triangles be the shape of a body that does not move. Two of the three also make several convex shapes from one mesh (convex decomposition).
+- **Where the shape is kept.** One saves the points in the scene, as a resource. One keeps the collision in the mesh asset.
+- **When it is cooked.** One cooks a mesh when it is given to the collider, on the main thread, or beforehand on any thread, from a job; options choose the cleaning, the welding of vertices and the speed of the cooking. One cooks the collision in the editor and ships it cooked.
 
 ## Options considered
 
 ### How a scene names the shape
 
 1. **Two more variants of `ColliderShape`**, `ModelTriMesh` and `ModelConvexHull`, with the model and the mesh. The rest of `Collider` (sensor, friction, density) works as for any shape, the editor's list of shapes offers them, and physics keeps one path for every collider.
-2. **A component of its own**, `MeshCollider`, as in Unity. It would repeat the fields of `Collider`, and an entity could have both.
-3. **Points in the scene**, made by the editor from the model, as in Godot. `TriMesh` and `ConvexHull` do this already. The file grows with each model, and the points go out of date when the model changes.
-4. **Collision in the model asset**, as in Unreal. It needs settings beside each model file, and a step that cooks them before the game runs; neither exists.
+2. **A component of its own** for the collider of a mesh. It would repeat the fields of `Collider`, and an entity could have both.
+3. **Points in the scene**, made by the editor from the model. `TriMesh` and `ConvexHull` do this already. The file grows with each model, and the points go out of date when the model changes.
+4. **Collision in the model asset.** It needs settings beside each model file, and a step that cooks them before the game runs; neither exists.
 
 ### Where the cooked shape is
 
@@ -62,7 +63,7 @@ Option 1 in each case.
 ## Not decided here
 
 - **Convex decomposition** (several convex parts for a concave body that moves). The library has it (V-HACD); it would be a third variant, and it is slow enough to need the same thread.
-- **Levels of detail of a mesh**, and a separate collision mesh found by its name in the file (Unreal's `UCX_`, Godot's `-col`).
-- **Options of cooking per collider**, as Unity's `cookingOptions`.
-- **Cooking before the game runs**, into the pack of assets, as Unreal does.
+- **Levels of detail of a mesh**, and a separate collision mesh found by its name in the file.
+- **Options of cooking per collider.**
+- **Cooking before the game runs**, into the pack of assets.
 - **Meshes that are animated or skinned**, and the primitive meshes of the engine.
