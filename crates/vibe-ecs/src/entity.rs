@@ -60,13 +60,8 @@ impl std::fmt::Display for Entity {
 // SAFETY: every function hands the call to the implementation of the library's entity,
 // which reads no component. `fetch` wraps the value that the library gives.
 unsafe impl WorldQuery for Entity {
-    type Item<'w> = Entity;
     type Fetch<'w> = <LibraryEntity as WorldQuery>::Fetch<'w>;
     type State = <LibraryEntity as WorldQuery>::State;
-
-    fn shrink<'wlong: 'wshort, 'wshort>(item: Self::Item<'wlong>) -> Self::Item<'wshort> {
-        item
-    }
 
     fn shrink_fetch<'wlong: 'wshort, 'wshort>(fetch: Self::Fetch<'wlong>) -> Self::Fetch<'wshort> {
         <LibraryEntity as WorldQuery>::shrink_fetch(fetch);
@@ -99,15 +94,6 @@ unsafe impl WorldQuery for Entity {
         unsafe { <LibraryEntity as WorldQuery>::set_table(fetch, state, table) }
     }
 
-    unsafe fn fetch<'w>(
-        fetch: &mut Self::Fetch<'w>,
-        entity: LibraryEntity,
-        table_row: TableRow,
-    ) -> Self::Item<'w> {
-        // SAFETY: the caller keeps the contract of the library's function.
-        Entity(unsafe { <LibraryEntity as WorldQuery>::fetch(fetch, entity, table_row) })
-    }
-
     fn update_component_access(state: &Self::State, access: &mut FilteredAccess<ComponentId>) {
         <LibraryEntity as WorldQuery>::update_component_access(state, access);
     }
@@ -130,7 +116,22 @@ unsafe impl WorldQuery for Entity {
 
 // SAFETY: the query reads no component, as the library's entity does.
 unsafe impl QueryData for Entity {
+    const IS_READ_ONLY: bool = <LibraryEntity as QueryData>::IS_READ_ONLY;
     type ReadOnly = Self;
+    type Item<'w> = Entity;
+
+    fn shrink<'wlong: 'wshort, 'wshort>(item: Self::Item<'wlong>) -> Self::Item<'wshort> {
+        item
+    }
+
+    unsafe fn fetch<'w>(
+        fetch: &mut Self::Fetch<'w>,
+        entity: LibraryEntity,
+        table_row: TableRow,
+    ) -> Self::Item<'w> {
+        // SAFETY: the caller keeps the contract of the library's function.
+        Entity(unsafe { <LibraryEntity as QueryData>::fetch(fetch, entity, table_row) })
+    }
 }
 
 // SAFETY: the query changes nothing.

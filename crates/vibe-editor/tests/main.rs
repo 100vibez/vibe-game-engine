@@ -32,6 +32,7 @@ mod play_mode;
 mod project_settings;
 mod save_dialogs;
 mod scene_format;
+mod scene_tab_look;
 mod scene_tabs;
 #[path = "session/main.rs"]
 mod session;

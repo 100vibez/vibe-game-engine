@@ -2,10 +2,10 @@
 
 use super::{Entity, Event, Mut};
 use bevy_ecs::bundle::Bundle;
-use bevy_ecs::component::Component;
+use bevy_ecs::component::{Component, ComponentMutability};
 use bevy_ecs::event::Events;
 use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
-use bevy_ecs::system::Resource;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::world::{FromWorld, World as LibraryWorld};
 
 /// Everything that exists in a running game: entities, their components, and resources.
@@ -97,7 +97,17 @@ impl World {
 
     /// Gives a component of an entity to change. `None` when either does not exist.
     pub fn get_mut<T: Component>(&mut self, entity: Entity) -> Option<Mut<'_, T>> {
-        self.0.get_mut::<T>(entity.library())
+        const {
+            assert!(
+                <T::Mutability as ComponentMutability>::MUTABLE,
+                "the component is of the kind that cannot be changed"
+            );
+        }
+        let found = self.0.get_entity_mut(entity.library()).ok()?;
+        // SAFETY: the function asks that `T` is a component that can be changed. The
+        // lines above stop the build for one that cannot. The macros of this crate
+        // declare no such component.
+        unsafe { found.into_mut_assume_mutable::<T>() }
     }
 
     /// Adds components to an entity; one that it has already is replaced.
@@ -252,3 +262,24 @@ impl<D: QueryData, F: QueryFilter> WorldQuery<D, F> {
         self.0.get_mut(&mut world.0, entity.library()).ok()
     }
 }
+
+/// `World::get_mut` stops the build for a component of the kind that cannot be changed.
+/// No macro of this crate declares one, so this one is written by hand:
+///
+/// ```compile_fail
+/// use bevy_ecs::component::{Component, Immutable, StorageType};
+///
+/// struct Fixed;
+///
+/// impl Component for Fixed {
+///     const STORAGE_TYPE: StorageType = StorageType::Table;
+///     type Mutability = Immutable;
+/// }
+///
+/// let mut world = vibe_ecs::World::new();
+/// let entity = world.spawn(Fixed);
+/// let _ = world.get_mut::<Fixed>(entity);
+/// ```
+#[cfg(doctest)]
+#[allow(dead_code)]
+struct AFixedComponentIsNotChanged;
