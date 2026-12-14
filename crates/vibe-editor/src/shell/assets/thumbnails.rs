@@ -104,6 +104,13 @@ impl Thumbnails {
         self.textures.get(path)
     }
 
+    /// How many pictures are being made in the background: images being read and models
+    /// being read or waiting for the GPU. Collects what is finished first.
+    pub(super) fn in_work(&mut self) -> usize {
+        self.cache.poll();
+        self.cache.pending_count() + self.cache.mesh_queue_count()
+    }
+
     /// Forgets every picture, so that they are read again from the files.
     pub(super) fn clear(&mut self) {
         self.cache.clear();
