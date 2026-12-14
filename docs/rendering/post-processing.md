@@ -73,6 +73,8 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 
 With `Exposure::Adapting`, the engine measures how bright the picture is and chooses the exposure from that, as the eye does. It takes a moment to get used to a bright place, and longer to get used to a dark one.
 
+The exposure is the one that a light meter gives: the picture looks as it does with `CameraExposure` set to the EV100 that a meter shows for the scene ([Light units](light-units.md#exposure)). `output.exposure` makes it brighter or darker from there.
+
 ```rust,no_run
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::{AutoExposure, Exposure};

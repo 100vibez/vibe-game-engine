@@ -28,14 +28,14 @@ fn req_editor_074_numbers_flags_and_texts_are_changed() {
     let mut harness = shell_with_door(&dir);
     let steps = undo_count(&harness);
 
-    type_number(&mut harness, "Door speed", "4.5");
-    type_number(&mut harness, "Door keys", "3");
-    click(&mut harness, "Door locked");
-    harness.get_by_label("Door label").focus();
+    type_number(&mut harness, "Door Speed", "4.5");
+    type_number(&mut harness, "Door Keys", "3");
+    click(&mut harness, "Door Locked");
+    harness.get_by_label("Door Label").focus();
     harness.run();
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.run();
-    harness.get_by_label("Door label").type_text("Gate");
+    harness.get_by_label("Door Label").type_text("Gate");
     harness.run();
     harness.key_press(egui::Key::Enter);
     harness.run();
@@ -54,14 +54,14 @@ fn req_editor_074_numbers_flags_and_texts_are_changed() {
 fn req_editor_074_a_choice_is_made_from_a_list() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_door(&dir);
-    assert_eq!(value(&harness, "Door state"), "Closed");
+    assert_eq!(value(&harness, "Door State"), "Closed");
     assert_eq!(
-        items_of(&mut harness, "Door state"),
+        items_of(&mut harness, "Door State"),
         ["Closed", "Open", "Locked"]
     );
 
-    choose(&mut harness, "Door state", "Locked");
-    assert_eq!(value(&harness, "Door state"), "Locked");
+    choose(&mut harness, "Door State", "Locked");
+    assert_eq!(value(&harness, "Door State"), "Locked");
     assert_eq!(door_of_game(&harness).state, DoorState::Locked);
 }
 
@@ -69,13 +69,13 @@ fn req_editor_074_a_choice_is_made_from_a_list() {
 fn req_editor_074_a_vector_has_a_field_per_axis() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_door(&dir);
-    assert_eq!(number(&harness, "Door offset Y"), 1.0);
+    assert_eq!(number(&harness, "Door Offset Y"), 1.0);
 
-    type_number(&mut harness, "Door offset Z", "-2");
+    type_number(&mut harness, "Door Offset Z", "-2");
     assert_eq!(door_of_game(&harness).offset, [0.0, 1.0, -2.0]);
 
     let steps = undo_count(&harness);
-    drag_sideways(&mut harness, "Door offset X", 40.0);
+    drag_sideways(&mut harness, "Door Offset X", 40.0);
     assert!(door_of_game(&harness).offset[0] > 0.5);
     assert_eq!(undo_count(&harness), steps + 1, "one drag is one step");
 }
@@ -84,17 +84,17 @@ fn req_editor_074_a_vector_has_a_field_per_axis() {
 fn req_editor_074_a_colour_has_a_picker_and_parts_from_0_to_1() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_door(&dir);
-    harness.get_by_label("Door tint picker");
-    harness.get_by_label("Door look color picker");
-    assert_eq!(number(&harness, "Door tint A"), 1.0);
+    harness.get_by_label("Door Tint picker");
+    harness.get_by_label("Door Look Color picker");
+    assert_eq!(number(&harness, "Door Tint A"), 1.0);
     assert!(
-        harness.query_by_label("Door look color A").is_none(),
+        harness.query_by_label("Door Look Color A").is_none(),
         "three parts"
     );
 
-    type_number(&mut harness, "Door tint G", "0.25");
-    type_number(&mut harness, "Door tint B", "7");
-    type_number(&mut harness, "Door look color R", "-1");
+    type_number(&mut harness, "Door Tint G", "0.25");
+    type_number(&mut harness, "Door Tint B", "7");
+    type_number(&mut harness, "Door Look Color R", "-1");
 
     let door = door_of_game(&harness);
     assert_eq!(door.tint, [1.0, 0.25, 1.0, 1.0]);
@@ -107,14 +107,14 @@ fn req_editor_074_a_list_of_numbers_grows_and_shrinks() {
     let mut harness = shell_with_door(&dir);
     let steps = undo_count(&harness);
 
-    type_number(&mut harness, "Door stops 2", "45");
-    click(&mut harness, "Add a number to Door stops");
+    type_number(&mut harness, "Door Stops 2", "45");
+    click(&mut harness, "Add a number to Door Stops");
     assert_eq!(data(&harness, "Door")["stops"], json!([0, 45, 45]));
-    type_number(&mut harness, "Door stops 3", "180");
+    type_number(&mut harness, "Door Stops 3", "180");
     assert_eq!(door_of_game(&harness).stops, [0, 45, 180]);
 
-    click(&mut harness, "Remove the last number of Door stops");
-    click(&mut harness, "Remove the last number of Door stops");
+    click(&mut harness, "Remove the last number of Door Stops");
+    click(&mut harness, "Remove the last number of Door Stops");
     assert_eq!(door_of_game(&harness).stops, [0]);
     assert_eq!(undo_count(&harness), steps + 5);
 }
@@ -124,7 +124,7 @@ fn req_editor_074_a_field_with_fields_shows_each_of_them() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_door(&dir);
 
-    type_number(&mut harness, "Door look size", "3");
+    type_number(&mut harness, "Door Look Size", "3");
     let door = door_of_game(&harness);
     assert_eq!(door.look.size, 3.0);
     assert_eq!(door.look.color, Look::default().color);
@@ -140,10 +140,10 @@ fn req_editor_074_a_field_that_is_left_out_shows_its_default() {
     assert!(session.set_component(gate, "Door", only, None));
     harness.run();
 
-    assert_eq!(number(&harness, "Door speed"), 2.5);
-    assert_eq!(value(&harness, "Door state"), "Closed");
-    assert_eq!(number(&harness, "Door keys"), 7.0);
-    type_number(&mut harness, "Door speed", "1.5");
+    assert_eq!(number(&harness, "Door Speed"), 2.5);
+    assert_eq!(value(&harness, "Door State"), "Closed");
+    assert_eq!(number(&harness, "Door Keys"), 7.0);
+    type_number(&mut harness, "Door Speed", "1.5");
     assert_eq!(data(&harness, "Door"), json!({ "keys": 7, "speed": 1.5 }));
 }
 
@@ -151,8 +151,8 @@ fn req_editor_074_a_field_that_is_left_out_shows_its_default() {
 fn req_editor_074_every_change_is_undone_and_play_mode_disables_the_fields() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_door(&dir);
-    choose(&mut harness, "Door state", "Open");
-    type_number(&mut harness, "Door tint R", "0.5");
+    choose(&mut harness, "Door State", "Open");
+    type_number(&mut harness, "Door Tint R", "0.5");
     let session = &mut harness.state_mut().session;
     assert!(session.undo());
     assert!(session.undo());
@@ -161,7 +161,7 @@ fn req_editor_074_every_change_is_undone_and_play_mode_disables_the_fields() {
 
     assert!(harness.state_mut().session.play());
     harness.run();
-    for label in ["Door speed", "Door state", "Door tint R", "Door stops 1"] {
+    for label in ["Door Speed", "Door State", "Door Tint R", "Door Stops 1"] {
         assert!(is_disabled(&harness, label), "{label}");
     }
 }
@@ -175,12 +175,12 @@ fn req_editor_074_the_text_components_of_the_engine_have_the_same_fields() {
     assert!(session.add_component(gate, NewComponent::TextOnScreen));
     let mut harness = harness_of(EditorShell::new(session));
 
-    assert_eq!(value(&harness, "TextOnScreen place"), "TopLeft");
+    assert_eq!(value(&harness, "Text On Screen Place"), "TopLeft");
     // A long list scrolls: the items near its top are seen without scrolling.
-    choose(&mut harness, "TextOnScreen place", "Top");
-    choose(&mut harness, "TextOnScreen look align", "Right");
-    type_number(&mut harness, "TextOnScreen look color G", "0.5");
-    type_number(&mut harness, "TextOnScreen look size", "48");
+    choose(&mut harness, "Text On Screen Place", "Top");
+    choose(&mut harness, "Text On Screen Look Align", "Right");
+    type_number(&mut harness, "Text On Screen Look Color G", "0.5");
+    type_number(&mut harness, "Text On Screen Look Size", "48");
 
     let (world, gate, warnings) = spawn(&harness);
     assert!(warnings.is_empty(), "{warnings:?}");

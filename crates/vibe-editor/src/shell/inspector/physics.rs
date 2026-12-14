@@ -13,7 +13,9 @@ use uuid::Uuid;
 use vibe_physics::{Collider, ColliderShape, ModelShape, RigidBodyType};
 
 use super::components::Component;
+use super::fields::{NumberSpec, MIXED};
 use super::kinds::list as choice;
+use super::values::{same, vector};
 use super::Fields;
 
 /// The name of the component with the kind of a body in a scene.
@@ -52,15 +54,24 @@ pub(super) fn rigid_body(component: &Component<'_>, fields: &mut Fields<'_>, ui:
         .filter_map(|kind| name_of(&data(kind)))
         .collect();
     let current = component.data.as_json();
-    let shown = name_of(current).unwrap_or_else(|| current.to_string());
-    rows("rigid_body").show(ui, |ui| {
-        ui.label("type");
-        let chosen = choice(ui, "RigidBody type", &shown, &kinds);
-        ui.end_row();
-        if let Some(kind) = chosen {
-            component.replace(fields, Value::from(kinds[kind].as_str()), None);
-        }
+    let shown = if component.mixed(&[]) {
+        MIXED.to_owned()
+    } else {
+        name_of(current).unwrap_or_else(|| current.to_string())
+    };
+    let changed = !same(current, &data(&RigidBodyType::default()));
+    let row = fields.row(ui, "Type", changed, |_, ui| {
+        choice(ui, "Rigid Body Type", &shown, &kinds)
     });
+    let Some((chosen, row)) = row else {
+        return;
+    };
+    if row.reset {
+        component.replace(fields, data(&RigidBodyType::default()), None);
+    }
+    if let Some(kind) = chosen {
+        component.replace(fields, Value::from(kinds[kind].as_str()), None);
+    }
 }
 
 /// The shape of a collider with its sizes, its switch for a sensor and its surface. A field
@@ -73,26 +84,21 @@ pub(super) fn collider(
 ) {
     let defaults = data(&Collider::default());
     let value_of = |key: &str| values.get(key).unwrap_or(&defaults[key]);
-    rows("collider").show(ui, |ui| {
-        if let Some((shape, drag)) = shape_rows(fields, ui, value_of("shape")) {
-            component.set(fields, "shape", shape, drag);
-        }
-        component.row(fields, ui, "sensor", value_of("sensor"));
-        ui.end_row();
-        for (key, speed, range) in SURFACE {
-            surface_row(component, fields, ui, (key, value_of(key)), speed, range);
-            ui.end_row();
-        }
-        // What the type does not have is shown like the values of any other component.
-        for (key, value) in values.iter().filter(|(key, _)| defaults.get(key).is_none()) {
-            component.row(fields, ui, key, value);
-            ui.end_row();
-        }
-    });
+    if let Some((shape, drag)) = shape_rows(component, fields, ui, value_of("shape")) {
+        component.set(fields, "shape", shape, drag);
+    }
+    component.row(fields, ui, "sensor", value_of("sensor"));
+    for (key, speed, range) in SURFACE {
+        surface_row(component, fields, ui, (key, value_of(key)), speed, range);
+    }
+    // What the type does not have is shown like the values of any other component.
+    for (key, value) in values.iter().filter(|(key, _)| defaults.get(key).is_none()) {
+        component.row(fields, ui, key, value);
+    }
 }
 
-/// The name of a number of the surface and its field. Something else than a number is shown
-/// like the value of any other component.
+/// The row of a number of the surface. Something else than a number is shown like the value
+/// of any other component.
 fn surface_row(
     component: &Component<'_>,
     fields: &mut Fields<'_>,
@@ -105,50 +111,107 @@ fn surface_row(
         component.row(fields, ui, key, value);
         return;
     }
-    ui.label(key);
-    let name = format!("Collider {key}");
-    if let Some((number, drag)) = real(fields, ui, value, speed, range, &name) {
-        component.set(fields, key, number, drag);
+    let label = super::words::words(key);
+    let name = format!("Collider {label}");
+    let spec = NumberSpec::new(speed)
+        .range(range)
+        .mixed(component.mixed(&[key]));
+    let changed = component.is_changed(key);
+    let mut number = value.as_f64().unwrap_or_default();
+    let row = fields.row(ui, &label, changed, |fields, ui| {
+        fields.number_with(ui, &mut number, &spec, &name)
+    });
+    let Some((typed, row)) = row else {
+        return;
+    };
+    if row.reset {
+        component.reset(fields, key);
+    }
+    let change = typed.or_else(|| fields.drag_by(ui, &row.label, &mut number, &spec));
+    if let Some(change) = change {
+        component.set(fields, key, Value::from(number), change.drag);
     }
 }
 
 /// The rows of a shape: its name, as a list to choose from, and its sizes.
-fn shape_rows(fields: &mut Fields<'_>, ui: &mut egui::Ui, shape: &Value) -> Option<Change> {
+fn shape_rows(
+    component: &Component<'_>,
+    fields: &mut Fields<'_>,
+    ui: &mut egui::Ui,
+    shape: &Value,
+) -> Option<Change> {
     let known = serde_json::from_value::<ColliderShape>(shape.clone()).ok();
     let parts = shape.as_object().and_then(|shape| shape.iter().next());
     let parts = parts.filter(|_| known.is_some());
-    let shown = parts.map_or("Unknown", |(name, _)| name.as_str());
+    let mixed_kind = component.mixed(&["shape"]) && !same_kind(component, parts);
+    let shown = match parts {
+        _ if mixed_kind => MIXED,
+        Some((name, _)) => name.as_str(),
+        None => "Unknown",
+    };
 
     let shapes = new_shapes();
     let names: Vec<String> = shapes.iter().map(|(name, _)| name.clone()).collect();
-    ui.label("shape");
-    let chosen = choice(ui, "Collider shape", shown, &names);
-    ui.end_row();
-    let mut change = chosen.map(|index| {
-        let (name, sizes) = &shapes[index];
-        let sizes = keep_sizes(sizes, parts.map(|(_, sizes)| sizes));
-        (json!({ name: sizes }), None)
+    let changed = component.is_changed("shape");
+    let row = fields.row(ui, "Shape", changed, |_, ui| {
+        choice(ui, "Collider Shape", shown, &names)
     });
+    let mut change = None;
+    if let Some((chosen, row)) = row {
+        if row.reset {
+            component.reset(fields, "shape");
+        }
+        change = chosen.map(|index| {
+            let (name, sizes) = &shapes[index];
+            let sizes = keep_sizes(sizes, parts.map(|(_, sizes)| sizes));
+            (json!({ name: sizes }), None)
+        });
+    }
+    if mixed_kind {
+        return change;
+    }
+    sizes_of(component, fields, ui, (&known, parts), shape).or(change)
+}
 
-    match (&known, parts) {
+/// Whether the entities shown all have a shape of the kind of `parts`: then their sizes are
+/// shown, each mixed where they differ. A shape of another kind has another field.
+fn same_kind(component: &Component<'_>, parts: Option<(&String, &Value)>) -> bool {
+    let Some((name, _)) = parts else {
+        return false;
+    };
+    !component.mixed_exactly(&["shape", name])
+}
+
+/// The rows under the name of a shape: its sizes, or what it is made of.
+fn sizes_of(
+    component: &Component<'_>,
+    fields: &mut Fields<'_>,
+    ui: &mut egui::Ui,
+    (known, parts): (&Option<ColliderShape>, Option<(&String, &Value)>),
+    shape: &Value,
+) -> Option<Change> {
+    match (known, parts) {
         (Some(ColliderShape::ConvexHull { points }), _) => {
-            summary(ui, &format!("{} points", points.len()));
+            summary(fields, ui, &format!("{} points", points.len()));
         }
         (Some(ColliderShape::TriMesh { vertices, indices }), _) => {
             let (vertices, triangles) = (vertices.len(), indices.len());
-            summary(ui, &format!("{vertices} vertices, {triangles} triangles"));
+            summary(
+                fields,
+                ui,
+                &format!("{vertices} vertices, {triangles} triangles"),
+            );
         }
         (Some(ColliderShape::ModelTriMesh(model) | ColliderShape::ModelConvexHull(model)), _) => {
-            summary(ui, &model_summary(model));
+            summary(fields, ui, &model_summary(model));
         }
         (Some(_), Some((name, sizes))) => {
-            if let Some((sizes, drag)) = size_rows(fields, ui, sizes) {
-                change = Some((json!({ name: sizes }), drag));
-            }
+            let (sizes, drag) = size_rows(component, fields, ui, name, sizes)?;
+            return Some((json!({ name: sizes }), drag));
         }
-        _ => summary(ui, &shape.to_string()),
+        _ => summary(fields, ui, &shape.to_string()),
     }
-    change
+    None
 }
 
 /// The shapes that can be chosen, by name, with the sizes of a new one: one unit wide, like
@@ -195,19 +258,36 @@ fn keep_sizes(new: &Value, before: Option<&Value>) -> Value {
     sizes
 }
 
-/// A row for each size of a shape: a number, or a list of three. Returns all sizes when one
-/// changed.
-fn size_rows(fields: &mut Fields<'_>, ui: &mut egui::Ui, sizes: &Value) -> Option<Change> {
+/// A row for each size of the shape `shape`: a number, or a vector of three. Returns all
+/// sizes when one changed.
+fn size_rows(
+    component: &Component<'_>,
+    fields: &mut Fields<'_>,
+    ui: &mut egui::Ui,
+    shape: &str,
+    sizes: &Value,
+) -> Option<Change> {
     let mut change = None;
     for (key, size) in sizes.as_object()? {
-        ui.label(key);
-        let name = format!("Collider {key}");
-        let new = match size.as_array() {
-            Some(items) => real_row(fields, ui, items, &name),
-            None => real(fields, ui, size, FINE_SPEED, SIZES, &name),
-        };
-        ui.end_row();
-        if let Some((size, drag)) = new {
+        let label = super::words::words(key);
+        let name = format!("Collider {label}");
+        let path = ["shape", shape, key.as_str()];
+        let spec = NumberSpec::new(FINE_SPEED).range(SIZES);
+        let new = fields.row(ui, &label, false, |fields, ui| match size.as_array() {
+            Some(items) => {
+                let numbers: Vec<f64> = items.iter().filter_map(Value::as_f64).collect();
+                let mixed = component.mixed_elements(&path, numbers.len());
+                vector(fields, ui, &name, &numbers, &spec, &mixed)
+            }
+            None => real(
+                fields,
+                ui,
+                size,
+                &spec.clone().mixed(component.mixed(&path)),
+                &name,
+            ),
+        });
+        if let Some((Some((size, drag)), _)) = new {
             let mut sizes = sizes.clone();
             sizes[key] = size;
             change = Some((sizes, drag));
@@ -216,50 +296,22 @@ fn size_rows(fields: &mut Fields<'_>, ui: &mut egui::Ui, sizes: &Value) -> Optio
     change
 }
 
-/// A row of size fields, one per element of a list.
-fn real_row(
-    fields: &mut Fields<'_>,
-    ui: &mut egui::Ui,
-    items: &[Value],
-    name: &str,
-) -> Option<Change> {
-    let mut change = None;
-    ui.horizontal(|ui| {
-        for (index, item) in items.iter().enumerate() {
-            let element = format!("{name} {}", index + 1);
-            if let Some((item, drag)) = real(fields, ui, item, FINE_SPEED, SIZES, &element) {
-                let mut items = items.to_vec();
-                items[index] = item;
-                change = Some((Value::Array(items), drag));
-            }
-        }
-    });
-    change
-}
-
 /// A field for a real number, also when the scene has it without a fraction, such as `1`.
 fn real(
     fields: &mut Fields<'_>,
     ui: &mut egui::Ui,
     value: &Value,
-    speed: f64,
-    range: RangeInclusive<f64>,
+    spec: &NumberSpec,
     name: &str,
 ) -> Option<Change> {
     let mut number = value.as_f64()?;
-    let change = fields.number_in(ui, &mut number, speed, range, name)?;
+    let change = fields.number_with(ui, &mut number, spec, name)?;
     Some((Value::from(number), change.drag))
 }
 
 /// A row with a text and no field.
-fn summary(ui: &mut egui::Ui, text: &str) {
-    ui.label("");
-    ui.monospace(text);
-    ui.end_row();
-}
-
-fn rows(id: &str) -> egui::Grid {
-    egui::Grid::new(("component_values", id)).num_columns(2)
+fn summary(fields: &mut Fields<'_>, ui: &mut egui::Ui, text: &str) {
+    fields.row(ui, "", false, |_, ui| ui.monospace(text));
 }
 
 /// The data of a value as a scene stores it.

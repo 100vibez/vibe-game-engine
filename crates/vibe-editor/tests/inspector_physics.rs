@@ -84,7 +84,7 @@ fn spawn(harness: &Shell) -> (vibe_core::World, vibe_core::ecs::Entity, Vec<Spaw
 fn req_editor_072_the_kind_of_a_body_is_chosen_from_a_list() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "RigidBody", json!("Dynamic"));
-    assert_eq!(value(&harness, "RigidBody type"), "Dynamic");
+    assert_eq!(value(&harness, "Rigid Body Type"), "Dynamic");
 
     let kinds = [
         ("Static", RigidBodyType::Static),
@@ -99,8 +99,8 @@ fn req_editor_072_the_kind_of_a_body_is_chosen_from_a_list() {
         ("Dynamic", RigidBodyType::Dynamic),
     ];
     for (index, (name, kind)) in kinds.into_iter().enumerate() {
-        choose(&mut harness, "RigidBody type", name);
-        assert_eq!(value(&harness, "RigidBody type"), name);
+        choose(&mut harness, "Rigid Body Type", name);
+        assert_eq!(value(&harness, "Rigid Body Type"), name);
         assert_eq!(undo_count(&harness), index + 1 + created(), "{name}");
         let (world, entity, warnings) = spawn(&harness);
         assert!(warnings.is_empty(), "{warnings:?}");
@@ -123,12 +123,12 @@ fn created() -> usize {
 fn req_editor_072_every_shape_that_is_chosen_is_read_by_a_game() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "Collider", sphere());
-    assert_eq!(value(&harness, "Collider shape"), "Sphere");
+    assert_eq!(value(&harness, "Collider Shape"), "Sphere");
 
     for name in ["Box", "Capsule", "Cylinder", "Cone", "Sphere"] {
         let steps = undo_count(&harness);
-        choose(&mut harness, "Collider shape", name);
-        assert_eq!(value(&harness, "Collider shape"), name);
+        choose(&mut harness, "Collider Shape", name);
+        assert_eq!(value(&harness, "Collider Shape"), name);
         assert_eq!(undo_count(&harness), steps + 1);
 
         let (world, entity, warnings) = spawn(&harness);
@@ -147,13 +147,13 @@ fn req_editor_072_sizes_of_the_same_name_stay_when_the_shape_changes() {
     data["shape"] = json!({ "Capsule": { "half_height": 1.5, "radius": 0.25 } });
     let mut harness = shell_with(&dir, "Collider", data);
 
-    choose(&mut harness, "Collider shape", "Cylinder");
+    choose(&mut harness, "Collider Shape", "Cylinder");
     let shape = |harness: &Shell| component(harness, "Collider")["shape"].clone();
     assert_eq!(
         shape(&harness),
         json!({ "Cylinder": { "half_height": 1.5, "radius": 0.25 } })
     );
-    choose(&mut harness, "Collider shape", "Sphere");
+    choose(&mut harness, "Collider Shape", "Sphere");
     assert_eq!(shape(&harness), json!({ "Sphere": { "radius": 0.25 } }));
 }
 
@@ -167,12 +167,12 @@ fn req_editor_072_a_size_changes_alone_and_stays_above_zero() {
         |harness: &Shell| component(harness, "Collider")["shape"]["Box"]["half_extents"].clone();
 
     // The first one is written without a fraction, and can still get one.
-    type_number(&mut harness, "Collider half_extents 1", "1.25");
+    type_number(&mut harness, "Collider Half Extents X", "1.25");
     assert_eq!(extents(&harness), json!([1.25, 2.0, 3.0]));
-    type_number(&mut harness, "Collider half_extents 3", "-4");
+    type_number(&mut harness, "Collider Half Extents Z", "-4");
     let smallest = extents(&harness)[2].as_f64().expect("a number");
     assert!(smallest > 0.0 && smallest < 0.01, "{smallest}");
-    assert_eq!(number(&harness, "Collider half_extents 3"), smallest);
+    assert_eq!(number(&harness, "Collider Half Extents Z"), smallest);
     assert_eq!(undo_count(&harness), created() + 2);
 
     // The other fields are as they were.
@@ -186,10 +186,10 @@ fn req_editor_072_the_surface_and_the_sensor_switch_are_changed() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "Collider", sphere());
 
-    click(&mut harness, "Collider sensor");
-    type_number(&mut harness, "Collider friction", "1.5");
-    type_number(&mut harness, "Collider restitution", "7");
-    type_number(&mut harness, "Collider density", "-1");
+    click(&mut harness, "Collider Sensor");
+    type_number(&mut harness, "Collider Friction", "1.5");
+    type_number(&mut harness, "Collider Restitution", "7");
+    type_number(&mut harness, "Collider Density", "-1");
 
     let (world, entity, warnings) = spawn(&harness);
     assert!(warnings.is_empty(), "{warnings:?}");
@@ -207,13 +207,13 @@ fn req_editor_072_a_field_that_is_left_out_shows_its_default() {
     let shape = json!({ "Sphere": { "radius": 2.0 } });
     let mut harness = shell_with(&dir, "Collider", json!({ "shape": shape }));
 
-    assert_eq!(number(&harness, "Collider friction"), 0.5);
-    assert_eq!(number(&harness, "Collider density"), 1.0);
+    assert_eq!(number(&harness, "Collider Friction"), 0.5);
+    assert_eq!(number(&harness, "Collider Density"), 1.0);
     assert_eq!(undo_count(&harness), created(), "showing changes nothing");
     assert_eq!(component(&harness, "Collider"), json!({ "shape": shape }));
 
     // Only the field that was changed is written.
-    type_number(&mut harness, "Collider friction", "0.75");
+    type_number(&mut harness, "Collider Friction", "0.75");
     assert_eq!(
         component(&harness, "Collider"),
         json!({ "shape": shape, "friction": 0.75 })
@@ -236,14 +236,14 @@ fn req_editor_072_a_value_the_editor_cannot_set_is_shown_and_kept() {
     });
     let mut harness = shell_with(&dir, "Collider", data.clone());
 
-    assert_eq!(value(&harness, "Collider shape"), "ConvexHull");
+    assert_eq!(value(&harness, "Collider Shape"), "ConvexHull");
     harness.get_by_label("4 points");
-    assert_eq!(number(&harness, "Collider restitution"), 3.0);
-    assert_eq!(value(&harness, "Collider colour"), "red");
+    assert_eq!(number(&harness, "Collider Restitution"), 3.0);
+    assert_eq!(value(&harness, "Collider Colour"), "red");
     assert_eq!(component(&harness, "Collider"), data);
 
     // Another shape can be chosen, and undo brings the points back.
-    choose(&mut harness, "Collider shape", "Box");
+    choose(&mut harness, "Collider Shape", "Box");
     let (world, entity, _) = spawn(&harness);
     let shape = &world.get::<Collider>(entity).expect("a collider").shape;
     assert!(matches!(shape, ColliderShape::Box { .. }), "{shape:?}");
@@ -257,15 +257,15 @@ fn req_editor_072_data_that_a_game_cannot_read_is_shown_and_can_be_replaced() {
     // The shape that the scene builder wrote before REQ-SCENE-003.
     let old = json!({ "type": "Box", "half_x": 1.0 });
     let mut harness = shell_with(&dir, "Collider", json!({ "shape": old }));
-    assert_eq!(value(&harness, "Collider shape"), "Unknown");
+    assert_eq!(value(&harness, "Collider Shape"), "Unknown");
     harness.get_by_label(&old.to_string());
-    choose(&mut harness, "Collider shape", "Sphere");
+    choose(&mut harness, "Collider Shape", "Sphere");
     assert!(spawn(&harness).2.is_empty());
 
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "RigidBody", json!({ "mass": 2 }));
-    assert_eq!(value(&harness, "RigidBody type"), r#"{"mass":2}"#);
-    choose(&mut harness, "RigidBody type", "Static");
+    assert_eq!(value(&harness, "Rigid Body Type"), r#"{"mass":2}"#);
+    choose(&mut harness, "Rigid Body Type", "Static");
     assert_eq!(component(&harness, "RigidBody"), json!("Static"));
 }
 
@@ -273,7 +273,7 @@ fn req_editor_072_data_that_a_game_cannot_read_is_shown_and_can_be_replaced() {
 fn req_editor_072_a_drag_is_one_undo_step() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "Collider", sphere());
-    let start = harness.get_by_label("Collider radius").rect().center();
+    let start = harness.get_by_label("Collider Radius").rect().center();
     harness.hover_at(start);
     harness.drag_at(start);
     harness.run();
@@ -297,7 +297,7 @@ fn req_editor_072_nothing_is_changed_in_play_mode() {
     let mut harness = shell_with(&dir, "Collider", sphere());
     assert!(harness.state_mut().session.play());
     harness.run();
-    for field in ["Collider shape", "Collider radius", "Collider friction"] {
+    for field in ["Collider Shape", "Collider Radius", "Collider Friction"] {
         assert!(is_disabled(&harness, field), "{field}");
     }
 }
@@ -309,8 +309,8 @@ fn req_phys_025_the_editor_offers_the_shapes_made_from_models() {
     let mut harness = shell_with(&dir, "Collider", sphere());
 
     for name in ["ModelTriMesh", "ModelConvexHull"] {
-        choose(&mut harness, "Collider shape", name);
-        assert_eq!(value(&harness, "Collider shape"), name);
+        choose(&mut harness, "Collider Shape", name);
+        assert_eq!(value(&harness, "Collider Shape"), name);
         harness.get_by_label("the model of the Mesh");
         let written = component(&harness, "Collider")["shape"].clone();
         assert_eq!(written, json!({ name: { "model": null, "mesh": null } }));
@@ -326,7 +326,7 @@ fn req_phys_025_the_editor_offers_the_shapes_made_from_models() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "Collider", data);
     harness.get_by_label("models/rock.glb, mesh 'Rock'");
-    choose(&mut harness, "Collider shape", "ModelTriMesh");
+    choose(&mut harness, "Collider Shape", "ModelTriMesh");
     let shape = component(&harness, "Collider")["shape"].clone();
     let kept = json!({ "ModelTriMesh": { "model": "models/rock.glb", "mesh": "Rock" } });
     assert_eq!(shape, kept);
