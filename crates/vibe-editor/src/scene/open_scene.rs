@@ -10,6 +10,7 @@ use uuid::Uuid;
 use vibe_scene::SceneDocument;
 
 use super::file_name::scene_name;
+use super::ViewFlags;
 use crate::commands::{Command, CommandHistory};
 
 /// Global counter for generating unique tab IDs.
@@ -54,6 +55,9 @@ pub struct OpenScene {
 
     /// Unique identifier for the tab widget.
     tab_id: u64,
+
+    /// What the user hid in the viewport and what it cannot select there. Not saved.
+    view_flags: ViewFlags,
 }
 
 impl OpenScene {
@@ -74,6 +78,7 @@ impl OpenScene {
             command_history: CommandHistory::new(Self::DEFAULT_HISTORY_CAPACITY),
             display_name: name,
             tab_id: generate_tab_id(),
+            view_flags: ViewFlags::default(),
         }
     }
 
@@ -101,6 +106,7 @@ impl OpenScene {
             command_history: CommandHistory::new(Self::DEFAULT_HISTORY_CAPACITY),
             display_name,
             tab_id: generate_tab_id(),
+            view_flags: ViewFlags::default(),
         })
     }
 
@@ -202,6 +208,17 @@ impl OpenScene {
     #[must_use]
     pub fn is_selected(&self, entity_id: Uuid) -> bool {
         self.selection.contains(&entity_id)
+    }
+
+    /// What the user hid in the viewport and what it cannot select there.
+    #[must_use]
+    pub fn view_flags(&self) -> &ViewFlags {
+        &self.view_flags
+    }
+
+    /// The flags of the view, to change them.
+    pub fn view_flags_mut(&mut self) -> &mut ViewFlags {
+        &mut self.view_flags
     }
 
     // -------------------------------------------------------------------------

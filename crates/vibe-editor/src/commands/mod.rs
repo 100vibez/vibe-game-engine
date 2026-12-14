@@ -9,7 +9,7 @@
 //! - `trait_def` - The `Command` trait definition
 //! - `entity` - Entity lifecycle commands (create, delete, rename)
 //! - `transform_drag` - The command of one gizmo drag
-//! - `hierarchy` - Hierarchy commands (reparent, paste)
+//! - `hierarchy` - Hierarchy commands (reparent, move, paste)
 //! - `values` - Command that sets the Enabled flag, transform and components of an entity
 //! - `asset` - Asset-related commands
 //! - `history` - Command history for undo/redo
@@ -51,7 +51,7 @@ pub use entity::{CreateEntityCommand, DeleteEntityCommand, RenameEntityCommand};
 pub use transform_drag::{DraggedTransform, TransformDragCommand};
 
 // Re-export hierarchy commands
-pub use hierarchy::{PasteEntitiesCommand, ReparentEntityCommand};
+pub use hierarchy::{MoveEntityCommand, PasteEntitiesCommand, ReparentEntityCommand};
 
 // Re-export the command of the Inspector
 pub use values::{EntityValues, SetEntityValuesCommand};

@@ -140,7 +140,11 @@ A click with Alt held does not select. The click follows the shape of the mesh a
 
 ## Hierarchy
 
-The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent, and the arrow of a row shows or hides them. The clicks and drags of the Hierarchy are listed in [Keyboard Shortcuts](keyboard-shortcuts.md#mouse).
+The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent, and the caret of a row shows or hides them. Each row has the icon of the entity's kind, taken from its components (camera, light, sky, character, trigger, instance of a scene, mesh, component of the game, collider, empty); a disabled entity is dimmed. The clicks, drags and keys of the Hierarchy are listed in [Keyboard Shortcuts](keyboard-shortcuts.md#mouse).
+
+The header has a search, which shows the entities whose name holds the text with their parents, and an Add button with the Create menu. A model dropped from Assets on the Hierarchy is added at the origin.
+
+At the right of a row under the pointer or selected are the eye and the lock. The eye hides the entity, and what is under it, in the viewport; the lock keeps a click in the viewport from selecting it. Both change only the editor's view: they are not saved, are no step of undo and do not reach the game ([ADR-0053](../decisions/ADR-0053-hidden-and-locked-in-the-viewport.md)). A row whose entity, or a parent of it, is hidden or locked always shows the eye or the lock.
 
 A right click on a row that is not selected selects it first.
 
@@ -209,7 +213,7 @@ The title is `Vibe Editor - <project> - <scene>`. A part that does not exist is 
 
 - A pane cannot be detached into a window of its own.
 - Which panes are hidden is not saved: at the next start every pane is shown.
-- The Hierarchy cannot change the order of entities under one parent.
+- Which entities are hidden or locked in the viewport is forgotten when the scene is closed.
 - The Inspector cannot change several entities together.
 - The Console shows no time for a message.
 - The viewport has the limits listed in the [overview](overview.md#the-viewport).

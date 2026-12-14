@@ -32,7 +32,9 @@
 mod file_name;
 mod manager;
 mod open_scene;
+mod view_flags;
 
 pub use file_name::{is_scene_file, scene_file_path, SCENE_FILE_ENDING};
 pub use manager::{SceneManager, TabInfo};
 pub use open_scene::OpenScene;
+pub use view_flags::ViewFlags;

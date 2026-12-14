@@ -199,3 +199,36 @@ fn req_editor_069_focus_brings_the_world_bounds_into_view() {
         assert!(rect.contains(point), "{point:?} is outside {rect:?}");
     }
 }
+
+// --- REQ-EDITOR-113 and REQ-EDITOR-114: hidden and locked entities in the viewport --------
+
+#[test]
+fn req_editor_114_a_click_does_not_select_a_locked_entity() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir, GizmoSpace::World);
+    harness.state_mut().session.set_selection(Vec::new());
+    // Locking the parent locks the child under it.
+    let parent = id(&harness, "Parent");
+    harness.state_mut().session.set_locked(parent, true);
+    harness.run();
+
+    click_in_scene(&mut harness, CHILD_AT + Vec3::Y, egui::Modifiers::NONE);
+    assert!(selection(&harness).is_empty());
+
+    harness.state_mut().session.set_locked(parent, false);
+    click_in_scene(&mut harness, CHILD_AT + Vec3::Y, egui::Modifiers::NONE);
+    assert_eq!(selection(&harness), [id(&harness, "Child")]);
+}
+
+#[test]
+fn req_editor_113_a_click_does_not_select_a_hidden_entity() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir, GizmoSpace::World);
+    harness.state_mut().session.set_selection(Vec::new());
+    let child = id(&harness, "Child");
+    harness.state_mut().session.set_hidden(child, true);
+    harness.run();
+
+    click_in_scene(&mut harness, CHILD_AT + Vec3::Y, egui::Modifiers::NONE);
+    assert!(selection(&harness).is_empty());
+}
