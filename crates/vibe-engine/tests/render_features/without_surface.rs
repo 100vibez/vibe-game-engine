@@ -416,13 +416,14 @@ fn req_rnd_043_the_frame_makes_and_draws_little_and_no_sky() {
     ];
     assert_eq!(made, [0; 4], "a later frame makes nothing: {later:?}");
 
-    // The default renderer drew its sky before its first frame, which does not count it. This
-    // one draws it now, so it had none.
+    // The default renderer draws its sky in its first frame. This one makes every pipeline of
+    // that frame now but the one of tone mapping, which it had, so it had no sky.
     renderer.set_config(RenderConfig::default());
     renderer.run(1).expect("frame should render");
     let with_sky = renderer.frame_counts();
-    assert!(
-        with_sky.pipelines > default.pipelines,
+    assert_eq!(
+        with_sky.pipelines + flat.pipelines,
+        default.pipelines,
         "{with_sky:?} {default:?}"
     );
 }
