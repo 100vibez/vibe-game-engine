@@ -21,11 +21,16 @@ What exists, checked on `develop` at e2e92d7:
 
 ### How shipped engines do it
 
-- **Godot.** Export Project makes "a playable build (Godot executable and project data)" for a preset; Export PCK/ZIP only the data. An export preset chooses the resources: all of them, selected scenes and resources, or all but some; files and folders whose names begin with a dot are never exported ([exporting projects](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html)). For Windows "the exporter takes all the project files and creates a `data.pck` file", which can also be embedded in the executable ([exporting for Windows](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_windows.html)). The program is a template that Godot ships; only the data is built.
-- **Unity.** A build profile has a scene list: "Unity builds scenes in the order they appear in the list", and scenes can be excluded ([scene list](https://docs.unity.com/en-us/engine/current/manual/building-and-publishing/build-settings/build-profile-scene-list)). Build "build[s] the Player without launching it"; Build and Run builds it "and open[s] it on your target platform"; a Build Path makes builds "save to the specified path without prompting" ([build profiles reference](https://docs.unity.com/en-us/engine/current/manual/building-and-publishing/build-settings/build-profiles-reference)). The player reads its data from `<executable>_Data` beside the executable (ADR-0023).
-- **Fyrox**, in Rust, as this engine. A build for a PC is `cargo build --package executor --release`; the executable is copied into a new folder, and the folders of assets beside it, which "clones all the assets, even those that aren't actually used" ([shipping for PC](https://fyrox-book.github.io/shipping/pc.html)). The editor's File > Export Project does the same in a few clicks ([shipping](https://fyrox-book.github.io/shipping/shipping.html)).
+Three shipped engines were looked at, one of them written in Rust, as this engine.
 
-All three put the program and its data into one folder, and the program finds its data beside itself. Godot and Unity offer Build and Run. Godot and Unity build data that the editor understands; Fyrox, whose editor does not run the code of the game either, copies the source files of assets, and its game reads them as in the editor.
+All three put the program and its data into one folder, and the program finds its data beside itself. Two of them offer Build and Run. The same two build data that the editor understands; the third, whose editor does not run the code of the game either, copies the source files of assets, and its game reads them as in the editor.
+
+- **What goes into a build.** One chooses the resources by a preset: all of them, selected scenes and resources, or all but some; files and folders whose names begin with a dot are never exported. One has a list of scenes, which are built in the order of the list and can be left out of it. The third copies the folders of assets whole, also the assets that are not used.
+- **The data.** One writes all the files of the project into one pack file, which can also be put inside the executable; it can also export the data alone. One reads its data from a folder beside the executable (ADR-0023).
+- **The program.** One ships it as a template; only the data is built. The third builds it with `cargo build --package <program> --release` and copies the executable into a new folder, with the folders of assets beside it; its editor does the same from a menu.
+- **Build, run and the folder.** One has a Build that makes the game without starting it, and a Build and Run that makes it and opens it on the target platform; a path that is set for builds saves them there without asking.
+
+What each of them does, with the sources, is kept outside this repository.
 
 ## Options considered
 
@@ -38,7 +43,7 @@ All three put the program and its data into one folder, and the program finds it
 ### 2. What the packs hold
 
 1. **Every scene of the content folders of the project, and every asset that they name.** Nothing to keep up to date. A scene that the game never opens is built too.
-2. **A list of scenes in the project file**, as Unity's scene list and Godot's selected scenes. The list has to be kept, and a level that the game opens by name and that is not listed fails only in the build.
+2. **A list of scenes in the project file.** The list has to be kept, and a level that the game opens by name and that is not listed fails only in the build.
 3. **The start scene and the scenes that the scenes name.** A level that the game changes to is named by a component of the game (the demo's `LevelExit`), which the build cannot read without the types.
 
 ### 3. The names in the pack of scenes
@@ -57,7 +62,7 @@ All three put the program and its data into one folder, and the program finds it
 
 1. **`Build/` in the folder of the project**, with the program, the four files `Scenes.vpack`, `Scenes.vidx`, `Assets.vpack`, `Assets.vidx`, the project file and the configuration folder. The build is a project: `Project::open` reads it, and a project whose folder has the four packs is read from them (`Game::project`). The project file of the build names the program in its section `[game]`, so the build can be run as a project. A game started without an argument finds the project beside its program.
 2. **`.vibe/Built/`**, where the project keeps generated files. Hidden, and removed with the caches.
-3. **A folder that the user chooses each time**, as Godot and Unity ask. A dialog on every build; a setting for it can come later.
+3. **A folder that the user chooses each time.** A dialog on every build; a setting for it can come later.
 4. **A section of the project file that names the packs.** One more thing to write; the files beside the project file say it already.
 
 ## Decision
@@ -100,4 +105,4 @@ The public names are for the maintainer to choose: `ProjectPacks`, `Project::pac
 - Open worlds in a build: `ScenePackSettings::worlds` is not set, so a world is in the pack as one scene. Which scenes are worlds is said by the code of the game today. The mapping of a path in the asset root to its name in the pack is in `Scenes::read`; whoever builds worlds into the pack of a build moves it into the pack (`PackedScenes`), so that scenes, worlds and cells are found by the same rule.
 - A list of scenes, or of assets that only the code names, in the project file.
 - Builds for other systems, a debug build, and a folder chosen by the user.
-- Build and Run as one action, as Unity has.
+- Build and Run as one action.

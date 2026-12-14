@@ -232,7 +232,16 @@ fn req_editor_078_play_writes_the_open_scene_and_starts_the_game_on_it() {
     let written = SceneDocument::load(&file).expect("the scene is written");
     assert_eq!(written.to_json().ok(), open.to_json().ok());
 
-    let notices = wait_until(&mut session, plays);
+    // The game writes its line of play to stdout and its warning to stderr, which the editor
+    // reads on two threads: either may come first.
+    let warns = |_: &EditorSession, notices: &Notices| {
+        has(
+            notices,
+            NoticeLevel::Warn,
+            "game: [WARN game] the game warns",
+        )
+    };
+    let notices = wait_until(&mut session, |s, n| plays(s, n) && warns(s, n));
     // The types were written first, and read again.
     assert!(has(
         &notices,

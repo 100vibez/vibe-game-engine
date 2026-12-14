@@ -2,9 +2,8 @@
 //!
 //! The editor keeps the files of the open scenes of the loaded project, and which one is
 //! active, in [`OPEN_SCENES_FILE`] in the project's `.vibe/Saved` folder. That folder is
-//! generated and is not kept in version control: the list belongs to one user's editor, as
-//! the last scenes are in Unity, Unreal and Godot. Untitled scenes have no file and are not
-//! kept.
+//! generated and is not kept in version control: the list belongs to one user's editor.
+//! Untitled scenes have no file and are not kept.
 
 use std::path::{Path, PathBuf};
 

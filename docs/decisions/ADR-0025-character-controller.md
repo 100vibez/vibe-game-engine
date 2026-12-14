@@ -14,32 +14,23 @@ The record decides what the engine offers over Rapier's controller, how a moving
 
 ### What shipped engines offer
 
-**Unity, `CharacterController`.** A capsule that "is not affected by forces and will only move when you call the Move function" ([script reference](https://docs.unity.com/en-us/engine/current/script-reference/unityengine/charactercontroller)). The game calls `Move(motion)` with a displacement, in its own update. "CharacterController.Move does not use gravity": the game adds gravity itself, as the example of [`Move`](https://docs.unity.com/en-us/engine/current/script-reference/unityengine/charactercontroller/move) does. `SimpleMove(speed)` takes a velocity and applies gravity. The settings ([manual](https://docs.unity.com/en-us/engine/current/manual/physics-section/physics-overview/character-control-section/class-character-controller)):
+Three shipped engines were looked at, and Rapier. What each of the three does, with the sources, is kept outside this repository.
 
-- `slopeLimit`: the controller climbs only slopes less steep than this, in degrees. The example of the script reference uses 45.
-- `stepOffset`: it steps up a stair only if it is closer to the ground than this. The manual says "between 0.1 and 0.4 for a 2 meter sized human".
-- `skinWidth`: two colliders can come this close; "a good setting is to make this value 10% of the Radius", and more than 0.01.
-- `minMoveDistance`: a move shorter than this does nothing; "should be left at 0".
-- `isGrounded`, `collisionFlags` and `velocity` report the last move. `velocity` is measured, not an input.
+| Question | What was found |
+|---|---|
+| What a character is | In two of the three, a shape that forces do not move and that moves only when the game asks; one of the two says that it still affects the bodies in its path. In the third, a component of the character that owns all of its motion, in modes: walking, falling, swimming, flying |
+| What the game does | In the first two, the game moves the character. In one it passes a displacement, in its own update. In the other it sets a velocity and calls a move in the fixed tick; the call slides, changes the velocity by what it hit, and says whether the character is on the floor. In the third, the game gives an input vector and asks for a jump; the component accelerates, brakes, falls and lands |
+| Gravity | In the first two, the game adds gravity itself. One of them has a second call that takes a velocity and applies gravity. The third has a gravity scale, 1 by default |
+| The jump | The third starts a jump at 420 cm/s by default: a jump of 0.90 m under 9.81 m/s². The template of a new script of one of the others has a speed of 5.0 and a jump velocity of 4.5, a jump of 1.03 m |
+| Slopes | One climbs only slopes less steep than a limit in degrees; its example uses 45. One has a greatest floor angle of 45° by default. One has 44.8° by default, and its guide says about 45 degrees |
+| Steps | One steps up a stair only if the stair is closer to the ground than a setting; its manual gives 0.1 to 0.4 m for a person of 2 m. One has a greatest step height of 45 cm by default. One has no step climbing; a proposal for it is open |
+| The gap to other colliders | One lets two colliders come as close as a setting; its manual advises 10 % of the radius, and more than 0.01. One has a margin of 0.001 m by default |
+| Snapping to the floor | One snaps over 0.1 m by default, and not while the body moves up. It stops on slopes by default, and slides at most 6 times in a move |
+| What a move reports | One says whether the character is on the ground, where it was hit, and its velocity, which is measured and not an input. One says whether the character is on the floor |
+| Pushing dynamic bodies | Two of the three leave the push to the game; the example of one of them sets the velocity of a body that the character hit. The third has a mass, 100 kg by default, for when momentum is given to the character; with a switch it pushes the physics objects that it walks into, by a factor |
+| Other defaults | One: a walking speed of 600 cm/s, a control in the air of 0.05, and a capsule with a radius of 34 cm and a half height of 88 cm. One: a shortest move, below which a move does nothing, which its manual says to leave at 0 |
 
-It "does not automatically push Rigidbodies away"; the example of [`OnControllerColliderHit`](https://docs.unity.com/en-us/engine/current/script-reference/unityengine/monobehaviour/oncontrollercolliderhit) sets the velocity of a body that it hits.
-
-**Unreal, `UCharacterMovementComponent`.** A component of the character that owns all of its motion, in movement modes: walking, falling, swimming, flying ([`MovementMode`](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MovementMode?application_version=4.27)). The game gives an input vector and calls `Jump`; the component accelerates, brakes, falls and lands ([`CharacterMovementComponent`](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/CharacterMovementComponent?application_version=4.27)). Defaults, from the constructor in the source of UE4 ([a public copy](https://gist.github.com/NoirMorilec/1ebe1a6f742c193101265a928b90c897); not checked against UE5):
-
-- `MaxStepHeight` 45 cm, "maximum height character can step up".
-- Walkable floor: `SetWalkableFloorZ(0.71)`, an angle of 44.8°. The [guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/walkable-slope-in-unreal-engine) says "around 45 degrees".
-- `JumpZVelocity` 420 cm/s: a jump of 0.90 m under 9.81 m/s².
-- `GravityScale` 1, `MaxWalkSpeed` 600 cm/s, `AirControl` 0.05.
-- `Mass` 100 kg, "for when momentum is imparted to it". With `bEnablePhysicsInteraction` it pushes the physics objects it walks into, with `PushForceFactor`.
-- The capsule of `ACharacter` has a radius of 34 cm and a half height of 88 cm ([forum post with the constructor](https://forums.unrealengine.com/t/custom-collision-on-character/308895)).
-
-**Godot 4, `CharacterBody3D`.** A body that is "not affected by physics at all, but they affect other physics bodies in their path" ([class reference](https://docs.godotengine.org/en/stable/classes/class_characterbody3d.html)). The game sets `velocity` and calls `move_and_slide()` in `_physics_process`, the fixed tick; the call slides, changes `velocity` by what it hit, and sets `is_on_floor()`. The game adds gravity: the template of a new script does `if not is_on_floor(): velocity += get_gravity() * delta`, with `SPEED = 5.0` and `JUMP_VELOCITY = 4.5`, a jump of 1.03 m ([template](https://raw.githubusercontent.com/godotengine/godot/master/modules/gdscript/editor/script_templates/CharacterBody3D/basic_movement.gd)). Settings:
-
-- `floor_max_angle` 45°.
-- `floor_snap_length` 0.1 m; snapping is skipped while the body moves up.
-- `floor_stop_on_slope` true, `max_slides` 6, `safe_margin` 0.001 m.
-
-It has no step climbing ([proposal 2751](https://github.com/godotengine/godot-proposals/issues/2751) is open).
+The defaults of the engine whose component owns the motion were read in the source of an older version of it, and were not checked against the current version.
 
 **Rapier 0.36, `KinematicCharacterController`** (`src/control/character_controller.rs`, and the [user guide](https://rapier.rs/docs/user_guides/rust/character_controller)). A call: `move_shape(dt, queries, shape, pose, desired_translation, on_hit)` sweeps a shape, slides it along what it hits and returns the translation and a grounded flag. The caller moves the body and adds gravity: "it is up to you to emulate gravity". Settings and defaults:
 
@@ -60,7 +51,7 @@ Two findings in the code of Rapier 0.36 decide part of what follows:
 ### What the engine offers over Rapier's controller
 
 1. **A thin call.** A function that a game calls in its own system in the fixed step, with Rapier's settings, like `move_shape`. It is the least code. Each game writes gravity, the jump, the ground state and the push, and has to order its system against physics. Nothing in a scene file says that an entity is a character, so the editor cannot show one.
-2. **A component with settings and a system in the fixed step.** `CharacterController` holds the settings, the game sets a wanted motion, and a system of `PhysicsPlugin` moves the character before the step of the simulation. The engine owns gravity, the jump, the ground and the push, and a scene file can make a character. bevy_rapier does the same with its `KinematicCharacterController` component. It is more code, and the engine decides behaviours a game may want different.
+2. **A component with settings and a system in the fixed step.** `CharacterController` holds the settings, the game sets a wanted motion, and a system of `PhysicsPlugin` moves the character before the step of the simulation. The engine owns gravity, the jump, the ground and the push, and a scene file can make a character. Rapier's own plugin for another engine does the same with a component of its own. It is more code, and the engine decides behaviours a game may want different.
 
 ### How the shape and the body are given
 
@@ -74,19 +65,19 @@ Two findings in the code of Rapier 0.36 decide part of what follows:
 
 ### Who owns gravity, the jump and the velocity
 
-1. **The game, as in Unity, Godot and Rapier.** The game keeps a velocity, adds gravity, starts a jump and passes a displacement. Every game writes the same lines, and a game that writes them in `Update` moves the character unevenly.
-2. **The controller, as in Unreal.** The game sets a wanted walking velocity and asks for a jump; the controller keeps the vertical speed, applies `PhysicsConfig::gravity` times its own scale, starts the jump, stops it at a ceiling and ends it on the ground. A game cannot shape a jump with this alone, but it can set the vertical speed that the controller keeps.
+1. **The game, as in Rapier.** The game keeps a velocity, adds gravity, starts a jump and passes a displacement. Every game writes the same lines, and a game that writes them in `Update` moves the character unevenly.
+2. **The controller.** The game sets a wanted walking velocity and asks for a jump; the controller keeps the vertical speed, applies `PhysicsConfig::gravity` times its own scale, starts the jump, stops it at a ceiling and ends it on the ground. A game cannot shape a jump with this alone, but it can set the vertical speed that the controller keeps.
 
 ### How it pushes dynamic bodies
 
-1. **Not at all, as in Unity and Godot.** The game reads the hits and pushes. A puzzle with boxes then needs code of its own for the main thing that the player does.
+1. **Not at all.** The game reads the hits and pushes. A puzzle with boxes then needs code of its own for the main thing that the player does.
 2. **Rapier's impulse.** Half speed on a light box, as found above.
-3. **An impulse from the wanted velocity and two masses.** Each dynamic body that the move hit gets the impulse that makes its point of contact move away at the velocity of the character, shared by the two masses as in a contact without bounce. The character has a mass, as in Unreal.
+3. **An impulse from the wanted velocity and two masses.** Each dynamic body that the move hit gets the impulse that makes its point of contact move away at the velocity of the character, shared by the two masses as in a contact without bounce. The character has a mass.
 
 ### Steps
 
 1. **Rapier's autostep.** It does not climb at the speed of a walk (finding 1).
-2. **A step of the engine, as Unreal's `StepUp`.** When a character on the ground is stopped while it walks, it goes up by the step height, forward by its move, and down onto what is there. It is accepted when that ground is walkable and not higher than the step height over the ground the character stood on. The character climbs over the edge of a step in a few steps of the simulation.
+2. **A step of the engine.** When a character on the ground is stopped while it walks, it goes up by the step height, forward by its move, and down onto what is there. It is accepted when that ground is walkable and not higher than the step height over the ground the character stood on. The character climbs over the edge of a step in a few steps of the simulation.
 
 ## Decision
 
@@ -104,19 +95,19 @@ The defaults:
 
 | Field | Default | Source |
 |---|---|---|
-| `max_step_height` | 0.3 m | Unity's manual: 0.1 to 0.4 m for a person of 2 m. Unreal: 0.45 m |
-| `max_slope_degrees` | 45 | Godot `floor_max_angle`, Rapier, Unity's example; Unreal 44.8 |
-| `snap_to_ground` | 0.3 m | As high as the step: the character goes down any step it climbs without falling. Godot 0.1 m, Rapier 20 % of the height (0.36 m for 1.8 m) |
-| `skin` | 0.02 m | Rapier: 1 % of the height, 0.018 m for 1.8 m. Unity: more than 0.01 and 10 % of the radius. Godot 0.001 m |
-| `jump_height` | 1.0 m | Unreal 0.90 m, Godot's template 1.03 m |
-| `gravity_scale` | 1 | Unreal |
-| `mass` | 100 kg | Unreal |
+| `max_step_height` | 0.3 m | The manual of one engine: 0.1 to 0.4 m for a person of 2 m. Another engine: 0.45 m |
+| `max_slope_degrees` | 45 | The default of one engine and of Rapier, and the example of another engine; the third engine 44.8 |
+| `snap_to_ground` | 0.3 m | As high as the step: the character goes down any step it climbs without falling. One engine 0.1 m, Rapier 20 % of the height (0.36 m for 1.8 m) |
+| `skin` | 0.02 m | Rapier: 1 % of the height, 0.018 m for 1.8 m. One engine: more than 0.01 and 10 % of the radius. Another engine 0.001 m |
+| `jump_height` | 1.0 m | One engine 0.90 m, the template of another 1.03 m |
+| `gravity_scale` | 1 | One of the engines |
+| `mass` | 100 kg | One of the engines |
 
 ## Consequences
 
 - A game makes a player with three components and sets `CharacterMotion` from its input; it reads `CharacterState`. It writes no system in the fixed step.
 - The walking character is drawn between two steps as any body. **Turning the character's `Transform` in `Update` stops that** for the frame: ADR-0022 draws a body whose `Transform` the game changed outside the fixed step at its new place. A first-person game turns a camera under the character, not the character; the capsule does not need to turn. `docs/systems/physics.md` says so.
-- Acceleration, braking and control in the air belong to the game: the character walks at the wanted velocity at once, also in the air. Unreal has these in the component, Unity and Godot leave them to the game.
+- Acceleration, braking and control in the air belong to the game: the character walks at the wanted velocity at once, also in the air. One of the three engines that were looked at has these in its component; the other two leave them to the game.
 - A pushed box is moved by the momentum of the character's mass in each step it touches the box. The character has no limit of force: it pushes a box of 1000 kg at about half its speed. A limit can be added as a setting later.
 - A character steps onto anything up to the step height, dynamic bodies included.
 - A character standing on a moving platform is not carried yet. Rapier carries a character on a kinematic body when it moves along it, but no test checks it here, and the demo needs it only in level 3.
