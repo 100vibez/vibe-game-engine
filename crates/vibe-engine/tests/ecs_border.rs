@@ -17,10 +17,13 @@ resource!(Poison);
 struct Hurt(u32);
 event!(Hurt);
 
-/// A type with a parameter, as a component and as a resource.
+/// A component with a parameter.
 struct Slot<T>(PhantomData<T>, u32);
 component!(<T> Slot<T>);
-resource!(<T> Slot<T>);
+
+/// A resource with a parameter. One type is a component or a resource, not both.
+struct Shelf<T>(PhantomData<T>, u32);
+resource!(<T> Shelf<T>);
 
 #[derive(Default)]
 struct Seen {
@@ -79,16 +82,16 @@ fn req_core_006_an_event_of_a_game_is_sent_and_read() {
 }
 
 #[test]
-fn req_core_006_a_type_with_a_parameter_is_a_component_and_a_resource() {
+fn req_core_006_a_type_with_a_parameter_is_a_component_or_a_resource() {
     let mut app = app();
     let entity = app.world_mut().spawn(Slot::<u8>(PhantomData, 4));
-    app.insert_resource(Slot::<String>(PhantomData, 5));
+    app.insert_resource(Shelf::<String>(PhantomData, 5));
 
     assert_eq!(
         app.world().get::<Slot<u8>>(entity).map(|slot| slot.1),
         Some(4)
     );
-    assert_eq!(app.world().resource::<Slot<String>>().1, 5);
+    assert_eq!(app.world().resource::<Shelf<String>>().1, 5);
     // The same type with another parameter is another component.
     assert!(app.world().get::<Slot<u16>>(entity).is_none());
 }

@@ -47,6 +47,22 @@ fn req_core_007_an_entity_is_small_and_can_be_copied_compared_ordered_hashed_and
 }
 
 #[test]
+fn req_core_008_a_resource_is_not_an_entity_of_the_game() {
+    let mut world = World::new();
+    world.insert_resource(Log::default());
+    world.insert_resource(Seen::default());
+    let made = [world.spawn_empty(), world.spawn(Health(1))];
+
+    assert_eq!(world.entity_count(), 2);
+    let mut every = world.query::<Entity>();
+    assert_eq!(every.iter(&world).collect::<Vec<_>>(), made);
+
+    // Removing a resource removes no entity of the game either.
+    world.remove_resource::<Log>();
+    assert_eq!(world.entity_count(), 2);
+}
+
+#[test]
 fn req_core_007_of_two_entities_the_one_that_was_made_later_is_the_greater() {
     let mut world = World::new();
     let made: Vec<Entity> = (0..100).map(|_| world.spawn_empty()).collect();
