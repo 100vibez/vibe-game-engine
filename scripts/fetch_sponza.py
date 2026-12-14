@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetches the base scene of Intel Sponza and prints the value of VIBE_SPONZA (REQ-RND-016).
+"""Fetches the base scene of Intel Sponza (REQ-RND-016).
 
     python3 scripts/fetch_sponza.py                     fetch into external/sponza
     python3 scripts/fetch_sponza.py --dest DIR          fetch into another folder
@@ -12,6 +12,9 @@ before anything is unpacked. Only the files the engine needs are unpacked: the g
 buffer, the 72 textures it uses, the license and the pictures that come with the scene. Each
 of them is checked against `fetch_sponza.sha256`, next to this script. A second run that finds
 the files in place downloads nothing.
+
+The viewer, the benchmark and `vibe-reference` find the scene in external/sponza. For another
+folder, set VIBE_SPONZA as the script prints.
 
 Green points down in the normal maps of the scene, and glTF says up. The script writes a
 `.vmeta` file beside each of them that says so, and the engine reads it (REQ-RND-038). For a
@@ -182,7 +185,10 @@ def obtain_archive(args, dest):
 
 def report(scene):
     gltf = scene / GLTF
-    print("The scene is ready. Set:")
+    if scene.parent == DEFAULT_DEST:
+        print("The scene is ready: cargo run --release -p sponza-viewer")
+        return
+    print("The scene is ready. It is not in the default folder, so set:")
     print(f"export VIBE_SPONZA={gltf}")
 
 

@@ -26,6 +26,7 @@ impl FilePicker for NativeFilePicker {
                 .add_filter("Scene Files", &["vscene"])
                 .add_filter("All Files", &["*"])
                 .pick_file(),
+            FileRequest::ImportAssets { start } => dialog("Import", start.as_deref()).pick_file(),
             FileRequest::SaveScene { start, file_name } => {
                 dialog("Save Scene As", start.as_deref())
                     .add_filter("Scene Files", &["vscene"])
@@ -33,6 +34,20 @@ impl FilePicker for NativeFilePicker {
                     .save_file()
             }
         }
+    }
+
+    fn pick_many(&mut self, request: &FileRequest) -> Vec<PathBuf> {
+        match request {
+            FileRequest::ImportAssets { start } => Self::import_dialog(start.as_deref()),
+            other => self.pick(other).into_iter().collect(),
+        }
+    }
+}
+
+impl NativeFilePicker {
+    /// The dialog of Import, in which several files can be chosen.
+    fn import_dialog(start: Option<&Path>) -> Vec<PathBuf> {
+        dialog("Import", start).pick_files().unwrap_or_default()
     }
 }
 

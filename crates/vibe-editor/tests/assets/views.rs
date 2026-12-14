@@ -1,0 +1,135 @@
+//! The size of the tiles, the list, the breadcrumbs and the link of an empty search:
+//! REQ-EDITOR-132 and REQ-EDITOR-134.
+
+use egui::accesskit::Role;
+use egui_kittest::kittest::{NodeT, Queryable};
+use tempfile::TempDir;
+
+use super::{count, has_tile, is_shown_selected, shell, tile, tree_row, Shell};
+
+/// The height of a row of the list, of the tree and of a breadcrumb's line, in points.
+const ROW_HEIGHT: f32 = 24.0;
+
+/// The row of the list called `name`.
+fn list_row<'a>(harness: &'a Shell, name: &'a str) -> egui_kittest::Node<'a> {
+    harness
+        .query_all_by_label(name)
+        .find(|node| (node.rect().height() - ROW_HEIGHT).abs() < 0.5)
+        .unwrap_or_else(|| panic!("a row called {name}"))
+}
+
+fn button<'a>(harness: &'a Shell, name: &'a str) -> egui_kittest::Node<'a> {
+    harness
+        .query_all_by_label(name)
+        .find(|node| node.accesskit_node().role() == Role::Button)
+        .unwrap_or_else(|| panic!("a button called {name}"))
+}
+
+fn set_size(harness: &mut Shell, size: f64) {
+    harness.get_by_role(Role::Slider).set_value_accesskit(size);
+    harness.run();
+}
+
+#[test]
+fn req_editor_132_the_list_shows_a_row_per_file_that_selects() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, content) = shell(&dir);
+    assert!(is_shown_selected(&button(&harness, "Grid")));
+
+    button(&harness, "List").click();
+    harness.run();
+
+    assert!(is_shown_selected(&button(&harness, "List")));
+    assert!(!has_tile(&harness, "notes.txt"));
+    list_row(&harness, "notes.txt").click();
+    harness.run();
+    let session = &harness.state().session;
+    assert_eq!(session.selected_asset_path, Some(content.join("notes.txt")));
+    assert!(is_shown_selected(&list_row(&harness, "notes.txt")));
+
+    button(&harness, "Grid").click();
+    harness.run();
+    tile(&harness, "notes.txt");
+}
+
+#[test]
+fn req_editor_132_the_smallest_sizes_show_the_list() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell(&dir);
+    let small = tile(&harness, "notes.txt").rect().width();
+
+    set_size(&mut harness, 140.0);
+    assert!(tile(&harness, "notes.txt").rect().width() > small + 40.0);
+
+    set_size(&mut harness, 56.0);
+    assert!(!has_tile(&harness, "notes.txt"));
+    list_row(&harness, "notes.txt");
+    assert!(is_shown_selected(&button(&harness, "List")));
+
+    // The grid, chosen again, has the smallest size of the grid.
+    button(&harness, "Grid").click();
+    harness.run();
+    let width = tile(&harness, "notes.txt").rect().width();
+    assert!(width < small, "{width} is the smallest tile");
+}
+
+#[test]
+fn req_editor_134_a_breadcrumb_shows_its_folder() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell(&dir);
+    harness.get_by_label("Expand Textures").click();
+    harness.run();
+    tree_row(&harness, "Walls").click();
+    harness.run();
+    harness.get_by_label("Content / Textures / Walls");
+    harness.get_by_label("1 item");
+
+    let crumb = harness
+        .query_all_by_label("Textures")
+        .find(|node| node.accesskit_node().role() == Role::Link)
+        .expect("the crumb of Textures");
+    crumb.click();
+    harness.run();
+
+    harness.get_by_label("Content / Textures");
+    harness.get_by_label("2 items");
+    tile(&harness, "brick.png");
+}
+
+#[test]
+fn req_editor_134_the_link_of_an_empty_search_clears_it() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell(&dir);
+    harness.get_by_role(Role::TextInput).focus();
+    harness.run();
+    harness.get_by_role(Role::TextInput).type_text("zzz");
+    harness.run();
+    harness.get_by_label("Try other words, or another kind.");
+
+    harness.get_by_label("Clear the search").click();
+    harness.run();
+
+    tile(&harness, "notes.txt");
+    assert_eq!(count(&harness, "Content / Search results"), 0);
+}
+
+#[test]
+fn req_editor_134_the_crumb_of_the_content_folder_ends_a_search() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut harness, _) = shell(&dir);
+    harness.get_by_role(Role::TextInput).focus();
+    harness.run();
+    harness.get_by_role(Role::TextInput).type_text("brick");
+    harness.run();
+    harness.get_by_label("Content / Search results");
+
+    let crumb = harness
+        .query_all_by_label("Content")
+        .find(|node| node.accesskit_node().role() == Role::Link)
+        .expect("the crumb of Content");
+    crumb.click();
+    harness.run();
+
+    tile(&harness, "notes.txt");
+    assert!(!has_tile(&harness, "brick.png"));
+}

@@ -15,7 +15,7 @@ cargo run --release -p vibe-reference -- motion sponza-full           # anti-ali
 cargo run --release -p vibe-reference -- still sun-plastic            # anti-aliasing at rest
 ```
 
-The scenes with Intel Sponza need its glTF version. `python3 scripts/fetch_sponza.py` downloads it from Intel, checks it, unpacks it into `external/sponza/` and prints the value to set `VIBE_SPONZA` to: the path of the `.gltf` file. The sun of these scenes and the path of `motion` are those of `examples/sponza-viewer`.
+The scenes with Intel Sponza need its glTF version. `python3 scripts/fetch_sponza.py` downloads it from Intel, checks it and unpacks it into `external/sponza/`, where it is found. `VIBE_SPONZA`, with the path of the `.gltf` file, names a copy in another place. The sun of these scenes and the path of `motion` are those of `examples/sponza-viewer`.
 
 The report is `target/reference/report.html`, with a picture for each scene. `report.md` has the same numbers as text. References are kept in `target/reference/cache` and drawn again only when the scene or the script changes.
 

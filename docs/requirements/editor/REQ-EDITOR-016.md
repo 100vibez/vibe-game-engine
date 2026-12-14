@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #70; issue #47; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Source | Issue #70; issue #47; issue #667; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -19,10 +19,10 @@ The Assets pane is where the user finds the files of a project. The old interfac
 
 ## Acceptance criteria
 
-1. With no project open, the pane says "No project is open".
+1. With no project open, the pane says "No project is open" (REQ-EDITOR-134).
 2. The tree starts at the project's first content folder (`Content/` in a project made by the editor), shown expanded; a folder with subfolders has an arrow that shows and hides them.
-3. Clicking a folder in the tree shows its folders and files in the grid, and a line above the grid gives its path from the content folder, as "Content / Textures".
-4. The grid lists folders first, then files, each sorted by name with upper and lower case alike. Files of every type are listed; names that start with a dot and the asset registry's `.vmeta` files are not. An empty folder shows "This folder is empty".
+3. Clicking a folder in the tree shows its folders and files in the grid, and the breadcrumbs above the grid give its path from the content folder, read as "Content / Textures" (REQ-EDITOR-134).
+4. The grid lists folders first, then files, each sorted by name with upper and lower case alike. Files of every type are listed; names that start with a dot, the asset registry's `.vmeta` files and the buffers of glTF models (REQ-EDITOR-130) are not. An empty folder shows "This folder is empty".
 5. A double click on a folder in the grid shows that folder, and the tree is expanded down to it.
 6. Refresh reads the content folder again, so that files added since are listed.
 
