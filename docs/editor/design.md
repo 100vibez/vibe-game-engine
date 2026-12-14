@@ -124,7 +124,7 @@ Regular is the default; fill marks a state that is on (Play while playing, a pre
 From top to bottom:
 
 1. **Top bar** (36, `bg.base`): the editor's mark and the menus at the left; **Play, Pause, Step and Stop centred** in one group; at the right the project's name, Build and Settings.
-2. **Scene tabs**: one per open scene, the active one in `bg.panel` with a line of `accent` along its top, an unsaved scene marked with a dot in place of its close button.
+2. **Scene tabs**: one per open scene, the active one in `bg.panel` with a line of `accent` along its top, an unsaved scene marked with a dot in place of its close button. The close button shows on the active tab and on the tab under the pointer, where it also replaces the dot.
 3. **The panes**, each with a tab that has an icon and a name: Hierarchy at the left (20% of the width), Inspector at the right (20%), and between them the Viewport (70% of the height) above a group of Assets and Console. 4 points of `bg.base` between panes; the line under the pointer turns `accent` when it can be dragged.
 4. **Status bar** (`bg.base`): the last message at the left; at the right work in progress, the selection count, the camera and the notifications.
 
