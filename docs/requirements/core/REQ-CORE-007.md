@@ -15,7 +15,7 @@ The engine SHALL define the type that names an entity of a running world, and ev
 
 ## Rationale
 
-`vibe_core::ecs::Entity` is the entity type of the library `bevy_ecs` under a name of the engine ([REQ-CORE-006](REQ-CORE-006.md)). A game holds values of the library, and so do `Parent`, `Children`, the collision events and the map from file ids to entities. A release of the library that changes its entity type changes all of them.
+`vibe_core::ecs::Entity` is the entity type of the ECS library under a name of the engine ([REQ-CORE-006](REQ-CORE-006.md)). A game holds values of the library, and so do `Parent`, `Children`, the collision events and the map from file ids to entities. A release of the library that changes its entity type changes all of them.
 
 ## Acceptance criteria
 
@@ -25,7 +25,7 @@ The engine SHALL define the type that names an entity of a running world, and ev
 4. An `Entity` is not written to a file. It has no serialization. What a file holds is the `EntityId` of the entity.
 5. A query can ask for the entity of each row: `Query<(Entity, &Health)>` gives values of the engine's type.
 6. Every public field, argument and return value in the workspace that is an entity has this type. That covers `Parent`, `Children`, the collision events and the queries of physics, the map of the scene spawner and the items of the renderer.
-7. The code that lets a query give the engine's type is in one file of `vibe-core`, `src/ecs/entity.rs`. Each `unsafe` function in it does one thing: it calls the same function of the library for the library's entity, with the same arguments.
+7. The code that lets a query give the engine's type is in one file, `crates/vibe-ecs/src/entity.rs`. Each `unsafe` function in it does one thing: it calls the same function of the library for the library's entity, with the same arguments.
 8. A test spawns entities with different sets of components, removes some, and reads the rest with a query. The entities that the query gives are the ones that the world gave at the spawn, each with its own components.
 9. Reading one component of a million entities through a query takes no longer than before the change, within the noise of the measurement. The pull request gives both times.
 

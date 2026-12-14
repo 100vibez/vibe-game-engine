@@ -65,6 +65,6 @@ Timeline of major development milestones for Vibe Game Engine.
 
 ### Completed
 
-- **Core Foundation** - ECS with bevy_ecs, game loop, transform hierarchy
+- **Core Foundation** - ECS, game loop, transform hierarchy
 - **Basic Rendering** - wgpu integration, mesh rendering, basic materials
 - **Project Setup** - Workspace structure, CI/CD, multi-crate architecture

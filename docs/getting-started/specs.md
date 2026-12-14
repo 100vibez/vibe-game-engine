@@ -11,7 +11,7 @@ Not in scope today: networking, skeletal animation and a scripting language. Ind
 | Part | Library | Version |
 |---|---|---|
 | Language | Rust | current stable |
-| Entity component system | `bevy_ecs` | 0.15 |
+| Entity component system | A library, private to `vibe-core` (ADR-0012) | 0.15 |
 | Graphics | `wgpu` | 30 |
 | Windowing | `winit` | 0.30 |
 | Math | `glam` | 0.30 |
@@ -22,7 +22,7 @@ Not in scope today: networking, skeletal animation and a scripting language. Ind
 | Editor interface | `egui`, `egui_tiles` | 0.38, 0.19 |
 | Serialization | `serde`, `serde_json` | 1.0 |
 
-Only the crate `bevy_ecs` is used. The app loop, the renderer and everything else are the engine's own.
+Of the project that the ECS library belongs to, only that one crate is used. The app loop, the renderer and everything else are the engine's own.
 
 ## Crates
 

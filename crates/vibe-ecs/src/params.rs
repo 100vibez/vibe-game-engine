@@ -153,7 +153,7 @@ impl Commands<'_, '_> {
 /// The entities that lost the component `T` since the system last ran.
 ///
 /// An entity that was removed lost every component that it had. A record of a removal is
-/// kept as an event is ([`App::add_event`](crate::App::add_event)): a system that runs in
+/// kept as an event is (`App::add_event`): a system that runs in
 /// every frame, or in the fixed step, gets each removal once, and the record is dropped
 /// at most two frames in which the fixed step ran after the removal.
 #[derive(SystemParam)]

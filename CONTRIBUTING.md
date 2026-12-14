@@ -47,7 +47,7 @@ The crates are listed in `CLAUDE.md`, section "Crate Structure".
 ### 3.2 Unsafe Code Policy
 
 - `unsafe` is used only where nothing else works. Today that is the border to the ECS library in
-  `crates/vibe-core/src/ecs/` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)) and the
+  `crates/vibe-ecs/` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)) and the
   creation of the window surface in `crates/vibe-renderer/src/context.rs`
 - No tool enforces this; review does
 - Unsafe usage must include:
@@ -111,7 +111,11 @@ CI checks these limits, and the rule against `.unwrap()` outside tests, with `py
 - A change that removes violations lowers the baseline: run `python3 scripts/code_standards.py --update` and commit the file.
 - The baseline of a pull request may not allow more anywhere than the baseline of its base branch.
 
-The same check holds the border of [ADR-0012](docs/decisions/ADR-0012-ecs-border.md): the ECS library is named only in the module `crates/vibe-core/src/ecs/` and in the manifest of `vibe-core`. Every other crate takes its ECS names from `vibe_core::ecs`, and declares its types with `component!`, `resource!` and `event!`. A line of another file that names the library counts as a violation of the rule `ecs_library`.
+The same check holds the border of [ADR-0012](docs/decisions/ADR-0012-ecs-border.md), with three rules:
+
+- `ecs_library`: the ECS library is named only in the crate `crates/vibe-ecs/`, whose manifest lists the names that are private to it. A line of any other `.rs` or `.toml` file that names the library counts as a violation.
+- `ecs_crate`: only `vibe-core` depends on `vibe-ecs`. Every other crate takes its ECS names from `vibe_core::ecs`, and declares its types with `component!`, `resource!` and `event!`. A line outside the two crates and the root manifest that names `vibe-ecs` counts as a violation.
+- `ecs_library_shown`: the items of the library that `vibe-ecs` shows as they are (`pub use`) are counted. Their number may not change without the baseline.
 
 When files grow large, split into submodules:
 
@@ -240,7 +244,7 @@ This repository names no other game engine and no product of one. The rule holds
 
 - **A technique is named by what it does.** Its source is the paper: author, year and venue.
 - **What other engines have is not written here.** A decision record says which ways were looked at and what each costs, without saying whose they are. Comparisons with other engines, and their results, are kept outside this repository.
-- **The ECS library is the one exception.** It is named in the module `crates/vibe-core/src/ecs/` and in the manifest of `vibe-core` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)). Everywhere else it is "the ECS library".
+- **The ECS library is the one exception.** It is named in the crate `crates/vibe-ecs/`, in its code and in its manifest ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)). Everywhere else it is "the ECS library".
 - **A library that the engine is built on is not an engine.** It is named as any dependency is.
 
 No check holds this rule yet, so the author and the reviewer look for it.

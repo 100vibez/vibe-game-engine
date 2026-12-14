@@ -22,7 +22,7 @@ Each of these is covered by an [automated rendering test](devlog/status/renderin
 |-----------|------------|
 | Language | Rust |
 | Graphics | WebGPU via `wgpu` |
-| ECS | `bevy_ecs` |
+| ECS | A library behind `vibe_core::ecs` |
 | Math | `glam` |
 | Windowing | `winit` |
 | Physics | `rapier3d` |

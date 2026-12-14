@@ -79,9 +79,13 @@ No gizmo is shown with the Select tool, with nothing selected, or in [play mode]
 
 Each drag is one undo step, also for several entities, recorded when the button is released. A drag that ends where it started records nothing.
 
+### Snapping
+
+With snapping on (the magnet in the viewport), a drag moves, turns and scales by whole steps. Along an axis of the world, Move puts the coordinate on the grid of the step: with 0.25 m, an entity at 0.13 goes to 0.25, 0.5 and so on. Along an axis of the entity it moves by whole steps from where it was. Rotate turns by whole steps of the angle, and Scale changes the scale by whole steps, never below one step. The steps are chosen in the menu of the step beside the magnet. Holding Ctrl (Cmd on macOS) during a drag snaps while snapping is off, and does not while it is on. The choice and the steps are not kept when the editor is closed.
+
 ### World and local axes
 
-The handles point along the world axes. The button **Local** in the toolbar, after the tools, makes them point along the axes of the entity instead, turned by its rotation. A second click goes back to the world axes. The choice is not kept when the editor is closed.
+The handles point along the world axes. The button after the tools in the viewport, a globe while the world axes are used, makes them point along the axes of the entity instead, turned by its rotation; it then shows a cube. A second click goes back to the world axes. The choice is not kept when the editor is closed.
 
 With Local on, Move moves the entity along its own axis, Rotate turns it around its own axis, and the Scale handle points in the direction in which the entity grows.
 

@@ -1,6 +1,6 @@
 //! How a system states its order to others (REQ-CORE-015).
 
-use super::system::IntoSystem;
+use super::system::{IntoSystem, ThisCrate};
 use bevy_ecs::schedule::{IntoSystemConfigs, IntoSystemSet, SystemConfigs, SystemSet};
 
 /// One or more systems with the order that was stated for them. It is what the methods of
@@ -55,26 +55,31 @@ pub trait SystemOrder<Marker>: IntoSystem<Marker> + Sized {
     /// States that this runs before `other`.
     fn before<Target>(self, other: impl OrderTarget<Target>) -> OrderedSystems {
         OrderedSystems(IntoSystemConfigs::before(
-            self.into_library_systems(),
+            self.into_library_systems(ThisCrate(())),
             other,
         ))
     }
 
     /// States that this runs after `other`.
     fn after<Target>(self, other: impl OrderTarget<Target>) -> OrderedSystems {
-        OrderedSystems(IntoSystemConfigs::after(self.into_library_systems(), other))
+        OrderedSystems(IntoSystemConfigs::after(
+            self.into_library_systems(ThisCrate(())),
+            other,
+        ))
     }
 
     /// States that the systems written together run one after the other, in the order
     /// they are written.
     fn chain(self) -> OrderedSystems {
-        OrderedSystems(IntoSystemConfigs::chain(self.into_library_systems()))
+        OrderedSystems(IntoSystemConfigs::chain(
+            self.into_library_systems(ThisCrate(())),
+        ))
     }
 
     /// Puts this in a group, so that other systems can state an order to the group.
     fn in_group(self, group: impl SystemGroup) -> OrderedSystems {
         OrderedSystems(IntoSystemConfigs::in_set(
-            self.into_library_systems(),
+            self.into_library_systems(ThisCrate(())),
             group,
         ))
     }

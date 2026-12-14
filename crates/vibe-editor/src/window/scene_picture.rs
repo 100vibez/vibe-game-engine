@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use glam::{Quat, Vec3};
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::render::{SceneRenderer, TextureSettings};
-use vibe_engine::renderer::{Camera, Projection, RenderContext};
+use vibe_engine::renderer::{Camera, RenderContext};
 use vibe_engine::scene::{EntityData, SceneDocument, SceneError};
 
 pub use crate::session::viewport_config;
@@ -67,8 +67,11 @@ impl ScenePicture {
         size: [u32; 2],
     ) -> Result<PictureReport, String> {
         self.read_from(&session.asset_folder())?;
-        // The render settings of the project (REQ-EDITOR-095).
-        self.renderer.configure(session.viewport_render().0);
+        // The render settings of the project (REQ-EDITOR-095), in the view mode of the
+        // viewport (REQ-EDITOR-145).
+        let config = session.viewport_render().0;
+        self.renderer
+            .configure(session.view_mode.applied_to(config));
         self.renderer.resize(size[0], size[1]);
         let (position, rotation, camera) = engine_camera(&session.camera);
         self.renderer.look_from(position, rotation, camera);
@@ -137,21 +140,10 @@ fn create_renderer(
     SceneRenderer::new(context, viewport_config(), &textures, root)
 }
 
-/// The place and the lens of the editor's camera, as a camera of a scene has them.
+/// The place and the lens of the editor's camera, as a camera of a scene has them: in
+/// perspective or orthographic projection (REQ-EDITOR-144).
 fn engine_camera(camera: &OrbitCamera) -> (Vec3, Quat, Camera) {
-    let place = camera.view_matrix().inverse();
-    let projection = Projection::Perspective {
-        fov: camera.fov,
-        // The renderer takes the aspect ratio of the picture.
-        aspect: 1.0,
-        near: camera.near,
-        far: camera.far,
-    };
-    let lens = Camera {
-        projection,
-        ..Default::default()
-    };
-    (camera.position(), Quat::from_mat4(&place), lens)
+    (camera.position(), camera.rotation(), camera.lens())
 }
 
 /// Shows `scene`. Returns what is wrong with it when a game would refuse it.

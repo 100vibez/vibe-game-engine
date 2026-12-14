@@ -9,7 +9,8 @@ pub struct Transform {
     pub rotation: Quat,
     pub scale: Vec3,
 }
-crate::component!(Transform);
+// An entity that gets a `Transform` gets a `GlobalTransform` with it (REQ-CORE-016).
+vibe_ecs::component_with!(Transform, super::GlobalTransform);
 
 impl Default for Transform {
     fn default() -> Self {

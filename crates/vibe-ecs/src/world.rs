@@ -1,9 +1,9 @@
 //! The world of the engine: a closed list of what code can do with it (REQ-CORE-008).
 
-use super::{Entity, Event, Events, Mut};
-use crate::components::{GlobalTransform, Transform};
+use super::{Entity, Event, Mut};
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
+use bevy_ecs::event::Events;
 use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
 use bevy_ecs::system::Resource;
 use bevy_ecs::world::{FromWorld, World as LibraryWorld};
@@ -27,10 +27,7 @@ pub struct World(LibraryWorld);
 
 impl Default for World {
     fn default() -> Self {
-        let mut world = LibraryWorld::new();
-        // An entity that gets a `Transform` gets a `GlobalTransform` with it (REQ-CORE-016).
-        world.register_required_components::<Transform, GlobalTransform>();
-        Self(world)
+        Self(LibraryWorld::new())
     }
 }
 
@@ -47,19 +44,12 @@ impl World {
         unsafe { &mut *std::ptr::from_mut(world).cast::<Self>() }
     }
 
-    pub(crate) fn library_mut(&mut self) -> &mut LibraryWorld {
-        &mut self.0
+    pub(crate) fn library(&self) -> &LibraryWorld {
+        &self.0
     }
 
-    /// Ends a round of the records of removed components: the records of the round before
-    /// the last one are dropped (REQ-CORE-009). What counts as changed for code that reads
-    /// the world outside a system stays as it was.
-    pub(crate) fn end_round_of_removals(&mut self) {
-        // The library drops the records only together with a new start for the changes
-        // that the world itself sees, so the old start is put back.
-        let start = self.0.last_change_tick();
-        self.0
-            .last_change_tick_scope(start, LibraryWorld::clear_trackers);
+    pub(crate) fn library_mut(&mut self) -> &mut LibraryWorld {
+        &mut self.0
     }
 
     /// Makes an entity with the given components: one, or a tuple of several.
@@ -130,17 +120,6 @@ impl World {
         // What the hooks of the hierarchy asked for is done before this returns.
         self.0.flush();
         true
-    }
-
-    /// Runs a system on this world now. The system keeps what it knows between two calls,
-    /// so it sees what changed since the call before.
-    pub(crate) fn run_kept<M, S>(&mut self, system: S)
-    where
-        S: bevy_ecs::system::IntoSystem<(), (), M> + 'static,
-    {
-        if let Err(error) = self.0.run_system_cached(system) {
-            log::error!("a system could not run on the world: {error}");
-        }
     }
 
     /// Puts a resource, in place of the one of the same type if there is one.

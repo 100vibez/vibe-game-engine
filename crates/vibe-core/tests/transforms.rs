@@ -265,3 +265,12 @@ fn req_core_001_the_system_is_in_the_phase_derive() {
         "{names:?}"
     );
 }
+
+#[test]
+fn req_core_017_a_world_that_no_app_made_gives_the_global_transform_too() {
+    let mut world = World::new();
+
+    let entity = world.spawn(Transform::from_xyz(1.0, 2.0, 3.0));
+
+    assert!(world.get::<GlobalTransform>(entity).is_some());
+}
