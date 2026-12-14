@@ -6,7 +6,7 @@ use std::time::Instant;
 use egui::accesskit::Toggled;
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT, Queryable};
-use egui_kittest::Harness;
+use egui_kittest::{Harness, SnapshotOptions};
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, GizmoMode};
 use vibe_editor::shell::{install_theme, EditorShell, FileRequest};
@@ -221,8 +221,14 @@ fn req_editor_040_the_file_menu_matches_the_snapshot() {
     open_menu(&mut harness, "File");
     harness.remove_cursor();
     harness.run();
-    harness.snapshot("file_menu");
+    // The software driver of the CI and the GPU of a Mac shade the edges of letters one step
+    // apart; a few of those pixels may pass the threshold.
+    let options = SnapshotOptions::new().max_failed_pixels(TEXT_EDGE_PIXELS);
+    harness.snapshot_options("file_menu", &options);
 }
+
+/// How many pixels along the edges of letters may differ between two GPUs.
+const TEXT_EDGE_PIXELS: usize = 16;
 
 // REQ-EDITOR-041: the keyboard shortcuts.
 
