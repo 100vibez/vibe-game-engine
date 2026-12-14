@@ -7,16 +7,16 @@
 // level of the sky, the less likely it is. Small bright spots such as the sun then leave no
 // dots.
 
+// The faces of the cube are +X, -X, +Y, -Y, +Z and -Z, in that order.
 struct Params {
-    // Face of the cube: +X, -X, +Y, -Y, +Z, -Z
-    face: u32,
+    _unused: u32,
     // 0 the built-in sky, 1 the same light everywhere, 2 a picture
     kind: u32,
     intensity: f32,
     // Angle that the picture is turned by around the vertical axis
     rotation: f32,
-    // Of the surface that a level of the filtered map is for
-    roughness: f32,
+    // The roughness of the surface that a level of the map of mirrors is for, per level
+    roughness_step: f32,
     // Pixels along a side of the sky's faces
     size: f32,
     _padding: vec2<f32>,
@@ -40,18 +40,24 @@ struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     // Place on the face, from -1 to 1. y points up.
     @location(0) place: vec2<f32>,
+    // The instance of the draw: the face of the cube (slot % 6) and, for the map of rough
+    // mirrors, the level (slot / 6). One set of numbers then serves every face and level.
+    @location(1) @interpolate(flat) slot: u32,
 }
 
 @vertex
-fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
+fn vs_main(
+    @builtin(vertex_index) index: u32,
+    @builtin(instance_index) slot: u32,
+) -> VertexOutput {
     let place = vec2<f32>(f32(i32(index) / 2) * 4.0 - 1.0, f32(i32(index) % 2) * 4.0 - 1.0);
-    return VertexOutput(vec4<f32>(place, 0.0, 1.0), place);
+    return VertexOutput(vec4<f32>(place, 0.0, 1.0), place, slot);
 }
 
 /// Direction from the middle of the cube to a place on the face.
-fn direction_at(place: vec2<f32>) -> vec3<f32> {
+fn direction_at(place: vec2<f32>, slot: u32) -> vec3<f32> {
     var direction: vec3<f32>;
-    switch params.face {
+    switch slot % 6u {
         case 0u: { direction = vec3<f32>(1.0, place.y, -place.x); }
         case 1u: { direction = vec3<f32>(-1.0, place.y, place.x); }
         case 2u: { direction = vec3<f32>(place.x, 1.0, -place.y); }
@@ -65,7 +71,7 @@ fn direction_at(place: vec2<f32>) -> vec3<f32> {
 /// The light of the sky from a direction.
 @fragment
 fn fs_sky(in: VertexOutput) -> @location(0) vec4<f32> {
-    let direction = direction_at(in.place);
+    let direction = direction_at(in.place, in.slot);
     var light = vec3<f32>(1.0);
     if params.kind == 0u {
         light = vec3<f32>(0.0);
@@ -102,7 +108,7 @@ fn fs_multiple(in: VertexOutput) -> @location(0) vec4<f32> {
 /// A level of the sky with half the size of the one that is bound.
 @fragment
 fn fs_half(in: VertexOutput) -> @location(0) vec4<f32> {
-    return textureSampleLevel(sky, map_sampler, direction_at(in.place), 0.0);
+    return textureSampleLevel(sky, map_sampler, direction_at(in.place, in.slot), 0.0);
 }
 
 /// Places that fill a square evenly (Hammersley).
@@ -132,7 +138,7 @@ fn around(normal: vec3<f32>, direction: vec3<f32>) -> vec3<f32> {
 /// Light that a matt surface receives, divided by pi.
 @fragment
 fn fs_matt(in: VertexOutput) -> @location(0) vec4<f32> {
-    let normal = direction_at(in.place);
+    let normal = direction_at(in.place, in.slot);
     var sum = vec3<f32>(0.0);
     for (var i = 0u; i < SAMPLES; i = i + 1u) {
         let place = place_of(i);
@@ -148,11 +154,12 @@ fn fs_matt(in: VertexOutput) -> @location(0) vec4<f32> {
 /// What a rough mirror shows when it is looked at from straight above.
 @fragment
 fn fs_mirrored(in: VertexOutput) -> @location(0) vec4<f32> {
-    let normal = direction_at(in.place);
-    if params.roughness == 0.0 {
+    let normal = direction_at(in.place, in.slot);
+    let roughness = f32(in.slot / 6u) * params.roughness_step;
+    if roughness == 0.0 {
         return vec4<f32>(textureSampleLevel(sky, map_sampler, normal, 0.0).rgb, 1.0);
     }
-    let alpha = params.roughness * params.roughness;
+    let alpha = roughness * roughness;
     var sum = vec3<f32>(0.0);
     var weights = 0.0;
     for (var i = 0u; i < SAMPLES; i = i + 1u) {

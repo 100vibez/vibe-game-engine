@@ -1,18 +1,19 @@
 //! The pipelines that draw the maps and the tables of the sky, and the drawing of one face.
 
+use std::ops::Range;
+
 use wgpu::{
-    BindGroupLayout, CommandEncoder, Device, RenderPipeline, Sampler, TextureView,
-    TextureViewDimension,
+    BindGroup, BindGroupLayout, Buffer, CommandEncoder, Device, RenderPipeline, Sampler,
+    TextureView, TextureViewDimension,
 };
 
 use super::cube_map::CubeMap;
-use super::{Params, FORMAT};
+use super::FORMAT;
 use crate::shader;
 use crate::work::{CountedDevice, CountedPass};
 
-/// What the shader reads for a face.
+/// What the shader reads, besides its numbers.
 pub(super) struct Inputs<'a> {
-    pub params: Params,
     pub picture: &'a TextureView,
     pub sky: &'a TextureView,
     pub sampler: &'a Sampler,
@@ -78,55 +79,12 @@ impl Pipelines {
         }
     }
 
-    /// Draws the six faces of a level.
-    pub fn draw_cube(
-        &self,
-        device: &Device,
-        encoder: &mut CommandEncoder,
-        pipeline: &RenderPipeline,
-        (target, level): (&CubeMap, u32),
-        inputs: &Inputs<'_>,
-    ) {
-        for face in 0..6 {
-            let view = target.texture.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(TextureViewDimension::D2),
-                base_mip_level: level,
-                mip_level_count: Some(1),
-                base_array_layer: face,
-                array_layer_count: Some(1),
-                ..Default::default()
-            });
-            let params = Params {
-                face,
-                ..inputs.params
-            };
-            self.draw(
-                device,
-                encoder,
-                pipeline,
-                &view,
-                &Inputs { params, ..*inputs },
-            );
-        }
-    }
-
-    /// Draws into one view: a face, or a table.
-    pub fn draw(
-        &self,
-        device: &Device,
-        encoder: &mut CommandEncoder,
-        pipeline: &RenderPipeline,
-        view: &TextureView,
-        inputs: &Inputs<'_>,
-    ) {
-        let buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Sky Maps"),
-            contents: bytemuck::bytes_of(&inputs.params),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
+    /// The bindings of a drawing: the numbers in `params`, and `inputs`. They are kept as
+    /// long as their textures, so that drawing the sky again makes no new objects.
+    pub fn bind_group(&self, device: &Device, params: &Buffer, inputs: &Inputs<'_>) -> BindGroup {
         use wgpu::BindingResource::{Sampler, TextureView};
         let bindings = [
-            buffer.as_entire_binding(),
+            params.as_entire_binding(),
             TextureView(inputs.picture),
             TextureView(inputs.sky),
             Sampler(inputs.sampler),
@@ -138,11 +96,45 @@ impl Pipelines {
             .zip(bindings)
             .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
             .collect();
-        let group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+        device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Sky Maps"),
             layout: &self.layout,
             entries: &entries,
-        });
+        })
+    }
+
+    /// Draws the six faces of a level. The faces are the instances `first` to `first + 5`,
+    /// which the shader reads as the face and, divided by six, as the level.
+    pub fn draw_cube(
+        &self,
+        encoder: &mut CommandEncoder,
+        pipeline: &RenderPipeline,
+        (target, level): (&CubeMap, u32),
+        (group, first): (&BindGroup, u32),
+    ) {
+        for face in 0..6 {
+            let view = target.texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(TextureViewDimension::D2),
+                base_mip_level: level,
+                mip_level_count: Some(1),
+                base_array_layer: face,
+                array_layer_count: Some(1),
+                ..Default::default()
+            });
+            let slot = first + face;
+            self.draw(encoder, pipeline, &view, group, slot..slot + 1);
+        }
+    }
+
+    /// Draws into one view: a face, or a table.
+    pub fn draw(
+        &self,
+        encoder: &mut CommandEncoder,
+        pipeline: &RenderPipeline,
+        view: &TextureView,
+        group: &BindGroup,
+        instances: Range<u32>,
+    ) {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Sky Maps"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -160,8 +152,8 @@ impl Pipelines {
             multiview_mask: None,
         });
         pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, &group, &[]);
-        pass.draw_counted(0..3, 0..1);
+        pass.set_bind_group(0, group, &[]);
+        pass.draw_counted(0..3, instances);
     }
 }
 

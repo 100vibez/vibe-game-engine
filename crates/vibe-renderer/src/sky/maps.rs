@@ -1,21 +1,24 @@
 //! Cube maps of the sky: as it is, as a matt surface receives it, and as rough mirrors show it.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use wgpu::{BindGroup, Device, Queue, Sampler, TextureFormat, TextureView};
+use wgpu::{BindGroup, Buffer, Device, Queue, Sampler, TextureFormat, TextureView};
 
 use crate::brdf_lut::{f32_to_f16, BrdfLut};
 use crate::pbr::{create_ibl_bind_group, create_ibl_bind_group_layout};
-use crate::work::CountedDevice;
+use crate::work::{CountedDevice, CountedQueue};
 
 mod cube_map;
+mod groups;
 mod pipelines;
 mod tables;
 
 use cube_map::CubeMap;
-use pipelines::{Inputs, Pipelines};
+use groups::Groups;
+use pipelines::Pipelines;
 use tables::AirTables;
 
 /// Levels of the map for mirrors. The first is for smooth ones, the last for the roughest.
@@ -29,10 +32,19 @@ const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// The largest number that the format can hold.
 const MAX_LIGHT: f32 = 65504.0;
 
+/// Numbers that tell pictures and cube maps apart; 0 is none.
+static NEXT_NUMBER: AtomicU64 = AtomicU64::new(1);
+
+fn next_number() -> u64 {
+    NEXT_NUMBER.fetch_add(1, Ordering::Relaxed)
+}
+
 /// A picture that shows all directions (equirectangular), in linear light.
 pub struct SkyPicture {
     size: u32,
     view: TextureView,
+    /// Tells it apart from other pictures, for the bindings that read it.
+    number: u64,
 }
 
 impl SkyPicture {
@@ -81,6 +93,7 @@ impl SkyPicture {
         Some(Self {
             size: (width / 4).clamp(1, MAX_SIZE).next_power_of_two(),
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            number: next_number(),
         })
     }
 }
@@ -110,15 +123,17 @@ pub enum SkySource<'a> {
     },
 }
 
-/// The numbers of a face as the shader reads them.
+/// The numbers of a drawing of the sky as the shader reads them. The face and the level come
+/// from the instance of the draw.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Params {
-    face: u32,
+    unused: u32,
     kind: u32,
     intensity: f32,
     rotation: f32,
-    roughness: f32,
+    /// The roughness of each level of the map for mirrors, per level.
+    roughness_step: f32,
     size: f32,
     _padding: [f32; 2],
     /// Direction towards the sun, and its illuminance; 0 without a sun.
@@ -137,6 +152,12 @@ pub struct SkyMaps {
     mirrored: CubeMap,
     light: Arc<BindGroup>,
     air: AirTables,
+    /// The numbers of every drawing, written before it.
+    params: Buffer,
+    /// The bindings of the drawings, kept while they fit.
+    groups: Option<Groups>,
+    /// Tells the cube maps of the sky apart, which are made again for another size.
+    sky_number: u64,
 }
 
 impl SkyMaps {
@@ -182,7 +203,16 @@ impl SkyMaps {
         );
         let pipelines = Pipelines::new(device);
         let air = AirTables::new(device, queue, &pipelines, &matt.view);
-        let maps = Self {
+        let params = device.make_buffer(&wgpu::BufferDescriptor {
+            label: Some("Sky Maps"),
+            size: std::mem::size_of::<Params>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut maps = Self {
+            params,
+            groups: None,
+            sky_number: next_number(),
             air,
             pipelines,
             picture_sampler: sampler(wgpu::AddressMode::Repeat),
@@ -202,6 +232,7 @@ impl SkyMaps {
         let size = size_of(source);
         if self.sky.texture.width() != size {
             self.sky = new_sky(device, size);
+            self.sky_number = next_number();
         }
         self.draw(device, queue, source);
     }
@@ -230,72 +261,49 @@ impl SkyMaps {
         &self.light
     }
 
-    fn draw(&self, device: &Device, queue: &Queue, source: &SkySource<'_>) {
+    fn draw(&mut self, device: &Device, queue: &Queue, source: &SkySource<'_>) {
         let (params, picture) = self.params_of(source);
+        queue.upload_buffer(&self.params, 0, bytemuck::bytes_of(&params));
+        let fits = |groups: &Groups| groups.fit(picture.0, self.sky_number);
+        if !self.groups.as_ref().is_some_and(fits) {
+            let view = picture.1.unwrap_or(&self.no_picture);
+            let groups = Groups::new(device, self, (picture.0, view), &self.params);
+            self.groups = Some(groups);
+        }
+        let groups = self.groups.as_ref().expect("the bindings were just made");
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Sky Maps"),
         });
-        let mut draw = |pipeline, target: (&CubeMap, u32), params, from: &TextureView, sampler| {
-            let inputs = Inputs {
-                params,
-                picture,
-                sky: from,
-                sampler,
-                tables: self.air.views(),
-                table_sampler: self.air.sampler(),
-            };
-            self.pipelines
-                .draw_cube(device, &mut encoder, pipeline, target, &inputs);
-        };
-        // The sky is drawn without reading it, so another map stands in for it.
-        let unused = &self.matt.view;
         let pipelines = &self.pipelines;
-        draw(
-            &pipelines.sky,
-            (&self.sky, 0),
-            params,
-            unused,
-            &self.picture_sampler,
-        );
-        for level in 1..self.sky.texture.mip_level_count() {
-            let above = self.sky.level(level - 1);
-            draw(
-                &pipelines.half,
-                (&self.sky, level),
-                params,
-                &above,
-                &self.sampler,
-            );
+        let mut draw = |pipeline, target, group, first| {
+            pipelines.draw_cube(&mut encoder, pipeline, target, (group, first));
+        };
+        draw(&pipelines.sky, (&self.sky, 0), &groups.sky, 0);
+        for (level, group) in (1..).zip(&groups.halves) {
+            draw(&pipelines.half, (&self.sky, level), group, 0);
         }
-        let sky = &self.sky.view;
-        draw(&pipelines.matt, (&self.matt, 0), params, sky, &self.sampler);
+        draw(&pipelines.matt, (&self.matt, 0), &groups.filters, 0);
         for level in 0..MIRRORED_LEVELS {
-            let mut params = params;
-            params.roughness = level as f32 / (MIRRORED_LEVELS - 1) as f32;
-            draw(
-                &pipelines.mirrored,
-                (&self.mirrored, level),
-                params,
-                sky,
-                &self.sampler,
-            );
+            let target = (&self.mirrored, level);
+            draw(&pipelines.mirrored, target, &groups.filters, 6 * level);
         }
         queue.submit(Some(encoder.finish()));
     }
 
-    /// The numbers of the faces for a sky, and the picture that they read.
-    fn params_of<'a>(&'a self, source: &SkySource<'a>) -> (Params, &'a TextureView) {
+    /// The numbers of the drawings for a sky, and the picture that they read with its number,
+    /// or 0 and none.
+    fn params_of<'a>(&self, source: &SkySource<'a>) -> (Params, (u64, Option<&'a TextureView>)) {
         let mut params = Params {
-            face: 0,
+            unused: 0,
             kind: 0,
             intensity: 1.0,
             rotation: 0.0,
-            roughness: 0.0,
+            roughness_step: 1.0 / (MIRRORED_LEVELS - 1) as f32,
             size: self.sky.texture.width() as f32,
             _padding: [0.0; 2],
             sun: [0.0; 4],
         };
-        let mut picture = &self.no_picture;
+        let mut picture = (0, None);
         match source {
             SkySource::BuiltIn { intensity, sun } => {
                 params.intensity = *intensity;
@@ -310,7 +318,7 @@ impl SkyMaps {
                 rotation,
                 intensity,
             } => {
-                picture = &shown.view;
+                picture = (shown.number, Some(&shown.view));
                 (params.kind, params.intensity, params.rotation) = (2, *intensity, *rotation);
             }
         }

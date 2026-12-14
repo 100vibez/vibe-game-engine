@@ -54,23 +54,25 @@ impl AirTables {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Tables of the Air"),
         });
+        // The tables read no numbers, and they are drawn once.
+        let params = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Tables of the Air"),
+            contents: bytemuck::bytes_of(&Params::zeroed()),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
         // A table is never read while it is drawn: the other one stands in for it.
-        let only_multiple = self.inputs(&self.multiple, cube);
-        pipelines.draw(
-            device,
-            &mut encoder,
-            &pipelines.transmittance,
-            &self.transmittance,
-            &only_multiple,
-        );
-        let only_transmittance = self.inputs(&self.transmittance, cube);
-        pipelines.draw(
-            device,
-            &mut encoder,
-            &pipelines.multiple,
-            &self.multiple,
-            &only_transmittance,
-        );
+        let tables = [
+            (
+                &pipelines.transmittance,
+                &self.transmittance,
+                &self.multiple,
+            ),
+            (&pipelines.multiple, &self.multiple, &self.transmittance),
+        ];
+        for (pipeline, target, other) in tables {
+            let group = pipelines.bind_group(device, &params, &self.inputs(other, cube));
+            pipelines.draw(&mut encoder, pipeline, target, &group, 0..1);
+        }
         queue.submit(Some(encoder.finish()));
     }
 }
@@ -79,7 +81,6 @@ impl AirTables {
     /// What the drawing of the other table binds, with `other` in place of every table.
     fn inputs<'a>(&'a self, other: &'a TextureView, cube: &'a TextureView) -> Inputs<'a> {
         Inputs {
-            params: Params::zeroed(),
             picture: other,
             sky: cube,
             sampler: &self.sampler,
