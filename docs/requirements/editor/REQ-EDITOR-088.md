@@ -15,7 +15,7 @@ The Inspector SHALL show, next to the field of a component, the unit that the de
 
 ## Rationale
 
-The fields of light have physical units (REQ-RND-044): 100,000 means lux for a sun and candela for a lamp. Without the unit next to the field, a person has to look it up.
+The fields of light have physical units (REQ-RND-047): 100,000 means lux for a sun and candela for a lamp. Without the unit next to the field, a person has to look it up.
 
 ## Acceptance criteria
 

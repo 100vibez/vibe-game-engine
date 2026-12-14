@@ -1,8 +1,8 @@
-# REQ-RND-045: A sky without a picture is lit by the sun of the scene
+# REQ-RND-048: A sky without a picture is lit by the sun of the scene
 
 | Field | Value |
 |---|---|
-| ID | REQ-RND-045 |
+| ID | REQ-RND-048 |
 | Area | Rendering |
 | Priority | High |
 | Status | Implemented |
@@ -33,9 +33,9 @@ Tests in `crates/vibe-engine/tests/render_features/daylight.rs`.
 
 | Criterion | Test |
 |---|---|
-| 1 | `req_rnd_045_the_sky_adds_to_the_sun_what_a_clear_sky_adds` |
-| 2, 3 | `req_rnd_045_the_courtyard_is_lit_by_its_sun`; the stored picture is `crates/vibe-engine/tests/render_features/pictures/courtyard.png` |
-| 4 | `req_rnd_044_the_exposure_of_the_camera_scales_all_light`: ten times the sun with an exposure 3.32 stops higher gives the same picture |
+| 1 | `req_rnd_048_the_sky_adds_to_the_sun_what_a_clear_sky_adds` |
+| 2, 3 | `req_rnd_048_the_courtyard_is_lit_by_its_sun`; the stored picture is `crates/vibe-engine/tests/render_features/pictures/courtyard.png` |
+| 4 | `req_rnd_047_the_exposure_of_the_camera_scales_all_light`: ten times the sun with an exposure 3.32 stops higher gives the same picture |
 | 5 | Review of `fs_sky` in `crates/vibe-renderer/src/shaders/sky_maps.wgsl` |
 
 ## Notes

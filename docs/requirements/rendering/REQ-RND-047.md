@@ -1,8 +1,8 @@
-# REQ-RND-044: Lights and the exposure of the camera have physical units
+# REQ-RND-047: Lights and the exposure of the camera have physical units
 
 | Field | Value |
 |---|---|
-| ID | REQ-RND-044 |
+| ID | REQ-RND-047 |
 | Area | Rendering |
 | Priority | High |
 | Status | Implemented |
@@ -29,8 +29,8 @@ The fields were "brightness multipliers" without a unit. A person could not choo
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_045_the_sky_adds_to_the_sun_what_a_clear_sky_adds` in `crates/vibe-engine/tests/render_features/daylight.rs` |
-| 2 | `req_rnd_044_the_exposure_of_the_camera_scales_all_light` in `crates/vibe-engine/tests/render_features/daylight.rs` |
+| 1 | `req_rnd_048_the_sky_adds_to_the_sun_what_a_clear_sky_adds` in `crates/vibe-engine/tests/render_features/daylight.rs` |
+| 2 | `req_rnd_047_the_exposure_of_the_camera_scales_all_light` in `crates/vibe-engine/tests/render_features/daylight.rs` |
 | 3 | The render tests, whose scenes have no `CameraExposure`, and which pass unchanged except those named in the pull request of issue #658 |
 | 4 | Review: the editor's viewport draws through `SceneRenderer`, which reads the exposure from the world like a game (`exposure_of_active_camera` in `crates/vibe-engine/src/render/extraction/active_camera.rs`) |
 | 5 | Review of `docs/rendering/light-units.md` |

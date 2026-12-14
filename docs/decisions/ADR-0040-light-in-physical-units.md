@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-14 |
-| Serves | REQ-RND-044, REQ-RND-045, REQ-EDITOR-088. Issue #658 |
+| Serves | REQ-RND-047, REQ-RND-048, REQ-EDITOR-088. Issue #658 |
 
 ## Context
 
