@@ -38,4 +38,4 @@ Measured once on an Apple M5 with `cargo test --release`, as the mean of 10 000 
 
 While the simulation is paused, `physics_step` puts the box of every collider into the tree in each fixed step, through the function of the library for that (`BroadPhaseBvh::set_aabb`), which the next step takes into account. This costs one box for each collider while paused, and nothing while the simulation runs.
 
-A query sees the world as the physics systems last wrote it, in the phase `FixedStep`. A `Transform` changed by the game in `Update` moves the collider in the next fixed step, and a query sees the new place from then on. This is the same in Unity when its transforms are not synchronised automatically.
+A query sees the world as the physics systems last wrote it, in the phase `FixedStep`. A `Transform` changed by the game in `Update` moves the collider in the next fixed step, and a query sees the new place from then on.

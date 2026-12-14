@@ -15,7 +15,7 @@ The menu in front SHALL move its focus and press its buttons with the keyboard a
 
 ## Rationale
 
-Unity, Godot and Unreal have one control with the focus, keys that move it and press it, and the mouse beside them (ADR-0029, "How shipped engines do it"). A player of the demo uses both.
+Shipped engines have one control with the focus, keys that move it and press it, and the mouse beside them (ADR-0029, "How shipped engines do it"). A player of the demo uses both.
 
 ## Acceptance criteria
 

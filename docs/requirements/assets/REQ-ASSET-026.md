@@ -15,7 +15,7 @@ The engine SHALL give a program the folder beside it when that folder has one pr
 
 ## Rationale
 
-A game finds its project by an argument (ADR-0023), and the demo falls back to the folder of the repository that it was built in, which a build moved to another machine or started by a double click does not have. A build has its project file beside its program (ADR-0034), as Unity and Unreal find their data beside the executable.
+A game finds its project by an argument (ADR-0023), and the demo falls back to the folder of the repository that it was built in, which a build moved to another machine or started by a double click does not have. A build has its project file beside its program (ADR-0034).
 
 ## Acceptance criteria
 
