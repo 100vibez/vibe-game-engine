@@ -20,7 +20,7 @@ The design measures progress with a real scene. The base scene of Sponza has 405
 ## Acceptance criteria
 
 1. A script fetches the scene from Intel, checks the file, and unpacks only what is needed into a folder that git ignores. No file of the scene is in the repository.
-2. Without the scene, the viewer and the benchmark say which command fetches it.
+2. The viewer and the benchmark find the scene that the script fetched, on any machine and with nothing to set. `VIBE_SPONZA` names a copy in another place. Without the scene, they say which command fetches it.
 3. The viewer shows the scene with the materials of its file. Move and turn the camera with keys, jump to the six cameras of the file, and switch effects on and off. It shows the FPS and the frame time, averaged over a short time so that they can be read. A key switches between waiting for the display and drawing as fast as possible, because the display otherwise limits the FPS.
 4. Sun, sky, exposure and the settings of the cameras are in one place, used by the viewer and the benchmark, and written down with their units.
 5. From each of the six cameras, the materials match the pictures that come with the scene. Known differences, such as light that is missing until a later step, are listed.
@@ -34,7 +34,7 @@ Criteria 1 to 4, 6 and 7 by running the commands, and by tests where neither the
 | Criterion | How |
 |---|---|
 | 1 | By running `scripts/fetch_sponza.py`, which checks every file against `scripts/fetch_sponza.sha256` (#328) |
-| 2 | `req_rnd_016_without_the_scene_the_message_names_the_command` and `req_rnd_016_the_command_exists` in `examples/sponza-viewer/src/lib.rs`. By running the viewer and the benchmark without `VIBE_SPONZA`, and the viewer with a path that does not exist |
+| 2 | `req_rnd_016_without_the_scene_the_message_names_the_command`, `req_rnd_016_the_command_fetches_to_the_place_that_is_read` and `req_rnd_016_the_fetched_scene_is_used_unless_the_variable_names_another` in `examples/sponza-viewer/src/lib.rs`. By running the viewer and the benchmark without `VIBE_SPONZA`, and the viewer with a path that does not exist |
 | 3 | `req_rnd_016_*` in `examples/sponza-viewer/src/viewer/tests.rs`, `effects.rs` and `average.rs`: the keys change the camera, the configuration and the text, and the numbers are averages of half a second. The run in a window is described below |
 | 4 | `examples/sponza-viewer/src/lib.rs` has the table of values and units; `settings.rs` and `cameras.rs` have the values. `req_rnd_016_the_scene_has_the_light_of_the_settings`. The numbers of the cameras were compared with the file, and all 48 are equal. `vibe-benchmark pictures` draws the same 29 pictures as before the move, Sponza among them, equal in every byte |
 | 5 | Met in part, see below |
@@ -76,7 +76,7 @@ Depends on REQ-RND-009 to REQ-RND-012 for the materials, and on REQ-RND-015 for 
 
 The file is `main_sponza.zip`, 3,987,608,266 bytes, SHA-256 `b8bb853884ab1566b3beb35666bd09882a4e0dc16661e4684e103792cf0229b9` on 2026-12-03, from <https://cdrdv2.intel.com/v1/dl/getContent/830833>. Its license file contains CC BY 4.0, and above it the sentence "For personal use and educational use. Limited commercial use for marketing and print purposes." The scene is therefore a test scene only, and is not shipped with the engine or a game.
 
-`scripts/fetch_sponza.py` meets criterion 1. It downloads the file, checks its size and SHA-256, and unpacks 83 of its files (2.2 GB) into `external/sponza/main_sponza/`, which git ignores: the glTF file, its buffer, the 72 textures it uses, the license and the eight pictures of the scene. Each is checked against `scripts/fetch_sponza.sha256`. The FBX, USD and 3ds Max files and the 65 textures the glTF file does not use stay in the archive. It writes a `.vmeta` file beside each of the 23 normal maps. The script prints the value of `VIBE_SPONZA`.
+`scripts/fetch_sponza.py` meets criterion 1. It downloads the file, checks its size and SHA-256, and unpacks 83 of its files (2.2 GB) into `external/sponza/main_sponza/`, which git ignores: the glTF file, its buffer, the 72 textures it uses, the license and the eight pictures of the scene. Each is checked against `scripts/fetch_sponza.sha256`. The FBX, USD and 3ds Max files and the 65 textures the glTF file does not use stay in the archive. It writes a `.vmeta` file beside each of the 23 normal maps. Since #734 the programs look for the scene in that folder; before, `VIBE_SPONZA` had to be set on every machine.
 
 The textures are compressed when the scene is loaded for the first time (REQ-RND-025), and need 1.56 GiB of GPU memory. Threads load them while frames go on (REQ-ASSET-009), and the viewer says that it is loading.
 

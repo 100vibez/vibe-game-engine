@@ -30,6 +30,11 @@ pub enum FileRequest {
         /// The folder the dialog starts in, if any.
         start: Option<PathBuf>,
     },
+    /// Files to copy into the folder that the Assets pane shows (Import).
+    ImportAssets {
+        /// The folder the dialog starts in, if any.
+        start: Option<PathBuf>,
+    },
     /// The file to save a scene to.
     SaveScene {
         /// The folder the dialog starts in, if any.
@@ -46,6 +51,12 @@ pub trait FilePicker {
     /// Asks the user for the file or folder described by `request`. Returns `None` when the
     /// user cancels.
     fn pick(&mut self, request: &FileRequest) -> Option<PathBuf>;
+
+    /// Asks the user for one or more files, as for Import. Returns none when the user
+    /// cancels. A picker that shows no dialog for several files answers with [`Self::pick`].
+    fn pick_many(&mut self, request: &FileRequest) -> Vec<PathBuf> {
+        self.pick(request).into_iter().collect()
+    }
 }
 
 impl<F: FnMut(&FileRequest) -> Option<PathBuf>> FilePicker for F {
@@ -66,6 +77,11 @@ impl EditorShell {
     /// Asks the picker for a file or folder.
     pub(super) fn pick(&mut self, request: &FileRequest) -> Option<PathBuf> {
         self.dialogs.picker.pick(request)
+    }
+
+    /// Asks the picker for one or more files.
+    pub(in crate::shell) fn pick_many(&mut self, request: &FileRequest) -> Vec<PathBuf> {
+        self.dialogs.picker.pick_many(request)
     }
 
     /// File > Open Scene: asks for a scene file and opens it, or makes it the active scene

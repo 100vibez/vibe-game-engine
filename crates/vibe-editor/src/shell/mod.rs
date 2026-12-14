@@ -133,6 +133,7 @@ impl EditorShell {
             };
             self.tree.ui(&mut behavior, ui);
         });
+        self.import_requested_assets();
         self.task_notification(&ctx, panes.response.rect);
         self.project_settings_ui(&ctx);
         self.dialogs_ui(&ctx);

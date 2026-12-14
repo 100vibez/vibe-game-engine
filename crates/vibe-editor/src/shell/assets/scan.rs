@@ -2,106 +2,15 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
-use crate::scene::is_scene_file;
+use super::companions::companions;
+use super::kind::{AssetKind, KindFilter};
 
 /// How deep the scan goes below the content folder. It stops a loop of links.
 const MAX_DEPTH: usize = 32;
 /// The extension of the files in which the asset registry keeps an asset's id.
 const VMETA_EXTENSION: &str = "vmeta";
-
-/// What kind of file an entry is, by its extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum AssetKind {
-    /// A directory.
-    Folder,
-    /// A 3D model: `.gltf` or `.glb`.
-    Model,
-    /// An image: `.png`, `.jpg` or `.jpeg`.
-    Image,
-    /// A scene: a file whose name ends in `.vscene`.
-    Scene,
-    /// Any other file.
-    Other,
-}
-
-impl AssetKind {
-    /// The kind of a file, from the ending of its name; case is ignored.
-    pub(super) fn of_file(path: &Path) -> Self {
-        if is_scene_file(path) {
-            return Self::Scene;
-        }
-        let extension = path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .map(str::to_lowercase);
-        match extension.as_deref() {
-            Some("gltf" | "glb") => Self::Model,
-            Some("png" | "jpg" | "jpeg") => Self::Image,
-            _ => Self::Other,
-        }
-    }
-
-    /// The word shown on a tile that has no picture.
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Folder => "Folder",
-            Self::Model => "Model",
-            Self::Image => "Image",
-            Self::Scene => "Scene",
-            Self::Other => "File",
-        }
-    }
-}
-
-/// The type filter of the pane.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) enum TypeFilter {
-    /// Every file.
-    #[default]
-    All,
-    /// Models only.
-    Meshes,
-    /// Images only.
-    Textures,
-    /// Scenes only.
-    Scenes,
-    /// Files of no known kind only.
-    Other,
-}
-
-impl TypeFilter {
-    /// Every filter, in the order of the buttons.
-    pub(super) const ALL: [Self; 5] = [
-        Self::All,
-        Self::Meshes,
-        Self::Textures,
-        Self::Scenes,
-        Self::Other,
-    ];
-
-    /// The text of the filter's button.
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::All => "All",
-            Self::Meshes => "Meshes",
-            Self::Textures => "Textures",
-            Self::Scenes => "Scenes",
-            Self::Other => "Other",
-        }
-    }
-
-    /// Whether a file of `kind` passes the filter.
-    pub(super) fn matches(self, kind: AssetKind) -> bool {
-        match self {
-            Self::All => true,
-            Self::Meshes => kind == AssetKind::Model,
-            Self::Textures => kind == AssetKind::Image,
-            Self::Scenes => kind == AssetKind::Scene,
-            Self::Other => kind == AssetKind::Other,
-        }
-    }
-}
 
 /// A file or a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,6 +21,10 @@ pub(super) struct Entry {
     pub name: String,
     /// What it is.
     pub kind: AssetKind,
+    /// The length of a file in bytes; for a folder, how many folders and files it shows.
+    pub size: u64,
+    /// When the file was last changed, if the system says.
+    pub modified: Option<SystemTime>,
 }
 
 impl Entry {
@@ -120,7 +33,25 @@ impl Entry {
             || path.to_string_lossy().into_owned(),
             |name| name.to_string_lossy().into_owned(),
         );
-        Self { path, name, kind }
+        let meta = fs::metadata(&path).ok();
+        Self {
+            size: meta.as_ref().map_or(0, fs::Metadata::len),
+            modified: meta.and_then(|meta| meta.modified().ok()),
+            path,
+            name,
+            kind,
+        }
+    }
+
+    /// The name the pane shows: without the extension when the kind says what it is.
+    pub(super) fn display_name(&self) -> &str {
+        if !self.kind.hides_extension() {
+            return &self.name;
+        }
+        match self.name.rfind('.') {
+            Some(dot) if dot > 0 => &self.name[..dot],
+            _ => &self.name,
+        }
     }
 }
 
@@ -155,7 +86,7 @@ impl Folder {
 
     /// The files of this folder and of every folder below it that pass `filter` and whose
     /// path inside this folder contains `query`, upper and lower case alike.
-    pub(super) fn search(&self, query: &str, filter: TypeFilter) -> Vec<&Entry> {
+    pub(super) fn search(&self, query: &str, filter: KindFilter) -> Vec<&Entry> {
         let query = query.to_lowercase();
         let mut found = Vec::new();
         self.collect_matches(&self.entry.path, &query, filter, &mut found);
@@ -166,7 +97,7 @@ impl Folder {
         &'a self,
         root: &Path,
         query: &str,
-        filter: TypeFilter,
+        filter: KindFilter,
         found: &mut Vec<&'a Entry>,
     ) {
         for file in &self.files {
@@ -184,27 +115,36 @@ impl Folder {
 
 /// Reads the folder `root` and everything below it.
 ///
-/// Names that start with a dot and the registry's `.vmeta` files are left out. A folder that
-/// cannot be read is shown empty.
+/// Names that start with a dot, the registry's `.vmeta` files and the buffers of glTF models
+/// ([`companions`]) are left out. A folder that cannot be read is shown empty.
 pub(super) fn scan(root: &Path) -> Folder {
     scan_folder(root.to_path_buf(), 0)
 }
 
 fn scan_folder(path: PathBuf, depth: usize) -> Folder {
-    let mut folders = Vec::new();
-    let mut files = Vec::new();
-    for child in listed_children(&path) {
-        if !child.is_dir() {
-            let kind = AssetKind::of_file(&child);
-            files.push(Entry::new(child, kind));
-        } else if depth < MAX_DEPTH {
-            folders.push(scan_folder(child, depth + 1));
-        }
-    }
+    let (dirs, paths): (Vec<PathBuf>, Vec<PathBuf>) = listed_children(&path)
+        .into_iter()
+        .partition(|child| child.is_dir());
+    let hidden = companions(&paths);
+    let mut files: Vec<Entry> = paths
+        .into_iter()
+        .filter(|file| !hidden.contains(file))
+        .map(|file| {
+            let kind = AssetKind::of_file(&file);
+            Entry::new(file, kind)
+        })
+        .collect();
+    let mut folders: Vec<Folder> = dirs
+        .into_iter()
+        .filter(|_| depth < MAX_DEPTH)
+        .map(|dir| scan_folder(dir, depth + 1))
+        .collect();
     folders.sort_by_cached_key(|folder| folder.entry.name.to_lowercase());
     files.sort_by_cached_key(|file| file.name.to_lowercase());
+    let mut entry = Entry::new(path, AssetKind::Folder);
+    entry.size = (folders.len() + files.len()) as u64;
     Folder {
-        entry: Entry::new(path, AssetKind::Folder),
+        entry,
         folders,
         files,
     }

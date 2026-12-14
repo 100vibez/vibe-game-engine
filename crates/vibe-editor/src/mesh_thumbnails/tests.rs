@@ -1,7 +1,5 @@
 //! Tests of the mesh thumbnail renderer.
 
-use glam::camera::rh::proj::directx;
-use glam::camera::rh::view::look_at_mat4;
 use glam::Vec3;
 use vibe_renderer::mesh::MeshData;
 use vibe_renderer::vertex::Vertex;
@@ -85,37 +83,32 @@ fn test_compute_bounds_cube() {
     assert_eq!(max, Vec3::splat(0.5));
 }
 
+/// REQ-EDITOR-064: the model fills the picture, with a margin, and nothing of it is cut.
 #[test]
-fn test_compute_camera_matrix() {
-    let center = Vec3::ZERO;
-    let radius = 1.0;
-
-    // Isometric-ish view
-    let distance = radius * 2.5;
-    let eye = center + Vec3::new(distance * 0.7, distance * 0.5, distance * 0.7);
-
-    let view = look_at_mat4(eye, center, Vec3::Y);
-    let proj = directx::orthographic(
-        -radius * 1.2,
-        radius * 1.2,
-        -radius * 1.2,
-        radius * 1.2,
-        0.1,
-        distance * 3.0,
-    );
-
-    let view_proj = proj * view;
-
-    // Transform center point - should be near (0, 0, z) in clip space
-    let clip_center = view_proj.project_point3(center);
-    assert!(
-        clip_center.x.abs() < 0.1,
-        "Center X should be near 0, got {}",
-        clip_center.x
-    );
-    assert!(
-        clip_center.y.abs() < 0.1,
-        "Center Y should be near 0, got {}",
-        clip_center.y
-    );
+fn req_editor_064_the_camera_frames_the_bounds_of_the_model() {
+    for (min, max) in [
+        (Vec3::splat(-1.0), Vec3::splat(1.0)),
+        (Vec3::new(-2.0, 0.0, -0.1), Vec3::new(2.0, 0.3, 0.1)),
+        (Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.2, 3.0, 0.2)),
+    ] {
+        let view_proj = MeshThumbnailRenderer::camera_for_bounds(min, max);
+        let centre = view_proj.project_point3((min + max) * 0.5);
+        assert!(centre.x.abs() < 1e-4 && centre.y.abs() < 1e-4);
+        let mut largest = 0.0_f32;
+        for i in 0..8 {
+            let pick = |bit: usize, lo: f32, hi: f32| if i & bit == 0 { lo } else { hi };
+            let corner = Vec3::new(
+                pick(1, min.x, max.x),
+                pick(2, min.y, max.y),
+                pick(4, min.z, max.z),
+            );
+            let clip = view_proj.project_point3(corner);
+            assert!(
+                clip.x.abs() <= 1.0 && clip.y.abs() <= 1.0,
+                "{corner} is cut"
+            );
+            largest = largest.max(clip.x.abs()).max(clip.y.abs());
+        }
+        assert!(largest > 0.9, "the model fills the picture: {largest}");
+    }
 }

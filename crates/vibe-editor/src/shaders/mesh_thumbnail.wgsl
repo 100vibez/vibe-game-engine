@@ -60,8 +60,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let ndotl = max(dot(normal, light_dir), 0.0);
 
     // Ambient + diffuse (brighter for thumbnails)
-    let ambient = 0.5;
-    let diffuse = ndotl * 0.6;
+    let ambient = 0.65;
+    let diffuse = ndotl * 0.65;
     let lighting = ambient + diffuse;
 
     // Apply lighting to base color

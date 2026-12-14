@@ -1,15 +1,31 @@
-//! The Assets pane: the files of the open project's content folder.
+//! The Assets pane: the files of the open project's content folder
+//! (`docs/editor/design.md`, "Assets").
 //!
-//! A tree of folders on the left, and on the right a grid with the folders and files of the
-//! chosen folder. A search text or a type filter turns the grid into the matching files of the
-//! whole content folder. Tiles select, open and have a context menu.
+//! A toolbar (Import, search, the filter by kind, the size of the tiles, grid or list,
+//! Refresh); a tree of folders on the left; on the right the breadcrumbs of the folder shown
+//! and its folders and files, as tiles or as a list. A search text or a filter turns the grid
+//! into the matching files of the whole content folder. Files dropped on the window are
+//! imported into the folder shown.
 //!
-//! [`scan`] reads the file system and draws nothing; [`tree`] and [`grid`] draw.
+//! [`scan`] reads the file system and draws nothing; the other modules draw.
 
+mod breadcrumbs;
+mod companions;
+mod empty;
+mod format;
 mod grid;
+mod import;
+mod interact;
+mod kind;
+mod list;
+mod name_fit;
 mod scan;
+mod search_field;
 mod thumbnails;
+mod toolbar;
 mod tree;
+mod view;
+mod widgets;
 
 #[cfg(test)]
 mod tests;
@@ -20,23 +36,70 @@ use std::path::{Path, PathBuf};
 use crate::project::ProjectState;
 use crate::session::EditorSession;
 
-use scan::{AssetKind, Entry, Folder, TypeFilter};
+use kind::{AssetKind, KindFilter};
+use scan::{Entry, Folder};
 use thumbnails::Thumbnails;
 
 /// The default width of the folder tree, in points.
-const TREE_WIDTH: f32 = 180.0;
+const TREE_WIDTH: f32 = 200.0;
 /// The folder, inside the project's cache folder, that keeps the thumbnails.
 const THUMBNAIL_CACHE_DIR: &str = "thumbnails";
+/// The sizes of a tile's card that the slider offers, in points.
+const CARD_SIZES: std::ops::RangeInclusive<f32> = 48.0..=160.0;
+/// The size of a tile's card when the editor starts, in points.
+const DEFAULT_CARD: f32 = 88.0;
+
+/// Whether the pane shows tiles or rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum ViewMode {
+    /// Tiles with thumbnails.
+    #[default]
+    Grid,
+    /// Rows in columns.
+    List,
+}
+
+impl ViewMode {
+    /// The smallest card of the grid, in points: under it the pane shows the list.
+    const SMALLEST_GRID_CARD: f32 = 64.0;
+
+    /// What the pane shows for the chosen `mode` and size of the cards.
+    fn shown(mode: Self, card: f32) -> Self {
+        if card < Self::SMALLEST_GRID_CARD {
+            Self::List
+        } else {
+            mode
+        }
+    }
+}
 
 /// What the Assets pane remembers between frames.
-#[derive(Default)]
 pub(super) struct AssetsState {
     /// What was read from the content folder, if a project is open.
     content: Option<Content>,
     /// The search text.
     search: String,
-    /// The type filter.
-    filter: TypeFilter,
+    /// The filter by kind.
+    filter: KindFilter,
+    /// Grid or list, as chosen.
+    view: ViewMode,
+    /// The size of a tile's card, in points.
+    card: f32,
+    /// The folder into which the user asked to import, until the shell asks for the files.
+    import_request: Option<PathBuf>,
+}
+
+impl Default for AssetsState {
+    fn default() -> Self {
+        Self {
+            content: None,
+            search: String::new(),
+            filter: KindFilter::All,
+            view: ViewMode::Grid,
+            card: DEFAULT_CARD,
+            import_request: None,
+        }
+    }
 }
 
 impl AssetsState {
@@ -91,6 +154,16 @@ impl Content {
     }
 }
 
+/// What the grid or the list shows, and how.
+struct Listing<'a> {
+    entries: Vec<&'a Entry>,
+    /// The content folder.
+    root: &'a Path,
+    selected: Option<&'a Path>,
+    /// The size of a tile's card, in points.
+    card: f32,
+}
+
 /// An asset dragged from the grid, which the Viewport pane accepts.
 pub(super) enum DraggedAsset {
     /// A model file, which the viewport adds to the scene.
@@ -117,13 +190,19 @@ enum Action {
     ShowInFileManager(PathBuf),
     /// Read the content folder again.
     Refresh,
+    /// Empty the search text and choose all kinds.
+    ClearSearch,
+    /// Ask for files to import into the folder shown.
+    RequestImport,
+    /// Copy these files, dropped on the window, into the folder shown.
+    Import(Vec<PathBuf>),
 }
 
 /// Draws the Assets pane.
 pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut AssetsState) {
     let Some(project) = &session.project else {
         state.content = None;
-        ui.centered_and_justified(|ui| ui.weak("No project is open"));
+        view::no_project(ui);
         return;
     };
     let root = content_root(project);
@@ -131,27 +210,20 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut A
         let cache_dir = project.paths.cache_dir.join(THUMBNAIL_CACHE_DIR);
         state.content = Some(Content::load(&root, cache_dir));
     }
+    let mut actions = view::show(ui, session, state);
+    actions.extend(import::dropped_files(ui));
     let Some(content) = state.content.as_mut() else {
         return;
     };
-    content.thumbnails.begin_frame(ui.ctx());
-
-    let mut actions = Vec::new();
-    toolbar(ui, &mut state.search, &mut state.filter, &mut actions);
-    ui.separator();
-    egui::Panel::left("assets_folders")
-        .resizable(true)
-        .default_size(TREE_WIDTH)
-        .show(ui, |ui| tree::show(ui, content, &mut actions));
-    let view = grid::View {
-        search: &state.search,
-        filter: state.filter,
-        selected: session.selected_asset_path.as_deref(),
-    };
-    grid::show(ui, content, &view, &mut actions);
-
     for action in actions {
-        apply(action, ui.ctx(), session, content);
+        match action {
+            Action::ClearSearch => {
+                state.search.clear();
+                state.filter = KindFilter::All;
+            }
+            Action::RequestImport => state.import_request = Some(content.current.clone()),
+            action => apply(action, ui.ctx(), session, content),
+        }
     }
 }
 
@@ -162,38 +234,6 @@ fn content_root(project: &ProjectState) -> PathBuf {
         .primary_content_dir()
         .cloned()
         .unwrap_or_else(|| project.root.clone())
-}
-
-/// The search field, the type filters and the Refresh button.
-fn toolbar(
-    ui: &mut egui::Ui,
-    search: &mut String,
-    filter: &mut TypeFilter,
-    actions: &mut Vec<Action>,
-) {
-    ui.horizontal(|ui| {
-        ui.add(
-            egui::TextEdit::singleline(search)
-                .hint_text("Search assets")
-                .desired_width(160.0),
-        );
-        if !search.is_empty() && ui.button("Clear").clicked() {
-            search.clear();
-        }
-        ui.separator();
-        for choice in TypeFilter::ALL {
-            if ui
-                .add(egui::Button::selectable(*filter == choice, choice.label()))
-                .clicked()
-            {
-                *filter = choice;
-            }
-        }
-        ui.separator();
-        if ui.button("Refresh").clicked() {
-            actions.push(Action::Refresh);
-        }
-    });
 }
 
 fn apply(action: Action, ctx: &egui::Context, session: &mut EditorSession, content: &mut Content) {
@@ -211,11 +251,13 @@ fn apply(action: Action, ctx: &egui::Context, session: &mut EditorSession, conte
             AssetKind::Scene => {
                 session.open_scene(&entry.path);
             }
-            AssetKind::Model | AssetKind::Image | AssetKind::Other => {}
+            _ => {}
         },
         Action::CopyPath(path) => ctx.copy_text(path.display().to_string()),
         Action::ShowInFileManager(folder) => show_in_file_manager(&folder),
         Action::Refresh => content.refresh(),
+        Action::Import(files) => import::import(session, content, &files),
+        Action::ClearSearch | Action::RequestImport => {}
     }
 }
 

@@ -183,9 +183,11 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 - **Toolbar:** Import, the search field, a filter by kind (a pill with the funnel icon and the kind shown), and at the right the size slider, grid or list, and Refresh.
 - **Folder tree** at the left: folder icons in `kind.folder` (open when expanded), carets, full-width rows like the Hierarchy.
 - **Breadcrumbs** over the grid: each folder of the path can be clicked, the count of items at the right.
-- **Tiles** of 104 by 132 points: a thumbnail on `bg.input` with a 2 point strip of the kind's colour at its bottom, the name (truncated with an ellipsis, whole in the tooltip), and the kind in Small text. Models and textures show their picture; other kinds their icon. Folders are a large folder icon without a card.
+- **Tiles** of about 100 by 150 points at the default size: a square card of 88 points on `bg.input` with a 2 point strip of the kind's colour at its bottom, the name on up to two lines (broken after `_`, `-` or `.`; when still too long, the second line keeps the end of the name after an ellipsis, as names often differ only at their end), and the kind in Small text. Files of a known kind are named without their extension; the whole name is in the tooltip. Models and textures show their picture; other kinds their icon. Folders are a large folder icon without a card.
+- Kinds: Model, Texture, Sky (`.hdr`, `.exr`), Sound, Scene, and other files, whose kind is their extension ("TXT file").
 - Files that belong to another file (the `.bin` of a glTF, the `.vmeta` beside an asset) are not shown.
 - The size slider goes from 48 to 160 points; under 64 the grid becomes a list with columns (name, kind, size, changed).
+- **Import** copies files into the folder shown; a glTF model comes with the files it names, in a folder of its own ([ADR-0050](../decisions/ADR-0050-import-copies-into-the-content-folder.md)). Files dropped on the window are imported the same way.
 - Empty states: an empty folder ("Drop files here or Import"), no match.
 
 ### Console
@@ -244,7 +246,6 @@ What the prototype does not yet reach, and the steps must:
 - Drop-downs and checkboxes are egui's own; they need the caret icon and a checkbox of the theme.
 - The scene tabs and the panes' tabs are two strips.
 - The markers of cameras and lights in the viewport are the old dark discs; they should be the kind's icon on a disc of its colour.
-- The `.bin` file of a model is shown in Assets, and a model's thumbnail is small and dark on its tile.
 - No pane shows the difference between a selection with and without focus, and play mode was not shown.
 
 ## Steps
