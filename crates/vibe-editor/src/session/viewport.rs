@@ -1,15 +1,16 @@
 //! Operations of the viewport: dragging a transform gizmo, focusing the camera on the
-//! selection and adding a model at a point of the scene.
+//! selection, looking from the camera of a scene and adding a model at a point of the scene.
 
 use std::path::{Component, Path};
 
 use glam::{Mat4, Vec3};
 use uuid::Uuid;
 use vibe_core::Transform;
-use vibe_scene::SceneDocument;
+use vibe_renderer::Camera;
+use vibe_scene::{EntityData, SceneDocument};
 
 use crate::commands::{AddAssetToSceneCommand, DraggedTransform, TransformDragCommand};
-use crate::world_transform::{parent_matrix, rotation_of};
+use crate::world_transform::{parent_matrix, rotation_of, world_matrix};
 
 use super::{EditorSession, NoticeLevel};
 
@@ -203,6 +204,26 @@ impl EditorSession {
         true
     }
 
+    /// Puts the camera where the active camera of the active scene stands, looking where it
+    /// looks (REQ-EDITOR-170). Returns `false`, and leaves the camera, when the scene has no
+    /// enabled entity with an active `Camera`.
+    pub(super) fn look_from_scene_camera(&mut self) -> bool {
+        let Some(document) = self.active_document() else {
+            return false;
+        };
+        let camera = document.entities.iter().find(|e| is_active_camera(e));
+        let Some(matrix) = camera.and_then(|e| world_matrix(document, e.id)) else {
+            return false;
+        };
+        let forward = matrix.transform_vector3(Vec3::NEG_Z);
+        if forward.length_squared() == 0.0 {
+            return false;
+        }
+        self.camera
+            .look_from(matrix.transform_point3(Vec3::ZERO), forward);
+        true
+    }
+
     /// Adds an entity for the model file at `path` to the active scene, at `position`, as one
     /// undo step.
     ///
@@ -237,6 +258,13 @@ impl EditorSession {
         }
         added
     }
+}
+
+/// Whether `entity` is enabled and has a `Camera` that is active.
+fn is_active_camera(entity: &EntityData) -> bool {
+    let camera = entity.components.get("Camera");
+    let camera = camera.and_then(|data| data.to_value::<Camera>().ok());
+    entity.enabled && camera.is_some_and(|camera| camera.is_active)
 }
 
 /// `path` relative to the project folder `root`, with `/` between its parts. `None` when the
