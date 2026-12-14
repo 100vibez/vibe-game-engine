@@ -4,6 +4,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Camera projection type.
 ///
+/// The width of the view follows the shape of the picture that is drawn, with both
+/// projections: the same scene in a wider window shows more at the sides.
+///
 /// Note: FOV is stored internally in radians, but serialized as degrees
 /// for human-readable scene files.
 #[derive(Clone, Copy, Debug)]
@@ -15,13 +18,27 @@ pub enum Projection {
         far: f32,    // Far clipping plane
     },
     Orthographic {
-        left: f32,
-        right: f32,
-        bottom: f32,
-        top: f32,
-        near: f32,
-        far: f32,
+        /// Height of the view in world units. One that is zero, negative or not a finite
+        /// number is drawn as [`Projection::FALLBACK_HEIGHT`].
+        height: f32,
+        near: f32, // Near clipping plane
+        far: f32,  // Far clipping plane
     },
+}
+
+impl Projection {
+    /// The height in world units that an orthographic view is drawn with when its own cannot
+    /// be used.
+    pub const FALLBACK_HEIGHT: f32 = 10.0;
+
+    /// Whether the view can be drawn with the height it has. Always true with perspective.
+    #[must_use]
+    pub fn has_usable_height(&self) -> bool {
+        match *self {
+            Self::Perspective { .. } => true,
+            Self::Orthographic { height, .. } => height.is_finite() && height > 0.0,
+        }
+    }
 }
 
 // Serde helper structs that use degrees for FOV (human-readable)
@@ -37,10 +54,7 @@ mod serde_projection {
             far: f32,
         },
         Orthographic {
-            left: f32,
-            right: f32,
-            bottom: f32,
-            top: f32,
+            height: f32,
             near: f32,
             far: f32,
         },
@@ -66,21 +80,9 @@ impl Serialize for Projection {
                 near,
                 far,
             },
-            Projection::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-                near,
-                far,
-            } => ProjectionHelper::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-                near,
-                far,
-            },
+            Projection::Orthographic { height, near, far } => {
+                ProjectionHelper::Orthographic { height, near, far }
+            }
         };
         helper.serialize(serializer)
     }
@@ -106,21 +108,9 @@ impl<'de> Deserialize<'de> for Projection {
                 near,
                 far,
             },
-            ProjectionHelper::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-                near,
-                far,
-            } => Projection::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-                near,
-                far,
-            },
+            ProjectionHelper::Orthographic { height, near, far } => {
+                Projection::Orthographic { height, near, far }
+            }
         })
     }
 }
@@ -162,62 +152,33 @@ impl Camera {
         }
     }
 
+    /// A camera without perspective, whose view is `height` world units high.
     #[must_use]
-    pub fn orthographic(size: f32, aspect: f32, near: f32, far: f32) -> Self {
-        // Create orthographic projection
-        let half_width = size * aspect * 0.5;
-        let half_height = size * 0.5;
-
+    pub fn orthographic(height: f32, near: f32, far: f32) -> Self {
         Self {
-            projection: Projection::Orthographic {
-                left: -half_width,
-                right: half_width,
-                bottom: -half_height,
-                top: half_height,
-                near,
-                far,
-            },
+            projection: Projection::Orthographic { height, near, far },
             is_active: true,
         }
     }
 
+    /// The projection for a picture with this aspect ratio (width divided by height). The
+    /// `aspect` that a perspective projection stores is not used.
+    ///
+    /// Right-handed, with depth from 0 to 1 as wgpu expects (`glam::camera::rh::proj::directx`).
     #[must_use]
-    pub fn projection_matrix(&self) -> Mat4 {
-        // Return projection matrix based on projection type
-        // Right-handed, with depth from 0 to 1 as wgpu expects (`glam::camera::rh::proj::directx`)
+    pub fn projection_matrix(&self, aspect: f32) -> Mat4 {
         match self.projection {
-            Projection::Perspective {
-                fov,
-                aspect,
-                near,
-                far,
-            } => directx::perspective(fov, aspect, near, far),
-            Projection::Orthographic {
-                left,
-                right,
-                bottom,
-                top,
-                near,
-                far,
-            } => directx::orthographic(left, right, bottom, top, near, far),
-        }
-    }
-
-    pub fn update_aspect(&mut self, aspect: f32) {
-        // Update aspect ratio for perspective projection
-        match &mut self.projection {
-            Projection::Perspective {
-                aspect: current_aspect,
-                ..
-            } => {
-                *current_aspect = aspect;
+            Projection::Perspective { fov, near, far, .. } => {
+                directx::perspective(fov, aspect, near, far)
             }
-            Projection::Orthographic { left, right, .. } => {
-                // For orthographic, maintain the height and adjust width
-                let height = *right - *left;
-                let half_width = (height / 2.0) * aspect;
-                *left = -half_width;
-                *right = half_width;
+            Projection::Orthographic { height, near, far } => {
+                let height = if self.projection.has_usable_height() {
+                    height
+                } else {
+                    Projection::FALLBACK_HEIGHT
+                };
+                let (right, top) = (height * aspect / 2.0, height / 2.0);
+                directx::orthographic(-right, right, -top, top, near, far)
             }
         }
     }
@@ -255,5 +216,59 @@ impl CameraUniform {
 impl Default for CameraUniform {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::Vec3;
+
+    /// Where a camera shows a point that it has in front of it, from -1 to 1.
+    fn shown(camera: &Camera, aspect: f32, point: Vec3) -> Vec3 {
+        camera.projection_matrix(aspect).project_point3(point)
+    }
+
+    // REQ-RND-039, criteria 1 and 2
+    #[test]
+    fn req_rnd_039_the_height_is_kept_and_the_width_follows_the_picture() {
+        let camera = Camera::orthographic(8.0, 1.0, 101.0);
+        for aspect in [0.5, 1.0, 16.0 / 9.0, 4.0] {
+            let corner = shown(&camera, aspect, Vec3::new(4.0 * aspect, 4.0, -51.0));
+            let expected = Vec3::new(1.0, 1.0, 0.5);
+            assert!(corner.abs_diff_eq(expected, 1e-5), "{aspect}: {corner}");
+            let opposite = shown(&camera, aspect, Vec3::new(-4.0 * aspect, -4.0, -1.0));
+            let expected = Vec3::new(-1.0, -1.0, 0.0);
+            assert!(opposite.abs_diff_eq(expected, 1e-5), "{aspect}: {opposite}");
+        }
+    }
+
+    // REQ-RND-039, criterion 4
+    #[test]
+    fn req_rnd_039_a_height_that_cannot_be_used_is_drawn_as_the_fallback() {
+        let fallback = Camera::orthographic(Projection::FALLBACK_HEIGHT, 0.1, 100.0);
+        assert!(fallback.projection.has_usable_height());
+        for height in [0.0, -0.0, -5.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let camera = Camera::orthographic(height, 0.1, 100.0);
+            assert!(!camera.projection.has_usable_height(), "{height}");
+            let drawn = camera.projection_matrix(2.0);
+            assert_eq!(drawn, fallback.projection_matrix(2.0), "{height}");
+        }
+    }
+
+    // REQ-RND-039, criterion 5
+    #[test]
+    fn req_rnd_039_a_scene_file_has_the_height_and_no_borders() {
+        let camera = Camera::orthographic(12.0, 0.5, 100.0);
+        let written = serde_json::to_value(camera.projection).expect("a projection is written");
+        let expected = serde_json::json!({
+            "Orthographic": { "height": 12.0, "near": 0.5, "far": 100.0 }
+        });
+        assert_eq!(written, expected);
+        let read: Projection = serde_json::from_value(written).expect("it is read back");
+        let Projection::Orthographic { height, near, far } = read else {
+            panic!("{read:?}");
+        };
+        assert_eq!((height, near, far), (12.0, 0.5, 100.0));
     }
 }

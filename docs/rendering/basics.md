@@ -18,9 +18,11 @@ scene
     .build();
 ```
 
-`camera_orthographic(size)` creates a camera without perspective. `spawn_camera()` is short for a 60° perspective camera.
+`camera_orthographic(height)` creates a camera without perspective, whose view is `height` world units high. `spawn_camera()` is short for a 60° perspective camera.
 
-In code, `Projection::Perspective` stores the field of view in radians. Scene files store it in degrees. The renderer uses the window's aspect ratio and ignores the projection's `aspect` field.
+The width of the view follows the shape of the picture, with both kinds of camera: a wider window shows more at the sides, and nothing is stretched ([REQ-RND-039](../requirements/rendering/REQ-RND-039.md)). To zoom a camera without perspective, change its `height`. It has to be a finite number above 0. Any other is drawn as 10, and the log has a warning.
+
+In code, `Projection::Perspective` stores the field of view in radians. Scene files store it in degrees. The renderer ignores the `aspect` field of a perspective projection.
 
 If a scene has no camera, the renderer looks at the origin from `(0, 5, 10)`. Only one camera is drawn.
 
