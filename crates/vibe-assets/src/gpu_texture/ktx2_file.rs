@@ -95,8 +95,8 @@ fn entries(average_color: [f32; 3]) -> Vec<u8> {
     bytes
 }
 
-/// Reads a texture that [`write`] has written.
-pub fn read(file: &[u8], content: TextureContent) -> Result<GpuTexture, String> {
+/// Reads a texture that [`write`] has written, with all its smaller versions or with none.
+pub fn read(file: &[u8], content: TextureContent, has_smaller: bool) -> Result<GpuTexture, String> {
     let reader = Reader::new(file).map_err(|err| err.to_string())?;
     let header = reader.header();
     let is_compressed = header.format == Some(format(content, true));
@@ -113,9 +113,9 @@ pub fn read(file: &[u8], content: TextureContent) -> Result<GpuTexture, String> 
         levels: Vec::new(),
         average_color: read_average(&reader).ok_or("the average colour is missing")?,
     };
-    let count = texture.width.max(texture.height).max(1).ilog2() as usize + 1;
-    if reader.levels().len() != count {
-        return Err("levels are missing".to_string());
+    let smaller = texture.width.max(texture.height).max(1).ilog2() as usize;
+    if reader.levels().len() != 1 + if has_smaller { smaller } else { 0 } {
+        return Err("the file has another number of levels".to_string());
     }
     for (i, level) in reader.levels().enumerate() {
         let size = texture.level_bytes(i);
@@ -164,9 +164,15 @@ mod tests {
             TextureContent::Occlusion,
         ] {
             for is_compressed in [true, false] {
-                let texture = texture(content, is_compressed);
+                let mut texture = texture(content, is_compressed);
                 let file = write(&texture).expect("it can be written");
-                assert_eq!(read(&file, content), Ok(texture));
+                assert!(read(&file, content, false).is_err());
+                assert_eq!(read(&file, content, true), Ok(texture.clone()));
+
+                texture.levels.truncate(1);
+                let file = write(&texture).expect("it can be written");
+                assert!(read(&file, content, true).is_err());
+                assert_eq!(read(&file, content, false), Ok(texture));
             }
         }
     }
@@ -175,8 +181,8 @@ mod tests {
     fn a_damaged_file_is_an_error() {
         let file = write(&texture(TextureContent::Color, true)).expect("it can be written");
         for length in [0, 50, 100, file.len() - 1] {
-            assert!(read(&file[..length], TextureContent::Color).is_err());
+            assert!(read(&file[..length], TextureContent::Color, true).is_err());
         }
-        assert!(read(&file, TextureContent::Normal).is_err());
+        assert!(read(&file, TextureContent::Normal, true).is_err());
     }
 }

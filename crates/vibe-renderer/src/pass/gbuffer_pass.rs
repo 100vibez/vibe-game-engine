@@ -157,7 +157,6 @@ impl GBufferPipeline {
                 device,
                 &material_bind_group_layout,
                 &textures.material_views(),
-                &textures.sampler,
                 "GBuffer Default Material Bind Group",
             ),
         }

@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_assets::{
     load_or_create_vmeta, vmeta_path_for, AssetGuid, AssetRegistry, AssetTypeId, ImportSettings,
-    VMeta, VMetaError,
+    PictureCompression, VMeta, VMetaError,
 };
 
 /// The metadata of a picture, with a fixed GUID.
@@ -67,7 +67,7 @@ fn req_asset_016_metadata_is_written_as_json_and_read_back() {
     "importer": "texture",
     "srgb": true,
     "generate_mips": true,
-    "compression": "bc7"
+    "compression": "blocks"
   }
 }
 "#;
@@ -77,7 +77,7 @@ fn req_asset_016_metadata_is_written_as_json_and_read_back() {
     assert_eq!(read.guid, wood().guid);
     assert_eq!(read.source_path, "Textures/wood.png");
     assert_eq!(read.parsed_asset_type_id(), AssetTypeId::Texture2D);
-    assert_eq!(read.import.compression.as_deref(), Some("bc7"));
+    assert_eq!(read.import.compression, Some(PictureCompression::Blocks));
 }
 
 /// Criterion 1: the same metadata gives the same bytes, also after it was read from a

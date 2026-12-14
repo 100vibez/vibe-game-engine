@@ -119,8 +119,8 @@ impl Entry {
 /// spellings, is written once. The order of the names does not change the result: the same
 /// names and the same content give the same bytes.
 ///
-/// An asset whose `.vmeta` file has an import setting that the engine reads when it loads the
-/// asset ([`ImportSettings::normal_green`](crate::ImportSettings::normal_green)) brings that
+/// An asset whose `.vmeta` file changes how the engine loads the asset
+/// ([`ImportSettings::picture`](crate::ImportSettings::picture) is not the default) brings that
 /// file into the pack, under the name of the asset with `.vmeta` after it. So a game draws the
 /// asset from the pack as it does from the folder.
 ///

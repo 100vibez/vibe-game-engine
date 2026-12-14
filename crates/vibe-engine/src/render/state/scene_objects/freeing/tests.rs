@@ -42,7 +42,7 @@ fn triangle() -> GltfScene {
         meshes: vec![mesh],
         materials: Vec::new(),
         textures: Vec::new(),
-        normal_green: Default::default(),
+        picture_settings: Default::default(),
     }
 }
 

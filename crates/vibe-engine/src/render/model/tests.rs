@@ -42,7 +42,7 @@ fn each_image_is_loaded_once_for_each_use() {
         materials: vec![],
         // Two textures show the same image, and one is not used.
         textures: vec![texture(3), texture(3), texture(5)],
-        normal_green: Default::default(),
+        picture_settings: Default::default(),
     };
     let material = GltfMaterial {
         base_color_texture_index: Some(0),

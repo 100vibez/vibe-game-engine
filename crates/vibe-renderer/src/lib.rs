@@ -91,8 +91,8 @@ pub use context::RenderContext;
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
-    CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, SurfaceEntry,
-    SurfaceShader,
+    CameraUniformPbr, MaterialTextureViews, ModelUniformPbr, PbrPipeline, SampledView,
+    SurfaceEntry, SurfaceShader,
 };
 pub use pipeline::UnlitPipeline;
 pub use pipeline_builder::{

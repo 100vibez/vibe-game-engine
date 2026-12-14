@@ -232,32 +232,35 @@ pub fn create_default_metallic_roughness_texture(
     (texture, view)
 }
 
-/// Creates a sampler suitable for material textures.
+/// Creates a sampler for textures of materials.
 ///
-/// Uses linear filtering and repeat addressing, which is appropriate for
-/// most PBR material textures.
-///
-/// # Arguments
-///
-/// * `device` - The WebGPU device
-///
-/// # Returns
-///
-/// A sampler configured for material texture sampling.
+/// With [`wgpu::FilterMode::Linear`], colours between texels are mixed, also between two sizes
+/// of the texture, and surfaces that are seen at a flat angle stay sharp. With
+/// [`wgpu::FilterMode::Nearest`], every colour is that of one texel. `edges` says what is
+/// outside the texture, in both directions.
 #[must_use]
-pub fn create_material_sampler(device: &Device) -> wgpu::Sampler {
+pub fn create_material_sampler(
+    device: &Device,
+    filter: wgpu::FilterMode,
+    edges: wgpu::AddressMode,
+) -> wgpu::Sampler {
+    // More than one sample along a flat angle is for linear filters only.
+    let (mipmap_filter, anisotropy_clamp) = match filter {
+        wgpu::FilterMode::Linear => (wgpu::MipmapFilterMode::Linear, 16),
+        wgpu::FilterMode::Nearest => (wgpu::MipmapFilterMode::Nearest, 1),
+    };
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("Material Sampler"),
-        address_mode_u: wgpu::AddressMode::Repeat,
-        address_mode_v: wgpu::AddressMode::Repeat,
-        address_mode_w: wgpu::AddressMode::Repeat,
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        address_mode_u: edges,
+        address_mode_v: edges,
+        address_mode_w: edges,
+        mag_filter: filter,
+        min_filter: filter,
+        mipmap_filter,
         lod_min_clamp: 0.0,
         lod_max_clamp: 100.0,
         compare: None,
-        anisotropy_clamp: 16,
+        anisotropy_clamp,
         border_color: None,
     })
 }
@@ -279,7 +282,7 @@ pub struct DefaultTextures {
     pub metallic_roughness_texture: Texture,
     /// View for the metallic-roughness texture.
     pub metallic_roughness_view: TextureView,
-    /// Material sampler for texture lookups.
+    /// The sampler of textures without settings: linear, and repeating.
     pub sampler: wgpu::Sampler,
 }
 
@@ -287,12 +290,16 @@ impl DefaultTextures {
     /// Returns the fallback views for a material without textures.
     #[must_use]
     pub fn material_views(&self) -> crate::pbr::MaterialTextureViews<'_> {
+        let sampled = |view| crate::pbr::SampledView {
+            view,
+            sampler: &self.sampler,
+        };
         crate::pbr::MaterialTextureViews {
-            base_color: &self.white_view,
-            metallic_roughness: &self.metallic_roughness_view,
-            normal: &self.normal_view,
-            emissive: &self.white_view,
-            occlusion: &self.white_view,
+            base_color: sampled(&self.white_view),
+            metallic_roughness: sampled(&self.metallic_roughness_view),
+            normal: sampled(&self.normal_view),
+            emissive: sampled(&self.white_view),
+            occlusion: sampled(&self.white_view),
         }
     }
 
@@ -313,7 +320,8 @@ impl DefaultTextures {
         let (normal_texture, normal_view) = create_default_normal_texture(device, queue);
         let (metallic_roughness_texture, metallic_roughness_view) =
             create_default_metallic_roughness_texture(device, queue);
-        let sampler = create_material_sampler(device);
+        let sampler =
+            create_material_sampler(device, wgpu::FilterMode::Linear, wgpu::AddressMode::Repeat);
 
         Self {
             white_texture,

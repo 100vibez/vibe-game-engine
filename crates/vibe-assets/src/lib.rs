@@ -103,6 +103,7 @@ mod pack_build;
 mod pack_read;
 pub mod packer;
 mod path;
+mod picture_settings;
 pub mod project;
 mod reader;
 pub mod registry;
@@ -135,6 +136,9 @@ pub use pack_build::{
 };
 pub use packer::{PackResult, Packer, PackerConfig};
 pub use path::{AssetMeta, AssetPath, AssetType, AssetTypeId};
+pub use picture_settings::{
+    NormalGreen, PictureCompression, PictureSettings, TextureEdges, TextureFilter,
+};
 pub use project::{
     has_project_file, is_project_file, project_file_in, project_file_name, start_scene_file,
     EditorConfig, EngineRequirements, Project, ProjectDescriptor, ProjectError, ProjectInfo,
@@ -152,7 +156,7 @@ pub use texture::{Texture, TextureError, TextureFormat, TextureLoader};
 pub use uri::{AssetUri, UriError, ASSET_URI_SCHEME};
 pub use vmeta::{
     load_or_create_vmeta, load_or_create_vmeta_from_asset_type, vmeta_exists, vmeta_path_for,
-    ImportSettings, NormalGreen, VMeta, VMetaError, VMETA_EXTENSION, VMETA_SCHEMA_VERSION,
+    ImportSettings, VMeta, VMetaError, VMETA_EXTENSION, VMETA_SCHEMA_VERSION,
 };
 
 /// Version information for the assets crate.

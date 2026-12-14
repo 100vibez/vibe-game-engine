@@ -37,9 +37,13 @@ const HAS_OCCLUSION_TEXTURE: u32 = 16u;
 @group(2) @binding(0) var base_color_texture: texture_2d<f32>;
 @group(2) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
 @group(2) @binding(2) var normal_texture: texture_2d<f32>;
-@group(2) @binding(3) var material_sampler: sampler;
+@group(2) @binding(3) var base_color_sampler: sampler;
 @group(2) @binding(4) var emissive_texture: texture_2d<f32>;
 @group(2) @binding(5) var occlusion_texture: texture_2d<f32>;
+@group(2) @binding(6) var metallic_roughness_sampler: sampler;
+@group(2) @binding(7) var normal_sampler: sampler;
+@group(2) @binding(8) var emissive_sampler: sampler;
+@group(2) @binding(9) var occlusion_sampler: sampler;
 
 struct VertexInput {
     @location(0) position: vec3<f32>,
@@ -100,11 +104,11 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
 
     // Sampled unconditionally, as derivatives need uniform control flow.
     // Unset textures are 1x1 fallbacks.
-    let color_sample = textureSampleBias(base_color_texture, material_sampler, in.uv, camera.camera_position.w);
-    let surface_sample = textureSampleBias(metallic_roughness_texture, material_sampler, in.uv, camera.camera_position.w);
-    let normal_sample = textureSampleBias(normal_texture, material_sampler, in.uv, camera.camera_position.w).xy;
-    let emissive_sample = textureSampleBias(emissive_texture, material_sampler, in.uv, camera.camera_position.w).rgb;
-    let occlusion_sample = textureSampleBias(occlusion_texture, material_sampler, in.uv, camera.camera_position.w).r;
+    let color_sample = textureSampleBias(base_color_texture, base_color_sampler, in.uv, camera.camera_position.w);
+    let surface_sample = textureSampleBias(metallic_roughness_texture, metallic_roughness_sampler, in.uv, camera.camera_position.w);
+    let normal_sample = textureSampleBias(normal_texture, normal_sampler, in.uv, camera.camera_position.w).xy;
+    let emissive_sample = textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w).rgb;
+    let occlusion_sample = textureSampleBias(occlusion_texture, occlusion_sampler, in.uv, camera.camera_position.w).r;
 
     var base_color = model.base_color;
     if (flags & HAS_BASE_COLOR_TEXTURE) != 0u {

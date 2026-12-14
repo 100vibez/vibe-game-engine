@@ -248,7 +248,6 @@ impl TransparentPass {
             device,
             &material_texture_bind_group_layout,
             &default_textures.material_views(),
-            &default_textures.sampler,
             "Transparent Material Bind Group",
         );
 

@@ -1,4 +1,4 @@
-//! The import settings that the engine reads beside an asset (REQ-RND-038).
+//! The import settings that the engine reads beside an asset (REQ-RND-038, REQ-RND-041).
 
 use std::collections::HashMap;
 use std::io::{self, Cursor};
@@ -6,7 +6,8 @@ use std::path::Path;
 
 use vibe_assets::{
     build_asset_pack, guid_of_name, AssetPackError, AssetReader, AssetRoot, AssetStore,
-    AssetTypeId, ImportSettings, NormalGreen, VMeta, VMetaError,
+    AssetTypeId, ImportSettings, NormalGreen, PictureCompression, PictureSettings, TextureEdges,
+    TextureFilter, VMeta, VMetaError,
 };
 
 const WALL: &str = "textures/wall_normal.png";
@@ -138,4 +139,104 @@ fn req_rnd_038_settings_that_are_not_valid_stop_the_build_of_a_pack() {
         (name.as_str(), file.as_str()),
         (WALL_SETTINGS, WALL_SETTINGS)
     );
+}
+
+/// What the settings `import` say about a picture.
+fn picture(import: &str) -> PictureSettings {
+    let read = beside(settings(import)).expect("the settings are valid");
+    read.expect("there are settings").picture()
+}
+
+/// REQ-RND-041, criteria 1 to 5: each setting is read, and what is not said has its default.
+#[test]
+fn req_rnd_041_the_settings_of_a_texture_are_read() {
+    let default = PictureSettings::default();
+    let pixel_art = PictureSettings {
+        filter: TextureFilter::Nearest,
+        edges: TextureEdges::Clamp,
+        generate_mips: false,
+        compression: PictureCompression::None,
+        ..default
+    };
+
+    let all =
+        r#"{"filter": "nearest", "edges": "clamp", "generate_mips": false, "compression": "none"}"#;
+    assert_eq!(picture(all), pixel_art);
+    let filter = pixel_art.filter;
+    assert_eq!(
+        picture(r#"{"filter": "nearest"}"#),
+        PictureSettings { filter, ..default }
+    );
+    let said = r#"{"filter": "linear", "edges": "repeat", "generate_mips": true, "compression": "blocks"}"#;
+    assert_eq!(picture(said), default);
+    assert_eq!(picture("{}"), default);
+    assert_eq!(picture(r#"{"srgb": true, "max_size": 64}"#), default);
+}
+
+/// REQ-RND-041: the settings are written as the words that are read.
+#[test]
+fn req_rnd_041_the_settings_of_a_texture_are_written() {
+    let mut vmeta = VMeta::generate(WALL, AssetTypeId::Texture2D);
+    let json = vmeta.to_json().expect("the metadata is written");
+    assert!(json.contains(r#""import": {}"#), "{json}");
+
+    vmeta.import.filter = Some(TextureFilter::Nearest);
+    vmeta.import.edges = Some(TextureEdges::Clamp);
+    vmeta.import.generate_mips = Some(false);
+    vmeta.import.compression = Some(PictureCompression::None);
+    let json = vmeta.to_json().expect("the metadata is written");
+
+    for line in [
+        r#""filter": "nearest""#,
+        r#""edges": "clamp""#,
+        r#""generate_mips": false"#,
+        r#""compression": "none""#,
+    ] {
+        assert!(json.contains(line), "{json}");
+    }
+    let read = VMeta::from_json(&json).expect("it is read back");
+    assert_eq!(read.import.picture(), vmeta.import.picture());
+}
+
+/// REQ-RND-041, criterion 7: another value is an error that names the file.
+#[test]
+fn req_rnd_041_a_value_that_is_not_known_is_an_error_with_the_file() {
+    for wrong in [
+        r#"{"filter": "smooth"}"#,
+        r#"{"edges": true}"#,
+        r#"{"generate_mips": "no"}"#,
+        r#"{"compression": "bc7"}"#,
+    ] {
+        let error = beside(settings(wrong)).expect_err("the settings are not valid");
+        assert!(error.to_string().contains(WALL_SETTINGS), "{error}");
+    }
+}
+
+/// REQ-RND-041, criterion 8: a pack has the settings that change how a picture is drawn, and
+/// not those that say what holds without them.
+#[test]
+fn req_rnd_041_a_pack_has_the_settings_that_change_a_texture() {
+    let names_with = |import: &str| {
+        let files = [
+            (WALL, b"a picture".to_vec()),
+            (WALL_SETTINGS, settings(import)),
+        ];
+        build(&files, &[WALL]).expect("the pack is built").0
+    };
+
+    for import in [
+        r#"{"filter": "nearest"}"#,
+        r#"{"edges": "clamp"}"#,
+        r#"{"generate_mips": false}"#,
+        r#"{"compression": "none"}"#,
+    ] {
+        assert_eq!(names_with(import), [WALL, WALL_SETTINGS], "{import}");
+    }
+    for import in [
+        "{}",
+        r#"{"max_size": 64}"#,
+        r#"{"filter": "linear", "edges": "repeat", "generate_mips": true, "compression": "blocks"}"#,
+    ] {
+        assert_eq!(names_with(import), [WALL], "{import}");
+    }
 }

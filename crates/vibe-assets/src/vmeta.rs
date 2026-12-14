@@ -78,7 +78,7 @@ use crate::guid::AssetGuid;
 use crate::path::{AssetType, AssetTypeId};
 
 mod import_settings;
-pub use import_settings::{ImportSettings, NormalGreen};
+pub use import_settings::ImportSettings;
 
 /// Current schema version for .vmeta files.
 pub const VMETA_SCHEMA_VERSION: u32 = 1;
@@ -508,7 +508,7 @@ mod tests {
         assert_eq!(settings.importer, Some("texture".to_string()));
         assert_eq!(settings.srgb, Some(true));
         assert_eq!(settings.generate_mips, Some(true));
-        assert_eq!(settings.compression, Some("bc7".to_string()));
+        assert_eq!(settings.compression, Some(Default::default()));
     }
 
     #[test]
@@ -572,7 +572,7 @@ mod tests {
     "importer": "texture",
     "srgb": true,
     "generate_mips": true,
-    "compression": "bc7",
+    "compression": "blocks",
     "max_size": 2048
   }
 }"#;
@@ -583,7 +583,7 @@ mod tests {
         assert_eq!(vmeta.import.importer, Some("texture".to_string()));
         assert_eq!(vmeta.import.srgb, Some(true));
         assert_eq!(vmeta.import.generate_mips, Some(true));
-        assert_eq!(vmeta.import.compression, Some("bc7".to_string()));
+        assert_eq!(vmeta.import.compression, Some(Default::default()));
         assert_eq!(vmeta.import.max_size, Some(2048));
     }
 

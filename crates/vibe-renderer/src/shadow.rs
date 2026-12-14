@@ -151,7 +151,6 @@ impl ShadowPipeline {
             device,
             &self.material_layout,
             &textures.material_views(),
-            &textures.sampler,
             "Shadow Default Material",
         )
     }

@@ -79,7 +79,6 @@ impl ObjectDepth {
             device,
             &material_layout,
             &textures.material_views(),
-            &textures.sampler,
             "Object Depth Default Material",
         );
         Self {

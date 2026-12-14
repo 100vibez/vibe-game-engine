@@ -6,26 +6,16 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::{vmeta_path_for, VMeta, VMetaError};
-use crate::AssetReader;
-
-/// Where the green channel of a normal map points in the picture.
-///
-/// glTF says up, and the engine reads a map so when nothing else is said. Some tools write
-/// maps with green pointing down. A file does not say which way it is made.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum NormalGreen {
-    /// Green above its middle value tilts the surface towards the top of the picture.
-    #[default]
-    Up,
-    /// Green above its middle value tilts the surface towards the bottom of the picture.
-    Down,
-}
+use crate::{AssetReader, NormalGreen, PictureCompression, TextureEdges, TextureFilter};
 
 /// Import settings for the asset pipeline.
 ///
 /// This struct contains settings that control how an asset is imported
 /// and processed. Different asset types use different subsets of these settings.
+///
+/// When a game loads a picture or a model, the engine reads [`Self::normal_green`],
+/// [`Self::filter`], [`Self::edges`], [`Self::generate_mips`] and [`Self::compression`]. Those
+/// of a model are for the pictures inside its file. The other settings have no effect there.
 ///
 /// # Examples
 ///
@@ -56,21 +46,27 @@ pub struct ImportSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub srgb: Option<bool>,
 
-    /// Whether to generate mipmaps.
+    /// Whether the textures of a picture have smaller versions (mipmaps). Without it, they do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub generate_mips: Option<bool>,
 
-    /// Compression format (e.g., "bc7", "astc", "etc2", "none").
+    /// Whether the textures of a picture are compressed for the GPU. Without it, they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub compression: Option<String>,
+    pub compression: Option<PictureCompression>,
+
+    /// What is drawn between the pixels of a picture. Without it, a mix of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter: Option<TextureFilter>,
+
+    /// What is outside the edges of a picture. Without it, the picture again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edges: Option<TextureEdges>,
 
     /// Maximum texture dimension.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_size: Option<u32>,
 
-    /// Where green points in a normal map. The engine reads it when it loads the file: that
-    /// of a picture, or that of a model for the pictures inside it. Without it, green points
-    /// up.
+    /// Where green points in a normal map. Without it, up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normal_green: Option<NormalGreen>,
 
@@ -160,7 +156,7 @@ impl ImportSettings {
             importer: Some("texture".to_string()),
             srgb: Some(true),
             generate_mips: Some(true),
-            compression: Some("bc7".to_string()),
+            compression: Some(PictureCompression::Blocks),
             ..Default::default()
         }
     }

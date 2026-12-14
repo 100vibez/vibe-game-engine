@@ -81,7 +81,33 @@ The editor makes this file for every asset of a project; add the line `normal_gr
 
 The setting is read when the asset is loaded. A file that is not valid is reported in the log, and the picture is drawn as if green pointed up. A pack gets the file together with the picture.
 
-Mipmaps are created when a texture is loaded, so detailed textures blend smoothly in the distance.
+### How a picture is read and kept
+
+Four more settings go into `import` of the same file. This is how pixel art is set:
+
+```json
+  "import": {
+    "filter": "nearest",
+    "edges": "clamp",
+    "generate_mips": false,
+    "compression": "none"
+  }
+```
+
+| Setting | Values, the first without the setting | Meaning |
+|---|---|---|
+| `filter` | `"linear"`, `"nearest"` | Between two pixels of the picture: a mix of them, or the nearest one. With `"nearest"`, an enlarged picture has hard edges |
+| `edges` | `"repeat"`, `"clamp"` | Outside the picture: the picture again, or the colour of its edge |
+| `generate_mips` | `true`, `false` | Whether the picture has smaller versions for the distance. Without them, a picture that is drawn much smaller than it is flickers when the camera moves |
+| `compression` | `"blocks"`, `"none"` | Compressed in the memory of the GPU, or with the exact colours of the file and up to four times the memory |
+
+Each setting can be left out. They are for one picture: two textures of one material can have different ones. As with `normal_green`, those beside a `.glb` are for the pictures inside it, and a value that is not known is reported in the log with the name of the file, which is then not used at all.
+
+`"blocks"` is not a promise: a GPU that cannot read the formats, or `TextureCompression::Off`, leaves the textures uncompressed.
+
+### Mipmaps and compression
+
+Smaller versions of a texture (mipmaps) are created when it is loaded, so detailed textures blend smoothly in the distance.
 
 Textures are compressed by default: colour and emissive textures to BC7, normal and metallic-roughness textures to BC5, and occlusion to BC4. They need up to four times less memory. Each image is compressed once, and the result is kept in `.vibe/Cache/textures` in the folder in which the game runs. That folder can be deleted at any time. On a GPU that cannot read these formats, textures stay uncompressed.
 
@@ -100,7 +126,7 @@ Images can be inside the file or next to it, as PNG or JPEG. An image that canno
 
 Parts with the same material are drawn together, so a model costs one draw call for each material.
 
-Not used yet: a second set of texture coordinates, texture transforms and material extensions. Textures always repeat. All images of a model are loaded when it is first drawn, and the frame waits for them.
+Not used yet: a second set of texture coordinates, texture transforms and material extensions. The samplers of the file (its filters, and whether a texture repeats) are not read either: the settings beside the model say it for all pictures inside it. All images of a model are loaded when it is first drawn, and the frame waits for them.
 
 ## Transparency
 

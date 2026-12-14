@@ -99,15 +99,14 @@ impl RenderState {
             &mut views.occlusion,
         ];
         for (slot, (id, content)) in slots.into_iter().zip(textures_of) {
-            let view = id.and_then(|id| self.textures.view(id, content));
-            *slot = view.unwrap_or(slot);
+            let texture = id.and_then(|id| self.textures.sampled(id, content));
+            *slot = texture.unwrap_or(*slot);
         }
 
         let bind_group = Arc::new(create_material_texture_bind_group(
             &self.context.device,
             &self.material_bind_group_layout,
             &views,
-            &self.default_textures.sampler,
             "Entity Material Bind Group",
         ));
         let cache = if waits {
