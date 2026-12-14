@@ -16,7 +16,8 @@ use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, Tex
 use vibe_scene::{EntityData, SceneError, SceneSources};
 
 use crate::asset_handles::pictures_of;
-use crate::asset_loader::{name_under, used_textures};
+use crate::asset_loader::{name_under, read_sheet, used_textures};
+use crate::sprite_animation::SpriteAnimation;
 use crate::ui::Menu;
 
 /// Why the assets of scenes could not be listed or written into a pack.
@@ -96,8 +97,8 @@ impl SceneAssets {
         self.names.keys().map(String::as_str)
     }
 
-    /// The first entity that names an asset. For a file that a model names, it is the
-    /// entity that names the model.
+    /// The first entity that names an asset. For a file that a model or a sheet names, it is
+    /// the entity that names the model or the sheet.
     #[must_use]
     pub fn named_by(&self, name: &str) -> Option<&NamedBy> {
         self.names.get(AssetPath::new(name).as_str())
@@ -148,16 +149,16 @@ impl SceneAssets {
     }
 }
 
-/// Finds the assets that the scenes name: every model, picture, sky picture, font and sound
-/// that a `Mesh`, a `Material`, a `Sprite`, a `Skybox`, a `TextOnScreen`, a `TextInWorld` or
-/// an `AudioSource` of an entity names,
-/// and every file that such a model names as a file of its own (a buffer, and a picture that one
-/// of its materials shows).
+/// Finds the assets that the scenes name: every model, picture, sky picture, font, sound and
+/// sheet that a `Mesh`, a `Material`, a `Sprite`, a `SpriteAnimation`, a `Skybox`, a
+/// `TextOnScreen`, a `TextInWorld` or an `AudioSource` of an entity names, every file that such
+/// a model names as a file of its own (a buffer, and a picture that one of its materials
+/// shows), and the picture of every such sheet.
 ///
 /// Each scene is read from `sources`, with the entities of its instances put in and their
 /// changes applied, as the spawner does. Only the entities that are spawned count: one
-/// that is not enabled, or is under one that is not, names no asset here. Each model is
-/// read through `reader` against `root`, to find its files.
+/// that is not enabled, or is under one that is not, names no asset here. Each model and each
+/// sheet is read through `reader` against `root`, to find its files.
 ///
 /// Not found: an asset that a component type of the game names, and one that only the
 /// code of the game names. Data of a component that its type cannot read is passed over;
@@ -166,7 +167,7 @@ impl SceneAssets {
 /// # Errors
 ///
 /// [`SceneAssetsError::Scene`] for a scene that cannot be read or is not valid, and
-/// [`SceneAssetsError::Asset`] for a model that cannot be read.
+/// [`SceneAssetsError::Asset`] for a model or a sheet that cannot be read.
 pub fn assets_of_scenes<S: AsRef<str>>(
     scenes: &[S],
     sources: &SceneSources,
@@ -175,6 +176,7 @@ pub fn assets_of_scenes<S: AsRef<str>>(
 ) -> Result<SceneAssets, SceneAssetsError> {
     let mut assets = SceneAssets::default();
     let mut models: BTreeMap<String, NamedBy> = BTreeMap::new();
+    let mut sheets: BTreeMap<String, NamedBy> = BTreeMap::new();
     for scene in scenes {
         let scene = scene.as_ref();
         let failed = |error| SceneAssetsError::Scene {
@@ -196,6 +198,10 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 let model = AssetPath::new(model).as_str().to_owned();
                 models.entry(model).or_insert_with(|| from.clone());
             }
+            if let Some(sheet) = sheet_of(entity) {
+                let sheet = AssetPath::new(sheet).as_str().to_owned();
+                sheets.entry(sheet).or_insert_with(|| from.clone());
+            }
             for file in files_named_by(entity) {
                 assets.add(&file, &from);
             }
@@ -207,6 +213,10 @@ pub fn assets_of_scenes<S: AsRef<str>>(
         }
         assets.add(&model, &from);
     }
+    for (sheet, from) in sheets {
+        assets.add(&picture_of_sheet(&sheet, root, reader, &from)?, &from);
+        assets.add(&sheet, &from);
+    }
     Ok(assets)
 }
 
@@ -217,6 +227,31 @@ fn model_of(entity: &EntityData) -> Option<String> {
         MeshSource::Asset(model) => Some(model),
         MeshSource::Primitive(_) => None,
     }
+}
+
+/// The sheet that the `SpriteAnimation` of an entity names.
+fn sheet_of(entity: &EntityData) -> Option<String> {
+    let animation = entity.get_component("SpriteAnimation")?;
+    let animation: SpriteAnimation = animation.to_value().ok()?;
+    Some(animation.sheet).filter(|sheet| !sheet.trim().is_empty())
+}
+
+/// The picture that a sheet names.
+fn picture_of_sheet(
+    sheet: &str,
+    root: &AssetRoot,
+    reader: &AssetReader,
+    from: &NamedBy,
+) -> Result<String, SceneAssetsError> {
+    let bytes = reader.read(root.file_of(sheet));
+    let read = bytes.map_err(|error| error.to_string());
+    let read = read.and_then(|bytes| read_sheet(&bytes));
+    let read = read.map_err(|error| SceneAssetsError::Asset {
+        name: sheet.to_owned(),
+        from: from.clone(),
+        error,
+    })?;
+    Ok(read.picture().to_owned())
 }
 
 /// The pictures that the `Material`, the `Sprite` and the `Skybox` of an entity name, the font
