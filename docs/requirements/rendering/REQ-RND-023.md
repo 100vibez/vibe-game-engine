@@ -25,6 +25,7 @@ With right light, the inside of a building is a hundred times darker than the pl
 4. The exposure stays within limits that a game can set, so that night stays darker than day.
 5. Bloom depends on what is bright in the picture, and not on fixed amounts of light.
 6. The first frame has the right exposure.
+7. The right exposure is the one that a camera has when its `CameraExposure` is set to the EV100 of a light meter, with the usual calibration K = 12.5 at ISO 100.
 
 ## Verification
 
@@ -36,7 +37,12 @@ Picture tests are in `crates/vibe-engine/tests/render_features/exposure.rs`.
 | 2 | `a_small_lamp_does_not_darken_the_picture` |
 | 3, 4 | `exposure_follows_the_light_after_a_moment_and_keeps_its_limits` |
 | 5 | `what_glows_depends_on_the_exposure` |
+| 7 | `req_rnd_023_the_exposure_is_that_of_a_light_meter` |
 
 ## Notes
+
+Criterion 7 was added with #741. Before, the average became 0.18, which was 0.79 stops brighter than the same scene with the EV100 of a light meter, and which the ACES curve turned into 0.27 on the screen. Now the average becomes 12.5 / 100 / 1.2 = 0.104, and 0.13 on the screen with ACES. Pictures with automatic exposure from before and after cannot be compared.
+
+The test allows a difference of 0.02 on the screen, because a bin of the histogram is 0.22 stops wide. A picture of one brightness, as in the test, can be off by half a bin. In other pictures the errors of many bins even out.
 
 A white wall and a black wall become the same grey, because the picture does not say which of the two it shows. `output.exposure` corrects that by hand.

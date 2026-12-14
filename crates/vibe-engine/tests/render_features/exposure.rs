@@ -47,7 +47,10 @@ fn dark_and_bright_scenes_look_alike_with_automatic_exposure() {
     let dark = shoot(true, 0.2).expect("there is a GPU");
     let bright = shoot(true, 40.0).expect("there is a GPU");
     assert!((dark - bright).abs() < 0.02, "{dark} and {bright} with");
-    assert!((0.3..0.7).contains(&dark), "{dark} is not a middle grey");
+    assert!(
+        (0.3..0.7).contains(&dark),
+        "{dark} is too dark or too bright"
+    );
 }
 
 // REQ-RND-023
@@ -122,4 +125,38 @@ fn what_glows_depends_on_the_exposure() {
         dark > bright + 0.02,
         "the glow is {dark} in the dark and {bright} in the light"
     );
+}
+
+/// The EV100 that a light meter shows for a luminance in cd/m², with its usual calibration of
+/// K = 12.5 at ISO 100.
+fn metered(luminance: f32) -> f32 {
+    (luminance * 100.0 / 12.5).log2()
+}
+
+// REQ-RND-023
+#[test]
+fn req_rnd_023_the_exposure_is_that_of_a_light_meter() {
+    let shoot = |luminance: f32, auto: bool| {
+        let mut wall = TestScene::new(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO);
+        wall.cube(
+            Vec3::ZERO,
+            Vec3::new(40.0, 40.0, 1.0),
+            glowing(Vec3::ONE, luminance),
+        );
+        // By itself, the automatic exposure starts from a camera that is set for something else.
+        wall.exposed(if auto { 13.0 } else { metered(luminance) });
+        let name = format!("exposure_meter_{auto}_{luminance}");
+        let shot = wall.shoot(&name, &config(auto), 1);
+        shot.map(|shot| shot.luma(Vec3::new(0.0, 0.0, 0.5)))
+    };
+    // A wall in the shade, and one in the sun.
+    for luminance in [1500.0, 10_000.0] {
+        let by_hand = require_gpu!(shoot(luminance, false));
+        let auto = shoot(luminance, true).expect("there is a GPU");
+        // A bin of the histogram is 0.22 stops wide, which is 0.03 here.
+        assert!(
+            (by_hand - auto).abs() < 0.02,
+            "{luminance} cd/m²: {by_hand} with the EV100 of a light meter, {auto} by itself"
+        );
+    }
 }

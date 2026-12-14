@@ -66,6 +66,8 @@ On still edges, the difference from 16 samples for each pixel is about a third o
 
 The brightness of every sixteenth pixel is counted, the darkest and the brightest tenth are left out, and the average of the rest becomes a middle grey. Lagarde and de Rousiers (2014) use a histogram too, because a simple average changes with every small and very bright spot. The limits of a tenth and the speeds were chosen by us and not compared.
 
+Update (2026-12-14, #741): the average becomes 0.104 and not 0.18, so that the exposure is the one of `CameraExposure` (ADR-0040) with the EV100 of a light meter (REQ-RND-023, criterion 7).
+
 ## Sources
 
 | Choice | Read | Named in the code and not read for this work |
