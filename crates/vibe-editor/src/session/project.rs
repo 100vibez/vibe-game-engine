@@ -2,11 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
-use vibe_assets::project::has_project_file;
+use vibe_assets::project::{has_project_file, ResolvedPaths};
 use vibe_assets::AssetRegistry;
 
 use crate::project::{ProjectError, ProjectState};
-use crate::scene::OpenScene;
 
 use super::{EditorSession, NoticeLevel};
 
@@ -24,13 +23,14 @@ impl EditorSession {
     ///
     /// Returns [`ProjectError::InPlayMode`] in play mode, [`ProjectError::GameRunning`] while a
     /// program of the game runs, or the error of
-    /// [`ProjectState::load`]; the session is unchanged then.
+    /// [`ProjectState::load`]; the session is unchanged then. When the project takes longer
+    /// than [`super::QUIET_TIME`] to read, it goes on opening in the background as a task
+    /// (REQ-EDITOR-192): `Ok` then, and a failure is a toast and
+    /// [`EditorSession::take_failed_open`].
     pub fn open_project(&mut self, path: &Path) -> Result<(), ProjectError> {
         self.editing_for_project()?;
         log::info!("Opening project at: {}", path.display());
-        let project = ProjectState::load(path)?;
-        self.adopt_project(project, path);
-        Ok(())
+        self.open_in_background(path, false)
     }
 
     /// Opens the project in the directory `path` in place of the open scenes.
@@ -44,16 +44,13 @@ impl EditorSession {
     ///
     /// Returns [`ProjectError::InPlayMode`] in play mode, [`ProjectError::GameRunning`] while a
     /// program of the game runs, or the error of
-    /// [`ProjectState::load`]. Either is also reported as a notice; the open scenes and the
-    /// open project are unchanged then.
+    /// [`ProjectState::load`]. Either is also reported as a notice and a toast; the open
+    /// scenes and the open project are unchanged then. A project that takes long to read
+    /// opens in the background, as for [`EditorSession::open_project`].
     pub fn switch_project(&mut self, path: &Path) -> Result<(), ProjectError> {
         self.editing_for_project()?;
         log::info!("Switching to project at: {}", path.display());
-        let project = ProjectState::load(path).inspect_err(|e| {
-            self.notify(NoticeLevel::Error, format!("Failed to open project: {e}"));
-        })?;
-        self.replace_scenes_with(project, path);
-        Ok(())
+        self.open_in_background(path, true)
     }
 
     /// Creates a project named `name` in a new folder of that name inside `location`, and
@@ -81,12 +78,12 @@ impl EditorSession {
             NoticeLevel::Info,
             format!("Created project '{}' at {}", project.name(), root.display()),
         );
-        self.replace_scenes_with(project, &root);
+        self.replace_scenes_with(LoadedProject::scan(project), &root);
         Ok(root)
     }
 
     /// Refuses to open or create a project in play mode, with a notice.
-    fn editing_for_project(&mut self) -> Result<(), ProjectError> {
+    pub(super) fn editing_for_project(&mut self) -> Result<(), ProjectError> {
         let error = if !self.play_state.is_editing() {
             ProjectError::InPlayMode
         } else if self.game.is_some() {
@@ -134,7 +131,7 @@ impl EditorSession {
 
     /// Closes every open scene, then makes `project` the open project. The scenes of the
     /// project that was open are remembered first.
-    fn replace_scenes_with(&mut self, project: ProjectState, path: &Path) {
+    pub(super) fn replace_scenes_with(&mut self, project: LoadedProject, path: &Path) {
         self.remember_open_scenes();
         let closed_scenes = self.scenes.close_all();
         for path in closed_scenes.iter().filter_map(|scene| scene.path()) {
@@ -155,7 +152,8 @@ impl EditorSession {
     /// and opens the scenes that were open in it last (see
     /// [`EditorSession::remember_open_scenes`]), or else its default scene when that file
     /// exists.
-    fn adopt_project(&mut self, project: ProjectState, path: &Path) {
+    pub(super) fn adopt_project(&mut self, loaded: LoadedProject, path: &Path) {
+        let LoadedProject { project, registry } = loaded;
         let name = project.name().to_string();
 
         self.recent_projects
@@ -171,7 +169,12 @@ impl EditorSession {
         self.project = Some(project);
         self.read_render_choices();
         self.remembered_scenes = None;
-        self.initialize_asset_registry();
+        if !self.importing() {
+            self.remove_left_imports();
+        }
+        let total = registry.len();
+        self.asset_registry = Some(registry);
+        self.notify(NoticeLevel::Info, format!("Scanned {total} assets"));
         self.read_game_component_types();
         self.notify(NoticeLevel::Info, format!("Opened project: {name}"));
 
@@ -210,23 +213,7 @@ impl EditorSession {
             self.asset_registry = None;
             return;
         };
-        let cache_path = project.paths.asset_db_dir.join(REGISTRY_CACHE_FILE);
-        let mut registry = load_cached_registry(&cache_path);
-
-        for content_dir in &project.paths.content_dirs {
-            if !content_dir.exists() {
-                log::warn!(
-                    "Content directory does not exist: {}",
-                    content_dir.display()
-                );
-                continue;
-            }
-            log::info!("Scanning content directory: {}", content_dir.display());
-            if let Err(e) = registry.scan_directory(content_dir, true) {
-                log::error!("Failed to scan directory {}: {e}", content_dir.display());
-            }
-        }
-
+        let registry = scan_registry(&project.paths);
         let total = registry.len();
         self.asset_registry = Some(registry);
         self.notify(NoticeLevel::Info, format!("Scanned {total} assets"));
@@ -258,70 +245,40 @@ impl EditorSession {
         );
         Ok(())
     }
+}
 
-    /// Saves the project: every changed scene that has a file, the project descriptor and
-    /// the asset registry. Scenes without a file are skipped and counted in the notice,
-    /// except an untitled scene that holds nothing (see [`EditorSession::unsaved_scenes`]).
-    /// The shell asks for their files first.
-    ///
-    /// Returns `false` when no project is loaded.
-    pub fn save_project(&mut self) -> bool {
-        let Some(project) = &self.project else {
-            self.notify(NoticeLevel::Warn, "No project loaded to save");
-            return false;
-        };
-        let project_name = project.name().to_string();
-        let descriptor_result = project.descriptor.save(&project.file);
+/// A project read from its folder, with the asset registry of its content.
+pub(super) struct LoadedProject {
+    pub(super) project: ProjectState,
+    pub(super) registry: AssetRegistry,
+}
 
-        let (saved, unsaved) = self.save_dirty_scenes();
-        self.remember_open_scenes();
+impl LoadedProject {
+    /// `project` with its registry, read and scanned here.
+    pub(super) fn scan(project: ProjectState) -> Self {
+        let registry = scan_registry(&project.paths);
+        Self { project, registry }
+    }
+}
 
-        if let Err(e) = descriptor_result {
-            self.notify(
-                NoticeLevel::Error,
-                format!("Failed to save project settings: {e}"),
+/// The asset registry of a project with `paths`: the cached registry if there is one,
+/// updated by a scan of every content directory.
+pub(super) fn scan_registry(paths: &ResolvedPaths) -> AssetRegistry {
+    let mut registry = load_cached_registry(&paths.asset_db_dir.join(REGISTRY_CACHE_FILE));
+    for content_dir in &paths.content_dirs {
+        if !content_dir.exists() {
+            log::warn!(
+                "Content directory does not exist: {}",
+                content_dir.display()
             );
+            continue;
         }
-        if let Err(e) = self.save_asset_registry() {
-            log::warn!("Failed to save asset registry: {e}");
+        log::info!("Scanning content directory: {}", content_dir.display());
+        if let Err(e) = registry.scan_directory(content_dir, true) {
+            log::error!("Failed to scan directory {}: {e}", content_dir.display());
         }
-
-        let mut message = format!("Project '{project_name}' saved");
-        if saved > 0 {
-            message.push_str(&format!(", {saved} scenes saved"));
-        }
-        if unsaved > 0 {
-            message.push_str(&format!(", {unsaved} scenes need Save As"));
-        }
-        self.notify(NoticeLevel::Info, message);
-        true
     }
-
-    /// Saves every changed scene that has a file. Returns how many were saved and how many
-    /// were skipped because they have no file; a blank untitled scene is not counted.
-    fn save_dirty_scenes(&mut self) -> (usize, usize) {
-        let without_file = self
-            .unsaved_scenes()
-            .iter()
-            .filter(|scene| !scene.has_file)
-            .count();
-        let mut saved = 0;
-        let mut failures = Vec::new();
-        let with_file = |scene: &&mut OpenScene| scene.is_dirty() && scene.path().is_some();
-        for scene in self.scenes.iter_mut().filter(with_file) {
-            match scene.save() {
-                Ok(()) => saved += 1,
-                Err(e) => failures.push(format!(
-                    "Failed to save scene {}: {e}",
-                    scene.display_name()
-                )),
-            }
-        }
-        for failure in failures {
-            self.notify(NoticeLevel::Error, failure);
-        }
-        (saved, without_file)
-    }
+    registry
 }
 
 /// Loads the cached registry, or an empty one when there is no usable cache.

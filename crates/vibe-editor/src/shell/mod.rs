@@ -43,6 +43,9 @@ pub(crate) use viewport::SELECTION_COLOUR;
 /// How often the shell looks at the program of the game while it runs.
 const GAME_WATCH_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
 
+/// How often the shell looks at the work in the background of the session while it runs.
+const WORK_WATCH_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
+
 /// What the viewport pane needs from, and reports to, the code that renders the scene.
 pub struct ViewportLink {
     /// The texture that holds the rendered scene, once a renderer is attached.
@@ -114,6 +117,7 @@ impl EditorShell {
         self.shortcuts(&ctx);
         self.autosave(&ctx);
         self.watch_game(&ctx);
+        self.watch_background_work(&ctx);
         egui::Panel::top("top_bar")
             .exact_size(theme::tokens::TOP_BAR_HEIGHT)
             .frame(top_bar::frame())
@@ -151,6 +155,7 @@ impl EditorShell {
             self.tree.ui(&mut behavior, ui);
         });
         self.import_requested_assets();
+        self.assets.take_imported(&mut self.session);
         self.assets.report_thumbnails(&mut self.session);
         self.toasts_ui(&ctx, status.response.rect.top());
         self.project_settings_ui(&ctx);
@@ -202,12 +207,26 @@ impl EditorShell {
         }
     }
 
+    /// Moves the progress of the session's work in the background to the status bar, ends
+    /// the work that is done, and asks for frames while some runs. A project that failed to
+    /// open in the background shows the project browser with the reason.
+    fn watch_background_work(&mut self, ctx: &egui::Context) {
+        self.session.update_background_work();
+        if self.session.background_work_runs() {
+            ctx.request_repaint_after(WORK_WATCH_INTERVAL);
+        }
+        if let Some((path, error)) = self.session.take_failed_open() {
+            self.show_failed_open(&path, &error);
+        }
+    }
+
     /// The work of a frame that must not wait for a picture: autosave, the program of the
     /// game and the list of the open scenes. The window calls it when it cannot draw, for
     /// example while it is hidden, minimised or covered, and so draws no frame.
     pub fn run_without_frame(&mut self, now: std::time::Instant) {
         self.session.autosave_if_due(now);
         self.session.update_game();
+        self.session.update_background_work();
         // The output of the game would gather in the session while no frame is drawn.
         self.collect_notices();
         self.session.remember_open_scenes();

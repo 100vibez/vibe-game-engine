@@ -74,8 +74,12 @@ struct BackgroundTask {
     id: TaskId,
     name: String,
     stage: String,
+    detail: Option<String>,
     units: Option<Units>,
     started: Instant,
+    /// From when the status bar shows it: work of the session's own that ends within
+    /// [`QUIET_TIME`] is never shown, so that it does not make the status bar flicker.
+    shown_from: Instant,
     cancellable: bool,
 }
 
@@ -85,13 +89,17 @@ impl BackgroundTask {
             id: self.id,
             name: self.name.clone(),
             stage: self.stage.clone(),
-            detail: None,
+            detail: self.detail.clone(),
             units: self.units,
             elapsed: now.saturating_duration_since(self.started),
             cancellable: self.cancellable,
         }
     }
 }
+
+/// How long the session's own work in the background (an import, a save, the opening of a
+/// project) runs before the status bar shows it (REQ-EDITOR-190 to REQ-EDITOR-192).
+pub const QUIET_TIME: Duration = Duration::from_millis(500);
 
 /// The tasks in the background, and the ids given so far.
 #[derive(Debug, Default)]
@@ -107,11 +115,68 @@ impl TaskList {
         TaskId(self.next_id)
     }
 
+    /// Lists work named `name` at `stage`, which the status bar shows from `quiet` after
+    /// now. Its id is given at once, so that it can be cancelled before it is shown.
+    pub(super) fn start(
+        &mut self,
+        name: &str,
+        stage: &str,
+        cancellable: bool,
+        quiet: Duration,
+    ) -> TaskId {
+        let id = self.next_id();
+        let started = Instant::now();
+        self.background.push(BackgroundTask {
+            id,
+            name: name.to_owned(),
+            stage: stage.to_owned(),
+            detail: None,
+            units: None,
+            started,
+            shown_from: started + quiet,
+            cancellable,
+        });
+        id
+    }
+
+    /// Changes the stage, what it works on and the units of the task `id`; `None` keeps
+    /// what it had.
+    pub(super) fn report(
+        &mut self,
+        id: TaskId,
+        stage: Option<&str>,
+        detail: Option<&str>,
+        units: Option<Units>,
+    ) {
+        let Some(task) = self.get_mut(id) else {
+            return;
+        };
+        if let Some(stage) = stage {
+            stage.clone_into(&mut task.stage);
+        }
+        if let Some(detail) = detail {
+            task.detail = Some(detail.to_owned());
+        }
+        if units.is_some() {
+            task.units = units;
+        }
+    }
+
+    /// Whether the task `id` is in the list.
+    pub(super) fn contains(&self, id: TaskId) -> bool {
+        self.background.iter().any(|task| task.id == id)
+    }
+
     fn get_mut(&mut self, id: TaskId) -> Option<&mut BackgroundTask> {
         self.background.iter_mut().find(|task| task.id == id)
     }
 
-    fn remove(&mut self, id: TaskId) -> Option<BackgroundTask> {
+    /// Takes the task `id` out of the list.
+    pub(super) fn remove(&mut self, id: TaskId) {
+        self.take(id);
+    }
+
+    fn take(&mut self, id: TaskId) -> Option<BackgroundTask> {
         let index = self.background.iter().position(|task| task.id == id)?;
         Some(self.background.remove(index))
     }
@@ -136,8 +201,9 @@ impl EditorSession {
             }
         });
         let background = self.task_list.background.iter();
+        let shown = background.filter(|task| task.shown_from <= now);
         game.into_iter()
-            .chain(background.map(|task| task.status(now)))
+            .chain(shown.map(|task| task.status(now)))
             .collect()
     }
 
@@ -151,16 +217,9 @@ impl EditorSession {
         stage: impl Into<String>,
         cancellable: bool,
     ) -> TaskId {
-        let id = self.task_list.next_id();
-        self.task_list.background.push(BackgroundTask {
-            id,
-            name: name.into(),
-            stage: stage.into(),
-            units: None,
-            started: Instant::now(),
-            cancellable,
-        });
-        id
+        let (name, stage) = (name.into(), stage.into());
+        self.task_list
+            .start(&name, &stage, cancellable, Duration::ZERO)
     }
 
     /// Says how far the work in the background `id` is: its stage, when it changed, and its
@@ -188,8 +247,7 @@ impl EditorSession {
     /// Whether the task `id` runs: it was started and has neither ended nor been cancelled.
     #[must_use]
     pub fn task_runs(&self, id: TaskId) -> bool {
-        self.task.as_ref().is_some_and(|task| task.id == id)
-            || self.task_list.background.iter().any(|task| task.id == id)
+        self.task.as_ref().is_some_and(|task| task.id == id) || self.task_list.contains(id)
     }
 
     /// Cancels the task `id`, when it runs and can be cancelled: the task of the program of
@@ -206,7 +264,7 @@ impl EditorSession {
         if !cancellable {
             return false;
         }
-        let Some(task) = self.task_list.remove(id) else {
+        let Some(task) = self.task_list.take(id) else {
             return false;
         };
         let elapsed = task.started.elapsed();
@@ -303,5 +361,26 @@ mod tests {
         let toast = session.toasts().last().expect("a toast");
         assert_eq!(toast.toast.title, "Import cancelled");
         assert_eq!(toast.toast.level, ToastLevel::Info);
+    }
+
+    #[test]
+    fn req_editor_190_the_sessions_own_work_shows_after_the_quiet_time() {
+        let mut session = session();
+        let id = session
+            .task_list
+            .start("Import", "Counting the files", true, QUIET_TIME);
+        session
+            .task_list
+            .report(id, Some("Copying the files"), Some("rock.png"), None);
+        assert!(session.tasks().is_empty(), "not shown at once");
+        assert!(session.task_runs(id));
+        session.task_list.background[0].shown_from = Instant::now();
+        let tasks = session.tasks();
+        assert_eq!(tasks[0].stage, "Copying the files");
+        assert_eq!(tasks[0].detail.as_deref(), Some("rock.png"));
+        assert!(
+            session.cancel(id),
+            "it can be cancelled once shown or before"
+        );
     }
 }

@@ -198,8 +198,8 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 
 ### Notifications and progress
 
-- **Long work** (building, compiling the game, importing, thumbnails) shows in the status bar: a spinner icon, the stage in words, the units done of the planned ("112 / 240"), a bar of 140 points in `accent`, the time so far and a cancel button. Several tasks show the first and a count; a click opens a list of all of them. This is where issue #659 puts the progress of Play and Build.
-- **Toasts** at the bottom right, over the panes: a card of 300 points in `bg.raised` with a border of `line.strong`, an icon of the state, a title in Section style, one line in Small text (which may be a link, such as "Show in folder"), and a close button. Success disappears after 5 seconds; warnings and errors stay until closed and are also in the Console.
+- **Long work** (building, compiling the game, importing, thumbnails, a save or the opening of a project that takes longer than half a second) shows in the status bar: a spinner icon, the stage in words, the units done of the planned ("112 / 240"), a bar of 140 points in `accent`, the time so far and a cancel button. Several tasks show the first and a count; a click opens a list of all of them. This is where issue #659 puts the progress of Play and Build.
+- **Toasts** at the bottom right, over the panes: a card of 300 points in `bg.raised` with a border of `line.strong`, an icon of the state, a title in Section style, a line in Small text of at most two rows (which may end with a link, such as "Show in folder"), and a close button. A new toast slides in from the right over 150 ms. Success disappears after 5 seconds; warnings and errors stay until closed and are also in the Console.
 - The bell in the status bar lists the toasts of the session.
 - Nothing long blocks the editor with a modal dialog.
 

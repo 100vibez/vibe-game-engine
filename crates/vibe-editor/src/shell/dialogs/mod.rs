@@ -100,6 +100,18 @@ impl EditorShell {
         }
     }
 
+    /// Shows the project browser with the reason why the project in `path`, which opened in
+    /// the background, did not open. Without a scene, an empty one is made, as at start.
+    pub(super) fn show_failed_open(&mut self, path: &Path, error: &crate::project::ProjectError) {
+        if self.session.scenes.is_empty() {
+            self.session.new_daylight_scene();
+        }
+        self.show_project_browser();
+        if let Some(browser) = &mut self.dialogs.browser {
+            browser.error = Some(could_not_open(path, error));
+        }
+    }
+
     /// Shows the project browser.
     pub fn show_project_browser(&mut self) {
         self.dialogs.create = None;
@@ -259,8 +271,18 @@ impl EditorShell {
             };
             outcome = self.session.save_scene_as(tab_id, &path, Instant::now());
         }
+        if outcome == SaveOutcome::Saving {
+            // What follows needs the file: the save is waited for.
+            self.session.wait_for_saves();
+            let unsaved = self.session.unsaved_scenes();
+            outcome = if unsaved.iter().any(|scene| scene.tab_id == tab_id) {
+                SaveOutcome::Failed
+            } else {
+                SaveOutcome::Saved
+            };
+        }
         match outcome {
-            SaveOutcome::Saved | SaveOutcome::NoScene => true,
+            SaveOutcome::Saved | SaveOutcome::NoScene | SaveOutcome::Saving => true,
             SaveOutcome::NeedsPath | SaveOutcome::Failed => {
                 let reason = self.session.latest_notice().map(|n| n.message.clone());
                 if let Some(confirm) = &mut self.dialogs.confirm {
