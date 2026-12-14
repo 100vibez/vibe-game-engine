@@ -71,6 +71,9 @@ impl EditorShell {
             }
             card(ctx, corner, 1.0, |ui| running(ui, &progress))
         } else if let Some(end) = self.session.task_end() {
+            if let Some(wait) = time_to_next_fade_frame(end) {
+                ctx.request_repaint_after(wait);
+            }
             card(ctx, corner, end_opacity(end), |ui| ended(ui, end))
         } else {
             None
@@ -136,6 +139,17 @@ fn end_opacity(end: &TaskEnd) -> f32 {
     }
     let left = KEEP_END.saturating_sub(end.at.elapsed());
     (left.as_secs_f32() / FADE.as_secs_f32()).clamp(0.0, 1.0)
+}
+
+/// How long until the card of `end` has to be drawn again to fade: until the fading
+/// starts, and then every frame of it. `None` for a failure, which does not fade.
+fn time_to_next_fade_frame(end: &TaskEnd) -> Option<Duration> {
+    if matches!(end.outcome, Outcome::Failed { .. }) {
+        return None;
+    }
+    let left = KEEP_END.saturating_sub(end.at.elapsed());
+    let frame = Duration::from_millis(16);
+    Some(left.saturating_sub(FADE).max(frame))
 }
 
 /// Draws a card with its bottom right corner at `corner`, with `content`, and gives what

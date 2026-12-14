@@ -396,7 +396,7 @@ mod tests {
         assert_eq!(activity.compiling, ["vibe-core"]);
         assert_eq!(activity.units, None);
 
-        let line = "    Building [==>    ] 40/392: vibe-core, wgpu  ";
+        let line = "    Building [==>    ] 40/392: vibe-core, naga  ";
         assert_eq!(
             activity.read(&error_line(line, LineEnd::Open)),
             Seen::Hidden
@@ -408,7 +408,7 @@ mod tests {
         let units = activity.units.expect("units");
         assert_eq!((units.done, units.planned), (40, 392));
         assert!((units.fraction() - 40.0 / 392.0).abs() < 1e-6);
-        assert_eq!(activity.compiling, ["vibe-core", "wgpu"]);
+        assert_eq!(activity.compiling, ["vibe-core", "naga"]);
 
         let running = error_line("     Running `target/debug/game`", LineEnd::Newline);
         assert_eq!(activity.read(&running), Seen::Console);
