@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #654; ADR-0014, decision 4 and rule 2; ADR-0037 |
+| Source | Issue #654; ADR-0014, decision 4 and rule 2; ADR-0039 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement

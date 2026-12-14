@@ -1,4 +1,4 @@
-# ADR-0037: A frame without 3D objects starts with a background colour
+# ADR-0039: A frame without 3D objects starts with a background colour
 
 | Field | Value |
 |---|---|

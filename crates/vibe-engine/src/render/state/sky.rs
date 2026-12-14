@@ -65,8 +65,7 @@ impl SceneSky {
 
     /// Draws the maps again if the sky has changed, or if there are none. `picture` is the
     /// handle of the picture that `sky` names, and `stores` has its data. A picture that is
-    /// not loaded yet is
-    /// shown from the frame in which it is.
+    /// not loaded yet is shown from the frame in which it is.
     pub fn update(
         &mut self,
         (device, queue): (&Device, &Queue),
