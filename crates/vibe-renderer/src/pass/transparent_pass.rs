@@ -291,37 +291,6 @@ impl TransparentPass {
     pub fn surface_format(&self) -> TextureFormat {
         self.surface_format
     }
-
-    /// Sorts transparent objects by distance from camera (back to front).
-    ///
-    /// Returns indices into the original slice, sorted by decreasing distance.
-    ///
-    /// # Arguments
-    ///
-    /// * `camera_position` - Camera position in world space
-    /// * `object_positions` - Positions of transparent objects
-    ///
-    /// # Returns
-    ///
-    /// Vector of indices sorted back-to-front
-    #[must_use]
-    pub fn sort_back_to_front(
-        camera_position: glam::Vec3,
-        object_positions: &[glam::Vec3],
-    ) -> Vec<usize> {
-        let mut indices: Vec<usize> = (0..object_positions.len()).collect();
-
-        indices.sort_by(|&a, &b| {
-            let dist_a = camera_position.distance_squared(object_positions[a]);
-            let dist_b = camera_position.distance_squared(object_positions[b]);
-            // Reverse order: farther objects first (back to front)
-            dist_b
-                .partial_cmp(&dist_a)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-
-        indices
-    }
 }
 
 impl Node for TransparentPass {

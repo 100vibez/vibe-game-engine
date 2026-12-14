@@ -129,7 +129,7 @@ pub struct PassResources {
     pub shadow_light_direction: Option<glam::Vec3>,
     /// View-projection matrix of every point and spot light shadow map layer.
     pub local_shadow_matrices: Vec<glam::Mat4>,
-    /// Camera position in world space for depth sorting.
+    /// Camera position in world space.
     pub camera_position: glam::Vec3,
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
     /// Contains BRDF LUT, irradiance map, and prefilter map.
@@ -245,8 +245,6 @@ impl PassResources {
     }
 
     /// Sets the camera position in world space.
-    ///
-    /// Used by the transparent pass for back-to-front depth sorting.
     pub fn set_camera_position(&mut self, position: glam::Vec3) {
         self.camera_position = position;
     }

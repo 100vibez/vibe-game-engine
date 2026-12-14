@@ -9,6 +9,7 @@
 
 mod active_camera;
 mod ambient_occlusion;
+mod blended_order;
 mod camera_and_meshes;
 mod changes;
 mod common;

@@ -446,7 +446,7 @@ impl RenderState {
             table.begin_frame(&self.context.device, lists);
             pass_resources.camera_lists = Arc::new(table.camera_lists(
                 &self.context.queue,
-                &(camera_for_buffer.projection * camera_for_buffer.view),
+                (&camera_for_buffer.view, &camera_for_buffer.projection),
                 scene_data.camera.position,
             ));
         }

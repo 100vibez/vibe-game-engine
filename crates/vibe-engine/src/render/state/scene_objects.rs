@@ -74,6 +74,7 @@ struct Former {
 
 /// A mesh with one material, as part of an entity.
 struct Piece<'a> {
+    entity: Entity,
     mesh: GpuMesh,
     material: &'a Material,
     /// The textures that the material shows.
@@ -191,6 +192,7 @@ impl RenderState {
                 let textures = entity.textures.map(|id| id.map(TextureId::File));
                 for mesh in self.meshes_of(source, model, stores).iter() {
                     let piece = Piece {
+                        entity: entity.entity,
                         mesh: mesh.clone(),
                         material,
                         textures,
@@ -203,6 +205,7 @@ impl RenderState {
             (None, MeshSource::Asset(file), Some(model)) => {
                 for part in self.model_parts(model, file, stores).iter() {
                     let piece = Piece {
+                        entity: entity.entity,
                         mesh: part.mesh.clone(),
                         material: &part.material,
                         textures: part.textures,
@@ -261,6 +264,7 @@ impl RenderState {
         }
         let chunks = piece.mesh.chunks.iter();
         new.objects.extend(chunks.map(|chunk| DrawObject {
+            entity: piece.entity,
             vertex_buffer: Arc::clone(&piece.mesh.vertex_buffer),
             index_buffer: Arc::clone(&piece.mesh.index_buffer),
             indices: chunk.indices.clone(),
