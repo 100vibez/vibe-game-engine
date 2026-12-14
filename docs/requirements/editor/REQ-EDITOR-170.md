@@ -41,4 +41,4 @@ A scene made by someone is not empty, and the start view is not made for it: fro
 
 ## Notes
 
-The editor keeps one camera for all open scenes and does not save it, neither with the scene nor with its own state: a scene opened again is seen from its camera again, and a switch between open scenes keeps the view. A view kept per scene, in the editor's state of the project, would be a requirement of its own.
+The editor keeps one camera for all open scenes and does not save it, neither with the scene nor with its own state: a scene opened again is seen from its camera again, and a switch between open scenes keeps the view. A view kept per scene, in the editor's state of the project, would be a requirement of its own (issue #748).
