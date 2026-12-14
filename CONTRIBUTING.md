@@ -234,6 +234,17 @@ RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 
 Missing documentation is treated as a quality defect.
 
+### 6.4 No Names of Other Engines
+
+This repository names no other game engine and no product of one. The rule holds for code and its comments, documents, requirements, decision records, commit messages, issues and pull requests.
+
+- **A technique is named by what it does.** Its source is the paper: author, year and venue.
+- **What other engines have is not written here.** A decision record says which ways were looked at and what each costs, without saying whose they are. Comparisons with other engines, and their results, are kept outside this repository.
+- **The ECS library is the one exception.** It is named in the module `crates/vibe-core/src/ecs/` and in the manifest of `vibe-core` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)). Everywhere else it is "the ECS library".
+- **A library that the engine is built on is not an engine.** It is named as any dependency is.
+
+No check holds this rule yet, so the author and the reviewer look for it.
+
 ---
 
 ## 7. Testing Strategy
