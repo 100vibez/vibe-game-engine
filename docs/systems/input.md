@@ -149,7 +149,7 @@ app.update();
 
 ### Actions with a value
 
-An action also has a value, as in Unity's Input System, Unreal's Enhanced Input and Godot's `Input.get_vector`. `vector` gives it in two dimensions, x to the right and y up; `axis` gives its x. They take the same arguments as `pressed`.
+An action also has a value. `vector` gives it in two dimensions, x to the right and y up; `axis` gives its x. They take the same arguments as `pressed`.
 
 | Binding | Made with | Value |
 |---|---|---|
@@ -226,7 +226,7 @@ let _ = actions.apply_file("controls.json");
 
 ## Holding the cursor
 
-A first-person game holds the cursor in the window and hides it, so that the mouse turns the camera as far as the player moves it, and a click does not land in another window. Godot calls this the captured mouse mode, Unity a locked cursor. The resource `CursorGrab`, which every `App` has, does it ([REQ-INPUT-011](../requirements/input/REQ-INPUT-011.md)):
+A first-person game holds the cursor in the window and hides it, so that the mouse turns the camera as far as the player moves it, and a click does not land in another window. The resource `CursorGrab`, which every `App` has, does it ([REQ-INPUT-011](../requirements/input/REQ-INPUT-011.md)):
 
 | Method | Does |
 |---|---|
