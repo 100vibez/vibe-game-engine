@@ -1,10 +1,11 @@
 //! The sky of the scene: its picture, and the maps that are drawn from it.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use vibe_assets::AssetId;
 use vibe_renderer::pass::PassResources;
-use vibe_renderer::{SkyMaps, SkyPicture, SkySource, Skybox};
+use vibe_renderer::{Lighting, SkyMaps, SkyPicture, SkySource, Skybox};
 use wgpu::{Device, Queue};
 
 use crate::asset_loading::{Found, Stores};
@@ -142,4 +143,13 @@ impl SceneSky {
             Some((id, picture))
         });
     }
+}
+
+/// A number that is another one when a light or the sky changes.
+pub(super) fn light_version(lighting: &Lighting, sky: u64) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    sky.hash(&mut hasher);
+    bytemuck::bytes_of(&lighting.uniform).hash(&mut hasher);
+    bytemuck::cast_slice::<_, u8>(&lighting.lamps).hash(&mut hasher);
+    hasher.finish()
 }

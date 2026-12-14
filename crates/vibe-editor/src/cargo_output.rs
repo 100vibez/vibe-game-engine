@@ -1,5 +1,5 @@
 //! What the editor reads in the output of Cargo and of a game while Play and Build run
-//! (REQ-EDITOR-085, REQ-EDITOR-087, ADR-0039): Cargo's progress line, the first error, and
+//! (REQ-EDITOR-085, REQ-EDITOR-087, ADR-0042): Cargo's progress line, the first error, and
 //! the settings that make Cargo write its progress line into a pipe.
 //!
 //! Cargo draws its progress line only on a terminal, unless its setting `term.progress.when`

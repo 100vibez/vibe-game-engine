@@ -2,8 +2,11 @@
 //!
 //! Contains GPU-side uniform types for camera, model transforms, and shadow data.
 
-use crate::material::{Material, TextureFlags};
+use crate::material::{Material, TextureFlags, TextureMapping};
 use bytemuck::{Pod, Zeroable};
+
+/// The texture mapping of a row without a material: the coordinates of the mesh, once.
+const MESH_MAPPING: [f32; 4] = [1.0, 1.0, 0.0, 0.0];
 
 /// Camera uniform for PBR rendering.
 ///
@@ -96,7 +99,7 @@ impl Default for CameraUniformPbr {
 /// properties for a single renderable object.
 ///
 /// # Memory Layout
-/// - Total size: 192 bytes (12 x vec4)
+/// - Total size: 272 bytes (17 x vec4)
 /// - Alignment: 16 bytes (mat4x4 alignment)
 ///
 /// The normal matrix is the inverse transpose of the model matrix, used to
@@ -130,6 +133,10 @@ pub struct ModelUniformPbr {
     pub texture_params: [f32; 4],
     /// Model matrix of the frame before, for the motion on the screen.
     pub previous_model: [[f32; 4]; 4],
+    /// How the textures are placed (REQ-RND-046): how many times they repeat across (x) and
+    /// down (y), 1 in z for [`TextureMapping::Box`] and 0 for [`TextureMapping::Mesh`], and
+    /// padding (w).
+    pub texture_mapping: [f32; 4],
 }
 
 impl ModelUniformPbr {
@@ -146,6 +153,7 @@ impl ModelUniformPbr {
             // texture_flags, ao_strength, padding, padding
             texture_params: [0.0, 1.0, 0.0, 0.0],
             previous_model: glam::Mat4::IDENTITY.to_cols_array_2d(),
+            texture_mapping: MESH_MAPPING,
         }
     }
 
@@ -179,6 +187,7 @@ impl ModelUniformPbr {
             emissive_color: [emissive_color.x, emissive_color.y, emissive_color.z, 0.0],
             texture_params: [0.0, 1.0, 0.0, 0.0],
             previous_model: model.to_cols_array_2d(),
+            texture_mapping: MESH_MAPPING,
         }
     }
 
@@ -212,6 +221,12 @@ impl ModelUniformPbr {
         uniform.set_normal_scale(material.normal_scale);
         uniform.set_ao_strength(material.ao_strength);
         uniform.texture_params[2] = material.alpha_cutoff.unwrap_or(0.0);
+        let mode = match material.texture_mapping {
+            TextureMapping::Mesh => 0.0,
+            TextureMapping::Box => 1.0,
+        };
+        let [across, down] = material.uv_scale.to_array();
+        uniform.texture_mapping = [across, down, mode, 0.0];
         uniform
     }
 
@@ -427,8 +442,23 @@ mod tests {
 
     #[test]
     fn test_model_uniform_pbr_size() {
-        // 2 mat4x4 (2 * 64 = 128) + 4 vec4 (4 * 16 = 64) = 192 bytes
-        assert_eq!(std::mem::size_of::<ModelUniformPbr>(), 256);
+        // 3 mat4x4 (3 * 64 = 192) + 5 vec4 (5 * 16 = 80) = 272 bytes
+        assert_eq!(std::mem::size_of::<ModelUniformPbr>(), 272);
+    }
+
+    // REQ-RND-046: the row carries the mapping and the scale of the coordinates.
+    #[test]
+    fn req_rnd_046_the_row_has_the_texture_mapping_of_the_material() {
+        let model = glam::Mat4::IDENTITY;
+        let plain = ModelUniformPbr::from_material(model, &Material::default());
+        assert_eq!(plain.texture_mapping, [1.0, 1.0, 0.0, 0.0]);
+        let boxed = Material {
+            texture_mapping: TextureMapping::Box,
+            uv_scale: glam::Vec2::new(0.4, 0.5),
+            ..Material::default()
+        };
+        let row = ModelUniformPbr::from_material(model, &boxed);
+        assert_eq!(row.texture_mapping, [0.4, 0.5, 1.0, 0.0]);
     }
 
     #[test]

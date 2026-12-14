@@ -33,6 +33,7 @@ mod game_feature;
 pub mod gi;
 pub mod graph;
 mod hdr_target;
+mod kept_buffer;
 mod light;
 mod light_clusters;
 mod light_uniform;
@@ -60,6 +61,7 @@ pub mod objects;
 pub mod shader;
 pub mod shadow;
 pub mod sky;
+pub mod sprite;
 pub mod text;
 pub mod texture_utils;
 pub mod timing;
@@ -79,7 +81,9 @@ pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{
     DirectionalLightUniform, LampUniform, Lighting, LightingUniform, MAX_DIRECTIONAL_LIGHTS,
 };
-pub use material::{Material, MaterialTextures, ModelUniform, TextureFlags, UnlitModelUniform};
+pub use material::{
+    Material, MaterialTextures, ModelUniform, TextureFlags, TextureMapping, UnlitModelUniform,
+};
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
@@ -129,6 +133,11 @@ pub use text::{
     ScreenPlace, ScreenText, TextAlign, TextCounters, TextDraw, TextFacing, TextInWorld, TextLight,
     TextLook, TextOnScreen, TextOutline, TextShadow, TextUnits, WorldText, WorldTextDraw,
     WorldTextFrame, WorldTextPlace, MAX_TEXT_OUTLINE, MAX_WORLD_TEXT_OUTLINE, TEXT_ATLAS_SIZE,
+};
+
+// Pictures in the world (ADR-0038)
+pub use sprite::{
+    PictureRect, Sprite, SpriteFrame, SpritePicture, SpritePlace, SpriteRow, SpriteRun, Sprites,
 };
 
 // Temporal anti-aliasing

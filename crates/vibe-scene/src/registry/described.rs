@@ -66,7 +66,7 @@ impl ComponentRegistry {
     /// Describes the built-in components of [`ComponentRegistry::register_builtins`].
     pub(super) fn describe_builtins(&mut self) {
         use vibe_renderer::{
-            Camera, DirectionalLight, Mesh, PointLight, Skybox, SpotLight, TextInWorld,
+            Camera, DirectionalLight, Mesh, PointLight, Skybox, SpotLight, Sprite, TextInWorld,
             TextOnScreen,
         };
         let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
@@ -81,6 +81,10 @@ impl ComponentRegistry {
         self.describe(ComponentType::of::<Mesh>("Mesh"));
         let sky = ComponentType::of::<Skybox>("Skybox");
         self.describe(sky.field("picture", FieldKind::asset(&["hdr"])));
+        let sprite = ComponentType::of::<Sprite>("Sprite")
+            .field("picture", FieldKind::asset(&PICTURES))
+            .field("color", FieldKind::Colour);
+        self.describe(sprite);
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
         self.describe(
             on_screen
@@ -93,9 +97,12 @@ impl ComponentRegistry {
 
 /// A material: its colours and its pictures.
 fn material() -> ComponentType {
+    use vibe_renderer::TextureMapping;
+    let mappings = [TextureMapping::Mesh, TextureMapping::Box];
     let mut material = ComponentType::of::<vibe_renderer::Material>("Material")
         .field("base_color", FieldKind::Colour)
-        .field("emissive", FieldKind::Colour);
+        .field("emissive", FieldKind::Colour)
+        .field("texture_mapping", FieldKind::choice_of(&mappings));
     for picture in [
         "base_color_texture",
         "metallic_roughness_texture",
@@ -186,5 +193,21 @@ mod tests {
         assert_eq!(names, registered);
         let text = types.get("TextOnScreen").expect("text");
         assert_eq!(text.kind_of("look.color"), Some(&FieldKind::Colour));
+        let sprite = types.get("Sprite").expect("sprite");
+        assert_eq!(sprite.kind_of("color"), Some(&FieldKind::Colour));
+        let picture = FieldKind::asset(&PICTURES);
+        assert_eq!(sprite.kind_of("picture"), Some(&picture));
+    }
+
+    // REQ-RND-046, criterion 7
+    #[test]
+    fn req_rnd_046_the_editor_offers_the_texture_mapping_as_a_choice() {
+        let types = ComponentRegistry::with_builtins().component_types();
+        let material = types.get("Material").expect("material");
+        let choices = vec!["Mesh".to_owned(), "Box".to_owned()];
+        let kind = material.kind_of("texture_mapping");
+        assert_eq!(kind, Some(&FieldKind::Choice { choices }));
+        assert_eq!(material.default["texture_mapping"], json!("Mesh"));
+        assert_eq!(material.default["uv_scale"], json!([1.0, 1.0]));
     }
 }

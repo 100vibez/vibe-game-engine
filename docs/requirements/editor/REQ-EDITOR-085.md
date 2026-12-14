@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #659; `docs/decisions/ADR-0039-play-and-build-show-their-progress.md` |
+| Source | Issue #659; `docs/decisions/ADR-0042-play-and-build-show-their-progress.md` |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -15,7 +15,7 @@ While Cargo builds the game for Play or Build, the progress bar SHALL show the u
 
 ## Rationale
 
-A bar that moves by time or by a guess says nothing about the build. Cargo's scheduler knows the units of the build: each library, program and build script that it compiles, and each run of a build script. It writes them in its progress line, which it draws only on a terminal unless it is asked to draw it always. Other sources were weighed in ADR-0039: the unit graph needs a nightly toolchain, and an estimate from `cargo metadata` gave 432 units for a build of 392.
+A bar that moves by time or by a guess says nothing about the build. Cargo's scheduler knows the units of the build: each library, program and build script that it compiles, and each run of a build script. It writes them in its progress line, which it draws only on a terminal unless it is asked to draw it always. Other sources were weighed in ADR-0042: the unit graph needs a nightly toolchain, and an estimate from `cargo metadata` gave 432 units for a build of 392.
 
 ## Acceptance criteria
 

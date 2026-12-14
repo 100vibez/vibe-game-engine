@@ -61,6 +61,31 @@ Paths are read against the [asset root](basics.md#where-files-are-read-from). Te
 
 If a texture pack has two versions of a normal map, use the one marked `NormalGL`. With `NormalDX`, bumps are lit from the wrong side.
 
+### Textures at their size in metres
+
+A material places its textures by the texture coordinates of the mesh, which go once over each face of a primitive. A box that is scaled to a floor of 17 by 31 metres would show one picture stretched over it. Two fields change that ([REQ-RND-046](../requirements/rendering/REQ-RND-046.md)):
+
+| Field | Default | Meaning |
+|---|---|---|
+| `texture_mapping` | `Mesh` | `Mesh`: by the texture coordinates of the mesh. `Box`: by the position in metres on each face of the object |
+| `uv_scale` | `[1.0, 1.0]` | How many times the textures repeat over one unit of their coordinates, across and down: over the coordinates of the mesh with `Mesh`, over one metre with `Box` |
+
+With `Box`, each face shows the textures in the plane of the two axes of the object nearest to it, measured in metres along them, so every face of a scaled box shows them at the same size. On the sides, up in the picture is up along the object. The textures move with the object. A picture that shows 2.5 metres of concrete has `uv_scale` 0.4:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::TextureMapping;
+
+let floor = Material {
+    texture_mapping: TextureMapping::Box,
+    uv_scale: Vec2::splat(0.4),
+    ..Default::default()
+}
+.with_base_color_texture("Content/Concrete/concrete_diff.jpg");
+```
+
+`Box` is for meshes with flat faces: boxes, planes, walls. A face is placed by the normals of its corners, so on a round mesh the faces between two directions are stretched. The editor offers both in the Inspector of a material. Why this design: [ADR-0041](../decisions/ADR-0041-textures-at-their-size.md).
+
 ### Normal maps with green pointing down
 
 When only the other version exists, say so in the `.vmeta` file beside the picture. It has the name of the picture with `.vmeta` after it, for example `wall_normal.png.vmeta`:

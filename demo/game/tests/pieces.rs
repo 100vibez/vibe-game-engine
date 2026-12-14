@@ -16,6 +16,9 @@ const STANDING: f32 = 0.92;
 /// Four metres in a second, at 60 frames in a second.
 const METRES_IN_A_FRAME: f32 = 4.0 / 60.0;
 
+/// Half the height of the collider of the box, which is that of the wooden crate.
+const BOX_HALF_HEIGHT: f32 = 0.175;
+
 fn near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
@@ -113,7 +116,7 @@ fn the_player_picks_up_the_box_carries_it_and_drops_it() {
     assert!(!run.carries_the_box());
     let dropped = run.position("Box");
     assert!(
-        near(dropped.y, 0.7 + 0.3, 0.02),
+        near(dropped.y, 0.7 + BOX_HALF_HEIGHT, 0.02),
         "on the ledge: {dropped:?}"
     );
 }

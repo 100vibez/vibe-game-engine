@@ -1,4 +1,4 @@
-# ADR-0039: Play and Build show their progress from Cargo's own count, and a game says when it shows a picture
+# ADR-0042: Play and Build show their progress from Cargo's own count, and a game says when it shows a picture
 
 | Field | Value |
 |---|---|

@@ -1,14 +1,16 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
 //! A game writes the path of a model, a texture, a sky picture, a font or a sound as text, in
-//! `Mesh`, `Material`, `Skybox`, `TextOnScreen`, `TextInWorld`, `Menu` and `AudioSource`. For
-//! each of them the engine keeps a second component on the same entity, with the handles of the
-//! assets that the text names. A game reads it and never writes it. The pattern is that of
-//! `Transform` and `GlobalTransform`.
+//! `Mesh`, `Material`, `Sprite`, `Skybox`, `TextOnScreen`, `TextInWorld`, `Menu` and
+//! `AudioSource`. For each of them the engine keeps a second component on the same entity, with
+//! the handles of the assets that the text names. A game reads it and never writes it. The
+//! pattern is that of `Transform` and `GlobalTransform`.
 
 mod sound;
+mod sprite;
 
 pub use sound::AudioSourceAssets;
+pub use sprite::SpriteAssets;
 
 use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage};
 use vibe_audio::{AudioSource, AudioSystems, Sound, StreamedSound};
@@ -18,7 +20,7 @@ use vibe_core::ecs::{
 };
 use vibe_core::{App, Phase, Plugin};
 use vibe_physics::Collider;
-use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextInWorld, TextOnScreen};
+use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen};
 use vibe_text::FontFile;
 
 use crate::ui::Menu;
@@ -363,14 +365,34 @@ fn derive_handles<T: NamesAssets>(
     }
 }
 
+/// The table of names, the stores, the events and the notes of the systems.
+fn insert_resources(app: &mut App) {
+    app.insert_resource(AssetNames::default());
+    app.insert_resource(Assets::<GltfScene>::default());
+    app.insert_resource(Assets::<EncodedImage>::default());
+    app.insert_resource(Assets::<HdrImage>::default());
+    app.insert_resource(Assets::<FontFile>::default());
+    app.insert_resource(Assets::<Sound>::default());
+    app.insert_resource(Assets::<StreamedSound>::default());
+    app.insert_resource(ModelImages::default());
+    app.insert_resource(AssetWork::default());
+    app.insert_resource(AssetQueue::default());
+    app.insert_resource(AssetUses::default());
+    app.insert_resource(AssetHolds::default());
+    app.insert_resource(ModelColliders::default());
+    app.add_event::<AssetLoaded>();
+    app.add_event::<AssetFailed>();
+}
+
 /// Adds what the assets of a game need: the table of names, the stores, the events, and the
 /// systems that derive the handle components, count the uses of the assets, load them, mark
 /// the entities and remove the assets that nothing uses.
 ///
-/// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the
-/// pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts,
-/// and `Assets<Sound>` and `Assets<StreamedSound>` for sounds. Each answers for a handle with
-/// the state of the asset, and with its data when it is loaded.
+/// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for
+/// the pictures of materials and sprites, `Assets<HdrImage>` for sky pictures,
+/// `Assets<FontFile>` for fonts, and `Assets<Sound>` and `Assets<StreamedSound>` for sounds.
+/// Each answers for a handle with the state of the asset, and with its data when it is
+/// loaded.
 ///
 /// The systems run in the phase `Derive`, in this order: handles, uses, loading, events,
 /// colliders made from models, marks, removal. So a system in `Collect` or later sees, in the
@@ -384,21 +406,7 @@ pub struct AssetPlugin;
 
 impl Plugin for AssetPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(AssetNames::default());
-        app.insert_resource(Assets::<GltfScene>::default());
-        app.insert_resource(Assets::<EncodedImage>::default());
-        app.insert_resource(Assets::<HdrImage>::default());
-        app.insert_resource(Assets::<FontFile>::default());
-        app.insert_resource(Assets::<Sound>::default());
-        app.insert_resource(Assets::<StreamedSound>::default());
-        app.insert_resource(ModelImages::default());
-        app.insert_resource(AssetWork::default());
-        app.insert_resource(AssetQueue::default());
-        app.insert_resource(AssetUses::default());
-        app.insert_resource(AssetHolds::default());
-        app.insert_resource(ModelColliders::default());
-        app.add_event::<AssetLoaded>();
-        app.add_event::<AssetFailed>();
+        insert_resources(app);
         // They write the table of names, the stores and the notes of the frame, so they run
         // in a row. The handles and the notes are grouped, because a chain takes at most 20
         // systems.
@@ -408,6 +416,7 @@ impl Plugin for AssetPlugin {
                 (
                     derive_handles::<Mesh>,
                     derive_handles::<Material>,
+                    derive_handles::<Sprite>,
                     derive_handles::<Skybox>,
                     derive_handles::<TextOnScreen>,
                     derive_handles::<TextInWorld>,
@@ -419,6 +428,7 @@ impl Plugin for AssetPlugin {
                 (
                     note_changed::<MeshAssets>,
                     note_changed::<MaterialAssets>,
+                    note_changed::<SpriteAssets>,
                     note_changed::<SkyboxAssets>,
                     note_changed::<TextOnScreenAssets>,
                     note_changed::<TextInWorldAssets>,
