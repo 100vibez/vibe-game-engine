@@ -15,7 +15,7 @@ When the project names the program of its game, Build SHALL make the folder `Bui
 
 ## Rationale
 
-The demo had to be run from the editor or with `cargo run`; there was no way to get the game as players get it (line G9 of `devlog/roadmap/demo-game.md`). Godot's export, Unity's Build and Fyrox's export each put the program and the data of the game into one folder (ADR-0034). A release build takes minutes, so the editor has to go on while it runs, as it does for Play (REQ-EDITOR-078).
+The demo had to be run from the editor or with `cargo run`; there was no way to get the game as players get it (line G9 of `devlog/roadmap/demo-game.md`). The three engines that were looked at each put the program and the data of the game into one folder (ADR-0034). A release build takes minutes, so the editor has to go on while it runs, as it does for Play (REQ-EDITOR-078).
 
 ## Acceptance criteria
 

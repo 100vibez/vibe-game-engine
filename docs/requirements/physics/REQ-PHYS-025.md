@@ -36,4 +36,4 @@ The triangles are cooked with these options of the library: vertices at the same
 
 A triangle shape is for bodies that do not move. On a dynamic body it has a mass, but two triangle shapes do not touch each other; use the convex hull for a body that moves.
 
-Left out, as in [ADR-0030](../../decisions/ADR-0030-colliders-from-models.md): convex decomposition (several convex parts for a concave body that moves), the levels of detail of a mesh, a collision mesh found by its name in the file (as Unreal's `UCX_` and Godot's `-col`), options of cooking per collider, meshes that are animated or skinned, and the primitive meshes of the engine (a `Box` or a `Sphere` collider fits them already).
+Left out, as in [ADR-0030](../../decisions/ADR-0030-colliders-from-models.md): convex decomposition (several convex parts for a concave body that moves), the levels of detail of a mesh, a collision mesh found by its name in the file, options of cooking per collider, meshes that are animated or skinned, and the primitive meshes of the engine (a `Box` or a `Sphere` collider fits them already).

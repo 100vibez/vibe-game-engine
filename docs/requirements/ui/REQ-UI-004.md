@@ -15,7 +15,7 @@ While a menu takes the input, the systems of the game that run after it SHALL NO
 
 ## Rationale
 
-Without it, Enter on a pause menu also makes the player jump, and a click on Resume also fires. Godot keeps an event that the interface used from the game, Unreal has an input mode for the interface only, and CommonUI sends input to the menu on top (ADR-0029).
+Without it, Enter on a pause menu also makes the player jump, and a click on Resume also fires. Shipped engines keep an event that the interface used away from the game, have an input mode for the interface only, or send input to the menu on top (ADR-0029).
 
 ## Acceptance criteria
 

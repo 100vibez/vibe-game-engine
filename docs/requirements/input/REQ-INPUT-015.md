@@ -15,7 +15,7 @@ While a recording plays, the engine SHALL give the systems the input of the reco
 
 ## Rationale
 
-A test or a game that plays a file has to get the run that was recorded, on every machine. The input has to arrive in the same frame, and so in the same fixed step, as when it was recorded, and the time of a frame cannot come from the clock of the machine. A key that the person at the machine presses, or the pointer that crosses the window, must not change it. Unity's `InputEventTrace.ReplayController` plays a trace one recorded frame for each update (`PlayAllFramesOneByOne`), on devices of its own that are not the real ones.
+A test or a game that plays a file has to get the run that was recorded, on every machine. The input has to arrive in the same frame, and so in the same fixed step, as when it was recorded, and the time of a frame cannot come from the clock of the machine. A key that the person at the machine presses, or the pointer that crosses the window, must not change it. One engine that was looked at plays a trace one recorded frame for each update, on devices of its own that are not the real ones.
 
 ## Acceptance criteria
 
