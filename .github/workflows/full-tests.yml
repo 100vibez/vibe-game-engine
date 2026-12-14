@@ -20,9 +20,10 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
-# One run at a time. A later one waits.
+# One run at a time for each branch. A later one waits, and takes the place of one that
+# waits already.
 concurrency:
-  group: full-tests
+  group: full-tests-${{ github.ref }}
 
 jobs:
   # A commit that was tested is not tested again, unless the run is started by hand.
