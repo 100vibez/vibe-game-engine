@@ -36,6 +36,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Play mode (keeps and restores the scene) | 029, 044, 045 |
 | Play runs the program of the game; Stop ends it; its output in the Console; writing the component types | 078 to 081 |
 | Progress of Play and Build: stage, Cargo's units, time, Cancel, start of the game, first error | 084 to 087 |
+| A new scene starts with a sun, a sky and a camera exposed for them; New Empty Scene | 097, 098 |
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
 

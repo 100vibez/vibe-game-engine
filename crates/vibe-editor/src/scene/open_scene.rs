@@ -56,6 +56,9 @@ pub struct OpenScene {
     /// Unique identifier for the tab widget.
     tab_id: u64,
 
+    /// For a scene made in the editor: the number of its entities and its text when it was
+    /// made, so that an untitled scene the user has not changed is not offered for saving.
+    created_as: Option<(usize, String)>,
     /// What the user hid in the viewport and what it cannot select there. Not saved.
     view_flags: ViewFlags,
 }
@@ -69,17 +72,45 @@ impl OpenScene {
     /// The scene starts with no file path and is marked as dirty since
     /// it has never been saved.
     pub fn new_untitled(name: impl Into<String>) -> Self {
+        Self::new_untitled_with(name, |_| {})
+    }
+
+    /// Creates a new untitled scene with the given name, whose first entities `fill` adds.
+    ///
+    /// Until the user changes it, the scene counts as unchanged: see [`Self::is_as_created`].
+    pub fn new_untitled_with(
+        name: impl Into<String>,
+        fill: impl FnOnce(&mut SceneDocument),
+    ) -> Self {
         let name = name.into();
+        let mut document = SceneDocument::new(&name);
+        fill(&mut document);
+        let created_as = serde_json::to_string(&document).ok();
+        let created_as = created_as.map(|text| (document.entities.len(), text));
         Self {
-            document: SceneDocument::new(&name),
+            document,
             path: None,
             dirty: true, // New scenes need to be saved
             selection: Vec::new(),
             command_history: CommandHistory::new(Self::DEFAULT_HISTORY_CAPACITY),
             display_name: name,
             tab_id: generate_tab_id(),
+            created_as,
             view_flags: ViewFlags::default(),
         }
+    }
+
+    /// Whether the scene was made in the editor, has no file, and is still as it was made:
+    /// closing it loses nothing.
+    #[must_use]
+    pub fn is_as_created(&self) -> bool {
+        let Some((count, text)) = &self.created_as else {
+            return false;
+        };
+        // Counting the entities first spares writing the text of a scene that has changed.
+        self.path.is_none()
+            && self.document.entities.len() == *count
+            && serde_json::to_string(&self.document).is_ok_and(|now| now == *text)
     }
 
     /// Creates an `OpenScene` from a file path.
@@ -106,6 +137,7 @@ impl OpenScene {
             command_history: CommandHistory::new(Self::DEFAULT_HISTORY_CAPACITY),
             display_name,
             tab_id: generate_tab_id(),
+            created_as: None,
             view_flags: ViewFlags::default(),
         })
     }

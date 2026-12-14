@@ -32,6 +32,7 @@
 mod file_name;
 mod manager;
 mod open_scene;
+pub mod starter;
 mod view_flags;
 
 pub use file_name::{is_scene_file, scene_file_path, SCENE_FILE_ENDING};

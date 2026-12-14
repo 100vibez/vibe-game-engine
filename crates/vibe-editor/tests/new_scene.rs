@@ -1,0 +1,227 @@
+//! A new scene starts with a sun, a sky and a camera exposed for them (REQ-EDITOR-097), and
+//! an empty scene stays a choice (REQ-EDITOR-098).
+//!
+//! The limits of the light come from the clear-sky model of the European Solar Radiation
+//! Atlas (Rigollier et al. 2000), which the daylight tests of the engine use
+//! (`crates/vibe-engine/tests/render_features/daylight.rs`). With the sun of a new scene,
+//! 47.9 degrees above the horizon, and a Linke turbidity from 2.5 to 4.5, the model gives a
+//! horizontal surface 0.117 to 0.295 of the irradiance of the sun on it as the light of the
+//! sky; with 1.1 times the luminous efficacy for the light of the sky (Kinghorn and Muneer,
+//! in the annex to CIBSE Guide A, 2015), that is 0.13 to 0.33 in illuminance.
+
+use std::f32::consts::PI;
+
+use glam::camera::rh::proj::directx::perspective;
+use glam::camera::rh::view::look_at_mat4;
+use glam::Vec3;
+use image::{Rgba32FImage, RgbaImage};
+use tempfile::TempDir;
+use vibe_editor::scene::starter::{
+    CAMERA_FOV_DEGREES, CAMERA_POSITION, CAMERA_TARGET, SUN_DIRECTION, SUN_LUX,
+};
+use vibe_editor::session::EditorSession;
+use vibe_editor::shell::EditorShell;
+use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::renderer::{CameraExposure, Material};
+use vibe_scene::{SceneBuilderExt, SceneDocument};
+
+use crate::support::demo::matte;
+use crate::support::viewport::{save, shell_with, Viewport, SIZE};
+use crate::support::{click_menu, harness_of, session, Shell};
+
+const WIDTH: u32 = 480;
+const HEIGHT: u32 = 270;
+
+/// The part of the light of the sun on a horizontal surface that the sky adds, with the sun
+/// of a new scene: from a Linke turbidity of 2.5 to one of 4.5.
+const SKY_PART: [f32; 2] = [0.13, 0.33];
+
+/// The albedo of the floor.
+const ALBEDO: f32 = 0.5;
+/// The albedo of the box.
+const BOX_ALBEDO: f32 = 0.6;
+
+/// The scene that File > New Scene makes.
+fn new_scene(session: &mut EditorSession) -> SceneDocument {
+    session.new_daylight_scene();
+    session.active_document().expect("a scene is open").clone()
+}
+
+/// A new scene with what a user places first: a floor and a box of one metre on it.
+fn with_floor_and_box(mut scene: SceneDocument) -> SceneDocument {
+    let floor = Material {
+        roughness: 1.0,
+        ..matte(ALBEDO, ALBEDO, ALBEDO)
+    };
+    let plane = scene.spawn_plane().scale(40.0, 1.0, 40.0);
+    plane.material(floor).build();
+    let cube = scene.spawn_cube().position(0.0, 0.5, 0.0);
+    let grey = Material {
+        roughness: 1.0,
+        ..matte(BOX_ALBEDO, BOX_ALBEDO, BOX_ALBEDO)
+    };
+    cube.material(grey).build();
+    scene
+}
+
+/// The light and the picture that the scene's camera draws, with the configuration of the
+/// editor's viewport.
+fn pictures_of(scene: SceneDocument) -> (Rgba32FImage, RgbaImage) {
+    crate::support::gpu_driver::keep_driver_loaded();
+    let config = vibe_editor::window::viewport_config();
+    let mut renderer = HeadlessRenderer::new(scene, config, WIDTH, HEIGHT).expect("a renderer");
+    let picture = renderer.render(2).expect("a picture");
+    save("new_scene", &picture);
+    (renderer.render_hdr(1).expect("the light"), picture)
+}
+
+/// The pixel that shows a point of the world to the scene's camera.
+fn pixel(point: Vec3) -> (u32, u32) {
+    let view = look_at_mat4(CAMERA_POSITION, CAMERA_TARGET, Vec3::Y);
+    let aspect = WIDTH as f32 / HEIGHT as f32;
+    let fov = CAMERA_FOV_DEGREES.to_radians();
+    let projection = perspective(fov, aspect, 0.1, 1000.0);
+    let at = (projection * view).project_point3(point);
+    (
+        ((at.x * 0.5 + 0.5) * WIDTH as f32) as u32,
+        ((0.5 - at.y * 0.5) * HEIGHT as f32) as u32,
+    )
+}
+
+/// The luminance at a point of the world, in cd/m²: the average of a block of 5 by 5 pixels,
+/// divided by the exposure of a sunny day.
+fn luminance(light: &Rgba32FImage, point: Vec3) -> f32 {
+    luminance_at(light, pixel(point))
+}
+
+/// The luminance around a pixel, in cd/m².
+fn luminance_at(light: &Rgba32FImage, (x, y): (u32, u32)) -> f32 {
+    let mut sum = 0.0;
+    for py in y - 2..=y + 2 {
+        for px in x - 2..=x + 2 {
+            let [r, g, b, _] = light.get_pixel(px, py).0;
+            sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        }
+    }
+    sum / 25.0 / CameraExposure::new(CameraExposure::SUNNY).exposure()
+}
+
+/// REQ-EDITOR-097: a floor and a box placed in a new scene are lit by its sun and its sky
+/// within the limits of a clear day, seen from the scene's camera.
+#[test]
+fn req_editor_097_a_new_scene_is_lit_by_a_clear_day() {
+    let dir = TempDir::new().expect("temp dir");
+    let scene = with_floor_and_box(new_scene(&mut session(&dir)));
+    let (light, picture) = pictures_of(scene);
+    let lit_floor = luminance(&light, Vec3::new(1.5, 0.0, 1.5));
+    let shaded_floor = luminance(&light, Vec3::new(-0.9, 0.0, 0.75));
+    let top = luminance(&light, Vec3::new(0.0, 1.0, 0.0));
+    let sunlit_side = luminance(&light, Vec3::new(0.5, 0.5, 0.0));
+    let shaded_side = luminance(&light, Vec3::new(0.0, 0.5, 0.5));
+    let sky = luminance_at(&light, (WIDTH / 2, 10));
+
+    // The sun gives the floor the luminance of its illuminance, a E / pi (REQ-RND-047).
+    let from_sun = (lit_floor - shaded_floor) * PI / ALBEDO;
+    let expected = SUN_LUX * -SUN_DIRECTION.normalize().y;
+    let error = (from_sun / expected - 1.0).abs();
+    assert!(
+        error < 0.1,
+        "the sun gives {from_sun} lux, {expected} expected"
+    );
+    // The shadow of the box has the light of the sky, with at least half of the sky open.
+    let part = shaded_floor / (lit_floor - shaded_floor);
+    let limits = [0.5 * SKY_PART[0], SKY_PART[1]];
+    assert!(
+        (limits[0]..=limits[1]).contains(&part),
+        "the sky adds {part} of the light of the sun, {limits:?} expected"
+    );
+    // The faces of the box: those in the sun are brighter than the one in the shade, as in
+    // the courtyard of the daylight tests; the face in the shade still has a quarter of the
+    // least light of the sky, that of the half of the sky it faces.
+    for (face, value) in [("top", top), ("side in the sun", sunlit_side)] {
+        assert!(
+            value > 1.5 * shaded_side,
+            "{face} {value}, shade {shaded_side}"
+        );
+    }
+    let shade_lux = shaded_side * PI / BOX_ALBEDO;
+    let least = 0.25 * SKY_PART[0] * expected;
+    assert!(
+        shade_lux > least,
+        "the shade has {shade_lux} lux, {least} at least"
+    );
+    assert!(lit_floor > sky, "floor in the sun {lit_floor}, sky {sky}");
+    assert_not_white(&picture, Vec3::new(0.0, 1.0, 0.0));
+    assert_not_white(&picture, Vec3::new(1.5, 0.0, 1.5));
+}
+
+/// Fails when the picture is white at a point: a sun of 100,000 lux without the exposure of
+/// the camera gives a white picture.
+fn assert_not_white(picture: &RgbaImage, point: Vec3) {
+    let (x, y) = pixel(point);
+    let [r, g, b, _] = picture.get_pixel(x, y).0;
+    assert!(r.max(g).max(b) < 245, "white at {point}: {r} {g} {b}");
+}
+
+/// REQ-EDITOR-097, criterion 5: the viewport draws a new scene with the exposure of its
+/// camera, so a box in the sun is not white there either.
+#[test]
+fn req_editor_097_the_viewport_draws_a_new_scene_exposed_for_its_sun() {
+    let dir = TempDir::new().expect("temp dir");
+    let scene = with_floor_and_box(new_scene(&mut session(&dir)));
+    let mut shell = shell_with(session(&dir), scene);
+    shell.session.show_grid = false;
+    let picture = Viewport::new().render(&mut shell);
+    save("new_scene_viewport", &picture);
+    let [width, height] = SIZE.map(|size| size as f32);
+    let view_projection = shell.session.camera.view_projection_matrix(width / height);
+    let colour = |point: Vec3| {
+        let at = view_projection.project_point3(point);
+        let x = ((at.x * 0.5 + 0.5) * width) as u32;
+        let y = ((0.5 - at.y * 0.5) * height) as u32;
+        let [r, g, b, _] = picture.get_pixel(x, y).0;
+        [r, g, b]
+    };
+    let top = colour(Vec3::new(0.0, 1.0, 0.0));
+    let shade = colour(Vec3::new(0.0, 0.5, 0.5));
+    assert!(
+        top.iter().all(|&c| c < 245),
+        "the top of the box is white: {top:?}"
+    );
+    let luma = |[r, g, b]: [u8; 3]| u32::from(r) + u32::from(g) + u32::from(b);
+    assert!(luma(top) > luma(shade) + 60, "top {top:?}, shade {shade:?}");
+    assert!(
+        shade.iter().all(|&c| c > 20),
+        "the shade is black: {shade:?}"
+    );
+}
+
+/// REQ-EDITOR-098: File > New Empty Scene makes a scene without entities, and File > New
+/// Scene one with a sun, a sky and a camera.
+#[test]
+fn req_editor_098_the_file_menu_offers_an_empty_scene() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness_of(EditorShell::new(session(&dir)));
+    let names = |harness: &Shell| {
+        let document = harness.state().session.active_document().expect("a scene");
+        let names = document.entities.iter().map(|e| e.name.clone());
+        names.collect::<Vec<_>>()
+    };
+    click_menu(&mut harness, "File", "New Empty Scene");
+    assert!(names(&harness).is_empty());
+    click_menu(&mut harness, "File", "New Scene");
+    assert_eq!(names(&harness), ["Sun", "Sky", "Camera"]);
+    assert_eq!(harness.state().session.scenes.len(), 2);
+}
+
+/// REQ-EDITOR-097, criterion 1: a new project opens with a scene in daylight.
+#[test]
+fn req_editor_097_a_new_project_has_a_scene_in_daylight() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.create_project(dir.path(), "Game").expect("created");
+    let document = session.active_document().expect("a scene");
+    let names: Vec<&str> = document.entities.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Sun", "Sky", "Camera"]);
+    assert!(session.unsaved_scenes().is_empty(), "as it was made");
+}
