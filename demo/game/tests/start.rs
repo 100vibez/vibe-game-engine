@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use vibe_demo::PROJECT_FOLDER;
 use vibe_demo::{game, project_folder, Door, LevelExit, Pickup, Player, PressurePlate};
+use vibe_demo::{missing_content, FETCHED_CONTENT, PROJECT_FOLDER};
 use vibe_engine::assets::project::Project;
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::core::Name;
@@ -16,27 +16,10 @@ use vibe_engine::math::Vec3;
 use vibe_engine::scene::{ComponentRegistry, SceneDocument, SceneSpawner};
 use vibe_engine::InitialSceneError;
 
-/// The entities of the courtyard, sorted.
-const COURTYARD: [&str; 19] = [
-    "Box",
-    "Camera",
-    "Exit",
-    "ExitMark",
-    "Floor",
-    "Gate",
-    "GateWallLeft",
-    "GateWallRight",
-    "Ledge",
-    "PassageEnd",
-    "PassageLeft",
-    "PassageRight",
-    "Plate",
-    "Player",
-    "Sky",
-    "Sun",
-    "WallBack",
-    "WallLeft",
-    "WallRight",
+/// The gameplay entities of the courtyard. The others are its walls, lamps and other
+/// things to see, which the editor adds and names.
+const GAMEPLAY: [&str; 9] = [
+    "Box", "Camera", "Exit", "Floor", "Gate", "Ledge", "Plate", "Player", "Sun",
 ];
 
 #[test]
@@ -55,9 +38,17 @@ fn req_asset_021_the_demo_runs_the_start_scene_of_its_project() {
         .map(|name| name.as_str().to_owned())
         .collect();
     names.sort();
-    assert_eq!(names, COURTYARD);
     let scene = world.get_resource::<SceneDocument>().expect("the scene");
     assert_eq!(scene.name, "Courtyard");
+    let mut written: Vec<String> = scene.entities.iter().map(|e| e.name.clone()).collect();
+    written.sort();
+    assert_eq!(
+        names, written,
+        "the entities of the start scene are spawned"
+    );
+    for name in GAMEPLAY {
+        assert!(names.iter().any(|spawned| spawned == name), "{name}");
+    }
     let asset_root = world.get_resource::<AssetRoot>().expect("the asset root");
     assert_eq!(asset_root.folder(), root);
 }
@@ -137,4 +128,23 @@ fn req_scene_015_the_scenes_of_the_demo_spawn_as_written() {
             SceneSpawner::spawn_with(&mut world, &scene, &registry).expect("the scene spawns");
         assert_eq!(warnings, [], "{}", file.display());
     }
+}
+
+#[test]
+fn a_project_without_the_fetched_content_says_how_to_fetch_it() {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("demo_without_content");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("the folder is made");
+    let file = PathBuf::from(PROJECT_FOLDER).join("Demo.vproject");
+    std::fs::copy(file, folder.join("Demo.vproject")).expect("the project file is copied");
+
+    let project = Project::open(&folder).expect("the copy opens");
+    let missing = missing_content(&project).expect("the content is missing");
+    assert!(
+        missing.contains("python3 scripts/fetch_demo_content.py"),
+        "{missing}"
+    );
+
+    std::fs::create_dir_all(folder.join(FETCHED_CONTENT)).expect("the folder is made");
+    assert_eq!(missing_content(&project), None);
 }
