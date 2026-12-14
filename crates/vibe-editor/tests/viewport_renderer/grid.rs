@@ -143,35 +143,46 @@ fn req_editor_180_the_grid_reaches_the_horizon() {
 /// at the scale of a pixel. The camera turns in steps of a tenth of a pixel. A line that is
 /// smoothed moves its colour by a tenth of a pixel too, which changes a pixel by a tenth of
 /// the line's contrast at most; a line of whole pixels, or lines denser than the pixels,
-/// change some pixels by all of it. And the last rows before the horizon are even.
+/// change some pixels by all of it. And the last rows before the horizon are even. From the
+/// start view, and from 17 centimetres above the ground, looking 1 degree down.
 #[test]
 fn req_editor_180_nothing_shimmers_near_the_horizon() {
     let dir = TempDir::new().expect("temp dir");
-    let mut shell = start_view(&dir);
     let mut viewport = Viewport::new();
-    for scale in [1.0, 2.0] {
-        set_scale(&mut shell, scale);
-        let horizon = horizon_row(&shell);
-        // A tenth of the angle of a pixel.
-        let tenth = shell.session.camera.fov / SIZE[1] as f32 / 10.0;
-        let mut last: Option<Added> = None;
-        for step in 0..5 {
-            let name = format!("grid_turned_{scale}x_{step}");
-            let added = Added::measure(&mut viewport, &mut shell, &name);
-            for y in horizon + 1..horizon + 1 + 2 * scale as u32 {
-                let alternation = added.alternation(y);
-                assert!(
-                    alternation < 0.5,
-                    "{scale}x, step {step}, row {y}: {alternation}"
-                );
-            }
-            if let Some(last) = &last {
-                let (most, at) = added.most_change(last, horizon + 1);
-                assert!(most < 24.0, "{scale}x, step {step}: {most} at {at:?}");
-            }
-            last = Some(added);
-            shell.session.camera.look(1.0, 0.0, tenth);
+    for (view, pitch) in [("start", None), ("grazing", Some(1.0_f32.to_radians()))] {
+        let mut shell = start_view(&dir);
+        if let Some(pitch) = pitch {
+            shell.session.camera.pitch = pitch;
         }
+        for scale in [1.0, 2.0] {
+            set_scale(&mut shell, scale);
+            turn_in_tenths(&mut viewport, &mut shell, &format!("{view}_{scale}x"));
+        }
+    }
+}
+
+/// Turns the camera five times by a tenth of a pixel, and checks each picture against the
+/// last.
+fn turn_in_tenths(viewport: &mut Viewport, shell: &mut EditorShell, name: &str) {
+    let horizon = horizon_row(shell);
+    let scale = SIZE[1] as f32 / shell.viewport.rect.height();
+    let tenth = shell.session.camera.fov / SIZE[1] as f32 / 10.0;
+    let mut last: Option<Added> = None;
+    for step in 0..5 {
+        let added = Added::measure(viewport, shell, &format!("grid_turned_{name}_{step}"));
+        for y in horizon + 1..horizon + 1 + 2 * scale as u32 {
+            let alternation = added.alternation(y);
+            assert!(
+                alternation < 0.5,
+                "{name}, step {step}, row {y}: {alternation}"
+            );
+        }
+        if let Some(last) = &last {
+            let (most, at) = added.most_change(last, horizon + 1);
+            assert!(most < 24.0, "{name}, step {step}: {most} at {at:?}");
+        }
+        last = Some(added);
+        shell.session.camera.look(1.0, 0.0, tenth);
     }
 }
 

@@ -143,10 +143,10 @@ fn fs_main(corner: Corner) -> Drawn {
     let u = dot(point, grid.u_axis.xyz);
     let v = dot(point, grid.v_axis.xyz);
     // Derivatives before any pixel is discarded.
-    let u_footprint = max(length(vec2<f32>(dpdx(u), dpdy(u))), 1e-9);
-    let v_footprint = max(length(vec2<f32>(dpdx(v), dpdy(v))), 1e-9);
+    let u_footprint = max(length(vec2<f32>(dpdxFine(u), dpdyFine(u))), 1e-9);
+    let v_footprint = max(length(vec2<f32>(dpdxFine(v), dpdyFine(v))), 1e-9);
     let direction = normalize(ray);
-    let turn = length(vec2<f32>(length(dpdx(direction)), length(dpdy(direction))));
+    let turn = length(vec2<f32>(length(dpdxFine(direction)), length(dpdyFine(direction))));
     if !(along > 0.0) {
         discard;
     }

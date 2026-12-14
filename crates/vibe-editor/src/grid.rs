@@ -17,9 +17,9 @@ use crate::viewport::OrbitCamera;
 /// seen on a floor that lies in its plane.
 const LIFT: f32 = 0.002;
 /// The colour of a minor line, every metre, in linear light with its opacity.
-const MINOR: [f32; 4] = [0.8, 0.8, 0.8, 0.22];
+const MINOR: [f32; 4] = [0.8, 0.8, 0.8, 0.18];
 /// The colour of a major line, every ten metres.
-const MAJOR: [f32; 4] = [0.8, 0.8, 0.8, 0.42];
+const MAJOR: [f32; 4] = [0.8, 0.8, 0.8, 0.36];
 /// The widths of a minor line, a major line and an axis, in points.
 const WIDTHS: [f32; 3] = [1.0, 1.5, 2.0];
 /// The spacing in points below which minor lines fade out, giving way to the major lines.
