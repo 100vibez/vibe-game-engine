@@ -22,7 +22,7 @@ How this was done: an inventory of the code (counts of regular expressions over 
 
 ### What is used
 
-The engine builds with `bevy_ecs` 0.15.4, with its default features. Seven crates name it in their `Cargo.toml`: `vibe-core`, `vibe-scene`, `vibe-engine`, `vibe-physics`, `vibe-renderer`, `vibe-input` and `vibe-assets`. `vibe-ui`, `vibe-audio` and the source of `vibe-editor` do not use it. It brings 67 packages into the build, 9 of them of its own project; the reflection crate is one of them and nothing uses it.
+The engine builds with version 0.15.4 of the ECS library, with its default features. Seven crates name it in their `Cargo.toml`: `vibe-core`, `vibe-scene`, `vibe-engine`, `vibe-physics`, `vibe-renderer`, `vibe-input` and `vibe-assets`. `vibe-ui`, `vibe-audio` and the source of `vibe-editor` do not use it. It brings 67 packages into the build, 9 of them of its own project; the reflection crate is one of them and nothing uses it.
 
 The engine uses a small part of the library.
 
@@ -63,7 +63,7 @@ The schedule is three `Schedule` values in `App` (before startup, startup, each 
 | Examples with systems that take parameters, and own components | 1 (`physics-demo`): three systems, three derives. It is the only one that lists the library in its `Cargo.toml` |
 | Users of `vibe_engine::advanced::ecs` | None |
 
-A game that derives `Component` has to list the library, with the version of the engine. The derive reads the `Cargo.toml` of the crate that it is used in, looks for a dependency named `bevy_ecs`, or for the larger crate of the same project, and writes that path. There is no setting for another path.
+A game that derives `Component` has to list the library, with the version of the engine. The derive reads the `Cargo.toml` of the crate that it is used in, looks for a dependency with the name of the library, or for the larger crate of the same project, and writes that path. There is no setting for another path.
 
 ### What the engine already owns
 
@@ -71,7 +71,7 @@ A game that derives `Component` has to list the library, with the version of the
 
 ### Measured
 
-`bevy_ecs` 0.15.4, release build, one thread, Intel Core i7-9700K. Entities have six components, 124 bytes together. Each number is the best of five runs where a run can be repeated.
+Version 0.15.4 of the library, release build, one thread, Intel Core i7-9700K. Entities have six components, 124 bytes together. Each number is the best of five runs where a run can be repeated.
 
 | | 10 000 | 100 000 | 1 000 000 |
 |---|---|---|---|
@@ -473,4 +473,4 @@ Papers [P], talks [T], articles, books and documentation [A].
 - Terrano & Bettner, 2001, GDC [P]
 - West, C., 2018, RustConf [T]
 - West, M., 2007, blog [A]
-- `bevy_ecs`: release notes and migration guides of versions 0.15 to 0.20, and the source of its derive macros at version 0.15.0 [A]
+- The ECS library: release notes and migration guides of versions 0.15 to 0.20, and the source of its derive macros at version 0.15.0 [A]
