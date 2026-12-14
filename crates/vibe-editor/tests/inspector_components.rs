@@ -122,14 +122,17 @@ fn req_editor_067_the_menu_lists_only_the_components_the_entity_lacks() {
 
     let session = &mut harness.state_mut().session;
     assert!(!session.add_component(id, NewComponent::Camera), "twice");
+    // One after another, as a user adds them: each section needs a few frames for its size.
     for component in session.addable_components(id) {
-        assert!(session.add_component(id, component));
+        assert!(harness.state_mut().session.add_component(id, component));
+        harness.run();
     }
     // The described types of the engine are in the menu too (REQ-EDITOR-073).
-    for name in session.addable_game_components(id) {
+    for name in harness.state().session.addable_game_components(id) {
+        let session = &mut harness.state_mut().session;
         assert!(session.add_game_component(id, &name));
+        harness.run();
     }
-    harness.run();
     assert!(is_disabled(&harness, "Add Component"));
 }
 
