@@ -1,7 +1,8 @@
 //! The uses of each asset, and the removal of an asset that nothing uses (REQ-ASSET-010).
 //!
 //! A use is a handle component on an entity that exists, a hold of a game
-//! ([`AssetHolds`](crate::asset_holds::AssetHolds)), or a model whose file names a picture.
+//! ([`AssetHolds`](crate::asset_holds::AssetHolds)), or a model or a sheet whose file names a
+//! picture.
 //! The count follows the components as they come and go. A handle that a game keeps does not
 //! count.
 
@@ -9,7 +10,7 @@ use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
+use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet};
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Entity, OptionalRes, Res, ResMut};
 use vibe_core::Time;
@@ -65,6 +66,7 @@ pub(crate) struct StoresMut<'a> {
     pub fonts: &'a mut Assets<FontFile>,
     pub sounds: &'a mut Assets<Sound>,
     pub streams: &'a mut Assets<StreamedSound>,
+    pub sheets: &'a mut Assets<Sheet>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -77,6 +79,7 @@ impl StoresMut<'_> {
             Named::Font(id) => self.fonts.load_state(&Handle::new(id)),
             Named::Sound(id) => self.sounds.load_state(&Handle::new(id)),
             Named::Stream(id) => self.streams.load_state(&Handle::new(id)),
+            Named::Sheet(id) => self.sheets.load_state(&Handle::new(id)),
         }
     }
 
@@ -88,6 +91,7 @@ impl StoresMut<'_> {
             Named::Font(id) => self.fonts.discard(id),
             Named::Sound(id) => self.sounds.discard(id),
             Named::Stream(id) => self.streams.discard(id),
+            Named::Sheet(id) => self.sheets.discard(id),
         };
     }
 }
@@ -167,8 +171,8 @@ impl AssetUses {
     /// Removes every asset that has had no use for `wait`, and returns how many.
     ///
     /// An asset that is still loading stays until it is loaded or failed, and one that
-    /// failed keeps its state. A model that is removed ends its uses of the pictures of its
-    /// file, as of the time at which its own last use ended. So a picture that only the
+    /// failed keeps its state. A model or a sheet that is removed ends its uses of the pictures
+    /// of its file, as of the time at which its own last use ended. So a picture that only the
     /// model used goes in the same frame.
     pub fn remove_unused(
         &mut self,
@@ -203,8 +207,8 @@ impl AssetUses {
             return false;
         }
         stores.discard(named);
-        if let Named::Model(model) = named {
-            for image in stores.model_images.remove(model) {
+        if let Named::Model(file) | Named::Sheet(file) = named {
+            for image in stores.model_images.remove(file) {
                 self.end(Named::Image(image), last_end);
             }
         }
@@ -234,8 +238,8 @@ type Stores<'w> = (
     ResMut<'w, Assets<HdrImage>>,
     ResMut<'w, Assets<FontFile>>,
     ResMut<'w, ModelImages>,
-    ResMut<'w, Assets<Sound>>,
-    ResMut<'w, Assets<StreamedSound>>,
+    (ResMut<'w, Assets<Sound>>, ResMut<'w, Assets<StreamedSound>>),
+    ResMut<'w, Assets<Sheet>>,
 );
 
 /// Removes the assets that nothing has used for the wait of [`AssetRemovalWait`].
@@ -248,11 +252,12 @@ pub(crate) fn remove_unused(
     wait: OptionalRes<AssetRemovalWait>,
     stores: Stores<'_>,
 ) {
-    let (mut models, mut images, mut skies, mut fonts, mut model_images, mut sounds, mut streams) =
-        stores;
     if !uses.has_unused() {
         return;
     }
+    let (mut models, mut images, mut skies, mut fonts, mut model_images, sounds, mut sheets) =
+        stores;
+    let (mut sounds, mut streams) = sounds;
     let wait = wait.get().copied().unwrap_or_default().0;
     let now = time.elapsed();
     let state = |named| match named {
@@ -262,6 +267,7 @@ pub(crate) fn remove_unused(
         Named::Font(id) => fonts.load_state(&Handle::new(id)),
         Named::Sound(id) => sounds.load_state(&Handle::new(id)),
         Named::Stream(id) => streams.load_state(&Handle::new(id)),
+        Named::Sheet(id) => sheets.load_state(&Handle::new(id)),
     };
     if !uses.has_due(now, wait, state) {
         return;
@@ -273,6 +279,7 @@ pub(crate) fn remove_unused(
         fonts: &mut fonts,
         sounds: &mut sounds,
         streams: &mut streams,
+        sheets: &mut sheets,
         model_images: &mut model_images,
     };
     uses.remove_unused(now, wait, &mut stores);

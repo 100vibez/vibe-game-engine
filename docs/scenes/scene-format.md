@@ -428,6 +428,20 @@ Every field can be left out. `look` has the fields that it has in `TextOnScreen`
 
 Every field can be left out, except the four of a `rect` that is there. Without `rect`, or with `null`, the whole picture is shown. [Sprites](../rendering/sprites.md) says what each field means.
 
+### SpriteAnimation
+
+```json
+"SpriteAnimation": {
+  "sheet": "sprites/hero.vsheet",
+  "list": "walk",
+  "looped": true,
+  "speed": 1.0,
+  "paused": false
+}
+```
+
+The list of frames that the `Sprite` of the entity plays. Every field can be left out. The frame that is shown is not part of a scene. [Sheets and Frame Lists](../rendering/sheets.md) says what each field means, and how a sheet is written.
+
 ### Physics
 
 With the registry of the engine, a scene gives an entity the components of `vibe-physics` ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)):

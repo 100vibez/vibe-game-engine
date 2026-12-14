@@ -219,6 +219,7 @@ After the scene is lit.
 | Feature | Techniques | Vibe | State and plan |
 |---|---|---|---|
 | Sprites | Parts of a sheet, drawn together in one call | ✅&nbsp;Yes | A component, sorted by depth. ADR-0038 |
+| Frame lists of sprites | Times for each frame, from a text file | ✅&nbsp;Yes | `SpriteAnimation`, [Sheets and Frame Lists](sheets.md). ADR-0044 |
 
 ## Tools and checking
 

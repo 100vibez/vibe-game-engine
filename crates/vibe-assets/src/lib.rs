@@ -108,6 +108,7 @@ pub mod project;
 mod reader;
 pub mod registry;
 mod root;
+mod sheet;
 mod storage;
 pub mod store;
 pub mod texture;
@@ -150,6 +151,7 @@ pub use registry::{
     AssetRegistry, AssetRegistryEntry, RegistryError, REGISTRY_MAGIC, REGISTRY_VERSION,
 };
 pub use root::AssetRoot;
+pub use sheet::{FrameList, Sheet, SheetError, SheetFrame};
 pub use storage::Assets;
 pub use store::AssetStore;
 pub use texture::{Texture, TextureError, TextureFormat, TextureLoader};

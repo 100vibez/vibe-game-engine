@@ -6,6 +6,7 @@ use vibe_engine::core::Transform;
 use vibe_engine::ecs::Entity;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::renderer::{PictureRect, Sprite};
+use vibe_engine::SpriteAnimation;
 
 const SHEET: [&str; 2] = ["sheet.png", "sheet.png.vmeta"];
 
@@ -134,5 +135,29 @@ fn req_rnd_044_the_part_can_change_every_frame() {
         let mut sprite = world.get_mut::<Sprite>(entity).expect("the sprite");
         sprite.rect = Some(PictureRect::new(x, 0, 16, 16));
         stage.shoot().shows([0.5, 0.5], expected, "the cell");
+    }
+}
+
+/// A world without systems, as the view of the editor is one, shows the first frame of what a
+/// sprite plays, and goes no further (REQ-RND-050, criterion 8).
+#[test]
+fn req_rnd_050_a_scene_that_is_not_played_shows_the_first_frame() {
+    let text = "picture = 'sheet.png'\n[grid]\ncell = [16, 16]\ncolumns = 4\nrows = 4\n\
+                [lists.turn]\ntime = 0.01\nframes = [5, 6]\n";
+    let files = [
+        (SHEET[0], sheet(64, PictureRect::new(16, 16, 16, 16))),
+        ("hero.vsheet", text.as_bytes().to_vec()),
+    ];
+    let mut stage = require_gpu!(Stage::new(View::Flat, &files));
+    let entity = stage.add(
+        Sprite::default().with_pixels_per_unit(1.0),
+        Transform::default(),
+    );
+    let world = stage.renderer.world_mut();
+    world.insert(entity, SpriteAnimation::new("hero.vsheet", "turn"));
+    for _ in 0..3 {
+        let screen = stage.shoot();
+        screen.shows([0.5, 0.5], RED, "the first frame");
+        assert_eq!(screen.extent(), Some([-8.0, 8.0, 8.0, -8.0]));
     }
 }

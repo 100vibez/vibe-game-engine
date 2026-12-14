@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState};
+use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet};
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::World;
 use vibe_text::FontFile;
@@ -29,14 +29,15 @@ pub(crate) struct Stores<'a> {
     fonts: Option<&'a Assets<FontFile>>,
     sounds: Option<&'a Assets<Sound>>,
     streams: Option<&'a Assets<StreamedSound>>,
+    sheets: Option<&'a Assets<Sheet>>,
     model_images: Option<&'a ModelImages>,
     /// See [`AssetUses::removals`].
     removals: u64,
 }
 
 impl<'a> Stores<'a> {
-    /// The stores that a system has in its hands. The stores of the sounds are not among
-    /// them: see [`Self::with_sounds`].
+    /// The stores that a system has in its hands. Those of the sounds and the sheets are not
+    /// among them: see [`Self::with_sounds`] and [`Self::with_sheets`].
     pub fn new(
         models: &'a Assets<GltfScene>,
         images: &'a Assets<EncodedImage>,
@@ -50,6 +51,7 @@ impl<'a> Stores<'a> {
             fonts: Some(fonts),
             sounds: None,
             streams: None,
+            sheets: None,
             model_images: None,
             removals: 0,
         }
@@ -66,6 +68,12 @@ impl<'a> Stores<'a> {
         self
     }
 
+    /// The same stores, with that of the sheets.
+    pub fn with_sheets(mut self, sheets: &'a Assets<Sheet>) -> Self {
+        self.sheets = Some(sheets);
+        self
+    }
+
     /// The stores of a world. A world without them has no asset.
     pub fn of(world: &'a World) -> Self {
         Self {
@@ -75,6 +83,7 @@ impl<'a> Stores<'a> {
             fonts: world.get_resource(),
             sounds: world.get_resource(),
             streams: world.get_resource(),
+            sheets: world.get_resource(),
             model_images: world.get_resource(),
             removals: world
                 .get_resource::<AssetUses>()
@@ -112,6 +121,11 @@ impl<'a> Stores<'a> {
         find(self.streams, id)
     }
 
+    /// A sheet.
+    pub fn sheet(&self, id: AssetId) -> Found<&'a Sheet> {
+        find(self.sheets, id)
+    }
+
     /// A loaded model, to give to a thread. Nothing is copied.
     pub fn shared_model(&self, id: AssetId) -> Option<Arc<GltfScene>> {
         self.models?.share(id)
@@ -126,6 +140,7 @@ impl<'a> Stores<'a> {
             Named::Font(id) => matches!(self.font(id), Found::Waiting),
             Named::Sound(id) => matches!(self.sound(id), Found::Waiting),
             Named::Stream(id) => matches!(self.stream(id), Found::Waiting),
+            Named::Sheet(id) => matches!(self.sheet(id), Found::Waiting),
         }
     }
 
@@ -138,6 +153,7 @@ impl<'a> Stores<'a> {
             Named::Font(id) => matches!(self.font(id), Found::Loaded(_)),
             Named::Sound(id) => matches!(self.sound(id), Found::Loaded(_)),
             Named::Stream(id) => matches!(self.stream(id), Found::Loaded(_)),
+            Named::Sheet(id) => matches!(self.sheet(id), Found::Loaded(_)),
         }
     }
 
@@ -158,6 +174,7 @@ impl<'a> Stores<'a> {
             Named::Font(id) => is_new(self.fonts, id),
             Named::Sound(id) => is_new(self.sounds, id),
             Named::Stream(id) => is_new(self.streams, id),
+            Named::Sheet(id) => is_new(self.sheets, id),
         }
     }
 
@@ -176,6 +193,7 @@ impl<'a> Stores<'a> {
             Named::Font(id) => reason(self.fonts, id),
             Named::Sound(id) => reason(self.sounds, id),
             Named::Stream(id) => reason(self.streams, id),
+            Named::Sheet(id) => reason(self.sheets, id),
         }
     }
 

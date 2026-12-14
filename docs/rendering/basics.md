@@ -65,7 +65,7 @@ A model file is loaded with the transforms of its nodes applied. Without a `Mate
 
 ### Where files are read from
 
-The path of a model, of a texture of a `Material`, of the picture of a `Sprite` or a `Skybox` and of the font of a `TextOnScreen` or a `TextInWorld` is read against the **asset root**. A game names the root before it runs:
+The path of a model, of a texture of a `Material`, of the picture of a `Sprite` or a `Skybox`, of the sheet of a `SpriteAnimation` and of the font of a `TextOnScreen` or a `TextInWorld` is read against the **asset root**. A game names the root before it runs:
 
 ```rust,ignore
 Game::new()
@@ -91,6 +91,7 @@ A game names an asset by text. For each entity the engine keeps a second compone
 | `Mesh` that names a model | `MeshAssets` | `model()` |
 | `Material` that names a texture | `MaterialAssets` | `base_color()`, `metallic_roughness()`, `normal()`, `emissive()`, `ao()` |
 | `Sprite` that names a picture | `SpriteAssets` | `picture()` |
+| `SpriteAnimation` that names a sheet | `SpriteAnimationAssets` | `sheet()` |
 | `Skybox` that names a picture | `SkyboxAssets` | `picture()` |
 | `TextOnScreen` that names a font | `TextOnScreenAssets` | `font()` |
 | `TextInWorld` that names a font | `TextInWorldAssets` | `font()` |
@@ -156,7 +157,7 @@ The engine starts to load an asset in the frame in which an entity names it. Oth
 
 The renderer then makes its own copies of a loaded asset: the textures of a picture, and the meshes of a model. Threads make them too, so frames go on, and the entity is drawn without the asset until its copies are there. A model without a `Material` appears when its meshes and all the textures of its file are made.
 
-- **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts, and `Assets<Sound>` and `Assets<StreamedSound>` for sounds ([Audio](../systems/audio.md#sounds-are-assets)). `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
+- **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts, `Assets<Sound>` and `Assets<StreamedSound>` for sounds ([Audio](../systems/audio.md#sounds-are-assets)), and `Assets<Sheet>` for [sheets](sheets.md). `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
 - **The events** `AssetLoaded` and `AssetFailed` are sent once for each asset, with its handle and its name.
 - **The marks** are components that the engine keeps on entities. `WaitingForAssets` is on an entity that names an asset that is not loaded yet, and `FailedAssets` is on one that names an asset that failed.
 

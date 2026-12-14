@@ -1,8 +1,8 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
 //! A game writes the path of a model, a texture, a sky picture, a font or a sound as text, in
-//! `Mesh`, `Material`, `Sprite`, `Skybox`, `TextOnScreen`, `TextInWorld`, `Menu` and
-//! `AudioSource`. For each of them the engine keeps a second component on the same entity, with
+//! `Mesh`, `Material`, `Sprite`, `SpriteAnimation`, `Skybox`, `TextOnScreen`, `TextInWorld`,
+//! `Menu` and `AudioSource`. For each of them the engine keeps a second component on the same entity, with
 //! the handles of the assets that the text names. A game reads it and never writes it. The
 //! pattern is that of `Transform` and `GlobalTransform`.
 
@@ -10,9 +10,9 @@ mod sound;
 mod sprite;
 
 pub use sound::AudioSourceAssets;
-pub use sprite::SpriteAssets;
+pub use sprite::{SpriteAnimationAssets, SpriteAssets};
 
-use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage};
+use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage, Sheet};
 use vibe_audio::{AudioSource, AudioSystems, Sound, StreamedSound};
 use vibe_core::ecs::SystemOrder;
 use vibe_core::ecs::{
@@ -34,6 +34,7 @@ use crate::asset_marks::mark_entities;
 use crate::asset_queue::AssetQueue;
 use crate::asset_uses::{remove_unused, AssetUses};
 use crate::model_colliders::{make_model_colliders, note_model_colliders, ModelColliders};
+use crate::sprite_animation::{play_sprites, SpriteAnimation, SpriteAnimationEnded};
 
 /// The handle of the model that the `Mesh` of an entity names.
 ///
@@ -374,6 +375,7 @@ fn insert_resources(app: &mut App) {
     app.insert_resource(Assets::<FontFile>::default());
     app.insert_resource(Assets::<Sound>::default());
     app.insert_resource(Assets::<StreamedSound>::default());
+    app.insert_resource(Assets::<Sheet>::default());
     app.insert_resource(ModelImages::default());
     app.insert_resource(AssetWork::default());
     app.insert_resource(AssetQueue::default());
@@ -382,6 +384,7 @@ fn insert_resources(app: &mut App) {
     app.insert_resource(ModelColliders::default());
     app.add_event::<AssetLoaded>();
     app.add_event::<AssetFailed>();
+    app.add_event::<SpriteAnimationEnded>();
 }
 
 /// Adds what the assets of a game need: the table of names, the stores, the events, and the
@@ -390,7 +393,8 @@ fn insert_resources(app: &mut App) {
 ///
 /// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for
 /// the pictures of materials and sprites, `Assets<HdrImage>` for sky pictures,
-/// `Assets<FontFile>` for fonts, and `Assets<Sound>` and `Assets<StreamedSound>` for sounds.
+/// `Assets<FontFile>` for fonts, `Assets<Sound>` and `Assets<StreamedSound>` for sounds, and
+/// `Assets<Sheet>` for sheets.
 /// Each answers for a handle with the state of the asset, and with its data when it is
 /// loaded.
 ///
@@ -399,6 +403,10 @@ fn insert_resources(app: &mut App) {
 /// frame in which a name was written, the handle of the name, the state of its asset and the
 /// marks of the entity. They run before the systems of sound (`AudioSystems`), so that a
 /// source plays in the frame in which its sound becomes loaded.
+///
+/// The sprites with a [`SpriteAnimation`] are given their frame between the handles of the
+/// sheets and those of the pictures: after every system of the phase `Update`, so that a change
+/// of the list is seen in its frame, and before the handles of what the sprites show then.
 ///
 /// An asset that nothing has used for the wait of `AssetRemovalWait` is removed. The
 /// resource `AssetHolds` keeps an asset loaded without an entity.
@@ -414,6 +422,9 @@ impl Plugin for AssetPlugin {
             Phase::Derive,
             (
                 (
+                    // The frames of the sheets decide what the sprites name.
+                    derive_handles::<SpriteAnimation>,
+                    play_sprites,
                     derive_handles::<Mesh>,
                     derive_handles::<Material>,
                     derive_handles::<Sprite>,
@@ -429,6 +440,7 @@ impl Plugin for AssetPlugin {
                     note_changed::<MeshAssets>,
                     note_changed::<MaterialAssets>,
                     note_changed::<SpriteAssets>,
+                    note_changed::<SpriteAnimationAssets>,
                     note_changed::<SkyboxAssets>,
                     note_changed::<TextOnScreenAssets>,
                     note_changed::<TextInWorldAssets>,

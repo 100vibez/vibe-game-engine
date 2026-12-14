@@ -2,7 +2,8 @@
 //!
 //! A store, `Assets<T>`, holds the data and the state of every asset of one kind: models
 //! (`GltfScene`), the pictures of materials (`EncodedImage`), sky pictures (`HdrImage`), fonts
-//! (`FontFile`), and sounds, decoded (`Sound`) or for streaming (`StreamedSound`).
+//! (`FontFile`), sounds, decoded (`Sound`) or for streaming (`StreamedSound`), and sheets
+//! (`Sheet`).
 //! The systems here run in the phase `Derive`, after the handle components were written. They
 //! give the file of each asset that is new to threads that read and decode it
 //! (REQ-ASSET-009), take what the threads have finished into the stores, and send an event
@@ -17,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use vibe_assets::{
     AssetId, AssetNames, AssetPath, AssetReader, AssetRoot, Assets, EncodedImage, GltfScene,
-    Handle, HandleUntyped, HdrImage, LoadState,
+    Handle, HandleUntyped, HdrImage, LoadState, Sheet,
 };
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{
@@ -47,6 +48,8 @@ pub(crate) enum Named {
     Sound(AssetId),
     /// The file of a sound that is decoded while it plays.
     Stream(AssetId),
+    /// A sheet of sprites, with its picture.
+    Sheet(AssetId),
 }
 
 impl Named {
@@ -58,7 +61,8 @@ impl Named {
             | Self::Sky(id)
             | Self::Font(id)
             | Self::Sound(id)
-            | Self::Stream(id) => id,
+            | Self::Stream(id)
+            | Self::Sheet(id) => id,
         }
     }
 }
@@ -94,18 +98,18 @@ pub struct AssetFailed {
 vibe_core::event!(AssetFailed);
 
 /// For each model, the pictures that its file names as files of their own: one place for each
-/// texture of the file, in its order.
+/// texture of the file, in its order. For each sheet, its one picture.
 #[derive(Default)]
 pub(crate) struct ModelImages(HashMap<AssetId, Vec<Option<AssetId>>>);
 vibe_core::resource!(ModelImages);
 
 impl ModelImages {
-    /// Notes the pictures of a model.
+    /// Notes the pictures of a model or a sheet.
     pub fn insert(&mut self, model: AssetId, images: Vec<Option<AssetId>>) {
         self.0.insert(model, images);
     }
 
-    /// Forgets a model, and returns the pictures that its file names as files of their own.
+    /// Forgets a model or a sheet, and returns the pictures that its file names as files of their own.
     pub fn remove(&mut self, model: AssetId) -> Vec<AssetId> {
         let images = self.0.remove(&model).unwrap_or_default();
         images.into_iter().flatten().collect()
@@ -173,6 +177,7 @@ type StoresMut<'w> = (
     ResMut<'w, Assets<FontFile>>,
     ResMut<'w, ModelImages>,
     ResMut<'w, AssetUses>,
+    ResMut<'w, Assets<Sheet>>,
 );
 
 /// The stores of the sounds.
@@ -195,14 +200,17 @@ type Reading<'w> = (
 pub(crate) fn load_assets(
     mut work: ResMut<AssetWork>,
     mut names: ResMut<AssetNames>,
-    (mut models, mut images, mut skies, mut fonts, mut model_images, mut uses): StoresMut<'_>,
+    stores: StoresMut<'_>,
     (mut sounds, mut streams): SoundsMut<'_>,
     (mut queue, budget, reader, root): Reading<'_>,
     (mut loaded, mut failed): (EventWriter<AssetLoaded>, EventWriter<AssetFailed>),
 ) {
+    let (mut models, mut images, mut skies, mut fonts, mut model_images, mut uses, mut sheets) =
+        stores;
     let wanted = take_wanted(&mut work);
-    let stores = Stores::new(&models, &images, &skies, &fonts).with_sounds(&sounds, &streams);
-    let has_new = wanted.iter().any(|named| stores.is_new(*named));
+    let known = Stores::new(&models, &images, &skies, &fonts).with_sounds(&sounds, &streams);
+    let known = known.with_sheets(&sheets);
+    let has_new = wanted.iter().any(|named| known.is_new(*named));
     let mut spent = Duration::ZERO;
     if has_new || queue.is_loading() {
         let mut loader = Loader {
@@ -215,6 +223,7 @@ pub(crate) fn load_assets(
             fonts: &mut fonts,
             sounds: &mut sounds,
             streams: &mut streams,
+            sheets: &mut sheets,
             model_images: &mut model_images,
         };
         let budget = budget.get().copied().unwrap_or_default();
@@ -238,6 +247,7 @@ pub(crate) fn load_assets(
     changed |= report(&mut fonts, &mut send);
     changed |= report(&mut sounds, &mut send);
     changed |= report(&mut streams, &mut send);
+    changed |= report(&mut sheets, &mut send);
     if changed {
         work.states_changed = true;
     }
@@ -280,7 +290,8 @@ fn begin(loader: &mut Loader<'_>, queue: &mut AssetQueue, named: Named) {
 /// Takes finished assets into the stores until the budget is used, and at least one.
 ///
 /// A model that is read asks for the pictures that its file names, and becomes loaded when
-/// they are loaded or failed. It counts as a use of each of them (REQ-ASSET-010). So an entity never shows a model without its pictures.
+/// they are loaded or failed. It counts as a use of each of them (REQ-ASSET-010). So an entity
+/// never shows a model without its pictures. It is the same with a sheet and its picture.
 ///
 /// Returns the time that it used, and whether an asset that was loaded failed: a picture
 /// that the renderer could not decode (REQ-ASSET-008).
@@ -299,18 +310,24 @@ fn take_finished(
         };
         taken += 1;
         loaded_failed |= done.content.is_err() && loader.images.contains_id(done.named.id());
-        let model = loader.finish(done.named, &done.file, done.content);
-        if let Some((scene, images)) = model {
+        let with_pictures = loader.finish(done.named, &done.file, done.content);
+        if let Some((asset, images)) = with_pictures {
             for image in &images {
                 // The model uses the picture until the model is removed.
                 uses.begin(Named::Image(*image));
                 begin(loader, queue, Named::Image(*image));
             }
-            queue.keep_model(done.named.id(), scene, images);
+            queue.keep(done.named.id(), asset, images);
         }
     }
-    for (id, scene) in queue.ready_models(|image| loader.is_done(image)) {
-        loader.insert_model(id, scene);
+    for (id, asset) in queue.take_ready(|image| loader.is_done(image)) {
+        if loader.insert_with_pictures(id, asset) {
+            continue;
+        }
+        // It failed, so it does not use its picture any more.
+        for image in loader.model_images.remove(id) {
+            uses.end(Named::Image(image), Duration::ZERO);
+        }
     }
     (start.elapsed(), loaded_failed)
 }
