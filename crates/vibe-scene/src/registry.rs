@@ -108,17 +108,19 @@ impl ComponentRegistry {
     /// depend on the physics crate.
     pub fn register_builtins(&mut self) {
         use vibe_renderer::{
-            Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, TextInWorld,
-            TextOnScreen,
+            Camera, CameraExposure, DirectionalLight, Material, Mesh, PointLight, Skybox,
+            SpotLight, Sprite, TextInWorld, TextOnScreen,
         };
 
         self.register::<Camera>("Camera");
+        self.register::<CameraExposure>("CameraExposure");
         self.register::<DirectionalLight>("DirectionalLight");
         self.register::<Material>("Material");
         self.register::<Mesh>("Mesh");
         self.register::<PointLight>("PointLight");
         self.register::<Skybox>("Skybox");
         self.register::<SpotLight>("SpotLight");
+        self.register::<Sprite>("Sprite");
         self.register::<TextInWorld>("TextInWorld");
         self.register::<TextOnScreen>("TextOnScreen");
         self.register_with_defaults::<AlwaysLoaded>("AlwaysLoaded");

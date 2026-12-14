@@ -180,7 +180,7 @@ impl RenderFeature for Picture {
 
 /// Every value of each channel, as greys and as colours, next to very different ones, so that a
 /// pixel that takes a little from its neighbour is found.
-fn every_value(width: u32, height: u32) -> RgbaImage {
+pub fn every_value(width: u32, height: u32) -> RgbaImage {
     RgbaImage::from_fn(width, height, |x, y| {
         let value = ((x / 2 + y * 7) % 256) as u8;
         let [r, g, b] = match (x % 2, y % 2) {
@@ -194,7 +194,7 @@ fn every_value(width: u32, height: u32) -> RgbaImage {
 }
 
 /// Panics with the number of pixels that differ, and the first of them.
-fn assert_same_bytes(shown: &RgbaImage, stored: &RgbaImage, what: &str) {
+pub fn assert_same_bytes(shown: &RgbaImage, stored: &RgbaImage, what: &str) {
     assert_eq!(shown.dimensions(), stored.dimensions(), "{what}");
     let pairs = shown.enumerate_pixels().zip(stored.pixels());
     let mut other = pairs.filter(|((_, _, shown), stored)| shown != stored);

@@ -25,11 +25,13 @@ use crate::asset_loading::Named;
 mod active_camera;
 mod between_steps;
 mod buffers;
+mod sprites;
 mod texts;
 mod view_height;
 pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
+pub(crate) use sprites::{collect_sprites, ExtractedSprites, SpriteToDraw};
 pub(crate) use texts::{
     collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,
     ExtractedWorldText, SceneText,
@@ -184,11 +186,12 @@ pub(crate) fn build_lighting(lights: &CollectedLights) -> Lighting {
 
     // If no lights in scene, add a default directional light
     if lights.directional.is_empty() && lights.point.is_empty() && lights.spot.is_empty() {
-        // Add a default sun-like directional light
+        // A sun that gives a white surface facing it the luminance 1, which the picture
+        // shows as it is without a `CameraExposure` (ADR-0040). The sky follows it.
         let default_light = DirectionalLightUniform::from_components(
             Vec3::new(-0.3, -1.0, -0.5).normalize(),
             Vec3::ONE,
-            1.0,
+            std::f32::consts::PI,
         );
         uniform.add_directional_light(default_light);
         log::debug!("No lights in scene, using default directional light");
@@ -402,8 +405,13 @@ pub(crate) struct ExtractedSceneData {
     pub texts: ExtractedTexts,
     /// The texts in the world.
     pub world_texts: Vec<ExtractedWorldText>,
+    /// The sprites.
+    pub sprites: ExtractedSprites,
     /// How long reading the world took.
     pub read_time: std::time::Duration,
+    /// The factor for all light of the scene, from the exposure of the active camera: the
+    /// light is multiplied by it where it is made (ADR-0040).
+    pub exposure: f32,
 }
 
 /// Extracts all scene data needed for rendering from the ECS world.
@@ -432,12 +440,18 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     let world_texts = collect_world_texts(world);
     let fonts = world_texts.iter().filter_map(|text| text.text.font);
     named.extend(texts.fonts().chain(fonts).map(Named::Font));
+    let sprites = collect_sprites(world);
+    let pictures = sprites.pictures.iter();
+    named.extend(pictures.map(|picture| Named::Image(picture.id)));
     let fog = world
         .get_resource::<FogSettings>()
         .copied()
         .unwrap_or_default();
 
+    let exposure = active_camera::exposure_of_active_camera(world);
+
     ExtractedSceneData {
+        exposure,
         camera,
         lighting,
         lights,
@@ -449,6 +463,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         fog,
         texts,
         world_texts,
+        sprites,
         read_time: start.elapsed(),
     }
 }

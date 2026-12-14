@@ -38,7 +38,7 @@ The engine then places a grid of probes in the scene. Each measures with rays ho
 
 ## The sky
 
-Without a `Skybox`, the sky is a blue gradient. An HDR picture of all directions (equirectangular, `.hdr`) gives a real one, and lights the scene with it:
+Without a `Skybox`, or with one without a picture, the sky is that of a clear day, lit by the sun of the scene: the first directional light ([Light Units and Exposure](light-units.md#the-sky)). An HDR picture of all directions (equirectangular, `.hdr`) gives a real one, and lights the scene with it:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -51,9 +51,9 @@ let sky = Skybox::from_picture("assets/skies/evening.hdr")
 scene.spawn("Sky").component("Skybox", &sky).build();
 ```
 
-The middle of the picture is in the direction of -Z. `intensity` is a factor for the background and for its light. `Skybox::procedural()` is the blue gradient, also with an intensity.
+The middle of the picture is in the direction of -Z. `intensity` is a factor for the background and for its light: the luminance in cd/m² of a value of 1 in the picture. `Skybox::procedural()` is the sky of a clear day, where `intensity` is a factor of its light.
 
-The path is read against the [asset root](basics.md#where-files-are-read-from). If the picture cannot be loaded, the log says so and the blue gradient is used.
+The path is read against the [asset root](basics.md#where-files-are-read-from). If the picture cannot be loaded, the log says so and the sky of a clear day is used.
 
 ## Limits
 

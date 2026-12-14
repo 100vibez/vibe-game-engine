@@ -48,9 +48,11 @@
 - [Rendering Basics](rendering/basics.md)
 - [PBR Pipeline](rendering/pbr-pipeline.md)
 - [Image-Based Lighting](rendering/ibl.md)
+- [Light Units and Exposure](rendering/light-units.md)
 - [Post-Processing](rendering/post-processing.md)
 - [Shadows](rendering/shadows.md)
 - [Materials](rendering/materials.md)
+- [Sprites](rendering/sprites.md)
 - [Feature Matrix](rendering/feature-matrix.md)
 - [Renderer Design](rendering/design.md)
 

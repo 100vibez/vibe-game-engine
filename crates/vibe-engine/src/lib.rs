@@ -130,6 +130,9 @@ pub mod prelude {
         TextUnits,
     };
 
+    // ===== SPRITES =====
+    pub use crate::renderer::{PictureRect, Sprite};
+
     // ===== MENUS =====
     pub use crate::ui::{BoxLook, Menu, MenuLook, MenuPressed, MenuState};
 
@@ -166,7 +169,7 @@ pub mod prelude {
     // ===== ASSETS =====
     pub use crate::asset_handles::{
         AssetPlugin, AudioSourceAssets, ColliderAssets, MaterialAssets, MenuAssets, MeshAssets,
-        SkyboxAssets, TextInWorldAssets, TextOnScreenAssets,
+        SkyboxAssets, SpriteAssets, TextInWorldAssets, TextOnScreenAssets,
     };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
     pub use crate::asset_loading::{AssetFailed, AssetLoaded};
@@ -281,6 +284,8 @@ mod rendering_guide {
     mod pbr_pipeline {}
     #[doc = include_str!("../../../docs/rendering/materials.md")]
     mod materials {}
+    #[doc = include_str!("../../../docs/rendering/sprites.md")]
+    mod sprites {}
     #[doc = include_str!("../../../docs/rendering/shadows.md")]
     mod shadows {}
     #[doc = include_str!("../../../docs/rendering/ibl.md")]

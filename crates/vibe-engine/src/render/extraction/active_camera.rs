@@ -5,7 +5,7 @@
 
 use vibe_core::ecs::{Entity, With, World};
 use vibe_core::Transform;
-use vibe_renderer::Camera;
+use vibe_renderer::{Camera, CameraExposure};
 
 /// The active cameras of the last warning about several of them.
 #[derive(Default)]
@@ -47,6 +47,14 @@ pub(crate) fn active_camera(world: &mut World) -> Option<Entity> {
         );
     }
     Some(chosen)
+}
+
+/// The factor for the light of the frame: that of the [`CameraExposure`] of the active camera,
+/// or 1 when it has none, so that the light is shown as it is (ADR-0040).
+pub(crate) fn exposure_of_active_camera(world: &mut World) -> f32 {
+    let camera = active_camera(world);
+    let exposure = camera.and_then(|entity| world.get::<CameraExposure>(entity).copied());
+    exposure.map_or(1.0, CameraExposure::exposure)
 }
 
 fn warning_due(world: &mut World, active: &[Entity]) -> bool {

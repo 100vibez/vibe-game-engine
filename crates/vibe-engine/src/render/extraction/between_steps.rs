@@ -26,10 +26,18 @@ impl DrawnPlaces {
 
 /// The world matrix that an entity is drawn with. An entity without one is at the origin.
 pub(super) fn drawn_place(places: Option<&DrawnPlaces>, world: &World, entity: Entity) -> Mat4 {
+    place_of(places, entity, world.get::<GlobalTransform>(entity))
+}
+
+/// The same, for a caller that has read the world transform of the entity.
+pub(super) fn place_of(
+    places: Option<&DrawnPlaces>,
+    entity: Entity,
+    global: Option<&GlobalTransform>,
+) -> Mat4 {
     if let Some(place) = places.and_then(|places| places.0.get(&entity)) {
         return *place;
     }
-    let global = world.get::<GlobalTransform>(entity);
     global.map_or(Mat4::IDENTITY, GlobalTransform::matrix)
 }
 

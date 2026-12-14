@@ -115,7 +115,10 @@ pub struct LightingUniform {
     pub num_directional: u32,
     /// Number of lamps.
     pub num_lamps: u32,
-    padding: [u32; 2],
+    /// The factor that all light was multiplied by, from the exposure of the camera. The
+    /// shaders multiply the glow of materials by it (ADR-0040).
+    pub exposure: f32,
+    padding: u32,
     /// How the lists of lamps for parts of the view are ordered.
     pub clusters: ClusterUniform,
 }
@@ -139,10 +142,41 @@ impl Lighting {
     /// Creates the light of a dark scene.
     #[must_use]
     pub fn new() -> Self {
+        let mut uniform = LightingUniform::zeroed();
+        uniform.exposure = 1.0;
         Self {
-            uniform: LightingUniform::zeroed(),
+            uniform,
             lamps: Vec::new(),
         }
+    }
+
+    /// Multiplies all light by `exposure`, the factor of the exposure of the camera, so that
+    /// the picture holds the light as the sensor of the camera receives it (ADR-0040).
+    pub fn expose(&mut self, exposure: f32) {
+        let uniform = &mut self.uniform;
+        let scale = |rgb: &mut [f32; 4]| rgb[..3].iter_mut().for_each(|part| *part *= exposure);
+        scale(&mut uniform.ambient_color);
+        for light in &mut uniform.directional_lights {
+            scale(&mut light.color);
+        }
+        for lamp in &mut self.lamps {
+            scale(&mut lamp.color);
+        }
+        uniform.exposure *= exposure;
+    }
+
+    /// The first directional light, which casts the shadows: the direction towards it, and
+    /// the illuminance that it gives, as the luminance of its colour times its intensity.
+    #[must_use]
+    pub fn sun(&self) -> Option<(Vec3, f32)> {
+        if self.uniform.num_directional == 0 {
+            return None;
+        }
+        let light = &self.uniform.directional_lights[0];
+        let towards = -Vec3::from_slice(&light.direction[..3]);
+        let illuminance =
+            Vec3::from_slice(&light.color[..3]).dot(Vec3::new(0.2126, 0.7152, 0.0722));
+        Some((towards, illuminance))
     }
 
     /// Sets the light that is everywhere.

@@ -6,8 +6,8 @@ use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
 use vibe_text::FontFile;
 
 use crate::asset_handles::{
-    AudioSourceAssets, MaterialAssets, MenuAssets, MeshAssets, SkyboxAssets, TextInWorldAssets,
-    TextOnScreenAssets,
+    AudioSourceAssets, MaterialAssets, MenuAssets, MeshAssets, SkyboxAssets, SpriteAssets,
+    TextInWorldAssets, TextOnScreenAssets,
 };
 use crate::asset_loading::{AssetHandles, AssetWork, Named};
 
@@ -35,6 +35,7 @@ type Marked<'a> = (
     Entity,
     Option<&'a MeshAssets>,
     Option<&'a MaterialAssets>,
+    Option<&'a SpriteAssets>,
     Option<&'a SkyboxAssets>,
     Option<&'a TextOnScreenAssets>,
     Option<&'a TextInWorldAssets>,
@@ -75,14 +76,7 @@ pub(crate) fn mark_entities(
         look_at.extend(waiting.iter());
     }
     if std::mem::take(&mut work.loaded_failed) {
-        let named = |(entity, mesh, material, sky, text, world_text, menu, sound, ..): Marked<
-            '_,
-        >| {
-            let texts = text.is_some() || world_text.is_some() || menu.is_some() || sound.is_some();
-            let names = mesh.is_some() || material.is_some() || sky.is_some() || texts;
-            names.then_some(entity)
-        };
-        look_at.extend(entities.iter().filter_map(named));
+        look_at.extend(entities.iter().filter_map(with_handles));
     }
     look_at.sort_unstable();
     look_at.dedup();
@@ -90,7 +84,8 @@ pub(crate) fn mark_entities(
         let Some(marked) = entities.get(entity) else {
             continue;
         };
-        let (_, mesh, material, sky, text, world_text, menu, sound, is_waiting, is_failed) = marked;
+        let (_, mesh, material, sprite, sky, text, world_text, menu, sound, is_waiting, is_failed) =
+            marked;
         let (mut waits, mut failed) = (false, false);
         let mut count = |named| match state_of(&stores, named) {
             LoadState::Loaded => {}
@@ -99,6 +94,7 @@ pub(crate) fn mark_entities(
         };
         mesh.inspect(|handles| handles.named(&mut count));
         material.inspect(|handles| handles.named(&mut count));
+        sprite.inspect(|handles| handles.named(&mut count));
         sky.inspect(|handles| handles.named(&mut count));
         text.inspect(|handles| handles.named(&mut count));
         world_text.inspect(|handles| handles.named(&mut count));
@@ -115,6 +111,15 @@ pub(crate) fn mark_entities(
             _ => {}
         }
     }
+}
+
+/// The entity, if it names an asset.
+fn with_handles(
+    (entity, mesh, material, sprite, sky, text, world_text, menu, sound, ..): Marked<'_>,
+) -> Option<Entity> {
+    let pictures = material.is_some() || sprite.is_some() || sky.is_some();
+    let texts = text.is_some() || world_text.is_some() || menu.is_some();
+    (mesh.is_some() || pictures || texts || sound.is_some()).then_some(entity)
 }
 
 fn state_of(

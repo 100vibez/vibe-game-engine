@@ -26,7 +26,7 @@ use crate::shell::{install_theme, EditorShell};
 use gpu::Gpu;
 
 pub use egui_painter::{EguiPainter, PainterOptions, Screen};
-pub use scene_picture::GpuHandles;
+pub use scene_picture::{viewport_config, GpuHandles};
 pub use viewport_target::ViewportTarget;
 
 /// How to run the editor window.

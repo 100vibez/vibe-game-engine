@@ -14,7 +14,7 @@ use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, NewEntity, NoticeLevel};
 use vibe_editor::shell::EditorShell;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Camera, DirectionalLight, Mesh, MeshSource, Projection, RenderConfig};
+use vibe_engine::renderer::{Camera, DirectionalLight, Mesh, MeshSource, Projection};
 use vibe_scene::{ComponentData, EntityData, SceneBuilderExt, SceneDocument};
 
 use crate::support::demo::{self, matte};
@@ -60,7 +60,7 @@ fn picture_of_a_game(session: &EditorSession) -> RgbaImage {
     place.looking_at(view.target).camera(camera).build();
     let [width, height] = SIZE;
     crate::support::gpu_driver::keep_driver_loaded();
-    HeadlessRenderer::new(scene, RenderConfig::default(), width, height)
+    HeadlessRenderer::new(scene, vibe_editor::window::viewport_config(), width, height)
         .expect("a renderer")
         .render(1)
         .expect("a picture")

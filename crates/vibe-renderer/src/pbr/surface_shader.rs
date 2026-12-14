@@ -11,6 +11,7 @@
 use wgpu::{BindGroupLayoutEntry, BindingType, ShaderStages};
 
 const SHARED: &str = include_str!("../shaders/surface/shared.wgsl");
+const FOG: &str = include_str!("../shaders/fog.wgsl");
 const OCTAHEDRAL: &str = include_str!("../shaders/octahedral.wgsl");
 const FORWARD: &str = include_str!("../shaders/surface/forward.wgsl");
 const DEFERRED: &str = include_str!("../shaders/surface/deferred.wgsl");
@@ -64,6 +65,7 @@ impl SurfaceShader {
         let pick = |chosen: bool, version, none| if chosen { version } else { none };
         let mut parts = vec![
             SHARED,
+            FOG,
             OCTAHEDRAL,
             pick(self.sun_shadows, SUN_CASCADES, SUN_NONE),
             pick(self.lamp_shadows, LAMPS_SHARED_MAPS, LAMPS_NONE),

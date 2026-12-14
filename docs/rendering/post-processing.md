@@ -67,7 +67,7 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | `Tonemapping::None` | Cuts off everything above 1.0, and changes nothing below. For [2D games](overview.md#a-2d-game) |
 | `Tonemapping::AgX` | Soft. Very bright colours fade to white without changing their hue |
 
-`config.tonemapping` chooses the curve. `config.output.exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it.
+`config.tonemapping` chooses the curve. `config.output.exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. It comes on top of the exposure of the camera, `CameraExposure`, which is applied to the light where it is made ([Light Units and Exposure](light-units.md#exposure)).
 
 ## Automatic exposure
 
@@ -87,8 +87,8 @@ config.output.exposure = 0.5; // a little brighter than what was measured
 
 | Field of `AutoExposure`, in `Exposure::Adapting` | Default | Meaning |
 |---|---|---|
-| `lowest` | `-8.0` | Smallest exposure in stops, for bright pictures |
-| `highest` | `4.0` | Largest exposure in stops, for dark pictures |
+| `lowest` | `-8.0` | Smallest exposure in stops, for bright pictures, around the exposure of the camera |
+| `highest` | `4.0` | Largest exposure in stops, for dark pictures, around the exposure of the camera |
 | `speed_to_bright` | `3.0` | How fast it gets used to more light. At `1.0`, two thirds of the way take a second |
 | `speed_to_dark` | `1.0` | How fast it gets used to the dark |
 
@@ -105,7 +105,7 @@ The darkest and the brightest tenth of the picture do not count, so a small lamp
 
 `config.smoothing` chooses one: `Smoothing::Temporal` for TAA, `Smoothing::Fast(FxaaSettings)` for FXAA, or `Smoothing::None`. To switch while the game runs, change `smoothing` in `RenderConfigResource`; the passes are then built again.
 
-TAA does not know how transparent objects moved. It knows it of [texts in the world](../systems/text.md#text-in-the-world).
+TAA does not know how transparent objects moved. It knows it of [sprites](sprites.md#motion) and of [texts in the world](../systems/text.md#text-in-the-world).
 
 ## Fog
 

@@ -19,6 +19,7 @@
 //! | [`SkyboxPass`] | Procedural/cubemap skybox |
 //! | [`OpaquePass`] | PBR forward rendering for opaque geometry |
 //! | [`TransparentPass`] | Sorted transparent geometry |
+//! | [`SpritePass`] | Sprites in the world |
 //! | [`WorldTextPass`] | Text in the world |
 //! | [`BloomPass`] | Bloom extraction and blur |
 //! | [`TonemapPass`] | HDR to SDR conversion |
@@ -75,6 +76,7 @@ mod scale_pass;
 mod shadow_debug_pass;
 mod shadow_pass;
 mod skybox_pass;
+mod sprite_pass;
 mod ssao_pass;
 mod ssr_pass;
 mod temporal_pass;
@@ -108,6 +110,7 @@ pub use scale_pass::ScalePass;
 pub use shadow_debug_pass::ShadowDebugPass;
 pub use shadow_pass::ShadowPass;
 pub use skybox_pass::SkyboxPass;
+pub use sprite_pass::{SpritePass, SpriteSettings};
 pub use ssao_pass::SsaoPass;
 pub use ssr_pass::SsrPass;
 pub use temporal_pass::TemporalPass;

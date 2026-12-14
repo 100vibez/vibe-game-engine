@@ -33,6 +33,7 @@ mod game_feature;
 pub mod gi;
 pub mod graph;
 mod hdr_target;
+mod kept_buffer;
 mod light;
 mod light_clusters;
 mod light_uniform;
@@ -60,6 +61,7 @@ pub mod objects;
 pub mod shader;
 pub mod shadow;
 pub mod sky;
+pub mod sprite;
 pub mod text;
 pub mod texture_utils;
 pub mod timing;
@@ -69,7 +71,7 @@ pub mod work;
 // High-level exports (recommended)
 
 // Component/resource exports
-pub use camera::{Camera, CameraUniform, Projection};
+pub use camera::{Camera, CameraExposure, CameraUniform, Projection};
 pub use camera_view::{CameraView, Ray};
 pub use error::{RenderError, SurfaceError};
 pub use feature::{Reads, RenderFeature};
@@ -85,7 +87,7 @@ pub use material::{
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
-pub use sky::{SkyMaps, SkyPicture, SkySource, Skybox, SkyboxUniform};
+pub use sky::{PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, Skybox, SkyboxUniform};
 pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
@@ -131,6 +133,11 @@ pub use text::{
     ScreenPlace, ScreenText, TextAlign, TextCounters, TextDraw, TextFacing, TextInWorld, TextLight,
     TextLook, TextOnScreen, TextOutline, TextShadow, TextUnits, WorldText, WorldTextDraw,
     WorldTextFrame, WorldTextPlace, MAX_TEXT_OUTLINE, MAX_WORLD_TEXT_OUTLINE, TEXT_ATLAS_SIZE,
+};
+
+// Pictures in the world (ADR-0038)
+pub use sprite::{
+    PictureRect, Sprite, SpriteFrame, SpritePicture, SpritePlace, SpriteRow, SpriteRun, Sprites,
 };
 
 // Temporal anti-aliasing

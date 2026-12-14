@@ -54,12 +54,14 @@ impl TextureEncoder for BlockCompressionEncoder {
 #[must_use]
 pub fn variant(content: TextureContent, has_alpha: bool, careful: bool) -> CompressionVariant {
     match content {
-        TextureContent::Color => CompressionVariant::BC7(match (has_alpha, careful) {
-            (false, false) => BC7Settings::opaque_ultra_fast(),
-            (false, true) => BC7Settings::opaque_very_fast(),
-            (true, false) => BC7Settings::alpha_ultrafast(),
-            (true, true) => BC7Settings::alpha_very_fast(),
-        }),
+        TextureContent::Color | TextureContent::PremultipliedColor => {
+            CompressionVariant::BC7(match (has_alpha, careful) {
+                (false, false) => BC7Settings::opaque_ultra_fast(),
+                (false, true) => BC7Settings::opaque_very_fast(),
+                (true, false) => BC7Settings::alpha_ultrafast(),
+                (true, true) => BC7Settings::alpha_very_fast(),
+            })
+        }
         TextureContent::Normal | TextureContent::MetallicRoughness => CompressionVariant::BC5,
         TextureContent::Occlusion => CompressionVariant::BC4,
     }
@@ -104,7 +106,7 @@ pub fn blocks_of_level(
 /// neighbours when the texture is read.
 #[must_use]
 pub fn is_close_enough(image: &MipChain, blocks: &[u8]) -> bool {
-    if image.content != TextureContent::Color {
+    if image.content.channels() != 4 {
         return true;
     }
     let level = whole_blocks(&image.levels[0], image.content.channels());

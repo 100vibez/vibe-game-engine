@@ -41,6 +41,7 @@ mod frame;
 mod node;
 mod post;
 mod scene;
+mod sprites;
 mod text;
 
 pub use features::FrameFeatures;

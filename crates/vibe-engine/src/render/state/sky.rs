@@ -1,20 +1,32 @@
 //! The sky of the scene: its picture, and the maps that are drawn from it.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
+use glam::Vec3;
 use vibe_assets::AssetId;
 use vibe_renderer::pass::PassResources;
-use vibe_renderer::{SkyMaps, SkyPicture, SkySource, Skybox};
+use vibe_renderer::{Lighting, SkyMaps, SkyPicture, SkySource, SkySun, Skybox};
 use wgpu::{Device, Queue};
 
 use crate::asset_loading::{Found, Stores};
+use crate::render::extraction::ExtractedSceneData;
+
+/// The light that the sky is drawn with: the sun of the scene, which lights the sky without a
+/// picture, and the factor of the exposure of the camera, which every sky is multiplied by.
+#[derive(Clone, Copy, PartialEq)]
+struct SkyLight {
+    /// The direction towards the sun, and the illuminance that it gives.
+    pub sun: Option<(Vec3, f32)>,
+    pub exposure: f32,
+}
 
 /// What the sky shows now.
 #[derive(Clone, PartialEq)]
 enum Shown {
-    Scene(Skybox),
+    Scene(Skybox, SkyLight),
     /// See `DebugSettings::uniform_sky`.
-    Uniform(f32),
+    Uniform(f32, f32),
 }
 
 /// Keeps the maps of the sky as the scene describes it.
@@ -34,12 +46,17 @@ impl SceneSky {
     /// Draws the maps of the built-in sky, if the frame reads them.
     pub fn new(device: &Device, queue: &Queue, is_read: bool) -> Self {
         let sky = Skybox::procedural();
+        let light = SkyLight {
+            sun: None,
+            exposure: 1.0,
+        };
         let source = SkySource::BuiltIn {
             intensity: sky.intensity,
+            sun: None,
         };
         Self {
             maps: is_read.then(|| SkyMaps::new(device, queue, &source)),
-            shown: Shown::Scene(sky),
+            shown: Shown::Scene(sky, light),
             picture: None,
             waiting: false,
             version: 0,
@@ -63,20 +80,39 @@ impl SceneSky {
         passes.ibl_prefilter_sampler = Some(Arc::clone(maps.sampler()));
     }
 
-    /// Draws the maps again if the sky has changed, or if there are none. `picture` is the
-    /// handle of the picture that `sky` names, and `stores` has its data. A picture that is
-    /// not loaded yet is shown from the frame in which it is.
+    /// Draws the maps again if the sky of `scene` or its light has changed, or if there are
+    /// none, and returns the disc of the sun that the background shows. `stores` has the data
+    /// of the picture that the sky names; a picture that is not loaded yet is shown from the
+    /// frame in which it is.
     pub fn update(
         &mut self,
+        gpu: (&Device, &Queue),
+        scene: &ExtractedSceneData,
+        stores: Stores<'_>,
+        uniform: Option<f32>,
+    ) -> Option<(Vec3, f32)> {
+        let light = SkyLight {
+            sun: scene.lighting.sun(),
+            exposure: scene.exposure,
+        };
+        let sky = (scene.skybox.as_ref(), scene.sky_picture);
+        self.show(gpu, sky, light, stores, uniform);
+        self.sun_disc(&light)
+    }
+
+    /// Draws the maps again if the sky or its light has changed. `picture` is the handle of
+    /// the picture that `sky` names.
+    fn show(
+        &mut self,
         (device, queue): (&Device, &Queue),
-        sky: Option<&Skybox>,
-        picture: Option<AssetId>,
+        (sky, picture): (Option<&Skybox>, Option<AssetId>),
+        light: SkyLight,
         stores: Stores<'_>,
         uniform: Option<f32>,
     ) {
         let wanted = match uniform {
-            Some(brightness) => Shown::Uniform(brightness),
-            None => Shown::Scene(sky.cloned().unwrap_or_default()),
+            Some(brightness) => Shown::Uniform(brightness, light.exposure),
+            None => Shown::Scene(sky.cloned().unwrap_or_default(), light),
         };
         let is_here = |id| !matches!(stores.sky(id), Found::Waiting);
         let arrived = self.waiting && picture.is_some_and(is_here);
@@ -84,20 +120,21 @@ impl SceneSky {
             return;
         }
         let source = match &wanted {
-            Shown::Uniform(brightness) => SkySource::Uniform {
-                brightness: *brightness,
+            Shown::Uniform(brightness, exposure) => SkySource::Uniform {
+                brightness: brightness * exposure,
             },
-            Shown::Scene(sky) => {
+            Shown::Scene(sky, light) => {
                 let file = picture.zip(sky.picture.as_deref());
                 self.load(device, queue, file, stores);
+                let intensity = sky.intensity * light.exposure;
                 match &self.picture {
-                    Some((_, Some(picture))) => SkySource::Picture {
-                        picture,
-                        rotation: sky.rotation.to_radians(),
-                        intensity: sky.intensity,
-                    },
+                    Some((_, Some(picture))) => picture_source(picture, sky, intensity),
                     _ => SkySource::BuiltIn {
-                        intensity: sky.intensity,
+                        intensity,
+                        sun: light.sun.map(|(towards, illuminance)| SkySun {
+                            towards,
+                            illuminance,
+                        }),
                     },
                 }
             }
@@ -108,6 +145,20 @@ impl SceneSky {
         }
         self.shown = wanted;
         self.version += 1;
+    }
+
+    /// The disc of the sun that the background shows: in the sky without a picture, which
+    /// is lit by that sun, with the exposure of the camera. A picture shows its own sun.
+    fn sun_disc(&self, light: &SkyLight) -> Option<(Vec3, f32)> {
+        let Shown::Scene(sky, _) = &self.shown else {
+            return None;
+        };
+        let has_picture = matches!(self.picture, Some((_, Some(_)))) && sky.picture.is_some();
+        if has_picture {
+            return None;
+        }
+        let (towards, illuminance) = light.sun?;
+        Some((towards, illuminance * light.exposure * sky.intensity))
     }
 
     /// Makes the picture of the sky, if it is another one than before.
@@ -142,4 +193,31 @@ impl SceneSky {
             Some((id, picture))
         });
     }
+}
+
+/// The sky of a picture. With an illuminance, the picture is scaled to give it on a horizontal
+/// surface and its sun is cut off (REQ-RND-049); without, its values are cd/m².
+fn picture_source<'a>(picture: &'a SkyPicture, sky: &Skybox, intensity: f32) -> SkySource<'a> {
+    let measured = picture.light();
+    let calibrated = sky.illuminance > 0.0 && measured.horizontal > 0.0;
+    let (scale, sun_limit) = if calibrated {
+        (sky.illuminance / measured.horizontal, measured.sun_limit)
+    } else {
+        (1.0, 0.0)
+    };
+    SkySource::Picture {
+        picture,
+        rotation: sky.rotation.to_radians(),
+        intensity: intensity * scale,
+        sun_limit,
+    }
+}
+
+/// A number that is another one when a light or the sky changes.
+pub(super) fn light_version(lighting: &Lighting, sky: u64) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    sky.hash(&mut hasher);
+    bytemuck::bytes_of(&lighting.uniform).hash(&mut hasher);
+    bytemuck::cast_slice::<_, u8>(&lighting.lamps).hash(&mut hasher);
+    hasher.finish()
 }

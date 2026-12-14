@@ -126,6 +126,58 @@ impl Default for Projection {
     }
 }
 
+/// The exposure of a camera, as a photographer sets it: in EV100, the exposure value at the
+/// sensitivity ISO 100. Put on the entity of a camera, it sets how bright the light of the
+/// scene is shown when that camera is active. Without it, the light is shown as it is.
+///
+/// Sunlit places have about EV100 15, places in the shade of a sunny day about 12, a bright
+/// room about 7, a street at night about 0. Each step of 1 halves the brightness of the
+/// picture.
+///
+/// The light that reaches the sensor of a camera is `exposure()` times the luminance of the
+/// scene, as Lagarde and de Rousiers derive it from the saturation-based speed of ISO 12232
+/// (SIGGRAPH 2014 course, section 5.1): a luminance of 1.2 · 2^EV100 cd/m² reaches 1.
+///
+/// ```
+/// use vibe_renderer::CameraExposure;
+///
+/// let sunny = CameraExposure::default();
+/// assert_eq!(sunny.ev100, 15.0);
+/// let indoors = CameraExposure::new(7.0);
+/// assert!(indoors.exposure() > sunny.exposure());
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CameraExposure {
+    /// The exposure value at ISO 100.
+    pub ev100: f32,
+}
+vibe_core::component!(CameraExposure);
+
+impl CameraExposure {
+    /// The exposure of a sunlit scene.
+    pub const SUNNY: f32 = 15.0;
+
+    /// An exposure of `ev100`.
+    #[must_use]
+    pub fn new(ev100: f32) -> Self {
+        Self { ev100 }
+    }
+
+    /// The factor that turns a luminance in cd/m² into the light that the picture holds:
+    /// 1 / (1.2 · 2^EV100).
+    #[must_use]
+    pub fn exposure(self) -> f32 {
+        1.0 / (1.2 * self.ev100.exp2())
+    }
+}
+
+impl Default for CameraExposure {
+    fn default() -> Self {
+        Self::new(Self::SUNNY)
+    }
+}
+
 /// Camera component
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
