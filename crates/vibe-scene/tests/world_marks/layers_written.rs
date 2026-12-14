@@ -234,3 +234,135 @@ fn req_scene_035_a_world_whose_layers_are_off_is_spawned_without_their_content()
         ]
     );
 }
+
+/// The village with a camp: an instance of the hut that puts its walls, and the owl under
+/// them, into the layer "after".
+fn village_with_camp() -> SceneDocument {
+    let mut village = village();
+    let add = walls(|walls| drop(walls.add.insert("InLayer".to_owned(), layer("after"))));
+    village
+        .entities
+        .push(hut(7, "Camp", 60.0).with_override(add));
+    village
+}
+
+/// REQ-SCENE-038, for a world from its text scene: the layers of a scene are named, each
+/// once and in their order as texts, with the marks that its instances add. An entity
+/// that is not spawned names no layer. Nothing is spawned.
+#[test]
+fn req_scene_038_the_layers_of_a_text_scene_are_named() {
+    let mut world = world();
+    let layers = |world: &mut World, of: &SceneDocument| SceneSpawner::layers_of(world, of);
+
+    let mut village = village_with_camp();
+    let mut flood = in_layer(point(8, "Flood", 0.0, 0.0), "flood");
+    flood.enabled = false;
+    village.entities.push(flood);
+    assert_eq!(
+        layers(&mut world, &village).expect("the layers"),
+        ["after", "before"]
+    );
+    // Only the instance names the layer of this scene.
+    let camp = village_with_camp().entities.pop().expect("the camp");
+    assert_eq!(
+        layers(&mut world, &scene(vec![camp])).expect("the layers"),
+        ["after"]
+    );
+    let none = scene(vec![point(1, "Stone", 0.0, 0.0)]);
+    assert_eq!(layers(&mut world, &none).expect("no layers"), [""; 0]);
+    assert_eq!(spawned_names(&mut world), [""; 0]);
+
+    let no_name = scene(vec![in_layer(point(1, "Stone", 0.0, 0.0), "")]);
+    let error = layers(&mut world, &no_name).expect_err("a mark without a name");
+    assert!(matches!(error, SceneError::LayerName { .. }), "{error}");
+    // A world whose layers are off is not spawned from such a scene either.
+    let spawned = SceneSpawner::spawn_without_layers_reporting(&mut world, &no_name);
+    let error = spawned.expect_err("a mark without a name");
+    assert!(matches!(error, SceneError::LayerName { .. }), "{error}");
+    assert_eq!(spawned_names(&mut world), [""; 0]);
+}
+
+fn names_of(world: &World, spawn: vibe_scene::SceneHandle) -> Vec<String> {
+    let entities = SceneSpawner::entities(world, spawn).expect("the spawn");
+    let names = entities.into_iter().map(|entity| world.get::<Name>(entity));
+    let mut names: Vec<String> = names.map(|name| name.expect("a name").0.clone()).collect();
+    names.sort();
+    names
+}
+
+/// REQ-SCENE-038, for a world from its text scene: the content of one layer is spawned
+/// as a spawn of its own, under the entities of the world that are there already, and is
+/// removed alone. With every layer spawned, the world has the entities of the scene that
+/// is spawned whole.
+#[test]
+fn req_scene_038_a_layer_of_a_text_scene_is_spawned_as_a_spawn_of_its_own() {
+    let mut world = world();
+    let village = village_with_camp();
+    let layer =
+        |world: &mut World, name: &str| SceneSpawner::spawn_layer_reporting(world, &village, name);
+
+    // The entities over the layer are not there yet: nothing is spawned.
+    let early = layer(&mut world, "before").expect_err("the village is not there");
+    assert!(
+        matches!(early, SceneError::ParentNotInWorld { .. }),
+        "{early}"
+    );
+    assert_eq!(spawned_names(&mut world), [""; 0]);
+
+    let rest = SceneSpawner::spawn_without_layers_reporting(&mut world, &village);
+    let (rest, _) = rest.expect("the world spawns");
+    let (after, warnings) = layer(&mut world, "after").expect("the layer spawns");
+    assert_eq!(warnings, []);
+    assert_eq!(names_of(&world, after), ["Owl", "Ruin", "Walls"]);
+    assert_eq!(names_of(&world, rest).len(), 6);
+    let ids = world.resource::<EntityIdMap>().clone();
+    let entity = |number: u128| ids.get_entity(id(number)).expect("the entity");
+    let parent = |world: &World, of| world.get::<vibe_core::Parent>(of).map(|parent| parent.0);
+    assert_eq!(parent(&world, entity(4)), Some(entity(1)));
+
+    let (before, _) = layer(&mut world, "before").expect("the layer spawns");
+    assert_eq!(names_of(&world, before), ["Door", "House"]);
+    let mut whole = self::world();
+    SceneSpawner::spawn_reporting(&mut whole, &village).expect("the scene spawns");
+    assert_eq!(spawned_names(&mut world), spawned_names(&mut whole));
+
+    // A layer that is in the world is not spawned again.
+    let twice = layer(&mut world, "after").expect_err("the layer is there");
+    assert!(matches!(twice, SceneError::IdInWorld { .. }), "{twice}");
+    SceneSpawner::despawn(&mut world, after).expect("the layer is removed");
+    assert_eq!(
+        spawned_names(&mut world),
+        ["Camp", "Door", "House", "Hut", "Owl", "Village", "Walls", "Well"]
+    );
+    layer(&mut world, "after").expect("the layer spawns again");
+    assert_eq!(spawned_names(&mut world).len(), 11);
+
+    // A layer that the scene does not have is a spawn without entities.
+    let (none, _) = layer(&mut world, "storm").expect("a spawn");
+    assert_eq!(names_of(&world, none), [""; 0]);
+}
+
+/// A text scene is not checked as the build checks a world: a mark of a layer under a
+/// mark of a layer is no error there. The entity is of the layer that the nearest mark
+/// names, with everything under it, and cannot be spawned before the entity over it.
+#[test]
+fn req_scene_038_in_a_text_scene_the_nearest_mark_names_the_layer() {
+    let mut world = world();
+    let nested = scene(vec![
+        in_layer(point(1, "Tower", 5.0, 5.0), "before"),
+        in_layer(point(2, "Crack", 0.0, 0.0), "after").with_parent(id(1)),
+        point(3, "Dust", 0.0, 0.0).with_parent(id(2)),
+    ]);
+    let layer =
+        |world: &mut World, name: &str| SceneSpawner::spawn_layer_reporting(world, &nested, name);
+
+    let early = layer(&mut world, "after").expect_err("the tower is not there");
+    assert!(
+        matches!(early, SceneError::ParentNotInWorld { .. }),
+        "{early}"
+    );
+    let (before, _) = layer(&mut world, "before").expect("the layer spawns");
+    assert_eq!(names_of(&world, before), ["Tower"]);
+    let (after, _) = layer(&mut world, "after").expect("the layer spawns");
+    assert_eq!(names_of(&world, after), ["Crack", "Dust"]);
+}

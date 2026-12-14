@@ -15,7 +15,7 @@ use uuid::Uuid;
 pub use built::BuiltWorld;
 pub(crate) use header::WORLD_MARK;
 pub use header::{CellOfWorld, WorldHeader, WORLD_HEADER_VERSION};
-pub(crate) use layers::content as content_of_layers;
+pub(crate) use layers::of_entities as layers_of_entities;
 pub use layers::InLayer;
 pub use marks::AlwaysLoaded;
 use marks::Marks;
