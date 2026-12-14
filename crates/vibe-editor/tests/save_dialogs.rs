@@ -385,7 +385,9 @@ fn req_editor_034_opening_a_project_asks_first_and_cancel_returns_to_the_browser
     assert_eq!(project_name(&harness).as_deref(), Some("Epsilon"));
     let session = &harness.state().session;
     assert_eq!(session.scenes.len(), 1);
-    assert_eq!(session.active_document().map(|d| d.entities.len()), Some(0));
+    let document = session.active_document().expect("a new scene");
+    let names: Vec<&str> = document.entities.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Sun", "Sky", "Camera"], "REQ-EDITOR-097");
 }
 
 #[test]

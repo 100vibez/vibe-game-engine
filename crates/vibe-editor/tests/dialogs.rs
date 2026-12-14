@@ -326,7 +326,7 @@ fn req_editor_032_browse_sets_the_location_and_the_browser_leads_here() {
 // REQ-EDITOR-035: what the editor shows at start.
 
 #[test]
-fn req_editor_035_start_shows_an_empty_scene_and_the_project_browser() {
+fn req_editor_035_start_shows_a_new_scene_and_the_project_browser() {
     let dir = TempDir::new().expect("temp dir");
     let mut shell = EditorShell::new(session(&dir));
     shell.start();
@@ -336,7 +336,13 @@ fn req_editor_035_start_shows_an_empty_scene_and_the_project_browser() {
     assert!(harness.query_by_label_contains("Could not open").is_none());
     let session = &harness.state().session;
     assert_eq!(session.scenes.len(), 1);
-    assert!(session.unsaved_scenes().is_empty(), "the scene is blank");
+    let document = session.active_document().expect("a scene");
+    let names: Vec<&str> = document.entities.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Sun", "Sky", "Camera"], "REQ-EDITOR-097");
+    assert!(
+        session.unsaved_scenes().is_empty(),
+        "the scene is as it was made"
+    );
 }
 
 #[test]
