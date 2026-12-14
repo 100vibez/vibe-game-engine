@@ -19,6 +19,7 @@ mod blit;
 mod bloom;
 mod brdf_lut;
 mod camera;
+mod camera_view;
 pub mod contact_shadows;
 mod context;
 pub mod csm;
@@ -69,6 +70,7 @@ pub mod work;
 
 // Component/resource exports
 pub use camera::{Camera, CameraUniform, Projection};
+pub use camera_view::{CameraView, Ray};
 pub use error::{RenderError, SurfaceError};
 pub use feature::{Reads, RenderFeature};
 pub use game_feature::{Added, GameFeature, Point};

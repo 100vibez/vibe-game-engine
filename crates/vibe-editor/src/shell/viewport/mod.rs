@@ -12,9 +12,9 @@ mod menu;
 mod pick;
 mod toolbar;
 
-use glam::{Mat4, Vec3, Vec4Swizzles};
+use glam::{Vec2, Vec3};
+use vibe_renderer::{CameraView, Ray};
 
-use crate::picking::{self, Ray};
 use crate::session::{EditorSession, GizmoMode};
 
 use super::assets::DraggedAsset;
@@ -175,42 +175,28 @@ fn drop_asset(response: &egui::Response, view: &View, session: &mut EditorSessio
 /// the scene to the pane.
 struct View {
     rect: egui::Rect,
-    view_projection: Mat4,
+    camera: CameraView,
     camera_position: Vec3,
 }
 
 impl View {
     fn new(rect: egui::Rect, session: &EditorSession) -> Self {
-        let aspect = rect.width() / rect.height().max(1.0);
         Self {
             rect,
-            view_projection: session.camera.view_projection_matrix(aspect),
+            camera: session.camera.view(Vec2::new(rect.width(), rect.height())),
             camera_position: session.camera.position(),
         }
     }
 
-    /// The ray from the camera through a point of the pane.
+    /// The ray of what the pane shows at a point of it.
     fn ray(&self, point: egui::Pos2) -> Ray {
         let local = point - self.rect.min;
-        picking::screen_to_ray(
-            local.x,
-            local.y,
-            self.rect.width(),
-            self.rect.height(),
-            self.view_projection,
-        )
+        self.camera.ray((local.x, local.y))
     }
 
     /// Where a point of the scene appears in the pane; `None` when it is behind the camera.
     fn project(&self, point: Vec3) -> Option<egui::Pos2> {
-        let clip = self.view_projection * point.extend(1.0);
-        if clip.w <= f32::EPSILON {
-            return None;
-        }
-        let ndc = clip.xy() / clip.w;
-        Some(egui::pos2(
-            self.rect.left() + (0.5 + ndc.x * 0.5) * self.rect.width(),
-            self.rect.top() + (0.5 - ndc.y * 0.5) * self.rect.height(),
-        ))
+        let local = self.camera.point_of(point)?;
+        Some(self.rect.min + egui::vec2(local.x, local.y))
     }
 }

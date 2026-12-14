@@ -3,8 +3,8 @@
 
 use glam::Vec3;
 use uuid::Uuid;
+use vibe_renderer::Ray;
 
-use crate::picking::Ray;
 use crate::session::{EditorSession, Look};
 
 use super::{markers, View};

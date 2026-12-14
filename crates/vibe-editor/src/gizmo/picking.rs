@@ -1,9 +1,9 @@
 //! Ray picking and intersection helpers for gizmos.
 
 use glam::Vec3;
+use vibe_renderer::Ray;
 
 use super::{GizmoAxis, GizmoMode};
-use crate::picking::Ray;
 
 /// Picks an axis from a ray. Returns the axis and the world point on that axis.
 pub fn pick_axis(
