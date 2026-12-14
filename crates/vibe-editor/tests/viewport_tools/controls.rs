@@ -45,6 +45,12 @@ fn req_editor_140_the_controls_float_over_the_corners_of_the_picture() {
     let left = rect_of(&harness, "Focus on selection");
     let right = rect_of(&harness, "View mode");
     assert!(left.right() < right.left());
+    // No row of buttons between the pane's tab and the picture.
+    let tab = rect_of(&harness, "Viewport");
+    assert!(
+        pane.top() - tab.bottom() < 4.0,
+        "{pane:?} starts under {tab:?}"
+    );
 }
 
 #[test]
