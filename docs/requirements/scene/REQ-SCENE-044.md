@@ -69,7 +69,7 @@ Tests named `req_scene_044_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 - The scenes come after the cells of open worlds. While cells use the whole budget in every frame, a scene does not move on.
 - While a scene is loading, its entities are in the running world without a handle that a game can ask for. A system that looks at all entities sees them.
 - Removing a scene is done in one frame, as before.
-- A change of scene has no form in the background.
+- A change of scene in the background is REQ-SCENE-045 (issue #695).
 - No time was measured. The times of REQ-SCENE-039 are for the same thread and the same budget, with the units of a world.
 
 Tests: `crates/vibe-engine/tests/scene_in_background.rs` and `crates/vibe-engine/tests/scene_in_background_ends.rs`, with the scene and the helpers of `crates/vibe-engine/tests/town_pack/camp.rs`, and `crates/vibe-scene/tests/scene_units.rs`.
@@ -78,4 +78,4 @@ Tests: `crates/vibe-engine/tests/scene_in_background.rs` and `crates/vibe-engine
 
 The other ways that were looked at: to change `Scenes::load` for every scene of a pack, which changes criteria 1 and 3 of REQ-SCENE-025 for every game; and to say that a scene that must not stop a frame is opened as a world, which asks for load points and a grid for a scene that has no use for them.
 
-A change of scene in the background needs a rule for the frames in which the old scene is there and the new one is partly there. It is not set here.
+A change of scene in the background needs a rule for the frames in which the old scene is there and the new one is partly there. It is not set here. REQ-SCENE-045 sets it.
