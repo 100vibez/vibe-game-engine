@@ -17,7 +17,7 @@ pub use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
 pub use bevy_ecs::component::{Component, Tick};
 pub use bevy_ecs::event::Event;
 pub use bevy_ecs::query::{Added, Changed, With, Without};
-pub use bevy_ecs::system::Resource;
+pub use bevy_ecs::resource::Resource;
 pub use bevy_ecs::world::{Mut, Ref};
 
 pub mod engine;
@@ -46,13 +46,29 @@ pub use world::{World, WorldQuery};
 #[doc(hidden)]
 pub mod __library {
     pub use bevy_ecs::component::{
-        Component, ComponentId, Components, RequiredComponents, StorageType,
+        Component, ComponentId, ComponentsRegistrator, Mutable, RequiredComponents, StorageType,
     };
     pub use bevy_ecs::event::Event;
     pub use bevy_ecs::label::DynEq;
+    pub use bevy_ecs::resource::Resource;
     pub use bevy_ecs::schedule::SystemSet;
-    pub use bevy_ecs::storage::Storages;
-    pub use bevy_ecs::system::Resource;
+
+    /// Writes down that a `T` brings an `R`, in the steps of the library's own macro
+    /// for the same: the check for a circle, the rule, then the rules of `R`.
+    pub fn bring<T: Component, R: Component + Default>(
+        requiree: ComponentId,
+        components: &mut ComponentsRegistrator,
+        required: &mut RequiredComponents,
+        depth: u16,
+        stack: &mut Vec<ComponentId>,
+    ) {
+        bevy_ecs::component::enforce_no_required_components_recursion(components, stack);
+        let own = components.register_component::<T>();
+        stack.push(own);
+        components.register_required_components_manual::<T, R>(required, R::default, depth, stack);
+        R::register_required_components(requiree, components, required, depth + 1, stack);
+        stack.pop();
+    }
 }
 
 /// Declares that a type is a component: data that an entity can have.
@@ -77,6 +93,7 @@ macro_rules! component {
         {
             const STORAGE_TYPE: $crate::__library::StorageType =
                 $crate::__library::StorageType::Table;
+            type Mutability = $crate::__library::Mutable;
         }
     };
     ($type:ty) => {
@@ -95,26 +112,17 @@ macro_rules! component_with {
         impl $crate::__library::Component for $type {
             const STORAGE_TYPE: $crate::__library::StorageType =
                 $crate::__library::StorageType::Table;
+            type Mutability = $crate::__library::Mutable;
 
             fn register_required_components(
                 requiree: $crate::__library::ComponentId,
-                components: &mut $crate::__library::Components,
-                storages: &mut $crate::__library::Storages,
+                components: &mut $crate::__library::ComponentsRegistrator,
                 required: &mut $crate::__library::RequiredComponents,
                 depth: u16,
+                stack: &mut ::std::vec::Vec<$crate::__library::ComponentId>,
             ) {
-                components.register_required_components_manual::<Self, $with>(
-                    storages,
-                    required,
-                    <$with as ::core::default::Default>::default,
-                    depth,
-                );
-                <$with as $crate::__library::Component>::register_required_components(
-                    requiree,
-                    components,
-                    storages,
-                    required,
-                    depth + 1,
+                $crate::__library::bring::<Self, $with>(
+                    requiree, components, required, depth, stack,
                 );
             }
         }
@@ -159,6 +167,7 @@ macro_rules! event {
         impl $crate::__library::Component for $type {
             const STORAGE_TYPE: $crate::__library::StorageType =
                 $crate::__library::StorageType::SparseSet;
+            type Mutability = $crate::__library::Mutable;
         }
     };
 }

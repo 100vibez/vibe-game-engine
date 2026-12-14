@@ -11,7 +11,7 @@ description = "The entity component system of the Vibe game engine: the border t
 private-dependencies = ["bevy_ecs"]
 
 [dependencies]
-bevy_ecs = { version = "0.15", default-features = false }
+bevy_ecs = { version = "0.16", default-features = false, features = ["std"] }
 log.workspace = true
 
 [dev-dependencies]

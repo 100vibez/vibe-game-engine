@@ -1,7 +1,8 @@
 //! The system parameters that read and change a resource (REQ-CORE-014).
 
 use bevy_ecs::change_detection::DetectChanges;
-use bevy_ecs::system::{Resource, SystemParam};
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::SystemParam;
 use std::ops::{Deref, DerefMut};
 
 /// A resource, to read.

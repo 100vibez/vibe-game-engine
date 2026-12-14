@@ -58,6 +58,6 @@ pub struct EventWriter<'w, E: Event> {
 impl<E: Event> EventWriter<'_, E> {
     /// Sends one event.
     pub fn send(&mut self, event: E) {
-        self.inner.send(event);
+        self.inner.write(event);
     }
 }
