@@ -6,7 +6,7 @@ use glam::{Quat, Vec3};
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::render::{SceneRenderer, TextureSettings};
 use vibe_engine::renderer::{
-    Camera, LampShadows, Projection, QualityTier, RenderConfig, RenderContext, SunShadows,
+    Camera, LampShadows, QualityTier, RenderConfig, RenderContext, SunShadows,
 };
 use vibe_engine::scene::{EntityData, SceneDocument, SceneError};
 
@@ -139,21 +139,10 @@ pub fn viewport_config() -> RenderConfig {
     }
 }
 
-/// The place and the lens of the editor's camera, as a camera of a scene has them.
+/// The place and the lens of the editor's camera, as a camera of a scene has them: in
+/// perspective or orthographic projection (REQ-EDITOR-144).
 fn engine_camera(camera: &OrbitCamera) -> (Vec3, Quat, Camera) {
-    let place = camera.view_matrix().inverse();
-    let projection = Projection::Perspective {
-        fov: camera.fov,
-        // The renderer takes the aspect ratio of the picture.
-        aspect: 1.0,
-        near: camera.near,
-        far: camera.far,
-    };
-    let lens = Camera {
-        projection,
-        ..Default::default()
-    };
-    (camera.position(), Quat::from_mat4(&place), lens)
+    (camera.position(), camera.rotation(), camera.lens())
 }
 
 /// Shows `scene`. Returns what is wrong with it when a game would refuse it.

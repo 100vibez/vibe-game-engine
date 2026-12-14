@@ -1,10 +1,8 @@
-//! Tests of the tools of the Viewport pane with no window (REQ-EDITOR-024 to REQ-EDITOR-030).
+//! Tests of the tools of the Viewport pane with no window (REQ-EDITOR-024 to REQ-EDITOR-030); its controls, camera and snapping (REQ-EDITOR-140 to REQ-EDITOR-146) are in [`controls`], [`camera`] and [`snapping`], the drops from the Assets pane (REQ-EDITOR-030) in [`drop`].
 //!
-//! Points of the scene are found on screen with the session's camera. With the default camera an entity at the origin gets a gizmo 1.5 units
-//! long: its X arrow runs from (0, 0, 0) to (1.5, 0, 0) and its rings have a radius of 1.2.
-//!
-//! The drops from the Assets pane (REQ-EDITOR-030) are in [`drop`].
-
+//! Points of the scene are found on screen with the session's camera. With the default camera an entity at the origin gets a gizmo 1.5 units long: its X arrow runs from (0, 0, 0) to (1.5, 0, 0) and its rings have a radius of 1.2.
+mod camera;
+mod controls;
 mod drop;
 mod group;
 mod hierarchy;
@@ -13,6 +11,7 @@ mod local_axes;
 mod menu;
 mod no_gizmo;
 mod overlays;
+mod snapping;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, SnapshotOptions};
@@ -190,7 +189,7 @@ fn req_editor_024_a_click_selects_the_entity_under_the_pointer_or_nothing() {
     click_in_scene(&mut harness, Vec3::X * 3.0, egui::Modifiers::NONE);
     assert_eq!(selection(&harness), [far]);
 
-    let empty = harness.state().viewport.rect.left_top() + egui::vec2(20.0, 20.0);
+    let empty = harness.state().viewport.rect.left_bottom() + egui::vec2(20.0, -20.0);
     click_at(&mut harness, empty, egui::Modifiers::NONE);
     assert!(selection(&harness).is_empty());
 }
@@ -214,7 +213,7 @@ fn req_editor_024_ctrl_click_toggles_and_alt_click_does_not_select() {
     assert_eq!(selection(&harness), [far, cube]);
     click_at(&mut harness, cube_at, egui::Modifiers::COMMAND);
     assert_eq!(selection(&harness), [far]);
-    let empty = harness.state().viewport.rect.left_top() + egui::vec2(20.0, 20.0);
+    let empty = harness.state().viewport.rect.left_bottom() + egui::vec2(20.0, -20.0);
     click_at(&mut harness, empty, egui::Modifiers::COMMAND);
     assert_eq!(selection(&harness), [far]);
 

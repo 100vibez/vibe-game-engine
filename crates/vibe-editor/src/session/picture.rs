@@ -18,14 +18,6 @@ use crate::world_transform::{places, world_matrix};
 
 use super::{EditorSession, NoticeLevel};
 
-/// The names of the components that are lights.
-const LIGHTS: [&str; 4] = [
-    "DirectionalLight",
-    "PointLight",
-    "SpotLight",
-    "AmbientLight",
-];
-
 /// What the last picture of the active scene does not show, as its renderer says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PictureReport {
@@ -73,11 +65,27 @@ pub(crate) enum Look {
     Marker(MarkerKind),
 }
 
-/// The kinds of entities that have a marker of their own.
+/// The kinds of entities that have a marker of their own (REQ-EDITOR-147).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MarkerKind {
-    Light,
+    /// A directional light: the sun.
+    Sun,
+    /// A point light.
+    Lamp,
+    /// A spot light.
+    Spot,
+    /// The ambient light of the scene.
+    Ambient,
     Camera,
+    Sky,
+    /// A source of sound.
+    Sound,
+    /// A character, moved by a character controller.
+    Character,
+    /// A door of the game.
+    Door,
+    /// An entity with a collider and nothing to draw: a wall that cannot be seen, a trigger.
+    Collider,
     Other,
 }
 
@@ -249,11 +257,59 @@ fn mesh_of(entity: &EntityData) -> Option<MeshSource> {
 }
 
 fn marker_of(entity: &EntityData) -> MarkerKind {
-    if LIGHTS.iter().any(|name| entity.has_component(name)) {
-        MarkerKind::Light
-    } else if entity.has_component("Camera") {
-        MarkerKind::Camera
-    } else {
-        MarkerKind::Other
+    const KINDS: [(&str, MarkerKind); 10] = [
+        ("DirectionalLight", MarkerKind::Sun),
+        ("PointLight", MarkerKind::Lamp),
+        ("SpotLight", MarkerKind::Spot),
+        ("AmbientLight", MarkerKind::Ambient),
+        ("Camera", MarkerKind::Camera),
+        ("Skybox", MarkerKind::Sky),
+        ("AudioSource", MarkerKind::Sound),
+        ("CharacterController", MarkerKind::Character),
+        ("Door", MarkerKind::Door),
+        ("Collider", MarkerKind::Collider),
+    ];
+    let kind = KINDS.iter().find(|(name, _)| entity.has_component(name));
+    kind.map_or(MarkerKind::Other, |(_, kind)| *kind)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use vibe_scene::ComponentData;
+
+    use super::*;
+
+    fn with(components: &[&str]) -> EntityData {
+        let mut entity = EntityData::new("Entity");
+        for name in components {
+            let data = ComponentData(json!({}));
+            entity.components.insert((*name).to_string(), data);
+        }
+        entity
+    }
+
+    #[test]
+    fn req_editor_147_the_kind_of_a_marker_comes_from_the_components() {
+        let cases = [
+            (&["DirectionalLight"][..], MarkerKind::Sun),
+            (&["PointLight"], MarkerKind::Lamp),
+            (&["SpotLight"], MarkerKind::Spot),
+            (&["AmbientLight"], MarkerKind::Ambient),
+            (&["Camera", "CameraExposure"], MarkerKind::Camera),
+            (&["Skybox"], MarkerKind::Sky),
+            (&["AudioSource"], MarkerKind::Sound),
+            (
+                &["CharacterController", "Collider", "RigidBody"],
+                MarkerKind::Character,
+            ),
+            (&["Door", "Collider", "RigidBody"], MarkerKind::Door),
+            (&["Collider", "LevelExit"], MarkerKind::Collider),
+            (&["Pickup"], MarkerKind::Other),
+            (&[], MarkerKind::Other),
+        ];
+        for (components, kind) in cases {
+            assert_eq!(marker_of(&with(components)), kind, "{components:?}");
+        }
     }
 }
