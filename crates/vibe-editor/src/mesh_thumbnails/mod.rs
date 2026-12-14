@@ -9,11 +9,12 @@ use vibe_assets::gltf_loader::{GltfLoader, GltfScene};
 
 mod draw;
 mod geometry;
+mod scene;
 mod setup;
 mod texture;
 
 /// Size of mesh thumbnails in pixels.
-pub const MESH_THUMBNAIL_SIZE: u32 = 128;
+pub const MESH_THUMBNAIL_SIZE: u32 = 256;
 
 /// Mesh thumbnail renderer.
 ///
@@ -167,39 +168,19 @@ impl MeshThumbnailRenderer {
     /// # Returns
     ///
     /// RGBA pixel data for the thumbnail, or None if the model has no mesh.
+    /// Draws every part of `scene` (see `scene_parts`). None when it has no part.
     pub fn render_scene(
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         scene: &GltfScene,
     ) -> Option<Vec<u8>> {
-        // Get the first mesh and primitive
-        let mesh = scene.meshes.first()?;
-        let primitive = mesh.primitives.first()?;
-
-        // Convert to MeshData
-        let mesh_data = Self::primitive_to_mesh_data(primitive);
-
-        // Get material color and texture
-        let (base_color, texture_index) =
-            Self::get_material_color_and_texture(scene, primitive.material_index);
-
-        // Try to load texture if available
-        let texture_bind_group = texture_index.and_then(|idx| {
-            scene
-                .textures
-                .get(idx)
-                .and_then(|tex| self.create_texture_bind_group(device, queue, tex))
-        });
-
-        // Render the mesh
-        Some(self.render_mesh(
-            device,
-            queue,
-            &mesh_data,
-            base_color,
-            texture_bind_group.as_ref(),
-        ))
+        let textures = self.scene_textures(device, queue, scene);
+        let parts = Self::scene_parts(scene, &textures);
+        if parts.is_empty() {
+            return None;
+        }
+        Some(self.render_parts(device, queue, parts))
     }
 }
 

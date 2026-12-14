@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::{SourceVersion, ThumbnailCache, ThumbnailEntry, ThumbnailError, ThumbnailResult};
 
@@ -19,7 +19,17 @@ impl ThumbnailCache {
         path: &Path,
         version: SourceVersion,
     ) -> Option<ThumbnailEntry> {
-        let kept = fs::read(self.cache_path_for(path)?).ok()?;
+        Self::load_from_dir(&self.cache_dir, path, version)
+    }
+
+    /// The kept picture of `path` in the folder `dir`, if it was made from this `version`.
+    pub(super) fn load_from_dir(
+        dir: &Path,
+        path: &Path,
+        version: SourceVersion,
+    ) -> Option<ThumbnailEntry> {
+        let hash = Self::compute_path_hash(path)?;
+        let kept = fs::read(dir.join(format!("{hash}.{CACHE_EXTENSION}"))).ok()?;
         // [version:24][width:4][height:4][rgba_data:...]
         let buffer = kept.strip_prefix(&version.to_bytes())?;
         if buffer.len() < 8 {
@@ -42,12 +52,6 @@ impl ThumbnailCache {
             height,
             version.modified,
         ))
-    }
-
-    /// Returns the cache file path for a given source file.
-    fn cache_path_for(&self, path: &Path) -> Option<PathBuf> {
-        let hash = Self::compute_path_hash(path)?;
-        Some(self.cache_dir.join(format!("{hash}.{CACHE_EXTENSION}")))
     }
 
     /// Computes a hash string for the given path (used as cache filename).

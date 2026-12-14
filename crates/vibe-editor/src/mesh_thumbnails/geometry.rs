@@ -9,6 +9,10 @@ use vibe_renderer::vertex::Vertex;
 
 use super::MeshThumbnailRenderer;
 
+/// The half size of the picture, as a share of the half size of the model's bounds seen from
+/// the camera: a margin around the model.
+const MARGIN: f32 = 1.06;
+
 /// The vertices of a mesh that can be drawn, and where each old vertex went.
 struct FilteredVertices {
     /// The valid vertices, in their old order.
@@ -148,10 +152,11 @@ impl MeshThumbnailRenderer {
         new_indices
     }
 
-    /// Computes the camera view-projection matrix for thumbnail rendering.
-    pub(super) fn compute_camera(center: Vec3, radius: f32) -> Mat4 {
-        // Ensure minimum radius
-        let radius = radius.max(0.1);
+    /// The view and projection that show the box from `min` to `max` from the front right and
+    /// a little from above, filling the picture with a margin.
+    pub(super) fn camera_for_bounds(min: Vec3, max: Vec3) -> Mat4 {
+        let center = (min + max) * 0.5;
+        let radius = ((max - min).length() * 0.5).max(0.05);
 
         // A glTF file is Y-up, with the front of the model towards +Z: the model is seen
         // from the front right, a little from above.
@@ -160,15 +165,22 @@ impl MeshThumbnailRenderer {
         let eye = center + camera_dir * distance;
         let view = look_at_mat4(eye, center, Vec3::Y);
 
+        // The box's corners as the camera sees them: the picture is as large as they need.
+        let corners = (0..8).map(|i| {
+            let pick = |bit: usize, lo: f32, hi: f32| if i & bit == 0 { lo } else { hi };
+            Vec3::new(
+                pick(1, min.x, max.x),
+                pick(2, min.y, max.y),
+                pick(4, min.z, max.z),
+            )
+        });
+        let extent = corners
+            .map(|corner| view.transform_point3(corner))
+            .fold(0.0_f32, |extent, p| extent.max(p.x.abs()).max(p.y.abs()));
+        let half = extent.max(0.01) * MARGIN;
+
         // Orthographic projection for clean look
-        let proj = directx::orthographic(
-            -radius * 1.2,
-            radius * 1.2,
-            -radius * 1.2,
-            radius * 1.2,
-            0.01,
-            distance * 3.0,
-        );
+        let proj = directx::orthographic(-half, half, -half, half, 0.01, distance * 3.0);
 
         proj * view
     }

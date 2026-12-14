@@ -6,12 +6,12 @@
 | Area | Editor |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #70; issue #47; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Source | Issue #70; issue #47; issue #667; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
 ## Requirement
 
-While a search text is entered or a type filter other than All is chosen, the grid of the Assets pane SHALL show the files of the whole content folder that match both, and only those.
+While a search text is entered or a filter by kind other than All kinds is chosen, the grid of the Assets pane SHALL show the files of the whole content folder that match both, and only those.
 
 ## Rationale
 
@@ -20,9 +20,9 @@ A project's files are spread over many folders; searching folder by folder is sl
 ## Acceptance criteria
 
 1. A file matches the search text when its path inside the content folder contains the text, upper and lower case alike.
-2. The filters are All, Meshes (`.gltf`, `.glb`), Textures (`.png`, `.jpg`, `.jpeg`), Scenes (a name that ends in `.vscene`, REQ-EDITOR-060) and Other (any other file). Exactly one is chosen, and it is shown selected.
-3. The line above the grid says how many files were found, as "2 found in Content". With none, the grid says "No assets match".
-4. Clear, shown while there is a search text, empties it; with the filter All the grid shows the chosen folder again.
+2. The filter is a pill with the funnel icon and the name of the filter chosen, which opens a menu of All kinds, Models, Textures, Skies, Sounds, Scenes and Other, each with the icon of its kind (REQ-EDITOR-131). Exactly one is chosen; it is shown selected in the menu, and a pill of a filter other than All kinds is tinted with the accent.
+3. The breadcrumbs say "Search results" and how many files were found, as "2 found". With none, the grid shows the empty state of REQ-EDITOR-134.
+4. Clear, a button inside the field shown while there is a search text, empties it; with the filter All kinds the grid shows the chosen folder again.
 
 ## Verification
 
