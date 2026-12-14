@@ -127,11 +127,7 @@ impl SceneSky {
                 self.load(device, queue, file, stores);
                 let intensity = sky.intensity * light.exposure;
                 match &self.picture {
-                    Some((_, Some(picture))) => SkySource::Picture {
-                        picture,
-                        rotation: sky.rotation.to_radians(),
-                        intensity,
-                    },
+                    Some((_, Some(picture))) => picture_source(picture, sky, intensity),
                     _ => SkySource::BuiltIn {
                         intensity,
                         sun: light.sun.map(|(towards, illuminance)| SkySun {
@@ -195,5 +191,23 @@ impl SceneSky {
             }
             Some((id, picture))
         });
+    }
+}
+
+/// The sky of a picture. With an illuminance, the picture is scaled to give it on a horizontal
+/// surface and its sun is cut off (REQ-RND-049); without, its values are cd/m².
+fn picture_source<'a>(picture: &'a SkyPicture, sky: &Skybox, intensity: f32) -> SkySource<'a> {
+    let measured = picture.light();
+    let calibrated = sky.illuminance > 0.0 && measured.horizontal > 0.0;
+    let (scale, sun_limit) = if calibrated {
+        (sky.illuminance / measured.horizontal, measured.sun_limit)
+    } else {
+        (1.0, 0.0)
+    };
+    SkySource::Picture {
+        picture,
+        rotation: sky.rotation.to_radians(),
+        intensity: intensity * scale,
+        sun_limit,
     }
 }

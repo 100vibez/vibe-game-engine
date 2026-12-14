@@ -353,7 +353,7 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 "Skybox": { "intensity": 1.0 }
 ```
 
-`intensity` is required. Without a picture, the sky is that of a clear day lit by the first directional light. See [Image-Based Lighting](../rendering/ibl.md).
+`intensity` is required. Without a picture, the sky is that of a clear day lit by the first directional light. With a picture, `"illuminance": 20000.0` scales it to give a horizontal surface that many lux without its sun, which it cuts off ([Light Units and Exposure](../rendering/light-units.md#the-sky)). See [Image-Based Lighting](../rendering/ibl.md).
 
 ### CameraExposure
 

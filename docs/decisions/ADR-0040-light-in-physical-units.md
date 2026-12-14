@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-14 |
-| Serves | REQ-RND-047, REQ-RND-048, REQ-EDITOR-088. Issue #658 |
+| Serves | REQ-RND-047, REQ-RND-048, REQ-RND-049, REQ-EDITOR-088. Issue #658 |
 
 ## Context
 
@@ -48,6 +48,28 @@ Without a directional light, the sky without a picture is dark.
 Without `CameraExposure`, the factor is 1: the light is shown as it is, as before. Automatic exposure (`Exposure::Adapting`) works on the light after this factor, so its limits are in stops around the exposure of the camera.
 
 The editor draws the scene with the exposure of the scene's active camera, so the viewport shows what the game shows.
+
+### 4. A picture of the sky is set by the illuminance that it gives without its sun (amendment of 2026-12-14)
+
+The demo's levels got a picture of a partly cloudy sky. Its values are relative, about 1, as in most pictures that are not calibrated. With the exposure of a sunny day it was black, and shadows had no light from the sky. Its sun is a few texels of up to 72,000 that give three times the light of the rest of it.
+
+A `Skybox` with a picture has an `illuminance`: the lux that the sky gives a horizontal surface without its sun. When it is greater than 0:
+- the texels brighter than 64 times the median above the horizon are the sun, and are cut off to that luminance;
+- the picture is scaled so that the rest gives that illuminance, measured once when the picture is loaded.
+
+The scene's directional light is then the only sun, and nothing is lit by the sun twice. Without `illuminance`, the values of the picture are cd/m² times `intensity`, as before.
+
+A clear sky gives 10,000 to 20,000 lux with the sun at 48 degrees, by the same tables of ESRA. The demo's partly cloudy sky gets 20,000, the upper end, because its clouds are lit by the sun.
+
+Options considered:
+
+1. **A factor only (`intensity` in cd/m² per value).** The person has to know the values of the picture. Kept as the case without `illuminance`.
+2. **Calibrate by the luminance of a part of the picture,** such as the zenith. One point of a cloudy sky says little about its light.
+3. **Calibrate by the illuminance with the sun of the picture.** The sun of the picture would light the scene a second time beside the directional light, and its few texels decide the scale.
+4. **Calibrate by the illuminance without the sun, and cut the sun off.** Chosen. It is the quantity that the tables of daylight give, and the directional light keeps its shadows.
+5. **Find the sun of the picture and make the directional light from it.** Possible later: the direction is known from the brightest texels, but not the illuminance, since pictures clip their sun.
+
+The cut-off factor of 64 is chosen, not measured over many pictures. With the demo's picture, factors from 16 to 256 change the measured light by 12 %.
 
 ## Options considered
 

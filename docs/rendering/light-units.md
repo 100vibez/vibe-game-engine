@@ -10,7 +10,8 @@ The renderer takes light in the units of real light ([REQ-RND-047](../requiremen
 | `PointLight::intensity`, `SpotLight::intensity` | candela | The illuminance at 1 m, which falls with the square of the distance. A light of `L` lumens that shines in all directions has `L / 4π` candela |
 | `Material::emissive` × `emissive_intensity` | cd/m² | The luminance of the glow, as that of a screen |
 | `AmbientLight` color × intensity | cd/m² | The luminance of light that comes from everywhere. A scene without one has 0.1 |
-| `Skybox::intensity` | factor | Without a picture: of the sky of a clear day, which the sun of the scene lights. With a picture: cd/m² for a value of 1 in the picture |
+| `Skybox::intensity` | factor | Without a picture: of the sky of a clear day, which the sun of the scene lights. With a picture and no `illuminance`: cd/m² for a value of 1 in the picture |
+| `Skybox::illuminance` | lux | With a picture: what the sky gives a horizontal surface without its sun. The picture is scaled to it, and its sun is cut off |
 | `CameraExposure::ev100` | EV100 | The exposure value at ISO 100 |
 
 The Inspector of the editor shows the unit next to each of these fields.
@@ -31,7 +32,17 @@ The Inspector of the editor shows the unit next to each of these fields.
 
 A `Skybox` without a picture is the sky of a clear day: the light of the sun scattered by the air (Hillaire 2020). The sun is the first directional light of the scene, the one that casts shadows. The sky follows its direction (blue overhead at noon, orange near the horizon at sunset) and its illuminance: on a horizontal surface, the sky adds about a sixth of the light that the sun gives, as a clear sky does ([REQ-RND-048](../requirements/rendering/REQ-RND-048.md)). The background shows the disc of the sun.
 
-Without a directional light, the sky without a picture is dark. A sky with a picture is as its picture is.
+Without a directional light, the sky without a picture is dark.
+
+A picture of the sky is seldom calibrated: its values are relative, and its sun is a few very bright texels. Give it an `illuminance` ([REQ-RND-049](../requirements/rendering/REQ-RND-049.md)). The texels brighter than 64 times the median of the sky are taken as its sun and cut off, because the directional light is the sun of the scene. The rest is scaled to give a horizontal surface that many lux. Turn the picture (`rotation`) so that its sun is where the directional light comes from.
+
+| Sky, without the sun | Illuminance on a horizontal surface |
+|---|---|
+| Clear, sun at 60 degrees | 10,000 to 21,000 lux |
+| Clear, sun at 30 degrees | 9,000 to 18,000 lux |
+| With clouds that the sun lights | more, up to 60,000 lux |
+
+The clear skies are the model of the European Solar Radiation Atlas for a Linke turbidity of 2.5 to 4.5, with 120 lumens for each watt of the light of the sky. The largest light from the sky is the one measured in the UK (both in the annex to CIBSE Guide A, 2015).
 
 ## Exposure
 
@@ -40,7 +51,7 @@ Without a directional light, the sky without a picture is dark. A sky with a pic
 | Scene | EV100 |
 |---|---|
 | Snow or sand in the sun | 16 |
-| A sunny day | 15 |
+| A sunny day (f/16 at 1/100 s, the "sunny 16" rule) | 14.6 to 15 |
 | In the shade on a sunny day, or a cloudy day | 12 to 13 |
 | A bright office | 7 to 8 |
 | A room at home in the evening | 5 to 6 |
@@ -61,9 +72,11 @@ With automatic exposure (`Exposure::Adapting`), the renderer measures the pictur
 The scenes of the demo use these values:
 
 ```json
-"DirectionalLight": { "intensity": 100000.0, "color": [1.0, 0.95, 0.88], "direction": [-0.4, -1.0, -0.3], "cast_shadows": true },
-"Skybox": { "intensity": 1.0 },
-"CameraExposure": { "ev100": 15.0 }
+"DirectionalLight": { "intensity": 100000.0, "color": [1.0, 0.95, 0.88], "direction": [-0.536, -0.742, -0.402], "cast_shadows": true },
+"Skybox": { "picture": "Content/Fetched/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr", "rotation": -92.7, "illuminance": 20000.0 },
+"CameraExposure": { "ev100": 14.6 }
 ```
+
+The picture is turned so that its sun, at 48 degrees, is where the directional light comes from. Without a picture, the sky of a clear day follows the directional light by itself.
 
 The colour of the sun is that of daylight at about 5,500 K. Fog keeps a colour that the exposure does not change, so it suits a scene at EV100 −0.26 and is too dark in a sunny one.

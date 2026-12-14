@@ -16,18 +16,18 @@ use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{
     CameraExposure, DirectionalLight, Material, PointLight, RenderConfig, Skybox,
 };
-use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
+use vibe_engine::scene::{ComponentData, SceneBuilderExt, SceneDocument};
 
 /// The illuminance of a clear-day sun on a surface that faces it, in lux.
-const SUN: f32 = 100_000.0;
+pub(crate) const SUN: f32 = 100_000.0;
 /// The exposure of a sunny day.
-const SUNNY: f32 = 15.0;
+pub(crate) const SUNNY: f32 = 15.0;
 /// The part of the illuminance of the sun on a horizontal surface that the sky adds, with
 /// the sun at 60 degrees: from a Linke turbidity of 2.5 to one of 4.5.
-const SKY_PART: [f32; 2] = [0.11, 0.28];
+pub(crate) const SKY_PART: [f32; 2] = [0.11, 0.28];
 
 /// A scene that the camera sees with the exposure of a sunny day.
-fn sunny_scene(eye: Vec3, target: Vec3) -> TestScene {
+pub(crate) fn sunny_scene(eye: Vec3, target: Vec3) -> TestScene {
     exposed_scene(eye, target, SUNNY)
 }
 
@@ -47,13 +47,13 @@ fn exposed_scene(eye: Vec3, target: Vec3, ev100: f32) -> TestScene {
 }
 
 /// A sun of [`SUN`] lux that shines from `towards`, with shadows.
-fn sun(towards: Vec3, color: Vec3) -> DirectionalLight {
+pub(crate) fn sun(towards: Vec3, color: Vec3) -> DirectionalLight {
     DirectionalLight::new(-towards, color)
         .with_intensity(SUN)
         .with_shadows(true)
 }
 
-fn config() -> RenderConfig {
+pub(crate) fn config() -> RenderConfig {
     let mut config = RenderConfig::default();
     cast_shadows(&mut config);
     config
@@ -61,7 +61,7 @@ fn config() -> RenderConfig {
 
 /// The luminance of a pixel of a picture of the light, in cd/m², from the light that the
 /// picture holds with the exposure of a sunny day: the average of a block of 5 by 5.
-fn luminance(light: &Rgba32FImage, (x, y): (u32, u32)) -> f32 {
+pub(crate) fn luminance(light: &Rgba32FImage, (x, y): (u32, u32)) -> f32 {
     let mut sum = 0.0;
     for py in y - 2..=y + 2 {
         for px in x - 2..=x + 2 {
@@ -72,49 +72,67 @@ fn luminance(light: &Rgba32FImage, (x, y): (u32, u32)) -> f32 {
     sum / 25.0 / CameraExposure::new(SUNNY).exposure()
 }
 
-/// REQ-RND-047 and REQ-RND-048: a sun of 100,000 lux at 60 degrees gives a grey floor the
-/// luminance that its illuminance gives, and the sky adds the part that a clear sky adds.
-#[test]
-fn req_rnd_048_the_sky_adds_to_the_sun_what_a_clear_sky_adds() {
+/// The elevation of the sun of the tests of the floor, for which the limits are given.
+pub(crate) const ELEVATION_DEGREES: f32 = 60.0;
+/// The albedo of the floor.
+pub(crate) const ALBEDO: f32 = 0.5;
+
+/// A floor of [`ALBEDO`] under a sun of [`SUN`] lux at [`ELEVATION_DEGREES`], with a wall
+/// that throws its shadow towards -x, and the sky `sky`.
+pub(crate) fn floor_under(sky: &Skybox) -> TestScene {
     let mut scene = sunny_scene(Vec3::new(0.0, 8.0, 14.0), Vec3::ZERO);
-    let elevation = 60.0_f32.to_radians();
+    let sky = ComponentData::from_value(sky).expect("a sky is data");
+    let entity = scene.doc.entities.iter_mut().find(|e| e.name == "Sky");
+    let entity = entity.expect("the scene has its sky");
+    entity.components.insert("Skybox".to_string(), sky);
+    let elevation = ELEVATION_DEGREES.to_radians();
     let towards = Vec3::new(elevation.cos(), elevation.sin(), 0.0);
     scene.sun(sun(towards, Vec3::ONE));
-    let albedo = 0.5;
     let floor = Material {
         roughness: 1.0,
-        ..matte(albedo, albedo, albedo)
+        ..matte(ALBEDO, ALBEDO, ALBEDO)
     };
+    let plane = scene.doc.spawn_plane().scale(60.0, 1.0, 60.0);
+    plane.material(floor).build();
+    let wall = (Vec3::new(0.0, 2.0, 0.0), Vec3::new(1.0, 4.0, 6.0));
+    scene.cube(wall.0, wall.1, matte(0.5, 0.5, 0.5));
     scene
-        .doc
-        .spawn_plane()
-        .scale(60.0, 1.0, 60.0)
-        .material(floor)
-        .build();
-    // A wall that throws its shadow towards -x.
-    scene.cube(
-        Vec3::new(0.0, 2.0, 0.0),
-        Vec3::new(1.0, 4.0, 6.0),
-        matte(0.5, 0.5, 0.5),
-    );
-    let mut renderer = require_gpu!(scene.renderer(&config()));
+}
+
+/// The luminance of the floor of [`floor_under`] in the sun and in the shadow of the wall.
+pub(crate) fn lit_and_shaded(scene: &TestScene) -> Option<(f32, f32)> {
+    let mut renderer = scene.renderer(&config())?;
     let light = renderer.render_hdr(2).expect("a frame should render");
     let at = |world| scene.pixel(world, WIDTH, HEIGHT);
     let lit = luminance(&light, at(Vec3::new(4.0, 0.0, 2.0)));
     let shaded = luminance(&light, at(Vec3::new(-1.6, 0.0, 1.0)));
+    Some((lit, shaded))
+}
 
-    // A matt surface of albedo a under an illuminance E has the luminance a E / pi.
-    let from_sun = (lit - shaded) * std::f32::consts::PI / albedo;
-    let expected = SUN * elevation.sin();
-    assert!(
-        (from_sun / expected - 1.0).abs() < 0.1,
-        "the sun gives {from_sun} lux on the floor, and {expected} are expected"
-    );
+/// Fails unless the sky adds to the floor the part of the light of the sun that a clear sky
+/// adds, [`SKY_PART`].
+pub(crate) fn assert_clear_sky_part(lit: f32, shaded: f32) {
     let part = shaded / (lit - shaded);
     assert!(
         (SKY_PART[0]..=SKY_PART[1]).contains(&part),
         "the sky adds {part} of the light of the sun, {SKY_PART:?} are expected"
     );
+}
+
+/// REQ-RND-047 and REQ-RND-048: a sun of 100,000 lux at 60 degrees gives a grey floor the
+/// luminance that its illuminance gives, and the sky adds the part that a clear sky adds.
+#[test]
+fn req_rnd_048_the_sky_adds_to_the_sun_what_a_clear_sky_adds() {
+    let scene = floor_under(&Skybox::procedural());
+    let (lit, shaded) = require_gpu!(lit_and_shaded(&scene));
+    // A matt surface of albedo a under an illuminance E has the luminance a E / pi.
+    let from_sun = (lit - shaded) * std::f32::consts::PI / ALBEDO;
+    let expected = SUN * ELEVATION_DEGREES.to_radians().sin();
+    assert!(
+        (from_sun / expected - 1.0).abs() < 0.1,
+        "the sun gives {from_sun} lux on the floor, and {expected} are expected"
+    );
+    assert_clear_sky_part(lit, shaded);
 }
 
 /// A floor and a wall under a sun, with a lamp and a glowing cube, all `brightness` times

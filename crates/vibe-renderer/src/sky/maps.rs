@@ -13,11 +13,13 @@ use crate::work::{CountedDevice, CountedQueue};
 
 mod cube_map;
 mod groups;
+mod picture_light;
 mod pipelines;
 mod tables;
 
 use cube_map::CubeMap;
 use groups::Groups;
+pub use picture_light::PictureLight;
 use pipelines::Pipelines;
 use tables::AirTables;
 
@@ -45,6 +47,7 @@ pub struct SkyPicture {
     view: TextureView,
     /// Tells it apart from other pictures, for the bindings that read it.
     number: u64,
+    light: PictureLight,
 }
 
 impl SkyPicture {
@@ -94,7 +97,15 @@ impl SkyPicture {
             size: (width / 4).clamp(1, MAX_SIZE).next_power_of_two(),
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             number: next_number(),
+            light: picture_light::measure(width as usize, pixels),
         })
+    }
+
+    /// How bright its sun is, and the illuminance that the rest of it gives a horizontal
+    /// surface, in the values of the picture.
+    #[must_use]
+    pub fn light(&self) -> PictureLight {
+        self.light
     }
 }
 
@@ -116,10 +127,13 @@ pub enum SkySource<'a> {
     /// used for checking the light model.
     Uniform { brightness: f32 },
     /// A picture, turned to the left by an angle in radians.
+    /// Texels brighter than `sun_limit` (in the values of the picture) are cut off to it,
+    /// so that the sun of the picture is left to the scene's directional light; 0 keeps them.
     Picture {
         picture: &'a SkyPicture,
         rotation: f32,
         intensity: f32,
+        sun_limit: f32,
     },
 }
 
@@ -135,7 +149,9 @@ struct Params {
     /// The roughness of each level of the map for mirrors, per level.
     roughness_step: f32,
     size: f32,
-    _padding: [f32; 2],
+    /// The luminance that texels of a picture are cut off at, or 0.
+    sun_limit: f32,
+    _padding: f32,
     /// Direction towards the sun, and its illuminance; 0 without a sun.
     sun: [f32; 4],
 }
@@ -300,7 +316,8 @@ impl SkyMaps {
             rotation: 0.0,
             roughness_step: 1.0 / (MIRRORED_LEVELS - 1) as f32,
             size: self.sky.texture.width() as f32,
-            _padding: [0.0; 2],
+            sun_limit: 0.0,
+            _padding: 0.0,
             sun: [0.0; 4],
         };
         let mut picture = (0, None);
@@ -317,8 +334,10 @@ impl SkyMaps {
                 picture: shown,
                 rotation,
                 intensity,
+                sun_limit,
             } => {
                 picture = (shown.number, Some(&shown.view));
+                params.sun_limit = sun_limit.max(0.0);
                 (params.kind, params.intensity, params.rotation) = (2, *intensity, *rotation);
             }
         }

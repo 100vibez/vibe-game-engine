@@ -19,7 +19,10 @@ struct Params {
     roughness_step: f32,
     // Pixels along a side of the sky's faces
     size: f32,
-    _padding: vec2<f32>,
+    // The luminance that texels of a picture are cut off at, so that its sun is left to the
+    // directional light of the scene; 0 keeps them
+    sun_limit: f32,
+    _padding: f32,
     // Direction towards the sun (xyz), and the illuminance that it gives on the ground (w),
     // for the sky without a picture. 0 when there is no sun.
     sun: vec4<f32>,
@@ -83,6 +86,10 @@ fn fs_sky(in: VertexOutput) -> @location(0) vec4<f32> {
         let turn = atan2(direction.x, -direction.z) + params.rotation;
         let uv = vec2<f32>(turn / (2.0 * PI) + 0.5, acos(direction.y) / PI);
         light = textureSampleLevel(picture, map_sampler, uv, 0.0).rgb;
+        let luminance = dot(light, LUMINANCE);
+        if params.sun_limit > 0.0 && luminance > params.sun_limit {
+            light *= params.sun_limit / luminance;
+        }
     }
     // Not more than the maps can hold.
     return vec4<f32>(min(light * params.intensity, vec3<f32>(65504.0)), 1.0);

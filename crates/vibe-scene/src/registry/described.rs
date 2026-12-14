@@ -101,6 +101,7 @@ impl ComponentRegistry {
         self.describe(
             sky.field("picture", FieldKind::asset(&["hdr"]))
                 .unit("intensity", SKY)
+                .unit("illuminance", LUX)
                 .unit("rotation", DEGREES),
         );
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
@@ -239,6 +240,7 @@ mod tests {
         );
         assert_eq!(unit("CameraExposure", "ev100").as_deref(), Some("EV100"));
         assert!(unit("Skybox", "intensity").is_some());
+        assert_eq!(unit("Skybox", "illuminance").as_deref(), Some("lux"));
         // The file of component types keeps them.
         let read = ComponentTypes::from_text(&types.to_text()).expect("read back");
         assert_eq!(read, types);
