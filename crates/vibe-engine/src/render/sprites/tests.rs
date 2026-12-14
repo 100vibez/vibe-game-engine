@@ -64,7 +64,7 @@ fn req_rnd_045_a_sprite_knows_its_place_of_the_frame_before_in_any_order() {
     let before = [sprite(a, Vec3::X), sprite(b, Vec3::Y)];
     let before = before.map(|sprite| (sprite.entity, sprite.row.place));
     // Now b is drawn first, and c is new.
-    let now = [b, c, a].map(|entity| sprite(entity, Vec3::Z));
-    let places = places_before(&before, now.iter());
-    assert_eq!(places, [before[1].1, now[1].row.place, before[0].1]);
+    let now = [b, c, a].map(|entity| (entity, sprite(entity, Vec3::Z).row.place));
+    let places = places_before(&before, now.into_iter());
+    assert_eq!(places, [before[1].1, now[1].1, before[0].1]);
 }

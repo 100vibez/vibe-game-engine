@@ -134,7 +134,7 @@ pub mod prelude {
 
     // ===== SPRITES =====
     pub use crate::assets::Sheet;
-    pub use crate::renderer::{PictureRect, Sprite};
+    pub use crate::renderer::{PictureRect, PixelArtView, Sprite};
     pub use crate::sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
 
     // ===== MENUS =====

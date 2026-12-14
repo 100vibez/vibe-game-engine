@@ -126,7 +126,7 @@ mod tests {
     }
 
     fn model_paths(world: &mut World) -> Vec<String> {
-        let scene = extract_scene_data(world, 1.0);
+        let scene = extract_scene_data(world, (1, 1));
         let models = scene
             .entities
             .iter()
@@ -144,7 +144,7 @@ mod tests {
         let mut world = world_with_assets();
         world.insert_resource(AssetRoot::new("/games/chess"));
 
-        let scene = extract_scene_data(&mut world, 1.0);
+        let scene = extract_scene_data(&mut world, (1, 1));
 
         let material = scene
             .entities
@@ -179,7 +179,7 @@ mod tests {
         let mut world = world_with_assets();
         world.insert_resource(AssetRoot::new("/games/chess"));
 
-        extract_scene_data(&mut world, 1.0);
+        extract_scene_data(&mut world, (1, 1));
 
         let mut meshes = world.query::<&Mesh>();
         let written = meshes.iter(&world).any(
@@ -194,7 +194,7 @@ mod tests {
     fn req_asset_004_the_copies_hold_the_handles_of_the_table() {
         let mut world = world_with_assets();
         world.spawn((Transform::default(), Mesh::asset("models/hero.glb")));
-        let scene = extract_scene_data(&mut world, 1.0);
+        let scene = extract_scene_data(&mut world, (1, 1));
         let names = world.get_resource::<AssetNames>().expect("the table");
 
         let hero = names.find::<GltfScene>("models/hero.glb").map(|h| h.id());
