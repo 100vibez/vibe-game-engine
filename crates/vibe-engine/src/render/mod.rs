@@ -19,6 +19,7 @@ mod model;
 mod overlay;
 mod scene_renderer;
 mod setup;
+mod sprites;
 mod state;
 #[cfg(test)]
 mod test_gpu;

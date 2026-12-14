@@ -33,6 +33,8 @@ impl RenderState {
         };
         self.material_bind_group_cache
             .retain(|textures, _| all_kept(textures));
+        self.sprites
+            .forget_pictures(|id| stores.is_loaded(Named::Image(id)));
         self.copies
             .bind_groups
             .retain(|textures, _| all_kept(textures));

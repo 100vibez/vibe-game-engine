@@ -38,6 +38,7 @@ mod scene_renderer;
 mod settings;
 mod shadow_maps;
 mod shadows;
+mod sprites;
 mod temporal;
 mod text_in_world;
 mod text_on_screen;

@@ -128,6 +128,9 @@ pub mod prelude {
         TextUnits,
     };
 
+    // ===== SPRITES =====
+    pub use crate::renderer::{PictureRect, Sprite};
+
     // ===== MENUS =====
     pub use crate::ui::{BoxLook, Menu, MenuLook, MenuPressed, MenuState};
 
@@ -164,7 +167,7 @@ pub mod prelude {
     // ===== ASSETS =====
     pub use crate::asset_handles::{
         AssetPlugin, AudioSourceAssets, ColliderAssets, MaterialAssets, MenuAssets, MeshAssets,
-        SkyboxAssets, TextInWorldAssets, TextOnScreenAssets,
+        SkyboxAssets, SpriteAssets, TextInWorldAssets, TextOnScreenAssets,
     };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
     pub use crate::asset_loading::{AssetFailed, AssetLoaded};

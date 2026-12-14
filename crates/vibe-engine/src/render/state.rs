@@ -3,7 +3,7 @@
 //! This module provides `RenderState`, a slim resource that manages GPU context
 //! and orchestrates rendering through vibe-renderer's render graph executor.
 
-use self::sky::SceneSky;
+use self::sky::{light_version, SceneSky};
 use super::mesh_cache::MeshCache;
 use super::model::Model;
 use super::text::FrameText;
@@ -11,7 +11,6 @@ use super::textures::{MaterialTextures, Textures};
 use super::TextureSettings;
 use crate::asset_loading::Stores;
 use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, RwLock};
 use vibe_assets::AssetId;
 use vibe_renderer::{
@@ -22,14 +21,15 @@ use vibe_renderer::{
     pass::{FrameSettings, PassResources, TargetViews},
     texture_utils::DefaultTextures,
     DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets, HdrRenderTarget,
-    LampShadows, Lighting, PipelineBuilder, QualityTier, RenderConfig, RenderContext,
-    RenderWorldData, Smoothing, SunShadows, MAX_CASCADES,
+    LampShadows, PipelineBuilder, QualityTier, RenderConfig, RenderContext, RenderWorldData,
+    Smoothing, SunShadows, MAX_CASCADES,
 };
 
 pub(super) mod counts;
 mod material_textures;
 mod scene_objects;
 mod sky;
+mod sprites;
 mod targets;
 mod world_text;
 
@@ -90,6 +90,8 @@ pub struct RenderState {
 
     /// Draws the texts of the scene, and the debug overlay.
     pub(crate) text: FrameText,
+    /// The sprites of the scene.
+    sprites: super::sprites::SceneSprites,
 
     /// The configuration that the passes draw with, and what follows from it.
     settings: FrameSettings,
@@ -196,6 +198,7 @@ impl RenderState {
             material_bind_group_cache: HashMap::new(),
             material_bind_group_layout,
             text,
+            sprites: Default::default(),
             settings,
             pipeline_config,
             graph_pipeline,
@@ -437,6 +440,7 @@ impl RenderState {
         pass_resources.ibl_prefilter_view = Some(Arc::clone(sky.mirrored()));
         pass_resources.ibl_prefilter_sampler = Some(Arc::clone(sky.sampler()));
 
+        self.ask_for_sprite_pictures(&scene_data.sprites, stores);
         self.bring_objects_up_to_date(&scene_data.entities, stores);
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
@@ -453,6 +457,7 @@ impl RenderState {
         pass_resources.objects = Some(Arc::clone(&self.objects));
         pass_resources.light_version = light_version(&scene_data.lighting, self.sky.version);
         pass_resources.world_text = self.world_text(scene_data, stores);
+        pass_resources.sprites = self.sprites(scene_data);
 
         // Store current frame's camera matrices for next frame's motion vectors
         // This needs to be the unjittered view-projection
@@ -569,21 +574,13 @@ fn build_graph_pipeline(
     })
 }
 
-/// A number that is another one when a light or the sky changes.
-fn light_version(lighting: &Lighting, sky: u64) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    sky.hash(&mut hasher);
-    bytemuck::bytes_of(&lighting.uniform).hash(&mut hasher);
-    bytemuck::cast_slice::<_, u8>(&lighting.lamps).hash(&mut hasher);
-    hasher.finish()
-}
-
 fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources) {
     target.target_size = source.target_size;
     target.frame_index = source.frame_index;
     target.delta_time = source.delta_time;
     target.surface_format = source.surface_format;
     target.objects.clone_from(&source.objects);
+    target.sprites.clone_from(&source.sprites);
     target.world_text.clone_from(&source.world_text);
     target.camera_lists = Arc::clone(&source.camera_lists);
     target.light_version = source.light_version;

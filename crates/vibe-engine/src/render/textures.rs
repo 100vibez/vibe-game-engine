@@ -71,8 +71,7 @@ type Sampling = (TextureFilter, TextureEdges);
 
 /// A texture on the GPU.
 struct OnGpu {
-    /// Keeps the texture of the view.
-    _texture: wgpu::Texture,
+    texture: wgpu::Texture,
     view: wgpu::TextureView,
     /// Memory of the GPU that the texture needs.
     bytes: usize,
@@ -143,6 +142,18 @@ impl Textures {
         let view = self.view(id, content)?;
         let sampler = self.samplers.get(self.samplings.get(&id)?)?;
         Some(SampledView { view, sampler })
+    }
+
+    /// The width and the height of a loaded texture.
+    pub fn size(&self, id: TextureId, content: TextureContent) -> Option<[u32; 2]> {
+        let texture = &self.loaded.get(&(id, content))?.texture;
+        Some([texture.width(), texture.height()])
+    }
+
+    /// Whether the settings of a picture ask to read it pixel by pixel.
+    pub fn is_nearest(&self, id: TextureId) -> bool {
+        let sampling = self.samplings.get(&id);
+        sampling.is_some_and(|(filter, _)| *filter == TextureFilter::Nearest)
     }
 
     /// Notes how the textures of a picture are read.
@@ -275,7 +286,7 @@ impl Textures {
         self.bytes += bytes;
         let on_gpu = OnGpu {
             view: on_gpu.create_view(&wgpu::TextureViewDescriptor::default()),
-            _texture: on_gpu,
+            texture: on_gpu,
             bytes,
         };
         if let Some(before) = self.loaded.insert(key, on_gpu) {

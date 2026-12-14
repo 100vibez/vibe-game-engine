@@ -47,6 +47,11 @@ pub(super) fn texture_ids(names: &mut AssetNames, material: &Material) -> Textur
     .map(|path| Some(names.handle::<Texture>(path.as_deref()?).id()))
 }
 
+/// The handle of a picture that is named on its own.
+pub(super) fn texture_id(names: &mut AssetNames, picture: &str) -> AssetId {
+    names.handle::<Texture>(picture).id()
+}
+
 /// The handle of the picture that a sky names.
 pub(super) fn picture_id(names: &mut AssetNames, sky: &Skybox) -> Option<AssetId> {
     Some(names.handle::<HdrImage>(sky.picture.as_deref()?).id())
