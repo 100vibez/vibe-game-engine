@@ -37,6 +37,7 @@ mod session;
 mod shell;
 mod status;
 mod theme;
+mod top_bar;
 mod viewport;
 mod viewport_renderer;
 #[path = "viewport_tools/main.rs"]

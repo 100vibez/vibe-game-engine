@@ -15,14 +15,14 @@ The editor SHALL enter play mode with F5, pause and resume it with F6, and leave
 
 ## Rationale
 
-Play, Pause and Stop were buttons of the viewport's toolbar only. Starting and stopping play is done often and the pointer is usually somewhere else.
+Play, Pause and Stop were buttons of the viewport's toolbar only; they are now in the top bar. Starting and stopping play is done often and the pointer is usually somewhere else.
 
 ## Acceptance criteria
 
 1. F5 enters play mode when a scene is open and the editor is editing. In play mode F5 does nothing.
 2. F6 pauses while playing and resumes while paused. While editing it does nothing.
 3. Shift+F5 leaves play mode and does not start it. While editing it does nothing.
-4. The keys do what the buttons of the toolbar do (REQ-EDITOR-029), and each button shows its key when the pointer rests on it.
+4. The keys do what the play controls of the top bar do (REQ-EDITOR-101), and each button shows its key when the pointer rests on it.
 5. The keys do nothing while a dialog is open or a text field has the keyboard.
 
 ## Verification
