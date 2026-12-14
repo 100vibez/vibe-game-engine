@@ -70,7 +70,9 @@ pub use game::{
     BuildPacksError, Game, InitialSceneError, ProjectPacksReport, SceneSource, BUILD_PACKS,
     REPORT_SHOWN, SHOWN_LINE, START_SCENE, WRITE_COMPONENT_TYPES,
 };
-pub use open_worlds::{CellState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds};
+pub use open_worlds::{
+    CellState, LayerState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds,
+};
 pub use scenes::{SceneRequest, SceneState, Scenes};
 
 mod open_worlds;
@@ -187,7 +189,9 @@ pub mod prelude {
     pub use crate::DefaultPlugins;
 
     // ===== GAME BUILDER =====
-    pub use crate::{CellState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds};
+    pub use crate::{
+        CellState, LayerState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds,
+    };
     pub use crate::{Game, SceneRequest, SceneSource, SceneState, Scenes};
 
     // ===== ECS =====
