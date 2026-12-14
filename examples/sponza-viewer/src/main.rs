@@ -60,6 +60,7 @@ fn scene(model: &str) -> SceneDocument {
         .position_vec(transform.position)
         .rotation(transform.rotation)
         .camera(camera)
+        .component("CameraExposure", &sponza_viewer::camera_exposure())
         .build();
     sponza_viewer::spawn(&mut document, model);
     document

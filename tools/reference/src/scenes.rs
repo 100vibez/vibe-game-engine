@@ -4,7 +4,7 @@
 mod occlusion;
 
 use serde::Serialize;
-use sponza_viewer::{SUN_DIRECTION, SUN_IRRADIANCE};
+use sponza_viewer::SUN_DIRECTION;
 use vibe_engine::renderer::{MeshData, PrimitiveType};
 
 /// Everything that both renderers have to agree on. Y points up, distances are
@@ -119,6 +119,10 @@ pub struct Known {
     pub reason: &'static str,
 }
 
+/// The strength of the sun in the scenes with Sponza. These scenes compare light before the
+/// exposure and have an even sky, so they need no lux, and their references stay valid.
+const SPONZA_SUN: f32 = 4.0;
+
 const ROUGHNESS: [f32; 5] = [0.1, 0.3, 0.5, 0.75, 1.0];
 
 impl Scene {
@@ -201,7 +205,7 @@ impl Scene {
         };
         scene.sun = Some(Sun {
             direction: SUN_DIRECTION.to_array(),
-            irradiance: SUN_IRRADIANCE,
+            irradiance: SPONZA_SUN,
         });
         scene.objects.push(Object {
             shape: Shape::Model(model),
