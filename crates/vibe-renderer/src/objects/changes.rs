@@ -17,7 +17,7 @@ struct Look {
     place: [u32; 4],
     transform: [u32; 16],
     moving: bool,
-    holes: Option<[u32; 5]>,
+    holes: Option<[u32; 8]>,
 }
 
 /// Only the place and the transform, mixed into one number. They tell nearly all objects
@@ -37,7 +37,8 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
     // Where a masked object has holes depends on the values of its material.
     let holes = (object.kind == SurfaceKind::Masked).then(|| {
         let [a, b, c, d] = row.texture_params;
-        [row.base_color[3], a, b, c, d].map(f32::to_bits)
+        let [across, down, mode, _] = row.texture_mapping;
+        [row.base_color[3], a, b, c, d, across, down, mode].map(f32::to_bits)
     });
     let Bounds { center, radius } = object.bounds;
     Look {

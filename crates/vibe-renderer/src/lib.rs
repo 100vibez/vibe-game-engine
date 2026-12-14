@@ -79,7 +79,9 @@ pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{
     DirectionalLightUniform, LampUniform, Lighting, LightingUniform, MAX_DIRECTIONAL_LIGHTS,
 };
-pub use material::{Material, MaterialTextures, ModelUniform, TextureFlags, UnlitModelUniform};
+pub use material::{
+    Material, MaterialTextures, ModelUniform, TextureFlags, TextureMapping, UnlitModelUniform,
+};
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};

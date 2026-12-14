@@ -406,7 +406,7 @@ impl ObjectMotion {
             immediate_size: 0,
         });
         let source = include_str!("../shaders/object_motion.wgsl");
-        let module = shader::create_shader_module(device, source, "Object Motion");
+        let module = shader::create_material_shader(device, source, "Object Motion");
         let pipeline = |entry_point| create_motion_pipeline(device, &layout, &module, entry_point);
         Self {
             solid: pipeline("fs_main"),

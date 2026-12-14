@@ -16,6 +16,8 @@ struct ModelUniform {
     texture_params: vec4<f32>,
     // Model matrix of the frame before.
     previous_model: mat4x4<f32>,
+    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z).
+    texture_mapping: vec4<f32>,
 }
 
 // Texture flag constants
@@ -87,14 +89,17 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     // Normal matrix is the inverse transpose of the model matrix
     out.world_normal = normalize((objects[row].normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
 
+    // The material places its textures (REQ-RND-043).
+    let model = objects[row].model;
+    let mapped = map_vertex(in.position, in.normal, in.uv, in.tangent, model, objects[row].texture_mapping);
+
     // Tangents lie in the surface, so they follow the model matrix itself.
-    out.world_tangent = normalize((objects[row].model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
+    out.world_tangent = normalize((model * vec4<f32>(mapped.tangent.xyz, 0.0)).xyz);
 
-    // Pass through bitangent sign (handedness) for TBN matrix construction
-    out.bitangent_sign = in.tangent.w;
+    // Bitangent sign (handedness) for TBN matrix construction
+    out.bitangent_sign = mapped.tangent.w;
 
-    // Pass through UV coordinates
-    out.uv = in.uv;
+    out.uv = mapped.uv;
 
     // Calculate view direction (from surface to camera)
     out.view_direction = normalize(camera.camera_position.xyz - out.world_position);

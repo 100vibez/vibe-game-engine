@@ -75,6 +75,9 @@ impl SurfaceShader {
         } else {
             parts.push(INDIRECT_SKY_ONLY);
         }
+        if entry == SurfaceEntry::Forward {
+            parts.push(crate::shader::TEXTURE_MAPPING);
+        }
         parts.push(match entry {
             SurfaceEntry::Forward => FORWARD,
             SurfaceEntry::Deferred => DEFERRED,

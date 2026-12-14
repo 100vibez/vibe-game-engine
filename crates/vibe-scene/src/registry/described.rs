@@ -93,9 +93,12 @@ impl ComponentRegistry {
 
 /// A material: its colours and its pictures.
 fn material() -> ComponentType {
+    use vibe_renderer::TextureMapping;
+    let mappings = [TextureMapping::Mesh, TextureMapping::Box];
     let mut material = ComponentType::of::<vibe_renderer::Material>("Material")
         .field("base_color", FieldKind::Colour)
-        .field("emissive", FieldKind::Colour);
+        .field("emissive", FieldKind::Colour)
+        .field("texture_mapping", FieldKind::choice_of(&mappings));
     for picture in [
         "base_color_texture",
         "metallic_roughness_texture",
@@ -186,5 +189,17 @@ mod tests {
         assert_eq!(names, registered);
         let text = types.get("TextOnScreen").expect("text");
         assert_eq!(text.kind_of("look.color"), Some(&FieldKind::Colour));
+    }
+
+    // REQ-RND-043, criterion 7
+    #[test]
+    fn req_rnd_043_the_editor_offers_the_texture_mapping_as_a_choice() {
+        let types = ComponentRegistry::with_builtins().component_types();
+        let material = types.get("Material").expect("material");
+        let choices = vec!["Mesh".to_owned(), "Box".to_owned()];
+        let kind = material.kind_of("texture_mapping");
+        assert_eq!(kind, Some(&FieldKind::Choice { choices }));
+        assert_eq!(material.default["texture_mapping"], json!("Mesh"));
+        assert_eq!(material.default["uv_scale"], json!([1.0, 1.0]));
     }
 }

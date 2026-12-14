@@ -19,6 +19,8 @@ struct ModelUniform {
     texture_params: vec4<f32>,
     // Model matrix of the frame before.
     previous_model: mat4x4<f32>,
+    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z).
+    texture_mapping: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> views: Views;
@@ -42,6 +44,7 @@ struct VertexOutput {
 @vertex
 fn vs_main(
     @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
     @builtin(instance_index) instance: u32,
 ) -> VertexOutput {
@@ -52,7 +55,10 @@ fn vs_main(
     out.position = views.drawn * world;
     out.now = (views.now * world).xyw;
     out.before = (views.before * old_world).xyw;
-    out.uv = uv;
+    // Where the holes of the material are (REQ-RND-043).
+    let tangent = vec4<f32>(1.0, 0.0, 0.0, 1.0);
+    let mapping = objects[row].texture_mapping;
+    out.uv = map_vertex(position, normal, uv, tangent, objects[row].model, mapping).uv;
     out.row = row;
     return out;
 }
