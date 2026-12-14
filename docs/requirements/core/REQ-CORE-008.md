@@ -49,7 +49,7 @@ The list of criterion 2 is what the workspace calls today, counted on `develop` 
 
 The names of the methods were chosen in the pull request that implements this. They keep the name that the workspace uses today where there is one (`spawn`, `despawn`, `get`, `get_mut`, `insert_resource`, `resource`, `query`), and give the operations of one entity directly on the world (`world.insert(entity, ...)`, `world.remove::<T>(entity)`), so that no second type stands for "one entity of the world".
 
-The module is now a folder, `crates/vibe-core/src/ecs/`, and the check of REQ-CORE-006 takes the whole folder as the home of the library.
+The module became a folder of `vibe-core`, `src/ecs/`, and the check of REQ-CORE-006 took the whole folder as the home of the library. Since issue #738 the folder is a crate of its own, `crates/vibe-ecs/` ([REQ-CORE-017](REQ-CORE-017.md)).
 
 A trial outside the repository built the world type as a wrapper with the same layout, and ran a function and a closure of that type as systems next to systems with parameters.
 

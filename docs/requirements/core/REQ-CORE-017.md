@@ -48,7 +48,7 @@ Criterion 9: the test suite of the workspace.
 ## Notes
 
 - **The names** are for the maintainer to choose: the crate `vibe-ecs`; its module `engine` with `Systems`, the trait `EngineWorld` and `children_by_hand`; the hidden macro `component_with!`.
-- **Criterion 2 of REQ-CORE-006** named the module `crates/vibe-core/src/ecs/` and the manifest of `vibe-core` as the two places of the library. The place is now the crate; criterion 1 here takes its place.
+- **Criterion 2 of REQ-CORE-006** named a module of `vibe-core`, the folder `src/ecs/`, and the manifest of `vibe-core` as the two places of the library. It now names the crate. **Criterion 7 of REQ-CORE-007** named the file of the entity in that module; it now names the same file in the crate. Both changes are in the pull request of this requirement.
 - **Not in this requirement**: items of the library that are still shown as they are (decision 18 of the addition, and its option C), and the upgrade of the library.
 - `vibe-ecs` depends on `vibe-core` for its tests, so that the examples in its documentation read as a game writes them. Cargo allows this for tests only.
 - The nightly Miri job names `vibe-core`. The examples and the two unit tests that moved are not run by it until the job names `vibe-ecs` too, which is a change of `.github/` with its own issue.

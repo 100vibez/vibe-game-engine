@@ -32,7 +32,7 @@ A system SHALL state its order to other systems, and its group, through operatio
 
 ## Verification
 
-Tests named `req_core_015_*` in `crates/vibe-core/tests/order.rs` for criteria 1 to 4, with systems that write to a list. Criterion 5 and criterion 8 are read in `crates/vibe-core/src/ecs/mod.rs`. Criterion 6 is the tests of REQ-CORE-011. Criterion 7 is the test of `crates/vibe-engine/tests/frame.rs`, and the list of `App::systems` of a `Game` printed before and after, which the pull request gives.
+Tests named `req_core_015_*` in `crates/vibe-core/tests/order.rs` for criteria 1 to 4, with systems that write to a list. Criterion 5 and criterion 8 are read in `crates/vibe-core/src/ecs.rs`, the list of the names of `vibe_core::ecs`, and in `crates/vibe-ecs/src/lib.rs`, where the names of the library are taken (since issue #738; before it, in the module of `vibe-core`). Criterion 6 is the tests of REQ-CORE-011. Criterion 7 is the test of `crates/vibe-engine/tests/frame.rs`, and the list of `App::systems` of a `Game` printed before and after, which the pull request gives.
 
 ## Notes
 
