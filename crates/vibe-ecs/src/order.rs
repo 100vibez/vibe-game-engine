@@ -1,7 +1,9 @@
 //! How a system states its order to others (REQ-CORE-015).
 
+use super::system::SystemConfigs;
 use super::system::{IntoSystem, ThisCrate};
-use bevy_ecs::schedule::{IntoSystemConfigs, IntoSystemSet, SystemConfigs, SystemSet};
+use bevy_ecs::schedule::{IntoScheduleConfigs, IntoSystemSet, SystemSet};
+use bevy_ecs::system::ScheduleSystem;
 
 /// One or more systems with the order that was stated for them. It is what the methods of
 /// [`SystemOrder`] and [`world_system`](super::world_system) give, and an app takes it
@@ -9,7 +11,7 @@ use bevy_ecs::schedule::{IntoSystemConfigs, IntoSystemSet, SystemConfigs, System
 pub struct OrderedSystems(pub(super) SystemConfigs);
 
 // For the library: this lets ordered systems stand in a tuple next to functions.
-impl IntoSystemConfigs<()> for OrderedSystems {
+impl IntoScheduleConfigs<ScheduleSystem, ()> for OrderedSystems {
     fn into_configs(self) -> SystemConfigs {
         self.0
     }
@@ -54,7 +56,7 @@ impl<T: SystemSet> SystemGroup for T {}
 pub trait SystemOrder<Marker>: IntoSystem<Marker> + Sized {
     /// States that this runs before `other`.
     fn before<Target>(self, other: impl OrderTarget<Target>) -> OrderedSystems {
-        OrderedSystems(IntoSystemConfigs::before(
+        OrderedSystems(IntoScheduleConfigs::before(
             self.into_library_systems(ThisCrate(())),
             other,
         ))
@@ -62,7 +64,7 @@ pub trait SystemOrder<Marker>: IntoSystem<Marker> + Sized {
 
     /// States that this runs after `other`.
     fn after<Target>(self, other: impl OrderTarget<Target>) -> OrderedSystems {
-        OrderedSystems(IntoSystemConfigs::after(
+        OrderedSystems(IntoScheduleConfigs::after(
             self.into_library_systems(ThisCrate(())),
             other,
         ))
@@ -71,14 +73,14 @@ pub trait SystemOrder<Marker>: IntoSystem<Marker> + Sized {
     /// States that the systems written together run one after the other, in the order
     /// they are written.
     fn chain(self) -> OrderedSystems {
-        OrderedSystems(IntoSystemConfigs::chain(
+        OrderedSystems(IntoScheduleConfigs::chain(
             self.into_library_systems(ThisCrate(())),
         ))
     }
 
     /// Puts this in a group, so that other systems can state an order to the group.
     fn in_group(self, group: impl SystemGroup) -> OrderedSystems {
-        OrderedSystems(IntoSystemConfigs::in_set(
+        OrderedSystems(IntoScheduleConfigs::in_set(
             self.into_library_systems(ThisCrate(())),
             group,
         ))

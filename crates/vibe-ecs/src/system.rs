@@ -2,9 +2,13 @@
 
 use super::order::OrderedSystems;
 use super::World;
-use bevy_ecs::schedule::{IntoSystemConfigs, SystemConfigs};
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy_ecs::system::IntoSystem as LibraryIntoSystem;
+use bevy_ecs::system::ScheduleSystem;
 use bevy_ecs::world::World as LibraryWorld;
+
+/// Systems in the form that a schedule of the library takes.
+pub(crate) type SystemConfigs = ScheduleConfigs<ScheduleSystem>;
 
 /// A function that can be a system: one with system parameters, such as
 /// `fn(Query<&Health>, Res<Time>)`, or one of the whole world, `fn(&mut World)`.
@@ -18,7 +22,7 @@ impl<Marker, S: ForTheLibrary<Marker>> IntoSystem<Marker> for S {}
 /// this crate can make. So nothing outside gets a type of the library from a system, not
 /// even code that is generic over [`IntoSystem`].
 mod for_the_library {
-    use bevy_ecs::schedule::SystemConfigs;
+    use super::SystemConfigs;
 
     /// A value that only this crate can make.
     pub struct ThisCrate(pub(crate) ());
@@ -39,7 +43,9 @@ pub struct WithParameters<Marker>(std::marker::PhantomData<Marker>);
 #[doc(hidden)]
 pub struct OfWorld;
 
-impl<Marker, S: IntoSystemConfigs<Marker>> ForTheLibrary<WithParameters<Marker>> for S {
+impl<Marker, S: IntoScheduleConfigs<ScheduleSystem, Marker>> ForTheLibrary<WithParameters<Marker>>
+    for S
+{
     fn into_library_systems(self, _: ThisCrate) -> SystemConfigs {
         self.into_configs()
     }
