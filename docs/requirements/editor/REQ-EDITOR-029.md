@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-029 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Verified |
+| Status | Superseded |
 | Source | Issue #72; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
@@ -29,5 +29,7 @@ The old interface has these buttons on its main toolbar, with a text that shows 
 `req_editor_029_play_pause_resume_and_stop` in `crates/vibe-editor/tests/viewport_tools/`. What Stop restores is verified by `req_editor_001_stop_restores_scene_selection_and_camera` in `crates/vibe-editor/tests/session/main.rs`.
 
 ## Notes
+
+Superseded by REQ-EDITOR-101 (issue #664): the play controls moved to the top bar as icons whose fill shows the state, and the frame of play mode around the Viewport (REQ-EDITOR-102) says the state in words. The test named below was replaced by `req_editor_101_*` in `crates/vibe-editor/tests/top_bar.rs`.
 
 Play takes a snapshot of the scene, its selection and the camera, and Stop puts them back. When the project names the program of its game, Play also starts it and Stop ends it (REQ-EDITOR-078, REQ-EDITOR-079); while the program runs, Pause is disabled, because another program cannot be paused, and Play is disabled. Stop is also enabled while editing when a program writes the component types (REQ-EDITOR-081), to cancel it. In play mode the viewport changes no entity: it draws no gizmo (REQ-EDITOR-025) and refuses a dropped model (REQ-EDITOR-030). A click still selects, and the camera still moves; Stop puts back the selection and the camera from before Play. The other panes and the menus are not restricted by this requirement. The keys are F5, F6 and Shift+F5 (REQ-EDITOR-050).

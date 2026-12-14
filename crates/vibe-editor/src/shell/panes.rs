@@ -8,6 +8,7 @@ use super::assets::{self, AssetsState};
 use super::hierarchy::{self, HierarchyState};
 use super::inspector::{self, InspectorState};
 use super::pane_tabs::{self, TabContent};
+use super::play_frame;
 use super::theme::tokens;
 use super::viewport::{self, ViewportState};
 use super::{console, ConsoleLog, Pane, ViewportLink};
@@ -79,7 +80,8 @@ impl Behavior<Pane> for PaneBehavior<'_> {
     }
 
     /// The body of the pane is [`tokens::BG_PANEL`], set off from the gaps around it, with the
-    /// inner margin of a pane; the picture of the Viewport fills its pane.
+    /// inner margin of a pane; the picture of the Viewport fills its pane, in the frame of
+    /// play mode while a game runs (REQ-EDITOR-102).
     fn pane_ui(&mut self, ui: &mut egui::Ui, _tile: TileId, pane: &mut Pane) -> UiResponse {
         ui.painter()
             .rect_filled(ui.max_rect(), 0.0, tokens::BG_PANEL);
@@ -90,9 +92,13 @@ impl Behavior<Pane> for PaneBehavior<'_> {
         } else {
             egui::Margin::symmetric(tokens::PANE_MARGIN_X as i8, tokens::PANE_MARGIN_Y as i8)
         };
+        let body = ui.max_rect();
         egui::Frame::new()
             .inner_margin(margin)
             .show(ui, |ui| self.contents(ui, *pane));
+        if *pane == Pane::Viewport {
+            play_frame::show(ui, body, self.session);
+        }
         UiResponse::None
     }
 
