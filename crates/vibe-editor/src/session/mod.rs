@@ -22,6 +22,7 @@ mod project;
 mod rendering;
 mod scenes;
 mod values;
+mod view_flags;
 mod viewport;
 mod work;
 

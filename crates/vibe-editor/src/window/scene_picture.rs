@@ -72,7 +72,9 @@ impl ScenePicture {
         self.renderer.resize(size[0], size[1]);
         let (position, rotation, camera) = engine_camera(&session.camera);
         self.renderer.look_from(position, rotation, camera);
-        let scene = session.active_document().unwrap_or(&self.no_scene);
+        // What the user hid in the viewport is not drawn (REQ-EDITOR-113).
+        let shown = session.viewport_document();
+        let scene = shown.as_deref().unwrap_or(&self.no_scene);
         let problem = show(&mut self.renderer, scene);
         self.renderer.draw(target, STEP)?;
         Ok(PictureReport {
