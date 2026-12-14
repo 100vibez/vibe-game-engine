@@ -322,7 +322,7 @@ fn a_setting_changed_while_the_game_runs_gives_the_picture_of_a_fresh_start() {
 
     let mut renderer = require_gpu!(scene.renderer(&start));
     let before = scene.shoot_with(&mut renderer, "settings_live_before", 2);
-    renderer.set_config(changed.clone());
+    renderer.set_config(scene.with_light(&changed));
     let after = scene.shoot_with(&mut renderer, "settings_live_after", 2);
     let fresh = scene
         .shoot("settings_live_fresh", &changed, 2)
@@ -335,7 +335,7 @@ fn a_setting_changed_while_the_game_runs_gives_the_picture_of_a_fresh_start() {
     let mut more = changed.clone();
     more.output.exposure = 0.0;
     more.smoothing = Smoothing::Fast(FxaaSettings::default());
-    renderer.set_config(more.clone());
+    renderer.set_config(scene.with_light(&more));
     let kept = scene.shoot_with(&mut renderer, "settings_live_kept", 2);
     let fresh = scene
         .shoot("settings_live_kept_fresh", &more, 2)
