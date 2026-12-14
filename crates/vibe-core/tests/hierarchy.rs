@@ -162,28 +162,21 @@ fn req_core_004_commands_set_and_remove_a_parent_and_remove_what_is_under_an_ent
     fn remove(mut commands: Commands, family: Res<Family>) {
         commands.despawn(family.top);
     }
-    fn after_one_frame(system_app: impl FnOnce(&mut App), family: Family) -> App {
+    fn after_one_frame(system_app: impl FnOnce(&mut App, Family)) -> (App, Family) {
         let mut app = App::new();
-        let top = app.world_mut().spawn_empty();
-        let child = app.world_mut().spawn_empty();
-        assert_eq!((top, child), (family.top, family.child));
+        let family = Family {
+            top: app.world_mut().spawn_empty(),
+            child: app.world_mut().spawn_empty(),
+        };
         app.insert_resource(family);
-        system_app(&mut app);
+        system_app(&mut app, family);
         app.update();
-        app
+        (app, family)
     }
-    let mut probe = World::new();
-    let family = Family {
-        top: probe.spawn_empty(),
-        child: probe.spawn_empty(),
-    };
 
-    let app = after_one_frame(
-        |app| {
-            app.add_system(link);
-        },
-        family,
-    );
+    let (app, family) = after_one_frame(|app, _| {
+        app.add_system(link);
+    });
     assert_eq!(parent(app.world(), family.child), Some(family.top));
     assert_eq!(parent(app.world(), family.top), None);
     assert_eq!(children(app.world(), family.top), [family.child]);
@@ -195,15 +188,12 @@ fn req_core_004_commands_set_and_remove_a_parent_and_remove_what_is_under_an_ent
     let linked = parent(app.world(), family.child) == Some(family.top);
     assert_eq!(children(app.world(), family.top).len(), usize::from(linked));
 
-    let app = after_one_frame(
-        |app| {
-            app.world_mut()
-                .set_parent(family.child, family.top)
-                .expect("the two exist");
-            app.add_system(remove);
-        },
-        family,
-    );
+    let (app, family) = after_one_frame(|app, family| {
+        app.world_mut()
+            .set_parent(family.child, family.top)
+            .expect("the two exist");
+        app.add_system(remove);
+    });
     assert!(!app.world().contains(family.top));
     assert!(!app.world().contains(family.child));
 }

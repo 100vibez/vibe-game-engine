@@ -1,10 +1,8 @@
 //! The system parameters that take or give an entity (REQ-CORE-009).
 
-use super::{Entity, World};
+use super::{Component, Entity, Resource, World};
 use bevy_ecs::bundle::Bundle;
-use bevy_ecs::component::Component;
-use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
-use bevy_ecs::resource::Resource;
+use bevy_ecs::query::{IterQueryData, QueryData, QueryFilter, QueryIter, ROQueryItem};
 use bevy_ecs::system::SystemParam;
 
 /// The rows of the world that a system works on: the entities that have what `D` asks for
@@ -36,7 +34,10 @@ impl<'w, 's, D: QueryData + 'static, F: QueryFilter + 'static> Query<'w, 's, D, 
     }
 
     /// Goes over the rows, to change them.
-    pub fn iter_mut(&mut self) -> QueryIter<'_, 's, D, F> {
+    pub fn iter_mut(&mut self) -> QueryIter<'_, 's, D, F>
+    where
+        D: IterQueryData,
+    {
         self.inner.iter_mut()
     }
 
@@ -56,7 +57,10 @@ impl<'w, 's, D: QueryData + 'static, F: QueryFilter + 'static> Query<'w, 's, D, 
     }
 
     /// Gives the only row to change. `None` when no row or more than one matches.
-    pub fn single_mut(&mut self) -> Option<D::Item<'_, 's>> {
+    pub fn single_mut(&mut self) -> Option<D::Item<'_, 's>>
+    where
+        D: IterQueryData,
+    {
         self.inner.single_mut().ok()
     }
 
@@ -77,7 +81,7 @@ impl<'w, 's, 'a, D: QueryData + 'static, F: QueryFilter + 'static> IntoIterator
     }
 }
 
-impl<'w, 's, 'a, D: QueryData + 'static, F: QueryFilter + 'static> IntoIterator
+impl<'w, 's, 'a, D: IterQueryData + 'static, F: QueryFilter + 'static> IntoIterator
     for &'a mut Query<'w, 's, D, F>
 {
     type Item = D::Item<'a, 's>;

@@ -106,10 +106,12 @@ impl Component for Parent {
         Some(add_to_children)
     }
 
-    fn on_replace() -> Option<ComponentHook> {
+    fn on_discard() -> Option<ComponentHook> {
         Some(take_from_children)
     }
 }
+
+impl crate::Component for Parent {}
 
 impl Component for Children {
     const STORAGE_TYPE: StorageType = StorageType::Table;
@@ -119,6 +121,8 @@ impl Component for Children {
         Some(keep_the_list)
     }
 }
+
+impl crate::Component for Children {}
 
 /// Runs before the `Children` of an entity is removed. When the entity stays and still has
 /// children, the list is put back, so that it goes on agreeing with `Parent`.
