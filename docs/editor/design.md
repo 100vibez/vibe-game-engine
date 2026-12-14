@@ -250,12 +250,12 @@ Each is an issue, done in this order; each is judged by screenshots of the real 
 
 | Step | Issue | Content |
 |---|---|---|
-| 1 | Theme, type and icons | Tokens, fonts, icon fonts, `icons.rs` and its script, the panes' tabs, focus and hover rules |
-| 2 | Top bar and play controls | Menus and play group in one bar, Build, play mode frame; replaces REQ-EDITOR-029 |
-| 3 | Hierarchy | Header, rows, kinds, eye and lock, drag lines, empty states |
-| 4 | Inspector | Header, sections, property grid, vector and colour fields, Add Component, multi-selection, empty state |
-| 5 | Assets | Toolbar, tree, breadcrumbs, tiles, list, hidden companion files, empty states |
-| 6 | Viewport overlays | Tool and view groups, snapping, camera speed, axis gizmo, statistics, markers |
-| 7 | Notifications and progress | Status bar tasks and toasts; Play and Build progress itself is #659 |
+| 1 | #663 Theme, type and icons | Tokens, fonts, icon fonts, `icons.rs` and its script, the panes' tabs, focus and hover rules |
+| 2 | #664 Top bar and play controls | Menus and play group in one bar, Build, play mode frame; replaces REQ-EDITOR-029 |
+| 3 | #665 Hierarchy | Header, rows, kinds, eye and lock, drag lines, empty states |
+| 4 | #666 Inspector | Header, sections, property grid, vector and colour fields, Add Component, multi-selection, empty state |
+| 5 | #667 Assets | Toolbar, tree, breadcrumbs, tiles, list, hidden companion files, empty states |
+| 6 | #668 Viewport overlays | Tool and view groups, snapping, camera speed, axis gizmo, statistics, markers |
+| 7 | #669 Notifications and progress | Status bar tasks and toasts; Play and Build progress itself is #659 |
 
 The issues are linked from tracker #661.
