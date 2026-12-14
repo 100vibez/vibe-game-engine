@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "guid": "d665abc1-b6a1-4637-9839-7301821bbeff",
+  "source_path": "sprites/meadow.png",
+  "type": "texture2d",
+  "import": {
+    "filter": "nearest",
+    "generate_mips": false,
+    "compression": "none"
+  }
+}

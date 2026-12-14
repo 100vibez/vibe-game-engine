@@ -13,9 +13,9 @@ const RADIUS: f32 = 9.0;
 const LINE_WIDTH: f32 = 1.5;
 /// The number of rays of the marker of a light.
 const RAYS: usize = 8;
-const LINE_COLOUR: egui::Color32 = egui::Color32::from_gray(240);
+const LINE_COLOUR: egui::Color32 = crate::shell::theme::tokens::TEXT_PRIMARY;
 /// Behind a marker, so that it can be seen on any picture.
-const BACKGROUND: egui::Color32 = egui::Color32::from_black_alpha(150);
+const BACKGROUND: egui::Color32 = crate::shell::theme::tokens::SCRIM;
 
 /// Draws the markers of the active scene, the far ones first and the selected ones in the
 /// colour of the selection.

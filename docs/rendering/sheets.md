@@ -1,6 +1,6 @@
 # Sheets and Frame Lists
 
-A **sheet** is a picture with many small ones, and a file that says where they are. The file also has **lists of frames**: which small pictures follow each other, and how long each is shown. A [sprite](sprites.md) plays such a list: a figure walks, a coin turns, a fire burns ([REQ-ASSET-027](../requirements/assets/REQ-ASSET-027.md), [REQ-RND-050](../requirements/rendering/REQ-RND-050.md), [ADR-0044](../decisions/ADR-0044-sheets-and-frame-lists.md)).
+A **sheet** is a picture with many small ones, and a file that says where they are. The file also has **lists of frames**: which small pictures follow each other, and how long each is shown. A [sprite](sprites.md) plays such a list: a figure walks, a coin turns, a fire burns ([REQ-ASSET-027](../requirements/assets/REQ-ASSET-027.md), [REQ-RND-050](../requirements/rendering/REQ-RND-050.md), [ADR-0044](../decisions/ADR-0044-sheets-and-frame-lists.md)). Two sheets of a whole game are explained in [A Small 2D Game](../getting-started/a-small-2d-game.md).
 
 ## The file
 

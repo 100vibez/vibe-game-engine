@@ -16,25 +16,32 @@ use super::task_paint::{
     clock, cross_mark, detail_text, percent_text, progress_bar, purpose_text, spinner,
     square_at_left, stage_text, stop_mark, tick_mark, units_text, ACCENT, FAILURE, SUCCESS,
 };
-use super::{layout, EditorShell, Pane};
+use super::theme::{self, tokens};
+use super::{icons, layout, EditorShell, Pane};
+
+/// The width of the card, in points (`docs/editor/design.md`, "Notifications and progress").
+const CARD_WIDTH: f32 = 300.0;
+
+/// The inner margin of the card, in points.
+const CARD_MARGIN: f32 = tokens::SPACE_12;
 
 /// The width of the card's content, in points.
-const WIDTH: f32 = 330.0;
+const WIDTH: f32 = CARD_WIDTH - 2.0 * CARD_MARGIN;
 
 /// The space between the card and the corner of the Viewport, in points.
-const MARGIN: f32 = 14.0;
+const MARGIN: f32 = tokens::SPACE_12;
 
 /// The size of the mark at the left of the title, in points.
-const MARK: f32 = 16.0;
+const MARK: f32 = tokens::ICON_SIZE;
 
 /// The space between the mark and the title, in points.
-const MARK_GAP: f32 = 10.0;
+const MARK_GAP: f32 = tokens::SPACE_8;
 
 /// The size of the close button, in points.
-const CLOSE: f32 = 14.0;
+const CLOSE: f32 = tokens::ICON_SIZE_SMALL;
 
 /// The height of the progress bar, in points.
-const BAR_HEIGHT: f32 = 6.0;
+const BAR_HEIGHT: f32 = tokens::SPACE_4;
 
 /// How long the card says that a task ended well or was cancelled before it goes away.
 const KEEP_END: Duration = Duration::from_secs(6);
@@ -168,11 +175,11 @@ fn card(
     let shown = area.show(ctx, |ui| {
         ui.multiply_opacity(opacity);
         let frame = egui::Frame::popup(ui.style())
-            .inner_margin(Margin::symmetric(16, 14))
-            .corner_radius(8);
+            .inner_margin(Margin::same(CARD_MARGIN as i8))
+            .corner_radius(tokens::RADIUS_WINDOW);
         frame.show(ui, |ui| {
             ui.set_width(WIDTH);
-            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.spacing_mut().item_spacing.y = tokens::SPACE_4;
             content(ui)
         })
     });
@@ -193,30 +200,43 @@ fn title_row(
         let (rect, _) = ui.allocate_exact_size(vec2(MARK, MARK), Sense::hover());
         mark(ui, square_at_left(rect, MARK));
         ui.add_space(MARK_GAP - ui.spacing().item_spacing.x);
-        ui.label(RichText::new(title).strong().size(13.5));
+        ui.label(RichText::new(title).text_style(theme::section()));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             closed = close_button(ui, close_hint);
-            let time = RichText::new(clock(time)).monospace().weak();
+            let time = RichText::new(clock(time)).font(small_mono()).weak();
             ui.label(time).on_hover_text("Time since it started");
         });
     });
     closed
 }
 
-/// A small cross that closes. Gives whether it was clicked.
+/// Monospace text at the size of small text: times and counts.
+fn small_mono() -> egui::FontId {
+    egui::FontId::monospace(theme::SMALL_SIZE)
+}
+
+/// The icon that closes. Gives whether it was clicked.
 fn close_button(ui: &mut Ui, hint: &str) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(CLOSE, CLOSE), Sense::click());
-    let visuals = ui.style().interact(&response);
-    if response.hovered() {
-        ui.painter()
-            .rect_filled(rect.expand(2.0), 4, visuals.weak_bg_fill);
-    }
-    let arm = CLOSE * 0.28;
-    let stroke = egui::Stroke::new(1.4, visuals.fg_stroke.color);
-    let centre = rect.center();
+    let colour = if response.hovered() {
+        ui.painter().rect_filled(
+            rect.expand(tokens::SPACE_2),
+            tokens::RADIUS_FIELD,
+            tokens::BG_HOVER,
+        );
+        tokens::TEXT_PRIMARY
+    } else {
+        tokens::TEXT_SECONDARY
+    };
+    let font = theme::icon_font(CLOSE, false);
     let painter = ui.painter();
-    painter.line_segment([centre + vec2(-arm, -arm), centre + vec2(arm, arm)], stroke);
-    painter.line_segment([centre + vec2(-arm, arm), centre + vec2(arm, -arm)], stroke);
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        icons::CLOSE,
+        font,
+        colour,
+    );
     let response = response.on_hover_text(hint);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, hint));
     response.clicked()
@@ -242,12 +262,12 @@ fn running(ui: &mut Ui, progress: &Progress) -> Option<CardAction> {
             Some(compiling) => format!("{}  ·  {compiling}", progress.task.name()),
             None => purpose_text(progress.task).to_owned(),
         };
-        ui.add(egui::Label::new(RichText::new(detail).weak()).truncate());
-        ui.add_space(4.0);
+        ui.add(egui::Label::new(RichText::new(detail).small().weak()).truncate());
+        ui.add_space(tokens::SPACE_4);
         let (bar, _) =
             ui.allocate_exact_size(vec2(ui.available_width(), BAR_HEIGHT), Sense::hover());
         progress_bar(ui, bar, progress.units.map(|units| units.fraction()));
-        ui.add_space(2.0);
+        ui.add_space(tokens::SPACE_2);
         if counts_row(ui, progress) {
             action = Some(CardAction::Cancel);
         }
@@ -262,7 +282,7 @@ fn counts_row(ui: &mut Ui, progress: &Progress) -> bool {
         None => "Waiting for Cargo's count".to_owned(),
     };
     ui.horizontal(|ui| {
-        let counts = ui.label(RichText::new(counts).monospace().weak().size(11.0));
+        let counts = ui.label(RichText::new(counts).font(small_mono()).weak());
         counts.on_hover_text(
             "Units of the build, as Cargo plans them: each library, program and build \
              script that it compiles, and each run of a build script",
@@ -277,12 +297,14 @@ fn counts_row(ui: &mut Ui, progress: &Progress) -> bool {
 /// The card of the end of a task.
 fn ended(ui: &mut Ui, end: &TaskEnd) -> Option<CardAction> {
     let task = end.task;
-    let weak = ui.visuals().weak_text_color();
     let (title, colour, mark): (String, Color32, fn(&Ui, Rect, Color32)) = match &end.outcome {
         Outcome::Running => ("The game is running".to_owned(), SUCCESS, tick_mark),
         Outcome::Done(_) => (done_title(task).to_owned(), SUCCESS, tick_mark),
         Outcome::Failed { .. } => (format!("{} failed", task.name()), FAILURE, cross_mark),
-        Outcome::Cancelled => (format!("{} cancelled", task.name()), weak, stop_mark),
+        Outcome::Cancelled => {
+            let title = format!("{} cancelled", task.name());
+            (title, tokens::TEXT_SECONDARY, stop_mark)
+        }
     };
     let draw_mark = |ui: &Ui, rect: Rect| mark(ui, rect, colour);
     let closed = title_row(ui, draw_mark, &title, end.elapsed, "Close");
@@ -309,16 +331,16 @@ fn end_body(ui: &mut Ui, end: &TaskEnd) -> Option<CardAction> {
     match &end.outcome {
         Outcome::Running => {
             let text = "Its window is open. Stop ends it.";
-            ui.label(RichText::new(text).weak());
+            ui.label(RichText::new(text).small().weak());
             None
         }
         Outcome::Done(message) => {
-            ui.add(egui::Label::new(RichText::new(message).weak()).wrap());
+            ui.add(egui::Label::new(RichText::new(message).small().weak()).wrap());
             None
         }
         Outcome::Cancelled => {
             let text = format!("Stopped after {}.", clock(end.elapsed));
-            ui.label(RichText::new(text).weak());
+            ui.label(RichText::new(text).small().weak());
             None
         }
         Outcome::Failed { reason, error } => failure(ui, reason, error.as_ref()),
@@ -334,19 +356,22 @@ fn failure(
     if let Some(error) = error {
         let frame = egui::Frame::new()
             .fill(ui.visuals().extreme_bg_color)
-            .corner_radius(4)
-            .inner_margin(Margin::symmetric(10, 8));
+            .corner_radius(tokens::RADIUS_FIELD)
+            .inner_margin(Margin::symmetric(
+                tokens::SPACE_8 as i8,
+                tokens::SPACE_6 as i8,
+            ));
         frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let message = RichText::new(&error.message).monospace().size(11.5);
+            let message = RichText::new(&error.message).font(small_mono());
             ui.add(egui::Label::new(message.color(FAILURE)).wrap());
             if let Some(location) = &error.location {
-                ui.label(RichText::new(location).monospace().size(11.0).weak());
+                ui.label(RichText::new(location).font(small_mono()).weak());
             }
         });
     }
-    ui.add(egui::Label::new(RichText::new(reason).weak()).wrap());
-    ui.add_space(2.0);
+    ui.add(egui::Label::new(RichText::new(reason).small().weak()).wrap());
+    ui.add_space(tokens::SPACE_2);
     let mut action = None;
     ui.horizontal(|ui| {
         if ui.button("Show in Console").clicked() {

@@ -13,7 +13,7 @@ use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_editor::project::ProjectState;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 use vibe_scene::ComponentData;
 
 type Shell = Harness<'static, EditorShell>;
@@ -49,7 +49,7 @@ fn session(dir: &TempDir) -> EditorSession {
 fn builder() -> egui_kittest::HarnessBuilder<EditorShell> {
     Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
 }
 
 /// A shell on [`session`] with `selected` selected.

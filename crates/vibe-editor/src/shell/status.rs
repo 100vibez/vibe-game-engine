@@ -4,15 +4,18 @@ use egui::{vec2, Align, Label, Layout, RichText, Sense};
 
 use crate::session::{EditorSession, Outcome};
 
+use super::icons;
 use super::task_paint::{
     progress_bar, spinner, square_at_left, stage_text, units_text, ACCENT, FAILURE,
 };
+use super::theme::{self, tokens};
 
 /// The name of the editor, with which the window title starts.
 const EDITOR_NAME: &str = "Vibe Editor";
 
-/// The width of the small progress bar of the status bar, in points.
-const BAR_WIDTH: f32 = 120.0;
+/// The width of the small progress bar of the status bar, in points
+/// (`docs/editor/design.md`, "Notifications and progress").
+const BAR_WIDTH: f32 = 140.0;
 
 /// Draws the status bar: the selection, the number of entities of the active scene, the
 /// position of the camera, and at the right what the task that runs does (REQ-EDITOR-084).
@@ -43,16 +46,19 @@ fn task(ui: &mut egui::Ui, session: &EditorSession) -> bool {
     if let Some(progress) = session.task_progress() {
         let response = ui
             .scope(|ui| {
-                ui.add_space(6.0);
-                let (bar, _) = ui.allocate_exact_size(vec2(BAR_WIDTH, 4.0), Sense::hover());
+                ui.add_space(tokens::SPACE_6);
+                let bar = vec2(BAR_WIDTH, tokens::SPACE_4);
+                let (bar, _) = ui.allocate_exact_size(bar, Sense::hover());
                 progress_bar(ui, bar, progress.units.map(|units| units.fraction()));
                 if let Some(units) = progress.units {
-                    let units = RichText::new(units_text(units)).monospace().weak();
+                    let font = egui::FontId::monospace(theme::SMALL_SIZE);
+                    let units = RichText::new(units_text(units)).font(font).weak();
                     ui.add(Label::new(units).selectable(false));
                 }
                 ui.add(Label::new(stage_text(&progress)).selectable(false));
-                let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                spinner(ui, square_at_left(rect, 12.0), ACCENT);
+                let size = tokens::ICON_SIZE_SMALL;
+                let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
+                spinner(ui, square_at_left(rect, size), ACCENT);
             })
             .response;
         let response = response.interact(Sense::click());
@@ -65,6 +71,8 @@ fn task(ui: &mut egui::Ui, session: &EditorSession) -> bool {
     if let Some(end) = failed {
         let text = format!("{} failed", end.task.name());
         ui.label(RichText::new(text).color(FAILURE));
+        let icon = theme::icon_font(tokens::ICON_SIZE_SMALL, true);
+        ui.label(RichText::new(icons::ERROR).font(icon).color(FAILURE));
     }
     false
 }

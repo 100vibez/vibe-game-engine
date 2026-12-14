@@ -6,7 +6,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 
 /// What the Inspector says when nothing is selected (REQ-EDITOR-011).
 const INSPECTOR_EMPTY: &str = "Nothing is selected";
@@ -25,7 +25,7 @@ fn session(dir: &TempDir, with_scene: bool) -> EditorSession {
 fn harness(session: EditorSession) -> Harness<'static, EditorShell> {
     Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
@@ -252,7 +252,7 @@ fn req_editor_002_default_layout_matches_the_snapshot() {
     session.create_entity("Cube");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),

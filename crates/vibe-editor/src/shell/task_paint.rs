@@ -4,18 +4,21 @@
 
 use std::time::Duration;
 
-use egui::{pos2, vec2, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Ui};
 
 use crate::session::{Progress, Task, Units};
 
+use super::icons;
+use super::theme::{self, tokens};
+
 /// The colour of work that runs: the spinner and the bar.
-pub(super) const ACCENT: Color32 = Color32::from_rgb(66, 150, 245);
+pub(super) const ACCENT: Color32 = tokens::ACCENT;
 
 /// The colour of an end that went well, as the toolbar's "Playing".
-pub(super) const SUCCESS: Color32 = Color32::from_rgb(76, 175, 80);
+pub(super) const SUCCESS: Color32 = tokens::STATE_SUCCESS;
 
 /// The colour of a failure.
-pub(super) const FAILURE: Color32 = Color32::from_rgb(239, 83, 80);
+pub(super) const FAILURE: Color32 = tokens::STATE_ERROR;
 
 /// How long the interface waits before it draws the next frame of an animation. Not at
 /// once: an editor that is tested settles between frames.
@@ -86,43 +89,27 @@ pub(super) fn progress_bar(ui: &Ui, rect: Rect, part: Option<f32>) {
     }
 }
 
-/// The mark of an end that went well: a tick in a disc of `colour`.
+/// The mark of an end that went well: the filled icon of success in `colour`.
 pub(super) fn tick_mark(ui: &Ui, rect: Rect, colour: Color32) {
-    let (centre, radius) = disc(ui, rect, colour);
-    let points = vec![
-        centre + radius * vec2(-0.45, 0.02),
-        centre + radius * vec2(-0.12, 0.34),
-        centre + radius * vec2(0.46, -0.30),
-    ];
-    let stroke = Stroke::new(radius * 0.22, Color32::WHITE);
-    ui.painter().add(Shape::line(points, stroke));
+    icon_mark(ui, rect, icons::SUCCESS, colour);
 }
 
-/// The mark of a failure: a cross in a disc of `colour`.
+/// The mark of a failure: the filled icon of an error in `colour`.
 pub(super) fn cross_mark(ui: &Ui, rect: Rect, colour: Color32) {
-    let (centre, radius) = disc(ui, rect, colour);
-    let arm = radius * 0.36;
-    let stroke = Stroke::new(radius * 0.22, Color32::WHITE);
-    let painter = ui.painter();
-    painter.line_segment([centre + vec2(-arm, -arm), centre + vec2(arm, arm)], stroke);
-    painter.line_segment([centre + vec2(-arm, arm), centre + vec2(arm, -arm)], stroke);
+    icon_mark(ui, rect, icons::ERROR, colour);
 }
 
-/// The mark of work that was stopped: a bar in a disc of `colour`.
+/// The mark of work that was stopped: the filled icon of Stop in `colour`.
 pub(super) fn stop_mark(ui: &Ui, rect: Rect, colour: Color32) {
-    let (centre, radius) = disc(ui, rect, colour);
-    let arm = radius * 0.42;
-    let stroke = Stroke::new(radius * 0.22, Color32::WHITE);
-    let ends = [centre + vec2(-arm, 0.0), centre + vec2(arm, 0.0)];
-    ui.painter().line_segment(ends, stroke);
+    icon_mark(ui, rect, icons::STOP, colour);
 }
 
-/// Fills the disc in `rect` with `colour`, and gives its centre and radius.
-fn disc(ui: &Ui, rect: Rect, colour: Color32) -> (Pos2, f32) {
-    let centre = rect.center();
-    let radius = rect.width().min(rect.height()) * 0.5;
-    ui.painter().circle_filled(centre, radius, colour);
-    (centre, radius)
+/// Draws the filled icon `glyph` in `colour`, as large as `rect`, centred in it.
+fn icon_mark(ui: &Ui, rect: Rect, glyph: char, colour: Color32) {
+    let size = rect.width().min(rect.height());
+    let font = theme::icon_font(size, true);
+    let painter = ui.painter();
+    painter.text(rect.center(), Align2::CENTER_CENTER, glyph, font, colour);
 }
 
 /// The square of `size` points at the left of `rect`, centred on its height.

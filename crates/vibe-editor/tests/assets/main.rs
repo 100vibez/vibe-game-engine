@@ -16,7 +16,7 @@ use egui_kittest::{Harness, Node};
 use tempfile::TempDir;
 use vibe_editor::project::ProjectState;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 
 type Shell = Harness<'static, EditorShell>;
 
@@ -80,7 +80,7 @@ fn harness_for(session: EditorSession, step_dt: f32) -> Shell {
     let mut harness = Harness::builder()
         .with_size(SIZE)
         .with_step_dt(step_dt)
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
@@ -425,7 +425,7 @@ fn req_editor_019_the_pane_matches_the_snapshot() {
     let (session, _) = session(&dir);
     let mut harness = Harness::builder()
         .with_size(SIZE)
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),

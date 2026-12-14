@@ -9,7 +9,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, GizmoMode};
-use vibe_editor::shell::{install_fonts, EditorShell, FileRequest};
+use vibe_editor::shell::{install_theme, EditorShell, FileRequest};
 
 use crate::support::*;
 
@@ -211,7 +211,7 @@ fn req_editor_040_the_file_menu_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),

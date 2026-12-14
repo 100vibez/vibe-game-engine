@@ -21,7 +21,7 @@ use winit::window::WindowId;
 use vibe_engine::renderer::RenderError;
 
 use crate::session::EditorSession;
-use crate::shell::{install_fonts, EditorShell};
+use crate::shell::{install_theme, EditorShell};
 
 use gpu::Gpu;
 
@@ -114,7 +114,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
     }
 
     let ctx = egui::Context::default();
-    install_fonts(&ctx);
+    install_theme(&ctx);
     let mut app = App {
         shell,
         ctx,

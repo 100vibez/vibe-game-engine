@@ -35,6 +35,7 @@ members = [
     "examples/csm-demo",
     "examples/ssr-demo",
     "examples/sponza-viewer",
+    "examples/sprite-game",
     "tools/benchmark",
     "tools/reference",
 ]

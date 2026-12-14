@@ -25,6 +25,7 @@ Each directory under `examples/` is a package you can run the same way:
 |---|---|
 | `simple-scene` | A scene built in code |
 | `game-from-scene` | A scene loaded from a JSON file |
+| `sprite-game` | A small 2D game in pixel art, explained in [A Small 2D Game](a-small-2d-game.md) |
 | `lighting-demo`, `multi-light-demo` | Directional, point and spot lights |
 | `shadow-demo`, `csm-demo`, `contact-shadows-demo` | Shadows |
 | `material-showcase`, `normal-mapping-demo`, `emissive-demo` | Materials and textures |
@@ -191,6 +192,7 @@ See the [editor guide](../editor/overview.md) for what it can do.
 
 ## Next
 
+- [A Small 2D Game](a-small-2d-game.md): how the parts of a whole game fit
 - [Features](features.md): what works today
 - [Entity Component System](../architecture/ecs.md): entities, components, systems and resources
 - [Rendering](../rendering/overview.md): lights, materials, shadows and effects

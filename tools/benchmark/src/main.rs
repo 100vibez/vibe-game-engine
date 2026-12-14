@@ -3,6 +3,7 @@
 //! See the `README.md` of this tool.
 
 mod counts;
+mod game_2d;
 mod materials;
 mod options;
 mod pictures;

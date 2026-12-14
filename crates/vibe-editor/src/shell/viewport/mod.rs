@@ -21,7 +21,7 @@ use super::assets::DraggedAsset;
 use super::ViewportLink;
 
 /// The colour that marks what is selected: the outline around a mesh, and a marker.
-pub(crate) const SELECTION_COLOUR: egui::Color32 = egui::Color32::from_rgb(255, 160, 40);
+pub(crate) const SELECTION_COLOUR: egui::Color32 = super::theme::tokens::VIEWPORT_SELECTION;
 /// How far a message is from the edges of the pane, in points.
 const MESSAGE_MARGIN: f32 = 8.0;
 
@@ -101,7 +101,7 @@ fn paint_scene(ui: &egui::Ui, rect: egui::Rect, texture: Option<egui::TextureId>
         }
         None => {
             ui.painter()
-                .rect_filled(rect, 0.0, egui::Color32::from_gray(24));
+                .rect_filled(rect, 0.0, super::theme::tokens::BG_PANEL);
         }
     }
 }

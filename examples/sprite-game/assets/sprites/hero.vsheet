@@ -1,0 +1,32 @@
+# The character. Each row of the picture is a direction: down, up, right.
+# Left is the row of right, mirrored by the game.
+picture = "sprites/hero.png"
+
+[grid]
+cell = [16, 24]
+columns = 4
+rows = 3
+
+[lists.stand_down]
+time = 0.6
+frames = [0, 1]
+
+[lists.stand_up]
+time = 0.6
+frames = [4, 5]
+
+[lists.stand_side]
+time = 0.6
+frames = [8, 9]
+
+[lists.walk_down]
+time = 0.13
+frames = [2, 0, 3, 0]
+
+[lists.walk_up]
+time = 0.13
+frames = [6, 4, 7, 4]
+
+[lists.walk_side]
+time = 0.13
+frames = [10, 8, 11, 8]

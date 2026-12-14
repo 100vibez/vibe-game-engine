@@ -6,7 +6,7 @@
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, NewEntity};
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 
 use crate::support::viewport::{differing, Viewport, SIZE};
 
@@ -85,7 +85,7 @@ fn req_editor_003_the_pane_asks_for_its_size_in_physical_pixels() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
         .with_pixels_per_point(2.0)
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
@@ -118,7 +118,7 @@ fn req_editor_003_a_pane_with_no_area_keeps_the_last_size() {
     let session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
