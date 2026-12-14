@@ -2,7 +2,7 @@
 //! has the content of a layer only while the layer is on.
 
 use std::any::TypeId;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -81,21 +81,29 @@ pub(super) fn named(
     Ok(layers)
 }
 
-/// The entities that are of a layer: each entity with the mark [`InLayer`], whatever its
-/// data, and every entity under it. `spawned` are the entities that are spawned from a
-/// scene.
-pub(crate) fn content(spawned: &[&EntityData], registry: &ComponentRegistry) -> HashSet<Uuid> {
+/// The layer of each entity that is of one: an entity with the mark [`InLayer`], and every
+/// entity under it, is of the layer that the nearest mark names, its own or one over it.
+/// `spawned` are the entities that are spawned from a scene.
+///
+/// # Errors
+///
+/// [`SceneError::LayerName`] for a mark whose data is not the name of a layer.
+pub(crate) fn of_entities(
+    spawned: &[&EntityData],
+    registry: &ComponentRegistry,
+) -> Result<HashMap<Uuid, String>, SceneError> {
+    let named = named(spawned, registry)?;
     let by_id: HashMap<Uuid, &EntityData> =
         spawned.iter().map(|entity| (entity.id, *entity)).collect();
-    let mut of_layers = HashSet::new();
+    let mut layers = HashMap::new();
     for entity in spawned {
         let parent_of = |entity: &&EntityData| by_id.get(&entity.parent?).copied();
         let mut up = std::iter::successors(Some(*entity), parent_of);
-        if up.any(|entity| mark_of(entity, registry).is_some()) {
-            of_layers.insert(entity.id);
+        if let Some(layer) = up.find_map(|entity| named.get(&entity.id)) {
+            layers.insert(entity.id, layer.clone());
         }
     }
-    of_layers
+    Ok(layers)
 }
 
 /// The error for an entity of a layer that would be always loaded.

@@ -79,9 +79,18 @@ impl PackedScenes {
         self.read(&name, |pack| pack.world(&name))
     }
 
-    /// Reads one cell of a world of the pack.
-    pub(crate) fn cell(&self, world: &str, cell: Cell) -> Result<RuntimeScene, SceneError> {
-        self.read(world, |pack| pack.cell(world, cell))
+    /// Reads what a cell of a world of the pack has of no layer, or of the layer at a
+    /// place among the layers of the header of the world.
+    pub(crate) fn cell(
+        &self,
+        world: &str,
+        layer: Option<u32>,
+        cell: Cell,
+    ) -> Result<RuntimeScene, SceneError> {
+        self.read(world, |pack| match layer {
+            Some(layer) => pack.layer_cell(world, layer, cell),
+            None => pack.cell(world, cell),
+        })
     }
 
     /// Reads from the pack, for the scene or the world `name`.
