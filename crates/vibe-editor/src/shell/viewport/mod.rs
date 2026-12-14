@@ -1,16 +1,22 @@
-//! The Viewport pane: the rendered scene under a toolbar, with the camera controls, picking,
-//! the transform gizmos, the context menu and the drop of an asset.
+//! The Viewport pane: the rendered scene with its controls floating over it, the camera
+//! controls, picking, the transform gizmos, the context menu and the drop of an asset.
 //!
 //! The scene is rendered elsewhere ([`crate::window`]) into the texture of [`ViewportLink`].
 //! This pane paints that texture, draws the markers and the gizmo over it with the egui
 //! painter and turns the pointer into operations of the session, so it needs no GPU device.
 
+mod axis_gizmo;
 mod camera;
+mod controls;
 mod gizmo;
 mod markers;
 mod menu;
+mod menus;
 mod pick;
-mod toolbar;
+mod stats;
+mod widgets;
+
+pub use stats::ViewportStats;
 
 use glam::{Vec2, Vec3};
 use vibe_renderer::{CameraView, Ray};
@@ -22,14 +28,13 @@ use super::ViewportLink;
 
 /// The colour that marks what is selected: the outline around a mesh, and a marker.
 pub(crate) const SELECTION_COLOUR: egui::Color32 = super::theme::tokens::VIEWPORT_SELECTION;
-/// How far a message is from the edges of the pane, in points.
-const MESSAGE_MARGIN: f32 = 8.0;
 
 /// What the Viewport pane remembers between frames.
 #[derive(Default)]
 pub(super) struct ViewportState {
     gizmo: gizmo::GizmoState,
     menu: menu::MenuState,
+    controls: controls::ControlsState,
 }
 
 /// Draws the Viewport pane.
@@ -39,7 +44,6 @@ pub(super) fn show(
     link: &mut ViewportLink,
     state: &mut ViewportState,
 ) {
-    toolbar::show(ui, session);
     let rect = ui.available_rect_before_wrap();
     let scale = ui.ctx().pixels_per_point();
     link.rect = rect;
@@ -55,7 +59,8 @@ pub(super) fn show(
     let alt = ui.input(|input| input.modifiers.alt);
     let view = View::new(rect, session);
     let on_handle = state.gizmo.interact(ui, &response, &view, session, alt);
-    if !state.gizmo.is_dragging() {
+    let flying = camera::fly(ui, &response, &mut session.camera);
+    if !state.gizmo.is_dragging() && !flying {
         camera::input(ui, &response, &mut session.camera);
     }
     if response.clicked() && !alt && !on_handle {
@@ -63,37 +68,45 @@ pub(super) fn show(
     }
     state.menu.show(&response, &view, session);
     drop_asset(&response, &view, session);
-    if response.hovered() && !ui.ctx().text_edit_focused() {
+    if response.hovered() && !flying && !ui.ctx().text_edit_focused() {
         keys(ui, session);
     }
 
     let view = View::new(rect, session);
     markers::paint(&ui.painter_at(rect), &view, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
-    // What the picture does not show, and settings that are not those of the project
-    // (REQ-EDITOR-095).
+    overlays(ui, rect, session, link, state);
+}
+
+/// What floats over the picture: the controls, the axis gizmo, the statistics and the
+/// messages (REQ-EDITOR-140).
+fn overlays(
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    session: &mut EditorSession,
+    link: &ViewportLink,
+    state: &mut ViewportState,
+) {
+    if session.active_document().is_none() {
+        stats::message(ui, rect, "No scene is open", None);
+        return;
+    }
+    controls::show(ui, rect, session, &mut state.controls);
+    axis_gizmo::show(ui, rect, session);
+    let mut covered = None;
+    if session.show_stats {
+        let lines = stats::lines(&link.stats, session, link.size_px);
+        covered = Some(stats::show(ui, rect, &lines));
+        // The frame rate is that of the editor at work, not of an idle window.
+        ui.ctx().request_repaint();
+    }
+    // What the picture does not show, and render settings that are not those of the
+    // project (REQ-EDITOR-070, REQ-EDITOR-095), in one message.
     let notes = [session.viewport_render().1, session.left_out_text()];
     let notes: Vec<String> = notes.into_iter().flatten().collect();
     if !notes.is_empty() {
-        missing(ui, rect, notes.join(". "));
+        stats::message(ui, rect, &notes.join(". "), covered);
     }
-    if session.active_document().is_none() {
-        ui.put(rect, egui::Label::new("No scene is open"));
-    }
-}
-
-/// Says in a corner of the pane what the picture does not show.
-fn missing(ui: &mut egui::Ui, rect: egui::Rect, text: String) {
-    let colour = ui.visuals().warn_fg_color;
-    let text = egui::RichText::new(text).color(colour);
-    let place = rect.shrink(MESSAGE_MARGIN);
-    let place = place.with_max_y(place.top() + ui.spacing().interact_size.y);
-    let layout = egui::Layout::left_to_right(egui::Align::Center);
-    let corner = egui::UiBuilder::new().max_rect(place).layout(layout);
-    ui.scope_builder(corner, |ui| {
-        let frame = egui::Frame::popup(ui.style());
-        frame.show(ui, |ui| ui.add(egui::Label::new(text).selectable(false)));
-    });
 }
 
 /// The texture of the rendered scene, or a dark area until a renderer is attached.
@@ -181,6 +194,9 @@ struct View {
     rect: egui::Rect,
     camera: CameraView,
     camera_position: Vec3,
+    /// The distance of the focus point while the projection is orthographic, where sizes on
+    /// the screen do not follow the distance.
+    orthographic_distance: Option<f32>,
 }
 
 impl View {
@@ -189,7 +205,18 @@ impl View {
             rect,
             camera: session.camera.view(Vec2::new(rect.width(), rect.height())),
             camera_position: session.camera.position(),
+            orthographic_distance: session
+                .camera
+                .orthographic
+                .then_some(session.camera.distance),
         }
+    }
+
+    /// The distance that sets how large something at `point` is drawn: from the camera, or
+    /// in orthographic projection that of the focus point, the same everywhere.
+    fn size_distance(&self, point: Vec3) -> f32 {
+        self.orthographic_distance
+            .unwrap_or_else(|| self.camera_position.distance(point))
     }
 
     /// The ray of what the pane shows at a point of it.

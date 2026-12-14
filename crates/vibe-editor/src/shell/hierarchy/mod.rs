@@ -17,6 +17,9 @@ mod row;
 mod rows;
 mod tree;
 
+/// The kind of an entity, which the markers of the viewport show too (REQ-EDITOR-147).
+pub(super) use kind::Kind;
+
 use std::collections::HashSet;
 use std::path::PathBuf;
 

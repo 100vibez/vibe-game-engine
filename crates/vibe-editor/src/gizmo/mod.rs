@@ -10,9 +10,12 @@
 
 mod drag_state;
 mod picking;
+mod snap;
 
 pub use drag_state::GizmoDragState;
 pub(crate) use picking::pick_axis;
+pub use snap::{number as step_text, Snapping, MOVE_STEPS, ROTATE_STEPS, SCALE_STEPS};
+pub(crate) use snap::{snap_move, snap_scale, snap_turn};
 
 use glam::Vec3;
 

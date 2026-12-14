@@ -56,15 +56,22 @@ impl EntityValues {
     }
 }
 
-/// Sets the values of an entity, and puts back the old ones on undo.
-///
-/// Commands that carry the same drag id, on the same entity, merge into one undo step: the
-/// frames of one drag on a field are one change for the user.
-pub struct SetEntityValuesCommand {
-    description: String,
+/// The values of one entity before and after a [`SetEntityValuesCommand`].
+#[derive(Debug, Clone)]
+struct EntityChange {
     entity_id: Uuid,
     before: EntityValues,
     after: EntityValues,
+}
+
+/// Sets the values of one entity or of several, and puts back the old ones on undo. A change
+/// of several entities, as the Inspector makes for a selection of several, is one undo step.
+///
+/// Commands that carry the same drag id, on the same entities, merge into one undo step: the
+/// frames of one drag on a field are one change for the user.
+pub struct SetEntityValuesCommand {
+    description: String,
+    changes: Vec<EntityChange>,
     drag: Option<Uuid>,
 }
 
@@ -77,25 +84,55 @@ impl SetEntityValuesCommand {
         after: EntityValues,
         drag: Option<Uuid>,
     ) -> Self {
+        Self::of_entities(description, vec![(entity_id, before, after)], drag)
+    }
+
+    /// Creates the command that changes the values of each entity of `changes`, given as its
+    /// id, its values before and its values after.
+    pub fn of_entities(
+        description: String,
+        changes: Vec<(Uuid, EntityValues, EntityValues)>,
+        drag: Option<Uuid>,
+    ) -> Self {
+        let changes = changes
+            .into_iter()
+            .map(|(entity_id, before, after)| EntityChange {
+                entity_id,
+                before,
+                after,
+            })
+            .collect();
         Self {
             description,
-            entity_id,
-            before,
-            after,
+            changes,
             drag,
         }
     }
 
-    fn set(&self, scene: &mut SceneDocument, values: &EntityValues) -> bool {
-        let Some(entity) = scene.get_entity_mut(self.entity_id) else {
-            log::warn!(
-                "SetEntityValuesCommand: entity {} not found",
-                self.entity_id
-            );
-            return false;
-        };
-        values.apply_to(entity);
-        true
+    fn set(&self, scene: &mut SceneDocument, after: bool) -> bool {
+        let mut all = true;
+        for change in &self.changes {
+            let Some(entity) = scene.get_entity_mut(change.entity_id) else {
+                log::warn!(
+                    "SetEntityValuesCommand: entity {} not found",
+                    change.entity_id
+                );
+                all = false;
+                continue;
+            };
+            let values = if after { &change.after } else { &change.before };
+            values.apply_to(entity);
+        }
+        all
+    }
+
+    fn same_entities(&self, other: &Self) -> bool {
+        self.changes.len() == other.changes.len()
+            && self
+                .changes
+                .iter()
+                .zip(&other.changes)
+                .all(|(a, b)| a.entity_id == b.entity_id)
     }
 }
 
@@ -105,28 +142,35 @@ impl Command for SetEntityValuesCommand {
     }
 
     fn execute(&mut self, scene: &mut SceneDocument) -> bool {
-        self.set(scene, &self.after)
+        self.set(scene, true)
     }
 
     fn undo(&mut self, scene: &mut SceneDocument) -> bool {
-        self.set(scene, &self.before)
+        self.set(scene, false)
     }
 
     fn can_merge(&self, other: &dyn Command) -> bool {
         let Some(other) = other.as_any().downcast_ref::<Self>() else {
             return false;
         };
-        self.drag.is_some() && self.drag == other.drag && self.entity_id == other.entity_id
+        self.drag.is_some() && self.drag == other.drag && self.same_entities(other)
     }
 
     fn merge(&mut self, other: Box<dyn Command>) {
-        if let Some(other) = other.as_any().downcast_ref::<Self>() {
-            self.after = other.after.clone();
+        let Some(other) = other.as_any().downcast_ref::<Self>() else {
+            return;
+        };
+        for (own, new) in self.changes.iter_mut().zip(&other.changes) {
+            own.after = new.after.clone();
         }
     }
 
+    /// The entity changed, when the command changes one.
     fn entity_id(&self) -> Option<Uuid> {
-        Some(self.entity_id)
+        match self.changes.as_slice() {
+            [one] => Some(one.entity_id),
+            _ => None,
+        }
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

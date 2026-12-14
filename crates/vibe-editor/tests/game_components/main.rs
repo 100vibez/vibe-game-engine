@@ -3,7 +3,7 @@
 //!
 //! The game is made in the test: the type `Door` below, registered and described as a game
 //! does it. Fields are found by their accessible name: the component, the path of the
-//! field and the part, such as "Door offset X".
+//! field and the part, such as "Door Offset X".
 
 mod assets;
 mod entities;

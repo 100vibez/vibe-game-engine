@@ -42,7 +42,7 @@ fn req_editor_073_add_component_offers_the_types_of_the_game_after_the_built_in(
     let items = items_of(&mut harness, "Add Component");
     let place = |name: &str| items.iter().position(|item| item == name);
     let door = place("Door").expect("Door is offered");
-    assert!(place("SpotLight").expect("SpotLight") < door, "{items:?}");
+    assert!(place("Spot Light").expect("Spot Light") < door, "{items:?}");
     assert_eq!(place("Secret"), None, "a type that is not described");
 }
 
@@ -55,11 +55,16 @@ fn req_editor_073_a_component_of_the_game_is_added_with_its_default() {
     let steps = undo_count(&harness);
 
     click(&mut harness, "Add Component");
+    // The list is longer than it is tall: the search finds the type of the game.
+    harness.get_by_label("Search components").focus();
+    harness.run();
+    harness.get_by_label("Search components").type_text("door");
+    harness.run();
     click(&mut harness, "Door");
     assert_eq!(data(&harness, "Door"), door_type().default);
     assert_eq!(undo_count(&harness), steps + 1);
     assert_eq!(door_of_game(&harness), Door::default());
-    harness.get_by_label("Remove Door");
+    harness.get_by_label("Door menu");
 
     // It is offered once.
     let gate = id_of(&harness.state().session, "Gate");
