@@ -22,10 +22,6 @@ use std::path::PathBuf;
 use vibe_engine::assets::project::{project_beside_program, Project};
 use vibe_engine::physics::{sync_removed_bodies, sync_velocities_from_rapier};
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::{
-    Bloom, BloomSettings, ContactShadowSettings, ContactShadows, IndirectLight, LampShadows,
-    Occlusion, QualityTier, Reflections, Smoothing, SunShadows,
-};
 
 pub mod bindings;
 pub mod carry;
@@ -71,7 +67,9 @@ pub fn project_folder(mut arguments: impl Iterator<Item = OsString>) -> PathBuf 
 }
 
 /// The game on a project, as the demo runs it: its components, its systems and the
-/// bindings of the project (`Config/Bindings.json`) over the defaults. It warns in the log
+/// bindings of the project (`Config/Bindings.json`) over the defaults. It draws with the
+/// render settings of the project (`Config/Rendering.json`, ADR-0045), which the editor's
+/// viewport draws with too. It warns in the log
 /// when the fetched content is missing ([`missing_content`]).
 #[must_use]
 pub fn game(project: Project) -> Game {
@@ -81,7 +79,6 @@ pub fn game(project: Project) -> Game {
     let actions = bindings::bindings_of(&project);
     Game::new()
         .project(project)
-        .render_pipeline_config(render_config())
         .resource(actions)
         .register_component::<Player>("Player")
         .register_component::<Pickup>("Pickup")
@@ -89,25 +86,6 @@ pub fn game(project: Project) -> Game {
         .register_component::<Door>("Door")
         .register_component::<LevelExit>("LevelExit")
         .plugin(DemoPlugin)
-}
-
-/// How the demo draws its levels: as a game with the default quality draws, with shadows of
-/// the high tier, light that bounces in probes, ambient occlusion, short shadows where
-/// things touch, reflections, a glow around bright parts and temporal smoothing. The sun of
-/// the scenes casts shadows, so the renderer has to draw them.
-#[must_use]
-pub fn render_config() -> RenderConfig {
-    RenderConfig {
-        sun_shadows: SunShadows::of(QualityTier::High),
-        lamp_shadows: LampShadows::of(QualityTier::High),
-        indirect_light: IndirectLight::Probes,
-        occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
-        contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
-        reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
-        bloom: Bloom::Glow(BloomSettings::default()),
-        smoothing: Smoothing::Temporal,
-        ..Default::default()
-    }
 }
 
 /// The systems of the demo. [`game`] adds it.

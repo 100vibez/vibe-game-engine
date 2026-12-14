@@ -176,7 +176,7 @@ fn req_editor_071_the_overlays_put_nothing_into_the_scene() {
     session.camera.distance = 8.0;
     let mut shell = shell_with(session, demo::scene());
     let before = shell.session.active_document().expect("scene").to_json();
-    let game = picture_of_a_game(&shell.session);
+    let game = picture_of_a_game(&shell.session, 1);
 
     let mut viewport = Viewport::new();
     let sphere = super::id_of(&shell.session, "Sphere");
@@ -197,5 +197,5 @@ fn req_editor_071_the_overlays_put_nothing_into_the_scene() {
         .save_active_scene_as(&file, std::time::Instant::now());
     let saved = SceneDocument::load(&file).expect("the saved scene");
     *shell.session.active_document_mut().expect("scene") = saved;
-    assert_same_picture(&picture_of_a_game(&shell.session), &game);
+    assert_same_picture(&picture_of_a_game(&shell.session, 1), &game);
 }

@@ -15,7 +15,7 @@ A character that walks SHALL climb a step not higher than `CharacterController::
 
 ## Rationale
 
-Levels have stairs, kerbs and ramps. Shipped engines set the same two limits: Unity's `stepOffset` and `slopeLimit`, Unreal's `MaxStepHeight` and walkable floor angle, Godot's `floor_max_angle`. The defaults, 0.3 m and 45°, and where they come from are in ADR-0025.
+Levels have stairs, kerbs and ramps. Shipped engines set the same two limits: the height of a step and the angle of a floor. The defaults, 0.3 m and 45°, and where they come from are in ADR-0025.
 
 Rapier's own step climbing does not climb at the speed of a walk (ADR-0025, finding 1), so the engine climbs steps itself.
 

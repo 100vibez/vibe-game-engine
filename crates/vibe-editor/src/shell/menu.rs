@@ -33,6 +33,8 @@ impl EditorShell {
                 ui.separator();
                 self.item(ui, Action::SelectAll, "Select All");
                 ui.separator();
+                self.item(ui, Action::ProjectSettings, "Project Settings...");
+                ui.separator();
                 self.autosave_item(ui);
                 self.autosave_interval_menu(ui);
             });
@@ -49,6 +51,8 @@ impl EditorShell {
     /// The menu of the Settings button of the top bar: the settings of the editor
     /// (REQ-EDITOR-104).
     pub(super) fn settings_menu(&mut self, ui: &mut egui::Ui) {
+        self.item(ui, Action::ProjectSettings, "Project Settings...");
+        ui.separator();
         self.autosave_item(ui);
         self.autosave_interval_menu(ui);
     }

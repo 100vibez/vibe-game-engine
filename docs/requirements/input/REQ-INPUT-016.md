@@ -15,7 +15,7 @@ A game and a test SHALL be able to tell whether the recording that plays has end
 
 ## Rationale
 
-A playthrough test runs frames until the recording has ended, and then checks the state of the level: that the exit was reached, or that a puzzle is solved (`devlog/roadmap/demo-game.md`, "How it is checked"). Unity's replay has `finished` and `OnFinished` for the same use.
+A playthrough test runs frames until the recording has ended, and then checks the state of the level: that the exit was reached, or that a puzzle is solved (`devlog/roadmap/demo-game.md`, "How it is checked").
 
 ## Acceptance criteria
 

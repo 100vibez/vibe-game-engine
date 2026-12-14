@@ -52,6 +52,22 @@ impl Viewport {
     }
 }
 
+impl Viewport {
+    /// Draws the active scene until the picture has settled (REQ-EDITOR-095), and returns
+    /// the picture with the number of pictures drawn.
+    pub fn settle(&mut self, shell: &mut EditorShell) -> (RgbaImage, u32) {
+        let mut pictures = 1;
+        while self.draw(shell) {
+            pictures += 1;
+            assert!(pictures < 2000, "the picture does not settle");
+        }
+        let [width, height] = self.target.size();
+        let pixels = self.target.read_rgba();
+        let picture = RgbaImage::from_raw(width, height, pixels).expect("a picture of the size");
+        (picture, pictures)
+    }
+}
+
 /// A shell whose viewport pane has the size [`SIZE`], with `scene` open.
 pub fn shell_with(mut session: EditorSession, scene: SceneDocument) -> EditorShell {
     session.new_scene();

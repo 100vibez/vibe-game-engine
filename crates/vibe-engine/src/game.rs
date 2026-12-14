@@ -52,10 +52,12 @@ use vibe_renderer::RenderConfig;
 mod build_packs;
 mod component_types;
 mod project;
+mod rendering;
 mod shown;
 mod start_scene;
 pub use build_packs::{BuildPacksError, ProjectPacksReport, BUILD_PACKS};
 pub use component_types::WRITE_COMPONENT_TYPES;
+pub use rendering::{read_render_choices, rendering_file, write_render_choices, RENDERING_FILE};
 pub use shown::{REPORT_SHOWN, SHOWN_LINE};
 pub use start_scene::START_SCENE;
 
@@ -82,6 +84,8 @@ pub struct Game {
     height: u32,
     initial_scene: Option<SceneSource>,
     pipeline_config: Option<RenderConfig>,
+    /// The render settings of the project, which go over `pipeline_config` (ADR-0045).
+    render_choices: Option<vibe_renderer::RenderChoices>,
     components: ComponentRegistry,
     asset_pack: Option<AssetPack>,
     scene_pack: Option<ScenePackSource>,
@@ -104,6 +108,7 @@ impl Game {
             height: 720,
             initial_scene: None,
             pipeline_config: None,
+            render_choices: None,
             components: crate::component_registry(),
             asset_pack: None,
             scene_pack: None,
@@ -209,7 +214,7 @@ impl Game {
         self
     }
 
-    /// Sets the render pipeline configuration used at startup.
+    /// Sets the render configuration. The render settings of a project go over it ([`Game::project`]).
     pub fn render_pipeline_config(mut self, config: RenderConfig) -> Self {
         self.pipeline_config = Some(config);
         self
@@ -334,6 +339,7 @@ impl Game {
     pub fn into_app(mut self) -> App {
         self.start_scene_from(std::env::var_os(START_SCENE));
         self.report_shown_from(std::env::var_os(REPORT_SHOWN));
+        let config = self.take_render_config();
         // Configure the window, unless the game did
         if self.app.world().get_resource::<WindowConfig>().is_none() {
             self.app.insert_resource(WindowConfig {
@@ -353,7 +359,6 @@ impl Game {
         // Add default plugins (Core, Render, Physics)
         self.app.add_plugin(DefaultPlugins);
 
-        let config = self.pipeline_config.take().unwrap_or_default();
         self.app.insert_resource(RenderConfigResource(config));
 
         // The initial scene is loaded before every startup system and every system of a

@@ -20,12 +20,12 @@ Settings sit at the right end of the top bar in the design, where they are looke
 ## Acceptance criteria
 
 1. The button is the gear icon, 26 by 24 points, with the accessible name and tooltip "Settings"; it takes `bg.hover` under the pointer and `bg.active` while its menu is open.
-2. A click opens a menu under the button, aligned with its right edge, with the items Autosave and Autosave Every of the Edit menu, which act as they do there (REQ-EDITOR-052, REQ-EDITOR-065).
+2. A click opens a menu under the button, aligned with its right edge, with the items Project Settings..., Autosave and Autosave Every of the Edit menu, which act as they do there (REQ-EDITOR-096, REQ-EDITOR-052, REQ-EDITOR-065).
 
 ## Verification
 
-`req_editor_104_*` in `crates/vibe-editor/tests/top_bar.rs` opens the menu, turns autosave on from it and checks the session.
+`req_editor_104_*` in `crates/vibe-editor/tests/top_bar.rs` opens the menu, turns autosave on from it and checks the session, and opens the Project Settings window from it.
 
 ## Notes
 
-The Project Settings window (issue #681) joins this menu when it is merged.
+Project Settings... is the item of the Edit menu (REQ-EDITOR-096), disabled while no project is open.

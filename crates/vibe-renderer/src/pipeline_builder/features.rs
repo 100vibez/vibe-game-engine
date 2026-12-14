@@ -73,6 +73,13 @@ impl FrameFeatures {
         !std::mem::replace(&mut self.draws_world_text, true)
     }
 
+    /// Whether the light that bounces is still measured, so that a picture of a still scene
+    /// can still change (ADR-0045).
+    #[must_use]
+    pub fn measures_light(&self) -> bool {
+        self.indirect_light.as_ref().is_some_and(Probes::measure)
+    }
+
     /// Chooses the features of `config`. A feature that stays chosen is kept with what it
     /// made and measured, and gets the settings of now; one that is no longer chosen is
     /// dropped, since it would miss what changes until it is chosen again.

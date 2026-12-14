@@ -32,6 +32,6 @@ Tests named `req_phys_018_*` in `crates/vibe-physics/tests/shape_casts.rs`, one 
 
 ## Notes
 
-A shape that starts in a collider hits it at distance 0, as in Godot (`cast_motion`) and Unreal (a sweep that starts in penetration). Unity's `SphereCast` leaves such a collider out instead. A character that stands on the ground and casts its capsule down therefore gets the ground at distance 0.
+A shape that starts in a collider hits it at distance 0, as in two of the three engines that were looked at. The third leaves such a collider out instead. A character that stands on the ground and casts its capsule down therefore gets the ground at distance 0.
 
 The shape is built for each call. For a sphere, a capsule or a box this is small; a convex hull is computed again each time.

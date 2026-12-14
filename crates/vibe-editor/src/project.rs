@@ -11,6 +11,7 @@ use vibe_assets::project::{
     has_project_file, project_file_in, project_file_name, start_scene_file, ProjectDescriptor,
     ResolvedPaths,
 };
+use vibe_engine::renderer::RenderChoices;
 
 /// State of the currently loaded project.
 #[derive(Debug)]
@@ -191,8 +192,11 @@ impl ProjectState {
             fs::create_dir_all(&scenes_dir)?;
         }
 
-        // Create config directory
+        // Create config directory, with the render settings of a new project (ADR-0045)
         fs::create_dir_all(&paths.config_dir)?;
+        let rendering = vibe_engine::rendering_file(&paths.config_dir);
+        vibe_engine::write_render_choices(&rendering, &RenderChoices::for_new_project())
+            .map_err(ProjectError::CreateError)?;
 
         // Ensure generated directories exist
         paths.ensure_generated_dirs()?;

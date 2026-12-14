@@ -299,3 +299,15 @@ fn req_editor_104_settings_turns_autosave_on() {
     click(&mut harness, "Autosave");
     assert!(harness.state().session.is_autosave_on());
 }
+
+#[test]
+fn req_editor_104_settings_opens_the_settings_of_the_project() {
+    let dir = TempDir::new().expect("temp dir");
+    let root = project(&dir, "game", "Game");
+    let mut session = session_with_scene(&dir);
+    session.open_project(&root).expect("the project opens");
+    let mut harness = harness_of(EditorShell::new(session));
+    click(&mut harness, "Settings");
+    click(&mut harness, "Project Settings...");
+    assert!(harness.query_by_label("Project Settings").is_some());
+}
