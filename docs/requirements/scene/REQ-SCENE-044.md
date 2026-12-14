@@ -66,7 +66,7 @@ Tests named `req_scene_044_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 - One reference between two large units makes one unit of them. Nothing reports it for a scene that is not a world.
 - A unit is not divided, so one unit that takes longer than the budget makes a longer frame.
 - One thread reads. A large scene that is read holds back the cells of an open world that were asked for after it.
-- The scenes come after the cells of open worlds. While cells use the whole budget in every frame, a scene moves on only when a frame has no other unit to put.
+- The scenes come after the cells of open worlds. While cells use the whole budget in every frame, a scene does not move on.
 - While a scene is loading, its entities are in the running world without a handle that a game can ask for. A system that looks at all entities sees them.
 - Removing a scene is done in one frame, as before.
 - A change of scene has no form in the background.
