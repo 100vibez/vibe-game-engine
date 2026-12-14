@@ -99,6 +99,42 @@ impl EditorSession {
         )
     }
 
+    /// Applies `change` to the values of each of `entities`, as one undo step for all of them:
+    /// what the Inspector does when several entities are selected. An entity that `change`
+    /// leaves as it is, or that the active scene does not have, is left out. Returns `true`
+    /// when something changed.
+    ///
+    /// `drag` groups changes into one undo step as for [`EditorSession::set_entity_transform`],
+    /// when they are made to the same entities.
+    pub(crate) fn set_values_of_entities(
+        &mut self,
+        entities: &[Uuid],
+        drag: Option<Uuid>,
+        description: &str,
+        mut change: impl FnMut(&mut EntityValues),
+    ) -> bool {
+        let Some(document) = self.active_document() else {
+            return false;
+        };
+        let mut changes = Vec::new();
+        for &entity_id in entities {
+            let Some(entity) = document.get_entity(entity_id) else {
+                continue;
+            };
+            let before = EntityValues::of(entity);
+            let mut after = before.clone();
+            change(&mut after);
+            if !after.same_as(&before) {
+                changes.push((entity_id, before, after));
+            }
+        }
+        if changes.is_empty() {
+            return false;
+        }
+        let command = SetEntityValuesCommand::of_entities(description.to_owned(), changes, drag);
+        self.execute_command(Box::new(command))
+    }
+
     /// Applies `change` to the values of an entity as one command, when it changes something.
     pub(super) fn set_entity_values(
         &mut self,

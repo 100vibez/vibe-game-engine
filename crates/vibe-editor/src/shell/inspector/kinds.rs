@@ -1,75 +1,101 @@
 //! The fields of the kinds of values that a component type describes (REQ-EDITOR-074 to
-//! REQ-EDITOR-076): choices, vectors, colours, lists of numbers, entities and assets.
+//! REQ-EDITOR-076): choices, lists of numbers, entities and assets. Vectors and colours are
+//! in [`super::axes`].
 //!
 //! Each function draws the field of one value and returns the new value and the drag that
 //! it belongs to, when the user changed it.
 
 use std::ops::RangeInclusive;
+use std::path::Path;
 
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::fields::{NumberSpec, MIXED};
 use super::Fields;
+use crate::shell::assets::DraggedAsset;
+use crate::shell::icons;
+use crate::shell::theme::{self, tokens};
 
 /// A new value, and the drag that it belongs to.
 pub(super) type Change = (Value, Option<Uuid>);
 
-/// How much a number of a vector or a list changes per point of drag.
+/// How much a number of a list changes per point of drag.
 const NUMBER_SPEED: f64 = 0.1;
-/// How much a part of a colour changes per point of drag.
-const COLOUR_SPEED: f64 = 0.01;
-/// The values that a part of a colour can be set to.
-const COLOUR_RANGE: RangeInclusive<f64> = 0.0..=1.0;
-/// The names of the numbers of a vector.
-const AXES: [&str; 4] = ["X", "Y", "Z", "W"];
-/// The names of the parts of a colour.
-const PARTS: [&str; 4] = ["R", "G", "B", "A"];
+/// The widest number field of a list of numbers.
+const LIST_NUMBER_WIDTH: f32 = 56.0;
+/// The narrowest number field of a list of numbers.
+const MIN_LIST_NUMBER: f32 = 28.0;
+/// The size of the caret of a drop-down.
+const CARET_SIZE: f32 = 12.0;
+/// The room at the left of an asset field for the icon of the asset.
+const ICON_ROOM: f32 = 22.0;
 /// What a list shows for no entity and no asset.
 const NONE: &str = "None";
 
-/// A list of the texts `choices`, which shows the current one.
+/// A list of the texts `choices`, which shows the current one, or [`MIXED`].
 pub(super) fn choice(
     ui: &mut egui::Ui,
     name: &str,
     current: &Value,
     choices: &[String],
+    mixed: bool,
 ) -> Option<Change> {
-    let shown = current
-        .as_str()
-        .map_or_else(|| current.to_string(), str::to_owned);
+    let shown = match current.as_str() {
+        _ if mixed => MIXED.to_owned(),
+        Some(text) => text.to_owned(),
+        None => current.to_string(),
+    };
     let chosen = list(ui, name, &shown, choices)?;
     Some((Value::from(choices[chosen].as_str()), None))
 }
 
-/// A list to choose one of `items` from, which shows `current`. Returns the place of the
-/// item that was clicked, unless it is the current one.
+/// A drop-down to choose one of `items` from, which shows `current`, over the rest of the
+/// row. Returns the place of the item that was clicked, unless it is the current one.
 pub(super) fn list(
     ui: &mut egui::Ui,
     name: &str,
     current: &str,
     items: &[String],
 ) -> Option<usize> {
-    list_of(ui, name, current, || items.to_vec()).map(|(index, _)| index)
+    let (chosen, _) = list_of(ui, name, (current, current), || items.to_vec());
+    chosen.map(|(index, _)| index)
 }
 
-/// A [`list`] whose items are found only while it is open. Returns the place and the text
-/// of the item that was clicked.
+/// A [`list`] whose items are found only while it is open, which shows `shown` for the
+/// item `current`. Returns the place and the text of the item that was clicked, and the
+/// response of the drop-down.
 fn list_of(
     ui: &mut egui::Ui,
     name: &str,
-    current: &str,
+    (shown, current): (&str, &str),
     items: impl FnOnce() -> Vec<String>,
-) -> Option<(usize, String)> {
+) -> (Option<(usize, String)>, egui::Response) {
     let list = egui::ComboBox::from_id_salt(name)
-        .selected_text(current)
+        .selected_text(shown)
+        .width(ui.available_width())
+        .wrap_mode(egui::TextWrapMode::Truncate)
+        .height(tokens::ROW_HEIGHT * 12.0)
+        .icon(caret)
         .show_ui(ui, |ui| {
             let items = items();
             let chosen = clicked(ui, current, &items)?;
             Some((chosen, items[chosen].clone()))
         });
-    list.response.accessible_name(name);
-    let (chosen, item) = list.inner.flatten()?;
-    (item != current).then_some((chosen, item))
+    let response = list.response.accessible_name(name);
+    let chosen = list.inner.flatten().filter(|(_, item)| item != current);
+    (chosen, response)
+}
+
+/// The caret of a drop-down: the icon `caret-down`.
+fn caret(ui: &egui::Ui, rect: egui::Rect, visuals: &egui::style::WidgetVisuals, _open: bool) {
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        icons::COLLAPSE,
+        theme::icon_font(CARET_SIZE, false),
+        visuals.fg_stroke.color,
+    );
 }
 
 /// Draws the items of an open list and returns the place of the one that was clicked.
@@ -83,123 +109,54 @@ fn clicked(ui: &mut egui::Ui, current: &str, items: &[String]) -> Option<usize> 
     chosen
 }
 
-/// A number field for each number of a vector, named X, Y, Z and W.
-pub(super) fn vector(
-    fields: &mut Fields<'_>,
-    ui: &mut egui::Ui,
-    name: &str,
-    items: &[f64],
-) -> Option<Change> {
-    let names = |index: usize| {
-        AXES.get(index)
-            .map_or_else(|| (index + 1).to_string(), |axis| (*axis).to_owned())
-    };
-    let range = f64::NEG_INFINITY..=f64::INFINITY;
-    wrapped(ui, |ui| {
-        numbers_row(fields, ui, name, items, names, (NUMBER_SPEED, range))
-    })
-    .inner
-}
-
-/// A colour: a button that opens a picker, and a number field from 0 to 1 for each part.
-pub(super) fn colour(
-    fields: &mut Fields<'_>,
-    ui: &mut egui::Ui,
-    name: &str,
-    items: &[f64],
-) -> Option<Change> {
-    wrapped(ui, |ui| {
-        let mut change = swatch(fields, ui, name, items);
-        let names = |index: usize| PARTS.get(index).copied().unwrap_or("?").to_owned();
-        let typed = numbers_row(fields, ui, name, items, names, (COLOUR_SPEED, COLOUR_RANGE));
-        change = typed.or(change);
-        change
-    })
-    .inner
-}
-
-/// The button that shows a colour of three or four parts and opens a picker. Every change
-/// made in one picker is one undo step.
-fn swatch(fields: &mut Fields<'_>, ui: &mut egui::Ui, name: &str, items: &[f64]) -> Option<Change> {
-    #[allow(clippy::cast_possible_truncation)]
-    let part = |index: usize| items.get(index).copied().unwrap_or(1.0) as f32;
-    let mut rgba = egui::Rgba::from_rgba_unmultiplied(part(0), part(1), part(2), part(3));
-    let alpha = if items.len() > 3 {
-        egui::color_picker::Alpha::OnlyBlend
-    } else {
-        egui::color_picker::Alpha::Opaque
-    };
-    let response = egui::color_picker::color_edit_button_rgba(ui, &mut rgba, alpha)
-        .accessible_name(format!("{name} picker"));
-    if response.clicked() {
-        fields.state.picker = Some(Uuid::new_v4());
-    }
-    if !response.changed() {
-        return None;
-    }
-    let parts = rgba.to_rgba_unmultiplied();
-    let colour = parts
-        .iter()
-        .take(items.len())
-        .map(|part| Value::from(f64::from(*part)));
-    Some((Value::Array(colour.collect()), fields.state.picker))
-}
-
-/// A list of numbers of any length: a field for each, and buttons that add a number at the
-/// end and remove the last one.
+/// A list of numbers of any length: buttons that add a number at the end and remove the
+/// last one, and a field for each number in the rest of the row.
 pub(super) fn numbers(
     fields: &mut Fields<'_>,
     ui: &mut egui::Ui,
     name: &str,
     items: &[f64],
+    mixed: &[bool],
 ) -> Option<Change> {
-    wrapped(ui, |ui| {
-        let mut change = None;
-        let add = ui
-            .small_button("+")
-            .accessible_name(format!("Add a number to {name}"));
-        if add.clicked() {
-            let last = items.last().copied().unwrap_or_default();
-            change = Some((numbers_value(items.iter().copied().chain([last])), None));
-        }
-        let remove = ui.add_enabled(!items.is_empty(), egui::Button::new("-").small());
-        let remove = remove.accessible_name(format!("Remove the last number of {name}"));
-        if remove.clicked() {
-            let shorter = items[..items.len() - 1].iter().copied();
-            change = Some((numbers_value(shorter), None));
-        }
-        let names = |index: usize| (index + 1).to_string();
-        let range = f64::NEG_INFINITY..=f64::INFINITY;
-        numbers_row(fields, ui, name, items, names, (NUMBER_SPEED, range)).or(change)
-    })
-    .inner
+    let mut change = None;
+    let add = ui
+        .small_button("+")
+        .accessible_name(format!("Add a number to {name}"));
+    if add.clicked() {
+        let last = items.last().copied().unwrap_or_default();
+        change = Some((numbers_value(items.iter().copied().chain([last])), None));
+    }
+    let remove = ui.add_enabled(!items.is_empty(), egui::Button::new("-").small());
+    let remove = remove.accessible_name(format!("Remove the last number of {name}"));
+    if remove.clicked() {
+        let shorter = items[..items.len() - 1].iter().copied();
+        change = Some((numbers_value(shorter), None));
+    }
+    numbers_row(fields, ui, name, items, mixed).or(change)
 }
 
-/// Puts the fields of `add` side by side, and goes on in the next line where the pane ends:
-/// a colour or a list does not reach out of the pane.
-fn wrapped<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
-    let width = ui.clip_rect().right() - ui.cursor().left();
-    let width = width.max(ui.spacing().interact_size.x);
-    ui.scope(|ui| {
-        ui.set_max_width(width);
-        ui.horizontal_wrapped(add).inner
-    })
-}
-
-/// A number field for each of `items`, named `name` and the name of its place.
+/// A number field for each of `items`, named `name` and its place from 1, in equal widths.
 fn numbers_row(
     fields: &mut Fields<'_>,
     ui: &mut egui::Ui,
     name: &str,
     items: &[f64],
-    names: impl Fn(usize) -> String,
-    (speed, range): (f64, RangeInclusive<f64>),
+    mixed: &[bool],
 ) -> Option<Change> {
+    let range: RangeInclusive<f64> = f64::NEG_INFINITY..=f64::INFINITY;
+    let count = items.len().max(1) as f32;
+    let gaps = ui.spacing().item_spacing.x * (count - 1.0);
+    let width = ((ui.available_width() - gaps) / count).clamp(MIN_LIST_NUMBER, LIST_NUMBER_WIDTH);
     let mut change = None;
     for (index, item) in items.iter().enumerate() {
         let mut number = *item;
-        let label = format!("{name} {}", names(index));
-        if let Some(typed) = fields.number_in(ui, &mut number, speed, range.clone(), &label) {
+        let label = format!("{name} {}", index + 1);
+        let is_mixed = mixed.get(index).copied().unwrap_or(false);
+        let spec = NumberSpec::new(NUMBER_SPEED)
+            .range(range.clone())
+            .width(width)
+            .mixed(is_mixed);
+        if let Some(typed) = fields.number_with(ui, &mut number, &spec, &label) {
             let mut items = items.to_vec();
             items[index] = number;
             change = Some((numbers_value(items), typed.drag));
@@ -242,6 +199,7 @@ pub(super) fn entity(
     ui: &mut egui::Ui,
     name: &str,
     current: &Value,
+    mixed: bool,
 ) -> Option<Change> {
     let entities: Vec<(Uuid, String)> = fields
         .session
@@ -256,6 +214,7 @@ pub(super) fn entity(
         .unwrap_or_default();
     let id = current.as_str().and_then(|text| Uuid::try_parse(text).ok());
     let shown = match (current, id) {
+        _ if mixed => MIXED.to_owned(),
         (Value::Null, _) => NONE.to_owned(),
         (_, Some(id)) => entities
             .iter()
@@ -274,20 +233,114 @@ pub(super) fn entity(
 }
 
 /// The path of an asset of the project, chosen from a list of its files with one of
-/// `extensions`. The list is empty without a project.
+/// `extensions`, or dropped on the field from the Assets pane. The field shows the icon of
+/// the kind of asset and its path. The list is empty without a project.
 pub(super) fn asset(
     fields: &Fields<'_>,
     ui: &mut egui::Ui,
     name: &str,
     current: &Value,
     extensions: &[String],
+    mixed: bool,
 ) -> Option<Change> {
     let shown = match current {
+        _ if mixed => MIXED.to_owned(),
         Value::Null => NONE.to_owned(),
         Value::String(path) => path.clone(),
         other => other.to_string(),
     };
+    // The name of the file; the path is in the tooltip.
+    let file = shown.rsplit('/').next().unwrap_or(&shown).to_owned();
     let session = fields.session;
-    let (_, path) = list_of(ui, name, &shown, || session.project_assets(extensions))?;
+    let (chosen, response) = ui
+        .scope(|ui| {
+            ui.spacing_mut().button_padding.x = ICON_ROOM;
+            let items = || session.project_assets(extensions);
+            list_of(ui, name, (&file, &shown), items)
+        })
+        .inner;
+    paint_asset_icon(ui, &response, &shown);
+    if let Some(path) = dropped_asset(fields, &response, extensions) {
+        return Some((Value::from(path), None));
+    }
+    response.on_hover_text(&shown);
+    let (_, path) = chosen?;
     Some((Value::from(path), None))
+}
+
+/// The icon of the kind of the asset at `path`, at the left of its field.
+fn paint_asset_icon(ui: &egui::Ui, response: &egui::Response, path: &str) {
+    let ending = Path::new(path)
+        .extension()
+        .and_then(|ending| ending.to_str())
+        .map(str::to_lowercase);
+    let (icon, colour) = match ending.as_deref() {
+        Some("png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga") => {
+            (icons::TEXTURE, tokens::KIND_TEXTURE)
+        }
+        Some("glb" | "gltf") => (icons::MESH, tokens::KIND_MESH),
+        Some("hdr") => (icons::SKY, tokens::KIND_SKY),
+        Some("vscene") => (icons::SCENE, tokens::KIND_SCENE),
+        Some(_) => (icons::FILE, tokens::KIND_OTHER),
+        None => (icons::FILE, tokens::TEXT_DISABLED),
+    };
+    let at = egui::pos2(
+        response.rect.left() + tokens::SPACE_6,
+        response.rect.center().y,
+    );
+    ui.painter().text(
+        at,
+        egui::Align2::LEFT_CENTER,
+        icon,
+        theme::icon_font(tokens::ICON_SIZE_SMALL, false),
+        colour,
+    );
+}
+
+/// The path, as the scene names it, of a model dropped on the field from the Assets pane,
+/// when the field takes its ending. A drag over the field that it takes outlines it.
+fn dropped_asset(
+    fields: &Fields<'_>,
+    response: &egui::Response,
+    extensions: &[String],
+) -> Option<String> {
+    let takes = |asset: &DraggedAsset| match asset {
+        DraggedAsset::Model(path) => has_ending(path, extensions),
+        DraggedAsset::Scene(_) => false,
+    };
+    let hovered = response.dnd_hover_payload::<DraggedAsset>();
+    if hovered.as_deref().is_some_and(takes) {
+        let ring = egui::Stroke::new(tokens::FOCUS_RING_WIDTH, tokens::ACCENT);
+        let radius = tokens::RADIUS_FIELD;
+        response.ctx.layer_painter(response.layer_id).rect_stroke(
+            response.rect,
+            radius,
+            ring,
+            egui::StrokeKind::Inside,
+        );
+    }
+    let dropped = response.dnd_release_payload::<DraggedAsset>()?;
+    let DraggedAsset::Model(path) = dropped.as_ref() else {
+        return None;
+    };
+    if !has_ending(path, extensions) {
+        return None;
+    }
+    let project = fields.session.project.as_ref()?;
+    let inside = path.strip_prefix(&project.root).ok()?;
+    let parts: Vec<String> = inside
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    Some(parts.join("/"))
+}
+
+/// Whether `path` ends in one of `extensions`, in any case.
+fn has_ending(path: &Path, extensions: &[String]) -> bool {
+    let ending = path.extension().and_then(|ending| ending.to_str());
+    ending.is_some_and(|ending| {
+        extensions
+            .iter()
+            .any(|wanted| wanted.eq_ignore_ascii_case(ending))
+    })
 }

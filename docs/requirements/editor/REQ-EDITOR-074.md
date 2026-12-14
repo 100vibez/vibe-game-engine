@@ -36,4 +36,4 @@ Tests in `crates/vibe-editor/tests/game_components/kinds.rs`, named `req_editor_
 
 ## Notes
 
-An entity is REQ-EDITOR-075 and the path of an asset REQ-EDITOR-076. A long name of a field is cut short, and a colour or a list that does not fit goes on in the next line. A range for a number, an enum with data and a list of vectors are not kinds yet; such a field is shown by its value. `RigidBody` and `Collider` keep the fields of REQ-EDITOR-072.
+An entity is REQ-EDITOR-075 and the path of an asset REQ-EDITOR-076. A long name of a field is cut short with an ellipsis; a vector and a colour are one row (REQ-EDITOR-121). A range for a number, an enum with data and a list of vectors are not kinds yet; such a field is shown by its value. `RigidBody` and `Collider` keep the fields of REQ-EDITOR-072.
