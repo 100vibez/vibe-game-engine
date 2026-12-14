@@ -6,8 +6,8 @@ use uuid::Uuid;
 use vibe_scene::{Components, EntityData, SceneBuilderExt, SceneDocument};
 
 use crate::commands::{
-    CreateEntityCommand, DeleteEntityCommand, PasteEntitiesCommand, RenameEntityCommand,
-    ReparentEntityCommand,
+    CreateEntityCommand, DeleteEntityCommand, MoveEntityCommand, PasteEntitiesCommand,
+    RenameEntityCommand, ReparentEntityCommand,
 };
 
 use super::EditorSession;
@@ -166,6 +166,39 @@ impl EditorSession {
         moved
     }
 
+    /// Puts the entities under `parent`, or makes them roots when it is `None`, before the
+    /// entity `before` among the children of `parent`, or after them all when `before` is
+    /// `None` (REQ-EDITOR-115). The entities keep the order of `entity_ids`.
+    ///
+    /// An entity is skipped when it is `before`, when `parent` is the entity itself or one of
+    /// its descendants, when one of its ancestors is moved too, or when it is already at that
+    /// place. Each move is its own undo step. Returns how many entities were moved.
+    pub fn move_entities(
+        &mut self,
+        entity_ids: &[Uuid],
+        parent: Option<Uuid>,
+        before: Option<Uuid>,
+    ) -> usize {
+        let mut moved = 0;
+        for &entity_id in entity_ids {
+            let Some(document) = self.active_document() else {
+                return moved;
+            };
+            let follows_an_ancestor =
+                ancestors(document, entity_id).any(|ancestor| entity_ids.contains(&ancestor));
+            if follows_an_ancestor || is_at(document, entity_id, parent, before) {
+                continue;
+            }
+            let Some(command) = MoveEntityCommand::new(document, entity_id, parent, before) else {
+                continue;
+            };
+            if self.execute_command(Box::new(command)) {
+                moved += 1;
+            }
+        }
+        moved
+    }
+
     /// Copies the selected entities and pastes the copies, which become the selection.
     ///
     /// The clipboard then holds the copied entities. Returns how many were duplicated.
@@ -247,4 +280,26 @@ impl EditorSession {
 fn ancestors(document: &SceneDocument, entity_id: Uuid) -> impl Iterator<Item = Uuid> + '_ {
     let parent_of = move |id: Uuid| document.get_entity(id).and_then(|entity| entity.parent);
     std::iter::successors(parent_of(entity_id), move |&id| parent_of(id))
+}
+
+/// Whether `entity_id` is a child of `parent` (a root for `None`) that comes just before
+/// `before` among its siblings, or is the last of them when `before` is `None`.
+fn is_at(
+    document: &SceneDocument,
+    entity_id: Uuid,
+    parent: Option<Uuid>,
+    before: Option<Uuid>,
+) -> bool {
+    let entities = &document.entities;
+    let Some(index) = entities.iter().position(|entity| entity.id == entity_id) else {
+        return false;
+    };
+    if entities[index].parent != parent {
+        return false;
+    }
+    let next = entities[index + 1..]
+        .iter()
+        .find(|entity| entity.parent == parent)
+        .map(|entity| entity.id);
+    next == before
 }

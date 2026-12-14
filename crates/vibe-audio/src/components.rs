@@ -21,12 +21,12 @@ pub enum AudioGroup {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Rolloff {
     /// `min_distance / distance`: the loudness halves (6 dB less) each time the distance
-    /// doubles. This is how sound behaves in the open, and the default of Unity, Godot,
-    /// OpenAL and the Web Audio API.
+    /// doubles. This is how sound behaves in the open, and the default of OpenAL and of
+    /// the Web Audio API.
     #[default]
     Inverse,
     /// From full loudness at `min_distance` down to silence at `max_distance`, in a straight
-    /// line. The default of Unreal.
+    /// line.
     Linear,
 }
 
@@ -82,8 +82,7 @@ pub struct AudioSource {
     pub pitch: f32,
     /// Whether the sound starts again at its end, until it is stopped. Default: no.
     pub looped: bool,
-    /// Whether the sound starts when the component appears. Default: yes, as Unity's
-    /// "Play On Awake".
+    /// Whether the sound starts when the component appears. Default: yes.
     pub autoplay: bool,
     /// Whether the file is decoded while it plays, instead of all at once before. For
     /// music and other long sounds. Default: no.

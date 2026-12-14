@@ -99,7 +99,7 @@ The arrangement is saved when the window closes and restored at the next start. 
 
 ## Viewport
 
-The viewport shows the active scene from an orbit camera, drawn by the engine as a game draws it: meshes, materials, lights, shadows and the sky.
+The viewport shows the active scene from an orbit camera, drawn by the engine as a game draws it: meshes, materials, lights, shadows and the sky, with the [render settings of the project](projects-and-scenes.md#project-settings).
 
 - A grid lies on the XZ plane, 100 units across, with a line every unit and a brighter line every 10 units. The X axis is red and the Z axis is blue.
 - A selected entity has an orange outline around its mesh, also where another mesh hides it.
@@ -107,6 +107,8 @@ The viewport shows the active scene from an orbit camera, drawn by the engine as
 - A scene without a light is lit by a light that the engine adds, as in a game. It is not part of the scene, and it is gone when the scene gets a light.
 - A model file that cannot be read is named in the Console. When the GPU has no room for all entities, the viewport and the Console say how many are not drawn.
 - When no scene is open the viewport says "No scene is open".
+- Light that bounces, temporal smoothing and adapting exposure take several pictures to settle. After a change the viewport draws until they have, for up to a few seconds, and then stops drawing.
+- When the project has no render settings, or they cannot be read, the viewport draws with the engine's defaults and says so above the picture.
 
 ### Toolbar
 
@@ -141,7 +143,11 @@ A click with Alt held does not select. The click follows the shape of the mesh a
 
 ## Hierarchy
 
-The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent, and the arrow of a row shows or hides them. The clicks and drags of the Hierarchy are listed in [Keyboard Shortcuts](keyboard-shortcuts.md#mouse).
+The Hierarchy lists the entities of the active scene as a tree. Children are shown under their parent, and the caret of a row shows or hides them. Each row has the icon of the entity's kind, taken from its components (camera, light, sky, character, trigger, instance of a scene, mesh, component of the game, collider, empty); a disabled entity is dimmed. The clicks, drags and keys of the Hierarchy are listed in [Keyboard Shortcuts](keyboard-shortcuts.md#mouse).
+
+The header has a search, which shows the entities whose name holds the text with their parents, and an Add button with the Create menu. A model dropped from Assets on the Hierarchy is added at the origin.
+
+At the right of a row under the pointer or selected are the eye and the lock. The eye hides the entity, and what is under it, in the viewport; the lock keeps a click in the viewport from selecting it. Both change only the editor's view: they are not saved, are no step of undo and do not reach the game ([ADR-0053](../decisions/ADR-0053-hidden-and-locked-in-the-viewport.md)). A row whose entity, or a parent of it, is hidden or locked always shows the eye or the lock.
 
 A right click on a row that is not selected selects it first.
 
@@ -212,7 +218,7 @@ The title is `Vibe Editor - <project> - <scene>`. A part that does not exist is 
 
 - A pane cannot be detached into a window of its own.
 - Which panes are hidden is not saved: at the next start every pane is shown.
-- The Hierarchy cannot change the order of entities under one parent.
+- Which entities are hidden or locked in the viewport is forgotten when the scene is closed.
 - The Inspector cannot change several entities together.
 - The Console shows no time for a message.
 - The viewport has the limits listed in the [overview](overview.md#the-viewport).

@@ -169,6 +169,7 @@ impl EditorSession {
 
         let default_scene = project.default_scene_path();
         self.project = Some(project);
+        self.read_render_choices();
         self.remembered_scenes = None;
         self.initialize_asset_registry();
         self.read_game_component_types();

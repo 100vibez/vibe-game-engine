@@ -15,7 +15,7 @@ A game SHALL be able to take the bindings of its actions from a file over its ow
 
 ## Rationale
 
-Before #564 the bindings were in the code of the game. A player could not change a key, the sensitivity of the mouse or the direction of its y. Unity saves the bindings that a player changed as JSON over the defaults of the game; Godot keeps the `InputMap` in its project settings.
+Before #564 the bindings were in the code of the game. A player could not change a key, the sensitivity of the mouse or the direction of its y. One engine that was looked at saves the bindings that a player changed as JSON over the defaults of the game; another keeps them in its project settings.
 
 ## Acceptance criteria
 

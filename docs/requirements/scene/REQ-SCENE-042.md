@@ -17,7 +17,7 @@
 
 `Game::register_component::<T>` asks for `T: Serialize + DeserializeOwned` (REQ-SCENE-006). `vibe-engine` gave the module `advanced::serde`, "serialization traits for custom components", with the two traits and their derive macros in it, and nothing else. The code that the derive macros write names the library itself (`_serde::Serializer`, `_serde::__private`), and finds it only when the crate that derives depends on `serde`, or when the attribute `#[serde(crate = "...")]` names a path to the whole library. Neither was possible with `vibe-engine` alone: the demo crate `vibe-demo`, whose only dependencies are `vibe-engine` and the logger, could not derive the traits for its `Player` or `Door`.
 
-A new dependency of a game crate is a change of `Cargo.lock`, a shared file of the repository (`CLAUDE.md`), and every game would have to keep its version of `serde` in step with the engine's. Bevy re-exports `serde` from `bevy::reflect` for the same reason.
+A new dependency of a game crate is a change of `Cargo.lock`, a shared file of the repository (`CLAUDE.md`), and every game would have to keep its version of `serde` in step with the engine's.
 
 ## Acceptance criteria
 

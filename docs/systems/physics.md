@@ -394,11 +394,11 @@ Distances are in world units; the length of `direction` does not matter, and a z
 
 A `QueryFilter` says what a query passes through. The default passes through nothing, so `ray_cast` is `ray_cast_filtered` with `QueryFilter::default()`.
 
-| Filter | Like | Passes through |
-|---|---|---|
-| `with_mask(mask)` | Unity's layer mask, Godot's `collision_mask` | Colliders whose `CollisionGroups::memberships` has no bit of the mask. An entity without `CollisionGroups` is in every group |
-| `excluding(entity)` | Godot's `exclude`, Unreal's ignored actors | The collider of the entity. Call it once for each entity |
-| `without_sensors()` | Unity's `QueryTriggerInteraction.Ignore`, Godot's `collide_with_areas = false` | Sensors |
+| Filter | Passes through |
+|---|---|
+| `with_mask(mask)` | Colliders whose `CollisionGroups::memberships` has no bit of the mask. An entity without `CollisionGroups` is in every group |
+| `excluding(entity)` | The collider of the entity. Call it once for each entity |
+| `without_sensors()` | Sensors |
 
 The queries walk the tree of bounding boxes that Rapier keeps for its broad phase, so they test only the colliders near their path. Among 10 000 colliders a ray cast tests the one under it and takes about 0.1 µs on an Apple M5; the loop over every collider that it used before took 42 µs ([REQ-PHYS-019](../requirements/physics/REQ-PHYS-019.md)). A query sees the colliders as the physics systems last wrote them in `FixedStep`. While `paused` is set, `physics_step` still brings the tree up to date, so a query finds what was added or moved during the pause.
 

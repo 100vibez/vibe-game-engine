@@ -119,14 +119,14 @@ fn mute_music(mut volumes: ResMut<AudioVolumes>) {
 
 ## Sound in the world
 
-A source that is `spatial` is heard from the place of its entity by the entity with the `AudioListener`, from the world transforms of the frame ([REQ-AUDIO-003](../requirements/audio/REQ-AUDIO-003.md)). The defaults are those of Unity, Godot, OpenAL and the Web Audio API; ADR-0027 compares them.
+A source that is `spatial` is heard from the place of its entity by the entity with the `AudioListener`, from the world transforms of the frame ([REQ-AUDIO-003](../requirements/audio/REQ-AUDIO-003.md)). The defaults are those of OpenAL and the Web Audio API (ADR-0027).
 
 **Distance.** Up to `min_distance` the sound is at full loudness. From `max_distance` on it is silent. In between:
 
 | Rolloff | Gain | Like |
 |---|---|---|
-| `Inverse` (default) | `min_distance / distance`: half the amplitude, 6 dB less, each time the distance doubles | Sound in the open. Unity's Logarithmic, Godot's inverse distance |
-| `Linear` | A straight line from 1 to 0 | Unreal's default. Sounds stay present far away |
+| `Inverse` (default) | `min_distance / distance`: half the amplitude, 6 dB less, each time the distance doubles | Sound in the open |
+| `Linear` | A straight line from 1 to 0 | Sounds stay present far away |
 
 With the defaults a sound is 6 dB quieter at 2 m, 20 dB at 10 m and 40 dB at 100 m. A sound that must be heard far away gets a larger `min_distance`.
 
