@@ -11,6 +11,7 @@ use crate::session::{EditorSession, Notice, NoticeLevel};
 use super::console_log::ConsoleLog;
 use super::icons;
 use super::notifications::{bell, tasks, NoticeAction};
+use super::status_message;
 use super::theme::{self, tokens};
 
 /// The accessible name of the last message.
@@ -42,6 +43,7 @@ pub(super) fn show(
         small(ui, &camera_text(session));
         divider(ui);
         small(ui, &entities_text(session));
+        divider(ui);
         small(ui, &selection_text(session));
         let running = session.tasks();
         if !running.is_empty() {
@@ -49,7 +51,9 @@ pub(super) fn show(
             action = tasks(ui, &running, open_task_list).or(action);
         }
         let left = Layout::left_to_right(Align::Center);
-        let message = ui.with_layout(left, |ui| last_message(ui, console)).inner;
+        let message = ui
+            .with_layout(left, |ui| last_message(ui, session, console))
+            .inner;
         message.or(action)
     })
     .inner
@@ -64,17 +68,25 @@ fn small(ui: &mut Ui, text: &str) {
 /// A short vertical line between the groups of the bar.
 fn divider(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(1.0, tokens::SPACE_12), Sense::hover());
-    let stroke = egui::Stroke::new(1.0, tokens::LINE_SUBTLE);
+    let stroke = egui::Stroke::new(1.0, tokens::LINE_STRONG);
     ui.painter().vline(rect.center().x, rect.y_range(), stroke);
 }
 
-/// The last line of the Console with the icon of its level, cut to the space left. Gives
-/// `ShowConsole` when it was clicked.
-fn last_message(ui: &mut Ui, console: &ConsoleLog) -> Option<NoticeAction> {
-    let notice = console.lines().last()?;
-    // The first line, with runs of spaces made one, as a program's aligned columns are.
-    let first = notice.message.lines().next().unwrap_or_default();
-    let first = first.split_whitespace().collect::<Vec<_>>().join(" ");
+/// The last message of the Console with the icon of its level, cut to the space left: not
+/// a line of the program of a task that runs, and with no absolute path
+/// (`status_message.rs`). Gives `ShowConsole` when it was clicked.
+fn last_message(
+    ui: &mut Ui,
+    session: &EditorSession,
+    console: &ConsoleLog,
+) -> Option<NoticeAction> {
+    let task_runs = session.task_progress().is_some();
+    let notice = status_message::pick(console.lines(), task_runs)?;
+    let root = session
+        .project
+        .as_ref()
+        .map(|project| project.root.display().to_string());
+    let first = status_message::shown_text(&notice.message, root.as_deref());
     let height = tokens::ROW_HEIGHT - tokens::SPACE_4;
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());

@@ -11,7 +11,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, Outcome, PlayState, Progress, Stage, Task, Units};
 use vibe_editor::shell::EditorShell;
@@ -275,6 +275,13 @@ fn req_editor_086_the_play_button_says_that_the_game_starts() {
     // The status bar shows the task (REQ-EDITOR-150), and a click lists it with its share.
     assert!(harness.query_by_label("3 / 4").is_some());
     assert!(harness.query_by_label("Cancel Play").is_some());
+    // The left of the status bar does not repeat Cargo's lines (REQ-EDITOR-156).
+    let message = harness
+        .get_by_label("Last message")
+        .accesskit_node()
+        .value();
+    let message = message.expect("a message");
+    assert!(!message.starts_with("game:"), "{message}");
     harness.get_by_label("3 / 4").click();
     harness.run();
     assert!(harness.query_by_label("3 / 4  ·  75%").is_some());

@@ -44,7 +44,7 @@ Option 1 for each.
 - **The card of ADR-0042 is gone.** The status bar shows the running task; its end is a toast.
 - **Toasts.** `Toast` has a level (success, information, warning, error), a title, one line, a link (the Console at an entry, or a folder) and, for the failure of a task, the first error. Success and information close five seconds after they were posted or after the pointer left them, fading for the last 300 ms; warnings and errors stay until they are closed. At most four are shown, the newest at the bottom next to the status bar; the others wait in the bell.
 - **The bell** at the right end of the status bar lists the toasts of the session, the newest first, with the time in words; Clear forgets them. A dot in the colour of a warning or an error marks one that stays and was not seen.
-- **The status bar** is 26 points of `bg.base` in Small text: the last line of the Console at the left, with the icon of its level, which shows the Console when clicked; at the right the tasks, the selection and the number of entities, the camera, and the bell.
+- **The status bar** is 26 points of `bg.base` in Small text: the last message of the Console at the left, with the icon of its level, which shows the Console when clicked; at the right the tasks, the selection, the number of entities, the camera and the bell, with a line of `line.strong` between each two (`line.subtle` cannot be seen on `bg.base`). While a task of the game runs, the message passes over the lines of its program, whose progress the task shows; paths are shown from the folder of the project, or with an ellipsis in their middle, never whole.
 
 The public names are for the maintainer to choose: `TaskId`, `TaskStatus`, `EditorSession::tasks`, `start_background_task`, `update_background_task`, `end_background_task`, `task_runs`, `cancel`; `Toast`, `ToastLevel`, `ToastLink`, `ToastId`, `PostedToast`, `TOAST_LIFE`, `EditorSession::post_toast`, `toasts`, `open_toasts`, `close_toast`, `expire_toasts`, `keep_toast`, `clear_toasts`, `mark_toasts_seen`, `unseen_level`; `Progress::stage_text` and `Progress::detail_text`. `EditorSession::dismiss_task_end` is removed: nothing closes the end of a task but the next task.
 
@@ -52,6 +52,5 @@ The public names are for the maintainer to choose: `TaskId`, `TaskStatus`, `Edit
 
 - A build of minutes is a line at the bottom of the window. The Play button, the frame of play mode and the Build button say that work runs where it was started; what Cargo compiles is in the list of tasks, one click away.
 - Any part of the editor can report long work and post a toast; each new kind of work states its name, its stage and whether it can be cancelled, and must end its task.
-- The last message of the Console in the status bar is the line of the game while it compiles, which changes often.
 - The toasts cover the bottom right of the Inspector or the Console while they are open; the stack never holds more than four.
 - The session keeps at most a hundred toasts; the oldest are forgotten first.

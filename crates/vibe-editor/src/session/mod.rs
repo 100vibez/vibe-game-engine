@@ -83,6 +83,15 @@ pub struct Notice {
     pub message: String,
 }
 
+impl Notice {
+    /// Whether the notice is a line that a program of the game wrote, such as Cargo's
+    /// `Compiling` lines, rather than a message of the editor.
+    #[must_use]
+    pub fn is_program_output(&self) -> bool {
+        self.message.starts_with(game_notices::PROGRAM_OUTPUT)
+    }
+}
+
 /// The editor's state and its operations.
 pub struct EditorSession {
     /// The open scenes, each with its selection and undo history.

@@ -23,6 +23,7 @@ mod project_settings;
 mod saved_layout;
 mod scene_tabs;
 mod status;
+mod status_message;
 mod task_paint;
 pub mod theme;
 mod top_bar;
