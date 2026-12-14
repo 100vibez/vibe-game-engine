@@ -176,6 +176,7 @@ A system that reads or writes an event type that was not added stops the app at 
 | `EntityId` | `vibe-core` | UUID that stays the same when a scene is saved and loaded |
 | `ParentId`, `ChildrenIds` | `vibe-core` | The same links as UUIDs |
 | `Camera` | `vibe-renderer` | Projection |
+| `PixelArtView` | `vibe-renderer` | Keeps pixel art sharp in the view of the camera ([Sprites](../rendering/sprites.md#a-camera-that-keeps-it-sharp)) |
 | `Mesh`, `Material` | `vibe-renderer` | Shape and surface |
 | `DirectionalLight`, `PointLight`, `SpotLight` | `vibe-renderer` | Lights |
 | `Skybox` | `vibe-renderer` | Sky |

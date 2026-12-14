@@ -31,6 +31,7 @@ mod normal_green;
 mod orthographic;
 mod pass_times;
 mod pipeline;
+mod pixel_art;
 mod post_processing;
 mod read_once;
 mod reference;

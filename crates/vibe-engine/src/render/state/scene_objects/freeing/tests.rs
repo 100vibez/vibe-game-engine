@@ -66,7 +66,7 @@ fn state() -> Option<RenderState> {
 /// Does what a frame does for the table of objects.
 fn update(state: &mut RenderState, world: &mut World) {
     compute_global_transforms(world);
-    let scene = extract_scene_data(world, 1.0);
+    let scene = extract_scene_data(world, (1, 1));
     state.bring_objects_up_to_date(&scene.entities, Stores::of(world));
 }
 

@@ -127,7 +127,7 @@ fn load_pictures(world: &mut World, names: &[&str]) {
         .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
         .expect("a PNG in memory");
     let picture = EncodedImage::new(bytes).expect("a picture");
-    extract_scene_data(world, 1.0);
+    extract_scene_data(world, (1, 1));
     let mut images = Assets::<EncodedImage>::default();
     for name in names {
         let handles = world.resource::<AssetNames>();
@@ -145,7 +145,7 @@ fn texture_id(world: &World, name: &str) -> TextureId {
 /// Draws a frame of the world.
 fn draw(state: &mut RenderState, world: &mut World) -> RgbaImage {
     compute_global_transforms(world);
-    let scene = extract_scene_data(world, 1.0);
+    let scene = extract_scene_data(world, (1, 1));
     let target = state
         .context
         .device

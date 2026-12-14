@@ -270,6 +270,14 @@ A `height` that is zero or negative is drawn as 10, with a warning in the log ([
 
 `is_active` (default `true`) chooses the camera that the frame is drawn from, and that `FlyCameraPlugin` moves. A camera whose `is_active` is false is never drawn from. With no active camera, the renderer uses a default view from above the origin. When several cameras are active, it uses the same one of them in every frame and writes a warning once (REQ-RND-033). See [Rendering Basics](../rendering/basics.md).
 
+### PixelArtView
+
+```json
+"PixelArtView": { "pixels_per_unit": 16.0 }
+```
+
+Beside a `Camera` with the projection `Orthographic`, it makes each pixel of the art a whole number of pixels of the screen. `pixels_per_unit` is that of the sprites, and 100 when it is left out. See [Sprites](../rendering/sprites.md#a-camera-that-keeps-it-sharp).
+
 ### Mesh
 
 `source` is either a primitive or a model file:
