@@ -1,9 +1,12 @@
 //! Tests of the scene file: its format version (REQ-SCENE-016) and its fixed order
-//! (REQ-SCENE-017).
+//! (REQ-SCENE-017), and the camera without perspective in it (REQ-RND-039).
 
 use serde_json::json;
+use vibe_core::World;
+use vibe_renderer::{Camera, Projection};
 use vibe_scene::{
-    ComponentData, EntityData, SceneBuilderExt, SceneDocument, SceneError, SCENE_FORMAT_VERSION,
+    ComponentData, EntityData, SceneBuilderExt, SceneDocument, SceneError, SceneSpawner,
+    SCENE_FORMAT_VERSION,
 };
 
 fn scene_text(version: Option<&str>) -> String {
@@ -250,5 +253,67 @@ fn req_scene_017_numbers_keep_their_bits() {
 
     for (entity, value) in again.entities.iter().zip(values) {
         assert_eq!(entity.transform.position.x.to_bits(), value.to_bits());
+    }
+}
+
+// --- REQ-RND-039 ---
+
+/// Reads a scene with a camera of this projection as a game does. Returns the projection of
+/// the camera, if it is in the world, and the warnings.
+fn projection_in_the_world(projection: &str) -> (Option<Projection>, Vec<String>) {
+    let text = format!(
+        r#"{{
+            "id": "00000000-0000-0000-0000-000000000001",
+            "name": "Test",
+            "entities": [{{
+                "id": "00000000-0000-0000-0000-000000000002",
+                "name": "Eye",
+                "components": {{ "Camera": {{ "projection": {projection} }} }}
+            }}]
+        }}"#
+    );
+    let scene = SceneDocument::from_json(&text).expect("the scene is read");
+    let mut world = World::new();
+    let (_, warnings) = SceneSpawner::spawn_reporting(&mut world, &scene).expect("it spawns");
+    let camera = world
+        .query::<&Camera>()
+        .iter(&world)
+        .next()
+        .map(|c| c.projection);
+    let warnings = warnings.iter().map(ToString::to_string).collect();
+    (camera, warnings)
+}
+
+/// Criterion 5.
+#[test]
+fn req_rnd_039_an_orthographic_camera_of_a_scene_file_has_a_height() {
+    let projection = r#"{ "Orthographic": { "height": 12.5, "near": 0.5, "far": 80.0 } }"#;
+    let (camera, warnings) = projection_in_the_world(projection);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let Some(Projection::Orthographic { height, near, far }) = camera else {
+        panic!("{camera:?}");
+    };
+    assert_eq!((height, near, far), (12.5, 0.5, 80.0));
+
+    let mut built = SceneDocument::new("Built");
+    built.spawn("Eye").camera_orthographic(12.5).build();
+    let data = built.entities[0].components["Camera"].as_json();
+    let expected = json!({ "height": 12.5, "near": 0.1_f32, "far": 1000.0 });
+    assert_eq!(data["projection"]["Orthographic"], expected);
+}
+
+/// Criterion 5: the four borders that a file had before are not read as something else.
+#[test]
+fn req_rnd_039_an_orthographic_camera_without_a_height_is_left_out_with_a_warning() {
+    let borders = r#"{ "Orthographic": {
+        "left": -10.0, "right": 10.0, "bottom": -10.0, "top": 10.0, "near": 0.1, "far": 100.0
+    } }"#;
+    let (camera, warnings) = projection_in_the_world(borders);
+    assert!(camera.is_none(), "{camera:?}");
+    let [warning] = &warnings[..] else {
+        panic!("{warnings:?}");
+    };
+    for part in ["Eye", "Camera", "height"] {
+        assert!(warning.contains(part), "{warning}");
     }
 }

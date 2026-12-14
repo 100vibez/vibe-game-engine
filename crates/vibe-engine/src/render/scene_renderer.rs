@@ -193,7 +193,7 @@ impl SceneRenderer {
         compute_global_transforms(&mut self.world);
         let aspect = self.state.aspect_ratio();
         let camera = match &self.view {
-            Some((place, camera)) => camera_data(*place, camera, aspect),
+            Some((place, camera)) => camera_data(&mut self.world, *place, camera, aspect),
             None => collect_camera_data(&mut self.world, aspect),
         };
         let scene_data = extract_from(&mut self.world, camera);

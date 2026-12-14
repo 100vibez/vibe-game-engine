@@ -69,7 +69,7 @@ pub fn get_jitter_offset(frame: u32, num_samples: u32) -> [f32; 2] {
 ///
 /// ```ignore
 /// let jitter = get_jitter_offset(frame, 8);
-/// let mut proj = camera.projection_matrix();
+/// let mut proj = camera.projection_matrix(width as f32 / height as f32);
 /// apply_jitter_to_projection(&mut proj, jitter, width as f32, height as f32);
 /// ```
 pub fn apply_jitter_to_projection(proj: &mut Mat4, jitter: [f32; 2], width: f32, height: f32) {
