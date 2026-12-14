@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 ///
 /// Note: FOV is stored internally in radians, but serialized as degrees
 /// for human-readable scene files.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Projection {
     Perspective {
         fov: f32,    // Field of view in radians (internally)
@@ -179,7 +179,7 @@ impl Default for CameraExposure {
 }
 
 /// Camera component
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Camera {
     pub projection: Projection,

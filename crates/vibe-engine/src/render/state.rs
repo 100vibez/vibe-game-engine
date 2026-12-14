@@ -100,7 +100,7 @@ pub struct RenderState {
     /// Render graph pipeline state (executor + handles).
     graph_pipeline: GraphPipelineState,
     /// The features of the frame. Those that stay chosen go on in a new graph.
-    features: FrameFeatures,
+    pub(super) features: FrameFeatures,
 
     /// The buffers of the view and the scene, made in the first frame.
     frame_buffers: Option<super::extraction::FrameBuffers>,

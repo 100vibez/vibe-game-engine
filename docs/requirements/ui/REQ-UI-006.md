@@ -15,7 +15,7 @@ A menu SHALL be drawn in the font, colours and sizes that the game sets in its l
 
 ## Rationale
 
-A game that looks like the engine's default is not a game. Godot has themes, Unity styles and Unreal widget styles (ADR-0029).
+A game that looks like the engine's default is not a game. Shipped engines have themes or styles for this (ADR-0029).
 
 ## Acceptance criteria
 

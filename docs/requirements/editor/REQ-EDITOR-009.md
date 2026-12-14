@@ -32,4 +32,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/main.rs` and a 
 
 ## Notes
 
-A move of several entities is one undo step per entity, like deleting several entities: the command history has no grouping yet. The order of entities under one parent cannot be changed by dragging.
+A move of several entities is one undo step per entity, like deleting several entities: the command history has no grouping yet. A drop between two rows changes the order of entities under one parent: REQ-EDITOR-115.

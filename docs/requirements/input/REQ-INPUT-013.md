@@ -15,7 +15,7 @@ While a game records its input, the engine SHALL keep each report of input that 
 
 ## Rationale
 
-The playthrough tests of the demo play a level from recorded input (`devlog/roadmap/demo-game.md`, "How it is checked"). Before #565 nothing recorded input. A record of the time at which each key went down does not give the same run again: the frames of the next run fall at other times, and a key lands in another step of physics. A record by frame does, when every frame has the same length. Doom's demos keep one record of input for each tic of 1/35 s; Unreal's `-UseFixedTimeStep` and Godot's `--fixed-fps` give every frame the same length whatever the clock of the machine says.
+The playthrough tests of the demo play a level from recorded input (`devlog/roadmap/demo-game.md`, "How it is checked"). Before #565 nothing recorded input. A record of the time at which each key went down does not give the same run again: the frames of the next run fall at other times, and a key lands in another step of physics. A record by frame does, when every frame has the same length. Games have kept one record of input for each step of a fixed length since the 1990s, and two engines that were looked at have a setting that gives every frame the same length whatever the clock of the machine says.
 
 ## Acceptance criteria
 

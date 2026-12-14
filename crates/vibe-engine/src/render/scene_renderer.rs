@@ -64,6 +64,8 @@ pub struct SceneRenderer {
     named: HashSet<Named>,
     /// Made when the depth of a picture is asked for.
     depth: Option<ObjectDepth>,
+    /// The pictures since the last change, for [`SceneRenderer::is_settled`].
+    still: Still,
 }
 
 impl SceneRenderer {
@@ -108,6 +110,7 @@ impl SceneRenderer {
             view: None,
             named: HashSet::new(),
             depth: None,
+            still: Still::default(),
         })
     }
 
@@ -127,9 +130,12 @@ impl SceneRenderer {
     pub fn show(&mut self, scene: &SceneDocument) -> Result<Vec<SpawnWarning>, SceneError> {
         let spawn = |shown: &Option<Shown>| shown.as_ref().map(|(_, handle)| *handle);
         let before = spawn(&self.shown);
-        let warnings = show(&mut self.world, &mut self.shown, scene)?;
+        let (warnings, changed) = show(&mut self.world, &mut self.shown, scene)?;
         if spawn(&self.shown) != before {
             self.named.clear();
+        }
+        if changed {
+            self.still.reset();
         }
         Ok(warnings)
     }
@@ -141,7 +147,11 @@ impl SceneRenderer {
     /// game draws: from the active camera of the scene.
     pub fn look_from(&mut self, position: Vec3, rotation: Quat, camera: Camera) {
         let place = Mat4::from_rotation_translation(rotation, position);
-        self.view = Some((place, camera));
+        let view = Some((place, camera));
+        if self.view != view {
+            self.view = view;
+            self.still.reset();
+        }
     }
 
     /// Changes the size of the pictures. A size of zero is ignored.
@@ -151,6 +161,7 @@ impl SceneRenderer {
         }
         self.state.context.resize(width, height);
         self.state.resize(width, height);
+        self.still.reset();
     }
 
     /// Draws one picture into `target`, a view of a texture with the size and the format of
@@ -158,7 +169,8 @@ impl SceneRenderer {
     /// go on over time use.
     ///
     /// Files that the scene names for the first time are read before the picture is drawn.
-    /// Temporal effects, such as temporal anti-aliasing, need several pictures to settle.
+    /// Temporal effects, such as temporal anti-aliasing, need several pictures to settle;
+    /// [`SceneRenderer::is_settled`] says when they have.
     ///
     /// # Errors
     ///
@@ -184,6 +196,7 @@ impl SceneRenderer {
         let (width, height) = self.state.dimensions();
         ScreenSize { width, height }.put_into(&mut self.world);
         self.state.next_frame();
+        self.still.add(seconds);
         Ok(times)
     }
 
@@ -206,20 +219,21 @@ impl SceneRenderer {
 }
 
 /// Puts `scene` into the world in place of the one that is shown, with as little change to
-/// the world as [`SceneRenderer::show`] says.
+/// the world as [`SceneRenderer::show`] says. Says whether the world changed.
 fn show(
     world: &mut World,
     shown: &mut Option<Shown>,
     scene: &SceneDocument,
-) -> Result<Vec<SpawnWarning>, SceneError> {
+) -> Result<(Vec<SpawnWarning>, bool), SceneError> {
     if let Some((before, _)) = shown {
         if let Some(moved) = moved_entities(before, scene) {
+            let changed = !moved.is_empty();
             for index in moved {
                 let entity = &scene.entities[index];
                 before.entities[index].transform = entity.transform;
                 move_entity(world, entity);
             }
-            return Ok(Vec::new());
+            return Ok((Vec::new(), changed));
         }
     }
     SceneSpawner::check(world, scene)?;
@@ -231,7 +245,7 @@ fn show(
     let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, scene)?;
     warnings.extend(insert_scene_settings(world, scene));
     *shown = Some((scene.clone(), handle));
-    Ok(warnings)
+    Ok((warnings, true))
 }
 
 /// The places in the scene of the entities whose transform is another than before. `None`
@@ -288,5 +302,7 @@ fn move_entity(world: &mut World, data: &EntityData) {
 
 mod depth;
 mod missing;
+mod settle;
+use settle::Still;
 #[cfg(test)]
 mod tests;

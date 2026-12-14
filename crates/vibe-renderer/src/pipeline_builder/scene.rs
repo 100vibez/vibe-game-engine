@@ -93,10 +93,16 @@ impl Version for Probes {
     fn configure(&mut self, (): ()) {}
 }
 
-#[cfg(test)]
 impl Probes {
+    #[cfg(test)]
     pub fn node(&self) -> KeptNode<IndirectLightPass> {
         Arc::clone(&self.node)
+    }
+
+    /// Whether the probes still measure. Before their first frame they do not.
+    pub fn measure(&self) -> bool {
+        let pass = self.node.lock().expect("probes lock poisoned");
+        pass.as_ref().is_some_and(|pass| !pass.rests())
     }
 }
 

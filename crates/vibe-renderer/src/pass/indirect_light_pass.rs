@@ -47,6 +47,16 @@ impl IndirectLightPass {
     }
 }
 
+impl IndirectLightPass {
+    /// Whether the probes rest: they have measured the light of the scene as it is, and no
+    /// newer scene for their rays is being prepared.
+    #[must_use]
+    pub fn rests(&self) -> bool {
+        let state = self.state.lock().expect("probes lock poisoned");
+        state.schedule.rests() && state.coming.is_none() && !state.outdated
+    }
+}
+
 impl State {
     /// Brings the scene of the rays up to date. Returns whether it changed.
     ///

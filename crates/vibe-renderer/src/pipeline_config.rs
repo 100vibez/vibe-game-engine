@@ -16,7 +16,9 @@ use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
 
 /// The curve that turns the light of the picture into colours for the display.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum Tonemapping {
     /// No curve: light above 1 is cut off.
     #[default]

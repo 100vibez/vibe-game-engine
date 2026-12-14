@@ -15,7 +15,7 @@ The window SHALL hold and hide the cursor from the moment the game asks for it u
 
 ## Rationale
 
-A first-person game turns its camera with the mouse. The cursor has to stay in the window, or a click lands in another window, and it has to be hidden. Before #564 the engine had no function for that (REQ-INPUT-003, REQ-INPUT-007). A game could call the window library through `WindowHandle::window`, and then had to give the cursor back itself when the player switched to another window. Godot calls the mode `MOUSE_MODE_CAPTURED`, Unity `CursorLockMode.Locked`.
+A first-person game turns its camera with the mouse. The cursor has to stay in the window, or a click lands in another window, and it has to be hidden. Before #564 the engine had no function for that (REQ-INPUT-003, REQ-INPUT-007). A game could call the window library through `WindowHandle::window`, and then had to give the cursor back itself when the player switched to another window.
 
 ## Acceptance criteria
 

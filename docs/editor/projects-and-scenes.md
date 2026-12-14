@@ -29,6 +29,7 @@ The editor creates a folder named after the project inside the location:
 ├── Content/
 │   └── Scenes/
 └── Config/
+    └── Rendering.json
 ```
 
 The project file is named after the project. A character that a file name cannot have (`< > : " / \ | ? *`) is written as `_`. The file keeps its name when the project gets another name later; the editor finds it by its ending. A folder with more than one `.vproject` file is not opened, and the message names the files.
@@ -38,6 +39,27 @@ It also creates folders for generated data, such as `.vibe/`. Then it opens the 
 A project can also have the file `Components.vtypes`, which its game writes: the components that the game describes, which the editor then offers ([Components of the game](entity-operations.md#components-of-the-game)). It is kept with the project, in git.
 
 The dialog stays open and says why when the name is empty, contains `/` or `\`, or is `.` or `..`, when the location is not a folder, or when the project folder already holds a project.
+
+## Project Settings
+
+**Edit > Project Settings...** shows the render settings of the open project. The game and the viewport both draw with them, so what the viewport shows is what the player sees ([ADR-0045](../decisions/ADR-0045-render-settings-of-a-project.md)).
+
+| Setting | Choices |
+|---|---|
+| Surface | Deferred, Forward, None (2D, with a background colour) |
+| Sun shadows, Lamp shadows | Off, Low, Medium, High, Ultra |
+| Indirect light | Sky only, Probes (light that bounces) |
+| Ambient occlusion, Reflections | Off, Low, Medium, High, Ultra |
+| Contact shadows, Transparent objects, Bloom | On or off |
+| Smoothing | Off, Fast (FXAA), Temporal (TAA) |
+| Exposure | Fixed (that of the camera), Adapting |
+| Tone mapping | None, Reinhard, ACES, Filmic, AgX |
+
+A change is in the next picture of the viewport and is written at once to `Config/Rendering.json`. A new project starts with shadows of the high tier, probes, ambient occlusion and reflections of the medium tier, contact shadows, bloom and temporal smoothing.
+
+The file can be edited by hand. A setting that it leaves out has the engine's default; a name that is not known makes the file unreadable, and the viewport and the game's log say why. A game reads the file when it starts on the project, and its settings go over those that the game sets in code with `Game::render_pipeline_config`. What the file does not describe, such as a feature that the game adds in code, is not drawn in the viewport.
+
+Without the file the viewport draws with the engine's defaults, as a game that sets nothing draws, and says so above the picture; the first change in Project Settings makes the file. Without a project the viewport draws with shadows and nothing else.
 
 ## Working without a project
 

@@ -3,6 +3,8 @@
 
 use vibe_assets::project::Project;
 
+#[cfg(doc)]
+use super::RENDERING_FILE;
 use super::{Game, SceneSource};
 use crate::asset_pack::AssetPack;
 use crate::packed_scenes::ScenePackSource;
@@ -22,6 +24,11 @@ impl Game {
     ///   [`Game::asset_pack`] make it, and opens no scene or asset file (ADR-0034). A scene
     ///   named by a path in the folder of the project is found in the pack by its path
     ///   against that folder.
+    /// - The render settings of the project, in the file [`RENDERING_FILE`] of its folder of
+    ///   configuration, go over those of [`Game::render_pipeline_config`] when the app is
+    ///   made, whatever the order of the calls: each slot that the file describes replaces
+    ///   the one of the code (REQ-RND-052, ADR-0045). Without the file the code's
+    ///   configuration stays; a file that cannot be read is written to the log.
     ///
     /// A later call of [`Game::scene`], [`Game::title`] or [`Game::resource`] with an
     /// `AssetRoot` changes what it set.
@@ -52,6 +59,7 @@ impl Game {
             self.scene_pack = Some(ScenePackSource::Files(packs.scenes, packs.scene_index));
             self.asset_pack = Some(AssetPack::Files(packs.assets, packs.asset_index));
         }
+        self.read_rendering(&project);
         self.title = project.name().to_owned();
         self.app.insert_resource(project.asset_root());
         self.app.insert_resource(project);

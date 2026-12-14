@@ -5,11 +5,10 @@ use std::path::{Path, PathBuf};
 use glam::{Quat, Vec3};
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::render::{SceneRenderer, TextureSettings};
-use vibe_engine::renderer::{
-    Camera, LampShadows, Projection, QualityTier, RenderConfig, RenderContext, SunShadows,
-};
+use vibe_engine::renderer::{Camera, Projection, RenderContext};
 use vibe_engine::scene::{EntityData, SceneDocument, SceneError};
 
+pub use crate::session::viewport_config;
 use crate::session::{EditorSession, PictureReport, UnreadableFile};
 use crate::viewport::OrbitCamera;
 use crate::world_transform::places;
@@ -68,10 +67,14 @@ impl ScenePicture {
         size: [u32; 2],
     ) -> Result<PictureReport, String> {
         self.read_from(&session.asset_folder())?;
+        // The render settings of the project (REQ-EDITOR-095).
+        self.renderer.configure(session.viewport_render().0);
         self.renderer.resize(size[0], size[1]);
         let (position, rotation, camera) = engine_camera(&session.camera);
         self.renderer.look_from(position, rotation, camera);
-        let scene = session.active_document().unwrap_or(&self.no_scene);
+        // What the user hid in the viewport is not drawn (REQ-EDITOR-113).
+        let shown = session.viewport_document();
+        let scene = shown.as_deref().unwrap_or(&self.no_scene);
         let problem = show(&mut self.renderer, scene);
         self.renderer.draw(target, STEP)?;
         Ok(PictureReport {
@@ -79,6 +82,12 @@ impl ScenePicture {
             left_out: self.renderer.left_out(),
             problem,
         })
+    }
+
+    /// Whether the last picture is the one that the renderer keeps drawing while nothing
+    /// changes (REQ-RND-053).
+    pub fn is_settled(&self) -> bool {
+        self.renderer.is_settled()
     }
 
     /// The renderer, to ask for the depth of the last picture.
@@ -109,7 +118,8 @@ impl ScenePicture {
     }
 }
 
-/// The renderer of a game with the default configuration.
+/// The renderer of a game with the configuration of the viewport without a project. The
+/// picture takes that of the project before it draws.
 fn create_renderer(
     (instance, adapter, device, queue): &GpuHandles,
     format: wgpu::TextureFormat,
@@ -125,18 +135,6 @@ fn create_renderer(
     let textures = TextureSettings::default();
     let root = AssetRoot::new(folder);
     SceneRenderer::new(context, viewport_config(), &textures, root)
-}
-
-/// The configuration that the viewport draws with: the default one of a game, with the
-/// shadows of the sun and of lamps, so that a light that casts shadows casts them in the
-/// viewport too (REQ-EDITOR-068, issue #658).
-#[must_use]
-pub fn viewport_config() -> RenderConfig {
-    RenderConfig {
-        sun_shadows: SunShadows::of(QualityTier::High),
-        lamp_shadows: LampShadows::of(QualityTier::High),
-        ..RenderConfig::default()
-    }
 }
 
 /// The place and the lens of the editor's camera, as a camera of a scene has them.
@@ -193,19 +191,8 @@ fn try_to_show(renderer: &mut SceneRenderer, scene: &SceneDocument) -> Result<()
 #[cfg(test)]
 mod tests {
     use glam::Mat4;
-    use vibe_engine::renderer::{Exposure, IndirectLight, Smoothing};
 
     use super::*;
-
-    /// The viewport draws one picture for a change and then stops (REQ-EDITOR-005). An effect
-    /// that mixes several pictures would leave the first of them on the screen.
-    #[test]
-    fn req_editor_068_the_default_configuration_is_settled_after_one_picture() {
-        let config = viewport_config();
-        assert_eq!(config.smoothing, Smoothing::None);
-        assert_eq!(config.exposure, Exposure::Fixed);
-        assert_eq!(config.indirect_light, IndirectLight::SkyOnly);
-    }
 
     #[test]
     fn req_editor_068_the_camera_of_the_engine_sees_what_the_camera_of_the_editor_sees() {
