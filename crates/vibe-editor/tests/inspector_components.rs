@@ -54,12 +54,18 @@ fn add(harness: &mut Shell, component: &str) {
     click(harness, component);
 }
 
+/// Removes the component `section` with the menu of its section.
+fn remove(harness: &mut Shell, section: &str) {
+    click(harness, &format!("{section} menu"));
+    click(harness, "Remove Component");
+}
+
 #[test]
 fn req_editor_067_add_component_adds_the_default_values_of_the_engine() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell_with_lamp(&dir);
 
-    add(&mut harness, "PointLight");
+    add(&mut harness, "Point Light");
 
     let session = &harness.state().session;
     assert_eq!(component_names(session), ["Health", "PointLight"]);
@@ -67,8 +73,8 @@ fn req_editor_067_add_component_adds_the_default_values_of_the_engine() {
     let default = serde_json::to_value(PointLight::default()).expect("json");
     assert_eq!(light.as_json(), &default);
     assert!(session.is_active_scene_dirty());
-    // The section of the new component is shown, with its Remove button.
-    harness.get_by_label("Remove PointLight");
+    // The section of the new component is shown, with its menu.
+    harness.get_by_label("Point Light menu");
 }
 
 #[test]
@@ -113,11 +119,13 @@ fn req_editor_067_the_menu_lists_only_the_components_the_entity_lacks() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, id) = shell_with_lamp(&dir);
     add(&mut harness, "Camera");
+    // Its section and the kind of the entity under its name.
+    let cameras = harness.query_all_by_label("Camera").count();
 
     click(&mut harness, "Add Component");
-    // The only node named Camera is its section: the menu has no such item any more.
-    assert_eq!(harness.query_all_by_label("Camera").count(), 1);
-    assert_eq!(harness.query_all_by_label("SpotLight").count(), 1);
+    // The menu has no item named Camera any more.
+    assert_eq!(harness.query_all_by_label("Camera").count(), cameras);
+    assert_eq!(harness.query_all_by_label("Spot Light").count(), 1);
     harness.key_press(egui::Key::Escape);
     harness.run();
 
@@ -143,10 +151,10 @@ fn req_editor_067_remove_takes_any_component_away() {
     let (mut harness, _) = shell_with_lamp(&dir);
     add(&mut harness, "Mesh");
 
-    click(&mut harness, "Remove Health");
+    remove(&mut harness, "Health");
 
     assert_eq!(component_names(&harness.state().session), ["Mesh"]);
-    assert!(harness.query_by_label("Remove Health").is_none());
+    assert!(harness.query_by_label("Health menu").is_none());
 }
 
 #[test]
@@ -154,7 +162,7 @@ fn req_editor_067_add_and_remove_are_one_undo_step_each() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell_with_lamp(&dir);
     add(&mut harness, "Skybox");
-    click(&mut harness, "Remove Health");
+    remove(&mut harness, "Health");
 
     let session = &mut harness.state_mut().session;
     assert!(session.undo());
@@ -175,7 +183,7 @@ fn req_editor_067_nothing_is_added_or_removed_in_play_mode() {
     harness.run();
 
     assert!(is_disabled(&harness, "Add Component"));
-    assert!(is_disabled(&harness, "Remove Health"));
+    assert!(is_disabled(&harness, "Health menu"));
     let session = &mut harness.state_mut().session;
     assert!(!session.add_component(id, NewComponent::Camera));
     assert!(!session.remove_component(id, "Health"));
@@ -194,7 +202,7 @@ fn req_rnd_039_the_height_of_an_orthographic_camera_is_a_number_field() {
     let mut harness = harness_of(EditorShell::new(session));
     harness.run();
 
-    let field = "Camera projection Orthographic height";
+    let field = "Camera Projection Orthographic Height";
     click(&mut harness, field);
     harness.get_by_label(field).type_text("24");
     harness.run();
@@ -215,11 +223,13 @@ fn req_editor_088_the_inspector_shows_the_unit_next_to_the_field() {
     let (mut harness, _) = shell_with_lamp(&dir);
     assert_eq!(harness.query_all_by_label("lux").count(), 0);
 
-    add(&mut harness, "DirectionalLight");
-    add(&mut harness, "CameraExposure");
+    add(&mut harness, "Directional Light");
+    add(&mut harness, "Camera Exposure");
 
     assert_eq!(harness.query_all_by_label("lux").count(), 1);
+    // The name of the field says the unit of the exposure already: it is not said twice.
     assert_eq!(harness.query_all_by_label("EV100").count(), 1);
+    harness.get_by_label("Camera Exposure EV100");
     // The field of the intensity is still there, before its unit.
-    harness.get_by_label("DirectionalLight intensity");
+    harness.get_by_label("Directional Light Intensity");
 }

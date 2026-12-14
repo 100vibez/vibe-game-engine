@@ -22,7 +22,7 @@ The Inspector changes the values of components that exist (REQ-EDITOR-014), but 
 1. Under the component sections the Inspector has an Add Component menu. Its items are, of Camera, Collider, DirectionalLight, Material, Mesh, PointLight, RigidBody, Skybox, SpotLight, TextInWorld and TextOnScreen, those that the entity does not have. When it has all of them, and the game describes no other component that it lacks (REQ-EDITOR-073), the menu is disabled.
 2. A click on an item adds that component to the entity with the default values of the engine's type of the same name, and the section of the component is shown.
 3. A game that spawns the scene gives the entity each added component and reports no field that it does not know.
-4. Each component section has a Remove button, with the accessible name "Remove" and the name of the component. A click removes the component. A component that the editor cannot add can be removed too.
+4. Each component section has Remove Component in its menu (REQ-EDITOR-122), whose button has the accessible name of the section and "menu". A click on the item removes the component. A component that the editor cannot add can be removed too.
 5. Adding and removing are one undo step each and mark the scene as changed. Undo of a removal brings the component back with its values.
 6. In play mode the menu and the buttons are disabled, and the session adds and removes nothing.
 

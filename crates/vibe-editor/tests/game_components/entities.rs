@@ -11,9 +11,9 @@ use super::*;
 fn req_editor_075_the_list_has_none_and_every_entity_of_the_scene() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_door(&dir);
-    assert_eq!(value(&harness, "Door opened_by"), "None");
+    assert_eq!(value(&harness, "Door Opened By"), "None");
     assert_eq!(
-        items_of(&mut harness, "Door opened_by"),
+        items_of(&mut harness, "Door Opened By"),
         ["None", "Lever", "Gate"]
     );
 }
@@ -25,8 +25,8 @@ fn req_editor_075_the_chosen_entity_is_the_one_that_a_game_gets() {
     let steps = undo_count(&harness);
     let lever = id_of(&harness.state().session, "Lever");
 
-    choose(&mut harness, "Door opened_by", "Lever");
-    assert_eq!(value(&harness, "Door opened_by"), "Lever");
+    choose(&mut harness, "Door Opened By", "Lever");
+    assert_eq!(value(&harness, "Door Opened By"), "Lever");
     assert_eq!(
         data(&harness, "Door")["opened_by"],
         json!(lever.to_string())
@@ -41,12 +41,12 @@ fn req_editor_075_the_chosen_entity_is_the_one_that_a_game_gets() {
     let in_world = world.resource::<EntityIdMap>().get_entity(lever);
     assert_eq!(Some(named.entity()), in_world);
 
-    choose(&mut harness, "Door opened_by", "None");
+    choose(&mut harness, "Door Opened By", "None");
     assert_eq!(data(&harness, "Door")["opened_by"], json!(null));
     assert_eq!(door_of_game(&harness).opened_by, None);
     assert!(harness.state_mut().session.undo());
     harness.run();
-    assert_eq!(value(&harness, "Door opened_by"), "Lever");
+    assert_eq!(value(&harness, "Door Opened By"), "Lever");
 }
 
 #[test]
@@ -61,20 +61,20 @@ fn req_editor_075_an_id_of_no_entity_of_the_scene_is_shown_as_missing() {
     assert!(session.set_component(gate, "Door", ComponentData(door), None));
     harness.run();
 
-    assert_eq!(value(&harness, "Door opened_by"), format!("Missing {gone}"));
+    assert_eq!(value(&harness, "Door Opened By"), format!("Missing {gone}"));
 }
 
 #[test]
 fn req_editor_075_a_renamed_entity_is_shown_by_its_new_name() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_door(&dir);
-    choose(&mut harness, "Door opened_by", "Lever");
+    choose(&mut harness, "Door Opened By", "Lever");
     let lever = id_of(&harness.state().session, "Lever");
     let session = &mut harness.state_mut().session;
     session.rename_entity(lever, "Lever".to_owned(), "Switch".to_owned());
     harness.run();
 
-    assert_eq!(value(&harness, "Door opened_by"), "Switch");
+    assert_eq!(value(&harness, "Door Opened By"), "Switch");
     assert_eq!(
         data(&harness, "Door")["opened_by"],
         json!(lever.to_string())

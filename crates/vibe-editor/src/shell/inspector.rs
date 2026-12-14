@@ -1,37 +1,48 @@
-//! The Inspector pane: the values of the selected entity, which the user changes here.
+//! The Inspector pane: the values of the selected entities, which the user changes here
+//! (`docs/editor/design.md`, "Inspector").
 //!
 //! The pane reads the scene on every frame, so it always shows the current values. Every
 //! change goes through an operation of the session, so that it can be undone. Between frames
 //! the pane keeps only what a field needs while the user is working in it.
+//!
+//! One entity shows its header, its transform and a section per component. Several show the
+//! components that they all have, with a value in which they differ shown as mixed; a change
+//! there goes to each of them, as one undo step (ADR-0066).
 
+mod add;
 mod apply;
+mod axes;
+mod check;
 mod components;
+mod empty;
+mod fields;
+mod header;
 mod kinds;
+mod patch;
 mod physics;
+mod row;
+mod section;
+mod several;
 mod tags;
+mod transform;
+mod values;
+mod words;
 
-use std::ops::RangeInclusive;
 use std::path::Path;
 
-use glam::{EulerRot, Quat, Vec3};
+use glam::Quat;
 use uuid::Uuid;
 use vibe_core::Transform;
-use vibe_scene::{ComponentData, EntityData};
+use vibe_scene::ComponentData;
 
 use apply::apply;
+use fields::Fields;
+use several::View;
 
+use super::theme::tokens;
 use crate::session::{EditorSession, NewComponent};
 
-/// How much a transform field changes per point of drag: position, rotation in degrees, scale.
-const POSITION_SPEED: f64 = 0.05;
-const ROTATION_SPEED: f64 = 0.5;
-const SCALE_SPEED: f64 = 0.01;
-/// Rotation angles are shown rounded to this many degrees, so that 90 is not 89.99999.
-const DEGREE_STEP: f32 = 0.001;
-const AXES: [&str; 3] = ["X", "Y", "Z"];
-
 /// What the Inspector pane remembers between frames.
-#[derive(Default)]
 pub(super) struct InspectorState {
     /// The text field the user is typing in, with the text typed so far.
     text: Option<TextBuffer>,
@@ -43,6 +54,31 @@ pub(super) struct InspectorState {
     rotation: Option<ShownRotation>,
     /// The colour picker opened last. Its changes are one undo step.
     picker: Option<Uuid>,
+    /// The width of the column of the names of properties, the same in every section, once
+    /// the user has dragged its edge; before, it follows the width of the pane.
+    label_width: Option<f32>,
+    /// The search of properties: only the rows whose name has it are shown.
+    search: String,
+    /// The values of a component copied with Copy Values: its name and its data.
+    copied: Option<(String, ComponentData)>,
+    /// The search in the list of Add Component.
+    add_search: String,
+}
+
+impl Default for InspectorState {
+    fn default() -> Self {
+        Self {
+            text: None,
+            text_drawn: false,
+            drag: None,
+            rotation: None,
+            picker: None,
+            label_width: None,
+            search: String::new(),
+            copied: None,
+            add_search: String::new(),
+        }
+    }
 }
 
 /// A text field being edited: its text is applied when the field loses the focus.
@@ -56,9 +92,10 @@ struct TextBuffer {
 #[derive(Clone)]
 enum TextTarget {
     Name(Uuid),
-    /// A text of a component, at the path of its field: see [`vibe_scene::ComponentType`].
+    /// A text of a component of each of `entities`, at the path of its field: see
+    /// [`vibe_scene::ComponentType`].
     Component {
-        entity: Uuid,
+        entities: Vec<Uuid>,
         component: String,
         path: Vec<String>,
     },
@@ -73,14 +110,49 @@ struct ShownRotation {
     degrees: [f32; 3],
 }
 
+/// A part of the transform, for a change of several entities or a reset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    Position,
+    Rotation,
+    Scale,
+}
+
 /// A change the user made this frame. Applied after the pane is drawn.
 enum Action {
-    SetEnabled(Uuid, bool),
+    SetEnabled(Vec<Uuid>, bool),
     SetTransform(Uuid, Transform, Option<Uuid>),
+    /// One number of a part of the transform of each entity, in degrees for the rotation.
+    SetTransformAxis {
+        entities: Vec<Uuid>,
+        part: Part,
+        axis: usize,
+        value: f32,
+        drag: Option<Uuid>,
+    },
+    ResetTransform(Vec<Uuid>, Part),
     SetComponent(Uuid, String, ComponentData, Option<Uuid>),
+    /// What changed between `before` and `after`, the data shown for several entities, is
+    /// written into the component of each of them; the rest of each stays as it is.
+    PatchComponent {
+        entities: Vec<Uuid>,
+        component: String,
+        before: serde_json::Value,
+        after: serde_json::Value,
+        drag: Option<Uuid>,
+    },
+    /// The field `key` of the component of each entity is set to `value`.
+    SetField {
+        entities: Vec<Uuid>,
+        component: String,
+        key: String,
+        value: serde_json::Value,
+    },
+    /// The component of each entity is set to `data`: a reset or a paste.
+    ReplaceComponent(Vec<Uuid>, String, ComponentData),
     AddComponent(Uuid, NewComponent),
     AddGameComponent(Uuid, String),
-    RemoveComponent(Uuid, String),
+    RemoveComponent(Vec<Uuid>, String),
     RemoveTag(Uuid, String),
     CommitText(TextTarget, String),
 }
@@ -95,8 +167,7 @@ struct NumberChange {
 /// What the pane shows for the current selection.
 enum Shown {
     Nothing,
-    Entity(EntityData),
-    Several(usize),
+    Entities(Box<View>),
     Asset(std::path::PathBuf),
 }
 
@@ -105,27 +176,21 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut I
     state.text_drawn = false;
     let mut actions = Vec::new();
     let editing = session.play_state().is_editing();
+    // The pane draws to its edges, so that the headers of sections span it; rows keep the
+    // inner margin of a pane.
+    let margin = egui::vec2(tokens::PANE_MARGIN_X, tokens::PANE_MARGIN_Y);
+    let rect = ui.max_rect().expand2(margin);
+    let clip = ui.clip_rect().expand2(margin).intersect(rect);
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    ui.set_clip_rect(clip);
     match shown(session) {
-        Shown::Nothing => message(ui, "Nothing is selected"),
-        Shown::Several(count) => message(ui, &format!("{count} entities selected")),
-        Shown::Asset(path) => asset(ui, &path),
-        Shown::Entity(entity) => {
-            let addable = Addable {
-                built_in: session.addable_components(entity.id),
-                game: session.addable_game_components(entity.id),
-            };
-            egui::ScrollArea::vertical()
-                .auto_shrink(false)
-                .show(ui, |ui| {
-                    let mut fields = Fields {
-                        state: &mut *state,
-                        actions: &mut actions,
-                        session: &*session,
-                    };
-                    // In play mode the session refuses every change, so the fields are
-                    // shown disabled.
-                    ui.add_enabled_ui(editing, |ui| fields.entity(ui, &entity, &addable));
-                });
+        Shown::Nothing => empty::nothing_selected(&mut ui),
+        Shown::Asset(path) => empty::asset(&mut ui, &path),
+        Shown::Entities(view) => {
+            let mut fields = Fields::new(state, &mut actions, session, &view);
+            // In play mode the session refuses every change, so the fields are shown
+            // disabled.
+            ui.add_enabled_ui(editing, |ui| fields.view(ui, &view));
         }
     }
     // A field that is no longer drawn has lost the focus: apply what was typed in it.
@@ -149,16 +214,17 @@ fn shown(session: &EditorSession) -> Shown {
     let Some(document) = session.active_document() else {
         return Shown::Nothing;
     };
-    let selected: Vec<&EntityData> = session
+    let selected: Vec<_> = session
         .selection()
         .iter()
         .filter_map(|&id| document.get_entity(id))
+        .cloned()
         .collect();
-    match selected.as_slice() {
-        [] => Shown::Nothing,
-        [entity] => Shown::Entity((*entity).clone()),
-        several => Shown::Several(several.len()),
+    if selected.is_empty() {
+        return Shown::Nothing;
     }
+    let view = View::of(selected, |name| session.component_type(name));
+    Shown::Entities(Box::new(view))
 }
 
 /// The path of an asset as the pane shows it: from the project's folder when the asset is
@@ -171,229 +237,9 @@ fn asset_path_to_show(session: &EditorSession, path: &Path) -> std::path::PathBu
     inside_project.unwrap_or(path).to_path_buf()
 }
 
-fn message(ui: &mut egui::Ui, text: &str) {
-    ui.centered_and_justified(|ui| ui.weak(text));
-}
-
-/// An asset selected in the asset browser: its path.
-fn asset(ui: &mut egui::Ui, path: &Path) {
-    ui.strong("Asset");
-    egui::Grid::new("asset").num_columns(2).show(ui, |ui| {
-        ui.label("Path");
-        ui.add(egui::Label::new(path.display().to_string()).wrap());
-        ui.end_row();
-    });
-}
-
 /// The components that can be added to the entity shown: those of the engine that the
 /// editor knows, and those that the game describes.
 struct Addable {
     built_in: Vec<NewComponent>,
     game: Vec<String>,
-}
-
-/// The fields of one entity, and the changes made in them this frame.
-struct Fields<'a> {
-    state: &'a mut InspectorState,
-    actions: &'a mut Vec<Action>,
-    /// What the fields read besides the entity: the component types, the other entities
-    /// of the scene and the assets of the project. Changes go through `actions`.
-    session: &'a EditorSession,
-}
-
-impl Fields<'_> {
-    fn entity(&mut self, ui: &mut egui::Ui, entity: &EntityData, addable: &Addable) {
-        // The name field keeps one id for every entity, so that a name being typed is
-        // still applied to its entity when a click selects another one.
-        let name_id = ui.make_persistent_id("inspector_name");
-        ui.horizontal(|ui| {
-            let label = ui.label("Name");
-            let target = TextTarget::Name(entity.id);
-            self.text_field(ui, name_id, &entity.name, target)
-                .labelled_by(label.id);
-        });
-        let mut enabled = entity.enabled;
-        if ui.checkbox(&mut enabled, "Enabled").changed() {
-            self.actions.push(Action::SetEnabled(entity.id, enabled));
-        }
-        // The other fields have an id per entity: an unfinished edit never moves to another.
-        ui.push_id(entity.id, |ui| {
-            egui::CollapsingHeader::new("Transform")
-                .default_open(true)
-                .show(ui, |ui| self.transform(ui, entity));
-            tags::show(self, ui, entity);
-            components::show(self, ui, entity);
-        });
-        components::add_menu(self, ui, entity.id, addable);
-    }
-
-    fn transform(&mut self, ui: &mut egui::Ui, entity: &EntityData) {
-        let current = entity.transform;
-        egui::Grid::new("transform").num_columns(2).show(ui, |ui| {
-            let mut position = current.position.to_array();
-            if let Some(change) = self.vector(ui, "Position", &mut position, POSITION_SPEED) {
-                let transform = Transform {
-                    position: Vec3::from_array(position),
-                    ..current
-                };
-                self.actions
-                    .push(Action::SetTransform(entity.id, transform, change.drag));
-            }
-            ui.end_row();
-
-            let mut degrees = self.shown_degrees(entity.id, current.rotation);
-            if let Some(change) = self.vector(ui, "Rotation", &mut degrees, ROTATION_SPEED) {
-                let rotation = rotation_from_degrees(degrees);
-                self.state.rotation = Some(ShownRotation {
-                    entity: entity.id,
-                    rotation,
-                    degrees,
-                });
-                let transform = Transform {
-                    rotation,
-                    ..current
-                };
-                self.actions
-                    .push(Action::SetTransform(entity.id, transform, change.drag));
-            }
-            ui.end_row();
-
-            let mut scale = current.scale.to_array();
-            if let Some(change) = self.vector(ui, "Scale", &mut scale, SCALE_SPEED) {
-                let transform = Transform {
-                    scale: Vec3::from_array(scale),
-                    ..current
-                };
-                self.actions
-                    .push(Action::SetTransform(entity.id, transform, change.drag));
-            }
-            ui.end_row();
-        });
-    }
-
-    /// The angles to show for `rotation`: those the user set it with, while it is unchanged.
-    fn shown_degrees(&self, entity: Uuid, rotation: Quat) -> [f32; 3] {
-        match &self.state.rotation {
-            Some(shown) if shown.entity == entity && shown.rotation == rotation => shown.degrees,
-            _ => degrees_from_rotation(rotation),
-        }
-    }
-
-    /// A row with a label and three number fields. Returns the change, if any.
-    fn vector(
-        &mut self,
-        ui: &mut egui::Ui,
-        name: &str,
-        values: &mut [f32; 3],
-        speed: f64,
-    ) -> Option<NumberChange> {
-        ui.label(name);
-        let mut change = None;
-        ui.horizontal(|ui| {
-            for (value, axis) in values.iter_mut().zip(AXES) {
-                let label = format!("{name} {axis}");
-                change = self.number(ui, value, speed, &label).or(change);
-            }
-        });
-        change
-    }
-
-    /// A number field that is dragged or typed into, named `name` for assistive technology.
-    ///
-    /// Returns `None` when the value did not change.
-    fn number<N: egui::emath::Numeric>(
-        &mut self,
-        ui: &mut egui::Ui,
-        value: &mut N,
-        speed: f64,
-        name: &str,
-    ) -> Option<NumberChange> {
-        self.number_in(ui, value, speed, f64::NEG_INFINITY..=f64::INFINITY, name)
-    }
-
-    /// A [`Self::number`] that can only be set to a value in `range`. A value outside of it
-    /// that the scene already has stays until the user changes it.
-    fn number_in<N: egui::emath::Numeric>(
-        &mut self,
-        ui: &mut egui::Ui,
-        value: &mut N,
-        speed: f64,
-        range: RangeInclusive<f64>,
-        name: &str,
-    ) -> Option<NumberChange> {
-        let field = egui::DragValue::new(value)
-            .speed(speed)
-            .range(range)
-            .clamp_existing_to_range(false)
-            .update_while_editing(false);
-        let response = ui.add(field).accessible_name(name);
-        if response.drag_started() {
-            self.state.drag = Some(Uuid::new_v4());
-        }
-        if !response.changed() {
-            return None;
-        }
-        let drag = if response.dragged() {
-            self.state.drag
-        } else {
-            None
-        };
-        Some(NumberChange { drag })
-    }
-
-    /// A one-line text field whose text is applied to `target` when it loses the focus.
-    fn text_field(
-        &mut self,
-        ui: &mut egui::Ui,
-        id: egui::Id,
-        current: &str,
-        target: TextTarget,
-    ) -> egui::Response {
-        let editing = self.state.text.as_ref().filter(|buffer| buffer.id == id);
-        let mut text = editing.map_or_else(|| current.to_owned(), |buffer| buffer.text.clone());
-        let field = egui::TextEdit::singleline(&mut text)
-            .id(id)
-            .desired_width(f32::INFINITY);
-        let response = ui.add(field);
-        if response.lost_focus() {
-            let buffer = self.state.text.take().filter(|buffer| buffer.id == id);
-            let cancelled = ui.input(|input| input.key_pressed(egui::Key::Escape));
-            if let (Some(buffer), false) = (buffer, cancelled) {
-                self.actions.push(Action::CommitText(buffer.target, text));
-            }
-        } else if response.has_focus() {
-            let target = match self.state.text.take() {
-                // Keep the entity the text was first typed for.
-                Some(buffer) if buffer.id == id => buffer.target,
-                // The focus came here from a field drawn below this one, which loses it
-                // later in this frame and would find no text: apply its text now.
-                Some(buffer) => {
-                    self.actions
-                        .push(Action::CommitText(buffer.target, buffer.text));
-                    target
-                }
-                None => target,
-            };
-            self.state.text = Some(TextBuffer { id, text, target });
-            self.state.text_drawn = true;
-        }
-        response
-    }
-}
-
-/// The Euler angles of `rotation` in degrees, in the order X, Y, Z.
-fn degrees_from_rotation(rotation: Quat) -> [f32; 3] {
-    let (x, y, z) = rotation.to_euler(EulerRot::XYZ);
-    // Adding 0.0 turns -0.0 into 0.0, which is shown without a sign.
-    [x, y, z].map(|angle| (angle.to_degrees() / DEGREE_STEP).round() * DEGREE_STEP + 0.0)
-}
-
-/// The rotation given by Euler angles in degrees, in the order X, Y, Z.
-fn rotation_from_degrees([x, y, z]: [f32; 3]) -> Quat {
-    Quat::from_euler(
-        EulerRot::XYZ,
-        x.to_radians(),
-        y.to_radians(),
-        z.to_radians(),
-    )
 }
