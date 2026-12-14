@@ -36,6 +36,12 @@ fn shell(dir: &TempDir, scene: SceneDocument) -> EditorShell {
 /// of the scene with the values of the editor's camera, with the render settings of the
 /// viewport.
 fn picture_of_a_game(session: &EditorSession, frames: u32) -> RgbaImage {
+    game_of(session).render(frames).expect("a picture")
+}
+
+/// A game that draws the active scene from a camera of the scene with the values of the
+/// editor's camera, with the render settings of the viewport.
+fn game_of(session: &EditorSession) -> HeadlessRenderer {
     let mut scene = session.active_document().expect("a scene is open").clone();
     let folder = session.asset_folder();
     for entity in &mut scene.entities {
@@ -61,10 +67,18 @@ fn picture_of_a_game(session: &EditorSession, frames: u32) -> RgbaImage {
     let [width, height] = SIZE;
     crate::support::gpu_driver::keep_driver_loaded();
     let (config, _) = session.viewport_render();
-    HeadlessRenderer::new(scene, config, width, height)
-        .expect("a renderer")
-        .render(frames)
-        .expect("a picture")
+    HeadlessRenderer::new(scene, config, width, height).expect("a renderer")
+}
+
+/// Gives the camera of `game` the place and the projection that the editor's camera has
+/// now, as a game does that moves its camera.
+fn follow_camera(game: &mut HeadlessRenderer, session: &EditorSession) {
+    let view = &session.camera;
+    game.move_camera(view.position(), view.rotation());
+    let world = game.world_mut();
+    for mut camera in world.query::<&mut Camera>().iter_mut(world) {
+        camera.projection = view.lens().projection;
+    }
 }
 
 /// Fails when more than 0.5 % of the pixels differ by more than 2 levels in a channel.
