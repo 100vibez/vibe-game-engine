@@ -26,7 +26,7 @@ fn report(out: &mut String, what: &str, times: &[(String, Duration)]) {
     let total: Duration = times.iter().map(|(_, t)| *t).sum();
     let _ = writeln!(out, "  {what}: {} made, {total:.2?}", times.len());
     let mut sorted = times.to_vec();
-    sorted.sort_by(|a, b| b.1.cmp(&a.1));
+    sorted.sort_by_key(|entry| std::cmp::Reverse(entry.1));
     for (label, time) in sorted.iter().take(25) {
         let _ = writeln!(out, "      {label:<44} {time:>10.2?}");
     }
