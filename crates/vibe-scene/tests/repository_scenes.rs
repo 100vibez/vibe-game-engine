@@ -34,10 +34,12 @@ fn scene_files(dir: &Path, found: &mut Vec<PathBuf>) {
             .unwrap_or_default()
             .to_lowercase();
         if path.is_dir() {
-            // The scenes of the demo game name the components of the game, which this crate
-            // does not know; `demo/game/tests/start.rs` spawns them with the game's registry.
-            let demo = path == workspace_root().join("demo");
-            if name != "target" && !name.starts_with('.') && !demo {
+            // The scenes of these games name components of the game, which this crate does not
+            // know. `demo/game/tests/start.rs` and `examples/sprite-game/tests/play.rs` spawn
+            // them with the registry of the game.
+            let root = workspace_root();
+            let of_a_game = ["demo", "examples/sprite-game"].map(|game| root.join(game));
+            if name != "target" && !name.starts_with('.') && !of_a_game.contains(&path) {
                 scene_files(&path, found);
             }
         } else if name.ends_with(".vscene") {

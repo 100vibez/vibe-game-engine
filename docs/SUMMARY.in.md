@@ -7,6 +7,7 @@
 # Getting Started
 
 - [Quick Start](getting-started/quick-start.md)
+- [A Small 2D Game](getting-started/a-small-2d-game.md)
 - [Features](getting-started/features.md)
 - [Technical Specifications](getting-started/specs.md)
 

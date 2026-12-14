@@ -19,6 +19,8 @@ let hero = Sprite::new("sprites/hero.png")
 scene.spawn("Hero").position(2.0, 0.0, 0.1).component("Sprite", &hero).build();
 ```
 
+The example `sprite-game` is a whole game of sprites: [A Small 2D Game](../getting-started/a-small-2d-game.md).
+
 `Transform` gives the place, the turn and the scale, as for every entity. Without a rotation the sprite lies in the plane of X and Y and is seen from +Z: to the right is +X, and up is +Y. From behind it is seen mirrored.
 
 | Field | Meaning | Default | Set with |

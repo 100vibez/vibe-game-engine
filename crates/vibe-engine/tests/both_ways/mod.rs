@@ -17,13 +17,14 @@ use vibe_engine::physics::{
 };
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
-    AmbientLight, Camera, CameraExposure, DirectionalLight, Material, Mesh, PointLight, Skybox,
-    SpotLight,
+    AmbientLight, Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView,
+    PointLight, Skybox, SpotLight, Sprite, TextOnScreen,
 };
 use vibe_engine::scene::{
     read_setting, BuiltScene, ComponentRegistry, RuntimeScene, SceneDocument, SceneHandle,
     SceneSources, SceneSpawner, SpawnWarning, Tags,
 };
+use vibe_engine::SpriteAnimation;
 
 /// Writes the component of one registered name as text; `None` when the entity has none.
 pub type Writer = fn(&World, Entity) -> Option<Value>;
@@ -44,10 +45,14 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("DirectionalLight", text::<DirectionalLight>),
         ("Material", text::<Material>),
         ("Mesh", text::<Mesh>),
+        ("PixelArtView", text::<PixelArtView>),
         ("PointLight", text::<PointLight>),
         ("RigidBody", text::<RigidBodyType>),
         ("Skybox", text::<Skybox>),
         ("SpotLight", text::<SpotLight>),
+        ("Sprite", text::<Sprite>),
+        ("SpriteAnimation", text::<SpriteAnimation>),
+        ("TextOnScreen", text::<TextOnScreen>),
         // REQ-SCENE-043.
         ("Ccd", text::<Ccd>),
         ("CollisionGroups", text::<CollisionGroups>),
