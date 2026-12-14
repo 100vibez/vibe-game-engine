@@ -329,3 +329,76 @@ fn vibe_editor_camera() -> (Vec3, Vec3) {
     let camera = session(&dir).camera.clone();
     (camera.position(), camera.target)
 }
+
+/// TEMPORARY (#760): measures the frames of the demo scene; fails to show the numbers on CI.
+#[test]
+fn measure_760_frame_costs() {
+    use std::fmt::Write as _;
+    use std::time::Instant;
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = demo::session(&dir);
+    session.show_grid = false;
+    session.camera.distance = 8.0;
+    let shell = shell_with(session, demo::scene());
+    let mut out = String::new();
+    let session = &shell.session;
+    let mut scene = session.active_document().expect("a scene").clone();
+    let folder = session.asset_folder();
+    for entity in &mut scene.entities {
+        entity.components.remove("Camera");
+        let Some(data) = entity.components.get_mut("Mesh") else {
+            continue;
+        };
+        let mesh: Mesh = data.to_value().expect("a mesh");
+        if let MeshSource::Asset(path) = mesh.source {
+            let path = folder.join(path).to_string_lossy().into_owned();
+            *data = ComponentData::from_value(&Mesh::asset(path)).expect("a mesh");
+        }
+    }
+    let view = &session.camera;
+    let place = scene.spawn("Editor").position_vec(view.position());
+    place
+        .rotation(view.rotation())
+        .camera(Camera::default())
+        .build();
+    crate::support::gpu_driver::keep_driver_loaded();
+    let (config, _) = session.viewport_render();
+    let variants: Vec<(&str, vibe_engine::renderer::RenderConfig)> = vec![
+        ("new project", config.clone()),
+        (
+            "no probes",
+            vibe_engine::renderer::RenderConfig {
+                indirect_light: vibe_engine::renderer::IndirectLight::SkyOnly,
+                ..config.clone()
+            },
+        ),
+        ("default", vibe_engine::renderer::RenderConfig::default()),
+    ];
+    for (name, config) in variants {
+        let start = Instant::now();
+        let mut game = HeadlessRenderer::new(scene.clone(), config, SIZE[0], SIZE[1]).expect("r");
+        let made = start.elapsed();
+        let start = Instant::now();
+        game.run(1).expect("f");
+        let first = start.elapsed();
+        let start = Instant::now();
+        game.run(5).expect("f");
+        let frame = start.elapsed() / 5;
+        let passes = game.measure_passes().expect("p");
+        let _ = writeln!(
+            out,
+            "== {name}: made {made:?}, first {first:?}, then {frame:?}/frame"
+        );
+        for pass in &passes {
+            let _ = writeln!(out, "   {:<28} {:>10.2?}", pass.name, pass.total);
+        }
+    }
+    let mut viewport = Viewport::new();
+    let mut shell = shell;
+    let start = Instant::now();
+    for _ in 0..5 {
+        viewport.draw(&mut shell);
+    }
+    let _ = writeln!(out, "== viewport picture: {:?}", start.elapsed() / 5);
+    panic!("MEASURE760\n{out}");
+}
