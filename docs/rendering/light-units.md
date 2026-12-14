@@ -65,7 +65,7 @@ The clear skies are the model of the European Solar Radiation Atlas for a Linke 
 
 Without `CameraExposure`, the light is shown as it is: a luminance of 1 becomes 1. That is EV100 −0.26, the exposure of a scene lit by about 1 lux, and the exposure that scenes made before the units had. A scene without any light gets a sun of π lux from the engine, which gives a white surface that faces it the luminance 1, so that it is seen at that exposure.
 
-With automatic exposure (`Exposure::Adapting`), the renderer measures the picture after the exposure of the camera and adds its own. Its limits are in stops around the exposure of the camera.
+With automatic exposure (`Exposure::Adapting`), the renderer measures the picture after the exposure of the camera and adds its own, so that both together are the EV100 that a light meter shows. Its limits are in stops around the exposure of the camera.
 
 ## A sunny day
 

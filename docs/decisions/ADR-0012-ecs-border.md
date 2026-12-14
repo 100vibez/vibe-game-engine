@@ -151,3 +151,18 @@ For the upgrade: all five releases in one pull request, or one release in each. 
 - Two tests of `vibe-core` wrote a list of children by hand. They get the list from `vibe_ecs::engine::children_by_hand`.
 - Measured with the two speed programs of `vibe-core`, release builds, three runs each on `develop` and on the branch, on one machine. A query over a million rows: 0.818 ms before and after, and 0.850 ms with the entity before and after. The system of the transforms over 100,000 entities: all moved 1.57 ms before and 1.51 ms after; 100 moved 56 µs and 60 µs; none moved 51 µs and 55 µs. The 4 µs were not explained. Marking the small functions of the crate for inlining did not change them, and was not kept.
 - Not decided here: option C, and whether the library is replaced.
+
+### The steps of the upgrade
+
+Each step of decision 19 is written here by its pull request.
+
+**0.16** (issue #400). Every change is in `crates/vibe-ecs/`, but for one loop of the transform system (below).
+
+- *The items of decision 18.* The count stays 22. Of the ten for the macros, two left and two came: the macros now name the kind of a component (every component that the macros declare can be changed) and the type that registers components. The rule "a component brings another" is one hidden function of the crate, in the steps of the library's own macro for the same; it is the function that decision 17 says is read again.
+- *What a game sees.* Nothing. `vibe_core::ecs` has the same names, and no file of another crate, of an example or of a tool changed for the upgrade.
+- *`World::get_mut`.* The library now asks, in the type, that the component is of the kind that can be changed. To write that in the engine's function would put a type of the library in a public signature, which generic code of a game cannot name. The function stays open to every component: a check at build time stops a component that cannot be changed, and one `unsafe` line then calls the function of the library that asks the caller for that check. An example that must not compile shows it.
+- *The standard library.* From 0.16 the library builds without the standard library unless it is asked for. The crate asks for it, so the build is the one of 0.15. `Cargo.lock` then lists the reflection crate of the library and what it needs, which are not built: Cargo writes them down for a feature that only passes a setting on to them.
+- *A command for an entity that is gone.* `Commands::remove` stays silent, as before. The same call of the library would now write a warning.
+- *The `unsafe` code of the entity (REQ-CORE-007).* The library moved four items from one trait to another. Each function still calls the same function of the library for the library's entity with the same arguments.
+- *Measured* as in the Consequences above, the branch of #738 against this step. A query over a million rows: 0.817 ms and 0.850 ms with the entity, as before. The system of the transforms: all moved 1.51 ms before and 1.57 ms after, 100 moved 60 µs and 78 µs, none moved 55 µs and 74 µs. The cause is not the library: the same scan with the library alone takes the same time at 0.15 and at 0.16. A `for` loop over a query with a filter for change takes from 0.45 to 0.9 ns for a row, by how the compiler happens to build it, in both versions; `for_each` takes 0.29 ns in both. The two loops of the system are now written with `for_each`: all moved 1.34 ms, 100 moved 40 µs, none moved 35 µs.
+- *Not run:* Miri. The undefined behaviour that stops the nightly job is in 0.15.4, and issue #400 says that 0.16.0 has the fix; the job itself shows whether it passes.

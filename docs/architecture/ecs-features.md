@@ -4,13 +4,13 @@ All features and functions of an entity component system that we know of, and fo
 
 The list was made for the [study of the ECS](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ecs.md), from published talks, papers and documentation. It shows **what exists**. What Vibe builds, and where the border to the library is, is decided in [ADR-0012](../decisions/ADR-0012-ecs-border.md).
 
-Last compared with the code: 2026-12-09.
+Last compared with the code: 2026-12-09. The column of the library was read again for the upgrade to 0.16 on 2026-12-14: eight rows changed.
 
 ## How to read it
 
 | Column | Meaning |
 |---|---|
-| **Library** | Version 0.15.4 of the ECS library, the version that the engine builds with. A version number in the note is the later version that added the feature |
+| **Library** | Version 0.16.1 of the ECS library, the version that the engine builds with. A version number after "No" is the later version that added the feature; "Since 0.16" marks a feature that came with the upgrade from 0.15 |
 | **Engine** | Whether the engine uses the feature, or has it by code of its own |
 | **Matters for** | The work that needs it, where one is known. Empty does not mean that it is not useful |
 
@@ -48,7 +48,7 @@ What each feature costs is in the study, section 1.
 | Runtime-defined components | Scripting, mods, editor types | ✅&nbsp;Yes | ❌&nbsp;No | Scripts and types of a game that are not known when the engine is built |
 | Per-entity dynamic buffers | Lists without child entities | ❌&nbsp;No | ❌&nbsp;No |  |
 | Blob/asset references | Shared immutable data | ❌&nbsp;No | ❌&nbsp;No |  |
-| Immutable components | Every change observable | ❌&nbsp;No. 0.16 | ❌&nbsp;No |  |
+| Immutable components | Every change observable | ✅&nbsp;Yes. Since 0.16 | ❌&nbsp;No |  |
 | Pointer-stable storage option | External references to components | ❌&nbsp;No | ❌&nbsp;No |  |
 | Archetype graph with cached edges | O(1) destination lookup | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Bundle insert/remove (one move) | Avoids N intermediate archetypes | ✅&nbsp;Yes | ✅&nbsp;Yes. The scene spawner inserts seven components in one move |  |
@@ -75,7 +75,7 @@ What each feature costs is in the study, section 1.
 | Traversal terms (self/up/cascade) | Inherited data, ordered hierarchies | ❌&nbsp;No | ❌&nbsp;No |  |
 | Runtime query builder / DSL | Tools, scripts | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Query transmute/lens | Reusable helpers | ✅&nbsp;Yes | ❌&nbsp;No |  |
-| Default query filters (hide disabled) | Uniform disabling | ❌&nbsp;No. 0.16 | ❌&nbsp;No |  |
+| Default query filters (hide disabled) | Uniform disabling | ✅&nbsp;Yes. Since 0.16 | ❌&nbsp;No |  |
 | Per-entity ticks (added/changed) | Fine-grained, no clear pass | ✅&nbsp;Yes | ✅&nbsp;Yes. `Changed` in the transform system and in physics, `Added` in physics; ticks read by hand in one file of the renderer |  |
 | Per-chunk/column versions | Near-free, skip whole chunks | ❌&nbsp;No | ❌&nbsp;No | Reading only what changed, at a million entities |
 | Summary tick per column (opt-in) | Skip unchanged columns | ❌&nbsp;No. 0.20 | ❌&nbsp;No | The same |
@@ -85,9 +85,9 @@ What each feature costs is in the study, section 1.
 | Change source tracking | "Who changed it" | 🟡&nbsp;Partly. An optional feature of the build | ❌&nbsp;No |  |
 | Spawn tick / spawned filter | Detect new entities | ❌&nbsp;No. 0.17 | ❌&nbsp;No |  |
 | Parent/child components kept in sync | Hierarchy | ❌&nbsp;No. In another crate of the same project, which the engine does not use | ✅&nbsp;Yes. `Parent` and `Children` of the engine, and the id forms |  |
-| General relationship + target collection | Any one-to-many graph | ❌&nbsp;No. 0.16 | ❌&nbsp;No |  |
+| General relationship + target collection | Any one-to-many graph | ✅&nbsp;Yes. Since 0.16 | ❌&nbsp;No |  |
 | First-class pairs in archetype | Indexed graph queries | ❌&nbsp;No | ❌&nbsp;No |  |
-| Cleanup policies (remove/cascade/forbid) | Referential integrity | ❌&nbsp;No. In part, 0.16 | ❌&nbsp;No |  |
+| Cleanup policies (remove/cascade/forbid) | Referential integrity | 🟡&nbsp;Partly. Since 0.16: removing the target removes what points to it, where a relationship asks for it | ❌&nbsp;No |  |
 | Ordered children | UI, determinism | ❌&nbsp;No. With the hierarchy crate | 🟡&nbsp;Partly. The order of the list, not kept by any rule |  |
 | Transform propagation (parallel, skip static) | Scales to large static scenes | ❌&nbsp;No | 🟡&nbsp;Partly. One system in the phase `Derive`, on one thread, that computes only what changed; the renderer reads its result (REQ-CORE-016) | A large scene that mostly stands still |
 | Component propagation down a hierarchy | Inherited settings | ❌&nbsp;No. 0.17 | ❌&nbsp;No |  |
@@ -116,12 +116,12 @@ What each feature costs is in the study, section 1.
 | Component hooks | Invariants, indexes | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Required components | Fewer incomplete entities | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Bundles/templates | Spawn ergonomics | ✅&nbsp;Yes | 🟡&nbsp;Partly. Tuples; no named bundle |  |
-| Error handling in systems (fallible) | No panics for missing data | ❌&nbsp;No. 0.16 | ❌&nbsp;No |  |
+| Error handling in systems (fallible) | No panics for missing data | ✅&nbsp;Yes. Since 0.16 | ❌&nbsp;No |  |
 | Type registry (auto-registration) | Scenes, tools, scripts | 🟡&nbsp;Partly. The reflection crate is compiled in; registration is by hand | 🟡&nbsp;Partly. The component registry of the scene crate, by name, with `serde` |  |
 | Reflective world serialisation | Version-tolerant scenes | ❌&nbsp;No. In another crate of the same project | 🟡&nbsp;Partly. Scenes are written from documents, not from the world |  |
 | Binary chunk serialisation | Fast, off-thread loads | ❌&nbsp;No | ❌&nbsp;No | The runtime form of scenes (step 2 of ADR-0011) |
 | Entity reference remapping | Correct load/clone/merge | ✅&nbsp;Yes | ✅&nbsp;Yes, when a scene is spawned: `parent`, and a field of the type `EntityRef` of `vibe-scene` (REQ-SCENE-022). No copy or merge of a running world | REQ-SCENE-022 |
-| Entity cloning with policies | Many copies of one scene, duplication | ❌&nbsp;No. 0.16 | 🟡&nbsp;Partly. A scene is spawned any number of times as an instance (`SceneSpawner::spawn_instance`). No copy of an entity of a running world | REQ-SCENE-024 |
+| Entity cloning with policies | Many copies of one scene, duplication | ✅&nbsp;Yes. Since 0.16 | 🟡&nbsp;Partly. A scene is spawned any number of times as an instance (`SceneSpawner::spawn_instance`). No copy of an entity of a running world | REQ-SCENE-024 |
 | World clone/snapshot | Rollback, play mode | ❌&nbsp;No | ❌&nbsp;No | Play mode in the editor, rollback |
 | World diff/patch | Live link, undo, net deltas | ❌&nbsp;No | ❌&nbsp;No | Undo, live editing |
 | Changes of an instance of a scene, also nested | Editor workflows | ❌&nbsp;No | ✅&nbsp;Yes, in the scene format: `overrides` of an instance (REQ-SCENE-018, REQ-SCENE-020). The editor does not edit them | REQ-SCENE-018, REQ-SCENE-020 |
@@ -131,7 +131,7 @@ What each feature costs is in the study, section 1.
 | Off-thread staging world + chunk move | Stall-free streaming | ❌&nbsp;No | ❌&nbsp;No | Loading a cell without stopping the frame |
 | Bulk unload by shared cell key | Cheap unload | ❌&nbsp;No | ❌&nbsp;No | Removing a cell |
 | Simulation LOD / time-slicing | Bounded cost per frame | ❌&nbsp;No | ❌&nbsp;No | A large world with a bounded cost in a frame |
-| Disabled entities | Sleep, pooling, templates kept in the world | ❌&nbsp;No. 0.16 | ❌&nbsp;No. A scene entity has `enabled`; nothing reads it as a rule of queries | Far cells, sleeping bodies |
+| Disabled entities | Sleep, pooling, templates kept in the world | ✅&nbsp;Yes. Since 0.16 | ❌&nbsp;No. A scene entity has `enabled`; nothing reads it as a rule of queries | Far cells, sleeping bodies |
 | Large-world coordinates | Precision | ❌&nbsp;No | ❌&nbsp;No. `f32`; its own decision in ADR-0011 | A world larger than some kilometres |
 | Replicated-component snapshots + deltas | State sync | ❌&nbsp;No | ❌&nbsp;No |  |
 | Predicted-state history + re-simulation | Rollback | ❌&nbsp;No | ❌&nbsp;No |  |
@@ -142,13 +142,13 @@ What each feature costs is in the study, section 1.
 | Profiling spans per system | Performance work | ❌&nbsp;No | ❌&nbsp;No |  |
 | Derive macros with overridable crate path | Re-export under another name | ❌&nbsp;No. The path is read from the `Cargo.toml` of the game; see the study | ❌&nbsp;No | A game that does not name the library (ADR-0012) |
 | C ABI / untyped access | Bindings, plugins | ❌&nbsp;No | ❌&nbsp;No |  |
-| `no_std` / embeddable core | Use outside the engine | ❌&nbsp;No. 0.16 | ❌&nbsp;No |  |
+| `no_std` / embeddable core | Use outside the engine | ✅&nbsp;Yes. Since 0.16 | ❌&nbsp;No |  |
 
 ## Count
 
 | | ✅&nbsp;Yes | 🟡&nbsp;Partly | ❌&nbsp;No |
 |---|---|---|---|
-| The library, 0.15.4 | 42 | 6 | 71 |
+| The library, 0.16.1 | 49 | 7 | 63 |
 | The engine | 19 | 10 | 90 |
 
 Of 119 features. A feature that the library has and the engine does not use costs nothing to start using. A feature that the library does not have is built in the engine, comes with a later version of the library, or is left out.
