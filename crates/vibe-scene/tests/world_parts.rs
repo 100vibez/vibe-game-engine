@@ -9,7 +9,7 @@ use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_renderer::PointLight;
 use vibe_scene::{
-    derived_id, AlwaysLoaded, AxisBox, Cell, ComponentData, ComponentRegistry, EntityData,
+    derived_id, AlwaysLoadedEntity, AxisBox, Cell, ComponentData, ComponentRegistry, EntityData,
     GridSettings, ModelBoxes, SceneDocument, SceneError, SceneSources, Unit, WhyAlwaysLoaded,
     WorldParts,
 };
@@ -308,7 +308,7 @@ fn req_scene_034_the_result_says_where_each_unit_is_and_why_an_entity_is_always_
         cell: cell(1, 0, -1),
     };
     assert_eq!(parts.units, [wanted]);
-    let large = AlwaysLoaded {
+    let large = AlwaysLoadedEntity {
         entity: id(2),
         name: "Block".to_owned(),
         bounds: AxisBox {
