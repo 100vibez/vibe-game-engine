@@ -89,6 +89,7 @@ Pull Request".
 - **NEVER** leave `TODO` or `FIXME` without explanation
 - **NEVER** add unused dependencies or dead code
 - **NEVER** skip `cargo fmt` or ignore clippy warnings
+- **NEVER** name another game engine or a product of one, in code, comments, documents, issues or pull requests (`CONTRIBUTING.md`, 6.4)
 
 ### Scope
 - **NEVER** modify files outside your assigned task
