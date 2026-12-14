@@ -41,22 +41,22 @@ impl<'w, 's, D: QueryData + 'static, F: QueryFilter + 'static> Query<'w, 's, D, 
     }
 
     /// Reads the row of one entity. `None` when the entity does not match.
-    pub fn get(&self, entity: Entity) -> Option<ROQueryItem<'_, D>> {
+    pub fn get(&self, entity: Entity) -> Option<ROQueryItem<'_, 's, D>> {
         self.inner.get(entity.library()).ok()
     }
 
     /// Gives the row of one entity to change. `None` when the entity does not match.
-    pub fn get_mut(&mut self, entity: Entity) -> Option<D::Item<'_>> {
+    pub fn get_mut(&mut self, entity: Entity) -> Option<D::Item<'_, 's>> {
         self.inner.get_mut(entity.library()).ok()
     }
 
     /// Reads the only row. `None` when no row or more than one matches.
-    pub fn single(&self) -> Option<ROQueryItem<'_, D>> {
+    pub fn single(&self) -> Option<ROQueryItem<'_, 's, D>> {
         self.inner.single().ok()
     }
 
     /// Gives the only row to change. `None` when no row or more than one matches.
-    pub fn single_mut(&mut self) -> Option<D::Item<'_>> {
+    pub fn single_mut(&mut self) -> Option<D::Item<'_, 's>> {
         self.inner.single_mut().ok()
     }
 
@@ -69,7 +69,7 @@ impl<'w, 's, D: QueryData + 'static, F: QueryFilter + 'static> Query<'w, 's, D, 
 impl<'w, 's, 'a, D: QueryData + 'static, F: QueryFilter + 'static> IntoIterator
     for &'a Query<'w, 's, D, F>
 {
-    type Item = ROQueryItem<'a, D>;
+    type Item = ROQueryItem<'a, 's, D>;
     type IntoIter = QueryIter<'a, 's, D::ReadOnly, F>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -80,7 +80,7 @@ impl<'w, 's, 'a, D: QueryData + 'static, F: QueryFilter + 'static> IntoIterator
 impl<'w, 's, 'a, D: QueryData + 'static, F: QueryFilter + 'static> IntoIterator
     for &'a mut Query<'w, 's, D, F>
 {
-    type Item = D::Item<'a>;
+    type Item = D::Item<'a, 's>;
     type IntoIter = QueryIter<'a, 's, D, F>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -159,7 +159,7 @@ impl Commands<'_, '_> {
 /// at most two frames in which the fixed step ran after the removal.
 #[derive(SystemParam)]
 pub struct RemovedComponents<'w, 's, T: Component> {
-    inner: bevy_ecs::removal_detection::RemovedComponents<'w, 's, T>,
+    inner: bevy_ecs::lifecycle::RemovedComponents<'w, 's, T>,
 }
 
 impl<T: Component> RemovedComponents<'_, '_, T> {

@@ -20,7 +20,7 @@ The engine SHALL define the type that names an entity of a running world, and ev
 ## Acceptance criteria
 
 1. `vibe_core::ecs::Entity` is a type that the engine defines. No public item gives the value of the library that is inside it, and none makes an `Entity` from one.
-2. An `Entity` can be copied, compared, ordered, hashed and printed. It is 8 bytes, and so is an `Option<Entity>`.
+2. An `Entity` can be copied, compared, ordered, hashed and printed. It is 8 bytes, and so is an `Option<Entity>`. Of two entities of a world that removed no entity, the one that was made later is the greater.
 3. An `Entity` is made only by a world: by spawning, or by reading one that exists. There is no public way to make one from numbers.
 4. An `Entity` is not written to a file. It has no serialization. What a file holds is the `EntityId` of the entity.
 5. A query can ask for the entity of each row: `Query<(Entity, &Health)>` gives values of the engine's type.
@@ -34,6 +34,8 @@ The engine SHALL define the type that names an entity of a running world, and ev
 Tests named `req_core_007_*` in `crates/vibe-core/tests/ecs_types.rs` cover criteria 2, 5 and 8. Criteria 1, 3, 4 and 6 hold when the workspace compiles: the module `vibe_core::ecs` no longer exports the library's entity, and the check of REQ-CORE-006 lets no other file name the library. Criterion 7 is checked by inspection in review. Criterion 9 is measured with `cargo run --release -p vibe-core --example query_speed`, before and after the change. On the machine of the change it gave 0.817 ms before and 0.817 ms after for one component, and 0.855 ms and 0.857 ms with the entity.
 
 ## Notes
+
+**The order of entities is the engine's own since the upgrade of the library to 0.17 (issue #400).** Up to 0.16 the order was the one of the library, and the later entity was the greater. From 0.17 the order of the library says nothing about which entity is the later one. The renderer draws things at the same depth in the order of their entities ([REQ-RND-040](../rendering/REQ-RND-040.md), [REQ-RND-045](../rendering/REQ-RND-045.md)), so the last sentence of criterion 2 was added, with a test, and the entity compares by a rule of the engine: first how many times its place in the world was used before, then the place. That is the order that the library had at 0.15.
 
 The type is a wrapper of the library's entity with the same layout. A trial outside the repository built it, with a query that gives it, and read a million entities in the same time as with the library's type.
 
