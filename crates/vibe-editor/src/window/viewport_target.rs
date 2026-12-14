@@ -76,7 +76,7 @@ impl ViewportTarget {
     /// Draws the active scene at the size that the viewport pane has.
     ///
     /// Returns whether the interface has to be drawn once more, because the picture has
-    /// something to say that the interface did not show yet.
+    /// something to say that the interface did not show yet, or has not settled.
     pub fn render(&mut self, painter: &mut EguiPainter, shell: &mut EditorShell) -> bool {
         self.follow_size(painter, shell.viewport.size_px);
         let first = shell.viewport.texture.replace(self.texture_id).is_none();
@@ -89,10 +89,12 @@ impl ViewportTarget {
             }
             Err(error) => {
                 log::error!("The viewport cannot be drawn: {error}");
-                false
+                return first;
             }
         };
-        first || news
+        // Effects that go on over several pictures, such as temporal smoothing and the
+        // probes of bounced light, are drawn until they are done (REQ-EDITOR-095).
+        first || news || !self.scene.is_settled()
     }
 
     /// Takes textures of another size when the pane has another one. A pane with no area

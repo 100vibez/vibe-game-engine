@@ -13,7 +13,7 @@ use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
 
 /// How solid objects are drawn and lit. Transparent ones are always lit when they are drawn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Surface {
     /// Objects draw their materials first, and all of them are lit at once afterwards. It is
     /// much faster with detailed models, and needs a little more memory.
@@ -80,7 +80,7 @@ pub enum ContactShadows {
 }
 
 /// Light that arrives from around a place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum IndirectLight {
     /// Light from the sky as far as it reaches a place, and light that bounces, gathered in
     /// probes in a grid.
@@ -116,7 +116,7 @@ pub enum Reflections {
 }
 
 /// Objects that show what is behind them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Transparent {
     /// Sorted from back to front and blended.
     #[default]

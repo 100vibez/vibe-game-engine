@@ -32,6 +32,8 @@ impl EditorShell {
                 ui.separator();
                 self.item(ui, Action::SelectAll, "Select All");
                 ui.separator();
+                self.item(ui, Action::ProjectSettings, "Project Settings...");
+                ui.separator();
                 self.autosave_item(ui);
                 self.autosave_interval_menu(ui);
             });

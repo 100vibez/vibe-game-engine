@@ -70,8 +70,12 @@ pub(super) fn show(
     let view = View::new(rect, session);
     markers::paint(&ui.painter_at(rect), &view, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
-    if let Some(text) = session.left_out_text() {
-        missing(ui, rect, text);
+    // What the picture does not show, and settings that are not those of the project
+    // (REQ-EDITOR-095).
+    let notes = [session.viewport_render().1, session.left_out_text()];
+    let notes: Vec<String> = notes.into_iter().flatten().collect();
+    if !notes.is_empty() {
+        missing(ui, rect, notes.join(". "));
     }
     if session.active_document().is_none() {
         ui.put(rect, egui::Label::new("No scene is open"));

@@ -1,4 +1,5 @@
-//! A game that starts on a project (REQ-ASSET-021).
+//! A game that starts on a project (REQ-ASSET-021), with the render settings of the project
+//! (REQ-RND-052).
 //!
 //! The games are put together with `Game::into_app`, which opens no window, and run with
 //! `App::update`.
@@ -10,8 +11,12 @@ use vibe_engine::assets::project::Project;
 use vibe_engine::assets::{AssetRoot, ProjectDescriptor};
 use vibe_engine::core::{App, Name, Plugin, WindowConfig};
 use vibe_engine::ecs::*;
+use vibe_engine::render::RenderConfigResource;
+use vibe_engine::renderer::{
+    IndirectLight, Quality, RenderChoices, RenderConfig, Smoothing, SunShadows, Tonemapping,
+};
 use vibe_engine::scene::{SceneDocument, SceneError};
-use vibe_engine::{Game, InitialSceneError};
+use vibe_engine::{Game, InitialSceneError, RENDERING_FILE};
 
 const SCENE: &str = r#"{
     "id": "00000000-0000-0000-0000-000000000001",
@@ -161,4 +166,75 @@ fn req_asset_021_a_missing_start_scene_is_a_failure_of_the_initial_scene() {
     let failure = app.world().get_resource::<InitialSceneError>();
     let failure = failure.expect("the failure");
     assert!(matches!(*failure.error, SceneError::Io(_)), "{failure:?}");
+}
+
+impl TempProject {
+    /// Writes `text` as the file of render settings of the project.
+    fn write_rendering(&self, text: &str) {
+        let config = self.0.join("Config");
+        fs::create_dir_all(&config).expect("the folder is made");
+        fs::write(config.join(RENDERING_FILE), text).expect("the file is written");
+    }
+}
+
+fn render_config(app: &App) -> RenderConfig {
+    app.world().resource::<RenderConfigResource>().0.clone()
+}
+
+/// The configuration of a game's code, which the file has to go over.
+fn config_of_code() -> RenderConfig {
+    let mut config = RenderConfig {
+        smoothing: Smoothing::Temporal,
+        tonemapping: Tonemapping::AgX,
+        ..Default::default()
+    };
+    config.output.exposure = 1.0;
+    config
+}
+
+/// REQ-RND-052, criteria 4 and 3: the file goes over the code, whatever the order of the
+/// calls, and what it does not describe stays as the code set it.
+#[test]
+fn req_rnd_052_the_settings_of_the_project_go_over_those_of_the_code() {
+    let folder = TempProject::new("rendering", None);
+    folder.write_rendering(r#"{ "sun_shadows": "High", "indirect_light": "Probes" }"#);
+    let mut expected = config_of_code();
+    let choices = RenderChoices {
+        sun_shadows: Quality::High,
+        indirect_light: IndirectLight::Probes,
+        ..Default::default()
+    };
+    choices.apply_to(&mut expected);
+
+    let before = Game::new().render_pipeline_config(config_of_code());
+    let before = render_config(&before.project(folder.open()).into_app());
+    let after = Game::new().project(folder.open());
+    let after = render_config(&after.render_pipeline_config(config_of_code()).into_app());
+
+    assert_eq!(before, expected);
+    assert_eq!(after, expected);
+    assert!(matches!(before.sun_shadows, SunShadows::Cascades(_)));
+    assert_eq!(
+        before.smoothing,
+        Smoothing::None,
+        "the file has no smoothing"
+    );
+    assert_eq!(before.output.exposure, 1.0);
+}
+
+/// REQ-RND-052, criterion 5: without the file, or with one that cannot be read, the game
+/// draws with the configuration of its code.
+#[test]
+fn req_rnd_052_without_a_readable_file_the_code_decides() {
+    let folder = TempProject::new("no-rendering", None);
+    let code = || Game::new().render_pipeline_config(config_of_code());
+
+    let without = render_config(&code().project(folder.open()).into_app());
+    folder.write_rendering(r#"{ "sun_shadows": "Highest" }"#);
+    let broken = render_config(&code().project(folder.open()).into_app());
+    let nothing = render_config(&Game::new().project(folder.open()).into_app());
+
+    assert_eq!(without, config_of_code());
+    assert_eq!(broken, config_of_code());
+    assert_eq!(nothing, RenderConfig::default());
 }

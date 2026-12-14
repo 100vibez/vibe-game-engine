@@ -99,7 +99,7 @@ The arrangement is saved when the window closes and restored at the next start. 
 
 ## Viewport
 
-The viewport shows the active scene from an orbit camera, drawn by the engine as a game draws it: meshes, materials, lights, shadows and the sky.
+The viewport shows the active scene from an orbit camera, drawn by the engine as a game draws it: meshes, materials, lights, shadows and the sky, with the [render settings of the project](projects-and-scenes.md#project-settings).
 
 - A grid lies on the XZ plane, 100 units across, with a line every unit and a brighter line every 10 units. The X axis is red and the Z axis is blue.
 - A selected entity has an orange outline around its mesh, also where another mesh hides it.
@@ -107,6 +107,8 @@ The viewport shows the active scene from an orbit camera, drawn by the engine as
 - A scene without a light is lit by a light that the engine adds, as in a game. It is not part of the scene, and it is gone when the scene gets a light.
 - A model file that cannot be read is named in the Console. When the GPU has no room for all entities, the viewport and the Console say how many are not drawn.
 - When no scene is open the viewport says "No scene is open".
+- Light that bounces, temporal smoothing and adapting exposure take several pictures to settle. After a change the viewport draws until they have, for up to a few seconds, and then stops drawing.
+- When the project has no render settings, or they cannot be read, the viewport draws with the engine's defaults and says so above the picture.
 
 ### Toolbar
 

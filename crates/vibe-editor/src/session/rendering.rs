@@ -1,0 +1,246 @@
+//! The render settings of the open project, which the viewport draws with and the Project
+//! Settings change (REQ-EDITOR-095, REQ-EDITOR-096, ADR-0045).
+
+use std::path::PathBuf;
+
+use vibe_engine::renderer::{LampShadows, QualityTier, RenderChoices, RenderConfig, SunShadows};
+use vibe_engine::{read_render_choices, rendering_file, write_render_choices};
+
+use super::{EditorSession, NoticeLevel};
+
+/// Where the render settings of the viewport come from.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum RenderSource {
+    /// No project is open, so there is no game to draw as: the editor's own settings
+    /// ([`viewport_config`]).
+    #[default]
+    NoProject,
+    /// The project has no file of render settings: the engine's defaults, as a game that
+    /// sets nothing draws.
+    Missing,
+    /// The file of the project.
+    File,
+    /// The file cannot be read, for this reason: the engine's defaults.
+    Unreadable(String),
+}
+
+/// The render settings of the open project.
+#[derive(Debug, Default)]
+pub(super) struct ProjectRendering {
+    choices: RenderChoices,
+    source: RenderSource,
+}
+
+/// The configuration that the viewport draws with when no project is open: the default one
+/// of a game, with the shadows of the sun and of lamps, so that a light that casts shadows
+/// casts them in the viewport too (REQ-EDITOR-068, issue #658).
+#[must_use]
+pub fn viewport_config() -> RenderConfig {
+    RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        ..RenderConfig::default()
+    }
+}
+
+impl EditorSession {
+    /// The render settings of the open project: those of its file, or the engine's defaults
+    /// when it has none or it cannot be read.
+    #[must_use]
+    pub fn render_choices(&self) -> &RenderChoices {
+        &self.rendering.choices
+    }
+
+    /// Where the render settings of the viewport come from.
+    #[must_use]
+    pub fn render_source(&self) -> &RenderSource {
+        &self.rendering.source
+    }
+
+    /// The file of render settings of the open project, whether it exists or not.
+    #[must_use]
+    pub fn rendering_file(&self) -> Option<PathBuf> {
+        let project = self.project.as_ref()?;
+        Some(rendering_file(&project.paths.config_dir))
+    }
+
+    /// Makes `choices` the render settings of the open project and writes them to its file.
+    /// The viewport draws with them from its next picture. Returns whether they were
+    /// written; a failure is reported as a notice and leaves the settings as they were.
+    pub fn set_render_choices(&mut self, choices: RenderChoices) -> bool {
+        let Some(file) = self.rendering_file() else {
+            return false;
+        };
+        if let Err(error) = write_render_choices(&file, &choices) {
+            self.notify(NoticeLevel::Error, error);
+            return false;
+        }
+        self.rendering = ProjectRendering {
+            choices,
+            source: RenderSource::File,
+        };
+        true
+    }
+
+    /// Reads the render settings of the open project again, as when it was opened.
+    pub fn read_render_choices(&mut self) {
+        self.rendering = match self.rendering_file() {
+            None => ProjectRendering::default(),
+            Some(file) => match read_render_choices(&file) {
+                Ok(Some(choices)) => ProjectRendering {
+                    choices,
+                    source: RenderSource::File,
+                },
+                Ok(None) => ProjectRendering {
+                    choices: RenderChoices::default(),
+                    source: RenderSource::Missing,
+                },
+                Err(reason) => {
+                    self.notify(NoticeLevel::Error, reason.clone());
+                    ProjectRendering {
+                        choices: RenderChoices::default(),
+                        source: RenderSource::Unreadable(reason),
+                    }
+                }
+            },
+        };
+    }
+
+    /// The configuration that the viewport draws with, and what the viewport says about it
+    /// when it is not the one of the project's file.
+    #[must_use]
+    pub fn viewport_render(&self) -> (RenderConfig, Option<String>) {
+        const DEFAULTS: &str = "Drawn with the engine's default render settings";
+        let file = || {
+            let file = self.rendering_file().unwrap_or_default();
+            let name = file.file_name().unwrap_or_default().to_string_lossy();
+            name.into_owned()
+        };
+        match &self.rendering.source {
+            RenderSource::NoProject => (viewport_config(), None),
+            RenderSource::Missing => {
+                let note = format!(
+                    "{DEFAULTS}: the project has no {} yet (Edit > Project Settings). \
+                     A game may set its own in code",
+                    file()
+                );
+                (RenderConfig::default(), Some(note))
+            }
+            RenderSource::Unreadable(reason) => (
+                RenderConfig::default(),
+                Some(format!("{DEFAULTS}: {reason}")),
+            ),
+            RenderSource::File => {
+                let config = self.rendering.choices.config();
+                match config.validate() {
+                    Ok(()) => (config, None),
+                    Err(error) => (
+                        RenderConfig::default(),
+                        Some(format!("{DEFAULTS}: {error}")),
+                    ),
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tempfile::TempDir;
+    use vibe_engine::renderer::{Quality, Surface};
+
+    use super::*;
+    use crate::project::ProjectState;
+
+    fn session_with_project(dir: &TempDir) -> EditorSession {
+        let root = dir.path().join("Game");
+        ProjectState::create(&root, "Game").expect("a project");
+        let mut session = EditorSession::with_preferences_path(dir.path().join("prefs.json"));
+        session.open_project(&root).expect("the project opens");
+        session
+    }
+
+    #[test]
+    fn req_editor_095_without_a_project_the_editor_has_its_own_settings() {
+        let dir = TempDir::new().expect("a folder");
+        let session = EditorSession::with_preferences_path(dir.path().join("prefs.json"));
+
+        assert_eq!(session.render_source(), &RenderSource::NoProject);
+        assert_eq!(session.viewport_render(), (viewport_config(), None));
+    }
+
+    #[test]
+    fn req_editor_096_a_new_project_has_the_settings_of_a_new_project() {
+        let dir = TempDir::new().expect("a folder");
+        let session = session_with_project(&dir);
+
+        let file = session.rendering_file().expect("a file");
+        assert!(
+            file.ends_with("Config/Rendering.json"),
+            "{}",
+            file.display()
+        );
+        assert!(file.is_file());
+        assert_eq!(session.render_source(), &RenderSource::File);
+        assert_eq!(session.render_choices(), &RenderChoices::for_new_project());
+        let (config, note) = session.viewport_render();
+        assert_eq!(config, RenderChoices::for_new_project().config());
+        assert_eq!(note, None);
+    }
+
+    #[test]
+    fn req_editor_095_a_project_without_the_file_is_drawn_with_the_defaults_and_says_so() {
+        let dir = TempDir::new().expect("a folder");
+        let mut session = session_with_project(&dir);
+        let file = session.rendering_file().expect("a file");
+        std::fs::remove_file(&file).expect("removed");
+        session.read_render_choices();
+
+        assert_eq!(session.render_source(), &RenderSource::Missing);
+        let (config, note) = session.viewport_render();
+        assert_eq!(config, RenderConfig::default());
+        assert!(note.expect("a note").contains("Rendering.json"));
+
+        std::fs::write(&file, r#"{ "bloom": "yes" }"#).expect("written");
+        session.read_render_choices();
+        assert!(matches!(
+            session.render_source(),
+            RenderSource::Unreadable(_)
+        ));
+        let (config, note) = session.viewport_render();
+        assert_eq!(config, RenderConfig::default());
+        assert!(note.expect("a note").contains("Rendering.json"));
+    }
+
+    #[test]
+    fn req_editor_096_a_change_is_written_and_drawn() {
+        let dir = TempDir::new().expect("a folder");
+        let mut session = session_with_project(&dir);
+        let choices = RenderChoices {
+            ambient_occlusion: Quality::Ultra,
+            ..RenderChoices::for_new_project()
+        };
+
+        assert!(session.set_render_choices(choices.clone()));
+
+        let file = session.rendering_file().expect("a file");
+        let read = read_render_choices(&file).expect("readable");
+        assert_eq!(read, Some(choices.clone()));
+        assert_eq!(session.viewport_render().0, choices.config());
+    }
+
+    #[test]
+    fn req_editor_095_a_frame_that_the_renderer_refuses_is_drawn_with_the_defaults() {
+        let dir = TempDir::new().expect("a folder");
+        let mut session = session_with_project(&dir);
+        let choices = RenderChoices {
+            surface: Surface::None,
+            ..RenderChoices::for_new_project()
+        };
+        session.set_render_choices(choices);
+
+        let (config, note) = session.viewport_render();
+        assert_eq!(config, RenderConfig::default());
+        assert!(note.expect("a note").contains("occlusion"));
+    }
+}

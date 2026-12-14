@@ -1,6 +1,6 @@
 //! The demo game starts on its project, without a window (REQ-ASSET-021, criterion 6), its
 //! scene has the components of the demo (REQ-SCENE-042), and its scenes spawn without a
-//! warning (REQ-SCENE-015).
+//! warning (REQ-SCENE-015). It draws with the render settings of its project (REQ-RND-052).
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -13,6 +13,8 @@ use vibe_engine::assets::AssetRoot;
 use vibe_engine::core::Name;
 use vibe_engine::ecs::{Entity, World};
 use vibe_engine::math::Vec3;
+use vibe_engine::render::RenderConfigResource;
+use vibe_engine::renderer::RenderChoices;
 use vibe_engine::scene::{ComponentRegistry, SceneDocument, SceneSpawner};
 use vibe_engine::InitialSceneError;
 
@@ -51,6 +53,17 @@ fn req_asset_021_the_demo_runs_the_start_scene_of_its_project() {
     }
     let asset_root = world.get_resource::<AssetRoot>().expect("the asset root");
     assert_eq!(asset_root.folder(), root);
+}
+
+/// The demo sets nothing in code: it draws with the render settings of its project, which
+/// are those of a new project, as the editor's viewport does.
+#[test]
+fn req_rnd_052_the_demo_draws_with_the_render_settings_of_its_project() {
+    let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+    let app = game(project).into_app();
+
+    let config = &app.world().resource::<RenderConfigResource>().0;
+    assert_eq!(*config, RenderChoices::for_new_project().config());
 }
 
 #[test]

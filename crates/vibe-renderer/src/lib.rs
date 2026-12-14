@@ -44,6 +44,7 @@ mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
 mod pixel_art;
+mod render_choices;
 mod slots;
 mod ssao;
 pub mod ssr;
@@ -111,6 +112,7 @@ pub use pipeline_config::{
     AntiAliasingMode, AutoExposure, ConfigError, DebugSettings, DebugVisualization, OutputSettings,
     QualityTier, RenderConfig, Tonemapping,
 };
+pub use render_choices::{ExposureChoice, Quality, RenderChoices, SmoothingChoice};
 pub use slots::{
     Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Reflections, Smoothing,
     SunShadows, Surface, Transparent,
