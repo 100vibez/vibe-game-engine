@@ -58,7 +58,7 @@ A plugin is a type that implements `Plugin`. Its method `build(&self, app: &mut 
 |---|---|---|
 | `CorePlugin` | `vibe-core` | The system `propagate_transforms`, in the phase `Derive` ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)) |
 | `InputPlugin` | `vibe-input` | The resources `Keyboard`, `Mouse`, `Touches` and `InputActions`, and the systems that write the first three in the phase `Input`. The resources `InputPlayer` and `InputRecorder`, and their systems at the start of the phase `Input`, before the clock. See [Input](../systems/input.md) |
-| `AssetPlugin` | `vibe-engine` | The table of asset names, `AssetNames`, and systems in the phase `Derive` that give an entity the handles of the assets that its `Mesh`, `Material`, `Sprite`, `Skybox`, `TextOnScreen` and `TextInWorld` name |
+| `AssetPlugin` | `vibe-engine` | The table of asset names, `AssetNames`, and systems in the phase `Derive` that give an entity the handles of the assets that its `Mesh`, `Material`, `Sprite`, `SpriteAnimation`, `Skybox`, `TextOnScreen` and `TextInWorld` name. Also the system that gives each sprite with a `SpriteAnimation` the frame of its list |
 | `PhysicsPlugin` | `vibe-physics` | `PhysicsConfig` unless the app has one, the physics world, the collision events, and the systems of physics in the phase `FixedStep`. See [Physics](../systems/physics.md) |
 | `DefaultPlugins` | `vibe-engine` | `CorePlugin`, `InputPlugin`, `AssetPlugin` and `PhysicsPlugin` |
 | `FlyCameraPlugin` | `vibe-engine` | `FlyCameraSettings` unless the app has them, and a system in the phase `Update` that moves the camera with the keyboard and turns it with the mouse |
@@ -108,7 +108,7 @@ Then it runs the six phases in order ([REQ-CORE-010](../requirements/core/REQ-CO
 | `Input` | The player and the recorder of input set the length of the frame while they play or record ([REQ-INPUT-013](../requirements/input/REQ-INPUT-013.md), [REQ-INPUT-015](../requirements/input/REQ-INPUT-015.md)). The clock writes `Time` from `Clock`. Events that every reader has had are dropped ([REQ-CORE-012](../requirements/core/REQ-CORE-012.md)). A new size of the window becomes `PendingResize`. `CursorGrab` follows the focus and its release key ([REQ-INPUT-011](../requirements/input/REQ-INPUT-011.md)). The systems of `InputPlugin` write `Keyboard`, `Mouse` and `Touches`. Then the systems of `UiPlugin` give the keys and the mouse to the menu in front, which takes what it uses, and suspend `CursorGrab` while a menu takes the input ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)) |
 | `FixedStep` | Physics. The phase runs zero or more times, once for each fixed step of time that has passed ([REQ-CORE-002](../requirements/core/REQ-CORE-002.md)) |
 | `Update` | None, unless `FlyCameraPlugin` is added. A system of the game that names no phase is here |
-| `Derive` | `propagate_transforms` writes `GlobalTransform` ([REQ-CORE-016](../requirements/core/REQ-CORE-016.md)). The systems of `AssetPlugin` write the asset handles |
+| `Derive` | `propagate_transforms` writes `GlobalTransform` ([REQ-CORE-016](../requirements/core/REQ-CORE-016.md)). The systems of `AssetPlugin` write the frames of sprites that play ([REQ-RND-050](../requirements/rendering/REQ-RND-050.md)) and the asset handles |
 | `Collect` | When `CursorGrab` changed, the window is told to hold and hide the cursor, or to free and show it |
 | `Draw` | The system that `setup_renderer` adds |
 

@@ -1,4 +1,5 @@
-//! The thread that reads the parts of worlds from the pack of scenes (REQ-SCENE-039).
+//! The thread that reads the parts of worlds from the pack of scenes (REQ-SCENE-039), and
+//! the scenes that a game asked to be loaded in the background (REQ-SCENE-044).
 
 use std::collections::VecDeque;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -7,7 +8,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 use crate::packed_scenes::PackedScenes;
-use crate::scene::{Cell, CellOfWorld, RuntimeEntity, RuntimeScene, SceneError};
+use crate::scene::{Cell, CellOfWorld, RuntimeEntity, RuntimeScene, SceneError, SceneSpawner};
 use crate::scene_pack::PackedWorld;
 use crate::scene_settings::carriers_of_settings;
 
@@ -22,12 +23,23 @@ pub(super) enum What {
     /// What a cell of the world with this name has of no layer, or of the layer at a
     /// place among the layers of the header.
     Cell(String, Option<u32>, Cell),
+    /// The scene with this name in the pack, which is not a world.
+    Scene(PathBuf),
 }
 
-/// What the thread has read. A part comes divided into its units.
+/// What the thread has read. A part and a scene come divided into their units.
 pub(super) enum Read {
     World(Result<ReadWorld, SceneError>),
     Cell(Result<Vec<Vec<RuntimeEntity>>, SceneError>),
+    Scene(Result<ReadScene, SceneError>),
+}
+
+/// A scene that is not a world, as the thread gives it on.
+pub(super) struct ReadScene {
+    /// The units of the scene.
+    pub units: Vec<Vec<RuntimeEntity>>,
+    /// The entities of the scene that carry a setting of the scene.
+    pub settings: Vec<RuntimeEntity>,
 }
 
 /// A world as the thread gives it on.
@@ -57,8 +69,8 @@ struct Thread {
     done: Mutex<Receiver<(ReadId, Read)>>,
 }
 
-/// Reads parts of worlds off the main thread: the bytes are read from the pack, expanded,
-/// checked against their hash and decoded there.
+/// Reads parts of worlds, and scenes, off the main thread: the bytes are read from the
+/// pack, expanded, checked against their hash and decoded there.
 ///
 /// It is one thread, so the reads are finished in the order in which they were asked for.
 #[derive(Default)]
@@ -103,7 +115,18 @@ fn read(pack: &PackedScenes, what: &What) -> Read {
             let part = pack.cell(world, *layer, *cell);
             Read::Cell(part.and_then(RuntimeScene::into_units))
         }
+        What::Scene(name) => Read::Scene(pack.scene(name).and_then(in_units)),
     }
+}
+
+/// Checks a scene as it is checked before it is spawned whole, and divides it.
+fn in_units(scene: RuntimeScene) -> Result<ReadScene, SceneError> {
+    SceneSpawner::check_runtime(&scene)?;
+    let settings = carriers_of_settings(&scene);
+    Ok(ReadScene {
+        units: scene.into_units()?,
+        settings,
+    })
 }
 
 fn divided(world: PackedWorld) -> Result<ReadWorld, SceneError> {
@@ -125,6 +148,7 @@ fn work(job: Job) -> (ReadId, Read) {
         match job.what {
             What::World(_) => Read::World(Err(stopped)),
             What::Cell(..) => Read::Cell(Err(stopped)),
+            What::Scene(_) => Read::Scene(Err(stopped)),
         }
     });
     (job.id, done)

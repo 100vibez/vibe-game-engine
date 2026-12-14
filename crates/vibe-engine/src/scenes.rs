@@ -1,4 +1,5 @@
-//! A running game loads, removes and changes scenes (REQ-SCENE-025).
+//! A running game loads, removes and changes scenes (REQ-SCENE-025), and loads a scene in
+//! the background (REQ-SCENE-044).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -8,6 +9,7 @@ use vibe_assets::AssetRoot;
 use vibe_core::ecs::World;
 
 use crate::game::{read_scene, spawn_document, InitialSceneError, SceneSource};
+use crate::open_worlds::{drop_from_background, in_background, load_in_background};
 use crate::packed_scenes::{spawn_runtime_scene, PackedScenes};
 use crate::scene::{RuntimeScene, SceneDocument, SceneError, SceneHandle, SceneSpawner};
 
@@ -22,6 +24,10 @@ pub enum SceneState {
     /// The engine has not done the request yet. It does so before the systems of the next
     /// frame run.
     Waiting,
+    /// The scene is loaded in the background ([`Scenes::load_in_background`]): it is being
+    /// read, or its entities are put into the world over some frames. Some of them can
+    /// be in the world.
+    Loading,
     /// The entities of the scene are in the world. The handle names the spawn
     /// ([`SceneSpawner::entities`]).
     Loaded(SceneHandle),
@@ -36,6 +42,12 @@ impl SceneState {
     #[must_use]
     pub fn is_loaded(&self) -> bool {
         matches!(self, Self::Loaded(_))
+    }
+
+    /// Whether the scene is on its way into the world, in the background.
+    #[must_use]
+    pub fn is_loading(&self) -> bool {
+        matches!(self, Self::Loading)
     }
 
     /// Whether the scene could not be loaded.
@@ -63,6 +75,7 @@ impl ReadScene {
 /// What a system asked for.
 enum Ask {
     Load(SceneSource),
+    LoadInBackground(SceneSource),
     Remove,
     Change(SceneSource),
 }
@@ -84,6 +97,20 @@ enum Ask {
 /// nothing.
 ///
 /// The scene that was given to `Game` is the first request ([`Scenes::initial`]).
+///
+/// **In the background.** [`Scenes::load`] reads and spawns a scene in one frame, which a
+/// large scene makes long. [`Scenes::load_in_background`] does not stop a frame, for a
+/// scene with a path in a game that was given a pack of scenes: the scene is read and
+/// decoded on another thread, and then put into the world unit by unit, within the budget
+/// of time that the parts of worlds have ([`WorldLoadSettings::budget`]). A unit is an
+/// entity without a parent with everything under it, together with each unit that a
+/// component of it names an entity of. A unit appears whole, before the systems of a
+/// frame run. The request is [`SceneState::Loading`] from the frame in which the engine
+/// comes to it until the frame in which the last unit appears, and then
+/// [`SceneState::Loaded`], with the world that [`Scenes::load`] gives. A game waits for
+/// that before it uses the scene.
+///
+/// [`WorldLoadSettings::budget`]: crate::WorldLoadSettings::budget
 ///
 /// A game that was given a pack of scenes (`Game::scene_pack`) reads every
 /// [`SceneSource::File`] from the pack, by the same path, or by its path against the asset
@@ -119,13 +146,28 @@ impl Scenes {
         self.ask(Ask::Load(scene))
     }
 
+    /// Asks for a scene to be loaded next to the scenes that are loaded, without a long
+    /// frame: read on another thread, and put into the world over some frames. The
+    /// request is [`SceneState::Loading`] meanwhile.
+    ///
+    /// It is so for a [`SceneSource::File`] in a game that was given a pack of scenes.
+    /// Every other scene is loaded as [`Scenes::load`] loads it, in one frame: a text
+    /// scene is not read on a thread.
+    pub fn load_in_background(&mut self, scene: SceneSource) -> SceneRequest {
+        self.ask(Ask::LoadInBackground(scene))
+    }
+
     /// Asks for every loaded scene to be removed and for this one to be loaded, in one step.
+    /// A scene that is loading in the background is dropped as [`Scenes::remove`] drops
+    /// it.
     pub fn change_to(&mut self, scene: SceneSource) -> SceneRequest {
         self.ask(Ask::Change(scene))
     }
 
-    /// Asks for a loaded scene to be removed. A request that is not loaded when the engine
-    /// comes to it is left as it is, with a warning in the log.
+    /// Asks for a loaded scene to be removed. A scene that is loading in the background
+    /// is dropped: what is in the world of it is removed, and the rest never appears. Any
+    /// other request that is not loaded when the engine comes to it is left as it is, with
+    /// a warning in the log.
     pub fn remove(&mut self, scene: SceneRequest) {
         self.asked.push((scene, Ask::Remove));
     }
@@ -158,6 +200,11 @@ impl Scenes {
         self.pack = Some(pack);
     }
 
+    /// Notes what became of a scene that was loaded in the background.
+    pub(crate) fn note(&mut self, request: SceneRequest, state: SceneState) {
+        self.states.insert(request, state);
+    }
+
     /// Notes the scene of `Game` as the first request.
     pub(crate) fn load_initial(&mut self, scene: SceneSource) {
         self.initial = Some(self.load(scene));
@@ -172,6 +219,10 @@ impl Scenes {
     }
 
     fn remove_now(&mut self, world: &mut World, request: SceneRequest) {
+        if drop_from_background(world, request) {
+            self.states.insert(request, SceneState::Removed);
+            return;
+        }
         let Some(SceneState::Loaded(handle)) = self.states.get(&request) else {
             log::warn!("A scene that is not loaded was asked to be removed");
             return;
@@ -184,9 +235,26 @@ impl Scenes {
     }
 
     fn remove_all(&mut self, world: &mut World) {
-        for loaded in self.loaded() {
+        for loaded in self.loaded().into_iter().chain(in_background(world)) {
             self.remove_now(world, loaded);
         }
+    }
+
+    /// Starts to load a scene in the background: a scene with a path, from the pack of the
+    /// game, is given to the thread. Every other scene is loaded here.
+    fn load_in_background_now(
+        &mut self,
+        world: &mut World,
+        request: SceneRequest,
+        from: SceneSource,
+    ) {
+        if let (Some(_), SceneSource::File(path)) = (&self.pack, &from) {
+            if load_in_background(world, request, name_in_pack(world, path)) {
+                self.states.insert(request, SceneState::Loading);
+                return;
+            }
+        }
+        self.load_now(world, request, from, false);
     }
 
     /// Reads a scene and checks it. A scene with a path comes from the pack of the game,
@@ -262,6 +330,7 @@ pub(crate) fn do_scene_requests(world: &mut World) {
     for (request, ask) in std::mem::take(&mut scenes.asked) {
         match ask {
             Ask::Load(from) => scenes.load_now(world, request, from, false),
+            Ask::LoadInBackground(from) => scenes.load_in_background_now(world, request, from),
             Ask::Change(from) => scenes.load_now(world, request, from, true),
             Ask::Remove => scenes.remove_now(world, request),
         }

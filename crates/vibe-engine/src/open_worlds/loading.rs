@@ -15,12 +15,29 @@ use super::{settings_of, WorldRequest, WorldState, Worlds};
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, RuntimeEntity, SceneError};
 use crate::scene_settings::insert_settings_of;
+use crate::scenes::SceneRequest;
+
+/// Something whose units wait to be put into the running world.
+#[derive(Clone, Copy)]
+enum Waits {
+    /// The always loaded part of a world, or the cell at a place among its cells.
+    Part(WorldRequest, Option<usize>),
+    /// A scene that is loaded in the background.
+    Scene(SceneRequest),
+}
 
 impl Worlds {
     /// Takes what the thread has read. A read of a world that was closed since, or of a
     /// cell that was dropped, is passed over.
     pub(super) fn take_what_was_read(&mut self, world: &mut World) {
         for (id, read) in self.reader.finished() {
+            let read = match read {
+                Read::Scene(scene) => {
+                    self.scene_was_read(world, id, scene);
+                    continue;
+                }
+                read => read,
+            };
             let Some((request, cell)) = self.reads.remove(&id) else {
                 continue;
             };
@@ -114,10 +131,11 @@ impl Worlds {
         }
     }
 
-    /// The parts whose units wait to be put into the running world: the always loaded
-    /// parts, in the order of the requests, and then the cells, the nearest to a load
-    /// point first.
-    fn putting(&self) -> Vec<(WorldRequest, Option<usize>)> {
+    /// What has units that wait to be put into the running world: the always loaded
+    /// parts, in the order of the requests, then the cells, the nearest to a load point
+    /// first, and then the scenes that are loaded in the background, in the order of
+    /// their requests.
+    fn putting(&self) -> Vec<Waits> {
         let is_putting = |part: &Part| matches!(part, Part::Putting(_));
         let mut always_loaded = Vec::new();
         let mut cells = Vec::new();
@@ -131,7 +149,11 @@ impl Worlds {
         }
         cells.sort_by(|one, other| one.0.total_cmp(&other.0));
         let cells = cells.into_iter().map(|(_, request, cell)| (request, cell));
-        always_loaded.into_iter().chain(cells).collect()
+        let parts = always_loaded.into_iter().chain(cells);
+        let parts = parts.map(|(request, cell)| Waits::Part(request, cell));
+        let scenes = self.scenes.iter().filter(|(_, scene)| scene.is_putting());
+        let scenes = scenes.map(|(request, _)| Waits::Scene(*request));
+        parts.chain(scenes).collect()
     }
 
     /// Puts units into the running world until the budget of the frame is used, and at
@@ -140,8 +162,11 @@ impl Worlds {
         let started = Instant::now();
         let mut parts = self.putting().into_iter();
         let mut next = parts.next();
-        while let Some((request, cell)) = next {
-            let has_more = self.put_unit(world, request, cell);
+        while let Some(waits) = next {
+            let has_more = match waits {
+                Waits::Part(request, cell) => self.put_unit(world, request, cell),
+                Waits::Scene(request) => self.put_unit_of_scene(world, request),
+            };
             if started.elapsed() >= budget {
                 return;
             }
@@ -160,7 +185,7 @@ impl Worlds {
             Some(cell) => &mut open.cells[cell].part,
             None => &mut open.always_loaded,
         };
-        part.put_next(world, &open.name);
+        part.put_next(world, "World", &open.name);
         match (&*part, cell) {
             (Part::Putting(_), _) => return true,
             (Part::Loaded(spawn), None) => {

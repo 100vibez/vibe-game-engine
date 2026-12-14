@@ -6,9 +6,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use vibe_assets::{AssetId, AssetReader, GltfScene};
+use vibe_assets::{AssetId, AssetReader};
 
-use crate::asset_loader::{read, Content};
+use crate::asset_loader::{read, Content, WithPictures};
 use crate::asset_loading::Named;
 
 /// The time that the engine may spend in one frame on taking finished assets into the stores.
@@ -68,8 +68,8 @@ pub struct AssetQueue {
     /// Files that were given to the threads and did not come back yet.
     reading: usize,
     finished: VecDeque<Done>,
-    /// Models that are read, with the pictures that they wait for.
-    models: Vec<(AssetId, GltfScene, Vec<AssetId>)>,
+    /// Models and sheets that are read, with the pictures that they wait for.
+    with_pictures: Vec<(AssetId, WithPictures, Vec<AssetId>)>,
     /// The time that the loading system used in this frame.
     spent: Duration,
     /// Copies that the renderer asked its threads for and has not taken yet.
@@ -111,7 +111,7 @@ impl AssetQueue {
 
     /// Whether the loading system has work: a file is being read, or an asset waits.
     pub(crate) fn is_loading(&self) -> bool {
-        self.reading > 0 || !self.finished.is_empty() || !self.models.is_empty()
+        self.reading > 0 || !self.finished.is_empty() || !self.with_pictures.is_empty()
     }
 
     /// The part of the budget that the loading system used in this frame. The renderer has
@@ -160,24 +160,24 @@ impl AssetQueue {
         self.finished.pop_front()
     }
 
-    /// Keeps a model until its pictures are loaded or failed.
-    pub(crate) fn keep_model(&mut self, id: AssetId, scene: GltfScene, images: Vec<AssetId>) {
-        self.models.push((id, scene, images));
+    /// Keeps a model or a sheet until its pictures are loaded or failed.
+    pub(crate) fn keep(&mut self, id: AssetId, asset: WithPictures, images: Vec<AssetId>) {
+        self.with_pictures.push((id, asset, images));
     }
 
-    /// Takes out the models whose pictures are all done.
-    pub(crate) fn ready_models(
+    /// Takes out the models and the sheets whose pictures are all done.
+    pub(crate) fn take_ready(
         &mut self,
         is_done: impl Fn(AssetId) -> bool,
-    ) -> Vec<(AssetId, GltfScene)> {
-        let (ready, waiting) = std::mem::take(&mut self.models)
+    ) -> Vec<(AssetId, WithPictures)> {
+        let (ready, waiting) = std::mem::take(&mut self.with_pictures)
             .into_iter()
             .partition(|(_, _, images)| images.iter().all(|image| is_done(*image)));
-        self.models = waiting;
+        self.with_pictures = waiting;
         let ready: Vec<_> = ready;
         ready
             .into_iter()
-            .map(|(id, scene, _)| (id, scene))
+            .map(|(id, asset, _)| (id, asset))
             .collect()
     }
 

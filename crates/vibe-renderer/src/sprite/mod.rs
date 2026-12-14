@@ -108,6 +108,13 @@ impl PictureRect {
     }
 }
 
+impl From<[u32; 4]> for PictureRect {
+    /// From the left edge, the upper edge, the width and the height, as a sheet file has them.
+    fn from([x, y, width, height]: [u32; 4]) -> Self {
+        Self::new(x, y, width, height)
+    }
+}
+
 impl Default for Sprite {
     /// White, with its middle at the entity, and 100 pixels for each unit of the world. A
     /// picture of some hundred pixels is then some units large, which is the size that

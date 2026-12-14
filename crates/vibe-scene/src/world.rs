@@ -19,6 +19,7 @@ pub(crate) use layers::of_entities as layers_of_entities;
 pub use layers::InLayer;
 pub use marks::AlwaysLoaded;
 use marks::Marks;
+pub(crate) use references::pairs_named;
 pub use references::{ReferenceEffect, UnitReference};
 
 use crate::validate::spawned_entities;
@@ -184,10 +185,6 @@ pub struct WorldParts {
     /// Each reference that joined two units or made a unit always loaded (REQ-SCENE-040),
     /// in the order of the scene.
     pub references: Vec<UnitReference>,
-    /// Each entity with an entity that a component of it names, for every such pair of
-    /// two entities that are spawned from the scene, in the order of the scene. The build
-    /// of a world reads it for the always loaded part ([`BuiltWorld`]).
-    pub(crate) named: Vec<(Uuid, Uuid)>,
 }
 
 impl WorldParts {
@@ -253,7 +250,6 @@ impl WorldParts {
             units: Vec::new(),
             always_loaded: Vec::new(),
             references: Vec::new(),
-            named: Vec::new(),
         };
         parts.divide(&spawned, &boxes, &marks)?;
         references::join(&mut parts, &spawned, &boxes)?;

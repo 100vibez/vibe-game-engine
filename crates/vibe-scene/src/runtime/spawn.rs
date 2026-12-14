@@ -89,7 +89,10 @@ impl SceneSpawner {
 
     /// Spawns one unit of a part of a built world ([`BuiltWorld`](crate::BuiltWorld)):
     /// entities of a cell, or of the always loaded part, that are put into the world
-    /// together ([`RuntimeScene::into_units`]).
+    /// together ([`RuntimeScene::into_units`]). A unit of a runtime scene that is not a
+    /// world is spawned in the same way (REQ-SCENE-044): the units of a scene that the
+    /// build step made, one after another into one spawn, give the world of
+    /// [`SceneSpawner::spawn_runtime_reporting`].
     ///
     /// With `into`, the entities are added to that spawn, after those that it has. With
     /// `None` they are a new spawn, and its handle is returned. So the units of a part are

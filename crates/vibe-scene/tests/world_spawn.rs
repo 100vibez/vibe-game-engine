@@ -81,8 +81,11 @@ fn parts() -> (RuntimeScene, RuntimeScene, RuntimeScene) {
     let part = |names: &[&str]| {
         let entities = street.entities.iter();
         let of_part = entities.filter(|entity| names.contains(&entity.name.as_str()));
+        // The scene says that the door is put with the street and the gate with the house
+        // (REQ-SCENE-044). A part made by hand does not say it.
         RuntimeScene {
             entities: of_part.cloned().collect(),
+            together: Vec::new(),
             ..street.clone()
         }
     };

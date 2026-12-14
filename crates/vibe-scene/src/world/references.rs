@@ -101,8 +101,7 @@ pub(super) fn join(
 type Names<'a> = HashMap<Uuid, &'a str>;
 
 /// Writes each reference that goes out of the unit of its entity into the report of the
-/// parts, and joins the groups of the two units. Notes each entity with each entity that it
-/// names ([`WorldParts::named`]), in a unit or not. Returns the units that an entity names
+/// parts, and joins the groups of the two units. Returns the units that an entity names
 /// that is always loaded. Stops at a reference between two units of which one is of a
 /// layer that the other is not of, and at one from an entity that is always loaded to a
 /// unit of a layer.
@@ -118,14 +117,7 @@ fn note_references(
         .collect();
     let mut named_by_always_loaded = Vec::new();
     for entity in spawned {
-        // The pairs of this entity start here: two of its components can name one entity.
-        let own = parts.named.len();
         for (component, named) in named_by(entity) {
-            let pair = (entity.id, named);
-            let is_entity = names.contains_key(&named) && named != entity.id;
-            if is_entity && !parts.named[own..].contains(&pair) {
-                parts.named.push(pair);
-            }
             // An id of no entity names nothing, and a reference to an entity that is
             // always loaded joins nothing.
             let Some(to) = unit_of.get(&named).copied() else {
@@ -180,6 +172,27 @@ fn out_of_layer(
         named_name: named.1.to_owned(),
         named_layer: layers.1.map(str::to_owned),
     }))
+}
+
+/// Each entity of `spawned` with each entity of `spawned` that a component of it names, in
+/// the order of the entities and of what each names. A pair is there once, and no entity
+/// is there with itself. The two entities of a pair are put into a running world together
+/// ([`RuntimeScene::together`](crate::RuntimeScene::together)).
+pub(crate) fn pairs_named(spawned: &[&EntityData]) -> Vec<(Uuid, Uuid)> {
+    let ids: HashSet<Uuid> = spawned.iter().map(|entity| entity.id).collect();
+    let mut pairs = Vec::new();
+    for entity in spawned {
+        // The pairs of this entity start here: two of its components can name one entity.
+        let own = pairs.len();
+        for (_, named) in named_by(entity) {
+            let pair = (entity.id, named);
+            let is_other = ids.contains(&named) && named != entity.id;
+            if is_other && !pairs[own..].contains(&pair) {
+                pairs.push(pair);
+            }
+        }
+    }
+    pairs
 }
 
 /// The ids that the components of an entity have as a text of their data, each with the
