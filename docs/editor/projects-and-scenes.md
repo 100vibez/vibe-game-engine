@@ -169,17 +169,17 @@ The game gets the folder of the project as its first argument and runs in that f
 
 ### While the game is built and started
 
-From the moment Play is pressed until the window of the game shows its first picture, a card at the bottom right of the viewport says what happens, and the status bar says it in a line:
+From the moment Play is pressed until the window of the game shows its first picture, the status bar says what happens:
 
 - the stage: compiling the game, writing the component types, starting the game; for a build also preparing the folder, copying the program, writing the packs and writing the project file;
-- what Cargo compiles at that moment, and a bar with the units of the build that Cargo has done of those that it planned, as Cargo counts them: each library, program and build script that it compiles, and each run of a build script. Until Cargo has counted them the bar moves without an end;
+- a bar with the units of the build that Cargo has done of those that it planned, as Cargo counts them: each library, program and build script that it compiles, and each run of a build script. Until Cargo has counted them the bar moves without an end. A click on it lists the task with what Cargo compiles at that moment;
 - the time since Play was pressed, and **Cancel**, which does what Stop does.
 
-The Play button shows a spinner and a bar of the progress under it, and cannot be pressed meanwhile; the frame around the viewport says "Starting the game", then "Playing in the game's window". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0042); the card then says "The game is running" and goes away after a few seconds. The × of the card hides it; a click on the line of the status bar shows it again.
+The Play button shows a spinner and a bar of the progress under it, and cannot be pressed meanwhile; the frame around the viewport says "Starting the game", then "Playing in the game's window". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0042); a toast then says "The game is running" and goes away after a few seconds.
 
-When the build or the game fails, the card says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that error. The whole output is in the Console, as always; each error or warning of the compiler is one entry there, with its place, its code and its notes under it, and counts once in Error or Warn.
+When the build or the game fails, a toast says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that error. The whole output is in the Console, as always; each error or warning of the compiler is one entry there, with its place, its code and its notes under it, and counts once in Error or Warn.
 
-File > Build, Run Build and Write Component Types show their progress in the same way. The Build button of the top bar shows a spinner and a bar while the build runs; a click on it shows the card.
+File > Build, Run Build and Write Component Types show their progress in the same way. The Build button of the top bar shows a spinner and a bar while the build runs; a click on it lists the tasks.
 
 **File > Write Component Types** runs the program to write `Components.vtypes` again without playing, for example after a change of the components of the game, and the Inspector then offers the new types. Stop ends it, for example when a build takes too long.
 

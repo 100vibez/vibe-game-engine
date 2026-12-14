@@ -313,8 +313,11 @@ fn req_editor_170_the_viewport_shows_the_sky_of_a_new_scene() {
         let pixels = row(part);
         assert!(pixels.iter().all(|&p| blue(p)), "row {part}: {pixels:?}");
     }
+    // Below the horizon a row is the ground: a sample may fall on the grid's blue axis of Z,
+    // which crosses a row once, but not on sky.
     for part in [0.3, 0.6, 0.95] {
         let pixels = row(part);
-        assert!(!pixels.iter().any(|&p| blue(p)), "row {part}: {pixels:?}");
+        let blues = pixels.iter().filter(|&&p| blue(p)).count();
+        assert!(blues <= 2, "row {part}: {pixels:?}");
     }
 }
