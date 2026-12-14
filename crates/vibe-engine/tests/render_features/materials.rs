@@ -99,7 +99,7 @@ fn extreme_highlights_do_not_spoil_the_picture() {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 4.0), Vec3::ZERO);
     let light = vibe_engine::renderer::DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE);
     scene.sun(light.with_intensity(1000.0));
-    scene.sphere(Vec3::ZERO, 2.0, mirror(Vec3::ONE));
+    scene.sky().sphere(Vec3::ZERO, 2.0, mirror(Vec3::ONE));
     for taa in [false, true] {
         let mut config = RenderConfig {
             bloom: Bloom::Glow(BloomSettings::default()),

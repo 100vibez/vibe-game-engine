@@ -103,7 +103,10 @@ mod tests {
 
         let mut config = RenderConfig::default();
         config.surface = Surface::None;
-        assert_eq!(passes(&config), ["background", "transparent", "tonemap"]);
+        assert_eq!(
+            passes(&config),
+            ["air_volume", "background", "transparent", "tonemap"]
+        );
     }
 
     /// A feature of a game that asks for the normals of solid surfaces.

@@ -4,13 +4,13 @@ All features and functions of an entity component system that we know of, and fo
 
 The list was made for the [study of the ECS](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ecs.md), from published talks, papers and documentation. It shows **what exists**. What Vibe builds, and where the border to the library is, is decided in [ADR-0012](../decisions/ADR-0012-ecs-border.md).
 
-Last compared with the code: 2026-12-09. The column of the library was read again for the upgrades to 0.16, 0.17 and 0.18 on 2026-12-14: twelve rows changed.
+Last compared with the code: 2026-12-09. The column of the library was read again for the upgrades to 0.16, 0.17, 0.18 and 0.19 on 2026-12-14: sixteen rows changed.
 
 ## How to read it
 
 | Column | Meaning |
 |---|---|
-| **Library** | Version 0.18.1 of the ECS library, the version that the engine builds with. A version number after "No" is the later version that added the feature; "Since" and a version mark a feature that came with an upgrade from 0.15 |
+| **Library** | Version 0.19.1 of the ECS library, the version that the engine builds with. A version number after "No" is the later version that added the feature; "Since" and a version mark a feature that came with an upgrade from 0.15 |
 | **Engine** | Whether the engine uses the feature, or has it by code of its own |
 | **Matters for** | The work that needs it, where one is known. Empty does not mean that it is not useful |
 
@@ -28,7 +28,7 @@ What each feature costs is in the study, section 1.
 | 64-bit ids (32+32) | No practical wrap, 4 billion slots | ✅&nbsp;Yes | ✅&nbsp;Yes |  |
 | Id recycling policy (LIFO/FIFO, delay) | Dense index space | 🟡&nbsp;Partly. Free ids are used again; the policy is not chosen | ❌&nbsp;No |  |
 | Reserved ids (atomic, any system) | Parallel/deferred creation with real ids | ✅&nbsp;Yes | ❌&nbsp;No |  |
-| Remote reservation (no world access) | Loader threads allocate ids | ❌&nbsp;No. 0.19 | ❌&nbsp;No | Loading on worker threads (step 3 of ADR-0011) |
+| Remote reservation (no world access) | Loader threads allocate ids | ✅&nbsp;Yes. Since 0.19 | ❌&nbsp;No | Loading on worker threads (step 3 of ADR-0011) |
 | Stable/persistent id component + index | Saves, scenes, network, editor refs | ❌&nbsp;No | ✅&nbsp;Yes. `EntityId` and the id map of the scene crate. Engine code, not the library | Scenes, saved games, the editor |
 | Id ranges per world/cell/peer | Merge without remap; prediction ids | ❌&nbsp;No | ❌&nbsp;No | Loading a world in parts |
 | Entity relocation between worlds | Streaming, staging | ❌&nbsp;No | ❌&nbsp;No | Loading a world in parts |
@@ -59,12 +59,12 @@ What each feature costs is in the study, section 1.
 | Automatic sync-point insertion | Minimal serial sections | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Parallel command recording | Commands from jobs | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Sort keys for deterministic playback | Reproducibility | ❌&nbsp;No | ❌&nbsp;No |  |
-| Delayed/timed commands | Simple timers | ❌&nbsp;No. 0.19 | ❌&nbsp;No |  |
+| Delayed/timed commands | Simple timers | ❌&nbsp;No. Since 0.19 in another crate of the library's family, which the engine does not use | ❌&nbsp;No |  |
 | Empty-archetype cleanup | Bounded metadata | ❌&nbsp;No | ❌&nbsp;No |  |
 | With/without/any/optional filters | Archetype-level matching | ✅&nbsp;Yes | ✅&nbsp;Yes. `With`, `Without` |  |
 | Cached queries | Iteration independent of archetype count | ✅&nbsp;Yes | 🟡&nbsp;Partly. Systems have cached queries. The renderer builds its queries again each frame |  |
 | Uncached queries | No standing cost | ✅&nbsp;Yes | ❌&nbsp;No |  |
-| Chunk/column-slice iteration | SIMD, early-out | ❌&nbsp;No. 0.19 | ❌&nbsp;No |  |
+| Chunk/column-slice iteration | SIMD, early-out | ✅&nbsp;Yes. Since 0.19 | ❌&nbsp;No |  |
 | Random access by entity | Reference following | ✅&nbsp;Yes | ✅&nbsp;Yes |  |
 | Multi-entity disjoint access | Safe pair interactions | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Sorted queries | Ordered processing | ✅&nbsp;Yes | ❌&nbsp;No |  |
@@ -109,7 +109,7 @@ What each feature costs is in the study, section 1.
 | Add/remove systems at run time | Plugins, hot reload | ✅&nbsp;Yes. Since 0.18 | ❌&nbsp;No |  |
 | States and state-scoped entities | Game-mode structure | ❌&nbsp;No. In another crate of the same project | ❌&nbsp;No |  |
 | Resources (singletons) | Global data with access tracking | ✅&nbsp;Yes | ✅&nbsp;Yes. 27 resource types |  |
-| Resources stored as entities | Uniform hooks/reflection | ❌&nbsp;No. 0.19 | ❌&nbsp;No |  |
+| Resources stored as entities | Uniform hooks/reflection | ✅&nbsp;Yes. Since 0.19 | ❌&nbsp;No. The world of the engine keeps these entities out of the queries and out of the count of entities |  |
 | Buffered messages (double buffer) | Batched, cheap | ✅&nbsp;Yes | ✅&nbsp;Yes. `App::add_event` (REQ-CORE-012); `WindowReport`, and the collision events of physics (REQ-PHYS-014) |  |
 | Observers / triggers | Immediate, targeted reactions | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Event propagation (bubbling) | UI/picking | ✅&nbsp;Yes | ❌&nbsp;No |  |
@@ -148,7 +148,7 @@ What each feature costs is in the study, section 1.
 
 | | ✅&nbsp;Yes | 🟡&nbsp;Partly | ❌&nbsp;No |
 |---|---|---|---|
-| The library, 0.18.1 | 52 | 8 | 59 |
+| The library, 0.19.1 | 55 | 8 | 56 |
 | The engine | 19 | 10 | 90 |
 
 Of 119 features. A feature that the library has and the engine does not use costs nothing to start using. A feature that the library does not have is built in the engine, comes with a later version of the library, or is left out.

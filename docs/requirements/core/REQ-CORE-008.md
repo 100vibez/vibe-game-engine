@@ -45,6 +45,8 @@ Tests named `req_core_008_*` in `crates/vibe-core/tests/ecs_types.rs` cover the 
 
 ## Notes
 
+**A resource is not an entity of the game (since the upgrade of the library to 0.19, issue #400).** The library now keeps each resource on an entity of its own. "Count them" of criterion 2 counts the entities of the game, and a query gives the entities of the game: the world of the engine keeps the entities of resources out of both. The test `req_core_008_a_resource_is_not_an_entity_of_the_game` checks it. A type is a component or a resource, not both; before 0.19 one type could be declared as both.
+
 The list of criterion 2 is what the workspace calls today, counted on `develop` on 2026-12-07. The row "Changes" was added with the implementation: the renderer makes that call, and the count had missed it. Each operation hands the call to the library.
 
 The names of the methods were chosen in the pull request that implements this. They keep the name that the workspace uses today where there is one (`spawn`, `despawn`, `get`, `get_mut`, `insert_resource`, `resource`, `query`), and give the operations of one entity directly on the world (`world.insert(entity, ...)`, `world.remove::<T>(entity)`), so that no second type stands for "one entity of the world".

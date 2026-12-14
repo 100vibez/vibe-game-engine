@@ -23,7 +23,7 @@ With a crate, the compiler keeps the border: a crate cannot name what its manife
 
 1. No `.rs` or `.toml` file of the repository outside `crates/vibe-ecs/` names the library. `Cargo.lock`, which is generated, is not counted.
 2. No file outside `crates/vibe-ecs/`, `crates/vibe-core/` and the root manifest names the crate `vibe-ecs`.
-3. A check that CI runs fails when a line breaks criterion 1 or 2, and when the number of items of the library that `vibe-ecs` shows as they are changes. That number was 22 when the crate was made, and is 20 since the upgrade of the library to 0.17; the baseline of the check holds it.
+3. A check that CI runs fails when a line breaks criterion 1 or 2, and when the number of items of the library that `vibe-ecs` shows as they are changes. That number was 22 when the crate was made, 20 after the upgrade of the library to 0.17, and is 18 since the upgrade to 0.19; the baseline of the check holds it.
 4. `vibe_core::ecs` shows the names that it showed before the move. No file of another crate, of an example or of a tool changes.
 5. `vibe_core::ecs` does not show the module `vibe_ecs::engine`, nor the items of the library that the macros use.
 6. Code outside `vibe-ecs` cannot get the library's form of a system, not even code that is generic over `IntoSystem`.

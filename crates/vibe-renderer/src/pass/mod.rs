@@ -61,6 +61,7 @@ mod targets;
 
 // Pass implementations
 mod aa_pass;
+mod air_volume_pass;
 mod bloom_pass;
 mod depth_debug_pass;
 mod depth_prepass;
@@ -95,6 +96,7 @@ pub use targets::TargetViews;
 
 // Re-export pass implementations
 pub use aa_pass::{AAMode, AAPass};
+pub use air_volume_pass::AirVolumePass;
 pub use bloom_pass::BloomPass;
 pub use depth_debug_pass::DepthDebugPass;
 pub use depth_prepass::{DepthPrepass, DEPTH_PREPASS_FORMAT};

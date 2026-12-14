@@ -66,11 +66,12 @@ impl SceneSky {
         self.picture = None;
     }
 
-    /// Gives the maps to the passes that read them.
+    /// Gives the maps to the passes that read them, and the tables of the air with its sun.
     pub fn give_to(&self, passes: &mut PassResources) {
         let Some(maps) = &self.maps else {
             return;
         };
+        passes.air = Some(maps.air(self.lit_sun()));
         passes.set_ibl_bind_group(Arc::clone(maps.light()));
         passes.sky_view = Some(Arc::clone(maps.sky()));
         passes.ibl_prefilter_view = Some(Arc::clone(maps.mirrored()));
@@ -94,7 +95,7 @@ impl SceneSky {
         };
         let sky = (scene.skybox.as_ref(), scene.sky_picture);
         self.show(gpu, sky, light, stores, uniform);
-        self.sun_disc(&light)
+        self.lit_sun()
     }
 
     /// Draws the maps again if the sky or its light has changed. `picture` is the handle of
@@ -144,10 +145,12 @@ impl SceneSky {
         self.version += 1;
     }
 
-    /// The disc of the sun that the background shows: in the sky without a picture, which
-    /// is lit by that sun, with the exposure of the camera. A picture shows its own sun.
-    fn sun_disc(&self, light: &SkyLight) -> Option<(Vec3, f32)> {
-        let Shown::Scene(sky, _) = &self.shown else {
+    /// The sun of the sky without a picture, with the exposure of the camera and the
+    /// intensity of the sky: the disc of the sun that the background shows, and the light of
+    /// its air. `None` for a picture, which shows its own sun, for the same light everywhere,
+    /// and without a sun.
+    fn lit_sun(&self) -> Option<(Vec3, f32)> {
+        let Shown::Scene(sky, light) = &self.shown else {
             return None;
         };
         let has_picture = matches!(self.picture, Some((_, Some(_)))) && sky.picture.is_some();

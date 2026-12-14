@@ -9,8 +9,8 @@ use thiserror::Error;
 use crate::csm::CsmConfig;
 use crate::game_feature::Added;
 use crate::slots::{
-    Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Reflections, Smoothing,
-    SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
+    Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -196,6 +196,8 @@ pub struct RenderConfig {
     pub reflections: Reflections,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
+    /// The air between the camera and the surfaces.
+    pub aerial_perspective: AerialPerspective,
     /// How edges are smoothed.
     pub smoothing: Smoothing,
     /// How bright the picture is made.
@@ -211,8 +213,8 @@ pub struct RenderConfig {
 }
 
 impl Default for RenderConfig {
-    /// The default frame: solid objects lit afterwards, transparent objects, and ACES. Every
-    /// other slot is "none", "sky only" or "fixed".
+    /// The default frame: solid objects lit afterwards, transparent objects, the air in front
+    /// of them, and ACES. Every other slot is "none", "sky only" or "fixed".
     fn default() -> Self {
         Self {
             sun_shadows: SunShadows::None,
@@ -224,6 +226,7 @@ impl Default for RenderConfig {
             contact_shadows: ContactShadows::None,
             reflections: Reflections::SkyOnly,
             transparent: Transparent::SortedBlended,
+            aerial_perspective: AerialPerspective::default(),
             smoothing: Smoothing::None,
             exposure: Exposure::Fixed,
             bloom: Bloom::None,
@@ -277,8 +280,8 @@ pub enum ConfigError {
 }
 
 impl RenderConfig {
-    /// The frame of a 2D game: no solid objects, no transparent ones, no sky, no light and no
-    /// tone mapping.
+    /// The frame of a 2D game: no solid objects, no transparent ones, no sky, no air, no light
+    /// and no tone mapping.
     ///
     /// A colour that is drawn over [`RenderConfig::background`] reaches the screen as it is
     /// stored in its picture. Smoothing, bloom and the features of the game can be chosen as in
@@ -295,6 +298,7 @@ impl RenderConfig {
         Self {
             surface: Surface::None,
             transparent: Transparent::None,
+            aerial_perspective: AerialPerspective::None,
             tonemapping: Tonemapping::None,
             ..Self::default()
         }

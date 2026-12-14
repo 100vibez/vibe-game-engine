@@ -209,6 +209,7 @@ fn fs_shining(in: GlyphVertex) -> GlyphPixel {
     let color = glyph_color(in);
     // A luminance, as the glow of a material, so the exposure of the camera applies to it.
     let light = color.rgb * text_places[in.row].params.x * lighting.exposure;
-    let foggy = apply_fog(light, in.world_position, camera.camera_position.xyz);
+    let seen = through_air(light, air_between(in.world_position));
+    let foggy = apply_fog(seen, in.world_position, camera.camera_position.xyz);
     return glyph_pixel(in, min(foggy, vec3<f32>(MAX_LIGHT)), color.a);
 }

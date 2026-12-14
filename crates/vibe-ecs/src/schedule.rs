@@ -7,6 +7,7 @@ use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::schedule::{
     LogLevel, Schedule, ScheduleBuildError, ScheduleBuildSettings, ScheduleBuildWarning,
 };
+use bevy_ecs::system::System;
 use bevy_ecs::world::World as LibraryWorld;
 
 /// The systems of one phase of the frame, with their order.
@@ -37,9 +38,6 @@ impl Systems {
         }
         self.unordered = None;
         let world = world.library_mut();
-        // A system says what it reads and writes when it is made ready, and the library
-        // keeps that where this crate can read it only until the order is worked out.
-        self.schedule.graph_mut().initialize(world);
         let missing = self.find_missing_event(world);
         if find_unordered {
             self.schedule.set_build_settings(settings(LogLevel::Error));
@@ -48,7 +46,7 @@ impl Systems {
                     self.unordered = Some(pairs.to_string(self.schedule.graph(), world));
                 }
                 Err(error) => return Err(self.no_order(&error, world)),
-                Ok(()) => {}
+                Ok(_) => {}
             }
             self.schedule.set_build_settings(settings(LogLevel::Ignore));
         }
@@ -65,22 +63,34 @@ impl Systems {
         format!("its systems cannot be put in order: {error}")
     }
 
-    /// The error for the first system, of those that were made ready and have no place
-    /// in the order yet, that reads or writes an event type that the world does not have.
-    fn find_missing_event(&self, world: &LibraryWorld) -> Option<String> {
-        let systems = &self.schedule.graph().systems;
-        let (system, event) = systems
-            .iter()
-            .filter_map(|(key, system, _)| Some((system.name(), &systems.get(key)?.access)))
-            .flat_map(|(system, access)| {
-                let resources = access.combined_access().resource_reads_and_writes();
-                resources.map(move |resource| (system.clone(), resource))
-            })
-            .find_map(|(system, resource)| Some((system, missing_event(world, resource)?)))?;
-        Some(format!(
-            "the system `{system}` reads or writes the event `{event}`, which was not added. \
-             Add it with `App::add_event::<{event}>()`"
-        ))
+    /// The error for the first system, of those that have no place in the order yet,
+    /// that reads or writes an event type that the world does not have.
+    ///
+    /// The library says what a system reads and writes only as the answer of making the
+    /// system ready, so each such system is made ready here. The library makes it ready
+    /// once more when it works out the order; a system that has not run yet is the same
+    /// after that as after one time.
+    fn find_missing_event(&mut self, world: &mut LibraryWorld) -> Option<String> {
+        let systems = &mut self.schedule.graph_mut().systems;
+        let waiting: Vec<_> = systems.iter().map(|(key, ..)| key).collect();
+        for key in waiting {
+            let Some(system) = systems.get_mut(key) else {
+                continue;
+            };
+            let access = system.initialize(world);
+            let Ok(used) = access.combined_access().try_reads_and_writes() else {
+                continue;
+            };
+            let Some(event) = used.iter().find_map(|data| missing_event(world, data)) else {
+                continue;
+            };
+            let system = system.name();
+            return Some(format!(
+                "the system `{system}` reads or writes the event `{event}`, which was not \
+                 added. Add it with `App::add_event::<{event}>()`"
+            ));
+        }
+        None
     }
 
     /// Runs the systems. [`Self::prepare`] comes first.

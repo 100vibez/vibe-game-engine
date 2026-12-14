@@ -1,5 +1,6 @@
 //! The air of the sky without a picture, computed on the processor from its equations, to
-//! check the sky that the renderer draws (REQ-RND-054).
+//! check the sky that the renderer draws (REQ-RND-054) and the air in front of the surfaces
+//! of a scene (REQ-RND-055).
 //!
 //! The equations are those of Hillaire 2020 ("A Scalable and Production Ready Sky and
 //! Atmosphere Rendering Technique", EGSR 2020): single scattering marched along the view, the
@@ -154,6 +155,32 @@ impl Air {
         let place = [0.0, r, 0.0];
         let light = self.march(place, direction, 400, Light::Full(self.sky_on_ground));
         scale(light.light, 1.0 / through)
+    }
+
+    /// The air between a viewer `height` km above the ground and a place `distance` km away
+    /// along `direction` (REQ-RND-055): the part of the light of the place that passes, and
+    /// the light that the air scatters towards the viewer on the way, for a sun that gives a
+    /// surface facing it 1 lux on the ground, as [`Self::radiance`] has it.
+    pub(crate) fn between(&mut self, height: f64, direction: Rgb, distance: f64) -> (Rgb, Rgb) {
+        let place = [0.0, BOTTOM + height, 0.0];
+        let c = dot(direction, self.sun);
+        let light = Light::Full(self.sky_on_ground);
+        let steps = 1000;
+        let dt = distance / steps as f64;
+        let (mut through, mut scattered_light) = ([1.0; 3], [0.0; 3]);
+        for i in 0..steps {
+            let at = plus(place, scale(direction, (i as f64 + 0.5) * dt));
+            let (scattered, _, extinction) = self.scattered_at(at, c, light);
+            let step = extinction.map(|e| (-e * dt).exp());
+            let kept = [0, 1, 2].map(|k| (1.0 - step[k]) / extinction[k].max(1e-12));
+            scattered_light = plus(scattered_light, times(times(through, scattered), kept));
+            through = times(through, step);
+        }
+        let top = luminance(transmittance(
+            BOTTOM + VIEWER_HEIGHT,
+            self.sun[1].max(0.035),
+        ));
+        (through, scale(scattered_light, 1.0 / top))
     }
 
     /// Equation 15 of Bruneton and Neyret 2008: the light of the sky above a horizontal

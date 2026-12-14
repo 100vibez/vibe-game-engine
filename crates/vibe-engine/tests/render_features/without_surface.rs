@@ -434,7 +434,8 @@ fn req_rnd_043_the_surface_can_be_changed_while_the_game_runs() {
     let mut flat = RenderConfig::for_2d();
     flat.background = [200, 100, 50];
     let full = RenderConfig::default();
-    let scene = scene(true);
+    let mut scene = scene(true);
+    scene.sky();
     let fresh = |config| {
         let mut renderer = scene.renderer(config)?;
         Some(renderer.render(1).expect("frame should render"))

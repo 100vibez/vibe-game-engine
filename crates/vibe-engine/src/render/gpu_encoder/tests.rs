@@ -105,20 +105,18 @@ fn the_bytes_are_those_of_the_library() {
         return;
     };
     let info = context.adapter.get_info();
-    let found: Vec<u64> = pictures()
-        .iter()
-        .map(|(_, picture)| hash(&encoder.encode(picture).expect("encode")))
-        .collect();
     let pinned = PINNED
         .iter()
         .find(|(name, backend, _)| *name == info.name && *backend == info.backend);
     let Some((_, _, expected)) = pinned else {
-        eprintln!(
-            "No hashes for {} on {:?}: {found:x?}",
-            info.name, info.backend
-        );
+        // Encoding takes about a minute on a software driver, and there is nothing to compare.
+        eprintln!("No hashes for {} on {:?}", info.name, info.backend);
         return;
     };
+    let found: Vec<u64> = pictures()
+        .iter()
+        .map(|(_, picture)| hash(&encoder.encode(picture).expect("encode")))
+        .collect();
     for ((name, _), (found, expected)) in pictures().iter().zip(found.iter().zip(expected)) {
         assert_eq!(found, expected, "{name}: {found:016x}, not {expected:016x}");
     }

@@ -16,9 +16,9 @@ private-dependencies = ["bevy_ecs", "bevy_utils"]
 normal = ["bevy_utils"]
 
 [dependencies]
-bevy_ecs = { version = "0.18", default-features = false, features = ["std"] }
+bevy_ecs = { version = "0.19", default-features = false, features = ["std"] }
 # Not used by name: its feature keeps the names of the systems, which the engine shows.
-bevy_utils = { version = "0.18", default-features = false, features = ["debug"] }
+bevy_utils = { version = "0.19", default-features = false, features = ["debug"] }
 log.workspace = true
 
 [dev-dependencies]

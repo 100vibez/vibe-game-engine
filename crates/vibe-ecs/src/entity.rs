@@ -9,7 +9,9 @@ use bevy_ecs::archetype::Archetype;
 use bevy_ecs::change_detection::Tick;
 use bevy_ecs::component::{ComponentId, Components};
 use bevy_ecs::entity::Entity as LibraryEntity;
-use bevy_ecs::query::{EcsAccessType, FilteredAccess, QueryData, ReadOnlyQueryData, WorldQuery};
+use bevy_ecs::query::{
+    EcsAccessType, FilteredAccess, IterQueryData, QueryData, ReadOnlyQueryData, WorldQuery,
+};
 use bevy_ecs::storage::{Table, TableRow};
 use bevy_ecs::world::unsafe_world_cell::UnsafeWorldCell;
 use bevy_ecs::world::World as LibraryWorld;
@@ -171,3 +173,6 @@ unsafe impl QueryData for Entity {
 
 // SAFETY: the query changes nothing.
 unsafe impl ReadOnlyQueryData for Entity {}
+
+// SAFETY: the query reads no component, so two rows never ask for the same data.
+unsafe impl IterQueryData for Entity {}

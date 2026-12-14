@@ -118,6 +118,22 @@ pub struct SkySun {
     pub illuminance: f32,
 }
 
+/// What the pass of the air between the camera and the surfaces reads from the sky
+/// (ADR-0072): the tables of the air and the sun that lights it.
+#[derive(Clone)]
+pub struct AirSource {
+    /// The tables of the transmittance, of the light scattered more than once, and of the
+    /// light of the sky on the ground.
+    pub tables: [Arc<TextureView>; 3],
+    /// Reads the tables.
+    pub sampler: Arc<Sampler>,
+    /// The direction towards the sun, and the light that the air is lit with: the illuminance
+    /// that the sun gives on the ground times the exposure of the camera and the intensity of
+    /// the sky. `None` when the sky has no air: a picture, the same light everywhere, or no
+    /// sun. Surfaces are then seen as they are.
+    pub sun: Option<(Vec3, f32)>,
+}
+
 /// What the sky looks like.
 pub enum SkySource<'a> {
     /// The sky of a clear day, lit by `sun` (Hillaire 2020), with a factor for its light. It
@@ -271,6 +287,18 @@ impl SkyMaps {
         &self.sampler
     }
 
+    /// The tables of the air, for the pass of the air between the camera and the surfaces,
+    /// with the sun that lights it: `None` when the sky has no air.
+    #[must_use]
+    pub fn air(&self, sun: Option<(Vec3, f32)>) -> AirSource {
+        let (tables, sampler) = self.air.shared();
+        AirSource {
+            tables,
+            sampler,
+            sun,
+        }
+    }
+
     /// Bindings of the light for shaders of surfaces (group 5).
     #[must_use]
     pub fn light(&self) -> &Arc<BindGroup> {
@@ -349,7 +377,9 @@ impl SkyMaps {
 fn size_of(source: &SkySource<'_>) -> u32 {
     match source {
         SkySource::Picture { picture, .. } => picture.size,
-        _ => BUILT_IN_SIZE,
+        SkySource::BuiltIn { .. } => BUILT_IN_SIZE,
+        // One pixel shows the same light everywhere.
+        SkySource::Uniform { .. } => 1,
     }
 }
 
