@@ -1,15 +1,14 @@
 //! The systems of one phase, for the frame of the engine.
 
-use super::World;
+use super::system::ThisCrate;
+use super::{IntoSystem, World};
 use bevy_ecs::component::ComponentId;
-use bevy_ecs::schedule::{
-    LogLevel, Schedule, ScheduleBuildError, ScheduleBuildSettings, SystemConfigs,
-};
+use bevy_ecs::schedule::{LogLevel, Schedule, ScheduleBuildError, ScheduleBuildSettings};
 use bevy_ecs::world::World as LibraryWorld;
 
 /// The systems of one phase of the frame, with their order.
 #[derive(Default)]
-pub(crate) struct Systems {
+pub struct Systems {
     schedule: Schedule,
     /// Whether a system was added since the order was last worked out.
     changed: bool,
@@ -18,8 +17,10 @@ pub(crate) struct Systems {
 }
 
 impl Systems {
-    pub(crate) fn add(&mut self, systems: SystemConfigs) {
-        self.schedule.add_systems(systems);
+    /// Adds systems, which run in the order that they ask for.
+    pub fn add<Marker>(&mut self, systems: impl IntoSystem<Marker>) {
+        self.schedule
+            .add_systems(systems.into_library_systems(ThisCrate(())));
         self.changed = true;
     }
 
@@ -27,11 +28,7 @@ impl Systems {
     ///
     /// With `find_unordered`, it also finds the systems that change the same data with no
     /// order between them. The error is the text for a set of orders that cannot be kept.
-    pub(crate) fn prepare(
-        &mut self,
-        world: &mut World,
-        find_unordered: bool,
-    ) -> Result<(), String> {
+    pub fn prepare(&mut self, world: &mut World, find_unordered: bool) -> Result<(), String> {
         if !self.changed {
             return Ok(());
         }
@@ -77,13 +74,13 @@ impl Systems {
     }
 
     /// Runs the systems. [`Self::prepare`] comes first.
-    pub(crate) fn run(&mut self, world: &mut World) {
+    pub fn run(&mut self, world: &mut World) {
         self.schedule.run(world.library_mut());
     }
 
     /// The names of the systems, in the order in which they run. Empty before
     /// [`Self::prepare`].
-    pub(crate) fn names(&self) -> Vec<String> {
+    pub fn names(&self) -> Vec<String> {
         let Ok(systems) = self.schedule.systems() else {
             return Vec::new();
         };
@@ -93,7 +90,7 @@ impl Systems {
             .collect()
     }
 
-    pub(crate) fn unordered(&self) -> Option<&str> {
+    pub fn unordered(&self) -> Option<&str> {
         self.unordered.as_deref()
     }
 }

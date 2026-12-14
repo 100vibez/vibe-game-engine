@@ -135,7 +135,8 @@ git push -u origin $(git branch --show-current)
 
 ```
 vibe-engine (umbrella)
-├── vibe-core       # ECS, transforms, time
+├── vibe-core       # App, phases of the frame, transforms, time; shows the ECS as vibe_core::ecs
+│   └── vibe-ecs    # The ECS and the border to the ECS library; only vibe-core depends on it
 ├── vibe-renderer   # WebGPU, PBR, post-processing
 ├── vibe-input      # Keyboard, mouse, touch
 ├── vibe-physics    # Rapier3D integration

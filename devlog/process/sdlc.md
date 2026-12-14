@@ -351,7 +351,7 @@ was the proposal; what is built is said in its rows and below it.
 | Functions under 50 lines, nesting of 4 or less | Clippy `too_many_lines` and `excessive_nesting`, thresholds in `clippy.toml`. **Done**: run by `scripts/code_standards.py` (below) |
 | Files under 500 lines | A script in CI; clippy has no such lint. **Done**: `scripts/code_standards.py` |
 | No bare `.unwrap()` in library code | Clippy `unwrap_used`, allowed in tests. **Done**: `scripts/code_standards.py` |
-| No `unsafe` | `unsafe_code = "forbid"` for the workspace, with explicit exceptions for the renderer's one block and for the border to the ECS library in `vibe-core/src/ecs` (ADR-0012). Not built |
+| No `unsafe` | `unsafe_code = "forbid"` for the workspace, with explicit exceptions for the renderer's one block and for the border to the ECS library in `crates/vibe-ecs` (ADR-0012). Not built |
 | No dead code | Remove the crate-wide `allow(dead_code)`; the compiler then reports it. **Done** (#260, step 1 of ADR-0010) |
 | No unused dependencies | `cargo udeps` runs nightly; a faster check can run on pull requests |
 | Commit format, no AI attribution | A script in CI. **Done**: the job "PR metadata" |

@@ -18,7 +18,7 @@ The base of the Vibe game engine: the app and its frame, the entity component sy
 | `WindowConfig`, `WindowHandle` | Resources: the settings of the window, and the window once it is open |
 | `WindowReport` | Event: a key, the pointer, the mouse, a touch, a new size or a change of focus, as the window reported it |
 
-`ecs` is the only module of the engine that names the library under it. Every other crate, and a game, takes its ECS names from here.
+`ecs` is the list of the ECS names of the engine. They come from the crate `vibe-ecs`, the only code that names the library under it, and only `vibe-core` depends on that crate. Every other crate, and a game, takes its ECS names from here.
 
 ## Example
 

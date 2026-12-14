@@ -1,20 +1,26 @@
-//! The entity component system of the engine.
+//! The entity component system of the engine, and the border to the library under it.
 //!
-//! This is the only module of the workspace that names the library under the engine
-//! (ADR-0012). Every crate and every game takes its ECS names from here, and declares
-//! its components, resources and events with [`component!`](crate::component),
-//! [`resource!`](crate::resource) and [`event!`](crate::event).
+//! This crate is the only code of the workspace that names the ECS library, and its
+//! manifest is the only one that lists it (ADR-0012). A crate that uses this one cannot
+//! name a type of the library, apart from the few items of the library that are shown
+//! below as they are.
 //!
-//! The list is closed: a name is added here when a requirement asks for it.
+//! Only `vibe-core` depends on this crate. It shows a closed list of these names to every
+//! other crate and to games, as `vibe_core::ecs`: a name is added to that list when a
+//! requirement asks for it. The module [`engine`] is what `vibe-core` needs to run a world,
+//! and no game gets it.
+//!
+//! A game declares its components, resources and events with [`component!`],
+//! [`resource!`] and [`event!`].
 
 pub use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
 pub use bevy_ecs::component::{Component, Tick};
 pub use bevy_ecs::event::Event;
-pub(crate) use bevy_ecs::event::Events;
 pub use bevy_ecs::query::{Added, Changed, With, Without};
 pub use bevy_ecs::system::Resource;
 pub use bevy_ecs::world::{Mut, Ref};
 
+pub mod engine;
 mod entity;
 mod event_params;
 mod hierarchy;
@@ -27,25 +33,25 @@ mod world;
 
 pub use entity::Entity;
 pub use event_params::{EventReader, EventWriter};
-pub use hierarchy::HierarchyError;
+pub use hierarchy::{Children, HierarchyError, Parent};
 pub use order::{OrderTarget, OrderedSystems, SystemGroup, SystemOrder};
 pub use params::{Commands, Query, RemovedComponents};
 pub use resources::{OptionalRes, OptionalResMut, Res, ResMut};
-pub(crate) use schedule::Systems;
 pub use system::{world_system, IntoSystem};
 #[doc(hidden)]
 pub use system::{OfWorld, WithParameters};
 pub use world::{World, WorldQuery};
 
-pub use crate::{component, event, resource, system_group};
-
-/// The library, for the macros of this module only.
+/// The library, for the macros of this crate only.
 #[doc(hidden)]
 pub mod __library {
-    pub use bevy_ecs::component::{Component, StorageType};
+    pub use bevy_ecs::component::{
+        Component, ComponentId, Components, RequiredComponents, StorageType,
+    };
     pub use bevy_ecs::event::Event;
     pub use bevy_ecs::label::DynEq;
     pub use bevy_ecs::schedule::SystemSet;
+    pub use bevy_ecs::storage::Storages;
     pub use bevy_ecs::system::Resource;
 }
 
@@ -67,14 +73,51 @@ pub mod __library {
 macro_rules! component {
     (<$($param:ident $(: $bound:path)?),*> $type:ty) => {
         impl<$($param: $($bound +)? ::core::marker::Send + ::core::marker::Sync + 'static),*>
-            $crate::ecs::__library::Component for $type
+            $crate::__library::Component for $type
         {
-            const STORAGE_TYPE: $crate::ecs::__library::StorageType =
-                $crate::ecs::__library::StorageType::Table;
+            const STORAGE_TYPE: $crate::__library::StorageType =
+                $crate::__library::StorageType::Table;
         }
     };
     ($type:ty) => {
         $crate::component!(<> $type);
+    };
+}
+
+/// Declares a component that brings another with it: an entity that gets `$type` and has
+/// no `$with` gets the default `$with` in the same step.
+///
+/// For the engine: `vibe_core::ecs` does not show it.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! component_with {
+    ($type:ty, $with:ty) => {
+        impl $crate::__library::Component for $type {
+            const STORAGE_TYPE: $crate::__library::StorageType =
+                $crate::__library::StorageType::Table;
+
+            fn register_required_components(
+                requiree: $crate::__library::ComponentId,
+                components: &mut $crate::__library::Components,
+                storages: &mut $crate::__library::Storages,
+                required: &mut $crate::__library::RequiredComponents,
+                depth: u16,
+            ) {
+                components.register_required_components_manual::<Self, $with>(
+                    storages,
+                    required,
+                    <$with as ::core::default::Default>::default,
+                    depth,
+                );
+                <$with as $crate::__library::Component>::register_required_components(
+                    requiree,
+                    components,
+                    storages,
+                    required,
+                    depth + 1,
+                );
+            }
+        }
     };
 }
 
@@ -96,7 +139,7 @@ macro_rules! component {
 macro_rules! resource {
     (<$($param:ident $(: $bound:path)?),*> $type:ty) => {
         impl<$($param: $($bound +)? ::core::marker::Send + ::core::marker::Sync + 'static),*>
-            $crate::ecs::__library::Resource for $type
+            $crate::__library::Resource for $type
         {
         }
     };
@@ -109,13 +152,13 @@ macro_rules! resource {
 #[macro_export]
 macro_rules! event {
     ($type:ty) => {
-        impl $crate::ecs::__library::Event for $type {
+        impl $crate::__library::Event for $type {
             type Traversal = ();
             const AUTO_PROPAGATE: bool = false;
         }
-        impl $crate::ecs::__library::Component for $type {
-            const STORAGE_TYPE: $crate::ecs::__library::StorageType =
-                $crate::ecs::__library::StorageType::SparseSet;
+        impl $crate::__library::Component for $type {
+            const STORAGE_TYPE: $crate::__library::StorageType =
+                $crate::__library::StorageType::SparseSet;
         }
     };
 }
@@ -146,12 +189,12 @@ macro_rules! event {
 #[macro_export]
 macro_rules! system_group {
     ($type:ty) => {
-        impl $crate::ecs::__library::SystemSet for $type {
-            fn dyn_clone(&self) -> ::std::boxed::Box<dyn $crate::ecs::__library::SystemSet> {
+        impl $crate::__library::SystemSet for $type {
+            fn dyn_clone(&self) -> ::std::boxed::Box<dyn $crate::__library::SystemSet> {
                 ::std::boxed::Box::new(::core::clone::Clone::clone(self))
             }
 
-            fn as_dyn_eq(&self) -> &dyn $crate::ecs::__library::DynEq {
+            fn as_dyn_eq(&self) -> &dyn $crate::__library::DynEq {
                 self
             }
 
