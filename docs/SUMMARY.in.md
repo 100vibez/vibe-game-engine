@@ -21,6 +21,7 @@
 - [Projects and Scenes](editor/projects-and-scenes.md)
 - [Entity Operations](editor/entity-operations.md)
 - [Asset Browser](editor/asset-browser.md)
+- [Interface Design](editor/design.md)
 
 ---
 

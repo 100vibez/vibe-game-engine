@@ -6,17 +6,15 @@
 mod both_ways;
 mod town_pack;
 
-use std::collections::BTreeMap;
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::{Mutex, Once};
 
-use both_ways::{engine_writers, seen, text, Seen, Writer};
+use both_ways::{by_id, engine_writers, text};
 use town_pack::{
     game, game_with, id, load_point, loaded, names, open, registry, run, sources, town, worlds,
     Door, Pack, DISTANCES, HOUSE_CELL, MENU, MILL_CELL, TOWN, TREE_CELL,
 };
-use uuid::Uuid;
 use vibe_engine::assets::{build_asset_pack, AssetReader, AssetRoot};
 use vibe_engine::core::App;
 use vibe_engine::ecs::{Commands, ResMut};
@@ -208,23 +206,6 @@ fn req_scene_037_a_cell_that_cannot_be_read_is_failed_and_the_world_stays_open()
     let logged = errors_with("of the world 'worlds/broken.vscene' is not loaded");
     assert_eq!(logged.len(), 2, "{logged:?}");
     assert!(logged[0].contains("level 0, x -2, z -1") || logged[1].contains("level 0, x -2, z -1"));
-}
-
-/// What a world has of the entities of some spawns, by their ids. The children of an
-/// entity are sorted: the children that came with different cells are in the order in
-/// which the cells were loaded, not in that of the text scene.
-fn by_id(
-    world: &World,
-    spawns: &[SceneHandle],
-    writers: &[(&str, Writer)],
-) -> BTreeMap<Uuid, Seen> {
-    let all = spawns.iter().flat_map(|spawn| seen(world, *spawn, writers));
-    let sorted = all.map(|mut entity| {
-        entity.children.0.sort_unstable();
-        entity.children.1.sort_unstable();
-        (entity.id, entity)
-    });
-    sorted.collect()
 }
 
 /// Criterion 12: with every cell loaded, the running world has the entities and the

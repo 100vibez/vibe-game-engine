@@ -95,6 +95,6 @@ An entity that is always loaded is of no layer (REQ-SCENE-035, criterion 10), so
 
 **A joined unit of a layer** is in the part of its layer in its cell, and that part says which of its entities are put into a world together (`RuntimeScene::together`). A joined unit of a layer that no longer fits the grid is not made always loaded, as criterion 3 says for content of no layer: the build stops with `SceneError::LayerWithoutPlace` and the reason `JoinedTooLarge` (REQ-SCENE-035, criterion 10).
 
-**Not tried.** Criterion 8 for the content of a layer in a running game: a game cannot turn a layer on before REQ-SCENE-038.
+**In a running game** (criterion 8). Since issue #652 a game turns a layer on (REQ-SCENE-038). `req_scene_040_the_content_of_a_layer_that_is_on_has_the_entities_that_it_names` in `crates/vibe-engine/tests/world_layers_text.rs` loads a layer whose entities name an entity of the same layer in another cell and an entity that is always loaded: each reference holds an entity that is in the running world.
 
 Tests: `crates/vibe-scene/tests/world_references/layers.rs`, and `req_scene_040_a_reference_into_a_layer_stops_the_build_of_the_pack` in `crates/vibe-engine/tests/world_layers.rs`.

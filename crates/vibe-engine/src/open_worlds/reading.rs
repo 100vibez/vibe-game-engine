@@ -19,8 +19,9 @@ pub(super) struct ReadId(u64);
 pub(super) enum What {
     /// The header and the always loaded part of the world with this path.
     World(PathBuf),
-    /// A cell of the world with this name.
-    Cell(String, Cell),
+    /// What a cell of the world with this name has of no layer, or of the layer at a
+    /// place among the layers of the header.
+    Cell(String, Option<u32>, Cell),
 }
 
 /// What the thread has read. A part comes divided into its units.
@@ -33,8 +34,10 @@ pub(super) enum Read {
 pub(super) struct ReadWorld {
     /// The name of the world in the pack.
     pub name: String,
-    /// The cells that have content of no layer. A layer of a world is off (REQ-SCENE-035),
-    /// so the content of the layers is left where it is.
+    /// The names of the layers, in the order of the header.
+    pub layers: Vec<String>,
+    /// The cells of the header: for each cell, its content of no layer and that of each
+    /// layer apart.
     pub cells: Vec<CellOfWorld>,
     /// The units of the always loaded part.
     pub always_loaded: Vec<Vec<RuntimeEntity>>,
@@ -96,8 +99,8 @@ impl Reader {
 fn read(pack: &PackedScenes, what: &What) -> Read {
     match what {
         What::World(path) => Read::World(pack.world(path).and_then(divided)),
-        What::Cell(world, cell) => {
-            let part = pack.cell(world, *cell);
+        What::Cell(world, layer, cell) => {
+            let part = pack.cell(world, *layer, *cell);
             Read::Cell(part.and_then(RuntimeScene::into_units))
         }
     }
@@ -105,11 +108,10 @@ fn read(pack: &PackedScenes, what: &What) -> Read {
 
 fn divided(world: PackedWorld) -> Result<ReadWorld, SceneError> {
     let settings = carriers_of_settings(&world.always_loaded);
-    let mut cells = world.header.cells;
-    cells.retain(|cell| cell.layer.is_none());
     Ok(ReadWorld {
         name: world.name,
-        cells,
+        layers: world.header.layers,
+        cells: world.header.cells,
         always_loaded: world.always_loaded.into_units()?,
         settings,
     })
