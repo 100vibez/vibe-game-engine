@@ -24,25 +24,27 @@ The values below are the tokens of the editor's theme. Code names a token, never
 
 ### Colour
 
-Contrast is the WCAG 2.2 ratio against the surface named. Targets: 4.5:1 for text (WCAG 1.4.3), 3:1 for icons that carry meaning and the borders of fields (WCAG 1.4.11). Disabled text is exempt and is kept near 3.5:1 so that it can still be read.
+Contrast is the WCAG 2.2 ratio against the surface named. Targets: 4.5:1 for text (WCAG 1.4.3), 3:1 for icons that carry meaning and the borders of fields and buttons (WCAG 1.4.11), on every surface they appear on. Disabled text is exempt and is kept near 3.5:1 so that it can still be read. The test `crates/vibe-editor/tests/theme.rs` computes every ratio of this table from the tokens and checks it against the targets.
 
 | Token | Value | Use | Contrast |
 |---|---|---|---|
 | `bg.base` | `#111214` | The window behind the panes, the gaps between them, tab strips, the top and status bars | |
 | `bg.panel` | `#1A1B1E` | The body of a pane | 1.09:1 on `bg.base` |
+| `bg.stripe` | `#1D1E22` | Every second row of a list, a faint stripe on `bg.panel` | text 13.5:1, `text.secondary` 7.6:1 on it |
 | `bg.raised` | `#232428` | Section headers, buttons, overlays on the viewport, menus | |
 | `bg.hover` | `#2C2E33` | A row or button under the pointer | |
 | `bg.active` | `#36383E` | A button being pressed | |
 | `bg.input` | `#131417` | Text and number fields: inset, darker than the pane | |
+| `scrim` | black at 55% | Behind text and marks drawn over the picture of the viewport | |
 | `line.subtle` | `#2A2B30` | Lines between sections | |
-| `line.strong` | `#3A3C42` | The outline of a field under the pointer, of a menu and a toast | |
+| `line.strong` | `#6B6E76` | The outline of fields and buttons, of a menu and of a toast; the box of a check box is `text.disabled` | 3.4:1 on `bg.panel`, 3.0:1 on `bg.raised` |
 | `text.primary` | `#E6E7EA` | Text | 13.9:1 on `bg.panel`, 14.9:1 on `bg.input` |
-| `text.secondary` | `#A0A3AA` | Labels of properties, inactive tabs, hints | 6.8:1 on `bg.panel` |
+| `text.secondary` | `#ACAFB6` | Labels of properties, inactive tabs, hints | 7.8:1 on `bg.panel`, 4.5:1 on `selection` |
 | `text.disabled` | `#6E717A` | Disabled items, placeholders | 3.5:1 on `bg.panel` |
 | `accent` | `#4C8DFF` | Focus ring, selected tool icon, progress, links | 5.4:1 on `bg.panel` |
-| `accent.fill` | `#2F6FE0` | The background of a selected toggle or a primary button, with white text | |
-| `selection` | `#244A80` | The background of selected rows and tiles | text 7.2:1 on it |
-| `selection.inactive` | `#2F3238` | Selection in a pane without focus | text 10.4:1 on it |
+| `accent.fill` | `#2961C6` | The background of a selected toggle or a primary button, with `text.primary` | text 4.7:1 on it |
+| `selection` | `#204276` | The background of selected rows and tiles | text 8.1:1, `text.secondary` 4.5:1 on it |
+| `selection.inactive` | `#2F3238` | Selection in a pane without focus | text 10.4:1, `text.secondary` 5.9:1 on it |
 | `axis.x` | `#F0565C` | X in fields and gizmos | 5.1:1 on `bg.panel` |
 | `axis.y` | `#7DC24B` | Y | 8.0:1 |
 | `axis.z` | `#4F8EF7` | Z | 5.4:1 |
@@ -50,9 +52,10 @@ Contrast is the WCAG 2.2 ratio against the surface named. Targets: 4.5:1 for tex
 | `state.warning` | `#F0B43C` | Warnings | 9.3:1 |
 | `state.error` | `#F2555A` | Errors | 5.1:1 |
 | `state.play` | `#F08C2E` | Play mode: the Play button while a game runs, the frame of the viewport | 7.0:1 |
-| `kind.folder` | `#D9A54A` | Folder icons | |
+| `kind.folder` | `#D9A54A` | Folder icons | 7.7:1 |
+| `text.on-kind` | `#111214` (`bg.base`) | Text on a colour of a kind | 7.1:1 or more on each colour of a kind |
 
-Icons of a kind take a colour of their kind (meshes blue `#7FB0FF`, lights `state.warning`, cameras violet `#B48CF0`, skies cyan `#6CC4E8`, characters `state.success`, materials pink `#E88BC4`, sounds `state.play`). The colour helps a glance; the icon's shape carries the meaning.
+Icons of a kind take a colour of their kind, each at least 3:1 on `bg.panel` (`kind.mesh` blue `#7FB0FF`, `kind.light` `state.warning`, `kind.camera` violet `#B48CF0`, `kind.sky` cyan `#6CC4E8`, `kind.character` `state.success`, `kind.material` pink `#E88BC4`, `kind.sound` `state.play`, `kind.texture` `state.success`, `kind.scene` the violet of cameras, `kind.other` `text.disabled`). The colour helps a glance; the icon's shape carries the meaning.
 
 The selection outline in the viewport stays orange (`#FFA028`), which reads on both sky and ground; the gizmo keeps the axis colours.
 

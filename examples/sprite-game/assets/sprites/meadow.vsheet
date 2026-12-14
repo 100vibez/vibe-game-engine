@@ -1,0 +1,76 @@
+# Everything in the field except the character.
+picture = "sprites/meadow.png"
+
+[grid]
+cell = [16, 16]
+columns = 8
+rows = 6
+
+[rects]
+tree = [0, 32, 32, 48]
+pine = [32, 32, 32, 48]
+bright = [64, 32, 64, 48]
+bush = [0, 80, 24, 16]
+berries = [24, 80, 24, 16]
+rock = [48, 80, 16, 16]
+mushroom = [64, 80, 16, 16]
+
+[lists.star]
+frames = [{ cell = 8, time = 0.3 }, { cell = 9, time = 0.12 }, { cell = 10, time = 0.12 }, { cell = 11, time = 0.12 }, { cell = 12, time = 0.12 }]
+
+[lists.spark]
+time = 0.08
+frames = [13, 14, 15]
+
+# A sprite takes its part of a sheet from a list, so what stands still is a list of one frame.
+[lists.grass]
+time = 1
+frames = [0]
+
+[lists.blades]
+time = 1
+frames = [1]
+
+[lists.more_blades]
+time = 1
+frames = [5]
+
+[lists.tufts]
+time = 1
+frames = [2]
+
+[lists.daisies]
+time = 1
+frames = [3]
+
+[lists.asters]
+time = 1
+frames = [4]
+
+[lists.bright]
+time = 1
+frames = ["bright"]
+
+[lists.tree]
+time = 1
+frames = ["tree"]
+
+[lists.pine]
+time = 1
+frames = ["pine"]
+
+[lists.bush]
+time = 1
+frames = ["bush"]
+
+[lists.berries]
+time = 1
+frames = ["berries"]
+
+[lists.rock]
+time = 1
+frames = ["rock"]
+
+[lists.mushroom]
+time = 1
+frames = ["mushroom"]

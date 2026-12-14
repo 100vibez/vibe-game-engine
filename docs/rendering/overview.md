@@ -130,6 +130,8 @@ Game::new().title("A 2D game").render_pipeline_config(config).run();
 
 `background` is red, green and blue as a picture file stores them and as colour pickers show them (sRGB). The colours of materials, lights, fog and texts are linear instead.
 
+[A Small 2D Game](../getting-started/a-small-2d-game.md) shows how a whole game is made with it.
+
 In this frame a colour reaches the screen with the bytes that it has in its picture. Whatever changes colours ends that: a curve in `tonemapping`, an `exposure`, bloom, smoothing, or an `output.scale` other than 1.
 
 What holds when `surface` is `None`, whatever the rest of the configuration is:

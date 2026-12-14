@@ -9,7 +9,7 @@ use egui_kittest::Harness;
 use std::time::Instant;
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, Notice, NoticeLevel};
-use vibe_editor::shell::{install_fonts, ConsoleLog, EditorShell, CONSOLE_LEVELS};
+use vibe_editor::shell::{install_theme, ConsoleLog, EditorShell, CONSOLE_LEVELS};
 
 type Shell = Harness<'static, EditorShell>;
 
@@ -60,7 +60,7 @@ fn session_with_each_level(dir: &TempDir) -> EditorSession {
 fn console(session: EditorSession) -> Shell {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
@@ -181,7 +181,7 @@ fn req_editor_021_console_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),

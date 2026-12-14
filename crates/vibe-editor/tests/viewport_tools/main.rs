@@ -21,7 +21,7 @@ use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_editor::session::{EditorSession, GizmoMode, PlayState};
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 use vibe_scene::SceneBuilderExt;
 
 type Shell = Harness<'static, EditorShell>;
@@ -50,7 +50,7 @@ fn harness(session: EditorSession) -> Shell {
     let mut harness = Harness::builder()
         .with_size(SIZE)
         .with_step_dt(0.25)
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
@@ -319,7 +319,7 @@ fn req_editor_025_the_move_gizmo_matches_the_snapshot() {
     let builder = || {
         Harness::builder()
             .with_size(egui::vec2(1280.0, 720.0))
-            .with_context_setup(install_fonts)
+            .with_context_setup(install_theme)
     };
     let ui = |ui: &mut egui::Ui, shell: &mut EditorShell| shell.ui(ui);
     // The first run tells the size of the pane, and then the picture is drawn for it.

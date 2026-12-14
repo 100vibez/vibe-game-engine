@@ -3,14 +3,19 @@
 
 use image::RgbaImage;
 use vibe_editor::session::{PictureReport, UnreadableFile};
+use vibe_editor::shell::theme::tokens::{TEXT_PRIMARY, VIEWPORT_SELECTION};
 use vibe_renderer::{Camera, PointLight};
 use vibe_scene::SceneDocument;
 
 use super::*;
 
 /// The colours of the overlays: the selection, and a marker that is not selected.
-const SELECTED: [u8; 3] = [255, 160, 40];
-const MARKER: [u8; 3] = [240, 240, 240];
+const SELECTED: [u8; 3] = rgb(VIEWPORT_SELECTION);
+const MARKER: [u8; 3] = rgb(TEXT_PRIMARY);
+
+const fn rgb(colour: egui::Color32) -> [u8; 3] {
+    [colour.r(), colour.g(), colour.b()]
+}
 
 /// A shell with `scene` open and the Select tool, so that no handle takes a click.
 fn shell_with(dir: &TempDir, scene: SceneDocument) -> Shell {
@@ -44,7 +49,7 @@ fn three_without_a_mesh() -> (SceneDocument, [(Vec3, Uuid); 3]) {
 fn window_picture(session: EditorSession) -> (RgbaImage, egui::Rect, Shell) {
     let mut harness = Harness::builder()
         .with_size(SIZE)
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
@@ -293,7 +298,7 @@ fn req_editor_068_the_pane_shows_the_picture_unchanged() {
     let builder = || {
         Harness::builder()
             .with_size(SIZE)
-            .with_context_setup(install_fonts)
+            .with_context_setup(install_theme)
     };
     let ui = |ui: &mut egui::Ui, shell: &mut EditorShell| shell.ui(ui);
     let mut harness = builder().build_ui_state(ui, EditorShell::new(session));

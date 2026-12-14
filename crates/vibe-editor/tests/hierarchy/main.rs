@@ -9,7 +9,7 @@ use egui_kittest::Harness;
 use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 
 type Shell = Harness<'static, EditorShell>;
 
@@ -35,7 +35,7 @@ fn shell_with_step(dir: &TempDir, step_dt: f32) -> Shell {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
         .with_step_dt(step_dt)
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session(dir)),
@@ -154,7 +154,7 @@ fn req_editor_006_without_a_scene_the_pane_says_so() {
     let session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
@@ -168,7 +168,7 @@ fn req_editor_006_the_tree_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .renderer(crate::support::painter::renderer())
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),

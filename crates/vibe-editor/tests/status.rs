@@ -8,7 +8,7 @@ use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::project::ProjectState;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 
 fn session(dir: &TempDir) -> EditorSession {
     EditorSession::with_preferences_path(dir.path().join("config").join("preferences.json"))
@@ -17,7 +17,7 @@ fn session(dir: &TempDir) -> EditorSession {
 fn harness(session: EditorSession) -> Harness<'static, EditorShell> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),
