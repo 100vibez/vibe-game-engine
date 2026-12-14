@@ -26,6 +26,8 @@ pub struct ViewportTarget {
     size: [u32; 2],
     textures: Textures,
     texture_id: egui::TextureId,
+    /// The GPU and the backend, for the statistics (REQ-EDITOR-146).
+    adapter: String,
 }
 
 /// The textures of one size.
@@ -51,6 +53,8 @@ impl ViewportTarget {
     /// [`RenderContext::request_device`]: vibe_engine::renderer::RenderContext::request_device
     pub fn new(gpu: GpuHandles, painter: &mut EguiPainter) -> Result<Self, String> {
         let (device, queue) = (gpu.2.clone(), gpu.3.clone());
+        let info = gpu.1.get_info();
+        let adapter = format!("{} · {}", info.name, backend_name(info.backend));
         let size = [64, 64];
         let textures = Textures::new(&device, size);
         let texture_id =
@@ -64,6 +68,7 @@ impl ViewportTarget {
             size,
             textures,
             texture_id,
+            adapter,
         })
     }
 
@@ -84,6 +89,11 @@ impl ViewportTarget {
         let target = &self.textures.color_view;
         let news = match self.scene.draw(&shell.session, target, self.size) {
             Ok(report) => {
+                // Before the overlays, which draw with the renderer too.
+                let stats = &mut shell.viewport.stats;
+                let counts = self.scene.renderer().frame_counts();
+                (stats.draw_calls, stats.triangles) = (counts.draw_calls, counts.triangles);
+                stats.adapter.clone_from(&self.adapter);
                 self.draw_over(shell);
                 shell.session.report_picture(report)
             }
@@ -258,5 +268,17 @@ impl Textures {
             depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
             color,
         }
+    }
+}
+
+/// The name of a backend as its makers write it.
+fn backend_name(backend: wgpu::Backend) -> &'static str {
+    match backend {
+        wgpu::Backend::Metal => "Metal",
+        wgpu::Backend::Vulkan => "Vulkan",
+        wgpu::Backend::Dx12 => "Direct3D 12",
+        wgpu::Backend::Gl => "OpenGL",
+        wgpu::Backend::BrowserWebGpu => "WebGPU",
+        _ => "no backend",
     }
 }

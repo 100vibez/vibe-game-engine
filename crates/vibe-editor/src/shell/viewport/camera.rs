@@ -1,5 +1,6 @@
-//! The camera controls of the old interface: Alt and a drag with the left, middle or right
-//! button orbits, pans or zooms; the wheel zooms.
+//! The camera controls: Alt and a drag with the left, middle or right button orbits, pans or
+//! zooms, and the wheel zooms, as in the old interface (REQ-EDITOR-004); the right button
+//! without Alt flies (REQ-EDITOR-142).
 
 use crate::viewport::OrbitCamera;
 
@@ -32,4 +33,52 @@ pub(super) fn input(ui: &egui::Ui, response: &egui::Response, camera: &mut Orbit
             camera.zoom(scroll / SCROLL_POINTS_PER_LINE, SCROLL_ZOOM_SENSITIVITY);
         }
     }
+}
+
+/// The keys that fly the camera while the right button is held, and where each moves it:
+/// along the view (forward and back), across it (right and left) and up and down the world.
+const FLY_KEYS: [(egui::Key, [f32; 3]); 6] = [
+    (egui::Key::W, [0.0, 0.0, 1.0]),
+    (egui::Key::S, [0.0, 0.0, -1.0]),
+    (egui::Key::D, [1.0, 0.0, 0.0]),
+    (egui::Key::A, [-1.0, 0.0, 0.0]),
+    (egui::Key::E, [0.0, 1.0, 0.0]),
+    (egui::Key::Q, [0.0, -1.0, 0.0]),
+];
+/// The turn of the view per point of pointer movement while flying, in radians.
+const LOOK_SENSITIVITY: f32 = 0.004;
+/// The longest step of a frame while flying, so that a slow frame does not jump far.
+const LONGEST_STEP: f32 = 0.1;
+
+/// Flies `camera` while the right button is held over the viewport without Alt: the pointer
+/// turns it, the keys move it at its speed and the wheel changes the speed (REQ-EDITOR-142).
+/// Returns whether it is flying; the keys of flying are then used up.
+pub(super) fn fly(ui: &egui::Ui, response: &egui::Response, camera: &mut OrbitCamera) -> bool {
+    let held = ui.input(|input| input.pointer.secondary_down() && !input.modifiers.alt);
+    if !held || !(response.is_pointer_button_down_on() || response.dragged()) {
+        return false;
+    }
+    if response.dragged_by(egui::PointerButton::Secondary) {
+        let delta = response.drag_delta();
+        camera.look(delta.x, delta.y, LOOK_SENSITIVITY);
+    }
+    let step = ui.input(|input| input.stable_dt).min(LONGEST_STEP);
+    let mut direction = glam::Vec3::ZERO;
+    for (key, [right, up, forward]) in FLY_KEYS {
+        if ui.input(|input| input.key_down(key)) {
+            direction += camera.right() * right + glam::Vec3::Y * up + camera.forward() * forward;
+        }
+        // Not a tool key while flying (REQ-EDITOR-043).
+        ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
+    }
+    if direction != glam::Vec3::ZERO {
+        camera.fly(direction.normalize() * camera.speed * step);
+    }
+    let scroll = ui.input(|input| input.smooth_scroll_delta.y);
+    if scroll != 0.0 {
+        camera.change_speed(scroll / SCROLL_POINTS_PER_LINE);
+    }
+    // The keys move the camera while they are held, also when no event comes.
+    ui.ctx().request_repaint();
+    true
 }

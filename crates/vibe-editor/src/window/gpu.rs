@@ -174,6 +174,10 @@ impl Gpu {
         };
         self.draw(&frame, &jobs, &screen);
         self.queue.present(frame);
+        shell
+            .viewport
+            .stats
+            .frame_presented(std::time::Instant::now());
         for id in output.textures_delta.free.drain() {
             self.painter.free_texture(id);
         }

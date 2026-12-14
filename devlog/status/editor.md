@@ -26,6 +26,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Theme: tokens, Inter in three weights, Phosphor icons, widget states, tabs of the panes | 090 to 094 |
 | Viewport with the engine's picture, grid, outline and markers; camera, picking, context menu | 003, 004, 024, 028, 053, 068 to 071 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
+| Controls over the viewport, snapping, the flying camera, the axis gizmo, orthographic views, view modes, statistics, markers of kinds | 140 to 147 |
 | Hierarchy | 006 to 010 |
 | Inspector, with adding and removing components | 011 to 015, 067 |
 | Components of the game, fields by their kind, entities, assets, tags | 073 to 077 |

@@ -24,6 +24,7 @@ mod rendering;
 mod scenes;
 mod values;
 mod view_flags;
+mod view_mode;
 mod viewport;
 mod work;
 
@@ -40,18 +41,19 @@ use crate::scene::SceneManager;
 use crate::shapes::Shapes;
 use crate::viewport::OrbitCamera;
 
-pub use crate::gizmo::{GizmoMode, GizmoSpace};
+pub use crate::gizmo::{GizmoMode, GizmoSpace, Snapping};
 pub use activity::{Outcome, Progress, Stage, Task, TaskEnd, Units};
 pub use autosave::{autosave_path, RecoverableScene};
 pub use components::NewComponent;
 pub use entities::NewEntity;
 pub use game::PLAY_FOLDER;
 pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
-pub(crate) use picture::{Look, MarkerKind, Visible};
+pub(crate) use picture::{Look, Visible};
 pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
 pub use rendering::{viewport_config, RenderSource};
 pub use scenes::{SaveOutcome, UnsavedScene};
+pub use view_mode::ViewMode;
 
 /// How important a [`Notice`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +87,12 @@ pub struct EditorSession {
     pub gizmo_space: GizmoSpace,
     /// Whether the viewport draws the grid. It is not saved.
     pub show_grid: bool,
+    /// Whether the transform tools snap, and their steps (REQ-EDITOR-141). Not saved.
+    pub snapping: Snapping,
+    /// What the picture of the viewport shows (REQ-EDITOR-145). Not saved.
+    pub view_mode: ViewMode,
+    /// Whether the viewport shows its statistics (REQ-EDITOR-146). Not saved.
+    pub show_stats: bool,
     /// The preferences, saved to [`EditorSession::preferences_path`].
     pub preferences: EditorPreferences,
     /// The loaded project, if any.
@@ -143,6 +151,9 @@ impl EditorSession {
             gizmo_mode: GizmoMode::Translate,
             gizmo_space: GizmoSpace::World,
             show_grid: true,
+            snapping: Snapping::default(),
+            view_mode: ViewMode::default(),
+            show_stats: false,
             preferences,
             project: None,
             asset_registry: None,
