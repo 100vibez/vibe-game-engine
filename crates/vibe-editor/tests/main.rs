@@ -25,6 +25,7 @@ mod layout;
 mod menus;
 mod model_thumbnails;
 mod new_scene;
+mod notifications;
 #[path = "play_game/main.rs"]
 mod play_game;
 mod play_mode;

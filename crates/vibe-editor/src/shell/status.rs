@@ -1,80 +1,141 @@
 //! The status bar at the bottom of the editor, and the title of its window.
+//!
+//! From the left: the last message of the Console (REQ-EDITOR-156); at the right the long
+//! work that runs (REQ-EDITOR-150), the selection and the number of entities, the camera
+//! (REQ-EDITOR-047), and the bell of the notifications (REQ-EDITOR-154).
 
-use egui::{vec2, Align, Label, Layout, RichText, Sense};
+use egui::{vec2, Align, Align2, Layout, Margin, RichText, Sense, Ui};
 
-use crate::session::{EditorSession, Outcome};
+use crate::session::{EditorSession, Notice, NoticeLevel};
 
+use super::console_log::ConsoleLog;
 use super::icons;
-use super::task_paint::{
-    progress_bar, spinner, square_at_left, stage_text, units_text, ACCENT, FAILURE,
-};
+use super::notifications::{bell, tasks, NoticeAction};
 use super::theme::{self, tokens};
+
+/// The accessible name of the last message.
+const LAST_MESSAGE: &str = "Last message";
 
 /// The name of the editor, with which the window title starts.
 const EDITOR_NAME: &str = "Vibe Editor";
 
-/// The width of the small progress bar of the status bar, in points
-/// (`docs/editor/design.md`, "Notifications and progress").
-const BAR_WIDTH: f32 = 140.0;
+/// The frame of the status bar: `bg.base`, 8 points in from the edges of the window.
+pub(super) fn frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(tokens::BG_BASE)
+        .inner_margin(Margin::symmetric(tokens::SPACE_8 as i8, 0))
+}
 
-/// Draws the status bar: the selection, the number of entities of the active scene, the
-/// position of the camera, and at the right what the task that runs does (REQ-EDITOR-084).
-/// Gives whether the user clicked the task, to see its notification.
-pub(super) fn show(ui: &mut egui::Ui, session: &EditorSession) -> bool {
-    ui.horizontal(|ui| {
-        ui.label(selection_text(session));
-        ui.separator();
-        let entities = session
-            .active_document()
-            .map_or(0, |document| document.entities.len());
-        ui.label(format!("Entities: {entities}"));
-        ui.separator();
-        let camera = session.camera.position();
-        ui.label(format!(
-            "Camera: ({:.1}, {:.1}, {:.1})",
-            camera.x, camera.y, camera.z
-        ));
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| task(ui, session))
-            .inner
+/// Draws the status bar and gives what was clicked. `console` gives the last message;
+/// `open_task_list` opens the list of tasks as a click would.
+pub(super) fn show(
+    ui: &mut Ui,
+    session: &EditorSession,
+    console: &ConsoleLog,
+    open_task_list: bool,
+) -> Option<NoticeAction> {
+    let layout = Layout::right_to_left(Align::Center);
+    ui.with_layout(layout, |ui| {
+        ui.spacing_mut().item_spacing.x = tokens::SPACE_8;
+        let mut action = bell(ui, session);
+        divider(ui);
+        small(ui, &camera_text(session));
+        divider(ui);
+        small(ui, &entities_text(session));
+        small(ui, &selection_text(session));
+        let running = session.tasks();
+        if !running.is_empty() {
+            divider(ui);
+            action = tasks(ui, &running, open_task_list).or(action);
+        }
+        let left = Layout::left_to_right(Align::Center);
+        let message = ui.with_layout(left, |ui| last_message(ui, console)).inner;
+        message.or(action)
     })
     .inner
 }
 
-/// What the task that runs does, laid out from the right: the bar, the units, the stage and
-/// a spinner; or that the last task failed. Gives whether it was clicked.
-fn task(ui: &mut egui::Ui, session: &EditorSession) -> bool {
-    if let Some(progress) = session.task_progress() {
-        let response = ui
-            .scope(|ui| {
-                ui.add_space(tokens::SPACE_6);
-                let bar = vec2(BAR_WIDTH, tokens::SPACE_4);
-                let (bar, _) = ui.allocate_exact_size(bar, Sense::hover());
-                progress_bar(ui, bar, progress.units.map(|units| units.fraction()));
-                if let Some(units) = progress.units {
-                    let font = egui::FontId::monospace(theme::SMALL_SIZE);
-                    let units = RichText::new(units_text(units)).font(font).weak();
-                    ui.add(Label::new(units).selectable(false));
-                }
-                ui.add(Label::new(stage_text(&progress)).selectable(false));
-                let size = tokens::ICON_SIZE_SMALL;
-                let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
-                spinner(ui, square_at_left(rect, size), ACCENT);
-            })
-            .response;
-        let response = response.interact(Sense::click());
-        let response = response.on_hover_text("Show the progress of the task");
-        return response.clicked();
+/// A label in Small text and `text.secondary`.
+fn small(ui: &mut Ui, text: &str) {
+    let text = RichText::new(text).small().color(tokens::TEXT_SECONDARY);
+    ui.add(egui::Label::new(text).selectable(false));
+}
+
+/// A short vertical line between the groups of the bar.
+fn divider(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(1.0, tokens::SPACE_12), Sense::hover());
+    let stroke = egui::Stroke::new(1.0, tokens::LINE_SUBTLE);
+    ui.painter().vline(rect.center().x, rect.y_range(), stroke);
+}
+
+/// The last line of the Console with the icon of its level, cut to the space left. Gives
+/// `ShowConsole` when it was clicked.
+fn last_message(ui: &mut Ui, console: &ConsoleLog) -> Option<NoticeAction> {
+    let notice = console.lines().last()?;
+    // The first line, with runs of spaces made one, as a program's aligned columns are.
+    let first = notice.message.lines().next().unwrap_or_default();
+    let first = first.split_whitespace().collect::<Vec<_>>().join(" ");
+    let height = tokens::ROW_HEIGHT - tokens::SPACE_4;
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+    if response.hovered() {
+        ui.painter()
+            .rect_filled(rect, tokens::RADIUS_FIELD, tokens::BG_HOVER);
     }
-    let failed = session
-        .task_end()
-        .filter(|end| matches!(end.outcome, Outcome::Failed { .. }));
-    if let Some(end) = failed {
-        let text = format!("{} failed", end.task.name());
-        ui.label(RichText::new(text).color(FAILURE));
-        let icon = theme::icon_font(tokens::ICON_SIZE_SMALL, true);
-        ui.label(RichText::new(icons::ERROR).font(icon).color(FAILURE));
+    let (glyph, colour) = level_look(notice);
+    let icon_size = tokens::ICON_SIZE_SMALL - 1.0;
+    let icon_at = rect.left_center() + vec2(tokens::SPACE_4 + icon_size * 0.5, 0.0);
+    let painter = ui.painter_at(rect);
+    let font = theme::icon_font(icon_size, true);
+    painter.text(icon_at, Align2::CENTER_CENTER, glyph, font, colour);
+    let text_left = rect.left() + tokens::SPACE_4 + icon_size + tokens::SPACE_6;
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        first.clone(),
+        egui::FontId::proportional(theme::SMALL_SIZE),
+        tokens::TEXT_SECONDARY,
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width((rect.right() - text_left).max(0.0));
+    let galley = ui.painter().layout_job(job);
+    let at = egui::pos2(text_left, rect.center().y - galley.size().y * 0.5);
+    painter.galley(at, galley, tokens::TEXT_SECONDARY);
+    // The message is the value of the button, not its name, so that a search for the
+    // words of a message finds the Console's line.
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::labeled(egui::Role::Button, true, LAST_MESSAGE);
+        info.current_text_value = Some(first.clone());
+        info
+    });
+    let tip = format!("{}\n\nClick to show the Console", notice.message);
+    response
+        .on_hover_text(tip)
+        .clicked()
+        .then_some(NoticeAction::ShowConsole)
+}
+
+/// The icon of the level of `notice` and its colour.
+fn level_look(notice: &Notice) -> (char, egui::Color32) {
+    match notice.level {
+        NoticeLevel::Info => (icons::INFO, tokens::TEXT_SECONDARY),
+        NoticeLevel::Warn => (icons::WARNING, tokens::STATE_WARNING),
+        NoticeLevel::Error => (icons::ERROR, tokens::STATE_ERROR),
     }
-    false
+}
+
+/// The number of entities of the active scene.
+fn entities_text(session: &EditorSession) -> String {
+    let entities = session
+        .active_document()
+        .map_or(0, |document| document.entities.len());
+    format!("Entities: {entities}")
+}
+
+/// The position of the camera, one decimal each.
+fn camera_text(session: &EditorSession) -> String {
+    let camera = session.camera.position();
+    format!(
+        "Camera: ({:.1}, {:.1}, {:.1})",
+        camera.x, camera.y, camera.z
+    )
 }
 
 /// What is selected: nothing, one entity by name, or how many entities. The text starts

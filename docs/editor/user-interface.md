@@ -24,7 +24,7 @@ Assets and Console share one area as two tabs.
 
 Play is green while you edit. While a game runs it is orange and cannot be pressed again, and the viewport has an orange frame with a tab at its top that says "Starting the game", "Playing in the game's window", "Playing" or "Paused". Pause is orange while paused. The tooltip of each button gives its key, and, when it is disabled, why. While the game is built and started, Play shows a spinner and a bar of the progress under it.
 
-**Build** does what File > Build does. While the build runs it shows a spinner and a bar of the progress; a click on it shows the card of the build. **Settings** opens a menu with Autosave and Autosave Every.
+**Build** does what File > Build does. While the build runs it shows a spinner and a bar of the progress; a click on it opens the list of tasks of the status bar. **Settings** opens a menu with Autosave and Autosave Every.
 
 ## Menus
 
@@ -227,12 +227,20 @@ Most diagnostic output does not appear here. It goes to the terminal that the ed
 
 ## Status bar
 
+From the left:
+
 | Field | Content |
 |---|---|
+| Last message | The last line of the Console, with the icon of its level; a click shows the Console |
+| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the pictures of the assets): a spinner, the stage, the units, a bar, the time and Cancel. With several, the first and "<n> tasks"; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
 | Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
 | Camera | Camera position |
-| At the right | While Play, Build, Run Build or Write Component Types runs: a spinner, the stage, Cargo's units and a small bar; a click shows the card of the task. After a failure: "Play failed" or "Build failed" until the card is closed. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
+| Bell | The notifications of the session; a dot marks a warning or an error not yet seen |
+
+## Notifications
+
+How work ended is said in a toast at the bottom right, above the status bar: the icon of its state, a title, one line, sometimes a link such as **Show in Console** or **Show in folder**, and a close button. A toast of success closes by itself after five seconds (not while the pointer is over it); a warning or an error stays until it is closed, and is a line of the Console too. The bell at the right end of the status bar lists every toast of the session, the newest first; **Clear** forgets them. No long work opens a dialog that blocks the editor.
 
 ## Look
 

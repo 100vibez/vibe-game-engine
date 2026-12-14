@@ -15,6 +15,7 @@ pub mod icons;
 mod inspector;
 mod layout;
 mod menu;
+mod notifications;
 mod pane_tabs;
 mod panes;
 mod play_frame;
@@ -23,7 +24,6 @@ mod saved_layout;
 mod scene_tabs;
 mod status;
 mod task_paint;
-mod task_toast;
 pub mod theme;
 mod top_bar;
 mod viewport;
@@ -78,8 +78,8 @@ pub struct EditorShell {
     inspector: inspector::InspectorState,
     console: ConsoleLog,
     dialogs: dialogs::DialogsState,
-    /// Whether the user hid the notification of the task that runs.
-    notification_hidden: bool,
+    /// The list of tasks and the toasts (`notifications`).
+    notifications: notifications::NotificationsState,
     /// Whether the Project Settings window is open.
     project_settings_open: bool,
     exit_requested: bool,
@@ -101,7 +101,7 @@ impl EditorShell {
             inspector: inspector::InspectorState::default(),
             console: ConsoleLog::default(),
             dialogs: dialogs::DialogsState::default(),
-            notification_hidden: false,
+            notifications: notifications::NotificationsState::default(),
             project_settings_open: false,
             exit_requested: false,
         }
@@ -118,14 +118,20 @@ impl EditorShell {
             .frame(top_bar::frame())
             .show(ui, |ui| self.top_bar(ui));
         egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
-        let status =
-            egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
-        if status.inner {
-            self.show_task_notification();
-        }
         self.collect_notices();
+        let open_task_list = self.notifications.take_task_list_request();
+        let status = egui::Panel::bottom("status_bar")
+            .exact_size(theme::tokens::STATUS_BAR_HEIGHT)
+            .frame(status::frame())
+            .show_separator_line(false)
+            .show(ui, |ui| {
+                status::show(ui, &self.session, &self.console, open_task_list)
+            });
+        if let Some(action) = status.inner {
+            self.perform_notice(action);
+        }
         let frame = egui::Frame::central_panel(ui.style()).inner_margin(theme::tokens::PANE_GAP);
-        let panes = egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
             let mut behavior = panes::PaneBehavior {
                 session: &mut self.session,
                 viewport: &mut self.viewport,
@@ -138,7 +144,8 @@ impl EditorShell {
             self.tree.ui(&mut behavior, ui);
         });
         self.import_requested_assets();
-        self.task_notification(&ctx, panes.response.rect);
+        self.assets.report_thumbnails(&mut self.session);
+        self.toasts_ui(&ctx, status.response.rect.top());
         self.project_settings_ui(&ctx);
         self.dialogs_ui(&ctx);
         self.session.remember_open_scenes();
