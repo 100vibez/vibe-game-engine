@@ -17,8 +17,9 @@ pub(super) struct Inputs<'a> {
     pub picture: &'a TextureView,
     pub sky: &'a TextureView,
     pub sampler: &'a Sampler,
-    /// The tables of the air: the transmittance, and the light scattered more than once.
-    pub tables: [&'a TextureView; 2],
+    /// The tables of the air: the transmittance, the light scattered more than once, and
+    /// the light of the sky on the ground.
+    pub tables: [&'a TextureView; 3],
     pub table_sampler: &'a Sampler,
 }
 
@@ -30,6 +31,7 @@ pub(super) struct Pipelines {
     pub mirrored: RenderPipeline,
     pub transmittance: RenderPipeline,
     pub multiple: RenderPipeline,
+    pub ground: RenderPipeline,
 }
 
 impl Pipelines {
@@ -75,6 +77,7 @@ impl Pipelines {
             mirrored: pipeline("fs_mirrored"),
             transmittance: pipeline("fs_transmittance"),
             multiple: pipeline("fs_multiple"),
+            ground: pipeline("fs_ground"),
             layout,
         }
     }
@@ -91,6 +94,7 @@ impl Pipelines {
             TextureView(inputs.tables[0]),
             TextureView(inputs.tables[1]),
             Sampler(inputs.table_sampler),
+            TextureView(inputs.tables[2]),
         ];
         let entries: Vec<_> = (0..)
             .zip(bindings)
@@ -176,6 +180,7 @@ fn create_layout(device: &Device) -> BindGroupLayout {
         texture(TextureViewDimension::D2),
         texture(TextureViewDimension::D2),
         sampler,
+        texture(TextureViewDimension::D2),
     ];
     let entries: Vec<_> = (0..)
         .zip(types)
