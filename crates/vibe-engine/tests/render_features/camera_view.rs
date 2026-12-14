@@ -12,7 +12,7 @@ const RED: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 const GREEN: Vec3 = Vec3::new(0.0, 1.0, 0.0);
 /// Where the small spheres are: a red one near the camera and a green one far away.
 const NEAR: Vec3 = Vec3::new(-1.5, 1.0, 2.0);
-const FAR: Vec3 = Vec3::new(2.5, -0.5, -8.0);
+const FAR: Vec3 = Vec3::new(0.5, -0.5, -8.0);
 
 /// The middle of what is red (channel 0) or green (channel 1).
 fn middle(picture: &RgbaImage, channel: usize) -> Vec2 {
