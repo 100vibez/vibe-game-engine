@@ -33,6 +33,7 @@ macro_rules! version {
     };
 }
 
+mod air;
 mod background;
 mod compute;
 mod debug;
@@ -107,6 +108,8 @@ pub struct FrameTargets {
     pub lamp_shadows: Option<BufferHandle>,
     /// The probes with the indirect light: their textures and their buffers.
     pub probes: Option<TextureHandle>,
+    /// The volume of the air between the camera and the surfaces.
+    pub air: Option<TextureHandle>,
     /// Ambient occlusion.
     pub occlusion: Option<TextureHandle>,
     /// Base colour and metallic, for deferred lighting.
@@ -244,7 +247,9 @@ mod tests {
         let pipeline = build_forward_plus_pipeline(&config, &world, &mut FrameFeatures::default())
             .expect("pipeline builds");
 
-        assert_eq!(pipeline.graph.pass_count(), 5);
+        // The air, the G-buffer, the sky, the light of the surfaces, transparent objects and
+        // the tone mapping.
+        assert_eq!(pipeline.graph.pass_count(), 6);
         assert_ne!(pipeline.resources.output, pipeline.resources.hdr);
         assert!(pipeline.resources.motion_vectors.is_none());
     }
@@ -296,7 +301,8 @@ mod tests {
             .expect("pipeline builds");
         let order: Vec<_> = pipeline.graph.execution_order().map(|p| p.name()).collect();
 
-        let expected = "shadows local_shadows indirect_light gbuffer motion_vectors hiz_generate \
+        let expected =
+            "shadows local_shadows indirect_light air_volume gbuffer motion_vectors hiz_generate \
             ssao skybox opaque ssr transparent taa scale exposure bloom tonemap";
         assert_eq!(order.join(" "), expected);
     }
