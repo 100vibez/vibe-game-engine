@@ -20,27 +20,27 @@ const SCALE: u32 = 16;
 /// Samples along each side of a texel that the reference has at least.
 const SAMPLES_OF_A_TEXEL: u32 = 8;
 /// Frames in which the camera moves by one pixel.
-const STEPS: u32 = 4;
+pub const STEPS: u32 = 4;
 
 const PICTURE: &str = "bumps.png";
 const PICTURE_SETTINGS: &str = "bumps.png.vmeta";
 
 /// Pixels along each side of the picture.
-const SIZE: u32 = 128;
+pub const SIZE: u32 = 128;
 /// What the camera sees of the panel, across and down, in metres.
-const VIEW: f32 = 2.0;
+pub const VIEW: f32 = 2.0;
 const FOV_DEGREES: f32 = 40.0;
 /// Where the light of the sun goes, before it is made length 1.
-const SUN: Vec3 = Vec3::new(0.10, -0.16, -1.0);
-const IRRADIANCE: f32 = 100.0;
+pub const SUN: Vec3 = Vec3::new(0.10, -0.16, -1.0);
+pub const IRRADIANCE: f32 = 100.0;
 
 /// A black panel, so that all light is the highlight of the sun.
 pub struct Panel {
-    roughness: f32,
+    pub roughness: f32,
     /// Texels along each side of a pixel, as a power of two.
-    distance: i32,
+    pub distance: i32,
     /// The normal map.
-    pixels: Vec<u8>,
+    pub pixels: Vec<u8>,
 }
 
 /// What the engine should draw.
@@ -58,6 +58,12 @@ impl Panel {
             distance,
             pixels: bumps::normal_map(slope),
         }
+    }
+
+    /// How often the normal map repeats in a metre.
+    pub fn repeats(&self) -> f32 {
+        let pixels = SIZE as f32 / VIEW;
+        pixels * 2.0_f32.powi(self.distance) / bumps::SIDE as f32
     }
 
     /// The frames as a game draws them, with one sample for each pixel.
@@ -136,9 +142,6 @@ impl Panel {
     }
 
     fn document(&self) -> SceneDocument {
-        // How often the normal map repeats in a metre.
-        let pixels = SIZE as f32 / VIEW;
-        let repeats = pixels * 2.0_f32.powi(self.distance) / bumps::SIDE as f32;
         let mut doc = SceneDocument::new("Panel");
         let _ = doc
             .spawn("Camera")
@@ -153,7 +156,7 @@ impl Panel {
             roughness: self.roughness,
             metallic: 0.0,
             texture_mapping: TextureMapping::Box,
-            uv_scale: Vec2::splat(repeats),
+            uv_scale: Vec2::splat(self.repeats()),
             ..Material::from_rgb(0.0, 0.0, 0.0)
         };
         // The front of the cube is at z = 0, and larger than the view.
@@ -170,12 +173,12 @@ impl Panel {
 }
 
 /// How far the camera has moved in a frame, in pixels.
-fn moved(step: u32) -> Vec2 {
+pub fn moved(step: u32) -> Vec2 {
     Vec2::new(1.0, 0.37).normalize() * step as f32 / STEPS as f32
 }
 
 /// The place of the camera, moved along the panel by this many pixels.
-fn eye(pixels: Vec2) -> Vec3 {
+pub fn eye(pixels: Vec2) -> Vec3 {
     let distance = 0.5 * VIEW / (0.5 * FOV_DEGREES.to_radians()).tan();
     (pixels * VIEW / SIZE as f32).extend(distance)
 }

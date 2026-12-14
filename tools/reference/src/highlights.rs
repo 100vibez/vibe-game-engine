@@ -9,7 +9,11 @@
 //! The plan and the results are in `devlog/research/study-normal-spread.md`.
 
 mod bumps;
+mod candidates;
+mod limits;
 mod panel;
+
+pub use limits::run as compare_candidates;
 
 use std::path::Path;
 
@@ -24,6 +28,9 @@ use panel::{Panel, Reference};
 const SURFACES: [(f32, f32); 5] = [(0.1, 0.05), (0.1, 0.2), (0.2, 0.1), (0.3, 0.2), (0.5, 0.2)];
 /// Texels along each side of a pixel, as a power of two. The first is close by.
 const DISTANCES: [i32; 6] = [-2, 0, 1, 2, 3, 4];
+
+/// Where the pictures are saved.
+const FOLDER: &str = "target/reference/highlights";
 
 /// How far a picture is from the reference. All but the flicker is the mean of the frames.
 struct Row {
@@ -41,31 +48,51 @@ struct Row {
 pub fn run() -> Result<(), String> {
     println!("| Roughness | Slope | Texels | Brightness | Brightest | Difference | FLIP | Flicker | Flicker of the reference | Noise of the reference |");
     println!("|---|---|---|---|---|---|---|---|---|---|");
-    let folder = Path::new("target/reference/highlights");
+    let folder = Path::new(FOLDER);
     std::fs::create_dir_all(folder).map_err(|err| err.to_string())?;
+    for_each_panel(|(roughness, slope, distance), panel, reference| {
+        let Reference { frames, noise } = reference;
+        let drawn = panel.drawn()?;
+        let file = format!("roughness-{roughness}-slope-{slope}-distance-{distance}.png");
+        compare::picture(&frames[0], &drawn[0])
+            .save(folder.join(file))
+            .map_err(|err| err.to_string())?;
+        let row = compared(frames, &drawn);
+        println!(
+            "| {roughness} | {slope} | {} | {} | {:.3} | {:.3} | {noise:.3} |",
+            2.0_f32.powi(distance),
+            row.text(),
+            flicker(&drawn) / mean(frames),
+            flicker(frames) / mean(frames),
+        );
+        Ok(())
+    })
+}
+
+/// Calls `each` with the roughness, the slope and the distance of every panel, the panel and
+/// its reference.
+fn for_each_panel(
+    mut each: impl FnMut((f32, f32, i32), &Panel, &Reference) -> Result<(), String>,
+) -> Result<(), String> {
     for (roughness, slope) in SURFACES {
         for distance in DISTANCES {
             let panel = Panel::new(roughness, slope, distance);
-            let Reference { frames, noise } = panel.reference()?;
-            let drawn = panel.drawn()?;
-            let file = format!("roughness-{roughness}-slope-{slope}-distance-{distance}.png");
-            compare::picture(&frames[0], &drawn[0])
-                .save(folder.join(file))
-                .map_err(|err| err.to_string())?;
-            let row = compared(&frames, &drawn);
-            println!(
-                "| {roughness} | {slope} | {} | {:.2} | {:.2} | {:.3} | {:.4} | {:.3} | {:.3} | {noise:.3} |",
-                2.0_f32.powi(distance),
-                row.brightness,
-                row.brightest,
-                row.difference,
-                row.seen,
-                flicker(&drawn) / mean(&frames),
-                flicker(&frames) / mean(&frames),
-            );
+            each((roughness, slope, distance), &panel, &panel.reference()?)?;
         }
     }
     Ok(())
+}
+
+impl Row {
+    fn text(&self) -> String {
+        let Self {
+            brightness,
+            brightest,
+            difference,
+            seen,
+        } = self;
+        format!("{brightness:.2} | {brightest:.2} | {difference:.3} | {seen:.4}")
+    }
 }
 
 fn compared(truth: &[Rgba32FImage], drawn: &[Rgba32FImage]) -> Row {
