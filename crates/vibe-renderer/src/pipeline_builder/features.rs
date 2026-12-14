@@ -10,6 +10,7 @@ use super::scene::{
     Cascades, Probes, ScreenSpaceContactShadows, ScreenSpaceOcclusion, ScreenSpaceReflections,
     SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight, SurfaceSettings,
 };
+use super::sprites::SpritesInWorld;
 use super::text::WorldTexts;
 use crate::feature::{Reads, RenderFeature};
 use crate::game_feature::{Added, GameFeature, Point};
@@ -38,6 +39,8 @@ pub struct FrameFeatures {
     surface_light: Option<SurfaceLight>,
     reflections: Option<ScreenSpaceReflections>,
     transparent: Option<SortedBlended>,
+    /// The sprites, from [`Self::draw_sprites`] on.
+    sprites: Option<SpritesInWorld>,
     /// The texts in the world, when [`Self::draws_world_text`].
     world_text: Option<WorldTexts>,
     draws_world_text: bool,
@@ -53,6 +56,14 @@ pub struct FrameFeatures {
 }
 
 impl FrameFeatures {
+    /// Puts the pass for sprites into the frames that are put together from now on, and returns
+    /// whether it was not there. A game without a sprite does not pay for it.
+    pub fn draw_sprites(&mut self) -> bool {
+        let first = self.sprites.is_none();
+        self.sprites.get_or_insert_default();
+        first
+    }
+
     /// Puts the pass for texts in the world into the frames that are put together from now on,
     /// and returns whether it was not there. A game without such a text does not pay for it.
     pub fn draw_world_text(&mut self) -> bool {
@@ -169,6 +180,7 @@ impl FrameFeatures {
             [
                 chosen(&mut self.reflections),
                 chosen(&mut self.transparent),
+                chosen(&mut self.sprites),
                 chosen(&mut self.world_text),
             ]
             .into_iter()

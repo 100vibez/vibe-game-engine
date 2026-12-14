@@ -15,6 +15,7 @@ use super::kept_bind_groups::KeptBindGroups;
 use super::outputs::PassOutputs;
 use super::targets::TargetViews;
 use crate::objects::{CameraLists, ObjectTable};
+use crate::sprite::SpriteFrame;
 use crate::text::WorldTextFrame;
 
 /// Unique identifier for a node in the pass system.
@@ -109,6 +110,8 @@ pub struct PassResources {
     pub surface_format: TextureFormat,
     /// Everything that can be drawn.
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
+    /// The sprites, from the first one on.
+    pub sprites: Option<SpriteFrame>,
     /// The texts in the world, from the first one on.
     pub world_text: Option<WorldTextFrame>,
     /// What the camera sees of it.
@@ -164,6 +167,7 @@ impl Default for PassResources {
             delta_time: 0.0,
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
+            sprites: None,
             world_text: None,
             camera_lists: Arc::default(),
             light_version: 0,
