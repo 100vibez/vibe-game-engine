@@ -208,7 +208,7 @@ fn req_text_002_6_the_render_scale_does_not_change_the_overlay() {
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let mut world = World::new();
-    let scene = extract_scene_data(&mut world, state.aspect_ratio());
+    let scene = extract_scene_data(&mut world, state.dimensions());
     state
         .render_graph_frame(&view, &scene, Stores::of(&world), 1.0 / 60.0)
         .expect("frame");

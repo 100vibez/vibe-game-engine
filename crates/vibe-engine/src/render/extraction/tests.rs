@@ -42,7 +42,7 @@ fn camera_view_follows_the_parent() {
         Parent(parent),
     ));
     compute_global_transforms(&mut world);
-    let before = collect_camera_data(&mut world, 1.0);
+    let before = collect_camera_data(&mut world, (1, 1));
     // Turned to the left, the parent's -Z is -X in the world. The parent's
     // scale moves the camera further out, but does not scale the view.
     assert_close(before.position, Vec3::new(4.0, 2.0, 0.0));
@@ -55,7 +55,7 @@ fn camera_view_follows_the_parent() {
         .position
         .z = 5.0;
     compute_global_transforms(&mut world);
-    let after = collect_camera_data(&mut world, 1.0);
+    let after = collect_camera_data(&mut world, (1, 1));
     assert_close(after.position, Vec3::new(4.0, 2.0, 5.0));
 }
 
@@ -65,7 +65,7 @@ fn camera_at_the_origin_has_a_finite_view() {
     let mut world = World::new();
     world.spawn((Transform::default(), Camera::default()));
     compute_global_transforms(&mut world);
-    let camera = collect_camera_data(&mut world, 1.0);
+    let camera = collect_camera_data(&mut world, (1, 1));
     assert!(camera.view.is_finite());
     assert_close(camera.view.transform_point3(Vec3::NEG_Z), Vec3::NEG_Z);
 }
@@ -77,7 +77,7 @@ fn shading_uses_the_world_position_of_the_camera() {
     let parent = spawn_parent(&mut world);
     world.spawn((at(Vec3::Y), Camera::default(), Parent(parent)));
     compute_global_transforms(&mut world);
-    let camera = collect_camera_data(&mut world, 1.0);
+    let camera = collect_camera_data(&mut world, (1, 1));
     let uniform = CameraUniformPbr::from_matrices(camera.view, camera.projection, camera.position);
     let [x, y, z, _] = uniform.camera_position;
     assert_close(Vec3::new(x, y, z), Vec3::new(10.0, 2.0, 0.0));
@@ -124,7 +124,7 @@ fn a_cycle_of_parents_does_not_hang_the_reading_of_the_world() {
     world.spawn((at(Vec3::Z), PointLight::default(), Parent(second)));
 
     compute_global_transforms(&mut world);
-    let camera = collect_camera_data(&mut world, 1.0);
+    let camera = collect_camera_data(&mut world, (1, 1));
     let lights = collect_lights(&mut world);
 
     // The world transforms of a cycle are computed once each, so they have some value.

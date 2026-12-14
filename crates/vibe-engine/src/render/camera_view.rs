@@ -3,9 +3,9 @@
 use glam::Vec2;
 use vibe_core::ecs::{world_system, SystemOrder, World};
 use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowInput};
-use vibe_renderer::{Camera, CameraView};
+use vibe_renderer::CameraView;
 
-use super::extraction::{active_camera, world_transform};
+use super::extraction::{active_camera, drawn_view};
 use super::ScreenSize;
 
 /// Writes the resource [`CameraView`] at the start of every frame: how the active camera
@@ -64,8 +64,7 @@ fn note_camera_view(world: &mut World) {
 fn last_view(world: &mut World) -> Option<CameraView> {
     let size = *world.get_resource::<ScreenSize>()?;
     let entity = active_camera(world)?;
-    let place = world_transform(world, entity);
-    let camera = world.get::<Camera>(entity)?;
+    let view = drawn_view(world, entity, (size.width, size.height))?;
     let size = Vec2::new(size.width as f32, size.height as f32);
-    Some(CameraView::new(camera, place, size))
+    Some(CameraView::new(&view.camera, view.place, size))
 }
