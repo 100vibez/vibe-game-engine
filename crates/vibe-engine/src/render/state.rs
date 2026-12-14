@@ -158,7 +158,7 @@ impl RenderState {
             err
         })?;
 
-        let sky = SceneSky::new(&context.device, &context.queue, features.reads_sky());
+        let sky = SceneSky::new();
         let targets = Targets::new(&context.device, &pipeline_config, width, height);
 
         // Create default textures

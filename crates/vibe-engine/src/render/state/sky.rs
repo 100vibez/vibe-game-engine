@@ -43,20 +43,17 @@ pub(super) struct SceneSky {
 }
 
 impl SceneSky {
-    /// Draws the maps of the built-in sky, if the frame reads them.
-    pub fn new(device: &Device, queue: &Queue, is_read: bool) -> Self {
-        let sky = Skybox::procedural();
+    /// Has no maps yet. The first frame that reads the sky draws them, with the sky of its
+    /// scene: maps drawn here with another sky would be drawn again in that frame, which
+    /// on a software driver takes as long as several frames.
+    pub fn new() -> Self {
         let light = SkyLight {
             sun: None,
             exposure: 1.0,
         };
-        let source = SkySource::BuiltIn {
-            intensity: sky.intensity,
-            sun: None,
-        };
         Self {
-            maps: is_read.then(|| SkyMaps::new(device, queue, &source)),
-            shown: Shown::Scene(sky, light),
+            maps: None,
+            shown: Shown::Scene(Skybox::procedural(), light),
             picture: None,
             waiting: false,
             version: 0,
