@@ -362,6 +362,8 @@ pub(crate) struct FrameEffects<'a> {
     pub lamp_shadows: Option<(&'a TextureView, &'a Buffer, &'a Sampler)>,
     /// The probes of indirect light, and the sampler of their pictures.
     pub probes: Option<(&'a ProbeResources, &'a Sampler)>,
+    /// The volume of the air between the camera and the surfaces, and its sampler.
+    pub air: Option<(&'a TextureView, &'a Sampler)>,
 }
 
 /// The bind group of a pass for group 6.
@@ -391,6 +393,9 @@ pub(crate) fn fog_bind_group(
             (7, TextureView(&probes.depth)),
             (8, Sampler(sampler)),
         ]);
+    }
+    if let Some((volume, sampler)) = effects.air {
+        resources.extend([(10, TextureView(volume)), (11, Sampler(sampler))]);
     }
     let entries: Vec<_> = resources
         .into_iter()

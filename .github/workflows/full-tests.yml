@@ -1,0 +1,114 @@
+name: Full tests
+
+# Runs every test on develop, also the slow ones that pull requests do not wait for
+# (`.config/nextest.toml`; CONTRIBUTING.md, section 7.7).
+on:
+  schedule:
+    # Every two hours, and not at a full hour, when GitHub starts many scheduled runs late.
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # As in ci.yml, so that the cache of its test jobs fits.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+# One run at a time. A later one waits.
+concurrency:
+  group: full-tests
+
+jobs:
+  # A commit that was tested is not tested again, unless the run is started by hand.
+  changes:
+    name: Look for new commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.last.outputs.new }}
+    steps:
+      - id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          new=true
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            tested=$(gh run list --workflow full-tests.yml --branch "$GITHUB_REF_NAME" --limit 20 \
+              --json headSha,conclusion \
+              --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // empty')
+            if [ "$tested" = "$GITHUB_SHA" ]; then
+              new=false
+            fi
+          fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "A commit that was not tested yet: $new"
+
+  test:
+    name: Every test
+    needs: changes
+    if: ${{ needs.changes.outputs.new == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: scripts/ci_packages.sh libasound2-dev libudev-dev mesa-vulkan-drivers xvfb libxkbcommon-x11-0
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          # Reuses the cache saved by the test jobs of ci.yml and never saves its own.
+          shared-key: test
+          save-if: false
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+
+      - name: cargo nextest run
+        env:
+          VIBE_REQUIRE_GPU: "1"
+        run: |
+          set -o pipefail
+          cargo nextest run --all-features 2>&1 | tee full-tests.log
+
+      # The editor's window test (REQ-EDITOR-005) is reported as ignored without a display.
+      # It gets a virtual one here, so that no other test sees a display.
+      - name: Editor window test on a virtual display
+        env:
+          VIBE_REQUIRE_GPU: "1"
+        # The same build as the step before: selecting the package would build again.
+        run: |
+          set -o pipefail
+          xvfb-run -a cargo nextest run --all-features -E 'package(vibe-editor) & binary(=window)' 2>&1 | tee -a full-tests.log
+
+      # Nobody waits for this run, so a failure is written where it is seen.
+      - name: Report failed tests in an issue
+        if: ${{ failure() && github.ref == 'refs/heads/develop' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/full_tests_failure.sh full-tests.log
+
+      - name: Upload the pictures of failed snapshot tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-failures
+          path: |
+            crates/**/tests/snapshots/**/*.new.png
+            crates/**/tests/snapshots/**/*.diff.png
+          if-no-files-found: ignore

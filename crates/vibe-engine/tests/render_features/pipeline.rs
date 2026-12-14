@@ -82,7 +82,10 @@ fn combination(bits: u32, fxaa: bool, taa: bool) -> RenderConfig {
 // REQ-RND-029, criterion 2: the frame that a game gets without saying anything draws the scene.
 #[test]
 fn the_default_frame_draws_the_scene() {
-    let shot = require_gpu!(sample_scene().shoot("default_frame", &RenderConfig::default(), 1));
+    let mut scene = sample_scene();
+    let shot = require_gpu!(scene
+        .sky()
+        .shoot("default_frame", &RenderConfig::default(), 1));
     let cube = shot.color(Vec3::new(-1.5, 1.0, 1.0));
     assert!(cube.x > cube.y + 0.1, "the red cube: {cube}");
 }

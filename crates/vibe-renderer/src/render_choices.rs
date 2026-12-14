@@ -8,8 +8,8 @@ use crate::contact_shadows::ContactShadowSettings;
 use crate::fxaa::FxaaSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
 use crate::slots::{
-    Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Reflections, Smoothing,
-    SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
+    Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -103,6 +103,8 @@ pub struct RenderChoices {
     pub reflections: Quality,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
+    /// The air between the camera and the surfaces, as a volume of its default size.
+    pub aerial_perspective: bool,
     /// How edges are smoothed.
     pub smoothing: SmoothingChoice,
     /// How bright the picture is made.
@@ -126,6 +128,7 @@ impl Default for RenderChoices {
             contact_shadows: false,
             reflections: Quality::Off,
             transparent: Transparent::SortedBlended,
+            aerial_perspective: true,
             smoothing: SmoothingChoice::Off,
             exposure: ExposureChoice::Fixed,
             bloom: false,
@@ -193,6 +196,11 @@ impl RenderChoices {
                 Reflections::ScreenSpace(tier.ssr_settings())
             });
         config.transparent = self.transparent;
+        config.aerial_perspective = if self.aerial_perspective {
+            AerialPerspective::default()
+        } else {
+            AerialPerspective::None
+        };
         config.smoothing = match self.smoothing {
             SmoothingChoice::Off => Smoothing::None,
             SmoothingChoice::Fast => Smoothing::Fast(FxaaSettings::default()),
@@ -264,6 +272,20 @@ mod tests {
             .contains("sun_shadow"));
         let word = serde_json::from_str::<RenderChoices>(r#"{ "sun_shadows": "Highest" }"#);
         assert!(word.expect_err("unknown").to_string().contains("Highest"));
+    }
+
+    // REQ-RND-055, criterion 4
+    #[test]
+    fn req_rnd_055_the_air_is_a_choice_that_is_on_by_default() {
+        let on = RenderChoices::default().config();
+        assert_eq!(on.aerial_perspective, AerialPerspective::default());
+        assert!(matches!(
+            on.aerial_perspective,
+            AerialPerspective::Volume(_)
+        ));
+        let off: RenderChoices =
+            serde_json::from_str(r#"{ "aerial_perspective": false }"#).expect("the choice is read");
+        assert_eq!(off.config().aerial_perspective, AerialPerspective::None);
     }
 
     // REQ-RND-052, criterion 3

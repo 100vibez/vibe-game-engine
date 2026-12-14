@@ -25,7 +25,8 @@ fn many_samples(scene: &TestScene) -> Option<image::RgbaImage> {
     const TIMES: u32 = 4;
     let size = (WIDTH * TIMES, HEIGHT * TIMES);
     crate::gpu_driver::keep_driver_loaded();
-    let renderer = HeadlessRenderer::new(scene.doc.clone(), config(false), size.0, size.1);
+    let config = scene.with_light(&config(false));
+    let renderer = HeadlessRenderer::new(scene.doc.clone(), config, size.0, size.1);
     let large = renderer.ok()?.render(1).expect("frame should render");
     let linear = |v: u8| (f32::from(v) / 255.0).powf(2.2);
     Some(image::RgbaImage::from_fn(WIDTH, HEIGHT, |x, y| {
@@ -225,12 +226,12 @@ fn req_rnd_021_no_old_picture_is_mixed_in_after_a_pause() {
         let mut renderer = before.renderer(&config(true))?;
         renderer.run(ROUND).expect("frames should render");
         if pause {
-            renderer.set_config(config(false));
+            renderer.set_config(before.with_light(&config(false)));
         }
         move_bar(&mut renderer, 2.0);
         if pause {
             renderer.run(3).expect("frames should render");
-            renderer.set_config(config(true));
+            renderer.set_config(before.with_light(&config(true)));
         }
         Some(renderer.render_hdr(1).expect("a frame should render"))
     };

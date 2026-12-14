@@ -3,7 +3,8 @@
 //
 // `SurfaceShader::source` (pbr/surface_shader.rs) joins it with one file of each slot that
 // reaches into it, and with the entry points. The slots are called through `sun_reaches`,
-// `lamp_reaches`, `contact_reaches`, `screen_occlusion_at` and `light_around`.
+// `lamp_reaches`, `contact_reaches`, `screen_occlusion_at`, `light_around` and
+// `air_between`.
 
 // ============================================================================
 // Constants
@@ -469,6 +470,19 @@ struct Surface {
     pixel: vec2<i32>,
 }
 
+/// What the air between the camera and a place does to the light from there: the part that
+/// it lets through, and the light that it scatters towards the camera on the way. The slot
+/// `air` gives it (`air_between`).
+struct Air {
+    through: vec3<f32>,
+    light: vec3<f32>,
+}
+
+/// The light of a place as the camera receives it through `air`.
+fn through_air(light: vec3<f32>, air: Air) -> vec3<f32> {
+    return light * air.through + air.light;
+}
+
 /// Light that a surface sends to the camera, before tone mapping.
 /// How bright the mirrored surroundings are in the result of `light_of`. The pass for
 /// reflections takes them away where it knows better.
@@ -501,12 +515,14 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let mirrored = energy.reflected * surroundings.mirrored * occlusion;
     light += mirrored;
 
-    // Fog is light, too, so it comes before tone mapping.
+    // The air and fog are light, too, so they come before tone mapping. The fog of the
+    // scene is nearer to the camera than the air of the sky, which reaches far.
     // The glow arrives with the exposure of the camera, as the lights have it.
     let eye = camera.camera_position.xyz;
     let glow = surface.emissive;
-    let foggy = apply_fog(light + glow, surface.position, eye);
-    let without = apply_fog(light + glow - mirrored, surface.position, eye);
+    let air = air_between(surface.position);
+    let foggy = apply_fog(through_air(light + glow, air), surface.position, eye);
+    let without = apply_fog(through_air(light + glow - mirrored, air), surface.position, eye);
     mirrored_light = dot(foggy - without, vec3<f32>(0.2126, 0.7152, 0.0722));
     return min(foggy, vec3<f32>(MAX_LIGHT));
 }

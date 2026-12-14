@@ -15,6 +15,7 @@
 //! - [`RenderContext`] - Direct wgpu state access
 
 // Module declarations
+mod air_volume;
 mod blit;
 mod bloom;
 mod brdf_lut;
@@ -90,10 +91,13 @@ pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use pixel_art::PixelArtView;
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
-pub use sky::{PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, Skybox, SkyboxUniform};
+pub use sky::{
+    AirSource, PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, Skybox, SkyboxUniform,
+};
 pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
+pub use air_volume::AirVolumeSettings;
 pub use bloom::{BloomPipeline, BloomSettings, BLOOM_SHADER, DEFAULT_BLOOM_MIP_LEVELS};
 pub use brdf_lut::{BrdfLut, DEFAULT_BRDF_LUT_SIZE, DEFAULT_SAMPLE_COUNT};
 pub use context::RenderContext;
@@ -114,8 +118,8 @@ pub use pipeline_config::{
 };
 pub use render_choices::{ExposureChoice, Quality, RenderChoices, SmoothingChoice};
 pub use slots::{
-    Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Reflections, Smoothing,
-    SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
+    Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

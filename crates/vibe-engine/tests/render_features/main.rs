@@ -8,6 +8,7 @@
 //! GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
 mod active_camera;
+mod aerial_perspective;
 mod air_model;
 mod ambient_occlusion;
 mod blended_order;
