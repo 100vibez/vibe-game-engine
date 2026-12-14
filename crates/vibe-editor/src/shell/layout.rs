@@ -156,6 +156,15 @@ pub(super) fn toggle_pane(tree: &mut Tree<Pane>, pane: Pane) {
     }
 }
 
+/// Shows `pane`, if it is in the layout, and in a group of tabs brings it to the front.
+pub(super) fn show_pane(tree: &mut Tree<Pane>, pane: Pane) {
+    let Some(tile) = tree.tiles.find_pane(&pane) else {
+        return;
+    };
+    tree.set_visible(tile, true);
+    tree.make_active(|id, _| id == tile);
+}
+
 /// The id of the tree of panes, the same for the default and a restored layout.
 pub(super) fn tree_id() -> egui::Id {
     egui::Id::unique("editor_panes")

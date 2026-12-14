@@ -115,7 +115,7 @@ The viewport shows the active scene from an orbit camera, drawn by the engine as
 | Grid | Shows or hides the grid. On at the start |
 | Play, Pause, Stop | See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
 
-The text next to the buttons says "Editing", "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled, and Stop ends it, also when it only writes the component types.
+The text next to the buttons says "Editing", "Starting" (while the game is built and started), "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled, and Stop ends it, also when it only writes the component types.
 
 ### Camera
 
@@ -193,6 +193,7 @@ Most diagnostic output does not appear here. It goes to the terminal that the ed
 | Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
 | Camera | Camera position |
+| At the right | While Play, Build, Run Build or Write Component Types runs: a spinner, the stage, Cargo's units and a small bar; a click shows the card of the task. After a failure: "Play failed" or "Build failed" until the card is closed. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
 
 ## Window title
 

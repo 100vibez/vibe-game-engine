@@ -95,6 +95,16 @@ pub fn click_menu(harness: &mut Shell, menu: &str, item: &str) {
     harness.run();
 }
 
+/// Clicks `item` of `menu` and draws one frame, in which the click is acted on. The next
+/// frame of the editor would already look at a program that the item started, and a fast
+/// program may have ended by then; a test that asks whether the program runs asks here.
+pub fn click_menu_once(harness: &mut Shell, menu: &str, item: &str) {
+    harness.get_by_label(menu).click();
+    harness.run();
+    harness.get_by_label(item).click();
+    harness.step();
+}
+
 pub fn click(harness: &mut Shell, label: &str) {
     harness.get_by_label(label).click();
     harness.run();

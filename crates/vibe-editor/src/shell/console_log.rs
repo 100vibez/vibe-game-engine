@@ -19,6 +19,10 @@ pub struct ConsoleLog {
     /// Whether each level of [`CONSOLE_LEVELS`] is shown, in the same order.
     shown: [bool; 3],
     search: String,
+    /// The message of the line to scroll to in the next frame.
+    reveal: Option<String>,
+    /// The message of the line that is marked, after it was revealed.
+    marked: Option<String>,
 }
 
 impl Default for ConsoleLog {
@@ -27,6 +31,8 @@ impl Default for ConsoleLog {
             lines: VecDeque::new(),
             shown: [true; 3],
             search: String::new(),
+            reveal: None,
+            marked: None,
         }
     }
 }
@@ -45,6 +51,26 @@ impl ConsoleLog {
     /// Removes every kept line. The filters and the search text stay.
     pub fn clear(&mut self) {
         self.lines.clear();
+        self.marked = None;
+    }
+
+    /// Scrolls the Console, in its next frame, to the newest line with the message
+    /// `message`, and marks that line, as Show in Console does for the first error of a
+    /// task (REQ-EDITOR-087).
+    pub fn reveal(&mut self, message: String) {
+        self.reveal = Some(message.clone());
+        self.marked = Some(message);
+    }
+
+    /// The message to scroll to in this frame, once.
+    pub(super) fn take_reveal(&mut self) -> Option<String> {
+        self.reveal.take()
+    }
+
+    /// The message of the line that is marked, if any.
+    #[must_use]
+    pub fn marked(&self) -> Option<&str> {
+        self.marked.as_deref()
     }
 
     /// The number of kept lines.
