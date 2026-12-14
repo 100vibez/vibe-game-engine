@@ -35,7 +35,7 @@ fn app() -> App {
 fn frame(app: &mut App, length: Duration) -> ExtractedSceneData {
     app.world_mut().resource_mut::<Clock>().set_frame(length);
     app.update();
-    extract_scene_data(app.world_mut(), 1.0)
+    extract_scene_data(app.world_mut(), (1, 1))
 }
 
 /// Runs frames until `count` fixed steps have run in all of them, and one frame more, which

@@ -131,7 +131,7 @@ pub mod prelude {
     };
 
     // ===== SPRITES =====
-    pub use crate::renderer::{PictureRect, Sprite};
+    pub use crate::renderer::{PictureRect, PixelArtView, Sprite};
 
     // ===== MENUS =====
     pub use crate::ui::{BoxLook, Menu, MenuLook, MenuPressed, MenuState};

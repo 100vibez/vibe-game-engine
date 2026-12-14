@@ -43,6 +43,7 @@ mod pbr;
 mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
+mod pixel_art;
 mod slots;
 mod ssao;
 pub mod ssr;
@@ -86,6 +87,7 @@ pub use material::{
 };
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
+pub use pixel_art::PixelArtView;
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 pub use sky::{SkyMaps, SkyPicture, SkySource, Skybox, SkyboxUniform};
 pub use vertex::Vertex;

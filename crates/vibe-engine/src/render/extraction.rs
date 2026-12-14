@@ -25,12 +25,14 @@ use crate::asset_loading::Named;
 mod active_camera;
 mod between_steps;
 mod buffers;
+mod pixel_art;
 mod sprites;
 mod texts;
 mod view_height;
 pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
+pub(crate) use pixel_art::{drawn_view, ArtGrid};
 pub(crate) use sprites::{collect_sprites, ExtractedSprites, SpriteToDraw};
 pub(crate) use texts::{
     collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,
@@ -214,17 +216,24 @@ pub(crate) struct CameraData {
     pub position: Vec3,
     pub near: f32,
     pub far: f32,
+    /// The grid that sprites are drawn on, if the camera keeps pixel art sharp.
+    pub art_grid: Option<ArtGrid>,
 }
 
 /// Collects the data of the camera that the frame is drawn from (see [`active_camera`]).
 ///
-/// The `aspect` ratio is passed explicitly to avoid coupling with render state.
+/// The `size` of the picture is passed explicitly to avoid coupling with render state.
 /// If no camera is active, returns a default camera looking at the origin.
-pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData {
+pub(crate) fn collect_camera_data(world: &mut World, size: (u32, u32)) -> CameraData {
+    let aspect = size.0 as f32 / size.1 as f32;
     let from_scene = active_camera(world).and_then(|entity| {
-        let camera = world.get::<Camera>(entity)?.clone();
-        let place = world_transform(world, entity);
-        Some(camera_data(world, place, &camera, aspect))
+        pixel_art::warn_if_unusable(world, entity);
+        let view = drawn_view(world, entity, size)?;
+        let data = camera_data(world, view.place, &view.camera, aspect);
+        Some(CameraData {
+            art_grid: view.art_grid,
+            ..data
+        })
     });
 
     // Default camera if none in scene
@@ -240,6 +249,7 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
             position: camera_pos,
             near,
             far,
+            art_grid: None,
         }
     })
 }
@@ -264,6 +274,7 @@ pub(crate) fn camera_data(
         position,
         near,
         far,
+        art_grid: None,
     }
 }
 
@@ -414,9 +425,9 @@ pub(crate) struct ExtractedSceneData {
 ///
 /// This is the main entry point for the extraction phase, collecting
 /// camera, lights, and entities in a single pass.
-pub(crate) fn extract_scene_data(world: &mut World, aspect: f32) -> ExtractedSceneData {
+pub(crate) fn extract_scene_data(world: &mut World, size: (u32, u32)) -> ExtractedSceneData {
     between_steps::find_drawn_places(world);
-    let camera = collect_camera_data(world, aspect);
+    let camera = collect_camera_data(world, size);
     extract_from(world, camera)
 }
 
@@ -433,7 +444,8 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     };
     named.extend(sky_picture.flatten().map(Named::Sky));
     let texts = collect_texts(world);
-    let world_texts = collect_world_texts(world);
+    let mut world_texts = collect_world_texts(world);
+    pixel_art::place_texts(&camera, &mut world_texts);
     let fonts = world_texts.iter().filter_map(|text| text.text.font);
     named.extend(texts.fonts().chain(fonts).map(Named::Font));
     let sprites = collect_sprites(world);

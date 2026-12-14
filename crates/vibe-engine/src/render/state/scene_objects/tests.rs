@@ -55,7 +55,7 @@ fn picture() -> EncodedImage {
 /// table up to date with the world. Returns the number of objects in the table.
 fn update(state: &mut RenderState, world: &mut World) -> usize {
     compute_global_transforms(world);
-    let scene = extract_scene_data(world, 1.0);
+    let scene = extract_scene_data(world, (1, 1));
     state.bring_objects_up_to_date(&scene.entities, Stores::of(world));
     let table = state.objects.read().expect("the table of objects");
     table.objects().len()
@@ -140,7 +140,7 @@ fn req_asset_009_a_frame_takes_one_finished_copy_with_a_budget_of_zero() {
         world.spawn((Transform::default(), Mesh::cube(), textured(name)));
     }
     // The handles are made when the world is read. Every asset is loaded before a frame.
-    extract_scene_data(&mut world, 1.0);
+    extract_scene_data(&mut world, (1, 1));
     let names = world.resource::<AssetNames>();
     let model = names.find::<GltfScene>("now.gltf").expect("a handle");
     let mut models = Assets::<GltfScene>::default();
@@ -192,7 +192,7 @@ fn req_asset_005_a_sky_picture_that_is_loaded_later_is_shown_from_then_on() {
     let mut world = World::new();
     world.spawn(Skybox::from_picture("late.hdr"));
     let update = |state: &mut RenderState, world: &mut World| {
-        let scene = extract_scene_data(world, 1.0);
+        let scene = extract_scene_data(world, (1, 1));
         let (device, queue) = (&state.context.device, &state.context.queue);
         let (sky, picture) = (scene.skybox.as_ref(), scene.sky_picture);
         state

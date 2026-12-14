@@ -294,3 +294,37 @@ fn req_phys_003_a_program_without_physics_gets_nothing() {
     assert!(!app.world().contains_resource::<StepPoses>());
     assert!(!app.world().contains_resource::<DrawnPlaces>());
 }
+
+// REQ-RND-049, criterion 3: the place between two steps is found first.
+#[test]
+fn req_rnd_049_a_camera_on_a_body_is_drawn_at_the_whole_pixel_nearest_to_the_body() {
+    const PIXEL: f32 = 1.0 / 8.0;
+    let mut app = app();
+    let body = mover(&mut app, RigidBodyType::Dynamic);
+    let camera = (
+        Transform::from_xyz(0.0, 0.0, 10.0),
+        Camera::orthographic(10.0, 0.1, 100.0),
+        vibe_renderer::PixelArtView::new(1.0 / PIXEL),
+    );
+    let world = app.world_mut();
+    let camera = world.spawn(camera);
+    world.set_parent(camera, body).expect("a parent");
+    run_steps(&mut app, 2);
+
+    let mut places = Vec::new();
+    for _ in 0..30 {
+        let scene = frame(&mut app, FRAME);
+        let (body, drawn) = (position(drawn(&scene, body)).x, scene.camera.position.x);
+        // The picture has one pixel, which is an odd number: half of it goes to the right.
+        let half = 0.5 * (1.0 / PIXEL).recip();
+        let pixels = (drawn - half) / PIXEL;
+        assert!((pixels - pixels.round()).abs() < 1e-3, "{drawn}");
+        assert!(
+            (drawn - half - body).abs() < 0.51 * PIXEL,
+            "{body}: {drawn}"
+        );
+        places.push(pixels.round());
+    }
+    places.dedup();
+    assert!(places.len() > 5, "the camera moves: {places:?}");
+}
