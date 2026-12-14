@@ -3,6 +3,9 @@
 use crate::game_process::{GameLine, GameStream};
 use crate::session::{Notice, NoticeLevel};
 
+/// What the Console writes before each line of a program of the game.
+pub(super) const PROGRAM_OUTPUT: &str = "game: ";
+
 /// The notice of a line of the program, after `game: `. A line that starts with `error` or
 /// has `ERROR` is an error, one that starts with `warning` or has `WARN` a warning, as
 /// Cargo and the log of the engine write them; any other line is information.
@@ -21,7 +24,7 @@ pub(super) fn game_line_notice(line: &GameLine) -> Notice {
     };
     Notice {
         level,
-        message: format!("game: {}", line.text),
+        message: format!("{PROGRAM_OUTPUT}{}", line.text),
     }
 }
 

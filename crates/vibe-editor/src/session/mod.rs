@@ -5,7 +5,9 @@
 //! loaded project and the preferences. Every user action that changes that state is a method here.
 //!
 //! The interface ([`crate::shell`]) calls these methods and draws the state in its next frame.
-//! It reads [`EditorSession::take_notices`] to show messages in the console.
+//! It reads [`EditorSession::take_notices`] to show messages in the console,
+//! [`EditorSession::tasks`] for the long work in the status bar and
+//! [`EditorSession::open_toasts`] for the toasts.
 
 mod activity;
 mod autosave;
@@ -22,6 +24,9 @@ mod play;
 mod project;
 mod rendering;
 mod scenes;
+mod task_toasts;
+mod tasks;
+mod toasts;
 mod values;
 mod view_flags;
 mod view_mode;
@@ -53,6 +58,9 @@ pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
 pub use rendering::{viewport_config, RenderSource};
 pub use scenes::{SaveOutcome, UnsavedScene};
+pub(crate) use tasks::clock;
+pub use tasks::{TaskId, TaskStatus};
+pub use toasts::{PostedToast, Toast, ToastId, ToastLevel, ToastLink, TOAST_LIFE};
 pub use view_mode::ViewMode;
 
 /// How important a [`Notice`] is.
@@ -73,6 +81,15 @@ pub struct Notice {
     pub level: NoticeLevel,
     /// The text to show.
     pub message: String,
+}
+
+impl Notice {
+    /// Whether the notice is a line that a program of the game wrote, such as Cargo's
+    /// `Compiling` lines, rather than a message of the editor.
+    #[must_use]
+    pub fn is_program_output(&self) -> bool {
+        self.message.starts_with(game_notices::PROGRAM_OUTPUT)
+    }
 }
 
 /// The editor's state and its operations.
@@ -114,6 +131,10 @@ pub struct EditorSession {
     task: Option<activity::Activity>,
     /// How the last task ended, for the interface to say.
     task_end: Option<TaskEnd>,
+    /// The work in the background that the status bar lists with the task.
+    task_list: tasks::TaskList,
+    /// The toasts of the session.
+    toasts: toasts::Toasts,
     transform_drag: Option<viewport::TransformDrag>,
     picture: picture::PictureState,
     /// The render settings of the open project.
@@ -165,6 +186,8 @@ impl EditorSession {
             game: None,
             task: None,
             task_end: None,
+            task_list: tasks::TaskList::default(),
+            toasts: toasts::Toasts::default(),
             transform_drag: None,
             picture: picture::PictureState::default(),
             rendering: rendering::ProjectRendering::default(),
