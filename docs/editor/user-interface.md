@@ -1,6 +1,6 @@
 # User Interface
 
-From top to bottom the window has a menu bar, a row of scene tabs, an area with five panes, and a status bar.
+From top to bottom the window has a top bar, a row of scene tabs, an area with five panes, and a status bar.
 
 By default the panes are arranged like this:
 
@@ -13,6 +13,18 @@ By default the panes are arranged like this:
 ```
 
 Assets and Console share one area as two tabs.
+
+## Top bar
+
+| Where | What |
+|---|---|
+| Left | The editor's mark and the menus |
+| Middle | Play, Pause and Stop, centred on the window. See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
+| Right | The name of the open project (its folder when the pointer rests on it), **Build** and **Settings** |
+
+Play is green while you edit. While a game runs it is orange and cannot be pressed again, and the viewport has an orange frame with a tab at its top that says "Starting the game", "Playing in the game's window", "Playing" or "Paused". Pause is orange while paused. The tooltip of each button gives its key, and, when it is disabled, why. While the game is built and started, Play shows a spinner and a bar of the progress under it.
+
+**Build** does what File > Build does. While the build runs it shows a spinner and a bar of the progress; a click on it shows the card of the build. **Settings** opens a menu with Autosave and Autosave Every.
 
 ## Menus
 
@@ -118,9 +130,6 @@ The viewport shows the active scene from an orbit camera, drawn by the engine as
 | Local | Makes the handles of the gizmo follow the [rotation of the entity](entity-operations.md#world-and-local-axes). Off at the start |
 | Focus | Brings the selected entities into view. Disabled with nothing selected |
 | Grid | Shows or hides the grid. On at the start |
-| Play, Pause, Stop | See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
-
-The text next to the buttons says "Editing", "Starting" (while the game is built and started), "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled, and Stop ends it, also when it only writes the component types.
 
 ### Camera
 
