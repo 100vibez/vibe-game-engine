@@ -245,7 +245,9 @@ fn apply_tonemapping(hdr: vec3<f32>, mode: u32, white_point: f32) -> vec3<f32> {
 /// Adds bloom, applies exposure and converts HDR to displayable colours.
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let scene = textureSample(hdr_texture, hdr_sampler, in.uv).rgb;
+    // The picture has the size of the target. Its pixel is read as it is, because a filter may
+    // add a little of the pixels beside it, which shows next to a hard edge.
+    let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
     let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
     let hdr = max((scene + bloom * params.bloom_intensity) * params.exposure * automatic.x, vec3(0.0));
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));

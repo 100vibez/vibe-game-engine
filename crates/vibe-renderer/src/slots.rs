@@ -12,7 +12,7 @@ use crate::pipeline_config::{AutoExposure, QualityTier};
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
 
-/// How solid objects are lit. Transparent ones are always lit when they are drawn.
+/// How solid objects are drawn and lit. Transparent ones are always lit when they are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Surface {
     /// Objects draw their materials first, and all of them are lit at once afterwards. It is
@@ -21,6 +21,10 @@ pub enum Surface {
     Deferred,
     /// Objects are lit when they are drawn.
     Forward,
+    /// Solid objects and the sky are not drawn. The picture starts with the colour
+    /// [`RenderConfig::background`](crate::RenderConfig::background), and everything else of
+    /// the frame is drawn over it.
+    None,
 }
 
 /// The shadows of the sun.

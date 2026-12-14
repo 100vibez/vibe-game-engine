@@ -286,6 +286,7 @@ mod tests {
         let surface = match c.surface {
             Surface::Deferred => "deferred",
             Surface::Forward => "forward",
+            Surface::None => "none",
         };
         let sun = match c.sun_shadows {
             SunShadows::Cascades(_) => "cascades",

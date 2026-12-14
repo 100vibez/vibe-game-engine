@@ -432,7 +432,7 @@ impl ObjectMotion {
                 && object.kind != SurfaceKind::Transparent
                 && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
         });
-        if list.is_empty() {
+        if list.is_empty() || !resources.settings.draws_solid() {
             return Ok(());
         }
         let now = resources.camera_projection_unjittered * resources.camera_view;

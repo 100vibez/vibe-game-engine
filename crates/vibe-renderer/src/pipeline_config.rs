@@ -176,8 +176,16 @@ pub struct RenderConfig {
     pub lamp_shadows: LampShadows,
     /// Light that arrives from around a place.
     pub indirect_light: IndirectLight,
-    /// How solid objects are lit.
+    /// How solid objects are drawn and lit.
     pub surface: Surface,
+    /// The colour behind everything in a frame without a surface ([`Surface::None`]). With the
+    /// others, the sky is there.
+    ///
+    /// Red, green and blue as a picture file stores them and colour pickers show them (sRGB),
+    /// not linear as the colours of materials and lights: `[0x1d, 0x2b, 0x53]` is the colour
+    /// `#1d2b53` on the screen, when nothing after it changes the picture, as in
+    /// [`RenderConfig::for_2d`].
+    pub background: [u8; 3],
     /// Ambient occlusion.
     pub occlusion: Occlusion,
     /// Short shadows where objects touch.
@@ -209,6 +217,7 @@ impl Default for RenderConfig {
             lamp_shadows: LampShadows::None,
             indirect_light: IndirectLight::SkyOnly,
             surface: Surface::Deferred,
+            background: [0; 3],
             occlusion: Occlusion::None,
             contact_shadows: ContactShadows::None,
             reflections: Reflections::SkyOnly,
@@ -252,9 +261,43 @@ impl Default for DebugSettings {
 pub enum ConfigError {
     #[error("output scale must be > 0")]
     InvalidOutputScale,
+    /// A setting whose job is done on the surfaces of solid objects, in a frame without them.
+    #[error(
+        "`{setting}` needs the surfaces of solid objects, and `surface` is `Surface::None`: \
+         choose `{without}`, or another surface"
+    )]
+    NeedsSurface {
+        /// The field of [`RenderConfig`].
+        setting: &'static str,
+        /// The version of it that a frame without a surface can have.
+        without: &'static str,
+    },
 }
 
 impl RenderConfig {
+    /// The frame of a 2D game: no solid objects, no transparent ones, no sky, no light and no
+    /// tone mapping.
+    ///
+    /// A colour that is drawn over [`RenderConfig::background`] reaches the screen as it is
+    /// stored in its picture. Smoothing, bloom and the features of the game can be chosen as in
+    /// every frame.
+    ///
+    /// ```
+    /// use vibe_renderer::RenderConfig;
+    ///
+    /// let mut config = RenderConfig::for_2d();
+    /// config.background = [0x1d, 0x2b, 0x53];
+    /// ```
+    #[must_use]
+    pub fn for_2d() -> Self {
+        Self {
+            surface: Surface::None,
+            transparent: Transparent::None,
+            tonemapping: Tonemapping::None,
+            ..Self::default()
+        }
+    }
+
     /// The settings of reflections on the screen, if they are chosen, with what follows from
     /// the rest of the configuration.
     #[must_use]
@@ -282,8 +325,33 @@ impl RenderConfig {
         if self.output.scale <= 0.0 {
             return Err(ConfigError::InvalidOutputScale);
         }
+        if self.surface == Surface::None {
+            self.validate_without_surface()?;
+        }
 
         Ok(())
+    }
+
+    /// Finds a setting that works on the surfaces of solid objects.
+    fn validate_without_surface(&self) -> Result<(), ConfigError> {
+        let chosen = [
+            (
+                self.occlusion != Occlusion::None,
+                ("occlusion", "Occlusion::None"),
+            ),
+            (
+                self.contact_shadows != ContactShadows::None,
+                ("contact_shadows", "ContactShadows::None"),
+            ),
+            (
+                self.reflections != Reflections::SkyOnly,
+                ("reflections", "Reflections::SkyOnly"),
+            ),
+        ];
+        match chosen.into_iter().find(|(is_chosen, _)| *is_chosen) {
+            Some((_, (setting, without))) => Err(ConfigError::NeedsSurface { setting, without }),
+            None => Ok(()),
+        }
     }
 }
 
@@ -303,5 +371,32 @@ mod tests {
     fn validate_accepts_default() {
         let config = RenderConfig::default();
         assert_eq!(config.validate(), Ok(()));
+    }
+
+    // REQ-RND-043, criterion 5
+    #[test]
+    fn req_rnd_043_what_needs_a_surface_is_refused_by_its_name() {
+        type Change = fn(&mut RenderConfig);
+        let settings: [(&str, Change); 3] = [
+            ("occlusion", |c| {
+                c.occlusion = Occlusion::ScreenSpace(SsaoSettings::default());
+            }),
+            ("contact_shadows", |c| {
+                c.contact_shadows = ContactShadows::ScreenSpace(Default::default());
+            }),
+            ("reflections", |c| {
+                c.reflections = Reflections::ScreenSpace(SsrSettings::default());
+            }),
+        ];
+        assert_eq!(RenderConfig::for_2d().validate(), Ok(()));
+        for (name, choose) in settings {
+            let mut config = RenderConfig::for_2d();
+            choose(&mut config);
+            let error = config.validate().expect_err(name).to_string();
+            assert!(error.contains(&format!("`{name}`")), "{error}");
+            assert!(error.contains("`Surface::None`"), "{error}");
+            config.surface = Surface::Deferred;
+            assert_eq!(config.validate(), Ok(()), "{name} with a surface");
+        }
     }
 }
