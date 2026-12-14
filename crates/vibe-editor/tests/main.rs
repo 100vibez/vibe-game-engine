@@ -27,6 +27,7 @@ mod model_thumbnails;
 #[path = "play_game/main.rs"]
 mod play_game;
 mod play_mode;
+mod project_settings;
 mod save_dialogs;
 mod scene_format;
 mod scene_tabs;

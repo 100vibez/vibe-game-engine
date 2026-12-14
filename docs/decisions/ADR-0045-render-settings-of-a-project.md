@@ -47,13 +47,15 @@ Option 1 is a second description of the same frame, which ADR-0010 wanted to avo
 ### 5. While the camera moves
 
 1. **The same settings.** Smoothing follows the motion as it does in a game, and the probes measure again when their grid follows the camera, as in a game.
-2. **A cheaper set while the camera moves**, the full one when it stops. The picture would jump at each stop, and the cost of a frame is that of the game, which runs at the size of a whole window.
+2. **A cheaper set while the camera moves**, the full one when it stops. The picture would jump at each stop.
+
+Measured on the M5 with the courtyard of the demo, the camera moving in every frame, the time of a whole frame by the clock with the picture read back: 11.8 ms (median; 13.3 ms at most) with the settings of the demo at 1914 × 1000 pixels, the size of the viewport in a window of 1512 × 900 points, against 5.4 ms with the viewport's settings of before. The game at 2560 × 1440 takes 21.3 ms in the same measure. The full settings stay interactive in the viewport.
 
 ## Decision
 
 Option 1 for each.
 
-- **`Config/Rendering.json`.** `vibe_engine::renderer::RenderChoices` is the content, with `serde`; `RenderChoices::config()` gives the `RenderConfig`, `RenderChoices::apply_to` writes its slots into one that the code made. `vibe_engine::RENDERING_FILE` names the file, and `render_choices_of(&Project)` reads it: `Ok(None)` when it is not there. A field that is not known is an error, so that a word written wrong is not ignored.
+- **`Config/Rendering.json`.** `vibe_engine::renderer::RenderChoices` is the content, with `serde`; `RenderChoices::config()` gives the `RenderConfig`, `RenderChoices::apply_to` writes its slots into one that the code made. `vibe_engine::RENDERING_FILE` names the file, `rendering_file(config_dir)` gives its path, `read_render_choices` reads it (`Ok(None)` when it is not there) and `write_render_choices` writes it. A field that is not known is an error, so that a word written wrong is not ignored. The enums of the slots that need no settings (`Surface`, `IndirectLight`, `Transparent`, `Tonemapping`) are written by their own names.
 - **The game.** `Game::project` reads the file. When the app is made, its choices are applied over the configuration of `Game::render_pipeline_config`, or over the default. A file that cannot be read is written to the log, with the file and the reason, and the game draws with the configuration of the code.
 - **The demo** keeps its settings in `demo/project/Config/Rendering.json` and no longer sets them in code.
 - **New projects** get the file, with the choices of the demo, so that a new scene has shadows, bounced light and ambient occlusion in the viewport and in the game.
@@ -61,12 +63,13 @@ Option 1 for each.
 - **Settling.** `SceneRenderer::is_settled` says whether the last picture is the one that the renderer keeps showing. A change of the scene, of the camera, of the size or of the configuration starts it again. The viewport asks for frames until it is true.
 - **Project Settings.** `Edit > Project Settings...` opens a window with one row for each choice. A change is in the next picture of the viewport and written to the file at once. The window says which file it writes, that a game's code can add its own features, and that the game reads the file when it starts.
 
-The public names are for the maintainer to choose: `RenderChoices`, `ShadowQuality`, the other enums of the choices, `RENDERING_FILE`, `render_choices_of`, `SceneRenderer::configure` and `SceneRenderer::is_settled`; in the editor `EditorSession::render_choices`, `set_render_choices` and `RenderSource`.
+The public names are for the maintainer to choose: `RenderChoices`, `Quality`, `SmoothingChoice`, `ExposureChoice`, `RENDERING_FILE`, `rendering_file`, `read_render_choices`, `write_render_choices`, `SceneRenderer::configure`, `SceneRenderer::config` and `SceneRenderer::is_settled`; in the editor `EditorSession::render_choices`, `set_render_choices`, `read_render_choices`, `rendering_file`, `viewport_render` and `RenderSource`.
 
 ## Consequences
 
 - What the user sees in the viewport is what the player sees, for every slot that the file describes. A game that adds its own features, or chooses its own version of a slot, in code is drawn without them in the viewport; the Project Settings say that the viewport cannot draw them.
-- After a change the viewport draws for up to some seconds before it rests: about 400 frames while the probes measure a large scene, 32 for smoothing alone. The editor uses the GPU as a game does during that time. A still scene with a still camera costs nothing.
+- After a change the viewport draws for up to some seconds before it rests: about 400 frames while the probes measure a large scene, 32 for smoothing alone. With the courtyard the editor drew 476 frames after it opened, in about four seconds, and none after that. The editor uses the GPU as a game does during that time. A still scene with a still camera costs nothing.
 - The finer settings of each version (the radius of the occlusion, the steps of the reflections) can only be set in code. A game that sets them in code and has the file gets the tier's set in their place, since the file replaces the slot. A later field of the file can carry them.
 - A game that starts without a project (`Game::scene`) reads no file and draws as before.
-- The unit test that failed when the viewport's configuration got an effect that needs several frames goes; REQ-EDITOR-068's criterion 6 holds through `is_settled`.
+- The unit test that failed when the viewport's configuration got an effect that needs several frames goes; REQ-EDITOR-068's criterion 6 holds through `is_settled`, and its comparison with the game is made with the settings of a new project.
+- `Camera` and `Projection` of the renderer can be compared (`PartialEq`), so that the renderer sees whether the camera of the caller moved.

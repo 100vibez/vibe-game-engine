@@ -37,6 +37,8 @@ pub(super) enum Action {
     Duplicate,
     Delete,
     SelectAll,
+    /// Show the Project Settings window.
+    ProjectSettings,
     CreateEmpty,
     /// Enter play mode.
     Play,
@@ -131,7 +133,7 @@ impl EditorShell {
             // A program of the game belongs to the project that is open.
             Action::NewProject | Action::OpenProject => editing && !session.game_running(),
             Action::NewScene | Action::OpenScene => editing,
-            Action::SaveProject => session.project.is_some(),
+            Action::SaveProject | Action::ProjectSettings => session.project.is_some(),
             Action::WriteComponentTypes => {
                 let named = session.project.as_ref();
                 let named = named.is_some_and(|p| p.descriptor.game.is_some());
@@ -228,6 +230,7 @@ impl EditorShell {
             Action::ResetLayout => self.reset_layout(),
             Action::SetLayout(preset) => self.tree = preset.tree(),
             Action::About => self.about(),
+            Action::ProjectSettings => self.show_project_settings(),
             _ => self.perform_play(action),
         }
     }

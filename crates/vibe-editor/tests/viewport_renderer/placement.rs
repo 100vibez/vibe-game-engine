@@ -26,7 +26,7 @@ fn req_editor_069_a_child_is_drawn_where_a_game_draws_it() {
     document.get_entity_mut(child).expect("child").parent = Some(parent);
     let linked = viewport.render(&mut shell);
     assert!(differing(&unlinked, &linked) > 500, "the parent moves it");
-    assert_same_picture(&linked, &picture_of_a_game(&shell.session));
+    assert_same_picture(&linked, &picture_of_a_game(&shell.session, 1));
 
     // The same cube as a root at the place that the parent gives it.
     let document = shell.session.active_document_mut().expect("scene");
@@ -99,7 +99,7 @@ fn req_editor_070_two_thousand_cubes_are_drawn() {
     let mut viewport = Viewport::new();
     let whole = viewport.render(&mut shell);
     save("after_2000_cubes", &whole);
-    assert_same_picture(&whole, &picture_of_a_game(&shell.session));
+    assert_same_picture(&whole, &picture_of_a_game(&shell.session, 1));
 
     // The last one is there: without it the picture changes.
     let document = shell.session.active_document_mut().expect("scene");

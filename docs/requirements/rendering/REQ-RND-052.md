@@ -5,7 +5,7 @@
 | ID | REQ-RND-052 |
 | Area | Rendering |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #681; ADR-0045 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 

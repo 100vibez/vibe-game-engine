@@ -5,7 +5,7 @@
 | ID | REQ-RND-053 |
 | Area | Rendering |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #681; ADR-0045 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -29,7 +29,16 @@ The editor draws a picture only when something changed (REQ-EDITOR-005). Light t
 
 ## Verification
 
-Tests on a GPU or a software driver, `req_rnd_053_*` in `crates/vibe-engine/src/render/scene_renderer/tests.rs`.
+Tests on a GPU or a software driver in `crates/vibe-engine/tests/render_features/settling.rs`:
+
+| Criterion | Test |
+|---|---|
+| 1, 2, 6 | `req_rnd_053_a_change_makes_the_picture_unsettled` |
+| 3, 7 | `req_rnd_053_temporal_smoothing_settles_after_32_pictures` |
+| 4 | `req_rnd_053_the_probes_keep_it_unsettled_while_they_measure` |
+| 5 | `req_rnd_053_adapting_exposure_settles_after_its_time` |
+
+Criterion 7, that the loaded models and pictures stay, is checked by inspection of `SceneRenderer::configure` in `crates/vibe-engine/src/render/scene_renderer/settle.rs`: it changes the configuration of the render state and keeps the world and its stores.
 
 ## Notes
 

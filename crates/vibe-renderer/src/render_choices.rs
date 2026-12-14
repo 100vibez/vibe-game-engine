@@ -1,0 +1,281 @@
+//! The render settings of a project, as a file holds them: a choice for each slot of the
+//! frame, which the engine turns into a [`RenderConfig`] (REQ-RND-052, ADR-0045).
+
+use serde::{Deserialize, Serialize};
+
+use crate::bloom::BloomSettings;
+use crate::contact_shadows::ContactShadowSettings;
+use crate::fxaa::FxaaSettings;
+use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
+use crate::slots::{
+    Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Reflections, Smoothing,
+    SunShadows, Surface, Transparent,
+};
+
+/// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Quality {
+    /// The effect is not drawn.
+    #[default]
+    Off,
+    /// [`QualityTier::Low`].
+    Low,
+    /// [`QualityTier::Medium`].
+    Medium,
+    /// [`QualityTier::High`].
+    High,
+    /// [`QualityTier::Ultra`].
+    Ultra,
+}
+
+impl Quality {
+    /// Every quality, from none to the highest.
+    pub const ALL: [Self; 5] = [Self::Off, Self::Low, Self::Medium, Self::High, Self::Ultra];
+
+    /// The tier of the quality, or `None` for [`Quality::Off`].
+    #[must_use]
+    pub fn tier(self) -> Option<QualityTier> {
+        match self {
+            Self::Off => None,
+            Self::Low => Some(QualityTier::Low),
+            Self::Medium => Some(QualityTier::Medium),
+            Self::High => Some(QualityTier::High),
+            Self::Ultra => Some(QualityTier::Ultra),
+        }
+    }
+}
+
+/// How edges are smoothed: the version of [`Smoothing`], with its default settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum SmoothingChoice {
+    /// [`Smoothing::None`].
+    #[default]
+    Off,
+    /// [`Smoothing::Fast`].
+    Fast,
+    /// [`Smoothing::Temporal`].
+    Temporal,
+}
+
+/// How bright the picture is made: the version of [`Exposure`], with its default settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ExposureChoice {
+    /// [`Exposure::Fixed`]: the exposure of the camera.
+    #[default]
+    Fixed,
+    /// [`Exposure::Adapting`].
+    Adapting,
+}
+
+/// The render settings of a project: one choice for each slot of the frame.
+///
+/// A file of the project holds them (`Config/Rendering.json`, ADR-0045). A field that the
+/// file leaves out has the value of [`RenderChoices::default`], which is the frame of
+/// [`RenderConfig::default`]. A field that is not known is an error.
+///
+/// ```
+/// use vibe_renderer::{Quality, RenderChoices, RenderConfig};
+///
+/// let choices: RenderChoices = serde_json::from_str(r#"{ "sun_shadows": "High" }"#)?;
+/// assert_eq!(choices.sun_shadows, Quality::High);
+/// assert_eq!(RenderChoices::default().config(), RenderConfig::default());
+/// # Ok::<(), serde_json::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RenderChoices {
+    /// How solid objects are drawn and lit.
+    pub surface: Surface,
+    /// The colour behind everything when there is no surface, as
+    /// [`RenderConfig::background`] has it.
+    pub background: [u8; 3],
+    /// The shadows of the sun.
+    pub sun_shadows: Quality,
+    /// The shadows of point and spot lights.
+    pub lamp_shadows: Quality,
+    /// Light that arrives from around a place.
+    pub indirect_light: IndirectLight,
+    /// Ambient occlusion on the screen.
+    pub ambient_occlusion: Quality,
+    /// Short shadows where objects touch.
+    pub contact_shadows: bool,
+    /// Reflections on the screen. Off leaves the reflections of the sky.
+    pub reflections: Quality,
+    /// Objects that show what is behind them.
+    pub transparent: Transparent,
+    /// How edges are smoothed.
+    pub smoothing: SmoothingChoice,
+    /// How bright the picture is made.
+    pub exposure: ExposureChoice,
+    /// A glow around bright parts.
+    pub bloom: bool,
+    /// The curve that turns the light of the picture into colours for the display.
+    pub tonemapping: Tonemapping,
+}
+
+impl Default for RenderChoices {
+    /// The frame of [`RenderConfig::default`].
+    fn default() -> Self {
+        Self {
+            surface: Surface::Deferred,
+            background: [0; 3],
+            sun_shadows: Quality::Off,
+            lamp_shadows: Quality::Off,
+            indirect_light: IndirectLight::SkyOnly,
+            ambient_occlusion: Quality::Off,
+            contact_shadows: false,
+            reflections: Quality::Off,
+            transparent: Transparent::SortedBlended,
+            smoothing: SmoothingChoice::Off,
+            exposure: ExposureChoice::Fixed,
+            bloom: false,
+            tonemapping: Tonemapping::ACES,
+        }
+    }
+}
+
+impl RenderChoices {
+    /// The choices that a new project starts with: shadows of the high tier, light that
+    /// bounces in probes, ambient occlusion and reflections of the medium tier, contact
+    /// shadows, bloom and temporal smoothing.
+    #[must_use]
+    pub fn for_new_project() -> Self {
+        Self {
+            sun_shadows: Quality::High,
+            lamp_shadows: Quality::High,
+            indirect_light: IndirectLight::Probes,
+            ambient_occlusion: Quality::Medium,
+            contact_shadows: true,
+            reflections: Quality::Medium,
+            smoothing: SmoothingChoice::Temporal,
+            bloom: true,
+            ..Self::default()
+        }
+    }
+
+    /// The configuration of these choices, with the default of everything else.
+    #[must_use]
+    pub fn config(&self) -> RenderConfig {
+        let mut config = RenderConfig::default();
+        self.apply_to(&mut config);
+        config
+    }
+
+    /// Puts these choices into the slots of `config`. The game's features
+    /// ([`RenderConfig::added`]), the output and the debug settings stay as they are.
+    pub fn apply_to(&self, config: &mut RenderConfig) {
+        config.surface = self.surface;
+        config.background = self.background;
+        config.sun_shadows = self
+            .sun_shadows
+            .tier()
+            .map_or(SunShadows::None, SunShadows::of);
+        config.lamp_shadows = self
+            .lamp_shadows
+            .tier()
+            .map_or(LampShadows::None, LampShadows::of);
+        config.indirect_light = self.indirect_light;
+        config.occlusion = self
+            .ambient_occlusion
+            .tier()
+            .map_or(Occlusion::None, |tier| {
+                Occlusion::ScreenSpace(tier.ssao_settings())
+            });
+        config.contact_shadows = if self.contact_shadows {
+            ContactShadows::ScreenSpace(ContactShadowSettings::default())
+        } else {
+            ContactShadows::None
+        };
+        config.reflections = self
+            .reflections
+            .tier()
+            .map_or(Reflections::SkyOnly, |tier| {
+                Reflections::ScreenSpace(tier.ssr_settings())
+            });
+        config.transparent = self.transparent;
+        config.smoothing = match self.smoothing {
+            SmoothingChoice::Off => Smoothing::None,
+            SmoothingChoice::Fast => Smoothing::Fast(FxaaSettings::default()),
+            SmoothingChoice::Temporal => Smoothing::Temporal,
+        };
+        config.exposure = match self.exposure {
+            ExposureChoice::Fixed => Exposure::Fixed,
+            ExposureChoice::Adapting => Exposure::Adapting(AutoExposure::default()),
+        };
+        config.bloom = if self.bloom {
+            Bloom::Glow(BloomSettings::default())
+        } else {
+            Bloom::None
+        };
+        config.tonemapping = self.tonemapping;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ssao::SsaoSettings;
+
+    // REQ-RND-052, criterion 2
+    #[test]
+    fn req_rnd_052_the_default_choices_are_the_default_frame() {
+        assert_eq!(RenderChoices::default().config(), RenderConfig::default());
+        let empty: RenderChoices = serde_json::from_str("{}").expect("an empty file is read");
+        assert_eq!(empty, RenderChoices::default());
+    }
+
+    // REQ-RND-052, criterion 2
+    #[test]
+    fn req_rnd_052_a_choice_gives_the_ready_set_of_its_tier() {
+        let config = RenderChoices::for_new_project().config();
+        let expected = RenderConfig {
+            sun_shadows: SunShadows::of(QualityTier::High),
+            lamp_shadows: LampShadows::of(QualityTier::High),
+            indirect_light: IndirectLight::Probes,
+            occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
+            contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
+            reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
+            bloom: Bloom::Glow(BloomSettings::default()),
+            smoothing: Smoothing::Temporal,
+            ..Default::default()
+        };
+        assert_eq!(config, expected);
+    }
+
+    // REQ-RND-052, criterion 1
+    #[test]
+    fn req_rnd_052_the_choices_are_written_and_read_by_their_names() {
+        let choices = RenderChoices::for_new_project();
+        let text = serde_json::to_string_pretty(&choices).expect("written");
+        assert!(text.contains(r#""sun_shadows": "High""#), "{text}");
+        assert!(text.contains(r#""indirect_light": "Probes""#), "{text}");
+        assert!(text.contains(r#""smoothing": "Temporal""#), "{text}");
+        let read: RenderChoices = serde_json::from_str(&text).expect("read");
+        assert_eq!(read, choices);
+    }
+
+    // REQ-RND-052, criterion 1
+    #[test]
+    fn req_rnd_052_a_field_or_a_word_that_is_not_known_is_refused() {
+        let field = serde_json::from_str::<RenderChoices>(r#"{ "sun_shadow": "High" }"#);
+        assert!(field
+            .expect_err("unknown")
+            .to_string()
+            .contains("sun_shadow"));
+        let word = serde_json::from_str::<RenderChoices>(r#"{ "sun_shadows": "Highest" }"#);
+        assert!(word.expect_err("unknown").to_string().contains("Highest"));
+    }
+
+    // REQ-RND-052, criterion 3
+    #[test]
+    fn req_rnd_052_what_the_choices_do_not_describe_stays() {
+        let mut config = RenderConfig::default();
+        config.output.exposure = 1.5;
+        config.debug.hiz_mip = 2;
+        config.occlusion = Occlusion::ScreenSpace(SsaoSettings::default());
+        RenderChoices::default().apply_to(&mut config);
+        assert_eq!(config.output.exposure, 1.5);
+        assert_eq!(config.debug.hiz_mip, 2);
+        assert_eq!(config.occlusion, Occlusion::None);
+    }
+}

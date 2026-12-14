@@ -19,6 +19,7 @@ mod open_scenes;
 mod picture;
 mod play;
 mod project;
+mod rendering;
 mod scenes;
 mod values;
 mod viewport;
@@ -47,6 +48,7 @@ pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
 pub(crate) use picture::{Look, MarkerKind, Visible};
 pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
+pub use rendering::{viewport_config, RenderSource};
 pub use scenes::{SaveOutcome, UnsavedScene};
 
 /// How important a [`Notice`] is.
@@ -104,6 +106,8 @@ pub struct EditorSession {
     task_end: Option<TaskEnd>,
     transform_drag: Option<viewport::TransformDrag>,
     picture: picture::PictureState,
+    /// The render settings of the open project.
+    rendering: rendering::ProjectRendering,
     shapes: Shapes,
     clipboard: Vec<EntityData>,
     last_autosave: Option<Instant>,
@@ -150,6 +154,7 @@ impl EditorSession {
             task_end: None,
             transform_drag: None,
             picture: picture::PictureState::default(),
+            rendering: rendering::ProjectRendering::default(),
             shapes: Shapes::default(),
             clipboard: Vec::new(),
             last_autosave: None,

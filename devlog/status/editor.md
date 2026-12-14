@@ -37,6 +37,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Progress of Play and Build: stage, Cargo's units, time, Cancel, start of the game, first error | 084 to 087 |
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
+| The project's render settings in the viewport, Project Settings (ADR-0045) | 095, 096 |
 
 ## Measures (2026-12-13)
 

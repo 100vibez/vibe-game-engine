@@ -38,6 +38,7 @@ mod scene_depth;
 mod scene_missing;
 mod scene_renderer;
 mod settings;
+mod settling;
 mod shadow_maps;
 mod shadows;
 mod sprites;

@@ -1,0 +1,140 @@
+//! A scene renderer says when its picture has settled (REQ-RND-053).
+
+use vibe_engine::math::Vec3;
+use vibe_engine::renderer::{AutoExposure, Exposure, IndirectLight, RenderConfig, Smoothing};
+use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
+
+use crate::common::{matte, sun_light};
+use crate::scene_renderer::{eye, lens, Caller};
+
+/// More pictures than any effect of the engine needs to settle.
+const AT_MOST: u32 = 2000;
+
+/// A floor, a box and the sun.
+fn scene() -> SceneDocument {
+    let mut scene = SceneDocument::new("Settling");
+    let floor = scene.spawn_plane().scale(10.0, 1.0, 10.0);
+    floor.material(matte(0.5, 0.5, 0.5)).build();
+    let cube = scene.spawn_cube().position(0.0, 0.5, 0.0);
+    cube.material(matte(0.8, 0.3, 0.2)).build();
+    let sun = scene
+        .spawn("Sun")
+        .component("DirectionalLight", &sun_light());
+    sun.build();
+    scene
+}
+
+/// A renderer that shows `scene` from the eye of the tests. `None` without a GPU.
+fn caller(config: RenderConfig, scene: &SceneDocument) -> Option<Caller> {
+    let mut caller = Caller::new(config)?;
+    caller.show(scene);
+    let (position, rotation) = eye();
+    caller.renderer.look_from(position, rotation, lens());
+    Some(caller)
+}
+
+/// The pictures that the renderer draws until it has settled.
+fn pictures_to_settle(caller: &mut Caller) -> u32 {
+    let mut pictures = 0;
+    while !caller.renderer.is_settled() {
+        assert!(pictures < AT_MOST, "not settled after {AT_MOST} pictures");
+        caller.draw(1);
+        pictures += 1;
+    }
+    pictures
+}
+
+/// Criteria 1, 2 and 6: settled after one picture without effects over time; a call that
+/// changes nothing keeps it settled, a change of the camera, the scene or the size does not.
+#[test]
+fn req_rnd_053_a_change_makes_the_picture_unsettled() {
+    let shown = scene();
+    let Some(mut caller) = caller(RenderConfig::default(), &shown) else {
+        return;
+    };
+    assert!(!caller.renderer.is_settled(), "before the first picture");
+    assert_eq!(pictures_to_settle(&mut caller), 1);
+
+    let (position, rotation) = eye();
+    caller.renderer.look_from(position, rotation, lens());
+    caller.show(&shown);
+    assert!(caller.renderer.is_settled(), "nothing changed");
+
+    caller
+        .renderer
+        .look_from(position + Vec3::X, rotation, lens());
+    assert!(!caller.renderer.is_settled(), "the camera moved");
+    assert_eq!(pictures_to_settle(&mut caller), 1);
+
+    let mut moved = shown.clone();
+    moved.entities[1].transform.position.x = 1.0;
+    caller.show(&moved);
+    assert!(!caller.renderer.is_settled(), "the scene changed");
+    assert_eq!(pictures_to_settle(&mut caller), 1);
+
+    caller.renderer.resize(128, 72);
+    assert!(!caller.renderer.is_settled(), "the size changed");
+    assert_eq!(pictures_to_settle(&mut caller), 1);
+}
+
+/// Criteria 3 and 7: temporal smoothing settles after 32 pictures; a new configuration
+/// starts again, the same one does not.
+#[test]
+fn req_rnd_053_temporal_smoothing_settles_after_32_pictures() {
+    let Some(mut caller) = caller(RenderConfig::default(), &scene()) else {
+        return;
+    };
+    caller.draw(1);
+    let temporal = RenderConfig {
+        smoothing: Smoothing::Temporal,
+        ..Default::default()
+    };
+
+    assert!(caller.renderer.configure(temporal.clone()));
+    assert!(!caller.renderer.configure(temporal.clone()));
+    assert_eq!(caller.renderer.config(), &temporal);
+    assert_eq!(pictures_to_settle(&mut caller), 32);
+}
+
+/// Criterion 4: the probes keep the picture unsettled while they measure, and again after
+/// the scene changed.
+#[test]
+fn req_rnd_053_the_probes_keep_it_unsettled_while_they_measure() {
+    let probes = RenderConfig {
+        indirect_light: IndirectLight::Probes,
+        ..Default::default()
+    };
+    let shown = scene();
+    let Some(mut caller) = caller(probes, &shown) else {
+        return;
+    };
+    let first = pictures_to_settle(&mut caller);
+    assert!(first > 10, "the probes measured for {first} pictures");
+
+    let mut moved = shown.clone();
+    moved.entities[1].transform.position.x = 1.0;
+    caller.show(&moved);
+    let again = pictures_to_settle(&mut caller);
+    assert!(again > 10, "the probes measured again for {again} pictures");
+}
+
+/// Criterion 5: adapting exposure settles after the time of its slower speed.
+#[test]
+fn req_rnd_053_adapting_exposure_settles_after_its_time() {
+    let adapting = AutoExposure {
+        speed_to_bright: 4.0,
+        speed_to_dark: 2.0,
+        ..Default::default()
+    };
+    let config = RenderConfig {
+        exposure: Exposure::Adapting(adapting),
+        ..Default::default()
+    };
+    let Some(mut caller) = caller(config, &scene()) else {
+        return;
+    };
+    // 5.5 seconds at a speed of 1, so 2.75 seconds at the slower speed of 2, at 60 pictures
+    // a second.
+    let pictures = pictures_to_settle(&mut caller);
+    assert!((164..=166).contains(&pictures), "{pictures}");
+}
