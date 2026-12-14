@@ -1,5 +1,5 @@
 //! A game started by the editor says when its window shows its first picture, so that the
-//! editor can say that the game runs (REQ-EDITOR-086, ADR-0039).
+//! editor can say that the game runs (REQ-EDITOR-086, ADR-0042).
 
 use std::ffi::OsString;
 use std::io::Write;
