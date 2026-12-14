@@ -3,6 +3,8 @@
 //! This module implements physically-based rendering using a traditional forward
 //! rendering approach with per-object uniform buffers.
 
+use std::sync::OnceLock;
+
 use crate::pass::{KeptBindGroups, LightBuffers};
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, ColorTargetState, Device, FragmentState, MultisampleState,
@@ -42,12 +44,12 @@ use crate::work::CountedDevice;
 ///     &device,
 ///     surface_format,
 ///     Some(wgpu::TextureFormat::Depth32Float),
-///     true,
 ///     SurfaceShader::default(),
 /// );
+/// let solid = pipeline.variant(&device, true, false);
 ///
 /// // During rendering
-/// render_pass.set_pipeline(&pipeline.pipeline);
+/// render_pass.set_pipeline(&solid);
 /// render_pass.set_bind_group(0, &camera_bind_group, &[]);
 /// render_pass.set_bind_group(1, &lighting_bind_group, &[]);
 /// render_pass.set_bind_group(2, &model_bind_group, &[]);
@@ -56,9 +58,10 @@ use crate::work::CountedDevice;
 /// render_pass.set_bind_group(5, &skybox_bind_group, &[]);
 /// render_pass.set_bind_group(6, &fog_bind_group, &[]);
 /// ```
+///
+/// It makes no pipeline until [`Self::variant`] asks for one, so that a frame that lights its
+/// surfaces from the G-buffer compiles none of them.
 pub struct PbrPipeline {
-    /// The compiled render pipeline.
-    pub pipeline: RenderPipeline,
     source: PipelineSource,
     /// Bind group layout for camera uniform (group 0).
     pub camera_bind_group_layout: BindGroupLayout,
@@ -81,13 +84,15 @@ pub struct PbrPipeline {
 /// What all variants of the pipeline have in common.
 struct PipelineSource {
     layout: wgpu::PipelineLayout,
-    shader: wgpu::ShaderModule,
+    /// The shader of `surface` for drawing objects, made with the first variant.
+    shader: OnceLock<wgpu::ShaderModule>,
+    surface: SurfaceShader,
     color_format: TextureFormat,
     depth_format: Option<TextureFormat>,
 }
 
 impl PipelineSource {
-    /// The layout of the seven groups, and the shader of `surface` for drawing objects.
+    /// The layout of the seven groups, for the shader of `surface`.
     fn new(
         device: &Device,
         layouts: [&BindGroupLayout; 7],
@@ -100,17 +105,24 @@ impl PipelineSource {
             bind_group_layouts: &layouts.map(Some),
             immediate_size: 0,
         });
-        let source = surface.source(SurfaceEntry::Forward);
-        let shader = shader::create_shader_module(device, &source, "PBR Forward Shader");
         Self {
             layout,
-            shader,
+            shader: OnceLock::new(),
+            surface,
             color_format,
             depth_format,
         }
     }
 
+    fn shader(&self, device: &Device) -> &wgpu::ShaderModule {
+        self.shader.get_or_init(|| {
+            let source = self.surface.source(SurfaceEntry::Forward);
+            shader::create_shader_module(device, &source, "PBR Forward Shader")
+        })
+    }
+
     fn create(&self, device: &Device, writes_depth: bool, double_sided: bool) -> RenderPipeline {
+        let shader = self.shader(device);
         let depth_stencil = self.depth_format.map(|format| wgpu::DepthStencilState {
             format,
             depth_write_enabled: Some(writes_depth),
@@ -123,13 +135,13 @@ impl PipelineSource {
             label: Some("PBR Render Pipeline"),
             layout: Some(&self.layout),
             vertex: VertexState {
-                module: &self.shader,
+                module: shader,
                 entry_point: Some("vs_main"),
                 buffers: &[Some(Vertex::desc())],
                 compilation_options: Default::default(),
             },
             fragment: Some(FragmentState {
-                module: &self.shader,
+                module: shader,
                 entry_point: Some("fs_solid"),
                 targets: &[Some(ColorTargetState {
                     format: self.color_format,
@@ -171,33 +183,19 @@ impl PbrPipeline {
         self.source.create(device, writes_depth, double_sided)
     }
 
-    /// Creates a new PBR render pipeline.
+    /// Creates the bind group layouts of the PBR pipeline. Its variants are made by
+    /// [`Self::variant`].
     ///
     /// # Arguments
     ///
     /// * `device` - The WebGPU device
     /// * `surface_format` - The texture format of the render target
     /// * `depth_format` - Optional depth buffer format (e.g., `Depth32Float`)
-    ///
-    /// # Returns
-    ///
-    /// A configured PBR pipeline ready for rendering.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let pipeline = PbrPipeline::new(
-    ///     &device,
-    ///     wgpu::TextureFormat::Bgra8UnormSrgb,
-    ///     Some(wgpu::TextureFormat::Depth32Float),
-    ///     true,
-    /// );
-    /// ```
+    /// * `surface` - The versions of the slots that the shader contains
     pub fn new(
         device: &Device,
         surface_format: TextureFormat,
         depth_format: Option<TextureFormat>,
-        depth_write_enabled: bool,
         surface: SurfaceShader,
     ) -> Self {
         // Create bind group layouts
@@ -230,10 +228,8 @@ impl PbrPipeline {
             &fog_bind_group_layout,
         ];
         let source = PipelineSource::new(device, layouts, surface, surface_format, depth_format);
-        let pipeline = source.create(device, depth_write_enabled, false);
 
         Self {
-            pipeline,
             source,
             camera_bind_group_layout,
             lighting_bind_group_layout,
