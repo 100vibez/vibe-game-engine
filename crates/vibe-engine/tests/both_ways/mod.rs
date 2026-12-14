@@ -130,6 +130,23 @@ pub fn seen(world: &World, handle: SceneHandle, writers: &[(&str, Writer)]) -> V
         .collect()
 }
 
+/// What a world has of the entities of some spawns, by their ids. The children of an
+/// entity are sorted: the children that came with different cells are in the order in
+/// which the cells were loaded, not in that of the text scene.
+pub fn by_id(
+    world: &World,
+    spawns: &[SceneHandle],
+    writers: &[(&str, Writer)],
+) -> BTreeMap<Uuid, Seen> {
+    let all = spawns.iter().flat_map(|spawn| seen(world, *spawn, writers));
+    let sorted = all.map(|mut entity| {
+        entity.children.0.sort_unstable();
+        entity.children.1.sort_unstable();
+        (entity.id, entity)
+    });
+    sorted.collect()
+}
+
 /// The settings of a scene as the loader of a text scene reads them: from each spawned
 /// entity that the scene has itself, each setting as it is read, and the warnings.
 pub fn settings_of_text(scene: &SceneDocument) -> (Vec<String>, Vec<SpawnWarning>) {

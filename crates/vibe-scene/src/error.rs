@@ -101,6 +101,20 @@ pub enum SceneError {
     )]
     ReferenceOutOfLayer(Box<LayerReference>),
 
+    /// A world has no layer with a name that a game gave (REQ-SCENE-038).
+    #[error("The world '{world}' has no layer '{layer}'")]
+    NoSuchLayer {
+        /// The name of the world.
+        world: String,
+        /// The name that the game gave.
+        layer: String,
+    },
+
+    /// A game named a layer of a world that is not open (REQ-SCENE-038): a layer is
+    /// turned on and off, and read, in an open world.
+    #[error("The world is not open, so it has no layer to turn on, to turn off or to read")]
+    WorldNotOpen,
+
     /// Two entities of a scene have the same id.
     #[error("Entity '{name}' has the id {entity}, which an earlier entity of the scene has")]
     DuplicateEntity {
