@@ -49,9 +49,11 @@ use vibe_core::ecs::{world_system, Component, Resource, SystemOrder, World};
 use vibe_core::{Phase, WindowInput};
 use vibe_renderer::RenderConfig;
 
+mod build_packs;
 mod component_types;
 mod project;
 mod start_scene;
+pub use build_packs::{BuildPacksError, ProjectPacksReport, BUILD_PACKS};
 pub use component_types::WRITE_COMPONENT_TYPES;
 pub use start_scene::START_SCENE;
 
@@ -290,10 +292,13 @@ impl Game {
     ///
     /// This method does not return until the game exits. When the environment variable
     /// [`WRITE_COMPONENT_TYPES`] names a file, the game writes its component types there
-    /// and returns at once, without a window (ADR-0028). When [`START_SCENE`] names a scene
-    /// file, the game starts on it (ADR-0033).
+    /// and returns at once, without a window (ADR-0028). When [`BUILD_PACKS`] names a
+    /// folder, the game writes the packs of its project there ([`Game::build_packs`]) and
+    /// returns, or ends the process with the exit code 1 when they cannot be built
+    /// (ADR-0034). When [`START_SCENE`] names a scene file, the game starts on it
+    /// (ADR-0033).
     pub fn run(self) {
-        if self.write_component_types_if_asked() {
+        if self.write_component_types_if_asked() || self.build_packs_if_asked() {
             return;
         }
         self.into_app().run();

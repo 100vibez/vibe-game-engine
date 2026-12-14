@@ -25,6 +25,7 @@ mod materials;
 mod menus;
 mod models;
 mod normal_green;
+mod orthographic;
 mod pass_times;
 mod pipeline;
 mod post_processing;

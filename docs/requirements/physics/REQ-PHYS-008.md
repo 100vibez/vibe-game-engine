@@ -5,7 +5,7 @@
 | ID | REQ-PHYS-008 |
 | Area | Physics |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #50; `crates/vibe-physics/src/components.rs`, `crates/vibe-physics/src/systems.rs` |
 | Crates | `vibe-physics` |
 
@@ -29,11 +29,10 @@ The `GravityScale`, `Damping`, `LockedAxes` and `Ccd` components of an entity SH
 8. Each component takes effect whether it is added together with `RigidBodyType`, added in a later update, or changed in a later update. The next step uses the new value.
 9. Removing a component restores the default: gravity scale 1, no damping, no locked axis, CCD off.
 10. A component on an entity without `RigidBodyType` has no effect and causes no panic.
-11. With the `2d` feature, criteria 1 to 6 and 8 to 10 hold with the 2D `LockedAxes` (`translation_x`, `translation_y`, `rotation`).
 
 ## Verification
 
-Tests named `req_phys_008_*` in `crates/vibe-physics/tests/body_modifiers.rs`, for criteria 1 to 10. Each uses a `vibe_core::App` with a physics plugin, runs a known number of fixed steps and asserts the velocity or the position of the rapier body. Criterion 11 has no test: it waits for the 2D job of REQ-PHYS-007, and 2D is designed as a whole first (#373, ADR-0014).
+Tests named `req_phys_008_*` in `crates/vibe-physics/tests/body_modifiers.rs`, for criteria 1 to 10. Each uses a `vibe_core::App` with a physics plugin, runs a known number of fixed steps and asserts the velocity or the position of the rapier body.
 
 ## Notes
 
@@ -45,6 +44,6 @@ Criteria 8 and 9 are the case of REQ-PHYS-004 for these four components. Criteri
 
 Beyond the criteria: a body that moves on an axis when the axis is locked stops on it. The library alone would stop pushing it and let it keep its speed.
 
-The status is `Implemented` and not `Verified` because of criterion 11.
+The same for the 2D backend was criterion 11 of this requirement. Since the acceptance of ADR-0014 (2026-12-13) it is criterion 4 of [REQ-PHYS-007](REQ-PHYS-007.md).
 
 Alternative: remove the components that are not wanted yet, so that the crate exports nothing without an effect. This requirement assumes that all four are wanted, because rapier supports each of them directly.

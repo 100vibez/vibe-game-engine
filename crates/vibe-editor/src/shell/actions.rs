@@ -20,6 +20,10 @@ pub(super) enum Action {
     SaveProject,
     /// Run the program of the game to write the component types of the project.
     WriteComponentTypes,
+    /// Build the project into its folder `Build`.
+    Build,
+    /// Run the game of the build.
+    RunBuild,
     NewScene,
     OpenScene,
     SaveScene,
@@ -124,15 +128,21 @@ impl EditorShell {
         // In play mode the scene cannot be changed, and the active scene stays.
         let editing = session.play_state().is_editing();
         match action {
-            Action::NewProject | Action::OpenProject | Action::NewScene | Action::OpenScene => {
-                editing
-            }
+            // A program of the game belongs to the project that is open.
+            Action::NewProject | Action::OpenProject => editing && !session.game_running(),
+            Action::NewScene | Action::OpenScene => editing,
             Action::SaveProject => session.project.is_some(),
             Action::WriteComponentTypes => {
                 let named = session.project.as_ref();
                 let named = named.is_some_and(|p| p.descriptor.game.is_some());
                 named && editing && !session.game_running()
             }
+            Action::Build => {
+                let named = session.project.as_ref();
+                let named = named.is_some_and(|p| p.descriptor.game.is_some());
+                named && editing && !session.game_running()
+            }
+            Action::RunBuild => session.has_build() && editing && !session.game_running(),
             Action::SaveScene | Action::SaveSceneAs | Action::SelectAll => has_scene,
             Action::CloseScene | Action::CreateEmpty => has_scene && editing,
             Action::Play => has_scene && editing && !session.game_running(),
@@ -164,6 +174,12 @@ impl EditorShell {
             Action::SaveProject => self.save_project(),
             Action::WriteComponentTypes => {
                 self.session.write_component_types();
+            }
+            Action::Build => {
+                self.session.build_project();
+            }
+            Action::RunBuild => {
+                self.session.run_build();
             }
             Action::NewScene => self.session.new_scene(),
             Action::OpenScene => self.open_scene_file(),

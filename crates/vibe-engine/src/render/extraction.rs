@@ -15,7 +15,7 @@ use vibe_core::ecs::{DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
     fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
-    Lighting, Material, Mesh, MeshSource, PointLight, Skybox, SpotLight,
+    Lighting, Material, Mesh, MeshSource, PointLight, Projection, Skybox, SpotLight,
 };
 
 use super::asset_paths::{self, TextureIds};
@@ -26,6 +26,7 @@ mod active_camera;
 mod between_steps;
 mod buffers;
 mod texts;
+mod view_height;
 pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
@@ -219,8 +220,9 @@ pub(crate) struct CameraData {
 /// If no camera is active, returns a default camera looking at the origin.
 pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData {
     let from_scene = active_camera(world).and_then(|entity| {
-        let camera = world.get::<Camera>(entity)?;
-        Some(camera_data(world_transform(world, entity), camera, aspect))
+        let camera = world.get::<Camera>(entity)?.clone();
+        let place = world_transform(world, entity);
+        Some(camera_data(world, place, &camera, aspect))
     });
 
     // Default camera if none in scene
@@ -240,31 +242,23 @@ pub(crate) fn collect_camera_data(world: &mut World, aspect: f32) -> CameraData 
     })
 }
 
-/// The data of a camera with its place in the world. The camera looks along its local -Z
-/// axis. Scale does not apply.
-pub(crate) fn camera_data(place: Mat4, camera: &Camera, aspect: f32) -> CameraData {
+/// The data of a camera with its place in the world, for a picture with this aspect ratio.
+/// The camera looks along its local -Z axis. Scale does not apply.
+///
+/// The world keeps whether the log has a warning about the height of the camera.
+pub(crate) fn camera_data(
+    world: &mut World,
+    place: Mat4,
+    camera: &Camera,
+    aspect: f32,
+) -> CameraData {
+    view_height::warn_if_unusable(world, &camera.projection);
     let (_, rotation, position) = place.to_scale_rotation_translation();
-    let view = Mat4::from_rotation_translation(rotation, position).inverse();
-    let (projection, near, far) = match &camera.projection {
-        vibe_renderer::Projection::Perspective { fov, near, far, .. } => {
-            (directx::perspective(*fov, aspect, *near, *far), *near, *far)
-        }
-        vibe_renderer::Projection::Orthographic {
-            left,
-            right,
-            bottom,
-            top,
-            near,
-            far,
-        } => (
-            directx::orthographic(*left, *right, *bottom, *top, *near, *far),
-            *near,
-            *far,
-        ),
-    };
+    let (Projection::Perspective { near, far, .. } | Projection::Orthographic { near, far, .. }) =
+        camera.projection;
     CameraData {
-        view,
-        projection,
+        view: Mat4::from_rotation_translation(rotation, position).inverse(),
+        projection: camera.projection_matrix(aspect),
         position,
         near,
         far,

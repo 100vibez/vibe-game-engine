@@ -1,8 +1,10 @@
 //! A running game loads, removes and changes scenes (REQ-SCENE-025).
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use vibe_assets::AssetRoot;
 use vibe_core::ecs::World;
 
 use crate::game::{read_scene, spawn_document, InitialSceneError, SceneSource};
@@ -84,7 +86,8 @@ enum Ask {
 /// The scene that was given to `Game` is the first request ([`Scenes::initial`]).
 ///
 /// A game that was given a pack of scenes (`Game::scene_pack`) reads every
-/// [`SceneSource::File`] from the pack, by the same path. Nothing else changes: the
+/// [`SceneSource::File`] from the pack, by the same path, or by its path against the asset
+/// root when it is a path in that folder (ADR-0034). Nothing else changes: the
 /// requests, their order and their point in the frame are the same.
 ///
 /// ```
@@ -191,7 +194,7 @@ impl Scenes {
     /// the scene.
     fn read(&self, world: &World, from: SceneSource) -> Result<ReadScene, SceneError> {
         if let (Some(pack), SceneSource::File(path)) = (&self.pack, &from) {
-            let scene = pack.scene(path)?;
+            let scene = pack.scene(&name_in_pack(world, path))?;
             SceneSpawner::check_runtime(&scene)?;
             return Ok(ReadScene::Runtime(scene));
         }
@@ -229,6 +232,19 @@ impl Scenes {
         };
         self.states.insert(request, state);
     }
+}
+
+/// The name in the pack of a scene that the game names by `path`: its path against the
+/// asset root when it is in that folder, as the project names its scenes
+/// (`Project::scene_file`) and a build names them in its pack (ADR-0034), or else the path
+/// as it is.
+fn name_in_pack(world: &World, path: &Path) -> PathBuf {
+    let root = world.get_resource::<AssetRoot>();
+    let root = root
+        .map(AssetRoot::folder)
+        .filter(|root| root.is_absolute());
+    let under = root.and_then(|root| path.strip_prefix(root).ok());
+    under.unwrap_or(path).to_path_buf()
 }
 
 /// Does the requests that systems made since the last time, in their order.

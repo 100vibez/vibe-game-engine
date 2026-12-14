@@ -2,9 +2,25 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted by the maintainer on 2026-12-13: the recommendation of each of the nine decisions, with two changes (see [Acceptance](#acceptance)) |
 | Date | 2026-12-10 |
-| Serves | No requirement yet. The requirements that this record asks for are written after it is accepted (issue #373) |
+| Serves | No requirement yet. Each issue of the [strategy](#strategy) writes its own (issue #373) |
+
+## Acceptance
+
+On 2026-12-13 the maintainer accepted the recommendation of each of the nine decisions, with two changes:
+
+1. **Old scene files are not brought up to date** when the fields of the orthographic camera change (decision 3). No old form is kept while the engine is in heavy development.
+2. **The 2D criteria of physics are in one requirement** (decision 6). Those of REQ-PHYS-008 and REQ-PHYS-012 moved to [REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md), which waits for the 2D backend.
+
+The examples, the capabilities and the rules below describe `develop` of 2026-12-10. What changed until the acceptance:
+
+- The frame is put together from features in slots (step 4 of ADR-0010), so the sprite feature does not have to wait. `Surface` has no version "none" yet.
+- Text for games is drawn on the screen ([ADR-0019](ADR-0019-screen-text.md)) and in the world ([ADR-0021](ADR-0021-text-in-the-world.md)), and a game has menus ([ADR-0029](ADR-0029-game-ui.md)). The pass of the texts in the world comes after the transparent objects and writes motion; sprites can use it or follow it.
+- The viewport of the editor draws with the engine's renderer ([ADR-0018](ADR-0018-scene-renderer.md)), and the entry point takes a `Camera` (rule 8).
+- A setting beside an asset is read when a game loads the asset ([ADR-0026](ADR-0026-settings-beside-an-asset.md)). The settings of rule 5 have their place there.
+- The 2D backend of `vibe-physics` compiles again. No test runs it, and CI does not build it.
+- There are sounds ([ADR-0027](ADR-0027-sound.md)).
 
 ## Context
 
@@ -110,7 +126,7 @@ What the examples need, what the engine has, what is missing, and what in the pr
 
 ## Decisions
 
-Each question has its options and a recommendation. The maintainer accepts or changes each one.
+Each question has its options and a recommendation. The maintainer accepted the recommendations (see [Acceptance](#acceptance)).
 
 ### 1. The transform of a 2D thing
 
@@ -135,7 +151,7 @@ Option 2 doubles every part that reads a transform and makes example 6 a special
 1. **World units, as for 3D.** An orthographic camera is described by the height of its view in world units, and its width follows the aspect of the target, as for the perspective camera. A sprite says how many pixels of its picture make one world unit.
 2. **Pixels as world units** for 2D games.
 
-**Recommendation: 1.** Physics, sound and the mix with 3D stay in metres. A game that thinks in pixels sets one world unit to its tile size. This changes the fields of `Projection::Orthographic` in scene files, so it comes with a new version of the scene format, and older files are brought up to date when read (decision 2 of ADR-0011, REQ-SCENE-016).
+**Recommendation: 1.** Physics, sound and the mix with 3D stay in metres. A game that thinks in pixels sets one world unit to its tile size. This changes the fields of `Projection::Orthographic` in scene files. Files with the old fields are not brought up to date (see [Acceptance](#acceptance)).
 
 For pixel-exact pictures, two versions, both needed:
 
@@ -204,16 +220,17 @@ Today a placeholder stays (#314). When a 2D game needs physics:
 
 The smallest first. Each step is its own issues and requirements, and leaves the engine working.
 
-| # | Step | Depends on | Can start |
+| # | Step | Depends on | Issue |
 |---|---|---|---|
-| 0 | The rules for current work below are accepted with this record | | Now |
-| 1 | Small parts without a new pass: the orthographic camera by its height, following the window, with the migration of scene files; the order of blended objects along the view, stable for equal depths; a window point to a world point and back for the active camera; sampling and import settings for each texture | | Now. The order of blended objects touches `objects.rs` and is done in agreement with #274 |
-| 2 | **The first 2D example game.** Sprite component; sheets with frames; a system that plays frame lists; the sprite slot; the 2D configuration of the frame (3D slots none, tone mapping none); the camera that fits whole pixels (decision 3a); text on the screen for games (ADR-0004 stage 2) | 1; step 4 of ADR-0010 | After step 4 of ADR-0010, or earlier if the maintainer lets the sprite pass come before it |
-| 3 | A fixed render size, scaled by a whole factor with the nearest pixel (decision 3b) | 2 | After 2 |
-| 4 | Tile maps: the component, tile sets, the map file, drawing in blocks | 2 | After 2 |
-| 5 | The 2D mode of the editor | #321 | After #321 |
-| 6 | Many sprites: only changed rows are copied and uploaded, and textures in one table, with a requirement measured with example 4 | 2; step 5 of ADR-0012 | After 2 |
-| Later | 2D physics (decision 6, #314); lights in 2D (decision 9); sprites that face the camera in 3D (example 6) | | Each its own issue and decision |
+| 0 | The rules for current work below are accepted with this record | | Done |
+| 1 | Small parts without a new pass: the orthographic camera by its height, following the window; the order of blended objects along the view, stable for equal depths; a window point to a world point and back for the active camera; sampling and import settings for each texture | | #624, #625, #626, #627 |
+| 2 | **The first 2D example game.** Sprite component; sheets with frames; a system that plays frame lists; the sprite slot; the 2D configuration of the frame (3D slots none, tone mapping none); the camera that fits whole pixels (decision 3a); text on the screen for games (done, ADR-0019) | 1 | #628. The maintainer says when it starts |
+| 3 | A fixed render size, scaled by a whole factor with the nearest pixel (decision 3b) | 2 | #629 |
+| 4 | Tile maps: the component, tile sets, the map file, drawing in blocks | 2 | #630 |
+| 5 | The 2D mode of the editor | 1; picking of sprites needs 2 | #631 |
+| 6 | Many sprites: only changed rows are copied and uploaded, and textures in one table, with a requirement measured with example 4 | 2; step 5 of ADR-0012 | #632 |
+| Later | 2D physics (decision 6) | | #633 |
+| Later | Lights in 2D (decision 9); sprites that face the camera in 3D (example 6) | | Each its own issue and decision |
 
 The **first example game** is small on purpose: a character from one sheet, with a frame list for walking, moves with the keyboard over a field of sprites, collects things and shows a score as text on the screen. The camera follows it and keeps the pixel art sharp. It has no physics: the game tests boxes for overlap in its own system. It needs steps 1 and 2 and nothing else, and it becomes the 2D scene of the picture tests of REQ-RND-031.
 
@@ -238,8 +255,8 @@ Work that is in progress or planned for 3D has to follow these rules, so that 2D
 
 - A 2D game is a configuration of the engine, not a second engine. Improvements to the frame, the assets, the editor and the ECS reach 2D games without extra work.
 - A pure 2D game carries the frame graph, a picture with more bits per colour and a last pass. That is more than a renderer made only for 2D would do. If a measurement on a weak machine shows that it matters, a lighter version of the slots is the answer, not a second renderer.
-- The orthographic camera changes in scene files. Files with the old fields are brought up to date when read, under a new format version (ADR-0011, decision 2).
-- The sprite pass is a new technique. Under ADR-0010 it waits for step 4, or the maintainer lets it come earlier.
+- The orthographic camera changes in scene files. Files with the old fields have to be changed by hand.
+- The sprite pass is a new technique. Under ADR-0010 it waited for step 4, which is done.
 - Sprites in front of transparent 3D objects are sorted apart from them (decision 4).
 - The rules for current work add checks to the review of the renderer, assets and editor work in progress: #274, #283, #285, #321, #369.
 - What becomes harder: a game that wants a layer order that is independent of depth has to set z; a 2D entity stores a quaternion for one angle; the editor has to keep two modes of its viewport working.

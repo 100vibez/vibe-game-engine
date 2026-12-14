@@ -135,6 +135,8 @@ fn note_events(
 #[test]
 fn req_audio_006_the_stores_answer_with_the_state_and_the_data_of_a_sound() {
     let files = sound_files();
+    // No file is read before the test has seen the sound loading.
+    files.close();
     let mut app = game(&files).resource(Events::default()).into_app();
     app.add_system_in(Phase::Collect, note_events);
     let world = app.world_mut();
@@ -146,6 +148,7 @@ fn req_audio_006_the_stores_answer_with_the_state_and_the_data_of_a_sound() {
     assert_eq!(sound_state(&app, STEP), LoadState::Loading);
     assert!(has::<WaitingForAssets>(&app, step));
 
+    files.open();
     settle(&mut app);
     for _ in 0..3 {
         app.update();
