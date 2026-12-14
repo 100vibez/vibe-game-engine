@@ -4,7 +4,7 @@ use uuid::Uuid;
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
     Camera, CameraExposure, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
-    TextInWorld, TextOnScreen,
+    Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_scene::ComponentData;
 
@@ -33,6 +33,8 @@ pub enum NewComponent {
     Skybox,
     /// A light from one point in a cone.
     SpotLight,
+    /// A picture in the world, at the entity.
+    Sprite,
     /// A text in the world, at the entity.
     TextInWorld,
     /// A text on the screen.
@@ -41,7 +43,7 @@ pub enum NewComponent {
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Camera,
         Self::CameraExposure,
         Self::Collider,
@@ -52,6 +54,7 @@ impl NewComponent {
         Self::RigidBody,
         Self::Skybox,
         Self::SpotLight,
+        Self::Sprite,
         Self::TextInWorld,
         Self::TextOnScreen,
     ];
@@ -70,6 +73,7 @@ impl NewComponent {
             Self::RigidBody => "RigidBody",
             Self::Skybox => "Skybox",
             Self::SpotLight => "SpotLight",
+            Self::Sprite => "Sprite",
             Self::TextInWorld => "TextInWorld",
             Self::TextOnScreen => "TextOnScreen",
         }
@@ -89,6 +93,7 @@ impl NewComponent {
             Self::RigidBody => ComponentData::from_value(&RigidBodyType::default()),
             Self::Skybox => ComponentData::from_value(&Skybox::default()),
             Self::SpotLight => ComponentData::from_value(&SpotLight::default()),
+            Self::Sprite => ComponentData::from_value(&Sprite::default()),
             Self::TextInWorld => ComponentData::from_value(&TextInWorld::default()),
             Self::TextOnScreen => ComponentData::from_value(&TextOnScreen::default()),
         };

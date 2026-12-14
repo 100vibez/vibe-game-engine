@@ -35,6 +35,10 @@ pub use quality::normal_angle;
 pub enum TextureContent {
     /// Colours in sRGB, and transparency. All four channels are kept.
     Color,
+    /// Colours in sRGB that are multiplied by their transparency, for a picture that is
+    /// blended over others. Mixed with a transparent neighbour, a colour only gets more
+    /// transparent: what is stored below transparent pixels never shows at an edge.
+    PremultipliedColor,
     /// Directions of a surface. Red and green are kept, and the shader calculates the
     /// third part from them.
     Normal,
@@ -50,7 +54,7 @@ impl TextureContent {
     #[must_use]
     pub fn channels(self) -> usize {
         match self {
-            Self::Color => 4,
+            Self::Color | Self::PremultipliedColor => 4,
             Self::Normal | Self::MetallicRoughness => 2,
             Self::Occlusion => 1,
         }
@@ -71,6 +75,7 @@ impl TextureContent {
     pub fn name(self) -> &'static str {
         match self {
             Self::Color => "colour",
+            Self::PremultipliedColor => "premultiplied",
             Self::Normal => "normal",
             Self::MetallicRoughness => "roughness",
             Self::Occlusion => "occlusion",

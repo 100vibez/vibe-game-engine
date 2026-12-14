@@ -42,7 +42,7 @@ use block_compression::{BC7Settings, CompressionVariant};
 use vibe_assets::gpu_texture::block_compression_encoder::ID;
 use vibe_assets::gpu_texture::{
     blocks_of_level, is_close_enough, variant, BlockCompressionEncoder, EncodeError, Level,
-    MipChain, TextureContent, TextureEncoder,
+    MipChain, TextureEncoder,
 };
 use vibe_renderer::work::CountedDevice;
 
@@ -259,7 +259,7 @@ impl TextureEncoder for GpuTextureEncoder {
     fn encode(&self, image: &MipChain) -> Result<Vec<Vec<u8>>, EncodeError> {
         let largest = &image.levels[0];
         let pixels = largest.width as usize * largest.height as usize;
-        if image.content == TextureContent::Color && pixels >= SMALLEST {
+        if image.content.channels() == 4 && pixels >= SMALLEST {
             match self.colors(image) {
                 Ok(blocks) => return Ok(blocks),
                 Err(err) => log::warn!("The GPU cannot compress a texture: {err}"),

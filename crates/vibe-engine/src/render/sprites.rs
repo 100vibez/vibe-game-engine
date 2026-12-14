@@ -1,0 +1,217 @@
+//! The sprites of a frame: their order, the pictures that they show, and where they were
+//! before (REQ-RND-045).
+
+use std::collections::HashMap;
+
+use glam::{Mat4, Vec3};
+use vibe_assets::AssetId;
+use vibe_core::ecs::Entity;
+use vibe_renderer::objects::BlendOrder;
+use vibe_renderer::{
+    SampledView, SpriteFrame, SpritePicture, SpritePlace, SpriteRow, SpriteRun, Sprites,
+};
+
+use super::extraction::{ExtractedSprites, SpriteToDraw};
+
+/// What the sprites are drawn with, and those of the frame before.
+#[derive(Default)]
+pub(super) struct SceneSprites {
+    /// Made for the first sprite.
+    gpu: Option<OnGpu>,
+    /// The sprites of the frame before from the back to the front, if it had motion vectors.
+    before: Vec<(Entity, SpritePlace)>,
+}
+
+struct OnGpu {
+    sprites: Sprites,
+    /// White, for a sprite whose picture is not there.
+    stand_in: SpritePicture,
+    pictures: HashMap<AssetId, KnownPicture>,
+}
+
+/// A picture on the GPU.
+struct KnownPicture {
+    picture: SpritePicture,
+    size: [u32; 2],
+    /// Whether a part that reaches out of it was reported.
+    is_reported: bool,
+}
+
+/// A texture that a sprite can show, from the textures of the renderer.
+pub(super) struct PictureTexture<'a> {
+    pub view: SampledView<'a>,
+    pub size: [u32; 2],
+    pub is_nearest: bool,
+}
+
+impl SceneSprites {
+    /// Forgets the pictures whose assets are gone.
+    pub fn forget_pictures(&mut self, is_loaded: impl Fn(AssetId) -> bool) {
+        if let Some(gpu) = &mut self.gpu {
+            gpu.pictures.retain(|id, _| is_loaded(*id));
+        }
+    }
+
+    /// Puts the sprites on the GPU, and returns what the pass draws. `None` before the first
+    /// sprite; after the last one it is empty, so that the pass keeps its bind group.
+    ///
+    /// `white` is drawn for a picture that `texture` does not have.
+    pub fn place<'a>(
+        &mut self,
+        gpu: (&wgpu::Device, &wgpu::Queue),
+        (data, view): (&ExtractedSprites, &Mat4),
+        has_motion: bool,
+        white: &SampledView<'_>,
+        texture: impl Fn(AssetId) -> Option<PictureTexture<'a>>,
+    ) -> Option<SpriteFrame> {
+        if data.sprites.is_empty() && self.gpu.is_none() {
+            return None;
+        }
+        let on_gpu = self.gpu.get_or_insert_with(|| {
+            let sprites = Sprites::new(gpu.0);
+            OnGpu {
+                stand_in: sprites.picture(gpu.0, white.view, white.sampler, true),
+                sprites,
+                pictures: HashMap::new(),
+            }
+        });
+        on_gpu.bind_new(gpu.0, data, texture);
+
+        let order = order_of(&data.sprites, view);
+        let sorted = || order.iter().map(|index| &data.sprites[*index as usize]);
+        let rows: Vec<SpriteRow> = sorted().map(|sprite| sprite.row).collect();
+        let runs = on_gpu.runs(data, &order);
+        let before = has_motion.then(|| places_before(&self.before, sorted()));
+        self.before.clear();
+        if has_motion {
+            let now = sorted().map(|sprite| (sprite.entity, sprite.row.place));
+            self.before.extend(now);
+        }
+        on_gpu.sprites.place(gpu, &rows, before.as_deref(), runs)
+    }
+}
+
+impl OnGpu {
+    /// Binds the pictures that are shown for the first time.
+    fn bind_new<'a>(
+        &mut self,
+        device: &wgpu::Device,
+        data: &ExtractedSprites,
+        texture: impl Fn(AssetId) -> Option<PictureTexture<'a>>,
+    ) {
+        for picture in &data.pictures {
+            if self.pictures.contains_key(&picture.id) {
+                continue;
+            }
+            let Some(texture) = texture(picture.id) else {
+                continue;
+            };
+            let SampledView { view, sampler } = texture.view;
+            let known = KnownPicture {
+                picture: self
+                    .sprites
+                    .picture(device, view, sampler, texture.is_nearest),
+                size: texture.size,
+                is_reported: false,
+            };
+            self.pictures.insert(picture.id, known);
+        }
+    }
+
+    /// The draw calls for the sprites in their order: one for neighbours with the same
+    /// picture.
+    fn runs(&mut self, data: &ExtractedSprites, order: &[u32]) -> Vec<SpriteRun> {
+        let mut known: HashMap<AssetId, &mut KnownPicture> = self
+            .pictures
+            .iter_mut()
+            .map(|(id, known)| (*id, known))
+            .collect();
+        let pictures = data.pictures.iter();
+        let mut shown: Vec<Option<&mut KnownPicture>> =
+            pictures.map(|picture| known.remove(&picture.id)).collect();
+        for sprite in &data.sprites {
+            let Some(at) = sprite.picture.map(|at| at as usize) else {
+                continue;
+            };
+            if let Some(known) = &mut shown[at] {
+                known.report_outside(sprite, &data.pictures[at].file);
+            }
+        }
+        let is_there = |at: &u32| shown[*at as usize].is_some();
+        // Sprites without a picture, and those that wait for one, all show the white one.
+        let picture_at = |index: u32| data.sprites[index as usize].picture.filter(is_there);
+        let runs = runs_of(order.iter().map(|index| picture_at(*index)));
+        let picture = |at: Option<u32>| {
+            let known = at.and_then(|at| shown[at as usize].as_deref());
+            known.map_or(&self.stand_in, |known| &known.picture).clone()
+        };
+        let runs = runs.into_iter().map(|(at, rows)| SpriteRun {
+            picture: picture(at),
+            rows,
+        });
+        runs.collect()
+    }
+}
+
+impl KnownPicture {
+    /// Writes a warning for the first sprite whose part reaches out of the picture.
+    fn report_outside(&mut self, sprite: &SpriteToDraw, file: &str) {
+        let [x, y, width, height] = sprite.row.rect.map(u32::from);
+        let [all_x, all_y] = self.size;
+        if self.is_reported || (x + width <= all_x && y + height <= all_y) {
+            return;
+        }
+        self.is_reported = true;
+        log::warn!(
+            "The sprite of entity {:?} shows a part outside of '{file}', which has {all_x}x{all_y} \
+             pixels: x {x}, y {y}, width {width}, height {height}. The pixels at the edge of the \
+             picture go on there",
+            sprite.entity
+        );
+    }
+}
+
+/// The order in which the sprites are drawn, from the back to the front: by the depth of their
+/// places along the view, and at equal depths by their entities.
+fn order_of(sprites: &[SpriteToDraw], view: &Mat4) -> Vec<u32> {
+    let order = BlendOrder::of(view);
+    let key = |(index, sprite): (u32, &SpriteToDraw)| {
+        let depth = order.depth(Vec3::from(sprite.row.place.anchor));
+        ((depth, sprite.entity), index)
+    };
+    let mut keys: Vec<_> = (0..).zip(sprites).map(key).collect();
+    keys.sort_unstable_by(|a, b| BlendOrder::compare(a.0, b.0));
+    keys.into_iter().map(|(_, index)| index).collect()
+}
+
+/// The neighbours that are equal, and the places of each group.
+fn runs_of<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<(T, std::ops::Range<u32>)> {
+    let mut runs: Vec<(T, std::ops::Range<u32>)> = Vec::new();
+    for (index, item) in (0..).zip(items) {
+        match runs.last_mut() {
+            Some((last, rows)) if *last == item => rows.end = index + 1,
+            _ => runs.push((item, index..index + 1)),
+        }
+    }
+    runs
+}
+
+/// Where each sprite was in the frame before. One that was not there has not moved.
+fn places_before<'a>(
+    before: &[(Entity, SpritePlace)],
+    now: impl Iterator<Item = &'a SpriteToDraw>,
+) -> Vec<SpritePlace> {
+    // Most frames have the same sprites in the same order, and need no search.
+    let mut by_entity: Option<HashMap<Entity, SpritePlace>> = None;
+    let place = |(index, sprite): (usize, &SpriteToDraw)| match before.get(index) {
+        Some((entity, place)) if *entity == sprite.entity => *place,
+        _ => {
+            let places = by_entity.get_or_insert_with(|| before.iter().copied().collect());
+            *places.get(&sprite.entity).unwrap_or(&sprite.row.place)
+        }
+    };
+    now.enumerate().map(place).collect()
+}
+
+#[cfg(test)]
+mod tests;

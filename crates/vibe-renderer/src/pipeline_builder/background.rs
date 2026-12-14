@@ -172,6 +172,9 @@ mod tests {
         assert!(reads(|c| c.indirect_light = crate::IndirectLight::Probes));
 
         let mut features = FrameFeatures::default();
+        features.draw_sprites();
+        features.update(&RenderConfig::for_2d());
+        assert!(!features.reads_sky(), "a sprite is not lit");
         features.draw_world_text();
         features.update(&RenderConfig::for_2d());
         assert!(features.reads_sky(), "a text in the world is lit");

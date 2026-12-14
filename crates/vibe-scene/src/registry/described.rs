@@ -78,7 +78,7 @@ impl ComponentRegistry {
     /// Describes the built-in components of [`ComponentRegistry::register_builtins`].
     pub(super) fn describe_builtins(&mut self) {
         use vibe_renderer::{
-            Camera, CameraExposure, DirectionalLight, Mesh, PointLight, Skybox, SpotLight,
+            Camera, CameraExposure, DirectionalLight, Mesh, PointLight, Skybox, SpotLight, Sprite,
             TextInWorld, TextOnScreen,
         };
         let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
@@ -104,6 +104,10 @@ impl ComponentRegistry {
                 .unit("illuminance", LUX)
                 .unit("rotation", DEGREES),
         );
+        let sprite = ComponentType::of::<Sprite>("Sprite")
+            .field("picture", FieldKind::asset(&PICTURES))
+            .field("color", FieldKind::Colour);
+        self.describe(sprite);
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
         self.describe(
             on_screen
@@ -218,6 +222,10 @@ mod tests {
         assert_eq!(names, registered);
         let text = types.get("TextOnScreen").expect("text");
         assert_eq!(text.kind_of("look.color"), Some(&FieldKind::Colour));
+        let sprite = types.get("Sprite").expect("sprite");
+        assert_eq!(sprite.kind_of("color"), Some(&FieldKind::Colour));
+        let picture = FieldKind::asset(&PICTURES);
+        assert_eq!(sprite.kind_of("picture"), Some(&picture));
     }
 
     #[test]

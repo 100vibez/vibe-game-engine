@@ -403,6 +403,23 @@ Every field can be left out, except the two of an `outline` or a `shadow` that i
 
 Every field can be left out. `look` has the fields that it has in `TextOnScreen`, and its size is 20 when it is left out. `anchor` takes the same names as `place` there. `facing` is `"Entity"` or `"Camera"`, `units` is `"World"` or `"Screen"`, and `light` is `"Scene"` or `{ "Own": strength }`. [Text](../systems/text.md#text-in-the-world) says what each field means.
 
+### Sprite
+
+```json
+"Sprite": {
+  "picture": "sprites/hero.png",
+  "rect": { "x": 32, "y": 0, "width": 16, "height": 24 },
+  "pixels_per_unit": 16.0,
+  "anchor": [0.5, 1.0],
+  "color": [1.0, 1.0, 1.0, 1.0],
+  "mirror_x": false,
+  "mirror_y": false,
+  "visible": true
+}
+```
+
+Every field can be left out, except the four of a `rect` that is there. Without `rect`, or with `null`, the whole picture is shown. [Sprites](../rendering/sprites.md) says what each field means.
+
 ### Physics
 
 With the registry of the engine, a scene gives an entity the components of `vibe-physics` ([REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)):
