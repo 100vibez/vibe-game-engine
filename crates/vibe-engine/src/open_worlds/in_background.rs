@@ -1,6 +1,8 @@
 //! Scenes that a game asked to be loaded in the background (REQ-SCENE-044): a scene of the
 //! pack that is not a world is read on the thread that reads the parts of worlds, and its
-//! units are put into the running world within the budget that worlds have.
+//! units are put into the running world within the budget that worlds have. A change of
+//! scene in the background is such a scene, which takes the place of the scenes that were
+//! asked for before it when its last unit is there (REQ-SCENE-045).
 //!
 //! [`Scenes`] has the requests and their states. What is on its way is kept here, with
 //! the thread and the budget.
@@ -13,7 +15,7 @@ use vibe_core::ecs::World;
 use super::parts::Part;
 use super::reading::{ReadId, ReadScene, What};
 use super::Worlds;
-use crate::scene::{RuntimeEntity, SceneError, SceneSpawner};
+use crate::scene::{RuntimeEntity, SceneError, SceneHandle, SceneSpawner};
 use crate::scene_settings::insert_settings_of;
 use crate::scenes::{SceneRequest, SceneState, Scenes};
 
@@ -25,6 +27,9 @@ pub(super) struct SceneOnItsWay {
     /// The entities that carry a setting of the scene. The settings become resources when
     /// the last unit is in the running world.
     settings: Vec<RuntimeEntity>,
+    /// Whether the scene is a change of scene: the scenes that were asked for before it
+    /// are removed when its last unit is in the running world.
+    alone: bool,
 }
 
 impl SceneOnItsWay {
@@ -35,8 +40,14 @@ impl SceneOnItsWay {
 }
 
 /// Gives the scene `name` of the pack of the game to the thread, for a request of
-/// [`Scenes`]. Says whether it did: a game without a pack has no thread for it.
-pub(crate) fn load_in_background(world: &mut World, request: SceneRequest, name: PathBuf) -> bool {
+/// [`Scenes`]. With `alone` the request is a change of scene. Says whether it did: a game
+/// without a pack has no thread for it.
+pub(crate) fn load_in_background(
+    world: &mut World,
+    request: SceneRequest,
+    name: PathBuf,
+    alone: bool,
+) -> bool {
     let Some(mut worlds) = world.get_resource_mut::<Worlds>() else {
         return false;
     };
@@ -47,6 +58,7 @@ pub(crate) fn load_in_background(world: &mut World, request: SceneRequest, name:
         name: name.to_string_lossy().into_owned(),
         part: Part::Reading(worlds.reader.send(&pack, What::Scene(name))),
         settings: Vec::new(),
+        alone,
     };
     worlds.scenes.insert(request, scene);
     true
@@ -100,36 +112,62 @@ impl Worlds {
     }
 
     /// Puts one unit of a scene into the running world. Says whether the scene has more.
-    /// With its last unit the settings of the scene become resources, and the request is
-    /// loaded. A unit that cannot be spawned fails the request, and what is in the running
-    /// world of the scene is removed.
+    /// With its last unit the request is loaded. A unit that cannot be spawned fails the
+    /// request, and what is in the running world of the scene is removed.
     pub(super) fn put_unit_of_scene(&mut self, world: &mut World, request: SceneRequest) -> bool {
         let Some(scene) = self.scenes.get_mut(&request) else {
             return false;
         };
         scene.part.put_next(world, "Scene", &scene.name);
-        let state = match &scene.part {
+        let put = match &scene.part {
             Part::Putting(_) => return true,
-            Part::Loaded(spawn) => {
-                let entities = SceneSpawner::entities(world, *spawn).map_or(0, |all| all.len());
-                log::info!(
-                    "Spawned {entities} entities from the runtime scene '{}'",
-                    scene.name
-                );
-                for warning in insert_settings_of(world, &scene.settings) {
-                    log::warn!("Scene '{}': {warning}", scene.name);
-                }
-                Ok(SceneState::Loaded(*spawn))
-            }
+            Part::Loaded(spawn) => Ok(*spawn),
             Part::Failed(error) => Err(Arc::clone(error)),
             Part::NotLoaded | Part::Reading(_) => return false,
         };
-        self.scenes.remove(&request);
-        match state {
-            Ok(loaded) => note(world, request, loaded),
+        let Some(scene) = self.scenes.remove(&request) else {
+            return false;
+        };
+        match put {
+            Ok(spawn) => Self::scene_is_loaded(world, request, &scene, spawn),
             Err(error) => fail(world, request, error),
         }
         false
+    }
+
+    /// The last unit of a scene is in the running world: a change of scene takes the
+    /// place of the scenes before it, the settings of the scene become resources, and the
+    /// request is loaded.
+    fn scene_is_loaded(
+        world: &mut World,
+        request: SceneRequest,
+        scene: &SceneOnItsWay,
+        spawn: SceneHandle,
+    ) {
+        if scene.alone {
+            remove_scenes_before(world, request);
+        }
+        let entities = SceneSpawner::entities(world, spawn).map_or(0, |all| all.len());
+        log::info!(
+            "Spawned {entities} entities from the runtime scene '{}'",
+            scene.name
+        );
+        for warning in insert_settings_of(world, &scene.settings) {
+            log::warn!("Scene '{}': {warning}", scene.name);
+        }
+        note(world, request, SceneState::Loaded(spawn));
+    }
+}
+
+/// Removes every scene that was asked for before `request`, whose scene is a change of
+/// scene and is loaded now.
+///
+/// Each of them is loaded or has ended: scenes are read in the order of their requests,
+/// and their units are put in that order, so none of them is on its way still.
+fn remove_scenes_before(world: &mut World, request: SceneRequest) {
+    if let Some(mut scenes) = world.remove_resource::<Scenes>() {
+        scenes.remove_loaded_before(world, request);
+        world.insert_resource(scenes);
     }
 }
 
