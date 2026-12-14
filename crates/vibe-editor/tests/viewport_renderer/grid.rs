@@ -1,0 +1,264 @@
+//! The grid of the viewport reaches the horizon without shimmering (REQ-EDITOR-180).
+//!
+//! What the grid adds to a pixel is measured as the difference between the picture with the
+//! grid and the same picture without it.
+
+use glam::{Vec3, Vec4Swizzles};
+use image::RgbaImage;
+use tempfile::TempDir;
+use vibe_editor::shell::EditorShell;
+use vibe_editor::viewport::AxisView;
+use vibe_scene::SceneDocument;
+
+use super::shell;
+use crate::support::viewport::{save, Viewport, SIZE};
+
+/// The pitch of the view that the editor starts with (REQ-EDITOR-170): the horizon a
+/// quarter of the picture's height below its top edge, the eye 2 metres above the ground.
+fn start_pitch(fov: f32) -> f32 {
+    (0.5 * (fov / 2.0).tan()).atan()
+}
+
+/// An empty scene seen from the start view, with the grid on.
+fn start_view(dir: &TempDir) -> EditorShell {
+    let mut shell = shell(dir, SceneDocument::new("Scene"));
+    let camera = &mut shell.session.camera;
+    camera.pitch = start_pitch(camera.fov);
+    camera.distance = 10.0;
+    camera.target = Vec3::ZERO;
+    shell.session.show_grid = true;
+    shell
+}
+
+/// Makes the pane `scale` pixels to a point, as on a screen of that density.
+fn set_scale(shell: &mut EditorShell, scale: f32) {
+    let [width, height] = SIZE.map(|size| size as f32 / scale);
+    shell.viewport.rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
+}
+
+/// What the grid adds to each pixel: the sum over the channels of the difference.
+struct Added {
+    width: u32,
+    values: Vec<f32>,
+}
+
+impl Added {
+    /// Draws the state of `shell` without and with the grid.
+    fn measure(viewport: &mut Viewport, shell: &mut EditorShell, name: &str) -> Self {
+        shell.session.show_grid = false;
+        let plain = viewport.render(shell);
+        shell.session.show_grid = true;
+        let with_grid = viewport.render(shell);
+        save(name, &with_grid);
+        Self::between(&plain, &with_grid)
+    }
+
+    fn between(plain: &RgbaImage, with_grid: &RgbaImage) -> Self {
+        let values = plain
+            .pixels()
+            .zip(with_grid.pixels())
+            .map(|(a, b)| (0..3).map(|c| f32::from(a[c].abs_diff(b[c]))).sum())
+            .collect();
+        Self {
+            width: plain.width(),
+            values,
+        }
+    }
+
+    fn row(&self, y: u32) -> &[f32] {
+        let start = (y * self.width) as usize;
+        &self.values[start..start + self.width as usize]
+    }
+
+    /// The largest change of a pixel from `before`, from the row `top` down, and where.
+    fn most_change(&self, before: &Self, top: u32) -> (f32, (u32, u32)) {
+        let start = (top * self.width) as usize;
+        let pairs = self
+            .values
+            .iter()
+            .zip(&before.values)
+            .enumerate()
+            .skip(start);
+        let (index, change) = pairs
+            .map(|(index, (now, then))| (index, (now - then).abs()))
+            .fold(
+                (0, 0.0),
+                |best, next| if next.1 > best.1 { next } else { best },
+            );
+        let index = index as u32;
+        (change, (index % self.width, index / self.width))
+    }
+
+    /// The mean of a row.
+    fn mean(&self, y: u32) -> f32 {
+        self.row(y).iter().sum::<f32>() / self.width as f32
+    }
+
+    /// How much a row alternates from pixel to pixel: the mean of the second difference.
+    /// It is near 0 where the grid is even, and large where its lines are denser than the
+    /// pixels.
+    fn alternation(&self, y: u32) -> f32 {
+        let row = self.row(y);
+        let sum: f32 = row
+            .windows(3)
+            .map(|w| (w[0] - 2.0 * w[1] + w[2]).abs())
+            .sum();
+        sum / (row.len() - 2) as f32
+    }
+}
+
+/// The row of the picture where the horizon is.
+fn horizon_row(shell: &EditorShell) -> u32 {
+    let camera = &shell.session.camera;
+    let up = camera.pitch.tan() / (camera.fov / 2.0).tan();
+    ((0.5 - 0.5 * up) * SIZE[1] as f32).round() as u32
+}
+
+/// REQ-EDITOR-180, criterion 1: from the start view, every row below the horizon has the
+/// grid, and no row above it.
+#[test]
+fn req_editor_180_the_grid_reaches_the_horizon() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut shell = start_view(&dir);
+    let mut viewport = Viewport::new();
+    for scale in [1.0, 2.0] {
+        set_scale(&mut shell, scale);
+        let added = Added::measure(&mut viewport, &mut shell, &format!("grid_start_{scale}x"));
+        let horizon = horizon_row(&shell);
+        for y in 0..horizon - 1 {
+            assert_eq!(added.mean(y), 0.0, "{scale}x: row {y} is above the horizon");
+        }
+        for y in horizon + 2..SIZE[1] {
+            let mean = added.mean(y);
+            assert!(
+                mean > 1.0,
+                "{scale}x: row {y}, {} below the horizon: {mean}",
+                y - horizon
+            );
+        }
+    }
+}
+
+/// REQ-EDITOR-180, criterion 2: the grid moves with the camera as a picture that is smooth
+/// at the scale of a pixel. The camera turns in steps of a tenth of a pixel. A line that is
+/// smoothed moves its colour by a tenth of a pixel too, which changes a pixel by a tenth of
+/// the line's contrast at most; a line of whole pixels, or lines denser than the pixels,
+/// change some pixels by all of it. And the last rows before the horizon are even.
+#[test]
+fn req_editor_180_nothing_shimmers_near_the_horizon() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut shell = start_view(&dir);
+    let mut viewport = Viewport::new();
+    for scale in [1.0, 2.0] {
+        set_scale(&mut shell, scale);
+        let horizon = horizon_row(&shell);
+        // A tenth of the angle of a pixel.
+        let tenth = shell.session.camera.fov / SIZE[1] as f32 / 10.0;
+        let mut last: Option<Added> = None;
+        for step in 0..5 {
+            let name = format!("grid_turned_{scale}x_{step}");
+            let added = Added::measure(&mut viewport, &mut shell, &name);
+            for y in horizon + 1..horizon + 1 + 2 * scale as u32 {
+                let alternation = added.alternation(y);
+                assert!(
+                    alternation < 0.5,
+                    "{scale}x, step {step}, row {y}: {alternation}"
+                );
+            }
+            if let Some(last) = &last {
+                let (most, at) = added.most_change(last, horizon + 1);
+                assert!(most < 24.0, "{scale}x, step {step}: {most} at {at:?}");
+            }
+            last = Some(added);
+            shell.session.camera.look(1.0, 0.0, tenth);
+        }
+    }
+}
+
+/// A shell with an empty scene seen along `view` in orthographic projection from
+/// `distance`, with the grid on.
+fn orthographic(dir: &TempDir, view: AxisView, distance: f32) -> EditorShell {
+    let mut shell = shell(dir, SceneDocument::new("Scene"));
+    let camera = &mut shell.session.camera;
+    camera.orthographic = true;
+    camera.look_along(view);
+    camera.target = Vec3::ZERO;
+    camera.distance = distance;
+    shell
+}
+
+/// The pixel that shows a point of the world.
+fn pixel(shell: &EditorShell, point: Vec3) -> (u32, u32) {
+    let [width, height] = SIZE.map(|size| size as f32);
+    let matrix = shell.session.camera.view_projection_matrix(width / height);
+    let clip = matrix * point.extend(1.0);
+    let at = clip.xy() / clip.w;
+    (
+        ((at.x * 0.5 + 0.5) * width) as u32,
+        ((0.5 - at.y * 0.5) * height) as u32,
+    )
+}
+
+/// The most that the grid adds within 2 pixels of a point of the world.
+fn near(added: &Added, shell: &EditorShell, point: Vec3) -> f32 {
+    let (x, y) = pixel(shell, point);
+    let around = (x - 2..=x + 2).flat_map(|x| (y - 2..=y + 2).map(move |y| (x, y)));
+    around
+        .map(|(x, y)| added.values[(y * added.width + x) as usize])
+        .fold(0.0, f32::max)
+}
+
+/// REQ-EDITOR-180, criterion 3: seen from close, the lines of every metre are drawn; seen
+/// from far, they have given way to those of every ten metres, and the picture between
+/// those is even.
+#[test]
+fn req_editor_180_minor_lines_give_way_to_major_lines() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut viewport = Viewport::new();
+    let mut close = orthographic(&dir, AxisView::Top, 10.0);
+    let added = Added::measure(&mut viewport, &mut close, "grid_top_close");
+    let (minor, between) = (Vec3::new(2.0, 0.0, 1.5), Vec3::new(2.5, 0.0, 1.5));
+    let (on, off) = (near(&added, &close, minor), near(&added, &close, between));
+    assert!(on > off + 40.0, "a line of a metre: {on}, beside it {off}");
+
+    let mut far = orthographic(&dir, AxisView::Top, 400.0);
+    let added = Added::measure(&mut viewport, &mut far, "grid_top_far");
+    let major = near(&added, &far, Vec3::new(30.0, 0.0, 15.0));
+    let row = pixel(&far, Vec3::new(0.0, 0.0, 15.0)).1;
+    // Between the lines of 20 and 30 metres, away from both.
+    let (from, to) = (pixel(&far, Vec3::X * 21.5).0, pixel(&far, Vec3::X * 28.5).0);
+    let between = &added.row(row)[from as usize..to as usize];
+    let (least, most) = between
+        .iter()
+        .fold((f32::MAX, 0.0_f32), |(a, b), v| (a.min(*v), b.max(*v)));
+    assert!(
+        most - least < 6.0,
+        "between the lines of ten metres: {least} to {most}"
+    );
+    assert!(
+        major > most + 20.0,
+        "a line of ten metres: {major}, between {most}"
+    );
+}
+
+/// REQ-EDITOR-180, criteria 4 and 5: an orthographic view from the front has the grid of
+/// X and Y, with the X axis red and the Y axis green.
+#[test]
+fn req_editor_180_a_view_from_the_front_has_the_grid_facing_it() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut viewport = Viewport::new();
+    let mut shell = orthographic(&dir, AxisView::Front, 10.0);
+    let added = Added::measure(&mut viewport, &mut shell, "grid_front");
+    let picture = viewport.render(&mut shell);
+    let colour = |point: Vec3| {
+        let (x, y) = pixel(&shell, point);
+        let around = (y - 2..=y + 2).flat_map(|y| (x - 2..=x + 2).map(move |x| (x, y)));
+        let pixels = around.map(|(x, y)| picture.get_pixel(x, y).0);
+        pixels.max_by_key(|p| p[0].abs_diff(p[1])).expect("a pixel")
+    };
+    let (x_axis, y_axis) = (colour(Vec3::X * 2.5), colour(Vec3::Y * 1.5));
+    assert!(x_axis[0] > x_axis[1] + 80, "{x_axis:?}");
+    assert!(y_axis[1] > y_axis[0] + 40, "{y_axis:?}");
+    let line = near(&added, &shell, Vec3::new(1.0, 1.5, 0.0));
+    assert!(line > 40.0, "a line of a metre: {line}");
+}
