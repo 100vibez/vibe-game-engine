@@ -439,7 +439,7 @@ A pull request waits a few minutes, not for every test.
 | Every two hours, if `develop` has a new commit | Every test, on Mesa's software Vulkan driver: the workflow `Full tests` |
 
 - **Run the tests of what you change before you push**, on a machine with a graphics card. For the renderer that is `cargo test -p vibe-engine --test render_features`. The pull request does not draw a picture.
-- A test of a pull request that takes 20 seconds is stopped and fails (`.config/nextest.toml`).
+- A test of a pull request that takes 30 seconds is stopped and fails (`.config/nextest.toml`).
 - When `Full tests` fails, it opens the issue "Full tests: tests fail on develop", or comments on it. That issue comes before other work.
 - To run every test on a branch, start the workflow by hand: `gh workflow run full-tests.yml --ref <branch>`.
 

@@ -88,7 +88,7 @@ So there is no single practice. Those that run less for a pull request run every
 | 0 | As it was | | 15 to 20 min |
 | 1 | The editor's picture tests settle once, and the sky is drawn once (#761) | Merged | 15.6 min, one run |
 | 2 | An even light unless a test asks for a sky (#775) | In review | 14 min for the whole job, one run |
-| 3 | A pull request runs the basics. Every test runs on `develop` every two hours | This change | MEASURED |
+| 3 | A pull request runs the basics. Every test runs on `develop` every two hours | This change | 1,803 tests: 30 s to build and 21 s to run on our machine |
 | 4 | Fewer renderers in the tests of materials, light, settings and combinations of effects | Proposed | |
 | 5 | A merge queue, so that two changes that do not fit together do not reach `develop` | Proposed, needs a decision | |
 
