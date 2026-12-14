@@ -1,0 +1,21 @@
+# Settings of cargo-nextest.
+
+[profile.default]
+fail-fast = false
+
+# The tests that a pull request waits for (CONTRIBUTING.md, section 7.7). They take seconds:
+# one that takes 30 is stopped and fails.
+[profile.pr]
+fail-fast = false
+slow-timeout = { period = "15s", terminate-after = 2 }
+# Without the tests of the editor that need a graphics driver, which the job does not have.
+# A new one fails in its pull request, and joins this list.
+default-filter = '''
+not (package(=vibe-editor) & binary(=editor) & (
+    test(/_the_snapshot$/)
+  | test(/^(viewport|viewport_renderer|viewport_tools::overlays|model_thumbnails)::/)
+  | test(=new_scene::req_editor_097_a_new_scene_is_lit_by_a_clear_day)
+  | test(=new_scene::req_editor_097_the_viewport_draws_a_new_scene_exposed_for_its_sun)
+  | test(=new_scene::req_editor_170_the_viewport_shows_the_sky_of_a_new_scene)
+))
+'''
