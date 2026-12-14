@@ -1,0 +1,182 @@
+# Study: The spread of a normal map's directions
+
+| Field | Value |
+|---|---|
+| State | The fault is measured. The plan for comparing the candidates **waits for the maintainer**; nothing of the renderer is changed |
+| Started | 2026-12-14, issue #759 |
+| Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md), [ADR-0007](../../docs/decisions/ADR-0007-rendering-standards.md) |
+
+## Question
+
+A bumpy and smooth surface looks rough from far away, because each of its bumps reflects the sun to another place. How does the engine keep that look when the bumps are smaller than a pixel?
+
+## Today
+
+- `crates/vibe-assets/src/gpu_texture/mipmaps.rs` adds four directions for each texel of a smaller size, and makes the sum length 1. How far the four were apart is lost.
+- `gbuffer.wgsl` and `surface/forward.wgsl` take the roughness from the material and its texture. Neither knows about the directions that were lost, or about how the normal changes from one pixel to the next.
+
+### The fault in numbers
+
+`cargo run --release -p vibe-reference -- highlights` draws a black panel with a normal map, which faces the camera under a sun. All light in the picture is the highlight.
+
+| | |
+|---|---|
+| Bumps | 64 waves of 5 to 32 texels, in all directions. "Slope" is the root of the mean square of their slope |
+| Distance | The texels of the map along each side of a pixel, 0.25 (close by) to 16 |
+| Compared | One sample for each pixel, without anti-aliasing |
+| Against | 32×32 to 128×128 samples for each pixel, which read the full normal map. Their light is averaged before tone mapping |
+| Frames | Four, in which the camera moves by one pixel. The numbers are their mean |
+| Flicker | How much a pixel changes over the four frames (standard deviation), as a part of the mean light. The reference has some too, because the bumps move through the pixels |
+| Machine | RTX 2080 Super, driver 615.78.08, Vulkan, on `9df1747c`. Two runs gave the same numbers |
+
+| Roughness | Slope | Texels | Brightness | Brightest | Difference | FLIP | Flicker | Flicker of the reference |
+|---|---|---|---|---|---|---|---|---|
+| 0.1 | 0.05 | 0.25 | 1.00 | 1.04 | 0.036 | 0.0091 | 0.210 | 0.198 |
+| 0.1 | 0.05 | 1 | 0.99 | 1.31 | 0.348 | 0.0526 | 0.479 | 0.317 |
+| 0.1 | 0.05 | 2 | 1.02 | 1.64 | 0.732 | 0.1257 | 0.685 | 0.414 |
+| 0.1 | 0.05 | 4 | 0.89 | 3.02 | 1.040 | 0.2429 | 0.760 | 0.454 |
+| 0.1 | 0.05 | 8 | 0.98 | 6.54 | 1.270 | 0.3732 | 0.758 | 0.434 |
+| 0.1 | 0.05 | 16 | 0.98 | 9.83 | 1.365 | 0.4537 | 0.533 | 0.312 |
+| 0.1 | 0.2 | 0.25 | 0.96 | 1.41 | 0.272 | 0.0335 | 0.406 | 0.301 |
+| 0.1 | 0.2 | 1 | 1.00 | 2.35 | 0.951 | 0.2225 | 1.104 | 0.515 |
+| 0.1 | 0.2 | 2 | 1.16 | 5.35 | 1.568 | 0.4551 | 1.535 | 0.578 |
+| 0.1 | 0.2 | 4 | 1.26 | 12.78 | 1.893 | 0.6574 | 1.779 | 0.579 |
+| 0.1 | 0.2 | 8 | 1.67 | 23.72 | 2.355 | 0.8208 | 2.323 | 0.487 |
+| 0.1 | 0.2 | 16 | 1.57 | 56.03 | 2.269 | 0.9017 | 1.821 | 0.347 |
+| 0.2 | 0.1 | 0.25 | 1.00 | 1.01 | 0.010 | 0.0122 | 0.066 | 0.064 |
+| 0.2 | 0.1 | 1 | 0.99 | 1.07 | 0.121 | 0.0753 | 0.251 | 0.202 |
+| 0.2 | 0.1 | 2 | 1.01 | 1.25 | 0.345 | 0.1661 | 0.409 | 0.303 |
+| 0.2 | 0.1 | 4 | 1.05 | 1.45 | 0.675 | 0.3148 | 0.493 | 0.343 |
+| 0.2 | 0.1 | 8 | 1.13 | 2.19 | 0.895 | 0.4643 | 0.517 | 0.317 |
+| 0.2 | 0.1 | 16 | 1.15 | 3.82 | 0.973 | 0.5862 | 0.310 | 0.226 |
+| 0.3 | 0.2 | 0.25 | 1.00 | 1.02 | 0.008 | 0.0138 | 0.056 | 0.055 |
+| 0.3 | 0.2 | 1 | 1.00 | 1.04 | 0.102 | 0.0899 | 0.224 | 0.187 |
+| 0.3 | 0.2 | 2 | 1.07 | 1.14 | 0.293 | 0.1603 | 0.378 | 0.269 |
+| 0.3 | 0.2 | 4 | 1.24 | 1.23 | 0.643 | 0.2632 | 0.501 | 0.299 |
+| 0.3 | 0.2 | 8 | 1.49 | 1.91 | 0.943 | 0.3475 | 0.583 | 0.261 |
+| 0.3 | 0.2 | 16 | 1.66 | 3.22 | 1.125 | 0.4138 | 0.382 | 0.177 |
+| 0.5 | 0.2 | 0.25 | 1.00 | 1.00 | 0.002 | 0.0043 | 0.018 | 0.018 |
+| 0.5 | 0.2 | 1 | 1.00 | 1.01 | 0.024 | 0.0302 | 0.073 | 0.067 |
+| 0.5 | 0.2 | 2 | 1.04 | 1.03 | 0.077 | 0.0577 | 0.123 | 0.108 |
+| 0.5 | 0.2 | 4 | 1.15 | 1.04 | 0.202 | 0.1021 | 0.155 | 0.130 |
+| 0.5 | 0.2 | 8 | 1.28 | 1.15 | 0.324 | 0.1366 | 0.165 | 0.118 |
+| 0.5 | 0.2 | 16 | 1.37 | 1.36 | 0.405 | 0.1355 | 0.095 | 0.079 |
+
+"Brightness" and "Brightest" are parts of the reference, and 1.00 is right.
+
+- **Sparks.** With a roughness of 0.1 and 16 texels in a pixel, the brightest pixel is 10 times too bright with low bumps and 56 times with steep ones.
+- **Too much light.** With a slope of 0.2, the whole picture is up to 67% too bright. The sun is close to the mirror direction of the flat panel here. Away from it, the same fault should make a surface too dark; that was not measured.
+- **Flicker.** Up to 5.2 times that of the reference.
+- **It starts early.** At one texel for each pixel, where the full normal map is read, the smooth and steep panel already has twice the flicker. So the sizes of the texture are not the only cause.
+- Rough surfaces (0.5) are affected little, and surfaces close by almost not at all.
+
+The noise of the reference, measured as the difference between two halves of its samples, is at most 5% of the light for the panel with roughness 0.1 and slope 0.2, and at most 0.1% for all others. A first version with 16×16 samples had up to 16% there and was discarded.
+
+## 1. Sources
+
+| Source | Read |
+|---|---|
+| Toksvig: [*Mipmapping Normal Maps*](https://developer.download.nvidia.com/whitepapers/2006/Mipmapping_Normal_Maps.pdf), Journal of Graphics Tools 10(3), 2005 | All of the draft of 2004 that NVIDIA hosts. The printed version was not read |
+| Kaplanyan, Hill, Patney, Lefohn: [*Filtering Distributions of Normals for Shading Antialiasing*](https://research.nvidia.com/sites/default/files/pubs/2016-06_Filtering-Distributions-of/NDFFiltering.pdf), High-Performance Graphics 2016 | The parts on deferred shading, on normal maps and on limitations |
+| Tokuyoshi, Kaplanyan: [*Improved Geometric Specular Antialiasing*](http://www.jp.square-enix.com/tech/library/pdf/ImprovedGeometricSpecularAA.pdf), I3D 2019 | The method for deferred rendering and its times |
+| The same authors: [*Stable Geometric Specular Antialiasing with Projected-Space NDF Filtering*](https://www.jcgt.org/published/0010/02/02/paper-lowres.pdf), Journal of Computer Graphics Techniques 10(2), 2021 | The method for deferred rendering, its results and limitations. The appendices were not read |
+
+### What they establish
+
+**Toksvig** uses the length `r` of the averaged normal, before it is made 1, as the measure of the spread: `s² = (1 - r) / r`. The spread is added to the width of the highlight. He warns that smooth surfaces need an exact length: with 8 bits for each part, the error can be larger than the effect. His formula is for Blinn-Phong.
+
+**Kaplanyan and others** take the spread from how the normal changes between neighbouring pixels, and add it to `alpha²`. With deferred shading the direction of the light is not known when the roughness is written, so they use the normal in place of the half vector. They call the method "orthogonal to normal map filtering methods", and their pictures with both are closer to the reference than with one.
+
+**Tokuyoshi and Kaplanyan** make it a few lines that need no tangents:
+
+```
+alpha² + min(2 σ² (|dn/dx|² + |dn/dy|²), 0.18)     sum, "conservative"
+alpha² + min(  σ² (|dn/dx|² + |dn/dy|²), 0.18)     mean, "less conservative"
+```
+
+- `σ²` is 0.25 in the papers of 2016 and 2019, and `1 / 2π` (0.159) in that of 2021. The limit 0.18 is the same in all.
+- The sum removes all sparks, and makes highlights too wide. The mean has the smaller error in all three of their scenes (2021, figure 15) and lets a little more flicker through.
+- About 0.1 ms for a picture of 7680×4320 on an RTX 2080.
+- Limits that they name: edges of objects are not helped, and GGX highlights can become too blurred, because the sum of two widths is exact for another distribution (Beckmann).
+
+None of the authors measures a normal map whose smaller sizes were made length 1, which is our case.
+
+## 2. Candidates
+
+`alpha` is the square of the roughness, as in `shared.wgsl`.
+
+| | Candidate | What is added to `alpha²` |
+|---|---|---|
+| 0 | Today | Nothing |
+| 1 | **At the sizes of the texture** (Toksvig) | `2 (1 - r) / r`. `r` is the length of the mean of all full-size directions in the texel, carried from size to size as floats. The factor 2 is ours: Toksvig's `s²` is for one direction, and `alpha²` is the mean square of the slope over both |
+| 2a | **In the shader, sum** (2021) | The first formula, with `σ² = 1 / 2π` |
+| 2b | **In the shader, mean** (2021) | The second, with the same `σ²` |
+| 3a, 3b | 1 together with 2a or 2b | Both |
+
+1 cannot see what happens between two texels, and 2 cannot see what a smaller size has already averaged away.
+
+All fit the base level of `wgpu`. The formulas are written anew from the papers, so there is no license to take over.
+
+## 3. Plan
+
+**No candidate is measured before the maintainer accepts this section.**
+
+### How
+
+A small model on the CPU draws the same panels, with the light model of `surface/shared.wgsl` and each candidate, and is compared with the same reference. The renderer stays as it is. The model counts only if its candidate 0 is the engine: on every panel, a mean difference between the two of at most 2% of the light. Otherwise the plan stops and the reason is looked for.
+
+Roughness 0.5 is drawn and shown, but **does not count**. By mistake, an earlier draft of the model ran once before this plan was written, and its numbers for that surface were seen. The other surfaces were not seen, and the numbers were not kept. The limits below come from the table of today's engine.
+
+### Limits
+
+For the four other surfaces, at 1 to 16 texels if nothing else is said:
+
+| | What | Limit | Today, worst |
+|---|---|---|---|
+| A | Brightness | 0.90 to 1.10 of the reference | 1.67 |
+| B | Brightest pixel | At most 1.5 of the reference | 56 |
+| C | FLIP | At most half of today's at 4, 8 and 16 texels, and at most 0.01 above today's at 1 and 2 | 0.90 |
+| D | Flicker | At most 1.25 of the reference's | 5.2 |
+| E | Close by, at 0.25 texels | FLIP of at most 0.01 against today's picture | - |
+
+With the implementation, and so not part of this comparison:
+
+| | What | Limit |
+|---|---|---|
+| F | Time of the frame, base scene of Sponza at 1920×1080 on an RTX 2080 Super | At most 0.1 ms longer |
+| G | A surface without a normal map and without curvature | The same picture, bit for bit |
+| H | Deferred and forward | The same roughness, within one step of 8 bits |
+| I | Quality of compressed textures, and their memory | REQ-RND-025 stays met |
+
+### What follows from each result
+
+Fixed before the numbers are known. The first row that fits holds.
+
+| Result | What is done |
+|---|---|
+| 2a or 2b meets A to E | It is built alone: nothing has to be stored. If both do, 2b, because it changes surfaces less |
+| Only 1 meets them | 1 is built. Where its number is stored is chosen next, see below |
+| Only 3a or 3b meets them | Both are built, 2 first |
+| None meets all | The limits stay. The study shows what each misses, and the maintainer decides whether one is built as a step or another candidate is looked for |
+
+The choice becomes a decision record, and the limits a requirement with the next free number.
+
+### If candidate 1 is needed: where its number is stored
+
+| Place | For | Against |
+|---|---|---|
+| The metallic-roughness texture | No new texture | The importer sees one image at a time, and the result would depend on two. Materials without that texture need one. Inexact when `roughness` or `normal_scale` is not 1 |
+| A third channel of the normal map | Stays with its image | BC5 has two channels. BC7 has the same size with less exact directions, which criterion 4 of REQ-RND-025 limits |
+| A texture of its own (BC4) | Exact and simple | Half the memory of a normal map more, and one more texture in both passes. Forward reads 14 of 16 |
+
+Eight bits may be too few for smooth surfaces, as Toksvig warns. That is measured with the choice of the place.
+
+## What it does not answer
+
+- **A surface seen at a flat angle,** where 16 samples along the angle are read. The model does not do that. The panel of the tool is turned for it when there is an implementation to measure.
+- Screen-space reflections and the light of the sky. Both read the same roughness, and are not in the panel.
+- Edges of objects, and temporal anti-aliasing on top.
+
+## Cost
+
+The comparison is about half a day of work and some minutes of the GPU. Its results are added to this file.
