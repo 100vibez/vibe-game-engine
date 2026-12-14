@@ -287,10 +287,7 @@ impl CountedDevice for wgpu::Device {
         desc: &wgpu::RenderPipelineDescriptor<'_>,
     ) -> wgpu::RenderPipeline {
         count(|totals| add(&totals.pipelines, 1));
-        let start = std::time::Instant::now();
-        let made = self.create_render_pipeline(desc);
-        measure_774(desc.label, start);
-        made
+        self.create_render_pipeline(desc)
     }
 
     fn make_compute_pipeline(
@@ -298,20 +295,7 @@ impl CountedDevice for wgpu::Device {
         desc: &wgpu::ComputePipelineDescriptor<'_>,
     ) -> wgpu::ComputePipeline {
         count(|totals| add(&totals.pipelines, 1));
-        let start = std::time::Instant::now();
-        let made = self.create_compute_pipeline(desc);
-        measure_774(desc.label, start);
-        made
-    }
-}
-
-/// TEMPORARY (#774): the time of each pipeline that was made, with its label.
-pub static PIPELINE_TIMES_774: Mutex<Vec<(String, std::time::Duration)>> = Mutex::new(Vec::new());
-
-fn measure_774(label: Option<&str>, start: std::time::Instant) {
-    let time = start.elapsed();
-    if let Ok(mut times) = PIPELINE_TIMES_774.lock() {
-        times.push((label.unwrap_or("?").to_string(), time));
+        self.create_compute_pipeline(desc)
     }
 }
 

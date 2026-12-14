@@ -19,15 +19,10 @@ pub const SHADOW_SHADER: &str = include_str!("shaders/shadow.wgsl");
 /// A compiled shader module ready for use in render pipelines
 #[must_use]
 pub fn create_shader_module(device: &Device, source: &str, label: &str) -> ShaderModule {
-    let start = std::time::Instant::now();
-    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source.into()),
-    });
-    if let Ok(mut times) = crate::work::PIPELINE_TIMES_774.lock() {
-        times.push((format!("module {label}"), start.elapsed()));
-    }
-    module
+    })
 }
 
 /// How a material places its textures on a vertex: the function `map_vertex`, which the

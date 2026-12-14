@@ -28,7 +28,6 @@ mod indirect_light;
 mod lamps;
 mod lighting;
 mod materials;
-mod measure_774;
 mod menus;
 mod models;
 mod normal_green;
