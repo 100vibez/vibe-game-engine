@@ -230,6 +230,9 @@ pub(crate) fn play_sprites(
 /// on each sprite the first frame of its list. Nothing plays there. Returns the sheets.
 pub(crate) fn show_first_frames(world: &mut World) -> Vec<Named> {
     let mut query = world.query::<(Entity, &SpriteAnimation)>();
+    if query.iter(world).next().is_none() {
+        return Vec::new();
+    }
     let mut names = world.remove_resource::<AssetNames>().unwrap_or_default();
     let mut known: HashMap<&str, AssetId> = HashMap::new();
     let mut sprites = Vec::new();
@@ -243,9 +246,6 @@ pub(crate) fn show_first_frames(world: &mut World) -> Vec<Named> {
     }
     let wanted: Vec<Named> = known.into_values().map(Named::Sheet).collect();
     world.insert_resource(names);
-    if wanted.is_empty() {
-        return wanted;
-    }
     asset_loading::load(world, &wanted);
     let sheets = world.remove_resource::<Assets<Sheet>>().unwrap_or_default();
     let mut query = world.query::<(&mut SpriteAnimation, &mut Sprite)>();

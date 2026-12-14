@@ -40,7 +40,7 @@ Tests are in `crates/vibe-engine/tests/sprite_animation.rs` if no other file is 
 | 4 | `req_rnd_050_speed_and_pause`, `req_rnd_050_play_goes_on_and_restart_starts_again` |
 | 5 | `req_rnd_050_a_list_that_a_system_chooses_is_seen_in_the_same_frame`, `req_rnd_050_a_sheet_that_is_loaded_takes_the_place_of_another_in_the_same_frame`, and `req_core_011_no_two_systems_of_the_engine_change_the_same_data_with_no_order` in `frame.rs` |
 | 6 | `req_rnd_050_only_a_sprite_that_shows_another_part_is_written` |
-| 7 | `req_rnd_050_a_scene_file_gives_back_what_a_sprite_plays` and `req_rnd_050_where_a_list_is_does_not_get_into_the_data_of_the_component` in `sheet_assets.rs`, and `req_editor_067_every_added_component_is_read_by_a_game` in the editor |
+| 7 | `req_rnd_050_a_scene_file_gives_back_what_a_sprite_plays`, `req_rnd_050_the_editor_offers_the_sheets_of_the_project` and `req_rnd_050_where_a_list_is_does_not_get_into_the_data_of_the_component` in `sheet_assets.rs`, and `req_editor_067_every_added_component_is_read_by_a_game` in the editor |
 | 8 | `req_rnd_050_a_scene_that_is_not_played_shows_the_first_frame` in `render_features/sprites/sheet.rs` |
 
 ## Notes

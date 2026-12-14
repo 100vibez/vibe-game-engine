@@ -14,8 +14,8 @@ use uuid::Uuid;
 use vibe_engine::assets::{build_asset_pack, AssetRoot};
 use vibe_engine::prelude::*;
 use vibe_engine::scene::{
-    ComponentData, EncodedComponent, EntityData, RuntimeScene, SceneDocument, SceneError,
-    SceneSources,
+    ComponentData, EncodedComponent, EntityData, FieldKind, RuntimeScene, SceneDocument,
+    SceneError, SceneSources,
 };
 use vibe_engine::{assets_of_scenes, component_registry, SceneAssetsError};
 
@@ -272,4 +272,15 @@ fn req_rnd_050_where_a_list_is_does_not_get_into_the_data_of_the_component() {
         let expected = ComponentData::from_value(&before).expect("written");
         assert_eq!(written.as_json(), expected.as_json());
     }
+}
+
+// REQ-RND-050, criterion 7
+#[test]
+fn req_rnd_050_the_editor_offers_the_sheets_of_the_project() {
+    let types = component_registry().component_types();
+    let animation = types.get(NAME).expect("the type is described");
+    let sheets = FieldKind::asset(&["vsheet"]);
+    assert_eq!(animation.kind_of("sheet"), Some(&sheets));
+    assert_eq!(animation.default["looped"], json!(true));
+    assert!(animation.default.get("playing").is_none());
 }

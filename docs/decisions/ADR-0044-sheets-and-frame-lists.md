@@ -94,7 +94,16 @@ The view of the editor has a world without systems. Before it draws, it puts the
 
 ## Cost
 
-@COST@
+A frame of an app without a window, in a release build, with 10,000 sprites on the processor of one development machine. Median of 500 frames, in milliseconds. Drawing is not in it; what a changed part costs there is in ADR-0038.
+
+| Sprites | Frame | More than without |
+|---|---|---|
+| Without `SpriteAnimation` | 0.037 | |
+| That stand still | 0.161 | 0.124 |
+| That play, about a sixth of them with another part in each frame | 0.607 | 0.570 |
+| That all have another part in each frame | 1.845 | 1.808 |
+
+The last row is not a game: each list goes on by a whole frame in each frame of the app. `time_of_ten_thousand_playing_sprites` measures this again.
 
 ## Consequences
 
