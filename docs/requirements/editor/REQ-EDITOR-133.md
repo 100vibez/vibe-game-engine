@@ -29,8 +29,8 @@ The design's toolbar starts with Import and the empty state of a folder says "Dr
 
 ## Verification
 
-`req_editor_133_*` in `crates/vibe-editor/tests/assets/import.rs` answer the dialog with prepared files and drop files with egui's events of dropped files; `req_editor_133_*` in `crates/vibe-editor/src/session/import.rs` check the free names and the refusal of a folder copied into itself. The look of criterion 7 is judged by eye.
+`req_editor_133_*` in `crates/vibe-editor/tests/assets/import.rs` answer the dialog with prepared files and drop files with egui's events of dropped files; `req_editor_133_*` in `crates/vibe-editor/src/session/import/tests.rs` and `crates/vibe-editor/src/session/import/stage.rs` check the free names and the refusal of a folder copied into itself. The look of criterion 7 is judged by eye.
 
 ## Notes
 
-Import copies on the interface thread (ADR-0050, Consequences).
+Import copied on the interface thread (ADR-0050, Consequences). It copies in the background as a task since REQ-EDITOR-190 (ADR-0073); the tests of the shell run frames until it is done.

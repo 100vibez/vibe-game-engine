@@ -1,5 +1,5 @@
-//! Tests of the project dialogs with no window (REQ-EDITOR-031, REQ-EDITOR-032 and
-//! REQ-EDITOR-035).
+//! Tests of the project dialogs with no window (REQ-EDITOR-031, REQ-EDITOR-032,
+//! REQ-EDITOR-035 and REQ-EDITOR-192).
 //!
 //! The native file dialogs are replaced by a [`Picker`] that answers with prepared paths and
 //! records what it was asked. Projects are created in temporary directories.
@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use tempfile::TempDir;
-use vibe_editor::session::EditorSession;
+use vibe_editor::session::{EditorSession, ToastLevel, ToastLink};
 use vibe_editor::shell::{install_theme, EditorShell, FileRequest};
 
 use crate::support::*;
@@ -368,4 +368,45 @@ fn req_editor_035_start_reopens_the_last_project_when_the_preferences_ask() {
     assert_eq!(project_name(&harness), None);
     harness.get_by_label("Open Project");
     harness.get_by_label_contains("Could not open");
+}
+
+// REQ-EDITOR-192: the opening of a project as a task, and its failure as a toast.
+
+#[test]
+fn req_editor_192_a_project_that_reads_at_once_opens_before_the_next_frame() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, alpha, _) = session_with_recent_projects(&dir);
+    session.switch_project(&alpha).expect("Alpha opens");
+    assert_eq!(
+        session.project.as_ref().map(|p| p.name().to_owned()),
+        Some("Alpha".to_owned())
+    );
+    assert!(!session.opening_project());
+    assert!(session.tasks().is_empty(), "no task was shown");
+    assert!(session.toasts().is_empty());
+}
+
+#[test]
+fn req_editor_192_a_project_that_cannot_open_is_a_toast() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, alpha, _) = session_with_recent_projects(&dir);
+    std::fs::write(alpha.join("Alpha.vproject"), "not = [valid").expect("broken file");
+    let mut shell = EditorShell::new(session);
+    shell.show_project_browser();
+    let mut harness = harness_of(shell);
+
+    click(&mut harness, "Alpha");
+    click(&mut harness, "Open");
+
+    let toast = &harness.state().session.toasts()[0].toast;
+    assert_eq!(toast.level, ToastLevel::Error);
+    assert_eq!(toast.title, "Opening alpha failed");
+    assert!(
+        toast.line.starts_with("Project descriptor error"),
+        "{}",
+        toast.line
+    );
+    let reveal = format!("Failed to open project: {}", toast.line);
+    assert_eq!(toast.link, Some(ToastLink::Console(Some(reveal))));
+    harness.get_by_label("Opening alpha failed");
 }

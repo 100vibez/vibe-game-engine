@@ -1,8 +1,8 @@
 //! One toast (REQ-EDITOR-152): a card of 300 points in `bg.raised` with a border of
 //! `line.strong`, the icon of its state, its title, the first error of a failure in a box,
-//! one line that may end with a link, and a close button.
+//! a line of at most two rows that may end with a link, and a close button.
 
-use egui::{vec2, Align, Label, Layout, Margin, Rect, RichText, Sense, Stroke, Ui};
+use egui::{vec2, Align, FontSelection, Label, Layout, Margin, Rect, RichText, Sense, Stroke, Ui};
 
 use crate::cargo_output::FirstError;
 use crate::session::{PostedToast, Toast};
@@ -30,6 +30,9 @@ const MARK_GAP: f32 = tokens::SPACE_8;
 
 /// The size of the close button.
 const CLOSE: f32 = 20.0;
+
+/// The most rows that the line of a toast takes before it is cut (REQ-EDITOR-193).
+const LINE_ROWS: usize = 2;
 
 /// The frame of a toast.
 pub(super) fn frame() -> egui::Frame {
@@ -132,15 +135,20 @@ fn text_width(ui: &Ui, text: &str) -> f32 {
     galley.size().x
 }
 
-/// The line of a toast in Small text, cut with an ellipsis when it is too long; the whole
-/// line is in its tooltip.
+/// The line of a toast in Small text, over at most [`LINE_ROWS`] rows and cut with an
+/// ellipsis after them (REQ-EDITOR-193); the whole line is in its tooltip.
 fn line(ui: &mut Ui, text: &str) {
     if text.is_empty() {
         return;
     }
     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
         let words = RichText::new(text).small().color(tokens::TEXT_SECONDARY);
-        let label = ui.add(Label::new(words).selectable(false).truncate());
+        let words = egui::WidgetText::from(words);
+        let job = words.into_layout_job(ui.style(), FontSelection::Default, Align::Min);
+        let mut job = std::sync::Arc::unwrap_or_clone(job);
+        job.wrap.max_rows = LINE_ROWS;
+        job.wrap.overflow_character = Some('…');
+        let label = ui.add(Label::new(job).selectable(false).wrap());
         label.on_hover_text(text);
     });
 }

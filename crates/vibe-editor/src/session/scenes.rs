@@ -1,7 +1,6 @@
 //! Scene operations: new, open, save, close, commands and selection.
 
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
@@ -33,8 +32,11 @@ pub enum SaveOutcome {
     NeedsPath,
     /// There is no active scene.
     NoScene,
-    /// Writing failed; a notice carries the reason.
+    /// Writing failed; a notice carries the reason, and a toast says it.
     Failed,
+    /// The file is still written after half a second: the save goes on in the background
+    /// as a task of the status bar (REQ-EDITOR-191), and ends with a toast when it fails.
+    Saving,
 }
 
 impl EditorSession {
@@ -129,66 +131,6 @@ impl EditorSession {
         true
     }
 
-    /// Saves the active scene to its file.
-    ///
-    /// `now` restarts the autosave interval.
-    pub fn save_active_scene(&mut self, now: Instant) -> SaveOutcome {
-        match self.active_tab_id() {
-            Some(tab_id) => self.save_scene(tab_id, now),
-            None => self.no_scene_to_save(),
-        }
-    }
-
-    /// Saves the active scene to `path`, which becomes its file.
-    ///
-    /// `now` restarts the autosave interval.
-    pub fn save_active_scene_as(&mut self, path: &Path, now: Instant) -> SaveOutcome {
-        match self.active_tab_id() {
-            Some(tab_id) => self.save_scene_as(tab_id, path, now),
-            None => self.no_scene_to_save(),
-        }
-    }
-
-    /// Saves the open scene `tab_id` to its file, whether it is active or not.
-    ///
-    /// `now` restarts the autosave interval.
-    pub fn save_scene(&mut self, tab_id: u64, now: Instant) -> SaveOutcome {
-        let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
-            return self.no_scene_to_save();
-        };
-        let Some(scene) = self.scenes.get_mut(index) else {
-            return self.no_scene_to_save();
-        };
-        if scene.path().is_none() {
-            return SaveOutcome::NeedsPath;
-        }
-        let result = scene.save();
-        let message = format!("Saved scene: {}", scene.display_name());
-        self.finish_save(index, result, message, now)
-    }
-
-    /// Saves the open scene `tab_id` to `path`, which becomes its file.
-    ///
-    /// The autosaved copy of the file the scene had before is removed too: its changes are
-    /// in `path` now. `now` restarts the autosave interval.
-    pub fn save_scene_as(&mut self, tab_id: u64, path: &Path, now: Instant) -> SaveOutcome {
-        let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
-            return self.no_scene_to_save();
-        };
-        let Some(scene) = self.scenes.get_mut(index) else {
-            return self.no_scene_to_save();
-        };
-        let old_path = scene.path().map(Path::to_path_buf);
-        let result = scene.save_as(path);
-        let name = scene.display_name().to_string();
-        let message = format!("Saved scene: {name} ({})", path.to_string_lossy());
-        let outcome = self.finish_save(index, result, message, now);
-        if let (SaveOutcome::Saved, Some(old_path)) = (outcome, old_path) {
-            autosave::remove_copy(&old_path);
-        }
-        outcome
-    }
-
     /// Whether the editor is in play mode, where the active scene must stay; then a notice
     /// says that it cannot `action`.
     fn refused_in_play(&mut self, action: &str) -> bool {
@@ -203,43 +145,8 @@ impl EditorSession {
     }
 
     /// The tab id of the active scene.
-    fn active_tab_id(&self) -> Option<u64> {
+    pub(super) fn active_tab_id(&self) -> Option<u64> {
         self.scenes.active_scene().map(OpenScene::tab_id)
-    }
-
-    /// Reports that there is no scene to save.
-    fn no_scene_to_save(&mut self) -> SaveOutcome {
-        self.notify(NoticeLevel::Warn, "No scene to save");
-        SaveOutcome::NoScene
-    }
-
-    /// Reports a save of the scene at `index`, and on success records its file and saves the
-    /// asset registry.
-    fn finish_save(
-        &mut self,
-        index: usize,
-        result: Result<(), String>,
-        message: String,
-        now: Instant,
-    ) -> SaveOutcome {
-        if let Err(e) = result {
-            self.notify(NoticeLevel::Error, format!("Failed to save scene: {e}"));
-            return SaveOutcome::Failed;
-        }
-        self.notify(NoticeLevel::Info, message);
-        let path = self
-            .scenes
-            .get(index)
-            .and_then(OpenScene::path)
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default();
-        self.add_recent_file(&path);
-        autosave::remove_copy(Path::new(&path));
-        self.last_autosave = Some(now);
-        if let Err(e) = self.save_asset_registry() {
-            log::warn!("Failed to save asset registry: {e}");
-        }
-        SaveOutcome::Saved
     }
 
     /// The open scenes whose changes would be lost if they were closed now, in the order

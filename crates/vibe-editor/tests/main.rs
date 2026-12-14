@@ -31,6 +31,7 @@ mod play_game;
 mod play_mode;
 mod project_settings;
 mod save_dialogs;
+mod save_failures;
 mod scene_format;
 mod scene_tab_look;
 mod scene_tabs;

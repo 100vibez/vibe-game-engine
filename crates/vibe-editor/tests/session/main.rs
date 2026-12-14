@@ -342,9 +342,20 @@ fn req_editor_010_duplicate_selects_the_copies() {
 #[test]
 fn req_editor_001_session_code_names_no_window_or_gpu_api() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/session");
+    let mut folders = vec![dir];
+    let mut files = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).expect("session directory") {
+            let path = entry.expect("directory entry").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
     let mut checked = 0;
-    for entry in std::fs::read_dir(&dir).expect("session directory") {
-        let path = entry.expect("directory entry").path();
+    for path in files {
         let source = std::fs::read_to_string(&path).expect("source file");
         for forbidden in ["wgpu", "winit", "vibe_ui"] {
             assert!(
