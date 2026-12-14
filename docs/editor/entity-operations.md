@@ -118,7 +118,7 @@ With one entity selected, **Add Component** at the end of the Inspector lists th
 
 After them, the menu lists the [components of the game](#components-of-the-game) of the project.
 
-A new component has the default values of the engine, and its section appears in the Inspector. **Remove** in a section takes that component away, also one that the editor cannot add. Each is one undo step.
+A new component has the default values of the engine, and its section appears in the Inspector. **Remove Component** in the menu of a section takes that component away, also one that the editor cannot add. Each is one undo step.
 
 The viewport shows the effect of a light, a sky, a mesh and a material at once. It does not draw colliders, and a camera of the scene is only a marker.
 

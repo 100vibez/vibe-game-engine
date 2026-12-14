@@ -23,10 +23,10 @@ fn req_editor_076_the_list_has_the_files_with_the_endings_of_the_field() {
         &harness,
         &["Models/gate.glb", "Models/gate.png", "Models/Old/lever.GLB"],
     );
-    assert_eq!(value(&harness, "Door model"), "None");
+    assert_eq!(value(&harness, "Door Model"), "None");
 
     assert_eq!(
-        items_of(&mut harness, "Door model"),
+        items_of(&mut harness, "Door Model"),
         ["Content/Models/Old/lever.GLB", "Content/Models/gate.glb"]
     );
 }
@@ -38,8 +38,9 @@ fn req_editor_076_the_chosen_path_is_the_one_that_a_game_reads() {
     add_files(&harness, &["Models/gate.glb"]);
     let steps = undo_count(&harness);
 
-    choose(&mut harness, "Door model", "Content/Models/gate.glb");
-    assert_eq!(value(&harness, "Door model"), "Content/Models/gate.glb");
+    choose(&mut harness, "Door Model", "Content/Models/gate.glb");
+    // The field shows the name of the file; the scene keeps its path.
+    assert_eq!(value(&harness, "Door Model"), "gate.glb");
     assert_eq!(
         data(&harness, "Door")["model"],
         json!("Content/Models/gate.glb")
@@ -50,7 +51,7 @@ fn req_editor_076_the_chosen_path_is_the_one_that_a_game_reads() {
 
     assert!(harness.state_mut().session.undo());
     harness.run();
-    assert_eq!(value(&harness, "Door model"), "None");
+    assert_eq!(value(&harness, "Door Model"), "None");
 }
 
 #[test]
@@ -68,5 +69,5 @@ fn req_editor_076_without_a_project_the_list_is_empty() {
     let mut harness = harness_of(EditorShell::new(session));
 
     assert!(harness.state().session.project_assets(&[]).is_empty());
-    assert_eq!(items_of(&mut harness, "Door model"), Vec::<String>::new());
+    assert_eq!(items_of(&mut harness, "Door Model"), Vec::<String>::new());
 }
