@@ -13,8 +13,9 @@
 //! A game declares its components, resources and events with [`component!`],
 //! [`resource!`] and [`event!`].
 
+pub use bevy_ecs::change_detection::Tick;
 pub use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
-pub use bevy_ecs::component::{Component, Tick};
+pub use bevy_ecs::component::Component;
 pub use bevy_ecs::message::Message as Event;
 pub use bevy_ecs::query::{Added, Changed, With, Without};
 pub use bevy_ecs::resource::Resource;

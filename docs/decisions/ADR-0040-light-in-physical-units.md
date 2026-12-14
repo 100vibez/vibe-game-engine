@@ -35,7 +35,7 @@ The numbers that the shaders compute did not change: they were already these qua
 
 It is the sky of Hillaire (2020): the light of the sun scattered by molecules and aerosols, once and more often, from a table of the transmittance (as Bruneton and Neyret 2008 lay it out) and one of the light scattered more than once, which are drawn once, and a march of 40 steps along each direction of the cube map, which is drawn again when the sun or the exposure changes. The sun is the first directional light of the scene, which casts the shadows. Its illuminance on the ground divided by the transmittance of the air towards it gives the light at the top of the air, which the sky is made of. So the sky is always the one that goes with that sun, at any value of the sun.
 
-The air is that of Hillaire (Earth, molecules and ozone), with more aerosols: an optical depth of 0.08 in place of 0.005, the air of a clear day and not of the clearest. With it, the sky gives a horizontal surface 0.17 of the light that the sun gives it at 60 degrees. The clear-sky model of the European Solar Radiation Atlas gives 0.11 to 0.28 for a Linke turbidity of 2.5 to 4.5 (the range of clear days). The ground below the horizon reflects a fifth.
+The air is that of Hillaire (Earth, molecules and ozone), with more aerosols: an optical depth of 0.08 in place of 0.005, the air of a clear day and not of the clearest. With it, the sky gives a horizontal surface 0.17 of the light that the sun gives it at 60 degrees. The clear-sky model of the European Solar Radiation Atlas gives 0.11 to 0.28 for a Linke turbidity of 2.5 to 4.5 (the range of clear days). The ground below the horizon reflects a fifth of the light that the sun and the sky give it (Bruneton and Neyret 2008, equations 14 and 15; REQ-RND-054, issue #746).
 
 The background shows the disc of the sun, 0.53 degrees wide, with the illuminance of the sun spread over its solid angle and the edge darkened. The disc is not in the maps that light the surfaces, because the directional light already gives that light. A sky with a picture is not changed: its picture has its own sun.
 
@@ -95,7 +95,7 @@ The cut-off factor of 64 is chosen, not measured over many pictures. With the de
 
 | Topic | Read |
 |---|---|
-| Sky | Hillaire 2020, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique", Computer Graphics Forum 39(4), EGSR 2020: sections 4 and 5, and the parameters of the air. Bruneton and Neyret 2008, "Precomputed Atmospheric Scattering", EGSR 2008: the layout of the table of the transmittance |
+| Sky | Hillaire 2020, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique", Computer Graphics Forum 39(4), EGSR 2020: sections 4 and 5, and the parameters of the air. Bruneton and Neyret 2008, "Precomputed Atmospheric Scattering", EGSR 2008: the layout of the table of the transmittance, and the light of the sky on the ground (equations 14 and 15) |
 | Light of the sun and the sky | The clear-sky model of the European Solar Radiation Atlas (Rigollier, Bauer and Wald 2000, Solar Energy 68(1)), in the annex "Solar radiation, longwave radiation and daylight" to CIBSE Guide A (2015): table 8, beam irradiance, and figure 8, diffuse irradiance, by solar altitude and Linke turbidity; section 5.3, luminous efficacy of Kinghorn and Muneer |
 | Exposure | Lagarde and de Rousiers 2014, course notes of the SIGGRAPH 2014 course "Physically Based Shading in Theory and Practice", section 5.1 |
 

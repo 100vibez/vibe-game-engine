@@ -399,7 +399,7 @@ fn a_feature_taken_out_of_the_configuration_leaves_nothing_behind() {
         "its pass is counted"
     );
     drop(config);
-    had.set_config(base);
+    had.set_config(scene.with_light(&base));
     let picture = after(&mut had, 2);
 
     assert_eq!(

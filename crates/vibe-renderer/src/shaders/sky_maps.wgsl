@@ -38,6 +38,7 @@ const SAMPLES: u32 = 256u;
 @group(0) @binding(4) var transmittance_table: texture_2d<f32>;
 @group(0) @binding(5) var multiple_table: texture_2d<f32>;
 @group(0) @binding(6) var table_sampler: sampler;
+@group(0) @binding(7) var ground_table: texture_2d<f32>;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -112,10 +113,21 @@ fn fs_multiple(in: VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(multiple_texel(table_place(in.place)), 1.0);
 }
 
+/// The table of the light of the sky on the ground.
+@fragment
+fn fs_ground(in: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(ground_texel(table_place(in.place)), 1.0);
+}
+
 /// A level of the sky with half the size of the one that is bound.
 @fragment
 fn fs_half(in: VertexOutput) -> @location(0) vec4<f32> {
     return textureSampleLevel(sky, map_sampler, direction_at(in.place, in.slot), 0.0);
+}
+
+/// What every surface gets from a sky that has the same light everywhere: that light.
+fn even_light() -> vec4<f32> {
+    return vec4<f32>(vec3<f32>(min(params.intensity, 65504.0)), 1.0);
 }
 
 /// Places that fill a square evenly (Hammersley).
@@ -145,6 +157,9 @@ fn around(normal: vec3<f32>, direction: vec3<f32>) -> vec3<f32> {
 /// Light that a matt surface receives, divided by pi.
 @fragment
 fn fs_matt(in: VertexOutput) -> @location(0) vec4<f32> {
+    if params.kind == 1u {
+        return even_light();
+    }
     let normal = direction_at(in.place, in.slot);
     var sum = vec3<f32>(0.0);
     for (var i = 0u; i < SAMPLES; i = i + 1u) {
@@ -161,6 +176,9 @@ fn fs_matt(in: VertexOutput) -> @location(0) vec4<f32> {
 /// What a rough mirror shows when it is looked at from straight above.
 @fragment
 fn fs_mirrored(in: VertexOutput) -> @location(0) vec4<f32> {
+    if params.kind == 1u {
+        return even_light();
+    }
     let normal = direction_at(in.place, in.slot);
     let roughness = f32(in.slot / 6u) * params.roughness_step;
     if roughness == 0.0 {

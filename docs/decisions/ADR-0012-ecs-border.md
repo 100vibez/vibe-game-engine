@@ -179,3 +179,12 @@ Each step of decision 19 is written here by its pull request.
 - *What a game sees.* A type declared with `event!` is not a component. Nothing else.
 - *Measured* as before, the step to 0.16 against this step. A query over a million rows: 0.817 ms and 0.847 ms with the entity (0.850 ms before). The system of the transforms: all moved 1.15 ms (1.34 ms before), 100 moved 41 µs (40 µs), none moved 36 µs (35 µs).
 - *Not run:* Miri.
+
+**0.18** (issue #400). Every change is in `crates/vibe-ecs/`, and the items of decision 18 are the same 20.
+
+- *The count of entities.* The library's count is now of the places that it ever gave out, also those of removed entities. Eleven tests failed on it. `World::entity_count` now adds up the groups of the library's storage, so it counts the entities that are there, as before.
+- *The `unsafe` code of the entity (REQ-CORE-007).* `fetch` now gives an `Option`, and there are two new items that are not `unsafe`. Each function still calls the same function of the library for the library's entity with the same arguments.
+- *`Tick`* moved inside the library. The name of the engine is the same.
+- *What a game sees.* Nothing.
+- *Measured* as before, the step to 0.17 against this step. A query over a million rows: 0.817 ms as before; **with the entity 1.059 ms, from 0.847 ms**. The cause is the library and not the border: the same loop with the library alone, with its own entity, takes 0.85 ms at 0.17 and 1.06 ms at 0.18. The system of the transforms: all moved 1.22 ms (1.15 ms before), 100 moved 48 µs (41 µs), none moved 44 µs (36 µs). The steps to 0.19 and to 0.20 say whether these come back.
+- *Not run:* Miri.

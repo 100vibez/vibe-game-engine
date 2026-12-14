@@ -102,7 +102,7 @@ fn a_pass_that_is_off_is_not_listed() {
     let times = report(&mut renderer);
     assert!(!names(&times).contains(&"ssao"), "{:?}", names(&times));
 
-    renderer.set_config(config(true));
+    renderer.set_config(scene.with_light(&config(true)));
     let mut times = report(&mut renderer);
     // Reports of frames before the change may still arrive.
     for _ in 0..4 {
