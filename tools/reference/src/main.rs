@@ -6,6 +6,7 @@ mod compare;
 mod cycles;
 mod engine;
 mod flip;
+mod highlights;
 mod motion;
 mod picture;
 mod report;
@@ -37,6 +38,9 @@ fn run(names: &[String]) -> Result<(), String> {
         if command == "textures" {
             return textures::run(sponza, encoders);
         }
+    }
+    if names == ["highlights"] {
+        return highlights::run();
     }
     let scenes = scenes::all(sponza);
     if names == ["list"] {
