@@ -89,7 +89,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     // Normal matrix is the inverse transpose of the model matrix
     out.world_normal = normalize((objects[row].normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
 
-    // The material places its textures (REQ-RND-043).
+    // The material places its textures (REQ-RND-046).
     let model = objects[row].model;
     let mapped = map_vertex(in.position, in.normal, in.uv, in.tangent, model, objects[row].texture_mapping);
 

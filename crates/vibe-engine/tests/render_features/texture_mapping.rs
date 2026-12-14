@@ -1,4 +1,4 @@
-//! Textures placed at their size in metres on the faces of scaled boxes (REQ-RND-043).
+//! Textures placed at their size in metres on the faces of scaled boxes (REQ-RND-046).
 //!
 //! The pictures of these tests change across only: a texture coordinate across tells which
 //! half, or which part, of the picture a pixel shows. Points are taken a quarter of a repeat
@@ -61,9 +61,9 @@ fn points_on_faces(at: Vec3) -> [Vec<Vec3>; 3] {
     [front.to_vec(), right.to_vec(), top.to_vec()]
 }
 
-// REQ-RND-043, criteria 1 and 2
+// REQ-RND-046, criteria 1 and 2
 #[test]
-fn req_rnd_043_a_box_shows_its_textures_once_in_each_metre_of_each_face() {
+fn req_rnd_046_a_box_shows_its_textures_once_in_each_metre_of_each_face() {
     let material = split(TextureMapping::Box, Vec2::ONE);
     let shot = require_gpu!(shoot_box("mapping_box", Vec3::ZERO, BOX, material));
     // Across the front and the top is +X, across the right is -Z: a metre has a red
@@ -77,9 +77,9 @@ fn req_rnd_043_a_box_shows_its_textures_once_in_each_metre_of_each_face() {
     }
 }
 
-// REQ-RND-043, criterion 3
+// REQ-RND-046, criterion 3
 #[test]
-fn req_rnd_043_the_scale_of_the_coordinates_sets_the_size_in_metres() {
+fn req_rnd_046_the_scale_of_the_coordinates_sets_the_size_in_metres() {
     let material = split(TextureMapping::Box, Vec2::splat(0.5));
     let shot = require_gpu!(shoot_box("mapping_box_half", Vec3::ZERO, BOX, material));
     // The picture covers two metres: red from 0 to 1 metre, blue from 1 to 2.
@@ -87,9 +87,9 @@ fn req_rnd_043_the_scale_of_the_coordinates_sets_the_size_in_metres() {
     assert_eq!(halves(&shot, &points), vec![true, true, false, true, false]);
 }
 
-// REQ-RND-043, criterion 4
+// REQ-RND-046, criterion 4
 #[test]
-fn req_rnd_043_the_coordinates_of_the_mesh_repeat_by_the_scale() {
+fn req_rnd_046_the_coordinates_of_the_mesh_repeat_by_the_scale() {
     let cube = Vec3::splat(2.0);
     let once = split(TextureMapping::Mesh, Vec2::ONE);
     let shot = require_gpu!(shoot_box("mapping_mesh_once", Vec3::ZERO, cube, once));
@@ -101,9 +101,9 @@ fn req_rnd_043_the_coordinates_of_the_mesh_repeat_by_the_scale() {
     assert_eq!(halves(&shot, &points), vec![true, false, true, false]);
 }
 
-// REQ-RND-043, criterion 5
+// REQ-RND-046, criterion 5
 #[test]
-fn req_rnd_043_the_textures_move_with_the_box() {
+fn req_rnd_046_the_textures_move_with_the_box() {
     let material = split(TextureMapping::Box, Vec2::ONE);
     let at = Vec3::new(0.3, 0.0, -0.4);
     let shot = require_gpu!(shoot_box("mapping_box_moved", at, BOX, material));
@@ -113,9 +113,9 @@ fn req_rnd_043_the_textures_move_with_the_box() {
     }
 }
 
-// REQ-RND-043, criterion 6
+// REQ-RND-046, criterion 6
 #[test]
-fn req_rnd_043_a_normal_map_tilts_the_same_way_on_each_face() {
+fn req_rnd_046_a_normal_map_tilts_the_same_way_on_each_face() {
     // A picture that tilts every normal towards the side where its coordinates grow
     // across.
     let path = split_texture("mapping_tilt", [200, 128, 220, 255], [200, 128, 220, 255]);
@@ -190,9 +190,9 @@ fn shoot_shadow(name: &str, mapping: TextureMapping) -> Option<Shot> {
     scene.shoot(name, &config, 1)
 }
 
-// REQ-RND-043, criterion 6
+// REQ-RND-046, criterion 6
 #[test]
-fn req_rnd_043_a_shadow_has_the_holes_that_the_box_shows() {
+fn req_rnd_046_a_shadow_has_the_holes_that_the_box_shows() {
     let mapped = require_gpu!(shoot_shadow("mapping_shadow_box", TextureMapping::Box));
     // The panel is opaque from a quarter to three quarters of each metre, so its shadow
     // falls on the floor at -1.5, -0.5 and 0.5 metres, and the sun reaches it at -1, 0 and 1.

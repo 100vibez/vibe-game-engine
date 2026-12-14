@@ -1,10 +1,10 @@
-# ADR-0038: A material places its textures at their size in metres on a scaled box
+# ADR-0041: A material places its textures at their size in metres on a scaled box
 
 | Field | Value |
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-14 |
-| Serves | REQ-RND-043. Issue #660 |
+| Serves | REQ-RND-046. Issue #660 |
 
 ## Context
 

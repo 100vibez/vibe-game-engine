@@ -84,7 +84,7 @@ pub struct Material {
 
     /// How the textures are placed on the surface: by the texture coordinates of the mesh
     /// (the default), or at their size in metres on each face of the object
-    /// (REQ-RND-043).
+    /// (REQ-RND-046).
     pub texture_mapping: TextureMapping,
 
     /// How many times the textures repeat over one unit of their coordinates, across (x)
@@ -308,7 +308,7 @@ impl Default for Material {
     }
 }
 
-/// How a material places its textures on a surface (REQ-RND-043, ADR-0038).
+/// How a material places its textures on a surface (REQ-RND-046, ADR-0041).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextureMapping {
     /// By the texture coordinates of the mesh, as a model file gives them.

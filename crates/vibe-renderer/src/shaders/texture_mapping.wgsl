@@ -1,4 +1,4 @@
-// How a material places its textures on a vertex (REQ-RND-043, ADR-0038). The shaders that
+// How a material places its textures on a vertex (REQ-RND-046, ADR-0041). The shaders that
 // read the textures of materials begin with this file (`shader::create_material_shader`).
 
 // The texture coordinates of a vertex, and the direction in the space of the object in which

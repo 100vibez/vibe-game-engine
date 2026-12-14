@@ -191,9 +191,9 @@ mod tests {
         assert_eq!(text.kind_of("look.color"), Some(&FieldKind::Colour));
     }
 
-    // REQ-RND-043, criterion 7
+    // REQ-RND-046, criterion 7
     #[test]
-    fn req_rnd_043_the_editor_offers_the_texture_mapping_as_a_choice() {
+    fn req_rnd_046_the_editor_offers_the_texture_mapping_as_a_choice() {
         let types = ComponentRegistry::with_builtins().component_types();
         let material = types.get("Material").expect("material");
         let choices = vec!["Mesh".to_owned(), "Box".to_owned()];

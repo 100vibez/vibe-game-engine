@@ -55,7 +55,7 @@ fn vs_main(
     out.position = views.drawn * world;
     out.now = (views.now * world).xyw;
     out.before = (views.before * old_world).xyw;
-    // Where the holes of the material are (REQ-RND-043).
+    // Where the holes of the material are (REQ-RND-046).
     let tangent = vec4<f32>(1.0, 0.0, 0.0, 1.0);
     let mapping = objects[row].texture_mapping;
     out.uv = map_vertex(position, normal, uv, tangent, objects[row].model, mapping).uv;

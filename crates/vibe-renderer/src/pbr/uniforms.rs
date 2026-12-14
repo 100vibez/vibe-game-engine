@@ -133,7 +133,7 @@ pub struct ModelUniformPbr {
     pub texture_params: [f32; 4],
     /// Model matrix of the frame before, for the motion on the screen.
     pub previous_model: [[f32; 4]; 4],
-    /// How the textures are placed (REQ-RND-043): how many times they repeat across (x) and
+    /// How the textures are placed (REQ-RND-046): how many times they repeat across (x) and
     /// down (y), 1 in z for [`TextureMapping::Box`] and 0 for [`TextureMapping::Mesh`], and
     /// padding (w).
     pub texture_mapping: [f32; 4],
@@ -446,9 +446,9 @@ mod tests {
         assert_eq!(std::mem::size_of::<ModelUniformPbr>(), 272);
     }
 
-    // REQ-RND-043: the row carries the mapping and the scale of the coordinates.
+    // REQ-RND-046: the row carries the mapping and the scale of the coordinates.
     #[test]
-    fn req_rnd_043_the_row_has_the_texture_mapping_of_the_material() {
+    fn req_rnd_046_the_row_has_the_texture_mapping_of_the_material() {
         let model = glam::Mat4::IDENTITY;
         let plain = ModelUniformPbr::from_material(model, &Material::default());
         assert_eq!(plain.texture_mapping, [1.0, 1.0, 0.0, 0.0]);
