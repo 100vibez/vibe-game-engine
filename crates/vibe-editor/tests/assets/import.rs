@@ -35,6 +35,23 @@ fn shell_with_picker(dir: &TempDir) -> (Shell, Picker, PathBuf) {
 
 fn import(harness: &mut Shell) {
     harness.get_by_label("Import").click();
+    wait_for_import(harness);
+}
+
+/// Runs frames until the import that runs in the background is done (REQ-EDITOR-190), and
+/// then until its toast has slid in and the interface is still.
+fn wait_for_import(harness: &mut Shell) {
+    let start = std::time::Instant::now();
+    harness.step();
+    while harness.state().session.background_work_runs() {
+        assert!(
+            start.elapsed() < super::THUMBNAIL_TIMEOUT,
+            "the import ends"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        harness.step();
+    }
+    harness.run_steps(4);
     harness.run();
 }
 
@@ -146,5 +163,5 @@ impl egui::DroppedFile for Dropped {
 fn drop_file(harness: &mut Shell, path: &Path) {
     let file = std::sync::Arc::new(Dropped(path.to_path_buf()));
     harness.input_mut().dropped_files.push(file);
-    harness.run();
+    wait_for_import(harness);
 }

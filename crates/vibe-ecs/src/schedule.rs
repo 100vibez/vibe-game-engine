@@ -7,7 +7,7 @@ use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::schedule::{
     LogLevel, Schedule, ScheduleBuildError, ScheduleBuildSettings, ScheduleBuildWarning,
 };
-use bevy_ecs::system::System;
+use bevy_ecs::system::{System, SystemAccess};
 use bevy_ecs::world::World as LibraryWorld;
 
 /// The systems of one phase of the frame, with their order.
@@ -77,8 +77,10 @@ impl Systems {
             let Some(system) = systems.get_mut(key) else {
                 continue;
             };
-            let access = system.initialize(world);
-            let Ok(used) = access.combined_access().try_reads_and_writes() else {
+            let SystemAccess::Shared(access) = system.initialize(world) else {
+                continue;
+            };
+            let Some(used) = access.combined_access().reads().as_finite_set() else {
                 continue;
             };
             let Some(event) = used.iter().find_map(|data| missing_event(world, data)) else {

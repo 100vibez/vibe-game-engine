@@ -18,11 +18,15 @@ mod entities;
 mod game;
 mod game_notices;
 mod import;
+mod jobs;
 mod open_scenes;
+mod opening;
 mod picture;
 mod play;
 mod project;
 mod rendering;
+mod save;
+mod saving;
 mod scenes;
 mod task_toasts;
 mod tasks;
@@ -52,6 +56,7 @@ pub use autosave::{autosave_path, RecoverableScene};
 pub use components::NewComponent;
 pub use entities::NewEntity;
 pub use game::PLAY_FOLDER;
+pub use import::Imported;
 pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
 pub(crate) use picture::{Look, Visible};
 pub use picture::{PictureReport, UnreadableFile};
@@ -59,7 +64,7 @@ pub use play::{PlayState, SavedPlayState};
 pub use rendering::{viewport_config, RenderSource};
 pub use scenes::{SaveOutcome, UnsavedScene};
 pub(crate) use tasks::clock;
-pub use tasks::{TaskId, TaskStatus};
+pub use tasks::{TaskId, TaskStatus, QUIET_TIME};
 pub use toasts::{PostedToast, Toast, ToastId, ToastLevel, ToastLink, TOAST_LIFE};
 pub use view_mode::ViewMode;
 
@@ -135,6 +140,16 @@ pub struct EditorSession {
     task_list: tasks::TaskList,
     /// The toasts of the session.
     toasts: toasts::Toasts,
+    /// The imports that run (REQ-EDITOR-190).
+    imports: Vec<import::ImportRun>,
+    /// What the imports that ended made, for the Assets pane.
+    imported: Vec<Imported>,
+    /// The saves that go on in the background (REQ-EDITOR-191).
+    saves: Vec<save::SaveRun>,
+    /// The project that opens in the background (REQ-EDITOR-192).
+    opening: Option<opening::OpenRun>,
+    /// The project that failed to open in the background, for the shell to say.
+    failed_open: Option<(PathBuf, crate::project::ProjectError)>,
     transform_drag: Option<viewport::TransformDrag>,
     picture: picture::PictureState,
     /// The render settings of the open project.
@@ -188,6 +203,11 @@ impl EditorSession {
             task_end: None,
             task_list: tasks::TaskList::default(),
             toasts: toasts::Toasts::default(),
+            imports: Vec::new(),
+            imported: Vec::new(),
+            saves: Vec::new(),
+            opening: None,
+            failed_open: None,
             transform_drag: None,
             picture: picture::PictureState::default(),
             rendering: rendering::ProjectRendering::default(),
@@ -216,6 +236,21 @@ impl EditorSession {
     #[must_use]
     pub fn latest_notice(&self) -> Option<&Notice> {
         self.notices.last()
+    }
+
+    /// Moves the progress of the work in the background (imports, saves, the opening of a
+    /// project) to its tasks, and ends the work that is done. The shell calls it every
+    /// frame, and also when it draws none.
+    pub fn update_background_work(&mut self) {
+        self.update_imports();
+        self.update_saves();
+        self.update_opening();
+    }
+
+    /// Whether an import, a save or the opening of a project runs in the background.
+    #[must_use]
+    pub fn background_work_runs(&self) -> bool {
+        self.importing() || !self.saves.is_empty() || self.opening.is_some()
     }
 
     /// Saves the preferences to disk.

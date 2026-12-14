@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | The fault is measured. The plan for comparing the candidates **waits for the maintainer**; nothing of the renderer is changed |
+| State | Compared. No candidate meets all limits, so the **maintainer decides** how it goes on, see [Results](#results). Nothing of the renderer is changed |
 | Started | 2026-12-14, issue #759 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md), [ADR-0007](../../docs/decisions/ADR-0007-rendering-standards.md) |
 
@@ -119,7 +119,7 @@ All fit the base level of `wgpu`. The formulas are written anew from the papers,
 
 ## 3. Plan
 
-**No candidate is measured before the maintainer accepts this section.**
+Accepted with the merge of #772, before the candidates were measured. The text is as it was accepted.
 
 ### How
 
@@ -180,3 +180,88 @@ Eight bits may be too few for smooth surfaces, as Toksvig warns. That is measure
 ## Cost
 
 The comparison is about half a day of work and some minutes of the GPU. Its results are added to this file.
+
+## Results
+
+Measured on 2026-12-15 on an RTX 2080 Super, driver 615.78.08, with `cargo run --release -p vibe-reference -- highlights candidates`, which prints every number and the limits that are missed. Two runs gave the same numbers.
+
+### Which limits are missed
+
+On how many of the 20 panels that count (A to D) and of the 4 close by (E):
+
+| Candidate | A, brightness | B, brightest | C, FLIP | D, flicker | E, close by |
+|---|---|---|---|---|---|
+| 0, today | 10 | 13 | - | 18 | - |
+| 1, sizes | 2 | 1 | 13 | 2 | 0 |
+| 2a, shader, sum | 6 | 8 | 20 | 6 | 4 |
+| 2b, shader, mean | 6 | 10 | 20 | 7 | 4 |
+| 3a, 1 and 2a | 8 | 0 | 18 | 0 | 4 |
+| 3b, 1 and 2b | 4 | 0 | 18 | 0 | 4 |
+
+**The last row of the plan applies: none meets all.** The limits stay.
+
+### What can be said for certain
+
+![The ways side by side](pictures/normal-spread-ways.png)
+
+*From left to right: the reference, the engine, then candidates 0, 1, 2a, 2b, 3a, 3b. From top to bottom: roughness 0.1 with slope 0.05, 0.2 with 0.1 and 0.3 with 0.2, all at 8 texels, and the last again at 16.*
+
+- **The shader alone is not enough.** At 16 texels the brightest pixel is still 3 to 17 times too bright, because the smaller sizes of the map have no spread left that a shader could see. Close by, where today's picture is right, it makes smooth surfaces dull (FLIP of 0.17 to 0.61 for roughness 0.1).
+- **The shader does not help candidate 1 either.** Together they remove the last sparks and flicker, and lose light and the look close by.
+- **Candidate 1 repairs the most.** The mean difference is half of today's, the brightest pixel falls from 56 times to at most 2.4, and nothing changes close by. For roughness 0.3 it is close to the reference.
+- **It puts haze around the highlights of smooth surfaces.** See the first row of the picture. The reference is dark away from the highlight, and candidate 1 is grey. FLIP is worse than today's on 8 of the 20 panels. This is the limit that Tokuyoshi and Kaplanyan name: a wider GGX has wide tails, and the true sum of many narrow highlights has not.
+
+Candidates 0 and 1, panel by panel. Roughness 0.5 does not count:
+
+| Roughness | Slope | Texels | Brightness 0 / 1 | Brightest 0 / 1 | Difference 0 / 1 | FLIP 0 / 1 | Flicker 0 / 1 |
+|---|---|---|---|---|---|---|---|
+| 0.1 | 0.05 | 1 | 0.99 / 0.99 | 1.31 / 1.31 | 0.349 / 0.349 | 0.05 / 0.05 | 1.52 / 1.52 |
+| 0.1 | 0.05 | 2 | 1.02 / 0.97 | 1.64 / 0.87 | 0.734 / 0.485 | 0.13 / 0.58 | 1.66 / 1.06 |
+| 0.1 | 0.05 | 4 | 0.90 / 0.94 | 3.02 / 0.85 | 1.041 / 0.725 | 0.24 / 0.77 | 1.68 / 0.78 |
+| 0.1 | 0.05 | 8 | 0.98 / 0.96 | 6.55 / 0.75 | 1.270 / 0.711 | 0.37 / 0.82 | 1.75 / 0.62 |
+| 0.1 | 0.05 | 16 | 0.98 / 0.93 | 9.86 / 0.65 | 1.366 / 0.592 | 0.45 / 0.80 | 1.71 / 0.41 |
+| 0.1 | 0.2 | 1 | 1.00 / 1.00 | 2.35 / 2.35 | 0.954 / 0.954 | 0.22 / 0.22 | 2.15 / 2.15 |
+| 0.1 | 0.2 | 2 | 1.16 / 1.00 | 5.35 / 0.70 | 1.569 / 0.847 | 0.46 / 0.75 | 2.66 / 0.97 |
+| 0.1 | 0.2 | 4 | 1.26 / 0.95 | 12.85 / 0.50 | 1.891 / 0.941 | 0.66 / 0.67 | 3.07 / 0.63 |
+| 0.1 | 0.2 | 8 | 1.67 / 0.92 | 23.85 / 0.27 | 2.355 / 0.791 | 0.82 / 0.49 | 4.78 / 0.48 |
+| 0.1 | 0.2 | 16 | 1.58 / 0.84 | 55.99 / 0.32 | 2.271 / 0.536 | 0.90 / 0.32 | 5.26 / 0.28 |
+| 0.2 | 0.1 | 1 | 0.99 / 0.99 | 1.07 / 1.07 | 0.121 / 0.121 | 0.08 / 0.08 | 1.24 / 1.24 |
+| 0.2 | 0.1 | 2 | 1.01 / 0.98 | 1.25 / 1.07 | 0.345 / 0.255 | 0.17 / 0.22 | 1.35 / 1.10 |
+| 0.2 | 0.1 | 4 | 1.05 / 0.96 | 1.45 / 1.00 | 0.675 / 0.433 | 0.31 / 0.33 | 1.44 / 0.87 |
+| 0.2 | 0.1 | 8 | 1.13 / 0.94 | 2.19 / 0.81 | 0.896 / 0.442 | 0.46 / 0.36 | 1.64 / 0.70 |
+| 0.2 | 0.1 | 16 | 1.15 / 0.90 | 3.82 / 0.92 | 0.973 / 0.352 | 0.59 / 0.33 | 1.38 / 0.47 |
+| 0.3 | 0.2 | 1 | 1.00 / 1.00 | 1.04 / 1.04 | 0.103 / 0.103 | 0.09 / 0.09 | 1.20 / 1.20 |
+| 0.3 | 0.2 | 2 | 1.07 / 1.01 | 1.14 / 1.02 | 0.294 / 0.208 | 0.16 / 0.16 | 1.40 / 1.12 |
+| 0.3 | 0.2 | 4 | 1.24 / 1.02 | 1.23 / 0.93 | 0.643 / 0.366 | 0.26 / 0.22 | 1.68 / 0.94 |
+| 0.3 | 0.2 | 8 | 1.49 / 1.00 | 1.91 / 0.89 | 0.943 / 0.356 | 0.35 / 0.21 | 2.24 / 0.80 |
+| 0.3 | 0.2 | 16 | 1.66 / 0.94 | 3.22 / 0.94 | 1.125 / 0.268 | 0.41 / 0.16 | 2.16 / 0.53 |
+| 0.5 | 0.2 | 1 | 0.99 / 0.99 | 1.00 / 1.00 | 0.024 / 0.024 | 0.03 / 0.03 | 1.10 / 1.10 |
+| 0.5 | 0.2 | 2 | 1.04 / 1.01 | 1.02 / 0.99 | 0.076 / 0.059 | 0.06 / 0.05 | 1.14 / 1.05 |
+| 0.5 | 0.2 | 4 | 1.14 / 1.04 | 1.04 / 0.98 | 0.200 / 0.129 | 0.10 / 0.08 | 1.19 / 0.96 |
+| 0.5 | 0.2 | 8 | 1.28 / 1.05 | 1.15 / 0.97 | 0.321 / 0.142 | 0.14 / 0.08 | 1.40 / 0.93 |
+| 0.5 | 0.2 | 16 | 1.36 / 1.03 | 1.36 / 1.02 | 0.401 / 0.121 | 0.13 / 0.06 | 1.20 / 0.70 |
+
+### The check of the model
+
+The limit was a mean difference of 2% between candidate 0 and the engine, on every panel. 28 of 30 panels meet it, most with less than 0.6%. **Two miss it:** roughness 0.1 with slope 0.2 reaches 2.4% at 4 texels and 2.2% at 8.
+
+The reason was looked for, as the plan says. On this surface, moving the camera by 1/256 of a texel changes the engine's own picture by 6% to 9%, and smaller moves change nothing. That is one step of the texture unit of the GPU, so the model is closer than one step. The conclusion does not hang on it: without that surface, no candidate meets all limits either.
+
+Corrections of the model on the way. The numbers of the earlier runs were seen, and no limit was changed:
+
+- A first run was up to 8.6% away. The G-buffer stores the roughness with 8 bits, and this GPU rounds a half down: 0.1 is drawn exactly as 25/255. The model rounded up.
+- The place between two texels has 8 bits on the GPU, and had more in the model.
+- Candidate 1 added a tiny spread to texels of the full map, from the last bits of a float. It was enough to round the stored roughness up. One texel has one direction, so it now adds exactly nothing. Before that, candidate 1 missed E on three panels.
+
+### For the implementation
+
+- The steps of the stored roughness are coarse for smooth surfaces: from 25 to 26 of 255, `alpha²` grows by 17%.
+- Whatever is chosen needs the spread from the sizes of the texture, so the question of its place (section 3) has to be answered in any case.
+
+### To decide
+
+| | Way on | For | Against |
+|---|---|---|---|
+| 1 | **Look for one more candidate with the same limits** (proposed) | Candidate 1 shows what is left: the tails. A highlight of two parts, or a smaller spread for smooth surfaces, can be tried in the same model within a day. The G-buffer has room for one roughness, which a candidate has to respect. The stored spread is the same, so nothing is lost | Sparks stay until then |
+| 2 | Build candidate 1 as a step | Most sparks and half of the error are gone | Smooth surfaces get haze, and limit C stays missed and open |
+| 3 | Build candidate 1 for rough surfaces only, for example from 0.3 | No haze where it was seen | Smooth surfaces, which sparkle most, stay as they are. The border would be a new choice without a source |
