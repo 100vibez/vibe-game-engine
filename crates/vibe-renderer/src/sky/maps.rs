@@ -3,19 +3,20 @@
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::{
-    BindGroup, BindGroupLayout, CommandEncoder, Device, Queue, RenderPipeline, Sampler,
-    TextureFormat, TextureView, TextureViewDimension,
-};
+use glam::Vec3;
+use wgpu::{BindGroup, Device, Queue, Sampler, TextureFormat, TextureView};
 
 use crate::brdf_lut::{f32_to_f16, BrdfLut};
 use crate::pbr::{create_ibl_bind_group, create_ibl_bind_group_layout};
-use crate::shader;
-use crate::work::{CountedDevice, CountedPass};
+use crate::work::CountedDevice;
 
 mod cube_map;
+mod pipelines;
+mod tables;
 
 use cube_map::CubeMap;
+use pipelines::{Inputs, Pipelines};
+use tables::AirTables;
 
 /// Levels of the map for mirrors. The first is for smooth ones, the last for the roughest.
 pub const MIRRORED_LEVELS: u32 = 5;
@@ -84,10 +85,20 @@ impl SkyPicture {
     }
 }
 
+/// The sun that lights the sky without a picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SkySun {
+    /// The direction towards the sun.
+    pub towards: Vec3,
+    /// The illuminance that the sun gives on the ground, on a surface that faces it, in lux.
+    pub illuminance: f32,
+}
+
 /// What the sky looks like.
 pub enum SkySource<'a> {
-    /// The blue gradient, with a factor for its brightness.
-    BuiltIn { intensity: f32 },
+    /// The sky of a clear day, lit by `sun` (Hillaire 2020), with a factor for its light. It
+    /// is dark without a sun.
+    BuiltIn { intensity: f32, sun: Option<SkySun> },
     /// The same light from all directions. Its effect on every surface is known, so it is
     /// used for checking the light model.
     Uniform { brightness: f32 },
@@ -110,14 +121,8 @@ struct Params {
     roughness: f32,
     size: f32,
     _padding: [f32; 2],
-}
-
-struct Pipelines {
-    layout: BindGroupLayout,
-    sky: RenderPipeline,
-    half: RenderPipeline,
-    matt: RenderPipeline,
-    mirrored: RenderPipeline,
+    /// Direction towards the sun, and its illuminance; 0 without a sun.
+    sun: [f32; 4],
 }
 
 /// The sky and the light that comes from it.
@@ -131,6 +136,7 @@ pub struct SkyMaps {
     matt: CubeMap,
     mirrored: CubeMap,
     light: Arc<BindGroup>,
+    air: AirTables,
 }
 
 impl SkyMaps {
@@ -174,8 +180,11 @@ impl SkyMaps {
             &mirrored.view,
             &map_sampler,
         );
+        let pipelines = Pipelines::new(device);
+        let air = AirTables::new(device, queue, &pipelines, &matt.view);
         let maps = Self {
-            pipelines: Pipelines::new(device),
+            air,
+            pipelines,
             picture_sampler: sampler(wgpu::AddressMode::Repeat),
             sampler: map_sampler,
             no_picture,
@@ -222,6 +231,60 @@ impl SkyMaps {
     }
 
     fn draw(&self, device: &Device, queue: &Queue, source: &SkySource<'_>) {
+        let (params, picture) = self.params_of(source);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Sky Maps"),
+        });
+        let mut draw = |pipeline, target: (&CubeMap, u32), params, from: &TextureView, sampler| {
+            let inputs = Inputs {
+                params,
+                picture,
+                sky: from,
+                sampler,
+                tables: self.air.views(),
+                table_sampler: self.air.sampler(),
+            };
+            self.pipelines
+                .draw_cube(device, &mut encoder, pipeline, target, &inputs);
+        };
+        // The sky is drawn without reading it, so another map stands in for it.
+        let unused = &self.matt.view;
+        let pipelines = &self.pipelines;
+        draw(
+            &pipelines.sky,
+            (&self.sky, 0),
+            params,
+            unused,
+            &self.picture_sampler,
+        );
+        for level in 1..self.sky.texture.mip_level_count() {
+            let above = self.sky.level(level - 1);
+            draw(
+                &pipelines.half,
+                (&self.sky, level),
+                params,
+                &above,
+                &self.sampler,
+            );
+        }
+        let sky = &self.sky.view;
+        draw(&pipelines.matt, (&self.matt, 0), params, sky, &self.sampler);
+        for level in 0..MIRRORED_LEVELS {
+            let mut params = params;
+            params.roughness = level as f32 / (MIRRORED_LEVELS - 1) as f32;
+            draw(
+                &pipelines.mirrored,
+                (&self.mirrored, level),
+                params,
+                sky,
+                &self.sampler,
+            );
+        }
+        queue.submit(Some(encoder.finish()));
+    }
+
+    /// The numbers of the faces for a sky, and the picture that they read.
+    fn params_of<'a>(&'a self, source: &SkySource<'a>) -> (Params, &'a TextureView) {
         let mut params = Params {
             face: 0,
             kind: 0,
@@ -230,10 +293,17 @@ impl SkyMaps {
             roughness: 0.0,
             size: self.sky.texture.width() as f32,
             _padding: [0.0; 2],
+            sun: [0.0; 4],
         };
         let mut picture = &self.no_picture;
         match source {
-            SkySource::BuiltIn { intensity } => params.intensity = *intensity,
+            SkySource::BuiltIn { intensity, sun } => {
+                params.intensity = *intensity;
+                if let Some(sun) = sun.filter(|sun| sun.towards.length_squared() > 0.0) {
+                    let towards = sun.towards.normalize();
+                    params.sun = towards.extend(sun.illuminance.max(0.0)).to_array();
+                }
+            }
             SkySource::Uniform { brightness } => (params.kind, params.intensity) = (1, *brightness),
             SkySource::Picture {
                 picture: shown,
@@ -244,63 +314,7 @@ impl SkyMaps {
                 (params.kind, params.intensity, params.rotation) = (2, *intensity, *rotation);
             }
         }
-
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("Sky Maps"),
-        });
-        let mut draw = |pipeline, target: &CubeMap, level, params, from: &TextureView, sampler| {
-            let inputs = Inputs {
-                params,
-                picture,
-                sky: from,
-                sampler,
-            };
-            self.pipelines
-                .draw_cube(device, &mut encoder, pipeline, target, level, &inputs);
-        };
-        // The sky is drawn without reading it, so another map stands in for it.
-        let unused = &self.matt.view;
-        draw(
-            &self.pipelines.sky,
-            &self.sky,
-            0,
-            params,
-            unused,
-            &self.picture_sampler,
-        );
-        for level in 1..self.sky.texture.mip_level_count() {
-            let above = self.sky.level(level - 1);
-            draw(
-                &self.pipelines.half,
-                &self.sky,
-                level,
-                params,
-                &above,
-                &self.sampler,
-            );
-        }
-        let sky = &self.sky.view;
-        draw(
-            &self.pipelines.matt,
-            &self.matt,
-            0,
-            params,
-            sky,
-            &self.sampler,
-        );
-        for level in 0..MIRRORED_LEVELS {
-            let mut params = params;
-            params.roughness = level as f32 / (MIRRORED_LEVELS - 1) as f32;
-            draw(
-                &self.pipelines.mirrored,
-                &self.mirrored,
-                level,
-                params,
-                sky,
-                &self.sampler,
-            );
-        }
-        queue.submit(Some(encoder.finish()));
+        (params, picture)
     }
 }
 
@@ -314,150 +328,4 @@ fn size_of(source: &SkySource<'_>) -> u32 {
 
 fn new_sky(device: &Device, size: u32) -> CubeMap {
     CubeMap::new(device, "Sky", size, size.ilog2() + 1)
-}
-
-/// What the shader reads for a face.
-struct Inputs<'a> {
-    params: Params,
-    picture: &'a TextureView,
-    sky: &'a TextureView,
-    sampler: &'a Sampler,
-}
-
-impl Pipelines {
-    fn new(device: &Device) -> Self {
-        let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty,
-            count: None,
-        };
-        let texture = |view_dimension| wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension,
-            multisampled: false,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Sky Maps"),
-            entries: &[
-                entry(
-                    0,
-                    wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                ),
-                entry(1, texture(TextureViewDimension::D2)),
-                entry(2, texture(TextureViewDimension::Cube)),
-                entry(
-                    3,
-                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                ),
-            ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Sky Maps"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let source = include_str!("../shaders/sky_maps.wgsl");
-        let module = shader::create_shader_module(device, source, "Sky Maps");
-        let pipeline = |entry_point| {
-            device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(entry_point),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_main"),
-                    buffers: &[],
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(entry_point),
-                    targets: &[Some(FORMAT.into())],
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-        Self {
-            sky: pipeline("fs_sky"),
-            half: pipeline("fs_half"),
-            matt: pipeline("fs_matt"),
-            mirrored: pipeline("fs_mirrored"),
-            layout,
-        }
-    }
-
-    /// Draws the six faces of a level.
-    fn draw_cube(
-        &self,
-        device: &Device,
-        encoder: &mut CommandEncoder,
-        pipeline: &RenderPipeline,
-        target: &CubeMap,
-        level: u32,
-        inputs: &Inputs<'_>,
-    ) {
-        for face in 0..6 {
-            let params = Params {
-                face,
-                ..inputs.params
-            };
-            let buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Sky Maps"),
-                contents: bytemuck::bytes_of(&params),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
-            use wgpu::BindingResource::{Sampler, TextureView};
-            let bindings = [
-                buffer.as_entire_binding(),
-                TextureView(inputs.picture),
-                TextureView(inputs.sky),
-                Sampler(inputs.sampler),
-            ];
-            let entries: Vec<_> = (0..)
-                .zip(bindings)
-                .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
-                .collect();
-            let group = device.make_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("Sky Maps"),
-                layout: &self.layout,
-                entries: &entries,
-            });
-            let view = target.texture.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(TextureViewDimension::D2),
-                base_mip_level: level,
-                mip_level_count: Some(1),
-                base_array_layer: face,
-                array_layer_count: Some(1),
-                ..Default::default()
-            });
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("Sky Maps"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, &group, &[]);
-            pass.draw_counted(0..3, 0..1);
-        }
-    }
 }

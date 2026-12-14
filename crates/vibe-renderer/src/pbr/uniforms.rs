@@ -11,7 +11,7 @@ use bytemuck::{Pod, Zeroable};
 /// calculations in the PBR shader.
 ///
 /// # Memory Layout
-/// - Total size: 272 bytes (17 x vec4)
+/// - Total size: 288 bytes (18 x vec4)
 /// - Alignment: 16 bytes (mat4x4 alignment)
 ///
 /// # Fields
@@ -33,6 +33,9 @@ pub struct CameraUniformPbr {
     pub camera_position: [f32; 4],
     /// From the picture back to the world.
     pub inverse_view_proj: [[f32; 4]; 4],
+    /// The factor of the exposure of the camera (x), which the glow of materials is
+    /// multiplied by before it is stored (ADR-0037).
+    pub exposure: [f32; 4],
 }
 
 impl CameraUniformPbr {
@@ -45,6 +48,7 @@ impl CameraUniformPbr {
             view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
             camera_position: [0.0, 0.0, 0.0, 1.0],
             inverse_view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
+            exposure: [1.0, 0.0, 0.0, 0.0],
         }
     }
 
@@ -64,6 +68,7 @@ impl CameraUniformPbr {
             view_proj: view_proj.to_cols_array_2d(),
             camera_position: [position.x, position.y, position.z, 1.0],
             inverse_view_proj: view_proj.inverse().to_cols_array_2d(),
+            exposure: [1.0, 0.0, 0.0, 0.0],
         }
     }
 
@@ -422,7 +427,7 @@ mod tests {
     #[test]
     fn test_camera_uniform_pbr_size() {
         // 3 mat4x4 (3 * 64 = 192) + 1 vec4 (16) = 208 bytes
-        assert_eq!(std::mem::size_of::<CameraUniformPbr>(), 272);
+        assert_eq!(std::mem::size_of::<CameraUniformPbr>(), 288);
     }
 
     #[test]

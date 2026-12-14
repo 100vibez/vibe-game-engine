@@ -1,0 +1,87 @@
+# ADR-0037: Light in physical units, a sky lit by its sun, and the exposure of the camera
+
+| Field | Value |
+|---|---|
+| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Date | 2026-12-14 |
+| Serves | REQ-RND-043, REQ-RND-044, REQ-EDITOR-084. Issue #658 |
+
+## Context
+
+The courtyard of the demo, with a sun of intensity 1.2 and the sky without a picture, looked washed out in the game and in the editor (issue #658): walls, floor and sky were the same pale blue-grey, and the shadows were faint. What the code on `develop` did:
+
+- **No unit.** `DirectionalLight::intensity` was a "brightness multiplier". The shader treats colour × intensity as the illuminance on a surface that faces the light: a white matt surface gets `intensity / π`. A point or spot light is divided by the square of the distance, so its intensity is a luminous intensity. Nothing said so.
+- **The sky did not depend on the sun.** The sky without a picture was a fixed gradient with a radiance of 0.4 to 0.95, and a glow towards (0.5, 0.3, 0.8), wherever the sun was. A horizontal surface got about 1.9 from it: almost twice the 1.04 that the sun of the demo gave it. On a clear day, the sky gives a sixth of what the sun gives (see "Sources").
+- **The exposure was fixed at 1, with ACES.** The sky and most surfaces were between 0.4 and 0.9 before the curve, where it is flat, so they all became light grey.
+- **An ambient light of 0.1** was added when a scene had none.
+
+The sky was the main cause: with the sun fixed, the shadow on the floor was two thirds as bright as the floor in the sun, where a clear day gives a fifth to a tenth.
+
+## Decision
+
+### 1. Units
+
+| What | Unit | A sunny day |
+|---|---|---|
+| `DirectionalLight::intensity` × the luminance of `color` | illuminance in lux, on a surface that faces the light | 100,000 |
+| `PointLight::intensity`, `SpotLight::intensity` | luminous intensity in candela (lux at 1 m) | a 100 W bulb: 140 (1,700 lm / 4π) |
+| `Material::emissive` × `emissive_intensity`, `AmbientLight` | luminance in cd/m² | a screen: 200 to 1,000 |
+| `Skybox::intensity` | without a picture: a factor of the sky of a clear day; with a picture: cd/m² for a value of 1 | 1 |
+| `CameraExposure::ev100` | exposure value at ISO 100 | 15 |
+
+The numbers that the shaders compute did not change: they were already these quantities, without a name. A scene that set 1.2 for its sun had a sun of 1.2 lux.
+
+### 2. The sky without a picture is lit by the sun of the scene
+
+It is the sky of Hillaire (2020): the light of the sun scattered by molecules and aerosols, once and more often, from a table of the transmittance (as Bruneton and Neyret 2008 lay it out) and one of the light scattered more than once, which are drawn once, and a march of 40 steps along each direction of the cube map, which is drawn again when the sun or the exposure changes. The sun is the first directional light of the scene, which casts the shadows. Its illuminance on the ground divided by the transmittance of the air towards it gives the light at the top of the air, which the sky is made of. So the sky is always the one that goes with that sun, at any value of the sun.
+
+The air is that of Hillaire (Earth, molecules and ozone), with more aerosols: an optical depth of 0.08 in place of 0.005, the air of a clear day and not of the clearest. With it, the sky gives a horizontal surface 0.17 of the light that the sun gives it at 60 degrees. The clear-sky model of the European Solar Radiation Atlas gives 0.11 to 0.28 for a Linke turbidity of 2.5 to 4.5 (the range of clear days). The ground below the horizon reflects a fifth.
+
+The background shows the disc of the sun, 0.53 degrees wide, with the illuminance of the sun spread over its solid angle and the edge darkened. The disc is not in the maps that light the surfaces, because the directional light already gives that light. A sky with a picture is not changed: its picture has its own sun.
+
+Without a directional light, the sky without a picture is dark.
+
+### 3. The exposure of the camera, applied where the light is made
+
+`CameraExposure { ev100 }` is a component on the entity of a camera. When that camera is active, all light of the scene is multiplied by `1 / (1.2 · 2^EV100)`, the exposure of Lagarde and de Rousiers (2014, section 5.1) from the saturation-based speed of ISO 12232: a luminance of 1.2 · 2^EV100 cd/m² reaches 1. The factor is applied to the lights, the sky, the ambient light and the glow of materials before the frame is drawn, so the picture holds the light as the sensor receives it: values around 1 at every exposure. The 16-bit floats of the picture, the squeezing of temporal anti-aliasing, the threshold of bloom and the curve of tone mapping all work in that range, as they did before. Without it, a sunlit white wall is 30,000 cd/m², half of the largest 16-bit float; the highlight of the sun on a smooth surface is more than that, and the disc of the sun, 1.4 · 10⁹ cd/m², does not fit at all.
+
+Without `CameraExposure`, the factor is 1: the light is shown as it is, as before. Automatic exposure (`Exposure::Adapting`) works on the light after this factor, so its limits are in stops around the exposure of the camera.
+
+The editor draws the scene with the exposure of the scene's active camera, so the viewport shows what the game shows.
+
+## Options considered
+
+### For the sky
+
+1. **A fixed gradient with a factor (before).** No ratio to the sun. Rejected: it is the defect.
+2. **The gradient multiplied by the sun.** Gives the right total with a tuned factor, but the colour does not change with the height of the sun, the sky around the sun is not brighter, and the factor is a guess.
+3. **Preetham et al. (1999), or Hosek and Wilkie (2012).** Fitted formulas for the radiance of a clear sky from the height of the sun and the turbidity. Cheap. Hosek and Wilkie show the errors of Preetham for a low sun and near the horizon; Hosek and Wilkie need about 1,600 numbers of fitted data, and both give a radiance per sun of their own, so the sun of the scene has to be matched to them.
+4. **Hillaire (2020).** Physically based, without fitted data: the parameters are those of the air. Correct for a low sun, and the same model can later give aerial perspective and a sky seen from above. The cost is in drawing the cube maps, only when the sun changes. Chosen.
+
+### For the exposure
+
+1. **A fixed exposure in the configuration of the renderer, in EV100.** The default would be 15 for daylight, and every scene of the tests and examples, which are lit by 1 to 3 lux, would become black; or it would be about 0, and a scene in lux would be white. The editor uses the default configuration, so it could not follow the scene.
+2. **Automatic exposure by default.** Every scene looks right without a setting. But "white wall and black wall become the same grey" (REQ-RND-023), the editor needs a picture that is settled at once (REQ-EDITOR-068), and every test that measures light would measure the meter instead.
+3. **The exposure on the camera, applied at the end** (in tone mapping). The picture would hold 30,000 for a sunlit wall: bloom, temporal anti-aliasing and the 16-bit picture would have to know the exposure.
+4. **The exposure on the camera, applied where the light is made.** Chosen.
+
+### For where the exposure lives
+
+`CameraExposure` is a component of its own and not a field of `Camera`, so that `Camera` keeps its fields and a scene without it keeps its picture. A setting of the whole scene, as `AmbientLight` is, was considered; the exposure belongs to the camera, as it does in a photograph, and a scene with two cameras, one outside and one inside, can give them different ones.
+
+## Sources
+
+| Topic | Read |
+|---|---|
+| Sky | Hillaire 2020, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique", Computer Graphics Forum 39(4), EGSR 2020: sections 4 and 5, and the parameters of the air. Bruneton and Neyret 2008, "Precomputed Atmospheric Scattering", EGSR 2008: the layout of the table of the transmittance |
+| Light of the sun and the sky | The clear-sky model of the European Solar Radiation Atlas (Rigollier, Bauer and Wald 2000, Solar Energy 68(1)), in the annex "Solar radiation, longwave radiation and daylight" to CIBSE Guide A (2015): table 8, beam irradiance, and figure 8, diffuse irradiance, by solar altitude and Linke turbidity; section 5.3, luminous efficacy of Kinghorn and Muneer |
+| Exposure | Lagarde and de Rousiers 2014, course notes of the SIGGRAPH 2014 course "Physically Based Shading in Theory and Practice", section 5.1 |
+
+## Consequences
+
+- A scene in physical values needs `CameraExposure` on its camera; the scenes of the demo have it.
+- The sun that the engine gives a scene without any light had an illuminance of 1 and now has π, so that a white surface facing it has the luminance 1 and the sky that follows it is seen at the exposure of 1. A new, empty scene in the editor is therefore shown in daylight, as before.
+- Scenes that rely on the old sky get less light from it, about a sixth of their sun on a horizontal surface instead of 1.6 times. Scenes with only lamps and the sky without a picture get none from the sky. The tests that this changed are named in the pull request.
+- The sky without a picture is drawn again when the sun or the exposure changes: 6 faces of 256 × 256 with 40 steps each, and the maps that are filtered from it.
+- `SkySource::BuiltIn` has a `sun`. `SkyboxUniform::with_sun`, `Lighting::expose` and `Lighting::sun` are new. `LightingUniform` has an `exposure` in place of padding.
+- Fog keeps a colour that is not multiplied by the exposure. Its colour is what it shows at an exposure of 1; in a scene in lux it is too dark. Lighting the fog by the sun and the sky is open.

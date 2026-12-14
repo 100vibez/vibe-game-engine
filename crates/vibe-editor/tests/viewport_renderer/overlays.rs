@@ -78,17 +78,31 @@ fn req_editor_071_a_mesh_hides_the_grid_behind_it() {
 #[test]
 fn req_editor_071_the_grid_has_the_same_colour_in_any_light() {
     let dir = TempDir::new().expect("temp dir");
-    let mut shell = shell(&dir, SceneDocument::new("Scene"));
+    // The sky follows the luminance of the sun (REQ-RND-044), and the grid is drawn over it
+    // with some transparency. So the second sun is red and much stronger, with the same
+    // luminance: the sky stays the same, and a grid that took light would turn red.
+    let white = vibe_renderer::DirectionalLight {
+        intensity: 1.0,
+        ..Default::default()
+    };
+    let red = vibe_renderer::DirectionalLight {
+        color: Vec3::new(1.0, 0.0, 0.0),
+        intensity: 1.0 / 0.2126,
+        ..Default::default()
+    };
+    let mut scene = SceneDocument::new("Scene");
+    scene
+        .spawn("Sun")
+        .component("DirectionalLight", &white)
+        .build();
+    let mut shell = shell(&dir, scene);
     shell.session.show_grid = true;
     let mut viewport = Viewport::new();
     let dark = viewport.render(&mut shell);
     let document = shell.session.active_document_mut().expect("scene");
-    let sun = vibe_renderer::DirectionalLight {
-        intensity: 20.0,
-        ..Default::default()
-    };
-    let light = document.spawn("Sun");
-    light.component("DirectionalLight", &sun).build();
+    let sun = document.entities.first_mut().expect("the sun");
+    let red = vibe_scene::ComponentData::from_value(&red).expect("data");
+    sun.components.insert("DirectionalLight".to_string(), red);
     let bright = viewport.render(&mut shell);
     assert_eq!(differing(&dark, &bright), 0);
 

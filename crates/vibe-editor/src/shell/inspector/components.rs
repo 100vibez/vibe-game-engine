@@ -134,10 +134,22 @@ impl Component<'_> {
         values.get(key).or(default).cloned().unwrap_or(Value::Null)
     }
 
-    /// The name of one value and its field. A change becomes an action.
+    /// The name of one value and its field, with the unit of the field after it when the
+    /// type gives one (REQ-EDITOR-084). A change becomes an action.
     pub(super) fn row(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, key: &str, value: &Value) {
         label(ui, key);
-        if let Some((new_value, drag)) = self.value(fields, ui, &[key], value) {
+        let change = match self.kind.and_then(|kind| kind.unit_of(key)) {
+            Some(unit) => {
+                let row = ui.horizontal(|ui| {
+                    let change = self.value(fields, ui, &[key], value);
+                    ui.weak(unit);
+                    change
+                });
+                row.inner
+            }
+            None => self.value(fields, ui, &[key], value),
+        };
+        if let Some((new_value, drag)) = change {
             self.set(fields, key, new_value, drag);
         }
     }

@@ -210,7 +210,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
         surface.roughness *= sampled.r;
         surface.metallic *= sampled.g;
     }
-    surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z;
+    surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z * camera.exposure.x;
     if has_texture(flags, HAS_EMISSIVE_TEXTURE) {
         surface.emissive *= textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w).rgb;
     }

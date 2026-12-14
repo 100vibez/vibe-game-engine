@@ -179,6 +179,11 @@ fn metal_reflects_the_sky() {
 fn white_surface_is_as_bright_as_the_sky_that_lights_it() {
     let mut scene = TestScene::new(Vec3::new(0.0, 3.0, 8.0), Vec3::new(0.0, 3.0, 0.0));
     scene.sun(sun_light().with_intensity(0.001));
+    // A sky of the same light in every direction. The sky without a picture follows the
+    // sun (REQ-RND-044) and is brighter around it, so it is not the same everywhere.
+    let picture = write_uniform_sky("sky_uniform.hdr", 0.5);
+    let sky = Skybox::from_picture(picture.as_str());
+    scene.doc.spawn("Sky").component("Skybox", &sky).build();
     scene
         .doc
         .spawn_plane()
@@ -190,6 +195,14 @@ fn white_surface_is_as_bright_as_the_sky_that_lights_it() {
     let floor = shot.luma(Vec3::ZERO);
     let ratio = floor / sky;
     assert!((0.75..1.25).contains(&ratio), "floor {floor} vs sky {sky}");
+}
+
+/// A sky picture with the light `value` in every direction.
+fn write_uniform_sky(name: &str, value: f32) -> String {
+    let picture = image::Rgb32FImage::from_pixel(256, 128, image::Rgb([value; 3]));
+    let path = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    picture.save(&path).expect("save the sky");
+    path.to_string_lossy().into_owned()
 }
 
 // REQ-RND-024
@@ -220,15 +233,25 @@ fn each_of_a_thousand_lamps_lights_its_place() {
     }
 }
 
-// REQ-RND-022
+// REQ-RND-022, REQ-RND-044
 #[test]
 fn sky_intensity_changes_the_background_and_its_light() {
     let shoot = |name: &str, intensity: f32| {
         let mut scene = TestScene::with_floor(Vec3::new(0.0, 1.0, 8.0), Vec3::ZERO);
-        scene.sun(sun_light().with_intensity(0.001));
+        // A sunny day, and a cube above the floor that keeps the sun from the middle of the
+        // picture, out of view: there the floor has the light of the sky only.
+        scene.exposed(15.0);
+        let towards = Vec3::new(0.5, 1.0, 0.3).normalize();
+        let sun = DirectionalLight::new(-towards, Vec3::ONE)
+            .with_intensity(100_000.0)
+            .with_shadows(true);
+        scene.sun(sun);
+        scene.cube(towards * 9.0, Vec3::splat(4.0), matte(0.5, 0.5, 0.5));
         let sky = Skybox::procedural().with_intensity(intensity);
         scene.doc.spawn("Sky").component("Skybox", &sky).build();
-        scene.shoot(name, &config(), 1)
+        let mut config = config();
+        cast_shadows(&mut config);
+        scene.shoot(name, &config, 1)
     };
     let dim = require_gpu!(shoot("sky_dim", 0.2));
     let bright = require_gpu!(shoot("sky_bright", 1.0));

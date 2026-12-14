@@ -10,6 +10,9 @@ struct CameraUniform {
     projection: mat4x4<f32>,
     view_proj: mat4x4<f32>,
     camera_position: vec4<f32>,
+    inverse_view_proj: mat4x4<f32>,
+    // The factor of the exposure of the camera (x)
+    exposure: vec4<f32>,
 }
 
 // NOTE: This struct must match ModelUniformPbr in uniforms.rs exactly!
@@ -140,7 +143,8 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     // The back of a double-sided surface has the normals turned around.
     let side = select(-1.0, 1.0, is_front);
 
-    var emissive = model.emissive_color.xyz * model.metallic_roughness.z;
+    // A luminance, stored with the exposure of the camera so that bright glows fit.
+    var emissive = model.emissive_color.xyz * model.metallic_roughness.z * camera.exposure.x;
     if (flags & HAS_EMISSIVE_TEXTURE) != 0u {
         emissive *= emissive_sample;
     }

@@ -8,11 +8,11 @@ use vibe_engine::advanced::math::camera::rh::view::look_at_mat4;
 use vibe_engine::math::{Mat4, Vec3, Vec4};
 use vibe_engine::render::{HeadlessRenderer, TextureCompression, TextureSettings};
 use vibe_engine::renderer::{
-    DirectionalLight, LampShadows, Material, Occlusion, QualityTier, Reflections, RenderConfig,
-    SunShadows,
+    CameraExposure, DirectionalLight, LampShadows, Material, Occlusion, QualityTier, Reflections,
+    RenderConfig, SunShadows,
 };
 use vibe_engine::scene::SceneBuilderExt;
-use vibe_engine::scene::SceneDocument;
+use vibe_engine::scene::{ComponentData, SceneDocument};
 
 pub const WIDTH: u32 = 480;
 pub const HEIGHT: u32 = 270;
@@ -47,6 +47,16 @@ impl TestScene {
             .material(matte(0.5, 0.5, 0.5))
             .build();
         scene
+    }
+
+    /// Gives the camera the exposure `ev100` (REQ-RND-043).
+    pub fn exposed(&mut self, ev100: f32) -> &mut Self {
+        let exposure = CameraExposure::new(ev100);
+        let data = ComponentData::from_value(&exposure).expect("an exposure is data");
+        let camera = self.doc.entities.iter_mut().find(|e| e.name == "Camera");
+        let camera = camera.expect("the scene has its camera");
+        camera.components.insert("CameraExposure".to_string(), data);
+        self
     }
 
     /// Adds a directional light.

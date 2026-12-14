@@ -6,6 +6,18 @@ use vibe_renderer::{ScreenPlace, TextAlign, TextFacing, TextUnits};
 use super::ComponentRegistry;
 use crate::component_types::{ComponentType, ComponentTypes, FieldKind};
 
+/// The units of the fields, as the editor shows them (ADR-0037).
+const LUX: &str = "lux";
+const CANDELA: &str = "cd";
+const NITS: &str = "cd/m²";
+const EV100: &str = "EV100";
+const METRES: &str = "m";
+const RADIANS: &str = "rad";
+const DEGREES: &str = "°";
+/// The factor of a sky: of the light of the sky of a clear day without a picture, and from
+/// the values of a picture to cd/m² with one (`docs/rendering/light-units.md`).
+const SKY: &str = "×";
+
 /// The endings of the pictures that a material reads.
 const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "webp", "bmp", "tga"];
 
@@ -66,21 +78,31 @@ impl ComponentRegistry {
     /// Describes the built-in components of [`ComponentRegistry::register_builtins`].
     pub(super) fn describe_builtins(&mut self) {
         use vibe_renderer::{
-            Camera, DirectionalLight, Mesh, PointLight, Skybox, SpotLight, TextInWorld,
-            TextOnScreen,
+            Camera, CameraExposure, DirectionalLight, Mesh, PointLight, Skybox, SpotLight,
+            TextInWorld, TextOnScreen,
         };
         let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
         let aimed = |kind: ComponentType| light(kind).field("direction", FieldKind::Vector);
         self.describe(ComponentType::of::<Camera>("Camera"));
-        self.describe(aimed(ComponentType::of::<DirectionalLight>(
-            "DirectionalLight",
-        )));
-        self.describe(light(ComponentType::of::<PointLight>("PointLight")));
-        self.describe(aimed(ComponentType::of::<SpotLight>("SpotLight")));
+        let exposure = ComponentType::of::<CameraExposure>("CameraExposure");
+        self.describe(exposure.unit("ev100", EV100));
+        let sun = aimed(ComponentType::of::<DirectionalLight>("DirectionalLight"));
+        self.describe(sun.unit("intensity", LUX).unit("shadow_distance", METRES));
+        let point = light(ComponentType::of::<PointLight>("PointLight"));
+        self.describe(lamp(point));
+        let spot = lamp(aimed(ComponentType::of::<SpotLight>("SpotLight")));
+        self.describe(
+            spot.unit("inner_angle", RADIANS)
+                .unit("outer_angle", RADIANS),
+        );
         self.describe(material());
         self.describe(ComponentType::of::<Mesh>("Mesh"));
         let sky = ComponentType::of::<Skybox>("Skybox");
-        self.describe(sky.field("picture", FieldKind::asset(&["hdr"])));
+        self.describe(
+            sky.field("picture", FieldKind::asset(&["hdr"]))
+                .unit("intensity", SKY)
+                .unit("rotation", DEGREES),
+        );
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
         self.describe(
             on_screen
@@ -91,11 +113,17 @@ impl ComponentRegistry {
     }
 }
 
+/// A point or a spot light: its luminous intensity and its reach.
+fn lamp(kind: ComponentType) -> ComponentType {
+    kind.unit("intensity", CANDELA).unit("range", METRES)
+}
+
 /// A material: its colours and its pictures.
 fn material() -> ComponentType {
     let mut material = ComponentType::of::<vibe_renderer::Material>("Material")
         .field("base_color", FieldKind::Colour)
-        .field("emissive", FieldKind::Colour);
+        .field("emissive", FieldKind::Colour)
+        .unit("emissive_intensity", NITS);
     for picture in [
         "base_color_texture",
         "metallic_roughness_texture",
@@ -186,5 +214,30 @@ mod tests {
         assert_eq!(names, registered);
         let text = types.get("TextOnScreen").expect("text");
         assert_eq!(text.kind_of("look.color"), Some(&FieldKind::Colour));
+    }
+
+    #[test]
+    fn req_editor_084_built_in_types_give_the_units_of_light() {
+        let types = ComponentRegistry::with_builtins().component_types();
+        let unit = |name: &str, field: &str| {
+            let kind = types.get(name).expect("described");
+            kind.unit_of(field).map(str::to_owned)
+        };
+        assert_eq!(
+            unit("DirectionalLight", "intensity").as_deref(),
+            Some("lux")
+        );
+        assert_eq!(unit("PointLight", "intensity").as_deref(), Some("cd"));
+        assert_eq!(unit("SpotLight", "intensity").as_deref(), Some("cd"));
+        assert_eq!(unit("SpotLight", "outer_angle").as_deref(), Some("rad"));
+        assert_eq!(
+            unit("Material", "emissive_intensity").as_deref(),
+            Some("cd/m²")
+        );
+        assert_eq!(unit("CameraExposure", "ev100").as_deref(), Some("EV100"));
+        assert!(unit("Skybox", "intensity").is_some());
+        // The file of component types keeps them.
+        let read = ComponentTypes::from_text(&types.to_text()).expect("read back");
+        assert_eq!(read, types);
     }
 }

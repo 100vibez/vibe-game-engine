@@ -77,6 +77,8 @@ pub struct SkyboxUniform {
     inv_view_proj: [[f32; 4]; 4],
     camera_position: [f32; 4],
     params: [f32; 4],
+    /// Direction towards the sun, and the illuminance that it gives; 0 without a sun disc.
+    sun: [f32; 4],
 }
 
 impl SkyboxUniform {
@@ -87,7 +89,18 @@ impl SkyboxUniform {
             inv_view_proj: (projection * view).inverse().to_cols_array_2d(),
             camera_position: camera.extend(1.0).to_array(),
             params: [f32::from(visible), 0.0, 0.0, 0.0],
+            sun: [0.0; 4],
         }
+    }
+
+    /// Shows the disc of a sun in the direction `towards`, which gives the illuminance
+    /// `illuminance` on a surface that faces it. The disc has the size of the sun seen from
+    /// the earth, so its radiance is the illuminance divided by its solid angle.
+    #[must_use]
+    pub fn with_sun(mut self, towards: Vec3, illuminance: f32) -> Self {
+        let towards = towards.normalize_or_zero();
+        self.sun = towards.extend(illuminance.max(0.0)).to_array();
+        self
     }
 }
 

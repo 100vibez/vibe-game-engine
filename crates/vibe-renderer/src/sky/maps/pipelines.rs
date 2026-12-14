@@ -1,0 +1,201 @@
+//! The pipelines that draw the maps and the tables of the sky, and the drawing of one face.
+
+use wgpu::{
+    BindGroupLayout, CommandEncoder, Device, RenderPipeline, Sampler, TextureView,
+    TextureViewDimension,
+};
+
+use super::cube_map::CubeMap;
+use super::{Params, FORMAT};
+use crate::shader;
+use crate::work::{CountedDevice, CountedPass};
+
+/// What the shader reads for a face.
+pub(super) struct Inputs<'a> {
+    pub params: Params,
+    pub picture: &'a TextureView,
+    pub sky: &'a TextureView,
+    pub sampler: &'a Sampler,
+    /// The tables of the air: the transmittance, and the light scattered more than once.
+    pub tables: [&'a TextureView; 2],
+    pub table_sampler: &'a Sampler,
+}
+
+pub(super) struct Pipelines {
+    layout: BindGroupLayout,
+    pub sky: RenderPipeline,
+    pub half: RenderPipeline,
+    pub matt: RenderPipeline,
+    pub mirrored: RenderPipeline,
+    pub transmittance: RenderPipeline,
+    pub multiple: RenderPipeline,
+}
+
+impl Pipelines {
+    pub fn new(device: &Device) -> Self {
+        let layout = create_layout(device);
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Sky Maps"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let source = concat!(
+            include_str!("../../shaders/atmosphere.wgsl"),
+            include_str!("../../shaders/sky_maps.wgsl")
+        );
+        let module = shader::create_shader_module(device, source, "Sky Maps");
+        let pipeline = |entry_point| {
+            device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(entry_point),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry_point),
+                    targets: &[Some(FORMAT.into())],
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        Self {
+            sky: pipeline("fs_sky"),
+            half: pipeline("fs_half"),
+            matt: pipeline("fs_matt"),
+            mirrored: pipeline("fs_mirrored"),
+            transmittance: pipeline("fs_transmittance"),
+            multiple: pipeline("fs_multiple"),
+            layout,
+        }
+    }
+
+    /// Draws the six faces of a level.
+    pub fn draw_cube(
+        &self,
+        device: &Device,
+        encoder: &mut CommandEncoder,
+        pipeline: &RenderPipeline,
+        (target, level): (&CubeMap, u32),
+        inputs: &Inputs<'_>,
+    ) {
+        for face in 0..6 {
+            let view = target.texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(TextureViewDimension::D2),
+                base_mip_level: level,
+                mip_level_count: Some(1),
+                base_array_layer: face,
+                array_layer_count: Some(1),
+                ..Default::default()
+            });
+            let params = Params {
+                face,
+                ..inputs.params
+            };
+            self.draw(
+                device,
+                encoder,
+                pipeline,
+                &view,
+                &Inputs { params, ..*inputs },
+            );
+        }
+    }
+
+    /// Draws into one view: a face, or a table.
+    pub fn draw(
+        &self,
+        device: &Device,
+        encoder: &mut CommandEncoder,
+        pipeline: &RenderPipeline,
+        view: &TextureView,
+        inputs: &Inputs<'_>,
+    ) {
+        let buffer = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Sky Maps"),
+            contents: bytemuck::bytes_of(&inputs.params),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        use wgpu::BindingResource::{Sampler, TextureView};
+        let bindings = [
+            buffer.as_entire_binding(),
+            TextureView(inputs.picture),
+            TextureView(inputs.sky),
+            Sampler(inputs.sampler),
+            TextureView(inputs.tables[0]),
+            TextureView(inputs.tables[1]),
+            Sampler(inputs.table_sampler),
+        ];
+        let entries: Vec<_> = (0..)
+            .zip(bindings)
+            .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+            .collect();
+        let group = device.make_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Sky Maps"),
+            layout: &self.layout,
+            entries: &entries,
+        });
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Sky Maps"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.draw_counted(0..3, 0..1);
+    }
+}
+
+fn create_layout(device: &Device) -> BindGroupLayout {
+    let texture = |view_dimension| wgpu::BindingType::Texture {
+        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+        view_dimension,
+        multisampled: false,
+    };
+    let sampler = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
+    let types = [
+        wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        texture(TextureViewDimension::D2),
+        texture(TextureViewDimension::Cube),
+        sampler,
+        texture(TextureViewDimension::D2),
+        texture(TextureViewDimension::D2),
+        sampler,
+    ];
+    let entries: Vec<_> = (0..)
+        .zip(types)
+        .map(|(binding, ty)| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty,
+            count: None,
+        })
+        .collect();
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Sky Maps"),
+        entries: &entries,
+    })
+}

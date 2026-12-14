@@ -33,10 +33,14 @@ fn corner_scene() -> TestScene {
 #[test]
 fn ssao_darkens_corners_but_not_open_floor() {
     let scene = corner_scene();
-    let without = require_gpu!(scene.shoot("ssao_off", &off(), 1));
+    // A sky with the same light everywhere, as in `ambient_occlusion.rs`: occlusion darkens
+    // the light of the sky only, and the sky that follows the sun gives a sixth of its light.
+    let mut off = off();
+    off.debug.uniform_sky = Some(1.0);
+    let without = require_gpu!(scene.shoot("ssao_off", &off, 1));
     let on = RenderConfig {
         occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
-        ..off()
+        ..off
     };
     let with = require_gpu!(scene.shoot("ssao_on", &on, 1));
     let corner = Vec3::new(0.0, 0.0, -0.95);

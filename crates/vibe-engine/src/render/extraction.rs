@@ -184,11 +184,12 @@ pub(crate) fn build_lighting(lights: &CollectedLights) -> Lighting {
 
     // If no lights in scene, add a default directional light
     if lights.directional.is_empty() && lights.point.is_empty() && lights.spot.is_empty() {
-        // Add a default sun-like directional light
+        // A sun that gives a white surface facing it the luminance 1, which the picture
+        // shows as it is without a `CameraExposure` (ADR-0037). The sky follows it.
         let default_light = DirectionalLightUniform::from_components(
             Vec3::new(-0.3, -1.0, -0.5).normalize(),
             Vec3::ONE,
-            1.0,
+            std::f32::consts::PI,
         );
         uniform.add_directional_light(default_light);
         log::debug!("No lights in scene, using default directional light");
@@ -404,6 +405,9 @@ pub(crate) struct ExtractedSceneData {
     pub world_texts: Vec<ExtractedWorldText>,
     /// How long reading the world took.
     pub read_time: std::time::Duration,
+    /// The factor for all light of the scene, from the exposure of the active camera: the
+    /// light is multiplied by it where it is made (ADR-0037).
+    pub exposure: f32,
 }
 
 /// Extracts all scene data needed for rendering from the ECS world.
@@ -437,7 +441,10 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         .copied()
         .unwrap_or_default();
 
+    let exposure = active_camera::exposure_of_active_camera(world);
+
     ExtractedSceneData {
+        exposure,
         camera,
         lighting,
         lights,

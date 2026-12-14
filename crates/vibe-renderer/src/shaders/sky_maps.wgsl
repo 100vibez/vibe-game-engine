@@ -1,5 +1,7 @@
 // Draws the sky into the faces of cube maps, and filters it for the light on surfaces.
 //
+// The sky without a picture is that of `atmosphere.wgsl`, which is put before this file.
+//
 // Sources: Karis 2013 (SIGGRAPH course) for the filtered map, and Křivánek
 // and Colbert 2008 (*GPU-Based Importance Sampling*) for taking each sample from a smaller
 // level of the sky, the less likely it is. Small bright spots such as the sun then leave no
@@ -18,6 +20,9 @@ struct Params {
     // Pixels along a side of the sky's faces
     size: f32,
     _padding: vec2<f32>,
+    // Direction towards the sun (xyz), and the illuminance that it gives on the ground (w),
+    // for the sky without a picture. 0 when there is no sun.
+    sun: vec4<f32>,
 }
 
 const PI: f32 = 3.14159265359;
@@ -27,6 +32,9 @@ const SAMPLES: u32 = 256u;
 @group(0) @binding(1) var picture: texture_2d<f32>;
 @group(0) @binding(2) var sky: texture_cube<f32>;
 @group(0) @binding(3) var map_sampler: sampler;
+@group(0) @binding(4) var transmittance_table: texture_2d<f32>;
+@group(0) @binding(5) var multiple_table: texture_2d<f32>;
+@group(0) @binding(6) var table_sampler: sampler;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -54,29 +62,16 @@ fn direction_at(place: vec2<f32>) -> vec3<f32> {
     return normalize(direction);
 }
 
-/// The sky that is used without a picture: a gradient, and a glow around the sun.
-fn built_in_sky(direction: vec3<f32>) -> vec3<f32> {
-    let zenith = vec3<f32>(0.1, 0.4, 0.9);
-    let horizon = vec3<f32>(0.5, 0.7, 0.95);
-    let ground = vec3<f32>(0.3, 0.25, 0.2);
-    let below = direction.y < 0.0;
-    var color = mix(horizon, select(zenith, ground, below), sqrt(abs(direction.y)));
-    if direction.y > -0.1 {
-        let sun = vec3<f32>(1.0, 0.95, 0.85);
-        let towards = max(dot(direction, normalize(vec3<f32>(0.5, 0.3, 0.8))), 0.0);
-        color = mix(color, sun, smoothstep(0.98, 1.0, towards));
-        color += sun * pow(towards, 8.0) * 0.1;
-    }
-    return color;
-}
-
 /// The light of the sky from a direction.
 @fragment
 fn fs_sky(in: VertexOutput) -> @location(0) vec4<f32> {
     let direction = direction_at(in.place);
     var light = vec3<f32>(1.0);
     if params.kind == 0u {
-        light = built_in_sky(direction);
+        light = vec3<f32>(0.0);
+        if params.sun.w > 0.0 {
+            light = sky_light(direction, params.sun);
+        }
     } else if params.kind == 2u {
         // The middle of the picture is straight ahead, at -Z.
         let turn = atan2(direction.x, -direction.z) + params.rotation;
@@ -85,6 +80,23 @@ fn fs_sky(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     // Not more than the maps can hold.
     return vec4<f32>(min(light * params.intensity, vec3<f32>(65504.0)), 1.0);
+}
+
+/// The place in a table that a fragment fills: from 0 to 1, with 0 at the top left.
+fn table_place(place: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(place.x * 0.5 + 0.5, 0.5 - place.y * 0.5);
+}
+
+/// The table of the transmittance.
+@fragment
+fn fs_transmittance(in: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(transmittance_texel(table_place(in.place)), 1.0);
+}
+
+/// The table of the light that is scattered more than once.
+@fragment
+fn fs_multiple(in: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(multiple_texel(table_place(in.place)), 1.0);
 }
 
 /// A level of the sky with half the size of the one that is bound.

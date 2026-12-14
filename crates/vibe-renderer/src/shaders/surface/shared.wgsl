@@ -36,6 +36,8 @@ struct CameraUniform {
     view_proj: mat4x4<f32>,
     camera_position: vec4<f32>,
     inverse_view_proj: mat4x4<f32>,
+    // The factor of the exposure of the camera (x)
+    exposure: vec4<f32>,
 }
 
 // Light structures
@@ -62,7 +64,9 @@ struct LightingUniform {
     directional_lights: array<DirectionalLight, 4>,
     num_directional: u32,
     num_lamps: u32,
-    _padding: vec2<u32>,
+    // The factor that all light was multiplied by, from the exposure of the camera
+    exposure: f32,
+    _padding: u32,
     // First distance, slices for each factor of e, and the distance of the last lamp
     clusters: vec4<f32>,
 }
@@ -573,6 +577,7 @@ struct Surface {
     albedo: vec3<f32>,
     metallic: f32,
     roughness: f32,
+    // With the exposure of the camera
     emissive: vec3<f32>,
     // Part of the surroundings that the material leaves open
     occlusion: f32,
@@ -613,9 +618,11 @@ fn light_of(surface: Surface) -> vec3<f32> {
     light += mirrored;
 
     // Fog is light, too, so it comes before tone mapping.
+    // The glow arrives with the exposure of the camera, as the lights have it.
     let eye = camera.camera_position.xyz;
-    let foggy = apply_fog(light + surface.emissive, surface.position, eye);
-    let without = apply_fog(light + surface.emissive - mirrored, surface.position, eye);
+    let glow = surface.emissive;
+    let foggy = apply_fog(light + glow, surface.position, eye);
+    let without = apply_fog(light + glow - mirrored, surface.position, eye);
     mirrored_light = dot(foggy - without, vec3<f32>(0.2126, 0.7152, 0.0722));
     return min(foggy, vec3<f32>(MAX_LIGHT));
 }

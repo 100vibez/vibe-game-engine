@@ -379,6 +379,7 @@ impl RenderState {
         }
 
         let mut lighting = scene_data.lighting.clone();
+        lighting.expose(scene_data.exposure);
         if self.settings.config.lamp_shadows != LampShadows::None {
             pass_resources.local_shadow_matrices = assign_local_shadows(
                 &mut lighting.lamps,
@@ -406,15 +407,16 @@ impl RenderState {
 
         let uniform_sky = self.pipeline_config.debug.uniform_sky;
         let (device, queue) = (&self.context.device, &self.context.queue);
-        let (sky, picture) = (scene_data.skybox.as_ref(), scene_data.sky_picture);
-        self.sky
-            .update((device, queue), sky, picture, stores, uniform_sky);
+        let sun_disc = self
+            .sky
+            .update((device, queue), scene_data, stores, uniform_sky);
 
         let data = FrameData {
             camera: &camera_for_buffer,
             sky_camera: &scene_data.camera,
             mixes_frames: self.mixes_frames(),
             sky_visible: uniform_sky.is_none(),
+            sun_disc,
             lighting: &lighting,
             fog: &scene_data.fog,
             config: &self.settings.config,
@@ -451,7 +453,7 @@ impl RenderState {
             ));
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
-        pass_resources.light_version = light_version(&scene_data.lighting, self.sky.version);
+        pass_resources.light_version = light_version(&lighting, self.sky.version);
         pass_resources.world_text = self.world_text(scene_data, stores);
 
         // Store current frame's camera matrices for next frame's motion vectors

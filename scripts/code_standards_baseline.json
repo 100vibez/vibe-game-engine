@@ -64,7 +64,7 @@
     "crates/vibe-renderer/src/pass/transparent_pass.rs": 3,
     "crates/vibe-renderer/src/pipeline.rs": 1,
     "crates/vibe-renderer/src/shadow.rs": 1,
-    "crates/vibe-renderer/src/sky/maps.rs": 3,
+    "crates/vibe-renderer/src/sky/maps.rs": 1,
     "crates/vibe-renderer/src/ssr/pipeline.rs": 1,
     "crates/vibe-renderer/src/ssr/resolve.rs": 1,
     "crates/vibe-renderer/src/tonemapping.rs": 1,

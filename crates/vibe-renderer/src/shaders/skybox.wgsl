@@ -5,7 +5,14 @@ struct SkyboxUniform {
     camera_position: vec4<f32>,
     // x: 1 to show the sky, 0 for black
     params: vec4<f32>,
+    // Direction towards the sun (xyz), and the illuminance that it gives (w); 0 for no disc
+    sun: vec4<f32>,
 }
+
+// The angle from the middle of the sun to its edge, seen from the earth: 0.2666 degrees.
+const SUN_RADIUS: f32 = 0.004653;
+// Not more than the picture can hold.
+const MAX_LIGHT: f32 = 65504.0;
 
 @group(0) @binding(0) var<uniform> skybox: SkyboxUniform;
 @group(0) @binding(1) var sky: texture_cube<f32>;
@@ -27,6 +34,26 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let far = skybox.inv_view_proj * vec4<f32>(in.place, 1.0, 1.0);
     let direction = far.xyz / far.w - skybox.camera_position.xyz;
-    let light = textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
-    return vec4<f32>(light * skybox.params.x, 1.0);
+    var light = textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
+    light += sun_disc(normalize(direction));
+    return vec4<f32>(min(light * skybox.params.x, vec3<f32>(MAX_LIGHT)), 1.0);
+}
+
+/// The light of the disc of the sun in a direction. Its edge is darker than its middle: the
+/// linear law of limb darkening, 1 - u (1 - mu), with u = 0.6 for visible light.
+fn sun_disc(direction: vec3<f32>) -> vec3<f32> {
+    if skybox.sun.w <= 0.0 || dot(direction, skybox.sun.xyz) <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    // The sine of the angle, which stays precise for small angles where the cosine does not.
+    let angle = asin(min(length(cross(direction, skybox.sun.xyz)), 1.0));
+    if angle >= SUN_RADIUS {
+        return vec3<f32>(0.0);
+    }
+    let solid_angle = 3.14159265 * SUN_RADIUS * SUN_RADIUS;
+    let edge = angle / SUN_RADIUS;
+    let mu = sqrt(max(1.0 - edge * edge, 0.0));
+    // The average of mu over the disc is 2/3, so that of the law is 1 - u / 3 = 0.8.
+    let darkening = (1.0 - 0.6 * (1.0 - mu)) / 0.8;
+    return vec3<f32>(skybox.sun.w / solid_angle * darkening);
 }
