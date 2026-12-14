@@ -53,14 +53,14 @@ The defaults of the two settings are chosen in the pull request, from a measurem
 
 The units and the cells: criteria 1, 2, 4 to 8 and 10, and criterion 3 without its last part. **Open, so the status is `Accepted`:**
 
-- "No entity under it is marked" (criterion 3). There are no marks before REQ-SCENE-035.
+- "No entity under it is marked" (criterion 3), for a mark that names a layer. Since issue #639 an entity that has an entity under it that is marked as always loaded is no unit (REQ-SCENE-035, criterion 4). There are no layers yet.
 
 "The report of the build" (criterion 9) came with issue #560: the report of the build of a pack has the result of the function below for each world, in `BuiltWorldReport::parts` (REQ-SCENE-036).
 
 **The function** is `WorldParts::of(scene, sources, registry, models, grid)` of `vibe-scene`. It computes the boxes (REQ-SCENE-033) and gives a `WorldParts`: the units and the entities that are always loaded, both in the order of the scene.
 
 - A `Unit` has its root with its name, the ids of its entities (each before those under it), its box, and its `Cell`: the level and the place on x and z, counted in cells of that level.
-- An `AlwaysLoaded` has the entity with its name, its box with everything under it, and the reason, a `WhyAlwaysLoaded`.
+- An `AlwaysLoadedEntity` has the entity with its name, its box with everything under it, and the reason, a `WhyAlwaysLoaded`. Until issue #639 its name was `AlwaysLoaded`, which is the mark of REQ-SCENE-035 now.
 
 Since issue #604 the same function then joins the units that a reference goes between (REQ-SCENE-040). A joined `Unit` has the root of the first of its units and the entities of all of them, `WhyAlwaysLoaded` has two more reasons, and `WorldParts::references` has each reference that did it. The entities that a reference made always loaded come after the others in `WorldParts::always_loaded`.
 
