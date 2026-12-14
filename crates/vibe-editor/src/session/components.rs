@@ -46,7 +46,7 @@ pub enum NewComponent {
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Camera,
         Self::CameraExposure,
         Self::Collider,
