@@ -44,6 +44,10 @@ pub struct OpenScene {
     /// Whether the scene has unsaved changes.
     dirty: bool,
 
+    /// How many times it was changed, so that a save that ends later knows whether the
+    /// scene changed while it was written.
+    revision: u64,
+
     /// Currently selected entity IDs in this scene.
     selection: Vec<Uuid>,
 
@@ -91,6 +95,7 @@ impl OpenScene {
             document,
             path: None,
             dirty: true, // New scenes need to be saved
+            revision: 0,
             selection: Vec::new(),
             command_history: CommandHistory::new(Self::DEFAULT_HISTORY_CAPACITY),
             display_name: name,
@@ -133,6 +138,7 @@ impl OpenScene {
             document,
             path: Some(path.to_path_buf()),
             dirty: false, // Just loaded, matches file
+            revision: 0,
             selection: Vec::new(),
             command_history: CommandHistory::new(Self::DEFAULT_HISTORY_CAPACITY),
             display_name,
@@ -164,22 +170,38 @@ impl OpenScene {
 
     /// Internal save implementation.
     fn save_to_path(&mut self, path: PathBuf) -> Result<(), String> {
-        let content = serde_json::to_string_pretty(&self.document)
-            .map_err(|e| format!("Failed to serialize scene: {e}"))?;
-
+        let content = self.save_text()?;
         std::fs::write(&path, content).map_err(|e| format!("Failed to write scene file: {e}"))?;
+        self.saved_as(path, self.revision);
+        Ok(())
+    }
 
-        // Update state after successful save
-        self.path = Some(path.clone());
-        self.dirty = false;
+    /// The text of the scene's file.
+    ///
+    /// # Errors
+    ///
+    /// When the scene cannot be written as text.
+    pub fn save_text(&self) -> Result<String, String> {
+        serde_json::to_string_pretty(&self.document)
+            .map_err(|e| format!("Failed to serialize scene: {e}"))
+    }
 
+    /// Records that the scene as it was at `revision` (see [`Self::revision`]) was written
+    /// to `path`: the file becomes its own, its name follows the file, and it has no unsaved
+    /// changes unless it changed since.
+    pub fn saved_as(&mut self, path: PathBuf, revision: u64) {
+        self.dirty = self.dirty && revision != self.revision;
         self.display_name = display_name(&path);
-
         // Also update the document name to match the file
         self.document.name = self.display_name.clone();
-
         log::info!("Saved scene: {}", path.display());
-        Ok(())
+        self.path = Some(path);
+    }
+
+    /// A number that grows with each change of the scene (see [`Self::mark_dirty`]).
+    #[must_use]
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     // -------------------------------------------------------------------------
@@ -195,6 +217,7 @@ impl OpenScene {
     /// Marks the scene as having unsaved changes.
     pub fn mark_dirty(&mut self) {
         self.dirty = true;
+        self.revision += 1;
     }
 
     /// Marks the scene as clean (no unsaved changes).

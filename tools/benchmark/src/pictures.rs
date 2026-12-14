@@ -11,9 +11,9 @@ use vibe_engine::math::{Vec3, Vec4};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::DebugVisualization;
 use vibe_engine::renderer::{
-    Bloom, ContactShadows, Exposure, FxaaSettings, IndirectLight, LampShadows, Material, Occlusion,
-    PointLight, Reflections, RenderConfig, Smoothing, SpotLight, SunShadows, Surface, Tonemapping,
-    Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, FxaaSettings, IndirectLight, LampShadows,
+    Material, Occlusion, PointLight, Reflections, RenderConfig, Smoothing, SpotLight, SunShadows,
+    Surface, Tonemapping, Transparent,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -98,6 +98,9 @@ fn feature_shots() -> Vec<Shot> {
         shot("no-ssr", |c| c.reflections = Reflections::SkyOnly),
         shot("no-bloom", |c| c.bloom = Bloom::None),
         shot("no-transparent", |c| c.transparent = Transparent::None),
+        shot("no-aerial-perspective", |c| {
+            c.aerial_perspective = AerialPerspective::None;
+        }),
         shot("no-auto-exposure", |c| c.exposure = Exposure::Fixed),
         shot("no-taa", |c| c.smoothing = Smoothing::None),
         shot("fxaa", |c| {
@@ -314,7 +317,7 @@ mod tests {
         ]
     }
 
-    /// The slots of occlusion, reflections, transparent objects and smoothing.
+    /// The slots of occlusion, reflections, transparent objects, the air and smoothing.
     fn light_versions(c: &RenderConfig) -> Vec<(&'static str, &'static str)> {
         // A feature of the game is not a version of the engine.
         let occlusion = match c.occlusion {
@@ -330,6 +333,10 @@ mod tests {
             Transparent::SortedBlended => "sorted-blended",
             Transparent::None => "none",
         };
+        let air = match c.aerial_perspective {
+            AerialPerspective::Volume(_) => "volume",
+            AerialPerspective::None => "none",
+        };
         let smoothing = match c.smoothing {
             Smoothing::Temporal => "temporal",
             Smoothing::Fast(_) => "fast",
@@ -339,6 +346,7 @@ mod tests {
             ("occlusion", occlusion),
             ("reflections", reflections),
             ("transparent", transparent),
+            ("aerial_perspective", air),
             ("smoothing", smoothing),
         ]
     }
@@ -392,6 +400,8 @@ mod tests {
             "reflections: sky-only",
             "transparent: sorted-blended",
             "transparent: none",
+            "aerial_perspective: volume",
+            "aerial_perspective: none",
             "smoothing: temporal",
             "smoothing: fast",
             "smoothing: none",

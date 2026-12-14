@@ -1,10 +1,11 @@
 //! The shader of lit surfaces, joined from the versions of the slots that reach into it.
 //!
-//! Five slots are asked something inside the shader of a surface: how much of the sun and of
+//! Six slots are asked something inside the shader of a surface: how much of the sun and of
 //! a lamp arrives, what the depth of the picture lets through, how open a pixel is to its
-//! surroundings, and what light comes from around. Each version is one file that answers with
-//! a function of a fixed name (`sun_reaches`, `lamp_reaches`, `contact_reaches`,
-//! `screen_occlusion_at`, `light_around`) and declares the bindings it reads. The shader
+//! surroundings, what light comes from around, and what the air between the surface and the
+//! camera does to its light. Each version is one file that answers with a function of a fixed
+//! name (`sun_reaches`, `lamp_reaches`, `contact_reaches`, `screen_occlusion_at`,
+//! `light_around`, `air_between`) and declares the bindings it reads. The shader
 //! contains the files of the chosen versions only, and its layouts their bindings only
 //! (REQ-RND-029, criterion 9). Binding numbers are fixed, so a layout may leave some out.
 
@@ -27,6 +28,9 @@ const OCCLUSION_SCREEN_SPACE: &str = include_str!("../shaders/surface/occlusion_
 const OCCLUSION_NONE: &str = include_str!("../shaders/surface/occlusion_none.wgsl");
 const INDIRECT_PROBES: &str = include_str!("../shaders/surface/indirect_probes.wgsl");
 const INDIRECT_SKY_ONLY: &str = include_str!("../shaders/surface/indirect_sky_only.wgsl");
+const AIR_VOLUME: &str = include_str!("../shaders/surface/air_volume.wgsl");
+const AIR_NONE: &str = include_str!("../shaders/surface/air_none.wgsl");
+const AIR_RANGE: &str = include_str!("../shaders/air_range.wgsl");
 const PROBES: &str = include_str!("../shaders/probes.wgsl");
 const PROBE_COMMON: &str = include_str!("../shaders/probe_common.wgsl");
 
@@ -44,6 +48,8 @@ pub struct SurfaceShader {
     pub occlusion: bool,
     /// Probes of indirect light.
     pub probes: bool,
+    /// The volume of the air between the camera and the surfaces.
+    pub air: bool,
 }
 
 /// The entry points that a shader of surfaces is made for.
@@ -77,6 +83,11 @@ impl SurfaceShader {
         } else {
             parts.push(INDIRECT_SKY_ONLY);
         }
+        if self.air {
+            parts.extend([AIR_VOLUME, AIR_RANGE]);
+        } else {
+            parts.push(AIR_NONE);
+        }
         if entry == SurfaceEntry::Forward {
             parts.push(crate::shader::TEXTURE_MAPPING);
         }
@@ -105,7 +116,7 @@ impl SurfaceShader {
     }
 
     /// The bindings of group 6: fog (0), ambient occlusion (1), the shadows of lamps (2, 3
-    /// and 9) and the probes (4 to 8).
+    /// and 9), the probes (4 to 8) and the volume of the air (10, 11).
     #[must_use]
     pub fn effect_entries(self) -> Vec<BindGroupLayoutEntry> {
         let mut entries = vec![entry(0, UNIFORM)];
@@ -124,6 +135,10 @@ impl SurfaceShader {
             entries.push(entry(7, texture(FILTERED, D2)));
             entries.push(entry(8, FILTERING));
         }
+        if self.air {
+            entries.push(entry(10, texture(FILTERED, D3)));
+            entries.push(entry(11, FILTERING));
+        }
         entries
     }
 }
@@ -137,6 +152,7 @@ const UNFILTERED: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { fil
 const DEPTH: wgpu::TextureSampleType = wgpu::TextureSampleType::Depth;
 const D2: wgpu::TextureViewDimension = wgpu::TextureViewDimension::D2;
 const D2_ARRAY: wgpu::TextureViewDimension = wgpu::TextureViewDimension::D2Array;
+const D3: wgpu::TextureViewDimension = wgpu::TextureViewDimension::D3;
 
 const fn buffer(ty: wgpu::BufferBindingType) -> BindingType {
     BindingType::Buffer {
@@ -179,14 +195,15 @@ mod tests {
         SurfaceEntry::Text,
     ];
 
-    /// All 32 choices.
+    /// All 64 choices.
     fn every_key() -> impl Iterator<Item = SurfaceShader> {
-        (0..32_u8).map(|bits| SurfaceShader {
+        (0..64_u8).map(|bits| SurfaceShader {
             sun_shadows: bits & 1 != 0,
             lamp_shadows: bits & 2 != 0,
             contact_shadows: bits & 4 != 0,
             occlusion: bits & 8 != 0,
             probes: bits & 16 != 0,
+            air: bits & 32 != 0,
         })
     }
 
@@ -197,12 +214,13 @@ mod tests {
 
     /// A binding that only the file of one version declares, and whether it is chosen.
     type Owner = (&'static str, fn(SurfaceShader) -> bool);
-    const OWNERS: [Owner; 5] = [
+    const OWNERS: [Owner; 6] = [
         ("sun_shadow_maps", |key| key.sun_shadows),
         ("local_shadow_maps", |key| key.lamp_shadows),
         ("contact_shadow", |key| key.contact_shadows),
         ("screen_occlusion", |key| key.occlusion),
         ("probe_grid", |key| key.probes),
+        ("air_volume", |key| key.air),
     ];
 
     fn parse(key: SurfaceShader, entry: SurfaceEntry) -> (naga::Module, naga::valid::ModuleInfo) {

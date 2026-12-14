@@ -339,8 +339,8 @@ fn gbuffer_made(frame: &mut FrameBuilder, t: &FrameTargets) -> bool {
 }
 
 /// The textures of the sun, the lamps and the probes, which surfaces read to be lit.
-pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 3] {
-    [t.shadow_maps, t.lamp_shadow_maps, t.probes]
+pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 4] {
+    [t.shadow_maps, t.lamp_shadow_maps, t.probes, t.air]
 }
 
 /// The buffers that say how the shadow maps are read.

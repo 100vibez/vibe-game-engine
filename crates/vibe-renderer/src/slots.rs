@@ -3,6 +3,7 @@
 //! "None" is a version like any other: it adds no pass and costs nothing. See the page
 //! "Features and slots" (`docs/rendering/features.md`).
 
+use crate::air_volume::AirVolumeSettings;
 use crate::bloom::BloomSettings;
 use crate::contact_shadows::ContactShadowSettings;
 use crate::csm::CsmConfig;
@@ -123,6 +124,26 @@ pub enum Transparent {
     SortedBlended,
     /// Not drawn.
     None,
+}
+
+/// The air between the camera and the surfaces: the haze that far surfaces fade into.
+///
+/// It is the air of the sky without a picture, lit by the same sun. With a picture of the
+/// sky, or without a sun, surfaces are seen as they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AerialPerspective {
+    /// A volume fitted to the view, filled in every frame and read by every lit surface
+    /// (Hillaire 2020, section 5.4).
+    Volume(AirVolumeSettings),
+    /// Surfaces are seen as they are, at any distance.
+    None,
+}
+
+impl Default for AerialPerspective {
+    /// The volume: the sky without a picture is drawn with its air, so the surfaces are too.
+    fn default() -> Self {
+        Self::Volume(AirVolumeSettings::default())
+    }
 }
 
 /// How edges are smoothed, and how the picture reaches the size of the display.

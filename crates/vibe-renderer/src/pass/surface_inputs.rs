@@ -36,6 +36,7 @@ struct Delivered {
     lamp_matrices: Option<Arc<Buffer>>,
     occlusion: Option<Arc<TextureView>>,
     probes: Option<ProbeResources>,
+    air: Option<(Arc<TextureView>, Arc<Sampler>)>,
 }
 
 /// The value of a chosen version, or `None` for one that is not chosen.
@@ -63,6 +64,24 @@ fn occlusion(
     handle.map(|handle| resources.texture(handle)).transpose()
 }
 
+impl Delivered {
+    /// What the frame has made so far, and the texture of ambient occlusion if `shader`
+    /// reads it.
+    fn of(resources: &PassResources, shader: SurfaceShader) -> Result<Self, NodeError> {
+        let outputs = resources.outputs.borrow();
+        Ok(Self {
+            hiz: resources.targets.hiz_pyramid.clone(),
+            sun_maps: outputs.shadow_maps.clone(),
+            cascades: outputs.cascades.clone(),
+            lamp_maps: outputs.lamp_shadow_maps.clone(),
+            lamp_matrices: outputs.lamp_shadows.clone(),
+            occlusion: occlusion(resources, shader.occlusion)?,
+            probes: outputs.probes.clone(),
+            air: outputs.air.clone(),
+        })
+    }
+}
+
 /// Groups 3 and 6 for `shader`, from what the frame has made.
 pub(crate) fn surface_groups(
     groups: &mut KeptBindGroups,
@@ -71,17 +90,7 @@ pub(crate) fn surface_groups(
     samplers: &SurfaceSamplers<'_>,
     resources: &PassResources,
 ) -> Result<[BindGroup; 2], NodeError> {
-    let outputs = resources.outputs.borrow();
-    let made = Delivered {
-        hiz: resources.targets.hiz_pyramid.clone(),
-        sun_maps: outputs.shadow_maps.clone(),
-        cascades: outputs.cascades.clone(),
-        lamp_maps: outputs.lamp_shadow_maps.clone(),
-        lamp_matrices: outputs.lamp_shadows.clone(),
-        occlusion: occlusion(resources, shader.occlusion)?,
-        probes: outputs.probes.clone(),
-    };
-    drop(outputs);
+    let made = Delivered::of(resources, shader)?;
     let scene = resources.scene()?;
 
     let contact_depth = chosen(shader.contact_shadows, made.hiz.as_deref(), "depth pyramid")?;
@@ -116,6 +125,8 @@ pub(crate) fn surface_groups(
             .map(|(maps, matrices)| (maps, matrices, samplers.shadow)),
         probes: chosen(shader.probes, made.probes.as_ref(), "probes")?
             .map(|probes| (probes, samplers.probes)),
+        air: chosen(shader.air, made.air.as_ref(), "air volume")?
+            .map(|(volume, sampler)| (&**volume, &**sampler)),
     };
     Ok([
         shadow_bind_group(groups, layouts.shadows, &shadows, "Surface Shadows"),

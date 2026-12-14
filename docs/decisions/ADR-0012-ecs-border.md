@@ -179,3 +179,39 @@ Each step of decision 19 is written here by its pull request.
 - *What a game sees.* A type declared with `event!` is not a component. Nothing else.
 - *Measured* as before, the step to 0.16 against this step. A query over a million rows: 0.817 ms and 0.847 ms with the entity (0.850 ms before). The system of the transforms: all moved 1.15 ms (1.34 ms before), 100 moved 41 µs (40 µs), none moved 36 µs (35 µs).
 - *Not run:* Miri.
+
+**0.18** (issue #400). Every change is in `crates/vibe-ecs/`, and the items of decision 18 are the same 20.
+
+- *The count of entities.* The library's count is now of the places that it ever gave out, also those of removed entities. Eleven tests failed on it. `World::entity_count` now adds up the groups of the library's storage, so it counts the entities that are there, as before.
+- *The `unsafe` code of the entity (REQ-CORE-007).* `fetch` now gives an `Option`, and there are two new items that are not `unsafe`. Each function still calls the same function of the library for the library's entity with the same arguments.
+- *`Tick`* moved inside the library. The name of the engine is the same.
+- *What a game sees.* Nothing.
+- *Measured* as before, the step to 0.17 against this step. A query over a million rows: 0.817 ms as before; **with the entity 1.059 ms, from 0.847 ms**. The cause is the library and not the border: the same loop with the library alone, with its own entity, takes 0.85 ms at 0.17 and 1.06 ms at 0.18. The system of the transforms: all moved 1.22 ms (1.15 ms before), 100 moved 48 µs (41 µs), none moved 44 µs (36 µs). The steps to 0.19 and to 0.20 say whether these come back.
+- *Not run:* Miri.
+
+**0.19** (issue #400). The library now keeps each resource as a component on an entity of its own. Every change is in `crates/vibe-ecs/`, but for two tests.
+
+- *`Component` and `Resource` are traits of the engine.* The library now asks, in the type of each function that changes a resource, that the resource is of the kind that can be changed in place, as it has asked for a component since 0.16. Written in the signatures of the engine, that is a type of the library that generic code of a game cannot name. Each of the two traits of the engine asks for the library's trait of the same name and says that once. The macros give a type both. A function such as `fn count<T: Component>()` is written as before.
+- *The `unsafe` line of the step to 0.16 is gone.* `World::get_mut` asks for the engine's `Component`, so the type says what the check at build time said, and the example that must not compile is gone with it.
+- *The items of decision 18.* The count falls from 20 to 18, and the baseline of the check with it: `Component` and `Resource` are no longer names of the library that are shown as they are. The ten that are left are in the note of REQ-CORE-015.
+- *A type is a component or a resource, not both.* Before, one type could be declared as both. One test of `vibe-engine` did that, with a type that has a parameter; it now has two types. A game that does it gets an error of the compiler that names the library's trait.
+- *A resource is not an entity of the game.* The world of the engine tells the library to keep the entities of resources out of every query that does not ask for them, and `World::entity_count` does not count them. A test checks both, and was seen to fail without each.
+- *Two fresh worlds do not give the same entities any more.* An `App` puts resources before a game makes its first entity, and each takes a place. One test of `vibe-core` took two entities from an empty world and expected an app to give the same two; it now takes them from the app.
+- *What `resource!` writes.* The steps of the library's own macro for a resource, as one hidden function of the crate. An upgrade reads it again, as it does the rule of decision 17.
+- *Going over a query to change its rows.* The library asks one more trait of the query for that. `iter_mut`, `single_mut` and the `for` loop over `&mut Query` ask for it too. Every query that a game can write with the names of the engine has it.
+- *The check for an event type that was not added.* The library no longer shows what a system reads and writes; it says so only as the answer of making the system ready. The crate makes each new system ready to get that answer, before the library does the same when it works out the order. This rests on one thing that was read in the code of the library and is not a promise of it: a system that has not run yet is the same after being made ready twice as after once. The tests of REQ-CORE-012 pass. The other way was to let the error come when the system first runs, with the text of the library, after other systems of the phase have run.
+- *The hook of `Parent`* that the library called "replace" it now calls "discard". It runs at the same moments.
+- *What a game sees.* A type cannot be both a component and a resource. Nothing else.
+- *Measured* as before, the step to 0.18 against this step. A query over a million rows: 0.817 ms as before; **with the entity 0.863 ms, back from 1.059 ms** (0.847 ms at 0.17). The system of the transforms: all moved 1.24 ms (1.22 ms before), 100 moved 39 µs (48 µs), none moved 34 µs (44 µs).
+- *Not run:* Miri.
+
+**0.20** (issue #400). The last step. Every change is in two files of `crates/vibe-ecs/`.
+
+- *The query of the entity.* The library's trait for a query has two more functions, and none of its functions has a default body any more. The entity of the engine passes both to the entity of the library, as it does the others. The `unsafe` code of the entity was read again against the library's own: it is the same, function by function.
+- *What a system reads and writes* is now one of three: nothing, a list, or the whole world. The check for an event type that was not added reads the list, and passes over the other two; a system that takes the whole world has no reader or writer of events. The function that gave the list is marked as old in this release; the crate uses the one that the library names in its place.
+- *The items of decision 18* stay 18.
+- *`Cargo.lock`* lists one more version of two crates of the graphics library, for the reason of the step to 0.16: the library names them for features that the crate does not ask for. They are not built. The check of the dependencies passes.
+- *What a game sees.* Nothing.
+- *Measured* with the programs of the step to 0.19 and of this step, run in turn five times, while other work was loading the machine. The numbers are higher than those of the other steps for that reason, and are compared with each other only. A query over a million rows: 1.121 ms and 1.121 ms; with the entity 1.233 ms and 1.243 ms. The system of the transforms: all moved 1.76 ms and 1.59 ms, 100 moved 54 µs and 54 µs, none moved 47 µs and 47 µs. On a quiet machine this step was not measured.
+- *Tests.* One test of the renderer failed in the run of the whole workspace, with "out of memory" of the graphics card, while another program held the card. The file of that test was run again alone: 281 passed, none failed.
+- *Not run:* Miri.

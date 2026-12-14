@@ -2,7 +2,7 @@
 
 [![Status](https://img.shields.io/badge/status-active--development-brightgreen)](https://github.com)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.92%2B-orange.svg)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](https://www.rust-lang.org)
 
 A 3D game engine written in Rust. It renders with `wgpu`, on Vulkan, Metal or DirectX 12.
 
@@ -33,7 +33,7 @@ Each of these is covered by an [automated rendering test](devlog/status/renderin
 
 ### Prerequisites
 
-- Rust 1.92+ ([Install Rust](https://rustup.rs/))
+- Rust 1.95+ ([Install Rust](https://rustup.rs/))
 
 ### Build
 

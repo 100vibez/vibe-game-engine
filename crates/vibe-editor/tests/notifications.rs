@@ -223,6 +223,55 @@ fn req_editor_152_the_toasts_match_the_snapshot() {
     harness.snapshot("notifications_toasts");
 }
 
+// --- REQ-EDITOR-193 and REQ-EDITOR-194: two rows, and the slide from the right -------------
+
+#[test]
+fn req_editor_193_a_long_line_takes_two_rows() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = scene(&dir);
+    let short = "Courtyard.vscene: The disk is read-only";
+    let long = "Failed to load project: TOML parse error at line 1, column 5, \
+        invalid array, expected `]`, and the line goes on for longer than two rows of a toast";
+    session.post_toast(Toast::new(ToastLevel::Error, "Save failed", short));
+    session.post_toast(Toast::new(ToastLevel::Error, "Opening Game failed", long));
+    let harness = harness_of(EditorShell::new(session));
+    let height = |text: &str| harness.get_by_label_contains(text).rect().height();
+    let row = height("Courtyard.vscene");
+    let rows = height("Failed to load project");
+    assert!(
+        rows > 1.8 * row && rows < 2.2 * row,
+        "two rows: {rows} for a row of {row}"
+    );
+}
+
+#[test]
+fn req_editor_194_a_new_toast_starts_at_the_edge_and_reaches_its_place() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness_of(EditorShell::new(scene(&dir)));
+    let toast = Toast::new(ToastLevel::Success, "Import complete", "1 item copied");
+    harness.state_mut().session.post_toast(toast);
+    let right_edge = 1280.0;
+    let mut first = None;
+    for _ in 0..3 {
+        harness.step();
+        if let Some(node) = harness.query_by_label("Import complete") {
+            first = Some(node.rect().left());
+            break;
+        }
+    }
+    let first = first.expect("the toast is drawn");
+    assert!(first >= right_edge, "it starts at the edge: {first}");
+    harness.run();
+    let placed = harness.get_by_label("Import complete").rect().left();
+    assert!(
+        placed < right_edge - 250.0,
+        "it reached its place: {placed}"
+    );
+    harness.run();
+    let still = harness.get_by_label("Import complete").rect().left();
+    assert_eq!(placed, still, "it does not move after that");
+}
+
 // --- REQ-EDITOR-154: the bell ---------------------------------------------------------------
 
 #[test]

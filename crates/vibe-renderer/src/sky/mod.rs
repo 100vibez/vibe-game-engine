@@ -3,5 +3,5 @@
 mod maps;
 mod skybox;
 
-pub use maps::{PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, MIRRORED_LEVELS};
+pub use maps::{AirSource, PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, MIRRORED_LEVELS};
 pub use skybox::{Skybox, SkyboxUniform};

@@ -1,11 +1,10 @@
 //! The world of the engine: a closed list of what code can do with it (REQ-CORE-008).
 
-use super::{Entity, Event, Mut};
+use super::{Component, Entity, Event, Mut, Resource};
 use bevy_ecs::bundle::Bundle;
-use bevy_ecs::component::{Component, ComponentMutability};
 use bevy_ecs::message::Messages;
-use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
-use bevy_ecs::resource::Resource;
+use bevy_ecs::query::{IterQueryData, QueryData, QueryFilter, QueryIter, ROQueryItem};
+use bevy_ecs::resource::IsResource;
 use bevy_ecs::world::{FromWorld, World as LibraryWorld};
 
 /// Everything that exists in a running game: entities, their components, and resources.
@@ -27,7 +26,11 @@ pub struct World(LibraryWorld);
 
 impl Default for World {
     fn default() -> Self {
-        Self(LibraryWorld::new())
+        let mut world = LibraryWorld::new();
+        // The library keeps each resource on an entity of its own. A query of a game
+        // asks for the entities of the game, so it passes over those.
+        world.register_disabling_component::<IsResource>();
+        Self(world)
     }
 }
 
@@ -86,7 +89,16 @@ impl World {
     /// The number of entities.
     #[must_use]
     pub fn entity_count(&self) -> usize {
-        self.0.entities().len() as usize
+        // The library counts the places that it ever gave out, also those of removed
+        // entities. Every entity that is there is in one group of the library's storage.
+        // The library keeps each resource on an entity of its own; those are not counted.
+        let holds_a_resource = self.0.component_id::<IsResource>();
+        let groups = self
+            .0
+            .archetypes()
+            .iter()
+            .filter(|group| holds_a_resource.is_none_or(|marker| !group.contains(marker)));
+        groups.map(|group| group.len() as usize).sum()
     }
 
     /// Reads a component of an entity. `None` when either does not exist.
@@ -97,17 +109,7 @@ impl World {
 
     /// Gives a component of an entity to change. `None` when either does not exist.
     pub fn get_mut<T: Component>(&mut self, entity: Entity) -> Option<Mut<'_, T>> {
-        const {
-            assert!(
-                <T::Mutability as ComponentMutability>::MUTABLE,
-                "the component is of the kind that cannot be changed"
-            );
-        }
-        let found = self.0.get_entity_mut(entity.library()).ok()?;
-        // SAFETY: the function asks that `T` is a component that can be changed. The
-        // lines above stop the build for one that cannot. The macros of this crate
-        // declare no such component.
-        unsafe { found.into_mut_assume_mutable::<T>() }
+        self.0.get_mut::<T>(entity.library())
     }
 
     /// Adds components to an entity; one that it has already is replaced.
@@ -250,7 +252,10 @@ impl<D: QueryData, F: QueryFilter> WorldQuery<D, F> {
     }
 
     /// Goes over the rows that match, to change them.
-    pub fn iter_mut<'w, 's>(&'s mut self, world: &'w mut World) -> QueryIter<'w, 's, D, F> {
+    pub fn iter_mut<'w, 's>(&'s mut self, world: &'w mut World) -> QueryIter<'w, 's, D, F>
+    where
+        D: IterQueryData,
+    {
         self.0.iter_mut(&mut world.0)
     }
 
@@ -264,24 +269,3 @@ impl<D: QueryData, F: QueryFilter> WorldQuery<D, F> {
         self.0.get_mut(&mut world.0, entity.library()).ok()
     }
 }
-
-/// `World::get_mut` stops the build for a component of the kind that cannot be changed.
-/// No macro of this crate declares one, so this one is written by hand:
-///
-/// ```compile_fail
-/// use bevy_ecs::component::{Component, Immutable, StorageType};
-///
-/// struct Fixed;
-///
-/// impl Component for Fixed {
-///     const STORAGE_TYPE: StorageType = StorageType::Table;
-///     type Mutability = Immutable;
-/// }
-///
-/// let mut world = vibe_ecs::World::new();
-/// let entity = world.spawn(Fixed);
-/// let _ = world.get_mut::<Fixed>(entity);
-/// ```
-#[cfg(doctest)]
-#[allow(dead_code)]
-struct AFixedComponentIsNotChanged;

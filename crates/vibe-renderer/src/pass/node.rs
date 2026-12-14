@@ -15,6 +15,7 @@ use super::kept_bind_groups::KeptBindGroups;
 use super::outputs::PassOutputs;
 use super::targets::TargetViews;
 use crate::objects::{CameraLists, ObjectTable};
+use crate::sky::AirSource;
 use crate::sprite::SpriteFrame;
 use crate::text::WorldTextFrame;
 
@@ -144,6 +145,9 @@ pub struct PassResources {
     pub ibl_prefilter_view: Option<Arc<TextureView>>,
     /// Prefilter sampler for SSR resolve.
     pub ibl_prefilter_sampler: Option<Arc<Sampler>>,
+    /// The tables of the air and its sun, for the pass of the air between the camera and the
+    /// surfaces. `None` in a frame in which nothing shows the sky or is lit by it.
+    pub air: Option<AirSource>,
     /// The configuration, and what follows from it for this frame.
     pub settings: FrameSettings,
     /// Previous frame's view-projection matrix (unjittered) for motion vectors.
@@ -184,6 +188,7 @@ impl Default for PassResources {
             sky_view: None,
             ibl_prefilter_view: None,
             ibl_prefilter_sampler: None,
+            air: None,
             settings: FrameSettings::default(),
             prev_view_proj: glam::Mat4::IDENTITY,
             prev_view: glam::Mat4::IDENTITY,

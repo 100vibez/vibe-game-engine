@@ -47,6 +47,8 @@ Tests named `req_core_015_*` in `crates/vibe-core/tests/order.rs` for criteria 1
 | `Ref`, `Mut` | They are what a query gives for a component: `Mut` for `&mut T`, and `Ref` when the system asks whether the component changed. The world gives `Mut` too |
 | `Tick`, `DetectChanges`, `DetectChangesMut` | The moment of a change, and the questions about it on `Ref` and `Mut`. One file of `vibe-engine` uses them, to draw again only what changed |
 
+**Ten names since the upgrade of the library to 0.19 (issue #400).** `Component` and `Resource` are now traits of the engine. Each asks for the library's trait of the same name, so the library stores the type as before, and it says once that the type can be changed in place, which the library now asks in the type of each function that changes one. `vibe_core::ecs` takes the other ten names of criterion 8 from the library, and no others.
+
 The second and third rows are the items of a query. Making them types of the engine means that the engine says what a query can ask for, which is a design of its own. The proposal is to decide it together with the upgrade of the library, the line "Apart" in the order of ADR-0012, when it is known what the library changed in them.
 
 **Names.** The word for a group is already `system_group!`, so the operation of criterion 1 for a group is named after it, and not `in_set`. The names of the type of criterion 3 and of the operations are a choice for the pull request that implements this, as decision 13 of ADR-0012 says.

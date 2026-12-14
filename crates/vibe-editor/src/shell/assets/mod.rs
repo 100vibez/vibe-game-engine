@@ -115,6 +115,17 @@ impl AssetsState {
         self.thumbnail_task.report(session, in_work, now);
     }
 
+    /// Reads the folder again after the imports that ended, and selects the first file the
+    /// last of them made. The shell calls it once per frame.
+    pub(super) fn take_imported(&mut self, session: &mut EditorSession) {
+        let Some(content) = self.content.as_mut() else {
+            return;
+        };
+        for imported in session.take_imported() {
+            import::imported(session, content, imported.made);
+        }
+    }
+
     /// Draws the pictures of the models that were read in the background. See
     /// [`crate::shell::EditorShell::render_model_thumbnails`].
     pub(super) fn render_model_thumbnails(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {

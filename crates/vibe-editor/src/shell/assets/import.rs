@@ -1,6 +1,7 @@
 //! Import into the folder that the Assets pane shows: files chosen in the dialog of Import,
-//! or dropped on the window (ADR-0050). The copying is the session's
-//! ([`EditorSession::import_assets`]).
+//! or dropped on the window (ADR-0050). The copying is the session's, in the background
+//! ([`EditorSession::import_assets`], REQ-EDITOR-190); once it is done, the pane reads the
+//! folder again and selects the first file made.
 
 use std::path::PathBuf;
 
@@ -26,10 +27,14 @@ pub(super) fn files_hovering(ui: &egui::Ui) -> bool {
     ui.ctx().input(|input| !input.raw.hovered_files.is_empty())
 }
 
-/// Copies `files` into the folder shown, reads the folder again and selects the first file
-/// made.
-pub(super) fn import(session: &mut EditorSession, content: &mut Content, files: &[PathBuf]) {
-    let made = session.import_assets(files, &content.current);
+/// Starts copying `files` into the folder shown.
+pub(super) fn import(session: &mut EditorSession, content: &Content, files: &[PathBuf]) {
+    session.import_assets(files, &content.current);
+}
+
+/// Reads the folder again after an import that made something, and selects the first file
+/// it made.
+pub(super) fn imported(session: &mut EditorSession, content: &mut Content, made: Vec<PathBuf>) {
     if made.is_empty() {
         return;
     }

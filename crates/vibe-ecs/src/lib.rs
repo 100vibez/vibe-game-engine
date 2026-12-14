@@ -13,17 +13,17 @@
 //! A game declares its components, resources and events with [`component!`],
 //! [`resource!`] and [`event!`].
 
+pub use bevy_ecs::change_detection::Tick;
 pub use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
-pub use bevy_ecs::component::{Component, Tick};
 pub use bevy_ecs::message::Message as Event;
 pub use bevy_ecs::query::{Added, Changed, With, Without};
-pub use bevy_ecs::resource::Resource;
 pub use bevy_ecs::world::{Mut, Ref};
 
 pub mod engine;
 mod entity;
 mod event_params;
 mod hierarchy;
+mod kinds;
 mod order;
 mod params;
 mod resources;
@@ -34,6 +34,7 @@ mod world;
 pub use entity::Entity;
 pub use event_params::{EventReader, EventWriter};
 pub use hierarchy::{Children, HierarchyError, Parent};
+pub use kinds::{Component, Resource};
 pub use order::{OrderTarget, OrderedSystems, SystemGroup, SystemOrder};
 pub use params::{Commands, Query, RemovedComponents};
 pub use resources::{OptionalRes, OptionalResMut, Res, ResMut};
@@ -51,6 +52,16 @@ pub mod __library {
     pub use bevy_ecs::message::Message as Event;
     pub use bevy_ecs::resource::Resource;
     pub use bevy_ecs::schedule::SystemSet;
+
+    /// Writes down what the library asks of a resource: that the entity which holds it
+    /// is marked as the place of a resource. These are the steps of the library's own
+    /// macro for a resource.
+    pub fn mark_resource<T: Component>(required: &mut RequiredComponentsRegistrator) {
+        let known = required.components_registrator().component_id::<T>();
+        let resource =
+            known.unwrap_or_else(|| required.components_registrator().register_component::<T>());
+        required.register_required(move || bevy_ecs::resource::IsResource::new(resource));
+    }
 }
 
 /// Declares that a type is a component: data that an entity can have.
@@ -76,6 +87,10 @@ macro_rules! component {
             const STORAGE_TYPE: $crate::__library::StorageType =
                 $crate::__library::StorageType::Table;
             type Mutability = $crate::__library::Mutable;
+        }
+        impl<$($param: $($bound +)? ::core::marker::Send + ::core::marker::Sync + 'static),*>
+            $crate::Component for $type
+        {
         }
     };
     ($type:ty) => {
@@ -103,6 +118,7 @@ macro_rules! component_with {
                 required.register_required::<$with>(<$with as Default>::default);
             }
         }
+        impl $crate::Component for $type {}
     };
 }
 
@@ -124,7 +140,25 @@ macro_rules! component_with {
 macro_rules! resource {
     (<$($param:ident $(: $bound:path)?),*> $type:ty) => {
         impl<$($param: $($bound +)? ::core::marker::Send + ::core::marker::Sync + 'static),*>
+            $crate::__library::Component for $type
+        {
+            const STORAGE_TYPE: $crate::__library::StorageType =
+                $crate::__library::StorageType::SparseSet;
+            type Mutability = $crate::__library::Mutable;
+
+            fn register_required_components(
+                _requiree: $crate::__library::ComponentId,
+                required: &mut $crate::__library::RequiredComponentsRegistrator,
+            ) {
+                $crate::__library::mark_resource::<Self>(required);
+            }
+        }
+        impl<$($param: $($bound +)? ::core::marker::Send + ::core::marker::Sync + 'static),*>
             $crate::__library::Resource for $type
+        {
+        }
+        impl<$($param: $($bound +)? ::core::marker::Send + ::core::marker::Sync + 'static),*>
+            $crate::Resource for $type
         {
         }
     };
