@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted. Decision 3, where the editor shows the progress and the end, is replaced by [ADR-0070](ADR-0070-tasks-in-the-status-bar-and-toasts.md): the status bar and toasts |
 | Date | 2026-12-14 |
 | Serves | REQ-EDITOR-084 to REQ-EDITOR-087. Issue #659 |
 

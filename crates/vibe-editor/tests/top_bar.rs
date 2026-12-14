@@ -264,7 +264,7 @@ fn req_editor_103_build_is_enabled_when_file_build_is() {
 }
 
 #[test]
-fn req_editor_103_build_shows_its_progress_and_its_card() {
+fn req_editor_103_build_shows_its_progress_and_opens_the_list_of_tasks() {
     let dir = TempDir::new().expect("temp dir");
     let session = session_building(&dir, game_of("program_that_hangs_writing_packs"));
     let mut harness = harness_of(EditorShell::new(session));
@@ -273,15 +273,15 @@ fn req_editor_103_build_shows_its_progress_and_its_card() {
     harness.step();
     assert!(harness.state().session.game_running(), "the build runs");
     harness.step();
-    assert!(harness.query_by_label("Hide").is_some(), "the card shows");
-
-    harness.get_by_label("Hide").click();
-    harness.run();
-    assert!(harness.query_by_label("Hide").is_none());
-    // While the build runs, the button shows the card again.
+    assert!(
+        harness.query_by_label("Cancel Build").is_some(),
+        "the status bar"
+    );
+    assert!(harness.query_by_label("Tasks").is_none());
+    // While the build runs, the button opens the list of tasks (REQ-EDITOR-151).
     harness.get_by_label(BUILD).click();
     harness.run();
-    assert!(harness.query_by_label("Hide").is_some());
+    assert!(harness.query_by_label("Tasks").is_some());
 
     harness.state_mut().session.stop();
     harness.step();
