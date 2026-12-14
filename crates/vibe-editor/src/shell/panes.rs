@@ -27,7 +27,7 @@ impl Behavior<Pane> for PaneBehavior<'_> {
         pane.title().into()
     }
 
-    /// The pane's icon and name (REQ-EDITOR-092). A tab of a group of panes has no icon.
+    /// The pane's icon and name (REQ-EDITOR-094). A tab of a group of panes has no icon.
     fn tab_ui(
         &mut self,
         tiles: &mut Tiles<Pane>,

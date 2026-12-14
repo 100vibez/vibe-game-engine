@@ -90,7 +90,7 @@ fn widgets() -> Widgets {
         },
         hovered: WidgetVisuals {
             bg_fill: TEXT_DISABLED,
-            ..widget(BG_HOVER, Stroke::new(1.0, TEXT_DISABLED), TEXT_PRIMARY)
+            ..widget(BG_HOVER, Stroke::new(1.0, LINE_STRONG), TEXT_PRIMARY)
         },
         active: widget(
             BG_ACTIVE,

@@ -1,6 +1,6 @@
-//! Tests of the editor's theme: its tokens and their contrast (REQ-EDITOR-088), its type
-//! (REQ-EDITOR-089), its icons (REQ-EDITOR-090) and the style of egui's widgets
-//! (REQ-EDITOR-091).
+//! Tests of the editor's theme: its tokens and their contrast (REQ-EDITOR-090), its type
+//! (REQ-EDITOR-091), its icons (REQ-EDITOR-092) and the style of egui's widgets
+//! (REQ-EDITOR-093).
 
 use std::path::{Path, PathBuf};
 
@@ -26,26 +26,37 @@ fn assert_contrast(name: &str, a: Color32, b: Color32, at_least: f32) {
 }
 
 #[test]
-fn req_editor_088_text_and_marks_meet_their_contrast_targets() {
+fn req_editor_090_text_meets_its_contrast_target() {
     let text_surfaces = [
         ("panel", BG_PANEL),
+        ("stripe", BG_STRIPE),
         ("input", BG_INPUT),
         ("raised", BG_RAISED),
         ("hover", BG_HOVER),
         ("selection", SELECTION),
         ("selection without focus", SELECTION_INACTIVE),
         ("base", BG_BASE),
+        ("accent fill", ACCENT_FILL),
     ];
     for (surface, colour) in text_surfaces {
         assert_contrast(surface, TEXT_PRIMARY, colour, 4.5);
     }
-    for (surface, colour) in [
+    let secondary_surfaces = [
         ("panel", BG_PANEL),
+        ("stripe", BG_STRIPE),
         ("raised", BG_RAISED),
+        ("hover", BG_HOVER),
+        ("selection", SELECTION),
+        ("selection without focus", SELECTION_INACTIVE),
         ("base", BG_BASE),
-    ] {
+    ];
+    for (surface, colour) in secondary_surfaces {
         assert_contrast(surface, TEXT_SECONDARY, colour, 4.5);
     }
+}
+
+#[test]
+fn req_editor_090_marks_and_outlines_meet_their_contrast_targets() {
     let marks = [
         ("accent", ACCENT),
         ("axis x", AXIS_X),
@@ -57,30 +68,47 @@ fn req_editor_088_text_and_marks_meet_their_contrast_targets() {
         ("play", STATE_PLAY),
         ("folder", KIND_FOLDER),
         ("mesh", KIND_MESH),
+        ("light", KIND_LIGHT),
         ("camera", KIND_CAMERA),
         ("sky", KIND_SKY),
+        ("character", KIND_CHARACTER),
         ("material", KIND_MATERIAL),
+        ("sound", KIND_SOUND),
+        ("texture", KIND_TEXTURE),
+        ("scene", KIND_SCENE),
     ];
     for (mark, colour) in marks {
         assert_contrast(mark, colour, BG_PANEL, 3.0);
         assert_contrast(mark, TEXT_ON_KIND, colour, 4.5);
     }
-    assert_contrast("text on accent", TEXT_ON_ACCENT, ACCENT_FILL, 4.5);
+    // The outline of fields and buttons, on the surfaces they sit on (WCAG 1.4.11), and the
+    // box of a check box, which is filled.
+    assert_contrast("outline on panel", LINE_STRONG, BG_PANEL, 3.0);
+    assert_contrast("outline on raised", LINE_STRONG, BG_RAISED, 3.0);
+    assert_contrast("check box on panel", TEXT_DISABLED, BG_PANEL, 3.0);
+    assert_contrast("other kind on panel", KIND_OTHER, BG_PANEL, 3.0);
     assert_contrast("disabled on panel", TEXT_DISABLED, BG_PANEL, 3.0);
     assert_contrast("disabled on base", TEXT_DISABLED, BG_BASE, 3.0);
 }
 
 /// The ratios that `docs/editor/design.md` states in its table of colours.
 #[test]
-fn req_editor_088_the_ratios_of_the_design_page_hold() {
+fn req_editor_090_the_ratios_of_the_design_page_hold() {
     let stated = [
         (BG_PANEL, BG_BASE, 1.09),
+        (TEXT_PRIMARY, BG_STRIPE, 13.5),
+        (TEXT_SECONDARY, BG_STRIPE, 7.6),
+        (LINE_STRONG, BG_PANEL, 3.4),
+        (LINE_STRONG, BG_RAISED, 3.0),
         (TEXT_PRIMARY, BG_PANEL, 13.9),
         (TEXT_PRIMARY, BG_INPUT, 14.9),
-        (TEXT_SECONDARY, BG_PANEL, 6.8),
+        (TEXT_SECONDARY, BG_PANEL, 7.8),
+        (TEXT_SECONDARY, SELECTION, 4.5),
+        (TEXT_SECONDARY, SELECTION_INACTIVE, 5.9),
         (TEXT_DISABLED, BG_PANEL, 3.5),
         (ACCENT, BG_PANEL, 5.4),
-        (TEXT_PRIMARY, SELECTION, 7.2),
+        (TEXT_PRIMARY, ACCENT_FILL, 4.7),
+        (TEXT_PRIMARY, SELECTION, 8.1),
         (TEXT_PRIMARY, SELECTION_INACTIVE, 10.4),
         (AXIS_X, BG_PANEL, 5.1),
         (AXIS_Y, BG_PANEL, 8.0),
@@ -89,6 +117,7 @@ fn req_editor_088_the_ratios_of_the_design_page_hold() {
         (STATE_WARNING, BG_PANEL, 9.3),
         (STATE_ERROR, BG_PANEL, 5.1),
         (STATE_PLAY, BG_PANEL, 7.0),
+        (KIND_FOLDER, BG_PANEL, 7.7),
     ];
     for (a, b, ratio) in stated {
         let computed = contrast_ratio(a, b);
@@ -138,7 +167,7 @@ fn literal_colour(line: &str) -> Option<&str> {
 }
 
 #[test]
-fn req_editor_088_no_pane_names_a_raw_colour() {
+fn req_editor_090_no_pane_names_a_raw_colour() {
     let mut found = Vec::new();
     for path in interface_sources() {
         let text = std::fs::read_to_string(&path).expect("the file can be read");
@@ -156,7 +185,7 @@ fn req_editor_088_no_pane_names_a_raw_colour() {
 }
 
 #[test]
-fn req_editor_088_the_check_finds_a_literal_colour() {
+fn req_editor_090_the_check_finds_a_literal_colour() {
     assert!(literal_colour("let c = egui::Color32::from_rgb(76, 175, 80);").is_some());
     assert!(literal_colour("Color32::from_gray( 24)").is_some());
     assert!(literal_colour("Color32::from_rgba_unmultiplied(r, g, b, a)").is_none());
@@ -169,7 +198,7 @@ fn family(ctx: &egui::Context, family: &FontFamily) -> Vec<String> {
 }
 
 #[test]
-fn req_editor_089_each_weight_is_a_family_of_its_own() {
+fn req_editor_091_each_weight_is_a_family_of_its_own() {
     let ctx = themed_context();
     let firsts = [
         (FontFamily::Proportional, "Inter"),
@@ -203,7 +232,7 @@ fn req_editor_089_each_weight_is_a_family_of_its_own() {
 }
 
 #[test]
-fn req_editor_089_the_type_scale() {
+fn req_editor_091_the_type_scale() {
     let ctx = themed_context();
     let style = ctx.global_style();
     let size = |text_style: &TextStyle| style.text_styles[text_style].clone();
@@ -222,7 +251,7 @@ fn req_editor_089_the_type_scale() {
 }
 
 #[test]
-fn req_editor_090_the_icon_families_hold_only_the_icon_fonts() {
+fn req_editor_092_the_icon_families_hold_only_the_icon_fonts() {
     let ctx = themed_context();
     assert_eq!(family(&ctx, &theme::icons()), ["Phosphor"]);
     assert_eq!(family(&ctx, &theme::icons_fill()), ["Phosphor Fill"]);
@@ -239,7 +268,7 @@ fn req_editor_090_the_icon_families_hold_only_the_icon_fonts() {
 }
 
 #[test]
-fn req_editor_090_every_icon_draws_in_both_weights() {
+fn req_editor_092_every_icon_draws_in_both_weights() {
     let ctx = themed_context();
     for filled in [false, true] {
         let font = icon_font(ICON_SIZE, filled);
@@ -290,7 +319,7 @@ fn contact_sheet(ui: &mut egui::Ui) {
 }
 
 #[test]
-fn req_editor_090_the_contact_sheet_matches_the_snapshot() {
+fn req_editor_092_the_contact_sheet_matches_the_snapshot() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(760.0, 940.0))
         .with_context_setup(install_theme)
@@ -306,7 +335,7 @@ fn req_editor_090_the_contact_sheet_matches_the_snapshot() {
 }
 
 #[test]
-fn req_editor_091_widgets_take_the_tokens_in_each_state() {
+fn req_editor_093_widgets_take_the_tokens_in_each_state() {
     let ctx = themed_context();
     let style = ctx.global_style();
     let visuals = &style.visuals;
@@ -320,7 +349,8 @@ fn req_editor_091_widgets_take_the_tokens_in_each_state() {
     assert_eq!(widgets.inactive.weak_bg_fill, BG_RAISED);
     assert_eq!(widgets.hovered.weak_bg_fill, BG_HOVER);
     assert_eq!(widgets.inactive.bg_stroke.color, LINE_STRONG);
-    assert_eq!(widgets.hovered.bg_stroke.color, TEXT_DISABLED);
+    assert_eq!(widgets.hovered.bg_stroke.color, LINE_STRONG);
+    assert_eq!(widgets.inactive.bg_fill, TEXT_DISABLED);
     assert_eq!(widgets.active.weak_bg_fill, BG_ACTIVE);
     assert_eq!(widgets.active.bg_stroke, egui::Stroke::new(2.0, ACCENT));
     for state in [&widgets.inactive, &widgets.hovered, &widgets.active] {

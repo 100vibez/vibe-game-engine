@@ -35,19 +35,18 @@ pub const SCRIM: Color32 = Color32::from_black_alpha(140);
 
 /// Lines between sections; separators.
 pub const LINE_SUBTLE: Color32 = hex(0x2A_2B_30);
-/// The outline of a field, of a widget under the pointer, of a menu and of a toast.
-pub const LINE_STRONG: Color32 = hex(0x3A_3C_42);
+/// The outline of fields and buttons, of a menu and of a toast: 3:1 on [`BG_PANEL`] and on
+/// [`BG_RAISED`], so that a field can be told from the surface it is on (WCAG 1.4.11).
+pub const LINE_STRONG: Color32 = hex(0x6B_6E_76);
 
 // Text
 
 /// Text.
 pub const TEXT_PRIMARY: Color32 = hex(0xE6_E7_EA);
 /// Labels of properties, inactive tabs, hints.
-pub const TEXT_SECONDARY: Color32 = hex(0xA0_A3_AA);
+pub const TEXT_SECONDARY: Color32 = hex(0xAC_AF_B6);
 /// Disabled items and placeholders.
 pub const TEXT_DISABLED: Color32 = hex(0x6E_71_7A);
-/// Text on [`ACCENT_FILL`].
-pub const TEXT_ON_ACCENT: Color32 = Color32::WHITE;
 /// Text on a colour of a kind ([`KIND_FOLDER`], [`KIND_MESH`]).
 pub const TEXT_ON_KIND: Color32 = BG_BASE;
 
@@ -55,10 +54,10 @@ pub const TEXT_ON_KIND: Color32 = BG_BASE;
 
 /// The focus ring, the selected tool's icon, progress, links.
 pub const ACCENT: Color32 = hex(0x4C_8D_FF);
-/// The background of a selected toggle or of a primary button, with [`TEXT_ON_ACCENT`].
-pub const ACCENT_FILL: Color32 = hex(0x2F_6F_E0);
+/// The background of a selected toggle or of a primary button, with [`TEXT_PRIMARY`].
+pub const ACCENT_FILL: Color32 = hex(0x29_61_C6);
 /// The background of selected rows and tiles, and of selected text.
-pub const SELECTION: Color32 = hex(0x24_4A_80);
+pub const SELECTION: Color32 = hex(0x20_42_76);
 /// The selection in a pane that does not have the focus.
 pub const SELECTION_INACTIVE: Color32 = hex(0x2F_32_38);
 /// What is selected in the viewport: the outline around a mesh, and a marker. It reads on

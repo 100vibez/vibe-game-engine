@@ -1,4 +1,4 @@
-//! The tabs of the docked panes (REQ-EDITOR-092): the pane's icon and its name, on a tab strip
+//! The tabs of the docked panes (REQ-EDITOR-094): the pane's icon and its name, on a tab strip
 //! of the theme.
 
 use egui::{Align2, CornerRadius, Id, Rect, Response, Role, Sense, Ui, WidgetInfo};

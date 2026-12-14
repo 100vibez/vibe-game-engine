@@ -23,7 +23,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Area | Requirements |
 |---|---|
 | Window, panes that dock, saved layout, layout presets | REQ-EDITOR-002, 005, 037, 038, 066 |
-| Theme: tokens, Inter in three weights, Phosphor icons, widget states, tabs of the panes | 088 to 092 |
+| Theme: tokens, Inter in three weights, Phosphor icons, widget states, tabs of the panes | 090 to 094 |
 | Viewport with the engine's picture, grid, outline and markers; camera, picking, context menu | 003, 004, 024, 028, 053, 068 to 071 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Hierarchy | 006 to 010 |

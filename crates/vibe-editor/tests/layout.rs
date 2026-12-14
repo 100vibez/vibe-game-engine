@@ -1,7 +1,7 @@
 //! Tests of the saved pane layout of the egui shell, through the preferences file on disk.
 //!
 //! REQ-EDITOR-037 (the layout is saved and restored) and REQ-EDITOR-038 (a saved layout that
-//! cannot be used gives the default layout); the tabs of the panes (REQ-EDITOR-092).
+//! cannot be used gives the default layout); the tabs of the panes (REQ-EDITOR-094).
 
 use std::fs;
 use std::path::Path;
@@ -383,7 +383,7 @@ fn req_editor_066_a_chosen_layout_is_restored_at_the_next_start() {
 }
 
 #[test]
-fn req_editor_092_each_tab_is_named_by_its_pane_and_shows_which_is_active() {
+fn req_editor_094_each_tab_is_named_by_its_pane_and_shows_which_is_active() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = harness(&dir.path().join("preferences.json"));
     let toggled = |harness: &Harness<'static, EditorShell>, name: &str| {
