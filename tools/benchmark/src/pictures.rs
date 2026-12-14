@@ -17,6 +17,7 @@ use vibe_engine::renderer::{
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
+use crate::game_2d;
 use crate::scenes::{self, Scene};
 
 /// Size of every picture. Small, so that the whole set takes about a minute.
@@ -245,7 +246,7 @@ pub fn write(folder: &str, sponza: Option<String>) -> Result<(), String> {
         let picture = draw(&scene, &config, SIZE, FRAMES)?;
         save(&format!("scene-{}", scene.name), picture)?;
     }
-    Ok(())
+    save("game-2d", game_2d::draw(SIZE)?)
 }
 
 #[cfg(test)]
@@ -370,10 +371,13 @@ mod tests {
     /// least once.
     #[test]
     fn req_rnd_031_the_set_has_every_version_of_every_slot() {
-        let drawn: BTreeSet<String> = shots().iter().flat_map(|s| versions(&s.config)).collect();
+        let mut drawn: BTreeSet<String> =
+            shots().iter().flat_map(|s| versions(&s.config)).collect();
+        drawn.extend(versions(&sprite_game::render_config()));
         let every = [
             "surface: deferred",
             "surface: forward",
+            "surface: none",
             "sun_shadows: cascades",
             "sun_shadows: none",
             "lamp_shadows: shared-maps",

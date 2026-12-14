@@ -30,7 +30,7 @@ The steps of ADR-0010 move every pass of the renderer. The picture tests measure
 
 | Criterion | How |
 |---|---|
-| 1 to 4 | `scripts/same_pictures.sh`. That the set has every version of every slot (criterion 1): `req_rnd_031_the_set_has_every_version_of_every_slot` in `tools/benchmark/src/pictures.rs`, without a GPU. Unit tests of the comparison in `tools/benchmark/src/same.rs`: equal pictures pass, one changed byte fails, the limits for shaders hold on both sides, and `a_changed_picture_makes_the_comparison_fail_and_writes_the_difference` |
+| 1 to 4 | `scripts/same_pictures.sh`. The set has a 2D game since issue #628: `game-2d`, the start of `examples/sprite-game` after 40 frames without input (`tools/benchmark/src/game_2d.rs`). It is the one picture with the version `none` of the surface slot. That the set has every version of every slot (criterion 1): `req_rnd_031_the_set_has_every_version_of_every_slot` in `tools/benchmark/src/pictures.rs`, without a GPU. Unit tests of the comparison in `tools/benchmark/src/same.rs`: equal pictures pass, one changed byte fails, the limits for shaders hold on both sides, and `a_changed_picture_makes_the_comparison_fail_and_writes_the_difference` |
 | 5 | `vibe-benchmark`, run by hand on an Apple M5 and reported in the pull request |
 | 6 | Review |
 

@@ -5078,6 +5078,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sponza-viewer",
+ "sprite-game",
  "vibe-engine",
 ]
 
