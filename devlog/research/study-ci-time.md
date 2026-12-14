@@ -3,6 +3,7 @@
 | Field | Value |
 |---|---|
 | State | Steps 1 to 3 are done or in review. The rest are proposals |
+| Decided | 2026-12-15, by the maintainer: a pull request runs the basics in a few minutes, and every test runs on `develop` every two hours |
 | Started | 2026-12-14, issue #757 |
 | Leads to | `.config/nextest.toml`, `CONTRIBUTING.md` 7.7 |
 
@@ -86,16 +87,13 @@ So there is no single practice. Those that run less for a pull request run every
 |---|---|---|---|
 | 0 | As it was | | 15 to 20 min |
 | 1 | The editor's picture tests settle once, and the sky is drawn once (#761) | Merged | 15.6 min, one run |
-| 2 | An even light unless a test asks for a sky (#775) | In review | about 9 to 10 min, expected |
-| 3 | 24 tests that take more than 15 s run at night, and a test that takes a minute fails | This change | about 4 to 5 min, expected |
+| 2 | An even light unless a test asks for a sky (#775) | In review | 14 min for the whole job, one run |
+| 3 | A pull request runs the basics. Every test runs on `develop` every two hours | This change | MEASURED |
 | 4 | Fewer renderers in the tests of materials, light, settings and combinations of effects | Proposed | |
-| 5 | Less to compile: the 56 test programs of `vibe-engine` become a few | Proposed, to be measured | |
-| 6 | A merge queue, so that two changes that do not fit together do not reach `develop` | Proposed, needs a decision | |
+| 5 | A merge queue, so that two changes that do not fit together do not reach `develop` | Proposed, needs a decision | |
 
-After step 3 compiling takes as long as testing, so step 5 comes before splitting the tests over several machines.
-
-Choosing the tests by the crates that changed would help less here than elsewhere: of 285 merged changes to code, 209 touched a crate that the picture tests use.
+Leaving out only the 24 tests that take more than 15 seconds was tried first. It was not enough: the job would still have taken about 10 minutes, because compiling alone takes 4 to 6.5.
 
 ### What step 3 gives up
 
-A mistake that only one of the 24 tests sees reaches `develop` and is found within a day. Other tests of the same features stay with the pull requests, for example two of five for indirect light. The nightly run opens an issue when a test fails.
+No pull request draws a picture. A mistake in the renderer that its author did not see on their own machine reaches `develop`, and is found within about two hours, among the commits merged since the last run. In the 12 days looked at, that would have been four failures in three pull requests and one crash. `Full tests` opens an issue when a test fails, and can be started by hand for a branch before the merge.

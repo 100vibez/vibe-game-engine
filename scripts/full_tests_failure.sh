@@ -1,11 +1,12 @@
 #!/bin/bash
-# Writes the failed tests of a nightly run into an issue: scripts/nightly_failure.sh <log>
+# Writes the failed tests of a run of every test into an issue:
+# scripts/full_tests_failure.sh <log>
 #
 # One issue is open at a time. While it is, later failures become comments on it. Needs `gh`
 # with GH_TOKEN and GH_REPO, and RUN_URL for the link to the run.
 set -euo pipefail
 
-title="Nightly: tests fail on develop"
+title="Full tests: tests fail on develop"
 log=$1
 
 # The lines of failed tests, once each, without colours and times.
@@ -13,7 +14,7 @@ failed=$(sed 's/\x1b\[[0-9;]*m//g' "$log" 2>/dev/null |
   sed -nE 's/^ *(FAIL|TIMEOUT|SIG[A-Z]+|ABORT) \[[^]]*\] +(\([^)]*\) +)?/- /p' | sort -u | head -50 || true)
 
 body=$(
-  echo "The nightly run of every test failed: $RUN_URL"
+  echo "The run of every test on develop failed: $RUN_URL"
   echo
   echo "Commit: ${GITHUB_SHA:-unknown}"
   echo

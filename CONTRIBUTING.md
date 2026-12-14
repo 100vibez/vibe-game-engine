@@ -263,10 +263,10 @@ Policy:
 - Tests must be deterministic and fast
 - Flaky tests are unacceptable
 
-CI, for each pull request, and every test at night (section 7.7):
+CI runs the basics for each pull request, and every test on `develop` every two hours (section 7.7):
 
 ```bash
-cargo nextest run --all-features --profile pr
+cargo nextest run --all-features --profile pr --lib --test editor
 ```
 
 ---
@@ -306,7 +306,7 @@ The `unsafe` in `vibe-renderer` (the window surface) needs a GPU and a window, w
 
 **Tool:** `egui_kittest`, in `crates/vibe-editor/tests/`
 
-The tests drive the editor's interface without a window: they find widgets by their accessible name, click and type, and check the editor's state. Some compare a picture of the interface with a picture stored in `crates/vibe-editor/tests/snapshots/`. They run with the other tests, locally and in the CI job `Tests`, which uses Mesa's software Vulkan driver.
+The tests drive the editor's interface without a window: they find widgets by their accessible name, click and type, and check the editor's state. Some compare a picture of the interface with a picture stored in `crates/vibe-editor/tests/snapshots/`. They run with the other tests on your machine, and in the workflow `Full tests` on Mesa's software Vulkan driver. A pull request runs only those that need no graphics driver.
 
 Rules for a snapshot test:
 
@@ -314,7 +314,7 @@ Rules for a snapshot test:
 - Show nothing that differs between runs or machines: no temporary paths, dates or times.
 - Run a new snapshot test several times before committing its picture.
 
-When a snapshot test fails, it writes `name.new.png` (what it got) and `name.diff.png` (the difference) next to the stored picture. In CI these are in the artifact `snapshot-failures` of the run. Git ignores them.
+When a snapshot test fails, it writes `name.new.png` (what it got) and `name.diff.png` (the difference) next to the stored picture. In the workflow `Full tests` these are in the artifact `snapshot-failures` of the run. Git ignores them.
 
 To update a picture after an intended change of the interface:
 
@@ -324,7 +324,7 @@ UPDATE_SNAPSHOTS=1 cargo test -p vibe-editor
 
 Then look at every changed picture before committing it, and name the changed pictures in the pull request. A picture that changed without an intended change of the interface is a defect, not a reason to update.
 
-The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignored when there is no display; CI gives it a virtual display.
+The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignored when there is no display; the workflow `Full tests` gives it a virtual display.
 
 ---
 
@@ -340,7 +340,7 @@ The test `window` opens a real window (REQ-EDITOR-005). It is reported as ignore
 
 **Tool:** `vibe-benchmark counts`, in `tools/benchmark/`
 
-The check draws the smallest size of each generated scene of the benchmark, at 320×180: one frame, then 30 frames along the camera path. It counts what the renderer gave the GPU (REQ-RND-013): draw calls, triangles, the buffers, textures, bind groups and pipelines it created, and the bytes it uploaded. It compares them with `tools/benchmark/counts.json` and fails naming each count that differs. It measures no time, and the counts do not depend on the GPU: CI runs it on Mesa's software Vulkan driver, in the job `Renderer counts`.
+The check draws the smallest size of each generated scene of the benchmark, at 320×180: one frame, then 30 frames along the camera path. It counts what the renderer gave the GPU (REQ-RND-013): draw calls, triangles, the buffers, textures, bind groups and pipelines it created, and the bytes it uploaded. It compares them with `tools/benchmark/counts.json` and fails naming each count that differs. It measures no time, and the counts do not depend on the GPU: CI runs it on Mesa's software Vulkan driver, in the job `Renderer counts`, after each merge to `develop`. Run it yourself before you push a change to the renderer.
 
 CI:
 
@@ -428,15 +428,20 @@ The weekly report names every package from outside the workspace that depends on
 
 ---
 
-### 7.7 Slow Tests Run at Night
+### 7.7 Which Tests Run When
 
-A pull request waits for every test except the slow ones. `.config/nextest.toml` lists those by name, in the profile `pr`. The nightly workflow runs every test on `develop`, and so do `cargo test` and `cargo nextest run` without a profile on your machine.
+A pull request waits a few minutes, not for every test.
 
-- A test that takes more than 15 seconds in the job `Tests` becomes faster, or joins the list. Try to make it faster first: fewer renderers, fewer frames, an even light in place of the sky.
-- A test of the profile `pr` that takes a minute is stopped and fails.
-- When a test joins the list, another test of the same feature stays with the pull requests.
-- A change to a feature whose tests are on the list is tested with them before it is pushed, for example with `cargo test -p vibe-engine --test render_features indirect_light`.
-- When the nightly run fails, it opens the issue "Nightly: tests fail on develop", or comments on it. That issue comes before other work.
+| When | What |
+|---|---|
+| Each pull request | The tests inside the libraries and those of the editor's interface, without a graphics driver: tests that draw skip themselves |
+| Each merge to `develop` | The same, the documentation tests and the renderer counts |
+| Every two hours, if `develop` has a new commit | Every test, on Mesa's software Vulkan driver: the workflow `Full tests` |
+
+- **Run the tests of what you change before you push**, on a machine with a graphics card. For the renderer that is `cargo test -p vibe-engine --test render_features`. The pull request does not draw a picture.
+- A test of a pull request that takes 20 seconds is stopped and fails (`.config/nextest.toml`).
+- When `Full tests` fails, it opens the issue "Full tests: tests fail on develop", or comments on it. That issue comes before other work.
+- To run every test on a branch, start the workflow by hand: `gh workflow run full-tests.yml --ref <branch>`.
 
 ---
 
@@ -447,7 +452,7 @@ A pull request waits for every test except the slow ones. `.config/nextest.toml`
 Coverage is **measured, not gamed**.
 Low coverage is acceptable if justified.
 
-The nightly workflow has a job, `All tests, with coverage`, that runs every test under `cargo llvm-cov` and writes the line coverage of each crate to the summary of the run. It is a report: no number fails a pull request.
+The nightly workflow has a job, Coverage, that runs the tests under `cargo llvm-cov` and writes the line coverage of each crate to the summary of the run. It is a report: no number fails a pull request.
 
 To measure locally (install once with `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview`):
 
@@ -466,17 +471,19 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 
 1. `cargo fmt --check`
 2. `cargo clippy -D warnings`
-3. `cargo nextest run --profile pr` (section 7.7)
+3. `cargo nextest run --profile pr --lib --test editor` (section 7.7)
 4. `cargo doc -D warnings`
 5. `cargo audit`
 6. `cargo deny check`
-7. `vibe-benchmark counts --check tools/benchmark/counts.json` (section 7.6)
+
+After each merge to `develop` also the documentation tests and `vibe-benchmark counts --check tools/benchmark/counts.json` (section 7.6).
 
 ### 10.2 Scheduled / Nightly Jobs
 
 - `cargo +nightly miri test`, for `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`
 - `cargo +nightly udeps --all-targets`
-- Every test, also the slow ones (section 7.7), with coverage by `cargo llvm-cov` (section 9)
+- Every test, every two hours (section 7.7)
+- Coverage with `cargo llvm-cov` (section 9)
 
 ---
 

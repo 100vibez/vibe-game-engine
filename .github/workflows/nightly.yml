@@ -2,9 +2,8 @@ name: Nightly Quality
 
 on:
   schedule:
-    # Every night. GitHub starts scheduled runs late when many are due, at full hours most
-    # of all, so this is not at a full hour.
-    - cron: "23 0 * * *"
+    # Every day at 03:00 UTC (adjust if you want)
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 env:
@@ -61,16 +60,12 @@ jobs:
       - name: cargo udeps
         run: cargo +nightly udeps --all-targets
 
-  # Runs every test, also the slow ones that pull requests do not wait for
-  # (`.config/nextest.toml`), and reports which lines they run. It fails only when a test
-  # fails: CONTRIBUTING.md treats coverage as information, not as a gate.
+  # Reports which lines the tests run. It is a report and fails only when the tests fail:
+  # CONTRIBUTING.md treats coverage as information, not as a gate.
   coverage:
-    name: All tests, with coverage
+    name: Coverage (cargo-llvm-cov)
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: read
-      issues: write
     steps:
       - uses: actions/checkout@v4
 
@@ -96,30 +91,7 @@ jobs:
       - name: cargo llvm-cov
         env:
           VIBE_REQUIRE_GPU: "1"
-        run: |
-          set -o pipefail
-          cargo llvm-cov nextest --workspace --all-features --json --summary-only --output-path coverage.json 2>&1 | tee nightly-tests.log
-
-      # Nobody waits for this run, so a failure is written where it is seen.
-      - name: Report failed tests in an issue
-        if: ${{ failure() && github.ref == 'refs/heads/develop' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: scripts/nightly_failure.sh nightly-tests.log
-
-      # A failed snapshot test writes the picture it got and the difference next to the
-      # stored picture.
-      - name: Upload the pictures of failed snapshot tests
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: snapshot-failures
-          path: |
-            crates/**/tests/snapshots/**/*.new.png
-            crates/**/tests/snapshots/**/*.diff.png
-          if-no-files-found: ignore
+        run: cargo llvm-cov nextest --workspace --all-features --json --summary-only --output-path coverage.json
 
       - name: Write the coverage of each crate to the summary of the run
         run: python3 scripts/coverage_summary.py coverage.json | tee -a "$GITHUB_STEP_SUMMARY"

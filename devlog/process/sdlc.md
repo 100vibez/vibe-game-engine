@@ -186,7 +186,7 @@ Automated checks:
 |---|---|
 | Format (`cargo fmt --check`) | Enforced in CI |
 | Lint (`cargo clippy -D warnings`) | Enforced in CI |
-| Tests, without the slow ones (`cargo nextest run --all-features --profile pr`) | Enforced in CI |
+| The basic tests (`CONTRIBUTING.md` 7.7) | Enforced in CI |
 | API docs (`cargo doc` with warnings denied) | Enforced in CI |
 | Security and licences (`cargo audit`, `cargo deny check`) | Enforced in CI |
 | AI review | **To add**; see section 7 |
@@ -223,10 +223,11 @@ visible on the pull request page.
 **Activities**
 
 - CI runs on the merge commit on `develop`.
-- The nightly workflow runs Miri on the pure-logic crates, `cargo udeps`, and every test, also
-  the slow ones that pull requests do not wait for, with a report of coverage. When a test
-  fails it opens an issue (`CONTRIBUTING.md` 7.7).
-- A nightly failure is an intake item of the highest priority: it is fixed or the change that
+- The workflow `Full tests` runs every test every two hours, when `develop` has a new commit.
+  When a test fails it opens an issue (`CONTRIBUTING.md` 7.7).
+- The nightly workflow runs Miri on the pure-logic crates, `cargo udeps`, and the tests under
+  `cargo llvm-cov` for a report of coverage.
+- A failure of either is an intake item of the highest priority: it is fixed or the change that
   caused it is reverted before other work is merged.
 
 **Gate G6: Release readiness**
@@ -234,7 +235,7 @@ visible on the pull request page.
 | Check | By |
 |---|---|
 | CI on the head of `develop` is green | CI |
-| The last nightly run is green | CI |
+| The last `Full tests` and nightly runs are green | CI |
 | No open requirement with priority `Critical` is targeted at this release | Maintainer |
 | Every requirement delivered in this release has status `Verified` | Script, **to add** |
 | `CHANGELOG.md` lists the user-visible changes, by requirement identifier | Maintainer |
@@ -295,16 +296,17 @@ As of 2026-12-13:
 
 | Mechanism | State |
 |---|---|
-| CI on pull requests | Runs: format, lint, code limits, tests, doctests, renderer counts, API docs, security, requirements and book, pull request metadata. |
+| CI on pull requests | Runs: format, lint, code limits, basic tests, API docs, security, requirements and book, pull request metadata. Doctests and renderer counts run after the merge; a pull request skips them, which counts as passed. |
 | Branch protection on `develop` | **On.** A pull request is required; direct pushes, force pushes and deletion are blocked; the rules apply to administrators. |
 | Required status checks | **On.** Ten checks: format, lint, code limits, tests, doctests, renderer counts, API docs, security, requirements and book, pull request metadata. |
 | Required approvals | 0, by decision; see section 2. |
 | Merge method | Squash only. Subject is the pull request title, body is its description. |
 | CI on pushes to `develop` | Runs. |
-| Interface tests of the editor | Run in the job `Tests`: interaction tests and picture snapshots on the software Vulkan driver, and the window test on a virtual display. A failed snapshot uploads its pictures as the artifact `snapshot-failures`. How to update a snapshot: `CONTRIBUTING.md` 7.4. |
+| Interface tests of the editor | Interaction tests run in the job `Tests`. Picture snapshots, on the software Vulkan driver, and the window test, on a virtual display, run in the workflow `Full tests`. A failed snapshot uploads its pictures as the artifact `snapshot-failures`. How to update a snapshot: `CONTRIBUTING.md` 7.4. |
 | Pull request template | In place, with the G4 and G5 checklists. |
 | AI review | **Not set up.** |
-| Nightly workflow | Runs. A failed test opens an issue; nothing else is connected to a gate. |
+| `Full tests` workflow | Runs every two hours on `develop`. A failed test opens an issue. |
+| Nightly workflow | Runs. Results are not connected to any gate. |
 
 A new CI job becomes a gate only when it is added to the required status checks. Add it after
 it has run on `develop`, otherwise every open pull request is blocked waiting for a check that

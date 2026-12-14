@@ -1,58 +1,10 @@
 # Settings of cargo-nextest.
-#
-# `cargo nextest run` and `cargo test` run every test. The CI runs the profile `pr` for pull
-# requests and for `develop`, and every test at night (`.github/workflows/nightly.yml`).
 
 [profile.default]
 fail-fast = false
 
-# What a pull request waits for: every test but the slow ones (CONTRIBUTING.md, section 7.7).
-#
-# The slow ones took more than 15 seconds on the CI's software driver for pictures. A name
-# that is no longer right leaves nothing out: the test then runs for each pull request.
+# The tests that a pull request waits for (CONTRIBUTING.md, section 7.7). They take seconds:
+# one that takes 20 is stopped and fails.
 [profile.pr]
 fail-fast = false
-# A test that takes a minute is stopped and fails. It has to become faster or join the list.
-slow-timeout = { period = "15s", terminate-after = 4 }
-default-filter = """
-not (
-  (package(=vibe-editor) & binary(=editor) & (
-      test(=viewport_renderer::view::req_editor_144_an_orthographic_picture_is_the_one_that_a_game_draws)
-    | test(=viewport_renderer::req_editor_068_the_picture_is_the_one_that_a_game_draws)
-    | test(=viewport_renderer::view::req_editor_145_a_view_mode_draws_its_view_and_lit_draws_the_scene_again)
-    | test(=viewport_renderer::req_editor_068_each_operation_is_in_the_next_picture)
-  ))
-  |
-  (package(=vibe-engine) & binary(=frame_counts) & (
-      test(=later_frames_make_no_gpu_objects)
-    | test(=one_more_object_adds_its_triangles_in_every_pass_that_draws_it)
-    | test(=gpu_objects_are_made_again_only_in_the_frame_after_a_change)
-  ))
-  |
-  (package(=vibe-engine) & binary(=render_features) & (
-      test(=indirect_light::indirect_light_follows_the_lamps)
-    | test(=indirect_light::reflections_do_not_take_light_away_in_a_room)
-    | test(=indirect_light::the_sky_does_not_light_a_closed_room)
-    | test(=lamps::req_rnd_024_indirect_light_takes_every_one_of_many_lamps_into_account)
-    | test(=pipeline::every_feature_combination_renders)
-    | test(=pipeline::every_feature_combination_renders_with_fxaa)
-    | test(=pipeline::every_feature_combination_renders_with_taa)
-    | test(=scene_renderer::req_rnd_036_a_changed_scene_is_drawn_as_a_fresh_one)
-    | test(=scene_renderer::req_rnd_036_the_picture_is_that_of_the_headless_renderer)
-    | test(=settling::req_rnd_053_the_probes_keep_it_unsettled_while_they_measure)
-    | test(=sprites::motion::req_rnd_045_a_sprite_that_moves_leaves_no_trail)
-    | test(=text_in_world::motion::req_text_006_7_a_text_that_moves_leaves_no_trail)
-    | test(=text_in_world::sharpness::req_text_006_3_small_text_does_not_flicker_when_the_camera_moves)
-    | test(=texture_settings::req_rnd_041_without_smaller_versions_the_pixels_of_the_picture_are_drawn)
-    | test(=textures::every_encoder_draws_what_the_uncompressed_texture_shows)
-  ))
-  |
-  (package(=vibe-benchmark) & binary(=vibe-benchmark) & (
-      test(=pictures::tests::req_rnd_015_two_runs_draw_the_same_picture)
-  ))
-  |
-  (package(=vibe-reference) & binary(=vibe-reference) & (
-      test(=still::tests::req_rnd_021_a_still_picture_is_close_to_16_samples)
-  ))
-)
-"""
+slow-timeout = { period = "10s", terminate-after = 2 }
