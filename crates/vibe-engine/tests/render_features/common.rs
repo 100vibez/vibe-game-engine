@@ -9,14 +9,16 @@ use vibe_engine::math::{Mat4, Vec3, Vec4};
 use vibe_engine::render::{HeadlessRenderer, TextureCompression, TextureSettings};
 use vibe_engine::renderer::{
     CameraExposure, DirectionalLight, LampShadows, Material, Occlusion, QualityTier, Reflections,
-    RenderConfig, SunShadows,
+    RenderConfig, Skybox, SunShadows,
 };
 use vibe_engine::scene::SceneBuilderExt;
-use vibe_engine::scene::{ComponentData, SceneDocument};
+use vibe_engine::scene::{ComponentData, EntityData, SceneDocument};
 
 pub const WIDTH: u32 = 480;
 pub const HEIGHT: u32 = 270;
 const FOV_DEGREES: f32 = 60.0;
+/// The brightness of the light that a scene without a sky gets from all directions.
+const EVEN_LIGHT: f32 = 0.2;
 
 /// A test scene with a known camera, so world points can be found in the image.
 pub struct TestScene {
@@ -114,8 +116,27 @@ impl TestScene {
             compression,
             folder: None,
         };
-        let (doc, config) = (self.doc.clone(), config.clone());
+        let (doc, config) = (self.doc.clone(), self.with_light(config));
         gpu_driver::open(|| HeadlessRenderer::with_textures(doc, config, &textures, WIDTH, HEIGHT))
+    }
+
+    /// Gives the scene the sky that every game has. Without it, or a sky of its own, the scene
+    /// has an even light and a black background.
+    pub fn sky(&mut self) -> &mut Self {
+        let sky = self.doc.spawn("Sky");
+        sky.component("Skybox", &Skybox::procedural()).build();
+        self
+    }
+
+    /// The configuration with an even light, for a scene without a sky. Most tests do not look
+    /// at the sky, and drawing its maps takes longer on a software driver than all the rest.
+    pub fn with_light(&self, config: &RenderConfig) -> RenderConfig {
+        let mut config = config.clone();
+        let has_sky = |entity: &EntityData| entity.components.contains_key("Skybox");
+        if !self.doc.entities.iter().any(has_sky) {
+            config.debug.uniform_sky.get_or_insert(EVEN_LIGHT);
+        }
+        config
     }
 
     /// Returns the pixel of a world position in a picture of any size.

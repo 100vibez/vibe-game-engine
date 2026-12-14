@@ -349,7 +349,9 @@ impl SkyMaps {
 fn size_of(source: &SkySource<'_>) -> u32 {
     match source {
         SkySource::Picture { picture, .. } => picture.size,
-        _ => BUILT_IN_SIZE,
+        SkySource::BuiltIn { .. } => BUILT_IN_SIZE,
+        // One pixel shows the same light everywhere.
+        SkySource::Uniform { .. } => 1,
     }
 }
 
