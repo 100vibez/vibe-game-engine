@@ -144,13 +144,15 @@ impl EditorSession {
 
     /// The entities of the active scene that the viewport shows: those that a game draws, and
     /// those that get a marker because a game draws nothing for them. What is not enabled, or
-    /// under an entity that is not, and what the renderer left out is not in the list.
+    /// under an entity that is not, what the user hid in the viewport (REQ-EDITOR-113) and
+    /// what the renderer left out is not in the list.
     ///
-    /// The drawing of the markers and the hit test take their entities from here.
+    /// The drawing of the markers takes its entities from here.
     pub(crate) fn visible_entities(&self) -> Vec<Visible> {
-        let Some(document) = self.active_document() else {
+        let Some(document) = self.viewport_document() else {
             return Vec::new();
         };
+        let document = document.as_ref();
         let nothing = PictureReport::default();
         let report = self.report().unwrap_or(&nothing);
         let left_out: HashSet<Uuid> = report.left_out.iter().copied().collect();
@@ -173,6 +175,14 @@ impl EditorSession {
         shown
             .filter(|entity| markers || matches!(entity.look, Look::Mesh(..)))
             .collect()
+    }
+
+    /// The entities that a click in the viewport can select: those it shows, less those that
+    /// the user locked (REQ-EDITOR-114). The hit test takes its entities from here.
+    pub(crate) fn pickable_entities(&self) -> Vec<Visible> {
+        let mut entities = self.visible_entities();
+        entities.retain(|entity| self.is_selectable_in_viewport(entity.id));
+        entities
     }
 
     /// How far along `ray` it meets what the engine draws of an entity.

@@ -157,3 +157,18 @@ fn req_editor_030_tiles_of_folders_and_images_cannot_be_dragged() {
     assert!(drag_tile_to_viewport(&mut harness, "robot.glb"));
     assert_eq!(entity_names(&harness), ["robot"]);
 }
+
+#[test]
+fn req_editor_116_a_model_dropped_on_the_hierarchy_is_added() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness(project_session(&dir));
+
+    let from = tile_centre(&harness, "robot.glb");
+    let to = harness.get_by_label("This scene is empty").rect().center();
+    drag(&mut harness, from, to);
+
+    assert_eq!(entity_names(&harness), ["robot"]);
+    assert_near(transform(&harness, "robot").position, Vec3::ZERO, 1e-6);
+    harness.state_mut().session.undo();
+    assert!(entity_names(&harness).is_empty());
+}

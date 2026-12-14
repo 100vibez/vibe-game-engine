@@ -16,16 +16,16 @@ const DROP_DISTANCE: f32 = 5.0;
 
 /// The nearest entity whose drawn mesh or whose marker is under `point`, if any.
 ///
-/// The entities are those that the picture shows ([`EditorSession::visible_entities`]), each
-/// at its world transform, which combines its own with those of its ancestors
-/// (REQ-EDITOR-069). What is not drawn cannot be hit.
+/// The entities are those that the picture shows and that are not locked
+/// ([`EditorSession::pickable_entities`]), each at its world transform, which combines its
+/// own with those of its ancestors (REQ-EDITOR-069). What is not drawn cannot be hit.
 pub(super) fn entity_at(
     point: egui::Pos2,
     view: &View,
     session: &mut EditorSession,
 ) -> Option<Uuid> {
     let ray = view.ray(point);
-    let entities = session.visible_entities();
+    let entities = session.pickable_entities();
     let hits = entities.iter().filter_map(|entity| {
         let distance = match entity.look {
             Look::Mesh(..) => session.hit_mesh(&ray, entity),
