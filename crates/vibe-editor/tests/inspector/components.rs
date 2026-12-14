@@ -16,11 +16,11 @@ fn req_editor_014_a_flag_and_a_number_change_one_value() {
     let mut harness = shell(&dir, &["Crate"]);
     let light = |harness: &Shell| entity(harness, "Crate").components["Light"].0.clone();
 
-    harness.get_by_label("Light cast_shadows").click();
+    harness.get_by_label("Light Cast Shadows").click();
     harness.run();
     assert_eq!(light(&harness)["cast_shadows"], json!(false));
 
-    type_into_number(&mut harness, "Light intensity", "2.25", egui::Key::Enter);
+    type_into_number(&mut harness, "Light Intensity", "2.25", egui::Key::Enter);
     assert_eq!(light(&harness)["intensity"], json!(2.25));
     assert_eq!(light(&harness)["kind"], json!("point"));
     assert_eq!(
@@ -40,13 +40,13 @@ fn req_editor_014_a_whole_number_stays_whole_and_a_drag_is_one_step() {
     let mut harness = shell(&dir, &["Crate"]);
     let steps = undo_count(&harness);
 
-    drag_sideways(&mut harness, "Health max", 40.0);
+    drag_sideways(&mut harness, "Health Max", 40.0);
     let max = entity(&harness, "Crate").components["Health"].0["max"].clone();
     assert!(max.is_i64(), "{max}");
     assert!(max.as_i64() > Some(100), "{max}");
     assert_eq!(undo_count(&harness), steps + 1);
 
-    drag_sideways(&mut harness, "Light color 2", 30.0);
+    drag_sideways(&mut harness, "Light Color Y", 30.0);
     let color = entity(&harness, "Crate").components["Light"].0["color"].clone();
     assert_eq!(color[0], json!(1.0));
     assert!(color[1].as_f64() > Some(0.5), "{color}");
@@ -59,16 +59,16 @@ fn req_editor_014_a_text_is_applied_on_enter_and_kept_on_escape() {
     let mut harness = shell(&dir, &["Crate"]);
     let kind = |harness: &Shell| entity(harness, "Crate").components["Light"].0["kind"].clone();
 
-    type_into_text(&mut harness, "Light kind", "spot", egui::Key::Escape);
+    type_into_text(&mut harness, "Light Kind", "spot", egui::Key::Escape);
     assert_eq!(kind(&harness), json!("point"));
 
-    type_into_text(&mut harness, "Light kind", "spot", egui::Key::Enter);
+    type_into_text(&mut harness, "Light Kind", "spot", egui::Key::Enter);
     assert_eq!(kind(&harness), json!("spot"));
 
     harness.state_mut().session.undo();
     harness.run();
     assert_eq!(kind(&harness), json!("point"));
-    assert_eq!(value(&harness, "Light kind"), "point");
+    assert_eq!(value(&harness, "Light Kind"), "point");
 }
 
 #[test]
@@ -78,11 +78,11 @@ fn req_editor_014_a_text_is_applied_when_a_text_field_above_takes_the_focus() {
     let kind = |harness: &Shell| entity(harness, "Crate").components["Light"].0["kind"].clone();
     let steps = undo_count(&harness);
 
-    harness.get_by_label("Light kind").focus();
+    harness.get_by_label("Light Kind").focus();
     harness.run();
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.run();
-    harness.get_by_label("Light kind").type_text("spot");
+    harness.get_by_label("Light Kind").type_text("spot");
     harness.run();
     harness.get_by_label("Name").click();
     harness.run();
@@ -120,7 +120,7 @@ fn req_editor_014_other_values_are_shown_as_text_that_cannot_be_changed() {
         harness.key_press(egui::Key::Enter);
         harness.run();
     }
-    for field in ["Tags names", "Tags none", "Tags extra", "Raw"] {
+    for field in ["Tags Names", "Tags None", "Tags Extra", "Raw"] {
         let editable = harness
             .query_all_by_label(field)
             .any(|node| node.accesskit_node().role() == Role::TextInput);

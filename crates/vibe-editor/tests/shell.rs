@@ -9,7 +9,7 @@ use vibe_editor::session::EditorSession;
 use vibe_editor::shell::{install_theme, EditorShell};
 
 /// What the Inspector says when nothing is selected (REQ-EDITOR-011).
-const INSPECTOR_EMPTY: &str = "Nothing is selected";
+const INSPECTOR_EMPTY: &str = "Nothing selected";
 /// What the Assets pane shows while no project is open, as in these tests.
 const ASSETS_WITHOUT_PROJECT: &str = "No project is open";
 

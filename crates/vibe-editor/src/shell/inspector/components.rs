@@ -2,95 +2,135 @@
 //!
 //! A component whose type the editor knows (REQ-EDITOR-073) shows every field of the type,
 //! with the default for one that the scene leaves out, and the field that fits its kind
-//! (REQ-EDITOR-074). The values of another component are shown by what they are.
+//! (REQ-EDITOR-074). The values of another component are shown by what they are. Names are
+//! written as words (REQ-EDITOR-120).
 
 use std::collections::BTreeSet;
 
-use serde_json::{Map, Number, Value};
+use serde_json::{Map, Value};
 use uuid::Uuid;
-use vibe_scene::{ComponentData, ComponentType, EntityData, FieldKind};
+use vibe_scene::{ComponentData, ComponentType};
 
-use super::kinds::{self, Change};
-use super::{physics, Action, Addable, Fields, TextTarget};
+use super::section::{section, Choice, Header, Menu};
+use super::several::View;
+use super::words::words;
+use super::{physics, values, Action, Fields};
+use crate::shell::icons;
+use crate::shell::theme::tokens;
 
 /// How much a number field of a component changes per point of drag.
-const NUMBER_SPEED: f64 = 0.1;
+pub(super) const NUMBER_SPEED: f64 = 0.1;
 /// How much a whole-number field changes per point of drag.
-const WHOLE_NUMBER_SPEED: f64 = 0.25;
-/// The widest that the name of a field is drawn, in points.
-const LABEL_WIDTH: f32 = 100.0;
+pub(super) const WHOLE_NUMBER_SPEED: f64 = 0.25;
 
-/// Draws a section for each component of `entity`, in alphabetical order.
-pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityData) {
-    let mut names: Vec<&String> = entity.components.keys().collect();
+/// Draws a section for each component shown, in alphabetical order.
+pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, view: &View) {
+    let mut names: Vec<&String> = view.shown.components.keys().collect();
     names.sort();
     let session = fields.session;
     for name in names {
-        let data = &entity.components[name];
-        egui::CollapsingHeader::new(name.as_str())
-            .id_salt(("component", name))
-            .default_open(true)
-            .show(ui, |ui| {
-                let component = Component {
-                    entity: entity.id,
-                    name,
-                    data,
-                    kind: session.component_type(name),
-                };
-                component.show(fields, ui);
-                component.remove_button(fields, ui);
-            });
+        let component = Component {
+            entity: view.shown.id,
+            name,
+            data: &view.shown.components[name],
+            kind: session.component_type(name),
+            view,
+        };
+        component.section(fields, ui);
     }
 }
 
-/// The Add Component menu: the built-in components that the entity lacks, then those that
-/// the game describes. Disabled when there is none.
-pub(super) fn add_menu(
-    fields: &mut Fields<'_>,
-    ui: &mut egui::Ui,
-    entity: Uuid,
-    addable: &Addable,
-) {
-    ui.separator();
-    let mut chosen = None;
-    let any = !addable.built_in.is_empty() || !addable.game.is_empty();
-    ui.add_enabled_ui(any, |ui| {
-        ui.menu_button("Add Component", |ui| {
-            chosen = clicked_item(ui, entity, addable);
-        });
-    });
-    fields.actions.extend(chosen);
+/// The icon of a component and the colour of its kind (`docs/editor/design.md`, "Icons").
+pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
+    match name {
+        "Mesh" => (icons::MESH, tokens::KIND_MESH),
+        "Material" => (icons::MATERIAL, tokens::KIND_MATERIAL),
+        "Collider" => (icons::COLLIDER, tokens::STATE_SUCCESS),
+        "RigidBody" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
+        "Camera" | "CameraExposure" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
+        "DirectionalLight" => (icons::DIRECTIONAL_LIGHT, tokens::KIND_LIGHT),
+        "PointLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),
+        "SpotLight" => (icons::SPOT_LIGHT, tokens::KIND_LIGHT),
+        "Skybox" => (icons::SKY, tokens::KIND_SKY),
+        "AudioSource" | "AudioListener" => (icons::AUDIO_SOURCE, tokens::KIND_SOUND),
+        "CharacterController" => (icons::CHARACTER, tokens::KIND_CHARACTER),
+        "Sprite" | "SpriteAnimation" => (icons::TEXTURE, tokens::KIND_TEXTURE),
+        _ => (icons::SCRIPT, tokens::TEXT_SECONDARY),
+    }
 }
 
-/// Draws the items of the Add Component menu and returns the action of the one clicked.
-fn clicked_item(ui: &mut egui::Ui, entity: Uuid, addable: &Addable) -> Option<Action> {
-    let mut chosen = None;
-    for component in &addable.built_in {
-        if ui.button(component.name()).clicked() {
-            chosen = Some(Action::AddComponent(entity, *component));
-        }
-    }
-    if !addable.built_in.is_empty() && !addable.game.is_empty() {
-        ui.separator();
-    }
-    for name in &addable.game {
-        if ui.button(name).clicked() {
-            chosen = Some(Action::AddGameComponent(entity, name.clone()));
-        }
-    }
-    chosen
-}
-
-/// One component of the entity being shown.
+/// One component of the entities shown.
 pub(super) struct Component<'a> {
     entity: Uuid,
-    name: &'a str,
+    pub(super) name: &'a str,
     pub(super) data: &'a ComponentData,
     /// The type of the component, when the editor knows it.
-    kind: Option<&'a ComponentType>,
+    pub(super) kind: Option<&'a ComponentType>,
+    view: &'a View,
 }
 
 impl Component<'_> {
+    /// The section of the component, when the search shows it, and what its menu does.
+    fn section(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
+        let title = words(self.name);
+        let labels = self.labels();
+        let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+        if !fields.begin_section(&title, &labels) {
+            return;
+        }
+        let copied = fields.state.copied.as_ref();
+        let (icon, colour) = component_icon(self.name);
+        let header = Header {
+            icon,
+            colour,
+            title: &title,
+            menu: Menu {
+                reset: self.kind.is_some(),
+                copy: !self.view.is_several(),
+                paste: copied.is_some_and(|(name, _)| name == self.name),
+                remove: true,
+            },
+        };
+        let choice = section(ui, &header, |ui| self.show(fields, ui));
+        if let Some(choice) = choice {
+            self.choose(fields, choice);
+        }
+    }
+
+    /// Does what was chosen from the menu of the section.
+    fn choose(&self, fields: &mut Fields<'_>, choice: Choice) {
+        let entities = fields.targets.clone();
+        let name = self.name.to_owned();
+        let action = match choice {
+            Choice::Reset => {
+                let Some(kind) = self.kind else { return };
+                Action::ReplaceComponent(entities, name, ComponentData(kind.default.clone()))
+            }
+            Choice::Copy => {
+                fields.state.copied = Some((name, self.data.clone()));
+                return;
+            }
+            Choice::Paste => {
+                let Some((_, data)) = fields.state.copied.clone() else {
+                    return;
+                };
+                Action::ReplaceComponent(entities, name, data)
+            }
+            Choice::Remove => Action::RemoveComponent(entities, name),
+        };
+        fields.actions.push(action);
+    }
+
+    /// The names of the rows of the component, as words, for the search.
+    fn labels(&self) -> Vec<String> {
+        let mut labels = BTreeSet::new();
+        add_labels(self.data.as_json(), &mut labels);
+        if let Some(kind) = self.kind {
+            add_labels(&kind.default, &mut labels);
+        }
+        labels.into_iter().map(|key| words(&key)).collect()
+    }
+
     fn show(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
         if self.name == physics::RIGID_BODY {
             physics::rigid_body(self, fields, ui);
@@ -104,15 +144,10 @@ impl Component<'_> {
             physics::collider(self, fields, ui, values);
             return;
         }
-        egui::Grid::new(("component_values", self.name))
-            .num_columns(2)
-            .show(ui, |ui| {
-                for key in self.keys(values) {
-                    let value = self.value_of(values, &key);
-                    self.row(fields, ui, &key, &value);
-                    ui.end_row();
-                }
-            });
+        for key in self.keys(values) {
+            let value = self.value_of(values, &key);
+            self.row(fields, ui, &key, &value);
+        }
     }
 
     /// The names of the fields to show: those of the data, and those of the type.
@@ -134,24 +169,120 @@ impl Component<'_> {
         values.get(key).or(default).cloned().unwrap_or(Value::Null)
     }
 
-    /// The name of one value and its field, with the unit of the field after it when the
-    /// type gives one (REQ-EDITOR-088). A change becomes an action.
-    pub(super) fn row(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, key: &str, value: &Value) {
-        label(ui, key);
-        let change = match self.kind.and_then(|kind| kind.unit_of(key)) {
-            Some(unit) => {
-                let row = ui.horizontal(|ui| {
-                    let change = self.value(fields, ui, &[key], value);
-                    ui.weak(unit);
-                    change
-                });
-                row.inner
-            }
-            None => self.value(fields, ui, &[key], value),
+    /// The default of the field `key`, when the type gives one.
+    pub(super) fn default_of(&self, key: &str) -> Option<&Value> {
+        self.kind.and_then(|kind| kind.default.get(key))
+    }
+
+    /// Whether the field `key` of one of the entities differs from the default of the type.
+    pub(super) fn is_changed(&self, key: &str) -> bool {
+        let Some(default) = self.default_of(key) else {
+            return false;
         };
-        if let Some((new_value, drag)) = change {
-            self.set(fields, key, new_value, drag);
+        self.view.entities.iter().any(|entity| {
+            let data = entity.components.get(self.name).map(ComponentData::as_json);
+            let value = data.and_then(|data| data.get(key)).unwrap_or(default);
+            !values::same(value, default)
+        })
+    }
+
+    /// The row of one value, with the unit of the field after it when the type gives one
+    /// (REQ-EDITOR-088). A change becomes an action; the menu of the name resets it.
+    pub(super) fn row(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, key: &str, value: &Value) {
+        self.row_at(fields, ui, &[key], value);
+    }
+
+    /// The row of the value at `path`. A value with fields of its own, such as the look of a
+    /// text, is a row with its name and then a row for each of its fields, indented.
+    fn row_at(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, path: &[&str], value: &Value) {
+        let joined = path.join(".");
+        let kind = self.kind.and_then(|kind| kind.kind_of(&joined));
+        if let (Value::Object(values), true, None) = (value, self.kind.is_some(), kind) {
+            self.group(fields, ui, path, values);
+            return;
         }
+        let label = words(path.last().copied().unwrap_or_default());
+        let unit = self.kind.and_then(|kind| kind.unit_of(&joined));
+        // A unit that the name says already is not said twice: "EV100".
+        let unit = unit.filter(|unit| *unit != label);
+        let top = path.len() == 1;
+        let changed = top && self.is_changed(path[0]);
+        let shown = fields.row(ui, &label, changed, |fields, ui| match unit {
+            Some(unit) => values::with_unit(ui, unit, |ui| self.value(fields, ui, path, value)),
+            None => self.value(fields, ui, path, value),
+        });
+        let Some((mut change, row)) = shown else {
+            return;
+        };
+        if row.reset && top {
+            self.reset(fields, path[0]);
+        }
+        if change.is_none() && value.is_number() && kind.is_none() {
+            change = values::drag_number(fields, ui, &row.label, value, self.mixed(path));
+        }
+        if let Some((new_value, drag)) = change {
+            self.set_at(fields, path, new_value, drag);
+        }
+    }
+
+    /// The row of the name of a value with fields of its own, then a row for each field.
+    fn group(
+        &self,
+        fields: &mut Fields<'_>,
+        ui: &mut egui::Ui,
+        path: &[&str],
+        values: &Map<String, Value>,
+    ) {
+        let label = words(path.last().copied().unwrap_or_default());
+        let changed = path.len() == 1 && self.is_changed(path[0]);
+        if let Some(((), row)) = fields.row(ui, &label, changed, |_, _| ()) {
+            if row.reset && path.len() == 1 {
+                self.reset(fields, path[0]);
+            }
+        }
+        fields.indent += 1;
+        for (key, inner) in values {
+            let inner_path: Vec<&str> = path.iter().copied().chain([key.as_str()]).collect();
+            self.row_at(fields, ui, &inner_path, inner);
+        }
+        fields.indent -= 1;
+    }
+
+    /// Changes the value at `path` of the component and leaves the others as they are.
+    fn set_at(&self, fields: &mut Fields<'_>, path: &[&str], value: Value, drag: Option<Uuid>) {
+        let mut data = self.data.as_json().clone();
+        let default = self.kind.map(|kind| &kind.default);
+        let path: Vec<String> = path.iter().map(|key| (*key).to_owned()).collect();
+        super::patch::set_at(&mut data, default, &path, value);
+        self.replace(fields, data, drag);
+    }
+
+    /// Whether the selected entities differ in the field at `path`.
+    pub(super) fn mixed(&self, path: &[&str]) -> bool {
+        self.view.is_several() && self.view.mixed.component(self.name, path)
+    }
+
+    /// Whether the entities differ in having the field at `path`, not only inside it.
+    pub(super) fn mixed_exactly(&self, path: &[&str]) -> bool {
+        self.view.is_several() && self.view.mixed.exactly(self.name, path)
+    }
+
+    /// For each of `count` elements of the list at `path`, whether the entities differ in it.
+    pub(super) fn mixed_elements(&self, path: &[&str], count: usize) -> Vec<bool> {
+        self.view.mixed.elements(self.name, path, count)
+    }
+
+    /// Puts the field `key` of each entity back to the default of the type.
+    pub(super) fn reset(&self, fields: &mut Fields<'_>, key: &str) {
+        let Some(default) = self.default_of(key) else {
+            return;
+        };
+        fields.actions.push(Action::SetField {
+            entities: fields.targets.clone(),
+            component: self.name.to_owned(),
+            key: key.to_owned(),
+            value: default.clone(),
+        });
     }
 
     /// Changes one value of the component and leaves the others as they are.
@@ -161,196 +292,38 @@ impl Component<'_> {
         self.replace(fields, data.0, drag);
     }
 
-    /// Changes the whole data of the component.
+    /// Changes the data of the component: of the one entity, or what changed in it of each
+    /// of several (ADR-0066).
     pub(super) fn replace(&self, fields: &mut Fields<'_>, data: Value, drag: Option<Uuid>) {
-        let name = self.name.to_string();
-        let action = Action::SetComponent(self.entity, name, ComponentData(data), drag);
+        let component = self.name.to_string();
+        let action = match fields.one() {
+            Some(_) => Action::SetComponent(self.entity, component, ComponentData(data), drag),
+            None => Action::PatchComponent {
+                entities: fields.targets.clone(),
+                component,
+                before: self.data.as_json().clone(),
+                after: data,
+                drag,
+            },
+        };
         fields.actions.push(action);
     }
 
-    /// The button that removes the component, named after it for a screen reader.
-    fn remove_button(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui) {
-        let button = ui.small_button("Remove");
-        if button
-            .accessible_name(format!("Remove {}", self.name))
-            .clicked()
-        {
-            let action = Action::RemoveComponent(self.entity, self.name.to_string());
-            fields.actions.push(action);
-        }
-    }
-
-    /// The field of the value at `path`: by the kind that the type gives it, or else by the
-    /// value. Returns the new value and the drag it belongs to, if changed.
-    fn value(
-        &self,
-        fields: &mut Fields<'_>,
-        ui: &mut egui::Ui,
-        path: &[&str],
-        value: &Value,
-    ) -> Option<Change> {
-        let name = format!("{} {}", self.name, path.join(" "));
-        let kind = self.kind.and_then(|kind| kind.kind_of(&path.join(".")));
-        let numbers = kinds::as_numbers(value);
-        match (kind, numbers) {
-            (Some(FieldKind::Choice { choices }), _) => kinds::choice(ui, &name, value, choices),
-            (Some(FieldKind::Entity), _) => kinds::entity(fields, ui, &name, value),
-            (Some(FieldKind::Asset { extensions }), _) => {
-                kinds::asset(fields, ui, &name, value, extensions)
-            }
-            (Some(FieldKind::Vector), Some(items)) => kinds::vector(fields, ui, &name, &items),
-            (Some(FieldKind::Colour), Some(items)) => kinds::colour(fields, ui, &name, &items),
-            (Some(FieldKind::Numbers), Some(items)) => {
-                let change = kinds::numbers(fields, ui, &name, &items)?;
-                Some(kinds::keep_whole(value, change))
-            }
-            _ => self.by_value(fields, ui, path, &name, value),
-        }
-    }
-
-    /// The field of a value whose kind the type does not give.
-    fn by_value(
-        &self,
-        fields: &mut Fields<'_>,
-        ui: &mut egui::Ui,
-        path: &[&str],
-        name: &str,
-        value: &Value,
-    ) -> Option<Change> {
-        match value {
-            Value::Bool(flag) => {
-                let mut flag = *flag;
-                let response = ui.checkbox(&mut flag, "").accessible_name(name);
-                response.changed().then_some((Value::Bool(flag), None))
-            }
-            Value::Number(number) => {
-                let (number, drag) = number_field(fields, ui, number, name)?;
-                Some((Value::Number(number), drag))
-            }
-            Value::String(text) => {
-                self.text(fields, ui, path, name, text);
-                None
-            }
-            Value::Array(items) if !items.is_empty() && items.iter().all(Value::is_number) => {
-                number_row(fields, ui, items, name)
-            }
-            Value::Object(values) if self.kind.is_some() => self.nested(fields, ui, path, values),
-            other => {
-                ui.monospace(other.to_string());
-                None
-            }
-        }
-    }
-
-    /// A text field, whose text is applied when it loses the focus.
-    fn text(
-        &self,
-        fields: &mut Fields<'_>,
-        ui: &mut egui::Ui,
-        path: &[&str],
-        name: &str,
-        text: &str,
-    ) {
-        let id = ui.make_persistent_id(("text", path));
-        let target = TextTarget::Component {
-            entity: self.entity,
-            component: self.name.to_string(),
-            path: path.iter().map(|key| (*key).to_owned()).collect(),
-        };
-        fields
-            .text_field(ui, id, text, target)
-            .accessible_name(name);
-    }
-
-    /// The fields of a value that has fields of its own, such as the look of a text. A
-    /// change gives the whole value with that one field changed.
-    fn nested(
-        &self,
-        fields: &mut Fields<'_>,
-        ui: &mut egui::Ui,
-        path: &[&str],
-        values: &Map<String, Value>,
-    ) -> Option<Change> {
-        let mut change = None;
-        // Rows of their own and not a grid: a grid keeps the height of a row from the frame
-        // before, and a colour that goes on in a second line would cover the next row.
-        ui.vertical(|ui| {
-            for key in values.keys() {
-                let row = ui.horizontal(|ui| self.nested_row(fields, ui, path, key, values));
-                change = row.inner.or(change.take());
-            }
-        });
-        change
-    }
-
-    /// The name and the field of the field `key` of `values`. A change gives all of
-    /// `values`, with that one changed.
-    fn nested_row(
-        &self,
-        fields: &mut Fields<'_>,
-        ui: &mut egui::Ui,
-        path: &[&str],
-        key: &str,
-        values: &Map<String, Value>,
-    ) -> Option<Change> {
-        label(ui, key);
-        let inner: Vec<&str> = path.iter().copied().chain([key]).collect();
-        let (value, drag) = self.value(fields, ui, &inner, &values[key])?;
-        let mut values = values.clone();
-        values.insert(key.to_owned(), value);
-        Some((Value::Object(values), drag))
+    /// The name of the field at `path` for assistive technology: the component and the
+    /// path, in words.
+    pub(super) fn field_name(&self, path: &[&str]) -> String {
+        let path: Vec<String> = path.iter().map(|key| words(key)).collect();
+        format!("{} {}", words(self.name), path.join(" "))
     }
 }
 
-/// The name of a field. A long name is cut short, so that the fields keep their room in a
-/// narrow pane; the whole name is shown when the pointer is over it.
-pub(super) fn label(ui: &mut egui::Ui, key: &str) {
-    ui.scope(|ui| {
-        ui.set_max_width(LABEL_WIDTH);
-        ui.add(egui::Label::new(key).truncate());
-    });
-}
-
-/// A row of number fields, one per element of a list of numbers.
-fn number_row(
-    fields: &mut Fields<'_>,
-    ui: &mut egui::Ui,
-    items: &[Value],
-    name: &str,
-) -> Option<Change> {
-    let mut change = None;
-    ui.horizontal(|ui| {
-        for (index, item) in items.iter().enumerate() {
-            let Value::Number(number) = item else {
-                continue;
-            };
-            let element = format!("{name} {}", index + 1);
-            if let Some((number, drag)) = number_field(fields, ui, number, &element) {
-                let mut items = items.to_vec();
-                items[index] = Value::Number(number);
-                change = Some((Value::Array(items), drag));
-            }
-        }
-    });
-    change
-}
-
-/// A field for a number of a component. A whole number stays a whole number.
-fn number_field(
-    fields: &mut Fields<'_>,
-    ui: &mut egui::Ui,
-    number: &Number,
-    name: &str,
-) -> Option<(Number, Option<Uuid>)> {
-    if let Some(mut whole) = number.as_i64() {
-        let change = fields.number(ui, &mut whole, WHOLE_NUMBER_SPEED, name)?;
-        return Some((Number::from(whole), change.drag));
+/// Adds the names of the fields of `value`, and of the fields inside them.
+fn add_labels(value: &Value, labels: &mut BTreeSet<String>) {
+    let Some(values) = value.as_object() else {
+        return;
+    };
+    for (key, inner) in values {
+        labels.insert(key.clone());
+        add_labels(inner, labels);
     }
-    if let Some(mut whole) = number.as_u64() {
-        let change = fields.number(ui, &mut whole, WHOLE_NUMBER_SPEED, name)?;
-        return Some((Number::from(whole), change.drag));
-    }
-    let mut real = number.as_f64().unwrap_or_default();
-    let change = fields.number(ui, &mut real, NUMBER_SPEED, name)?;
-    Some((Number::from_f64(real)?, change.drag))
 }

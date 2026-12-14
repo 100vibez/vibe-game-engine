@@ -1,8 +1,11 @@
 //! Tests of the Inspector pane with no window (REQ-EDITOR-011 to REQ-EDITOR-015).
 //!
-//! Fields are found by their accessible name, such as "Name" or "Position X".
+//! Fields are found by their accessible name, such as "Name" or "Position X": the name of
+//! the component and of the field in words, and the letter of an axis.
 
 mod components;
+mod grid;
+mod several;
 mod transform;
 
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -172,13 +175,14 @@ fn req_editor_011_one_entity_shows_its_values() {
         top("Health") < top("Light"),
         "components are in alphabetical order"
     );
-    assert_eq!(number(&harness, "Health max"), 100.0);
-    assert!(is_checked(&harness, "Light cast_shadows"));
-    assert_eq!(number(&harness, "Light intensity"), 1.5);
-    assert_eq!(number(&harness, "Light count"), 3.0);
-    assert_eq!(value(&harness, "Light kind"), "point");
-    let color: Vec<f32> = (1..=3)
-        .map(|index| number(&harness, &format!("Light color {index}")))
+    assert_eq!(number(&harness, "Health Max"), 100.0);
+    assert!(is_checked(&harness, "Light Cast Shadows"));
+    assert_eq!(number(&harness, "Light Intensity"), 1.5);
+    assert_eq!(number(&harness, "Light Count"), 3.0);
+    assert_eq!(value(&harness, "Light Kind"), "point");
+    let color: Vec<f32> = ["X", "Y", "Z"]
+        .iter()
+        .map(|axis| number(&harness, &format!("Light Color {axis}")))
         .collect();
     assert_eq!(color, [1.0, 0.5, 0.25]);
     harness.get_by_label(r#"{"a":1}"#);
@@ -188,7 +192,7 @@ fn req_editor_011_one_entity_shows_its_values() {
 fn req_editor_011_without_one_entity_the_pane_says_what_is_selected() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell(&dir, &[]);
-    harness.get_by_label("Nothing is selected");
+    harness.get_by_label("Nothing selected");
     assert!(harness.query_by_label("Name").is_none());
 
     let both = vec![
@@ -236,7 +240,7 @@ fn req_editor_011_an_entity_that_is_gone_is_not_shown() {
 
     harness.state_mut().session.undo();
     harness.run();
-    harness.get_by_label("Nothing is selected");
+    harness.get_by_label("Nothing selected");
 }
 
 #[test]
@@ -248,7 +252,7 @@ fn req_editor_011_without_a_scene_nothing_is_selected() {
         EditorShell::new(session),
     );
     harness.run();
-    harness.get_by_label("Nothing is selected");
+    harness.get_by_label("Nothing selected");
 }
 
 #[test]
@@ -419,7 +423,7 @@ fn req_editor_015_a_click_in_the_hierarchy_shows_the_entity_in_the_same_frame() 
     harness.get_by_label("Barrel").click();
     harness.step();
     assert_eq!(value(&harness, "Name"), "Barrel");
-    assert!(harness.query_by_label("Light intensity").is_none());
+    assert!(harness.query_by_label("Light Intensity").is_none());
 }
 
 #[test]

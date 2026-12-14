@@ -194,18 +194,20 @@ The Inspector shows the selected entity, and its values can be changed there:
 
 | Section | Values |
 |---|---|
-| | Name, Enabled |
+| Header | Enabled, the icon of the kind of the entity, its name; under it the kind (the id in its tooltip) and the tags as chips, each with a button that removes it, and **+ Add tag**. See [Tags](entity-operations.md#tags) |
+| **Search properties** | Shows only the rows whose name has the text, and every row of a section whose name has it |
 | Transform | Position, Rotation as X, Y and Z angles in degrees, Scale |
-| Tags | A button for each tag, which removes it, and **New tag**. See [Tags](entity-operations.md#tags) |
-| One section for each component, in alphabetical order | The values of that component, and a **Remove** button that takes the component away |
-| **Add Component** | A menu of the components that the entity does not have. See [Components](entity-operations.md#components) |
+| One section for each component, in alphabetical order | A header bar with the icon and name of the component and a menu: **Reset**, **Copy Values**, **Paste Values**, **Remove Component**. Then a row for each value |
+| **Add Component** | A list of the components that the entity does not have, with a search field, by origin: Engine, Game. See [Components](entity-operations.md#components) |
 
 - A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was.
 - A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. A component whose type the engine or the game describes has a control for the kind of each field, such as a list of choices, a colour or an entity of the scene ([Components of the game](entity-operations.md#components-of-the-game)). Any other value is shown as text and cannot be changed. The kind of a `RigidBody` and the shape of a `Collider` are lists to choose from ([Physics](entity-operations.md#physics)).
-- A long name of a field is cut short; the whole name is shown when the pointer is over it.
+- Names are written as words ("Emissive Intensity"), in a column of the same width in every section; dragging the edge of the column makes it wider or narrower everywhere. A long name is cut short; the whole name is shown when the pointer is over it.
+- A vector is one row of fields with the letters X, Y and Z on strips of the axis colours; dragging a letter, or the name of a number, changes the number. A colour is a swatch that opens a picker and its parts, in one row.
+- A value that differs from the default of its type has a blue dot before its name; **Reset to Default** in the menu of the name puts it back.
 - Each change is one undo step. One drag is one step, however long it lasts.
 
-With nothing selected the pane says "Nothing is selected". With several entities selected it says how many. With a file selected in the Assets pane it shows the path of the file.
+With nothing selected the pane says "Nothing selected" and how to select an entity. With several entities selected it says how many, and shows the transform and the components that they all have: a value in which they differ shows "—", and a value set there is set on each of them, as one undo step (ADR-0066). With a file selected in the Assets pane it shows the name and the path of the file.
 
 In play mode the fields are disabled.
 
