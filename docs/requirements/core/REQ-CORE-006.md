@@ -15,7 +15,7 @@ One module of `vibe-core` SHALL be the only code of the workspace that names the
 
 ## Rationale
 
-Seven crates listed the library `bevy_ecs` and imported from it, the prelude of the engine exported its types by its paths, and a game with a component of its own had to list the library in its own `Cargo.toml`, with the version of the engine. The library has a breaking release every few months. ADR-0012 makes it a private part of the core; this is the first part of that border.
+Seven crates listed the ECS library and imported from it, the prelude of the engine exported its types by its paths, and a game with a component of its own had to list the library in its own `Cargo.toml`, with the version of the engine. The library has a breaking release every few months. ADR-0012 makes it a private part of the core; this is the first part of that border.
 
 ## Acceptance criteria
 

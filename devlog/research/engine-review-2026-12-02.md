@@ -81,7 +81,7 @@ There is no render world, no visibility or culling stage, no batching or instanc
 - `vibe-scene` depends on `vibe-renderer` (and therefore wgpu) only to name component types.
 - `vibe-renderer` depends on `vibe-core` for `Plugin`, but its `RenderPlugin` does nothing useful; real rendering is wired in `vibe-engine`.
 - `vibe-ui` declares `vibe-renderer` and `vibe-input` and uses neither.
-- `vibe-editor` does not depend on `vibe-engine`, `vibe-physics` or `bevy_ecs`.
+- `vibe-editor` does not depend on `vibe-engine`, `vibe-physics` or the ECS library.
 
 ---
 
@@ -306,7 +306,7 @@ A getting-started that compiles and is tested in CI; a platform support matrix; 
 
 ### 7.1 Strengths
 
-- **Sensible technology choices**: `bevy_ecs`, wgpu, winit 0.30, rapier, glam, taffy — the same stack mature Rust engines use.
+- **Sensible technology choices**: an ECS library, wgpu, winit 0.30, rapier, glam, taffy — the same stack mature Rust engines use.
 - **Clean crate split with small public surfaces** and a deliberate prelude with an `advanced` escape hatch.
 - **Memory safety and panic hygiene**: one `unsafe` block in ~114k lines; almost no `unwrap`/`panic` in library code; errors mostly via `thiserror`.
 - **Uniform layout discipline**: every Rust↔WGSL struct checked matches; authors consistently avoid bare `vec3` fields.

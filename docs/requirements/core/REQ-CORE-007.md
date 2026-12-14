@@ -15,7 +15,7 @@ The engine SHALL define the type that names an entity of a running world, and ev
 
 ## Rationale
 
-`vibe_core::ecs::Entity` is the entity type of the library `bevy_ecs` under a name of the engine ([REQ-CORE-006](REQ-CORE-006.md)). A game holds values of the library, and so do `Parent`, `Children`, the collision events and the map from file ids to entities. A release of the library that changes its entity type changes all of them.
+`vibe_core::ecs::Entity` is the entity type of the ECS library under a name of the engine ([REQ-CORE-006](REQ-CORE-006.md)). A game holds values of the library, and so do `Parent`, `Children`, the collision events and the map from file ids to entities. A release of the library that changes its entity type changes all of them.
 
 ## Acceptance criteria
 

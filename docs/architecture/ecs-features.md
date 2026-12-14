@@ -10,7 +10,7 @@ Last compared with the code: 2026-12-09.
 
 | Column | Meaning |
 |---|---|
-| **Library** | `bevy_ecs` 0.15.4, the version that the engine builds with. A version number in the note is the later version that added the feature |
+| **Library** | Version 0.15.4 of the ECS library, the version that the engine builds with. A version number in the note is the later version that added the feature |
 | **Engine** | Whether the engine uses the feature, or has it by code of its own |
 | **Matters for** | The work that needs it, where one is known. Empty does not mean that it is not useful |
 

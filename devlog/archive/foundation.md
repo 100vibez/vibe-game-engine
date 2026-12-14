@@ -23,14 +23,14 @@ Workspace structure with 7 crates + examples.
 
 ## Phase 1: Core Foundation
 
-ECS foundation with bevy_ecs.
+ECS foundation on the ECS library.
 
 | Task | Notes |
 |------|-------|
 | winit integration | winit 0.30 with ApplicationHandler |
 | Game loop | RedrawRequested-based loop in app.rs |
 | Time resource | Delta, elapsed, frame_count tracking |
-| Schedule stages | bevy_ecs Schedule integration |
+| Schedule stages | Integration of the schedule of the ECS library |
 | Transform component | Position, rotation, scale + matrix ops |
 | GlobalTransform component | World-space computed transform |
 | Hierarchy (Parent/Children) | Entity hierarchy components |

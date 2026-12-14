@@ -730,7 +730,7 @@ memmap2 = "0.9"
 # crates/vibe-assets/Cargo.toml
 [dependencies]
 # Existing
-bevy_ecs.workspace = true
+# the ECS library, from the workspace
 glam.workspace = true
 gltf.workspace = true
 image.workspace = true

@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Vibe is a Cargo workspace of Rust crates. A game depends on `vibe-engine`, which re-exports the others. The engine stores game state in an ECS world from `bevy_ecs`, opens a window with `winit`, and draws with `wgpu`.
+Vibe is a Cargo workspace of Rust crates. A game depends on `vibe-engine`, which re-exports the others. The engine stores game state in an ECS world, opens a window with `winit`, and draws with `wgpu`.
 
 This page describes what the code does today.
 
@@ -82,7 +82,7 @@ What is missing:
 
 ## Threads
 
-Everything runs on the main thread: window events, systems and drawing. Each phase runs its systems one after another, because the multi-threaded executor of `bevy_ecs` is not enabled. Assets are loaded on the same thread, when they are first drawn.
+Everything runs on the main thread: window events, systems and drawing. Each phase runs its systems one after another, because the multi-threaded executor of the ECS library is not enabled. Assets are loaded on the same thread, when they are first drawn.
 
 ## Platforms
 
