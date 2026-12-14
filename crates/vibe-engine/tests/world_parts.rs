@@ -1,6 +1,6 @@
 //! The parts of a world on their way into the running world, where the way is not the
-//! plain one (REQ-SCENE-039): a unit that is refused, a component that names a later unit,
-//! and the order in which parts are asked for.
+//! plain one (REQ-SCENE-039): a unit that is refused, entities of the always loaded part
+//! that name each other, and the order in which parts are asked for.
 //!
 //! The games have the yard of `town_pack/yard.rs` as a world, in a pack that they read
 //! through a gate.
@@ -9,10 +9,14 @@ mod town_pack;
 
 use std::time::Duration;
 
+use serde_json::json;
 use town_pack::yard::{
     after_units, cell_state, game, is_ready, state, until_more, Gate, AT_ONCE, YARD,
 };
-use town_pack::{game_reading, load_point, named, names, open, run, Lock, Pack, DISTANCES, TOWN};
+use town_pack::{
+    block, game_reading, game_with, id, load_point, named, names, open, run, scene, sources, with,
+    worlds, Lock, Pack, DISTANCES, TOWN,
+};
 use vibe_engine::core::{App, Name};
 use vibe_engine::prelude::*;
 use vibe_engine::scene::{EntityIdMap, SceneError};
@@ -86,28 +90,45 @@ fn key_of(app: &mut App, name: &str) -> Option<String> {
     Some(key.0.clone())
 }
 
-/// A component that names an entity of a later unit of its part is read when the last
-/// unit of the part appears: a world that is open has it, as a part has that is spawned
-/// in one step. It is left out until then. The always loaded part has such units; in a
-/// cell the two entities are one unit (REQ-SCENE-040, `world_references.rs`).
+/// Criterion 6, in the always loaded part: an entity of that part whose component names
+/// another entity of the part appears with it, in one frame, and has the component in
+/// that frame. The three walls are each always loaded for their size, and the first has a
+/// lock that names the last. With a budget of zero the first and the last appear in one
+/// frame, and the wall between them in the next. No frame has the first without its lock.
 #[test]
-fn req_scene_039_a_component_that_names_a_later_unit_is_there_when_the_part_is() {
-    let (mut app, _) = game(Duration::ZERO);
-    let yard = open(&mut app, YARD);
-    assert_eq!(until_more(&mut app, 0), ["Wall A"]);
-    assert_eq!(key_of(&mut app, "Wall A"), None);
+fn req_scene_039_always_loaded_entities_that_name_each_other_appear_together() {
+    const WALLS: &str = "worlds/walls.vscene";
+    let wall = |number, name, z| block(number, name, 0.0, z, [100.0, 1.0, 1.0]);
+    let lock = with(wall(1, "North", 60.0), "Lock", json!({ "key": id(3) }));
+    let walls = vec![lock, wall(2, "Middle", 70.0), wall(3, "South", 80.0)];
+    let from = sources(vec![(WALLS, scene("Walls", walls))]);
+    let pack = Pack::build(&[], worlds(&[WALLS]), &from).expect("the pack is built");
+    let game = |budget| {
+        game_with(
+            &pack,
+            WorldLoadSettings {
+                budget,
+                ..DISTANCES
+            },
+        )
+    };
+    let mut app = game(Duration::ZERO);
+    let world = open(&mut app, WALLS);
+
+    assert_eq!(until_more(&mut app, 0), ["North", "South"]);
+    assert_eq!(key_of(&mut app, "North").as_deref(), Some("South"));
+    assert!(matches!(state(&app, world), WorldState::Waiting));
     app.update();
-    assert_eq!(key_of(&mut app, "Wall A"), None);
-    assert!(matches!(state(&app, yard), WorldState::Waiting));
-    app.update();
-    assert!(state(&app, yard).is_open());
-    assert_eq!(key_of(&mut app, "Wall A").as_deref(), Some("Wall C"));
+    assert_eq!(names(&mut app), ["Middle", "North", "South"]);
+    assert!(state(&app, world).is_open());
+    assert_eq!(key_of(&mut app, "North").as_deref(), Some("South"));
 
     // With everything in one frame, the same.
-    let (mut app, _) = game(AT_ONCE);
-    let yard = open(&mut app, YARD);
-    run(&mut app, &[yard]);
-    assert_eq!(key_of(&mut app, "Wall A").as_deref(), Some("Wall C"));
+    let mut app = game(AT_ONCE);
+    let world = open(&mut app, WALLS);
+    assert_eq!(until_more(&mut app, 0), ["Middle", "North", "South"]);
+    assert!(state(&app, world).is_open());
+    assert_eq!(key_of(&mut app, "North").as_deref(), Some("South"));
 }
 
 /// The cells of a world are asked for once the world is open, and not before: while the

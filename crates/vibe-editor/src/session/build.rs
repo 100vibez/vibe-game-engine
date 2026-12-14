@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use vibe_assets::project::{GameConfig, GameProgram, Project, ProjectPacks};
-use vibe_engine::{BUILD_PACKS, START_SCENE, WRITE_COMPONENT_TYPES};
+use vibe_engine::{BUILD_PACKS, REPORT_SHOWN, START_SCENE, WRITE_COMPONENT_TYPES};
 
 use crate::game_process::{game_command, GameLine, GameStream};
 use crate::project_build::{
@@ -28,6 +28,7 @@ use crate::project_build::{
     program_of, staging_folder, swap_in, write_build_project, BuiltProgram,
 };
 
+use super::activity::{Outcome, Stage, Task};
 use super::game::Purpose;
 use super::{EditorSession, NoticeLevel};
 
@@ -160,6 +161,7 @@ impl EditorSession {
         };
         let message = format!("Building the project into {}", plan.build.display());
         self.notify(NoticeLevel::Info, message);
+        self.begin_task(Task::Build, Stage::Preparing);
         let source = match plan.game.program_in(&plan.root) {
             Ok(GameProgram::Cargo {
                 package,
@@ -217,6 +219,8 @@ impl EditorSession {
                 command.env_remove(START_SCENE);
                 command.env_remove(WRITE_COMPONENT_TYPES);
                 command.env_remove(BUILD_PACKS);
+                command.env(REPORT_SHOWN, "1");
+                self.begin_task(Task::RunBuild, Stage::Starting);
                 self.start_run(command, Purpose::RunBuild, "Running the build")
             }
             Err(error) => {
@@ -258,7 +262,8 @@ impl EditorSession {
             BuildStep::Packs { plan, program } => self.start_finish(plan, program),
             BuildStep::Finish { plan } => {
                 let message = format!("Built the project into {}", plan.build.display());
-                self.notify(NoticeLevel::Info, message);
+                self.notify(NoticeLevel::Info, message.clone());
+                self.end_task(Outcome::Done(message));
                 true
             }
         };
@@ -266,6 +271,7 @@ impl EditorSession {
 
     /// Reports the end of the game of the build.
     pub(super) fn finish_run_of_build(&mut self, failure: Option<String>) {
+        self.end_start_of_game(failure.as_deref());
         match failure {
             None => self.notify(NoticeLevel::Info, "The build ended"),
             Some(failure) => {
@@ -320,8 +326,10 @@ impl EditorSession {
                 manifest,
             } => (package, bin, manifest),
         };
-        let command =
+        let mut command =
             cargo_build_command(&plan.root, &package, bin.as_deref(), manifest.as_deref());
+        command.env_remove(REPORT_SHOWN);
+        self.enter_stage(Stage::Compiling);
         let step = BuildStep::Program {
             plan,
             package,
@@ -349,6 +357,7 @@ impl EditorSession {
             plan,
             program: name,
         };
+        self.enter_stage(Stage::Copying);
         self.start_build_files(copy, step)
     }
 
@@ -366,6 +375,8 @@ impl EditorSession {
         command.env(BUILD_PACKS, &plan.staging);
         command.env_remove(START_SCENE);
         command.env_remove(WRITE_COMPONENT_TYPES);
+        command.env_remove(REPORT_SHOWN);
+        self.enter_stage(Stage::WritingPacks);
         let step = BuildStep::Packs { plan, program };
         self.start_build_run(command, step, "Writing the packs")
     }
@@ -384,6 +395,7 @@ impl EditorSession {
             write_build_project(file, config, staging, &program, &at.game)?;
             swap_in(staging, &at.build)
         };
+        self.enter_stage(Stage::Finishing);
         self.start_build_files(finish, BuildStep::Finish { plan })
     }
 
@@ -413,7 +425,9 @@ impl EditorSession {
     /// Removes what the build made, and says why it failed. Returns `false`.
     fn build_failed(&mut self, plan: &BuildPlan, reason: &str) -> bool {
         plan.abandon();
-        self.notify(NoticeLevel::Error, format!("The build failed: {reason}"));
+        let message = format!("The build failed: {reason}");
+        self.notify(NoticeLevel::Error, message.clone());
+        self.fail_task(message);
         false
     }
 }

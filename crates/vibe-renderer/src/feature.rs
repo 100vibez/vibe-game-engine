@@ -28,7 +28,8 @@ pub trait RenderFeature: Send + Sync + 'static {
 /// What a feature reads that is only made when some feature asks for it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Reads {
-    /// The normals and the roughness of solid surfaces, written with their depth.
+    /// The normals and the roughness of solid surfaces, written with their depth. A frame
+    /// with [`Surface::None`](crate::Surface::None) has none.
     pub normals: bool,
     /// The pyramid of depth, for passes that march a ray over the picture.
     pub depth_pyramid: bool,

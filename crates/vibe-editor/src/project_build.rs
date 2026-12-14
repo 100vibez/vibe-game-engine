@@ -11,6 +11,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::cargo_output::show_cargo_progress;
+
 pub use files::{
     copy_program, is_inside, prepare_staging, staging_folder, swap_in, write_build_project,
 };
@@ -29,7 +31,8 @@ pub fn build_folder(root: &Path) -> PathBuf {
 /// are given, and `--message-format=json-render-diagnostics`, so that Cargo writes its
 /// errors as it always does on the error output and says on the standard output which
 /// programs it built. It runs in the folder of the project. `cargo` is the program that the
-/// environment variable `CARGO` names, or else `cargo` on the path, as for Play.
+/// environment variable `CARGO` names, or else `cargo` on the path, as for Play, and it
+/// writes its progress line also into the pipe ([`show_cargo_progress`]).
 #[must_use]
 pub fn cargo_build_command(
     root: &Path,
@@ -49,6 +52,7 @@ pub fn cargo_build_command(
     command
         .arg("--message-format=json-render-diagnostics")
         .current_dir(root);
+    show_cargo_progress(&mut command);
     command
 }
 
@@ -138,6 +142,8 @@ mod tests {
         ];
         assert_eq!(arguments(&command), expected);
         assert_eq!(command.get_current_dir(), Some(root));
+        let when = crate::cargo_output::tests::env_of(&command, "CARGO_TERM_PROGRESS_WHEN");
+        assert_eq!(when.as_deref(), Some("always"), "REQ-EDITOR-085");
         let plain = cargo_build_command(root, "one", None, None);
         assert_eq!(
             arguments(&plain)[..4],

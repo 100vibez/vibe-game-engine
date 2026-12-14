@@ -44,3 +44,4 @@ mod text_on_screen;
 mod texture_mapping;
 mod texture_settings;
 mod textures;
+mod without_surface;

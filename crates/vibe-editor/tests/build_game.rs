@@ -24,7 +24,7 @@ use vibe_engine::scene::{ComponentData, EntityData, SceneDocument};
 use vibe_engine::{component_registry, Game, InitialSceneError, ScenePack, BUILD_PACKS};
 
 use crate::play_game::{has, step_until, wait_until, Notices};
-use crate::support::{click_menu, harness_of, is_disabled};
+use crate::support::{click_menu_once, harness_of, is_disabled};
 
 /// A component type of the game, which the editor does not know.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -322,11 +322,11 @@ fn req_editor_082_the_file_menu_builds_and_runs() {
     let other = TempDir::new().expect("temp dir");
     let session = session_building(&other, game_of("program_that_builds"));
     let mut harness = harness_of(EditorShell::new(session));
-    click_menu(&mut harness, "File", "Build");
+    click_menu_once(&mut harness, "File", "Build");
     assert!(harness.state().session.game_running());
     step_until(&mut harness, |shell| !shell.session.game_running());
     assert!(harness.state().session.has_build());
-    click_menu(&mut harness, "File", "Run Build");
+    click_menu_once(&mut harness, "File", "Run Build");
     assert!(harness.state().session.game_running());
     step_until(&mut harness, |shell| !shell.session.game_running());
 }

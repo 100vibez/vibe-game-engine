@@ -3,21 +3,19 @@
 //!
 //! The yard has three walls that are too long for the grid, so they are always loaded,
 //! each a unit of its own. It has five units in one cell, at x and z of 1 to 5; the third
-//! is an entity with two entities under it. The first wall has a lock that names the last
-//! wall.
+//! is an entity with two entities under it.
 
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, ThreadId};
 use std::time::Duration;
 
-use serde_json::json;
 use vibe_engine::assets::AssetReader;
 use vibe_engine::core::App;
 use vibe_engine::prelude::*;
 use vibe_engine::scene::{Cell, SceneDocument};
 
-use super::{block, game_reading, id, names, point, scene, sources, with, worlds, Pack, DISTANCES};
+use super::{block, game_reading, id, names, point, scene, sources, worlds, Pack, DISTANCES};
 
 pub const YARD: &str = "worlds/yard.vscene";
 pub const WALLS: [&str; 3] = ["Wall A", "Wall B", "Wall C"];
@@ -29,10 +27,8 @@ pub const THE_CELL: Cell = Cell {
 
 pub fn yard() -> SceneDocument {
     let wall = |number, name, z| block(number, name, 0.0, z, [100.0, 1.0, 1.0]);
-    let lock = |entity, key| with(entity, "Lock", json!({ "key": id(key) }));
     let entities = vec![
-        // The lock names an entity of a later unit of its part.
-        lock(wall(1, "Wall A", 60.0), 3),
+        wall(1, "Wall A", 60.0),
         wall(2, "Wall B", 70.0),
         wall(3, "Wall C", 80.0),
         point(11, "One", 1.0, 1.0),

@@ -100,16 +100,12 @@ struct OpenWorld {
 /// the running world, until the budget of the frame is used
 /// ([`WorldLoadSettings::budget`]). A unit is an entity with everything under it, as the
 /// build step made it. Two of these are one unit when a component of the one names an
-/// entity of the other ([`EntityRef`](crate::scene::EntityRef)). A unit appears whole: no
-/// system sees a part of a unit, and no entity appears between two systems of one frame.
-/// A cell is [`CellState::Loaded`] in the frame in which its last unit appears, and a
-/// world is [`WorldState::Open`] in the frame in which the last unit of its always loaded
-/// part appears. The cells of a world are loaded once it is open.
-///
-/// In the always loaded part one thing of a unit can come later: a component that names
-/// an entity of a unit of that part that is not there yet. An entity that is always
-/// loaded for its size is a unit of its own there. The component is put on its entity in
-/// the frame in which the last unit of the part appears, so an open world has all of it.
+/// entity of the other ([`EntityRef`](crate::scene::EntityRef)), in a cell and in the
+/// always loaded part. A unit appears whole: no system sees a part of a unit, and no
+/// entity appears between two systems of one frame. A cell is [`CellState::Loaded`] in
+/// the frame in which its last unit appears, and a world is [`WorldState::Open`] in the
+/// frame in which the last unit of its always loaded part appears. The cells of a world
+/// are loaded once it is open.
 ///
 /// Cells are read in the order of their distance to a load point, the nearest first, and
 /// of the cells that were read the nearest gets its units first.
