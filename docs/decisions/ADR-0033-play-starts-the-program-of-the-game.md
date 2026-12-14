@@ -20,11 +20,16 @@ What exists, checked on `develop` at 9f8bec4:
 
 ### How shipped engines do it
 
-- **Godot.** The editor runs the project in a separate process of the same Godot program, so that a game that crashes does not take the editor down ([game embedding](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html)). The program is given the project by `--path` and the scene to start by `--scene` or as a plain argument ([command line](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html)). The start scene of a game is the setting `application/run/main_scene`; the setting `editor/run/main_run_args` adds arguments to the command line of the game when the editor runs it, and its placeholder `%command%` lets another program wrap Godot's own command line, as in `prime-run %command%` ([ProjectSettings](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html)).
-- **Fyrox**, in Rust. A project made by `fyrox-template` is a Cargo workspace with the crates `game`, `editor` and `executor`, among others; the executor is the program of the game on a PC ([scripting](https://fyrox-book.github.io/beginning/scripting.html)). "The editor calls `cargo` commands to build and run your game in a separate process", so that it does not crash when the game does ([editor overview](https://fyrox-book.github.io/beginning/editor_overview.html)). The commands are build profiles of the editor's settings; the profile Debug builds with `cargo build --package executor` and runs `cargo run --package executor` ([fyrox-build-tools](https://docs.rs/crate/fyrox-build-tools/1.0.1/source/src/lib.rs), [build settings](https://docs.rs/crate/fyroxed_base/1.0.0/source/src/settings/build.rs)). In play mode the editor passes the path of the scene to the executor ([executor](https://fyrox-book.github.io/scripting/executor.html)).
-- **Unreal.** Standalone Game "launches the game in a standalone version outside of the Editor" ([playing in the editor](https://dev.epicgames.com/documentation/en-us/unreal-engine/playing-and-simulating-in-unreal-engine)). The program is the editor's own executable in game mode, given the project file and the map: `UnrealEditor.exe MyGame.uproject /Game/Maps/BonusMaps/BonusMap.umap -game` ([command-line arguments](https://dev.epicgames.com/documentation/unreal-engine/command-line-arguments-in-unreal-engine), [running Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/running-unreal-engine)). The Play In Editor settings have "Additional Launch Parameters", which are "included as part of the command line for standalone games" ([Play In Editor settings](https://dev.epicgames.com/documentation/en-us/unreal-engine/play-in-editor-settings-in-unreal-engine)).
+Three shipped engines were looked at, one of them written in Rust.
 
-All three start the game as a program of its own, give it the project first and the scene to start, and let the project add arguments. Godot and Unreal start a program that they ship; Fyrox, like this engine, has a program for each game, and starts it through Cargo, which builds it first when it has changed.
+All three start the game as a program of its own, give it the project first and the scene to start, and let the project add arguments. Two start a program that they ship, the editor's own program run as the game; the third, like this engine, has a program for each game, and starts it through Cargo, which builds it first when it has changed.
+
+- **Why a program of its own.** Two of the three say it: the editor does not go down when the game crashes.
+- **The project and the scene.** One names the project by an argument, and the scene to start by another argument or as a plain argument. One gives the project file and the map as arguments, with a switch for the game. The third passes the path of the scene to the program of the game.
+- **More arguments.** One has a setting of the project that adds arguments to the command line of the game when the editor runs it; a placeholder in it lets another program wrap the whole command line. One has a setting for more parameters, which are added to the command line of a game that is started outside the editor.
+- **The commands of the third.** Its project is a Cargo workspace with crates for the game, for the editor and for the program of the game on a PC, among others. The editor calls `cargo` commands to build and run the game. The commands are build profiles of the editor's settings; the debug profile builds with `cargo build --package <program>` and runs with `cargo run --package <program>`.
+
+What each of them does, with the sources, is kept outside this repository.
 
 `cargo run` on Unix replaces its own process with the program (checked with Cargo 1.100 on macOS: the program has the process id that the editor started; Cargo's `exec_replace`), so ending that process ends the game. On Windows Cargo starts the program as a child in a job object that ends with Cargo.
 
@@ -32,8 +37,8 @@ All three start the game as a program of its own, give it the project first and 
 
 ### 1. Where the project file names the program
 
-1. **A section `[game]` that names either a Cargo package or a built program.** `package`, with `bin` when the package has several programs and `manifest` when the project is not inside the workspace of the package, is run by `cargo run`; `program` is the path of a built program, against the folder of the project. `arguments` are given to the game in both forms. Cargo builds the game when it has changed, as Fyrox does; a built program serves a game that is not built by Cargo, or a build that is not the one of the workspace.
-2. **A command line**, as Godot's `main_run_args` with `%command%` and Fyrox's build profiles. Anything can be run, but the editor would have to parse or template a line, and the project file would hold a line of the shell that differs between systems.
+1. **A section `[game]` that names either a Cargo package or a built program.** `package`, with `bin` when the package has several programs and `manifest` when the project is not inside the workspace of the package, is run by `cargo run`; `program` is the path of a built program, against the folder of the project. `arguments` are given to the game in both forms. Cargo builds the game when it has changed; a built program serves a game that is not built by Cargo, or a build that is not the one of the workspace.
+2. **A command line.** Anything can be run, but the editor would have to parse or template a line, and the project file would hold a line of the shell that differs between systems.
 3. **Only a Cargo package.** Enough for the demo; a game that is built in another way, or a program that a test makes, could not be played.
 4. **Only a built program.** The user builds the game before each Play, or the editor builds it with a command that the project file would have to name too.
 5. **The `Cargo.toml` of the game names the project**, and the editor finds the package by searching the workspace. The project would not say which program plays it, and the search would read files outside the project.
@@ -41,14 +46,14 @@ All three start the game as a program of its own, give it the project first and 
 ### 2. How the game is given the scene to start
 
 1. **An environment variable, `VIBE_START_SCENE`**, read by the engine in `Game`, as `VIBE_WRITE_COMPONENT_TYPES` is. Every game made with `Game` opens the scene without code of its own, and the arguments stay the game's.
-2. **An argument**, as Godot's `--scene` and the map of Unreal. Each game would have to parse it and pass it to the engine; the demo takes its first argument already.
+2. **An argument.** Each game would have to parse it and pass it to the engine; the demo takes its first argument already.
 3. **The editor changes the start scene of the project file** for the time of Play. It changes a file in git, and a crash of the editor leaves it changed.
 
 ### 3. How the editor starts and watches the program
 
 1. **A child process with its output read on two threads**, one for the standard output and one for the error output, which send each line through a channel. The interface takes the lines and asks whether the process has ended, once a frame, without waiting. Stop ends the process.
 2. **The same, read on the interface's thread**, with pipes that do not block. Not portable in the standard library of Rust.
-3. **A protocol** between the editor and the game, as Godot's remote debugger. Needed to see the running game in the editor, not to start and stop it (ADR-0028, not decided there either).
+3. **A protocol** between the editor and the game. Needed to see the running game in the editor, not to start and stop it (ADR-0028, not decided there either).
 
 ### 4. When the component types are written
 
@@ -90,7 +95,7 @@ The public names are for the maintainer to choose: `GameConfig` with `cargo`, `b
 
 ## Not decided here
 
-- A build profile for Play, such as `--release`, as the profiles of Fyrox. The section can gain a field for it.
-- Whether the window of the game is shown inside the editor, as Godot 4.4 does (ADR-0028).
-- Several programs for one project, as Fyrox's executors for Android and the web.
+- A build profile for Play, such as `--release`. The section can gain a field for it.
+- Whether the window of the game is shown inside the editor (ADR-0028).
+- Several programs for one project, such as one for Android and one for the web.
 - Pausing the running game from the editor.

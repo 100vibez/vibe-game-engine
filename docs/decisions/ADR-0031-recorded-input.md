@@ -14,26 +14,26 @@ Every milestone of the demo ends with a playthrough test: a level is played from
 - **In place of the devices.** A playthrough that runs with a window must not take a key from the person at the machine, or the pointer that crosses the window.
 - **Every reader of the input.** The window reports arrive as the event `WindowReport`. The systems of `InputPlugin` turn them into `Keyboard`, `Mouse` and `Touches`; the system of `CursorGrab` reads the focus and the release key from them; a game may read them too.
 
-What other engines do:
+What other engines do. Three shipped engines were looked at, and the recorded demos that games have had since the 1990s:
 
-- **Unity's Input System:** `InputEventTrace` records the events of the devices with their time and the frame they came in, and writes them to a file. Its `ReplayController` plays them either according to their times (`PlayAllEventsAccordingToTimestamps`), or one recorded frame in each update (`PlayAllFramesOneByOne`), on devices that it makes for the replay, not the real ones (`WithAllDevicesMappedToNewInstances`). `finished` and `OnFinished` say when it is done. `Time.captureDeltaTime` gives every frame the same length.
-- **Unreal:** `-UseFixedTimeStep` with `-FPS=60` (and `-Deterministic`, which adds a fixed seed) gives every frame the same length whatever the clock says. Its demo recording records the replicated state of a networked game, not input. Automation tests inject input at the level of actions (Enhanced Input's `InjectInputForAction`). Users report that with a fixed step a frame does not wait for its time, so the game runs faster than real time on a fast machine.
-- **Godot:** `--fixed-fps <fps>` "forces a fixed number of frames per second" and "disables real-time synchronization". `Input.parse_input_event` injects an event. There is no recorder.
-- **Doom and the games after it:** a demo is one record of input for each tic of 1/35 s, and the game steps one tic at a time. A demo plays the same on every machine as long as the code of the game is the same; a changed game makes old demos part from their run ("desync").
+- **Recording.** One of the three records the events of the devices with their time and the frame they came in, and writes them to a file. One records the replicated state of a networked game, not input. One has no recorder.
+- **Playing.** The engine that records input plays the events either according to their times, or one recorded frame in each update, on devices that it makes for the replay, not the real ones, and says when it is done. The other two can inject input: one an event, the other the value of an action, in its automation tests.
+- **Frames of one length.** All three can give every frame the same length whatever the clock says; one of them has a switch that adds a fixed seed. One says that this "disables real-time synchronization". Users of another report that with a fixed step a frame does not wait for its time, so the game runs faster than real time on a fast machine.
+- **The demos of games.** In games since the 1990s a demo is one record of input for each tick, 1/35 s in the game that was looked at, and the game steps one tick at a time. A demo plays the same on every machine as long as the code of the game is the same; a changed game makes old demos part from their run ("desync").
 
 ## Options considered
 
 ### What a frame of a recording is
 
-1. **Reports with their time,** played when the time of the playing app reaches it (Unity's first way). The frames of the playing app fall at other times, so a report lands in another frame and another step. Not the same run.
-2. **One record for each frame, with the length of the frame** (Unity's second way, with `captureDeltaTime` set from the file). The same run, also when the recorded frames had different lengths. Each frame stores its length; a file written by hand or by code has to give lengths that add up to whole steps, or a step falls in another frame.
-3. **One record for each frame, and each frame exactly one fixed step long, both when recording and when playing** (Doom, Unreal's fixed time step, Godot's fixed frames). Frame n of the file is step n of physics. The file needs no lengths, only the step.
+1. **Reports with their time,** played when the time of the playing app reaches it. The frames of the playing app fall at other times, so a report lands in another frame and another step. Not the same run.
+2. **One record for each frame, with the length of the frame.** The same run, also when the recorded frames had different lengths. Each frame stores its length; a file written by hand or by code has to give lengths that add up to whole steps, or a step falls in another frame.
+3. **One record for each frame, and each frame exactly one fixed step long, both when recording and when playing**, as in the demos of games. Frame n of the file is step n of physics. The file needs no lengths, only the step.
 
 ### What is recorded
 
 1. **The reports of the window** (`WindowReport`, without the size of the window): every reader gets the same, the input systems, `CursorGrab` and a game that reads reports.
 2. **The state of keyboard, mouse and touch in each frame.** `CursorGrab` and a game that reads reports would see the devices.
-3. **The values of the actions** (Unreal's injection). The run would not depend on the bindings, but the keys, the cursor and a game that reads `Keyboard` would not be recorded.
+3. **The values of the actions.** The run would not depend on the bindings, but the keys, the cursor and a game that reads `Keyboard` would not be recorded.
 
 ### How the devices are kept out while a recording plays
 
@@ -73,7 +73,7 @@ The public names are for the maintainer to choose: in `vibe-input`, `InputRecord
 
 - A test plays a level with `player.play_file(path)` and runs `App::update` until `has_ended`, without a window; the run takes as long as its frames take to compute, not the time they stand for.
 - A recording is the input of the keys, not of the actions: a run played with other bindings is another run. A playthrough test uses the bindings of the game and does not read the file of a player.
-- A recording belongs to one version of the game, as a Doom demo does. A change of a level, of a speed or of the order of systems can make an old recording miss the exit. The playthrough test then fails, and the recording is made again. That is the purpose of the test, and it costs a person a run of the level.
+- A recording belongs to one version of the game, as the demo of a game does. A change of a level, of a speed or of the order of systems can make an old recording miss the exit. The playthrough test then fails, and the recording is made again. That is the purpose of the test, and it costs a person a run of the level.
 - Every `App` with `InputPlugin` has two more systems at the start of the phase `Input`, before the clock, and two more resources. The clock is no longer the first system of the frame.
 - The window loop reads one resource before it hands over a report. Until now it only handed over.
 - While a recording plays, the person at the machine cannot take over. A key that ends the playing early is for the game to add, with `stop`.

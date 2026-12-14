@@ -17,6 +17,7 @@ mod layout;
 mod menu;
 mod pane_tabs;
 mod panes;
+mod play_frame;
 mod project_settings;
 mod saved_layout;
 mod scene_tabs;
@@ -24,6 +25,7 @@ mod status;
 mod task_paint;
 mod task_toast;
 pub mod theme;
+mod top_bar;
 mod viewport;
 
 use egui_tiles::Tree;
@@ -107,7 +109,10 @@ impl EditorShell {
         self.shortcuts(&ctx);
         self.autosave(&ctx);
         self.watch_game(&ctx);
-        egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
+        egui::Panel::top("top_bar")
+            .exact_size(theme::tokens::TOP_BAR_HEIGHT)
+            .frame(top_bar::frame())
+            .show(ui, |ui| self.top_bar(ui));
         egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
         let status =
             egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
