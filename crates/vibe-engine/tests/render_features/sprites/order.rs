@@ -4,7 +4,7 @@ use super::stage::*;
 use crate::common::*;
 use vibe_engine::core::Transform;
 use vibe_engine::math::{Quat, Vec3, Vec4};
-use vibe_engine::renderer::{Mesh, Sprite, TextInWorld, TextLook};
+use vibe_engine::renderer::{DirectionalLight, Mesh, Sprite, TextInWorld, TextLook};
 
 /// A rectangle of `size` units in one colour.
 fn plate(color: [u8; 3], size: f32) -> Sprite {
@@ -50,9 +50,12 @@ fn req_rnd_045_solid_objects_hide_sprites_and_sprites_hide_no_solid_object() {
         let solid = glowing(Vec3::new(0.0, 1.0, 0.0), 1.0);
         let world = stage.renderer.world_mut();
         let cube = world.spawn((cube(10.0), Mesh::cube(), solid));
+        // A sun without light: a scene without any light gets one of π lux from the engine
+        // (ADR-0040), which the black cube would reflect. So the cube shows its glow alone.
+        let dark = DirectionalLight::default().with_intensity(0.0);
+        world.spawn((Transform::default(), dark));
         stage.add(plate(RED, 40.0), Transform::default());
         let screen = stage.shoot();
-        // The cube reflects a little light.
         let cube_color = screen.at(0.5, 0.5);
         assert!(is_near(cube_color, GREEN, 12), "the cube: {cube_color:?}");
         screen.shows([17.0, 0.5], RED, "the sprite beside it");

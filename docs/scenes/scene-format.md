@@ -295,7 +295,7 @@ A primitive is only drawn when the entity also has a `Material`. A model file wi
 | `metallic` | Number | `0.0` |
 | `roughness` | Number | `0.5` |
 | `emissive` | `[r, g, b]` | `[0, 0, 0]` |
-| `emissive_intensity` | Number | `1.0` |
+| `emissive_intensity` | Number, cd/m² for a white `emissive` | `1.0` |
 | `normal_scale` | Number | `1.0` |
 | `ao_strength` | Number | `1.0` |
 | `alpha_cutoff` | Number | None |
@@ -307,7 +307,7 @@ The colour field is `base_color`. A field called `color` is not read, and the ma
 
 ### Lights
 
-Every field of these three components can be left out. Angles are in radians, unlike the camera's `fov`.
+Every field of these three components can be left out. Angles are in radians, unlike the camera's `fov`. `intensity` is in lux for a `DirectionalLight` and in candela for a `PointLight` or a `SpotLight`; `range` and `shadow_distance` are in metres ([Light Units and Exposure](../rendering/light-units.md)).
 
 | Component | Field | Type | Default |
 |---|---|---|---|
@@ -353,7 +353,15 @@ They are read with the rules of a component that the spawner knows ([REQ-RND-032
 "Skybox": { "intensity": 1.0 }
 ```
 
-`intensity` is required. See [Image-Based Lighting](../rendering/ibl.md).
+`intensity` is required. Without a picture, the sky is that of a clear day lit by the first directional light. With a picture, `"illuminance": 20000.0` scales it to give a horizontal surface that many lux without its sun, which it cuts off ([Light Units and Exposure](../rendering/light-units.md#the-sky)). See [Image-Based Lighting](../rendering/ibl.md).
+
+### CameraExposure
+
+```json
+"CameraExposure": { "ev100": 15.0 }
+```
+
+On the entity of a camera: the exposure in EV100 when that camera is active. Without it, the light is shown as it is. See [Light Units and Exposure](../rendering/light-units.md#exposure).
 
 ### TextOnScreen
 

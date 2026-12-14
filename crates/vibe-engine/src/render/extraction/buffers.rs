@@ -1,6 +1,7 @@
 //! The buffers of the view and the scene, made in the first frame and written with what was
 //! read from the world in the next ones (#382).
 
+use glam::Vec3;
 use std::sync::Arc;
 
 use vibe_renderer::fog::{FogSettings, FogUniform};
@@ -24,6 +25,9 @@ pub(crate) struct FrameData<'a> {
     pub mixes_frames: bool,
     /// Whether the sky is drawn from its picture, not in one colour.
     pub sky_visible: bool,
+    /// The disc of the sun in the sky: the direction towards it, and the illuminance that it
+    /// gives, with the exposure of the camera.
+    pub sun_disc: Option<(Vec3, f32)>,
     /// The light of the scene, with the lamps that cast shadows given their layers.
     pub lighting: &'a Lighting,
     /// The fog of the scene.
@@ -128,11 +132,22 @@ struct Contents<'a> {
     contact_shadow: ContactShadowUniform,
 }
 
+/// The sky as the camera sees it, with the disc of the sun if it has one.
+fn sky_uniform(data: &FrameData<'_>) -> SkyboxUniform {
+    let sky = data.sky_camera;
+    let uniform = SkyboxUniform::new(sky.view, sky.projection, sky.position, data.sky_visible);
+    match data.sun_disc {
+        Some((towards, illuminance)) => uniform.with_sun(towards, illuminance),
+        None => uniform,
+    }
+}
+
 impl<'a> Contents<'a> {
     fn new(data: &FrameData<'a>) -> Self {
         let camera = data.camera;
         let mut camera_uniform =
             CameraUniformPbr::from_matrices(camera.view, camera.projection, camera.position);
+        camera_uniform.exposure[0] = data.lighting.uniform.exposure;
         // The material shaders read the bias from the unused fourth part of the position.
         camera_uniform.camera_position[3] = if data.mixes_frames {
             TEXTURE_LOD_BIAS
@@ -146,12 +161,11 @@ impl<'a> Contents<'a> {
         let mut lighting = data.lighting.uniform;
         lighting.clusters = clusters.uniform;
 
-        let sky = data.sky_camera;
         let contact_shadow = contact_shadow(data.config);
 
         Self {
             camera: camera_uniform,
-            sky: SkyboxUniform::new(sky.view, sky.projection, sky.position, data.sky_visible),
+            sky: sky_uniform(data),
             lighting,
             lists: clusters.lists,
             lamps,

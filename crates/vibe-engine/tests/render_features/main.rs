@@ -14,6 +14,8 @@ mod camera_and_meshes;
 mod camera_view;
 mod changes;
 mod common;
+mod daylight;
+mod daylight_picture;
 mod debug_views;
 mod exposure;
 mod game_features;

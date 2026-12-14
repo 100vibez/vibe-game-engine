@@ -12,8 +12,8 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::csm::CsmConfig;
 use vibe_engine::renderer::work::FrameCounts;
 use vibe_engine::renderer::{
-    DirectionalLight, Mesh, MeshData, MeshSource, PrimitiveType, QualityTier, RenderConfig,
-    SunShadows,
+    DebugSettings, DirectionalLight, Mesh, MeshData, MeshSource, PrimitiveType, QualityTier,
+    RenderConfig, SunShadows,
 };
 
 /// The camera, which the maps are around. It looks along -Z, and the objects are at +Z.
@@ -23,9 +23,15 @@ const SPHERE: PrimitiveType = PrimitiveType::Sphere { subdivisions: 16 };
 /// More frames than an object has to stand still for until it counts as one that does.
 const SETTLED: u32 = 31;
 
+/// The sky is a dark one that does not follow the sun (REQ-RND-048), so that turning the sun
+/// draws the shadow maps and not the maps of the sky, and the shadows are dark.
 fn config_with(cascades: CsmConfig) -> RenderConfig {
     RenderConfig {
         sun_shadows: SunShadows::Cascades(cascades),
+        debug: DebugSettings {
+            uniform_sky: Some(0.0),
+            ..Default::default()
+        },
         ..Default::default()
     }
 }
@@ -92,7 +98,11 @@ impl Drawn {
 /// A renderer, and what its frames draw without shadow maps.
 struct Maps {
     renderer: HeadlessRenderer,
+    /// What the first frame draws without shadow maps: the maps of the sky as well.
+    without_first: FrameCounts,
     without: FrameCounts,
+    /// Whether a frame was drawn.
+    started: bool,
     /// The shape of the sphere.
     sphere: PrimitiveType,
 }
@@ -100,11 +110,15 @@ struct Maps {
 impl Maps {
     fn new(sphere: Vec3, config: &RenderConfig) -> Option<Self> {
         let mut without = scene(sphere, false).renderer(config)?;
-        without.run(2).expect("frames should render");
+        without.run(1).expect("frames should render");
+        let without_first = without.frame_counts();
+        without.run(1).expect("frames should render");
         let renderer = scene(sphere, true).renderer(config);
         Some(Self {
             renderer: renderer.expect("there is a GPU"),
+            without_first,
             without: without.frame_counts(),
+            started: false,
             sphere: SPHERE,
         })
     }
@@ -116,9 +130,15 @@ impl Maps {
         let cube = triangles(&PrimitiveType::Cube);
         let sphere = triangles(&self.sphere);
         assert!(15 * cube < sphere, "the cubes and the sphere are mixed up");
-        let drawn = counts.triangles - self.without.triangles;
+        let without = if self.started {
+            &self.without
+        } else {
+            &self.without_first
+        };
+        self.started = true;
+        let drawn = counts.triangles - without.triangles;
         if drawn == 0 {
-            assert_eq!(counts.draw_calls, self.without.draw_calls);
+            assert_eq!(counts.draw_calls, without.draw_calls);
         }
         let (spheres, cubes) = (drawn / sphere, drawn % sphere / cube);
         let still = (0..4).filter(|map| cubes >> map & 1 == 1);
@@ -128,6 +148,7 @@ impl Maps {
     /// Draws frames until every object counts as still.
     fn settle(&mut self) {
         self.renderer.run(SETTLED).expect("frames should render");
+        self.started = true;
     }
 
     fn sphere(&mut self) -> Entity {

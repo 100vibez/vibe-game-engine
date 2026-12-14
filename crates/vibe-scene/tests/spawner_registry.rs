@@ -122,6 +122,11 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     assert_eq!(world.get::<Sprite>(entity(lamp)), Some(&Sprite::default()));
     assert!(world.get::<TextInWorld>(entity(lamp)).is_some());
     assert!(world.get::<TextOnScreen>(entity(lamp)).is_some());
+    assert_built_in_names();
+}
+
+/// The names that the registry knows without a registration.
+fn assert_built_in_names() {
     let registry = ComponentRegistry::with_builtins();
     let mut names: Vec<&str> = registry.registered_names().collect();
     names.sort_unstable();
@@ -130,6 +135,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
         [
             "AlwaysLoaded",
             "Camera",
+            "CameraExposure",
             "DirectionalLight",
             "InLayer",
             "Material",

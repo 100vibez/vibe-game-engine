@@ -47,7 +47,9 @@ struct LightingUniform {
     directional_lights: array<DirectionalLight, 4>,
     num_directional: u32,
     num_lamps: u32,
-    _padding: vec2<u32>,
+    // The factor that all light was multiplied by, from the exposure of the camera
+    exposure: f32,
+    _padding: u32,
     // First distance, slices for each factor of e, and the distance of the last lamp
     clusters: vec4<f32>,
 }
@@ -239,7 +241,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let direct = direct_light(position, normal, slot * 31u + probe_grid.first_probe * 1013u + u32(probe_grid.rotation[3].x));
     // What the probes measured before brings light that has bounced more often.
     let bounced = light_from_probes(position, normal, -direction, normal, normal);
-    let light = t.emissive + albedo * (direct / PI + bounced.first);
+    let light = t.emissive * lighting.exposure + albedo * (direct / PI + bounced.first);
     // Not more than the probes can store.
     rays[slot] = vec4<f32>(min(light, vec3<f32>(65504.0)), hit.distance);
 }

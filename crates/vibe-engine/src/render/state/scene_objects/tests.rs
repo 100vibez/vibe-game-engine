@@ -194,10 +194,9 @@ fn req_asset_005_a_sky_picture_that_is_loaded_later_is_shown_from_then_on() {
     let update = |state: &mut RenderState, world: &mut World| {
         let scene = extract_scene_data(world, 1.0);
         let (device, queue) = (&state.context.device, &state.context.queue);
-        let (sky, picture) = (scene.skybox.as_ref(), scene.sky_picture);
         state
             .sky
-            .update((device, queue), sky, picture, Stores::of(world), None);
+            .update((device, queue), &scene, Stores::of(world), None);
         state.sky.version
     };
 

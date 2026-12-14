@@ -141,6 +141,10 @@ pub struct ComponentType {
     /// such as `look.color`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, FieldKind>,
+    /// The units of the fields that have one, by their path, as the editor shows them next to
+    /// the field: `lux` for the illuminance of a sun.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub units: BTreeMap<String, String>,
 }
 
 impl ComponentType {
@@ -151,6 +155,7 @@ impl ComponentType {
             name: name.into(),
             default,
             fields: BTreeMap::new(),
+            units: BTreeMap::new(),
         }
     }
 
@@ -165,6 +170,19 @@ impl ComponentType {
     pub fn field(mut self, path: &str, kind: FieldKind) -> Self {
         self.fields.insert(path.to_owned(), kind);
         self
+    }
+
+    /// Says that the field at `path` is measured in `unit`.
+    #[must_use]
+    pub fn unit(mut self, path: &str, unit: &str) -> Self {
+        self.units.insert(path.to_owned(), unit.to_owned());
+        self
+    }
+
+    /// The unit of the field at `path`, when the type says it.
+    #[must_use]
+    pub fn unit_of(&self, path: &str) -> Option<&str> {
+        self.units.get(path).map(String::as_str)
     }
 
     /// The kind of the field at `path`, when the type says it.

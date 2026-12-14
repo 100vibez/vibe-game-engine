@@ -71,7 +71,7 @@ pub mod work;
 // High-level exports (recommended)
 
 // Component/resource exports
-pub use camera::{Camera, CameraUniform, Projection};
+pub use camera::{Camera, CameraExposure, CameraUniform, Projection};
 pub use camera_view::{CameraView, Ray};
 pub use error::{RenderError, SurfaceError};
 pub use feature::{Reads, RenderFeature};
@@ -87,7 +87,7 @@ pub use material::{
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
-pub use sky::{SkyMaps, SkyPicture, SkySource, Skybox, SkyboxUniform};
+pub use sky::{PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, Skybox, SkyboxUniform};
 pub use vertex::Vertex;
 
 // Low-level exports (for advanced use)
