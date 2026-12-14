@@ -1,0 +1,4 @@
+# TEMPORARY (#760): runs every test although develop fails req_editor_170 until #767, so
+# that the CI gives the time of every test. Removed before the merge.
+[profile.default]
+fail-fast = false
