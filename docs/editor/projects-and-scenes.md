@@ -143,7 +143,7 @@ From the moment Play is pressed until the window of the game shows its first pic
 - what Cargo compiles at that moment, and a bar with the units of the build that Cargo has done of those that it planned, as Cargo counts them: each library, program and build script that it compiles, and each run of a build script. Until Cargo has counted them the bar moves without an end;
 - the time since Play was pressed, and **Cancel**, which does what Stop does.
 
-The Play button says "Starting…" and cannot be pressed meanwhile; the text beside it says "Starting", then "Playing". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0037); the card then says "The game is running" and goes away after a few seconds. The × of the card hides it; a click on the line of the status bar shows it again.
+The Play button says "Starting…" and cannot be pressed meanwhile; the text beside it says "Starting", then "Playing". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0039); the card then says "The game is running" and goes away after a few seconds. The × of the card hides it; a click on the line of the status bar shows it again.
 
 When the build or the game fails, the card says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that line. The whole output is in the Console, as always.
 

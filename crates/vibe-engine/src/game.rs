@@ -325,7 +325,7 @@ impl Game {
     /// When the environment variable [`START_SCENE`] names a scene file, that scene is the
     /// initial scene, whatever [`Game::project`] or [`Game::scene`] set (ADR-0033). When
     /// [`REPORT_SHOWN`] is set, the game says when its window shows its first picture
-    /// (ADR-0037).
+    /// (ADR-0039).
     ///
     /// A [`WindowConfig`] that the game gave with [`Game::resource`] is kept as it is, for
     /// example to turn vertical sync off; [`Game::title`] and [`Game::window_size`] then do

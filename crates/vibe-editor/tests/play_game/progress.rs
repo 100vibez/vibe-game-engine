@@ -1,6 +1,6 @@
 //! Play and Build say what they do until the game runs: the stage, Cargo's units, the time,
 //! Cancel, the start of the game and the first error (REQ-EDITOR-084 to REQ-EDITOR-087,
-//! ADR-0037).
+//! ADR-0039).
 //!
 //! The program is this test program, as for the other tests of Play. Asked for the types,
 //! `program_that_compiles` acts as Cargo: it writes Cargo's status lines and its progress
