@@ -6,6 +6,7 @@ use std::path::Path;
 use super::scan::{self, AssetKind, Entry, TypeFilter};
 use super::thumbnails::Thumbnails;
 use super::{Action, Content, DraggedAsset};
+use crate::shell::theme::{self, tokens};
 
 /// The size of a tile, in points.
 const TILE_SIZE: egui::Vec2 = egui::vec2(88.0, 96.0);
@@ -173,19 +174,19 @@ fn paint_tile(
 /// A square in the colour of the kind of file, with its name.
 fn paint_kind(ui: &egui::Ui, rect: egui::Rect, kind: AssetKind) {
     let colour = match kind {
-        AssetKind::Folder => egui::Color32::from_rgb(176, 138, 58),
-        AssetKind::Model => egui::Color32::from_rgb(64, 112, 176),
-        AssetKind::Image => egui::Color32::from_rgb(64, 144, 96),
-        AssetKind::Scene => egui::Color32::from_rgb(140, 84, 160),
-        AssetKind::Other => egui::Color32::from_gray(96),
+        AssetKind::Folder => tokens::KIND_FOLDER,
+        AssetKind::Model => tokens::KIND_MESH,
+        AssetKind::Image => tokens::KIND_TEXTURE,
+        AssetKind::Scene => tokens::KIND_SCENE,
+        AssetKind::Other => tokens::KIND_OTHER,
     };
     ui.painter().rect_filled(rect.shrink(4.0), 6.0, colour);
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
         kind.label(),
-        egui::FontId::proportional(13.0),
-        egui::Color32::WHITE,
+        egui::FontId::proportional(theme::BODY_SIZE),
+        tokens::TEXT_ON_KIND,
     );
 }
 

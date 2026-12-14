@@ -13,7 +13,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell};
+use vibe_editor::shell::{install_theme, EditorShell};
 
 use super::{
     harness_for, session, toolbar_button, tree_row, wait_for_thumbnail, write_image, Shell, SIZE,
@@ -52,7 +52,7 @@ fn first_frame(session: EditorSession) -> Shell {
     Harness::builder()
         .with_size(SIZE)
         .with_step_dt(0.25)
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(
             |ui, shell: &mut EditorShell| shell.ui(ui),
             EditorShell::new(session),

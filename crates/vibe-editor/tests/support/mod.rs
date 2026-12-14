@@ -19,7 +19,7 @@ use egui_kittest::Harness;
 use tempfile::TempDir;
 use vibe_editor::project::ProjectState;
 use vibe_editor::session::EditorSession;
-use vibe_editor::shell::{install_fonts, EditorShell, FileRequest};
+use vibe_editor::shell::{install_theme, EditorShell, FileRequest};
 
 pub type Shell = Harness<'static, EditorShell>;
 
@@ -74,7 +74,7 @@ pub fn project(dir: &TempDir, folder: &str, name: &str) -> PathBuf {
 pub fn harness_of(shell: EditorShell) -> Shell {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_fonts)
+        .with_context_setup(install_theme)
         .build_ui_state(|ui, shell: &mut EditorShell| shell.ui(ui), shell);
     harness.run();
     harness
