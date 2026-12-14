@@ -125,7 +125,7 @@ impl EditorSession {
 
     /// Reads the lines of a program for the task that runs, and moves those that a
     /// terminal keeps to the notices, apart from the messages of Cargo in a build. The
-    /// lines of a diagnostic on the error output become one notice (REQ-EDITOR-088).
+    /// lines of a diagnostic on the error output become one notice (REQ-EDITOR-089).
     fn show_lines(&mut self, run: &mut GameRun, lines: Vec<GameLine>) {
         let mut kept = Vec::with_capacity(lines.len());
         for line in lines {

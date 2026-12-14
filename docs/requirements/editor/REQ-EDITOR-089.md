@@ -1,8 +1,8 @@
-# REQ-EDITOR-088: A diagnostic of the compiler is one entry of the Console, with the level of its header
+# REQ-EDITOR-089: A diagnostic of the compiler is one entry of the Console, with the level of its header
 
 | Field | Value |
 |---|---|
-| ID | REQ-EDITOR-088 |
+| ID | REQ-EDITOR-089 |
 | Area | Editor |
 | Priority | High |
 | Status | Verified |
@@ -27,4 +27,4 @@ The compiler writes one error or warning as a header and several lines under it:
 
 ## Verification
 
-Tests named `req_editor_088_*`: in `crates/vibe-editor/src/diagnostics.rs` for the lines of criterion 1, in `crates/vibe-editor/src/session/game_notices.rs` for the levels of criterion 2, and in `crates/vibe-editor/tests/play_game/progress.rs` with a small program that writes a warning and an error as the compiler does, for criteria 2 to 4 through the session and the shell. The rows and the mark of criteria 3 and 4 are checked by inspection of a screenshot of a failed Play of the demo.
+Tests named `req_editor_089_*`: in `crates/vibe-editor/src/diagnostics.rs` for the lines of criterion 1, in `crates/vibe-editor/src/session/game_notices.rs` for the levels of criterion 2, and in `crates/vibe-editor/tests/play_game/progress.rs` with a small program that writes a warning and an error as the compiler does, for criteria 2 to 4 through the session and the shell. The rows and the mark of criteria 3 and 4 are checked by inspection of a screenshot of a failed Play of the demo.

@@ -1,4 +1,4 @@
-//! The notices of the lines of a program of the game (REQ-EDITOR-080, REQ-EDITOR-088).
+//! The notices of the lines of a program of the game (REQ-EDITOR-080, REQ-EDITOR-089).
 
 use crate::game_process::{GameLine, GameStream};
 use crate::session::{Notice, NoticeLevel};
@@ -60,7 +60,7 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_088_a_diagnostic_has_the_level_of_its_header() {
+    fn req_editor_089_a_diagnostic_has_the_level_of_its_header() {
         let warning = "warning: unused variable: `x`\n  |\n2 | let ERROR = 1;\n  = note: on";
         assert_eq!(level_of(warning), NoticeLevel::Warn);
         let error = "error[E0425]: cannot find value\n  --> src/main.rs:1:1";

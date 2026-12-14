@@ -1,5 +1,5 @@
 //! Joins the lines of one diagnostic of the compiler, of Cargo or of a panic into one
-//! entry of the Console (REQ-EDITOR-088).
+//! entry of the Console (REQ-EDITOR-089).
 //!
 //! The compiler writes a diagnostic as a header and the lines that belong to it, and ends
 //! it with a blank line:
@@ -110,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_088_an_error_and_its_lines_are_one_entry() {
+    fn req_editor_089_an_error_and_its_lines_are_one_entry() {
         let got = entries(&[
             "   Compiling vibe-demo v0.1.0",
             "error[E0425]: cannot find value `speed` in this scope",
@@ -130,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_088_a_warning_keeps_its_notes_and_help() {
+    fn req_editor_089_a_warning_keeps_its_notes_and_help() {
         let got = entries(&[
             "warning: unused variable: `x`",
             " --> src/main.rs:2:9",
@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_088_a_panic_keeps_its_message_and_note() {
+    fn req_editor_089_a_panic_keeps_its_message_and_note() {
         let got = entries(&[
             "thread 'main' panicked at src/main.rs:12:5:",
             "no scene named Yard",
@@ -164,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_088_other_lines_stay_lines_of_their_own() {
+    fn req_editor_089_other_lines_stay_lines_of_their_own() {
         let got = entries(&["hello", "", "  | not after a diagnostic", "errors: 3"]);
         assert_eq!(
             got,
@@ -176,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_088_a_header_after_a_header_starts_a_new_entry() {
+    fn req_editor_089_a_header_after_a_header_starts_a_new_entry() {
         let got = entries(&["error: one", "error: two", "  --> b.rs:1:1"]);
         assert_eq!(got, ["error: one", "error: two\n  --> b.rs:1:1"]);
     }

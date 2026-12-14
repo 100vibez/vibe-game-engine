@@ -219,7 +219,7 @@ fn req_editor_087_a_build_that_fails_gives_its_first_error() {
     assert_eq!(error.message, ERROR);
     assert_eq!(error.location.as_deref(), Some("src/main.rs:42:9"));
     // The whole output is in the Console, each diagnostic as one entry with the level of
-    // its header (REQ-EDITOR-088).
+    // its header (REQ-EDITOR-089).
     let entry = format!("game: {ERROR}\n  --> src/main.rs:42:9\n   |");
     assert!(
         notices.contains(&(NoticeLevel::Error, entry)),
