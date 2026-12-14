@@ -36,6 +36,7 @@ fn req_core_010_the_systems_of_the_engine_are_in_their_phases() {
     for system in [
         "advance_time",
         "drop_read_events",
+        "note_camera_view",
         "note_resize",
         "follow_window",
         "write_keyboard",

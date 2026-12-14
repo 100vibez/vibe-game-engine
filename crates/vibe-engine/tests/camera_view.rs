@@ -1,7 +1,7 @@
 //! The view of the last picture, which the systems of a game find the mouse with
 //! (REQ-RND-042). No GPU: the size of the picture is written by hand.
 
-use vibe_engine::core::{StartOfFrame, WindowReport};
+use vibe_engine::core::{WindowInput, WindowReport};
 use vibe_engine::input::InputPlugin;
 use vibe_engine::prelude::*;
 use vibe_engine::render::{CameraViewPlugin, ScreenSize};
@@ -58,7 +58,7 @@ fn app() -> App {
     app.add_plugin(InputPlugin);
     app.add_plugin(CameraViewPlugin);
     app.insert_resource(Found::default());
-    app.add_system_in(Phase::Input, find_in_input.after(StartOfFrame));
+    app.add_system_in(Phase::Input, find_in_input.after(WindowInput));
     app.add_system(find_and_move);
     app
 }

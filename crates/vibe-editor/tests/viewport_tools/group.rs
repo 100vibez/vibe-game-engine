@@ -256,9 +256,11 @@ fn req_editor_062_a_follower_under_a_turned_parent_turns_around_the_same_world_a
     let parent = turned_rotation();
     let followed = parent * transform(&harness, "Follower").rotation * parent.inverse();
     assert!(turn.to_axis_angle().1 > 0.2, "the lead turned");
+    // Not the angle between them: it comes from an arc cosine, which makes 0.0007 of the
+    // last bit of a number.
     assert!(
-        followed.angle_between(turn) < 1e-4,
-        "the same turn in the world"
+        followed.abs_diff_eq(turn, 1e-5),
+        "the same turn in the world: {followed} and {turn}"
     );
     assert_eq!(transform(&harness, "Follower").position, Vec3::ZERO);
 }

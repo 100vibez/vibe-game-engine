@@ -2,7 +2,7 @@
 
 use glam::Vec2;
 use vibe_core::ecs::{world_system, SystemOrder, World};
-use vibe_core::{App, Phase, Plugin, StartOfFrame};
+use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowInput};
 use vibe_renderer::{Camera, CameraView};
 
 use super::extraction::{active_camera, world_transform};
@@ -13,7 +13,8 @@ use super::ScreenSize;
 /// So the place of the mouse or of a touch is found in what was clicked.
 ///
 /// There is no such resource before the first picture, while no camera is active, and in a
-/// world without [`ScreenSize`]. A system takes it as `OptionalRes<CameraView>`.
+/// world without [`ScreenSize`]. A system takes it as `OptionalRes<CameraView>`. One of the
+/// phase `Input` states that it runs `.after(WindowInput)`.
 ///
 /// [`DefaultPlugins`](crate::DefaultPlugins) adds it.
 ///
@@ -34,8 +35,12 @@ pub struct CameraViewPlugin;
 
 impl Plugin for CameraViewPlugin {
     fn build(&self, app: &mut App) {
-        let system = world_system(note_camera_view).in_group(StartOfFrame);
-        app.add_system_in(Phase::Input, system);
+        app.add_system_in(
+            Phase::Input,
+            world_system(note_camera_view)
+                .after(StartOfFrame)
+                .before(WindowInput),
+        );
     }
 
     fn name(&self) -> &'static str {

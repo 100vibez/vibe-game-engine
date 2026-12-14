@@ -25,7 +25,7 @@ For the time when the resource is written:
 
 ## Decision
 
-Option 3, written at the start of the frame, in the group `StartOfFrame`.
+Option 3, written at the start of the frame: in the phase `Input`, after the group `StartOfFrame` and before `WindowInput`. A system of that phase that reads it runs after `WindowInput`.
 
 - **`CameraView`** (`vibe-renderer`) is made from a `Camera`, its place and a size (`new`). `ray` gives the ray that is seen at a point of the picture, `point_of` the place of a point of the world in the picture, and `size` the size. It is also the resource.
 - **`Ray`** (`vibe-renderer`) has an origin and a direction, `point_at` a distance, and `meets_plane`. The last is what a game in a plane needs to get from the mouse to a point of its world.
