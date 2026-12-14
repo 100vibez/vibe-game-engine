@@ -90,7 +90,7 @@ fn req_editor_100_the_bar_holds_the_menus_the_play_controls_and_the_right_side()
 
     let play = rect_of(&harness, "Play");
     let stop = rect_of(&harness, "Stop");
-    let middle = (play.left() + stop.right()) / 2.0;
+    let middle = f32::midpoint(play.left(), stop.right());
     assert!((middle - bar.center().x).abs() <= 1.0, "centred: {middle}");
     assert!(play.left() > right_of_menus);
 
