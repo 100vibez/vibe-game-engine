@@ -206,7 +206,7 @@ fn req_rnd_039_the_height_of_an_orthographic_camera_is_a_number_field() {
 }
 
 #[test]
-fn req_editor_084_the_inspector_shows_the_unit_next_to_the_field() {
+fn req_editor_088_the_inspector_shows_the_unit_next_to_the_field() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, _) = shell_with_lamp(&dir);
     assert_eq!(harness.query_all_by_label("lux").count(), 0);

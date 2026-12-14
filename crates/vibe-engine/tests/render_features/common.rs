@@ -49,7 +49,7 @@ impl TestScene {
         scene
     }
 
-    /// Gives the camera the exposure `ev100` (REQ-RND-043).
+    /// Gives the camera the exposure `ev100` (REQ-RND-044).
     pub fn exposed(&mut self, ev100: f32) -> &mut Self {
         let exposure = CameraExposure::new(ev100);
         let data = ComponentData::from_value(&exposure).expect("an exposure is data");

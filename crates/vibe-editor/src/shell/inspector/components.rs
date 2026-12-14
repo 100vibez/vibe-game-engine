@@ -135,7 +135,7 @@ impl Component<'_> {
     }
 
     /// The name of one value and its field, with the unit of the field after it when the
-    /// type gives one (REQ-EDITOR-084). A change becomes an action.
+    /// type gives one (REQ-EDITOR-088). A change becomes an action.
     pub(super) fn row(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, key: &str, value: &Value) {
         label(ui, key);
         let change = match self.kind.and_then(|kind| kind.unit_of(key)) {

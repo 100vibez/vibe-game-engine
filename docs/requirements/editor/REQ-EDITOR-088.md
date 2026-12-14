@@ -1,12 +1,12 @@
-# REQ-EDITOR-084: The Inspector shows the unit of a field next to it
+# REQ-EDITOR-088: The Inspector shows the unit of a field next to it
 
 | Field | Value |
 |---|---|
-| ID | REQ-EDITOR-084 |
+| ID | REQ-EDITOR-088 |
 | Area | Editor |
 | Priority | Medium |
 | Status | Implemented |
-| Source | Issue #658; `docs/decisions/ADR-0037-light-in-physical-units.md` |
+| Source | Issue #658; `docs/decisions/ADR-0040-light-in-physical-units.md` |
 | Crates | `vibe-editor`, `vibe-scene` |
 
 ## Requirement
@@ -15,7 +15,7 @@ The Inspector SHALL show, next to the field of a component, the unit that the de
 
 ## Rationale
 
-The fields of light have physical units (REQ-RND-043): 100,000 means lux for a sun and candela for a lamp. Without the unit next to the field, a person has to look it up.
+The fields of light have physical units (REQ-RND-044): 100,000 means lux for a sun and candela for a lamp. Without the unit next to the field, a person has to look it up.
 
 ## Acceptance criteria
 
@@ -27,5 +27,5 @@ The fields of light have physical units (REQ-RND-043): 100,000 means lux for a s
 
 | Criterion | Test |
 |---|---|
-| 1, 2 | `req_editor_084_built_in_types_give_the_units_of_light` in `crates/vibe-scene/src/registry/described.rs` |
-| 3 | `req_editor_084_the_inspector_shows_the_unit_next_to_the_field` in `crates/vibe-editor/tests/inspector_components.rs` |
+| 1, 2 | `req_editor_088_built_in_types_give_the_units_of_light` in `crates/vibe-scene/src/registry/described.rs` |
+| 3 | `req_editor_088_the_inspector_shows_the_unit_next_to_the_field` in `crates/vibe-editor/tests/inspector_components.rs` |

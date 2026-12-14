@@ -116,7 +116,7 @@ pub struct LightingUniform {
     /// Number of lamps.
     pub num_lamps: u32,
     /// The factor that all light was multiplied by, from the exposure of the camera. The
-    /// shaders multiply the glow of materials by it (ADR-0037).
+    /// shaders multiply the glow of materials by it (ADR-0040).
     pub exposure: f32,
     padding: u32,
     /// How the lists of lamps for parts of the view are ordered.
@@ -151,7 +151,7 @@ impl Lighting {
     }
 
     /// Multiplies all light by `exposure`, the factor of the exposure of the camera, so that
-    /// the picture holds the light as the sensor of the camera receives it (ADR-0037).
+    /// the picture holds the light as the sensor of the camera receives it (ADR-0040).
     pub fn expose(&mut self, exposure: f32) {
         let uniform = &mut self.uniform;
         let scale = |rgb: &mut [f32; 4]| rgb[..3].iter_mut().for_each(|part| *part *= exposure);

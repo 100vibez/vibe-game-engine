@@ -50,7 +50,7 @@ pub(crate) fn active_camera(world: &mut World) -> Option<Entity> {
 }
 
 /// The factor for the light of the frame: that of the [`CameraExposure`] of the active camera,
-/// or 1 when it has none, so that the light is shown as it is (ADR-0037).
+/// or 1 when it has none, so that the light is shown as it is (ADR-0040).
 pub(crate) fn exposure_of_active_camera(world: &mut World) -> f32 {
     let camera = active_camera(world);
     let exposure = camera.and_then(|entity| world.get::<CameraExposure>(entity).copied());

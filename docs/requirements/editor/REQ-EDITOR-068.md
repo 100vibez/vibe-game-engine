@@ -52,6 +52,6 @@ A scene that a game refuses, such as one with a parent that is not in it or an i
 
 A model file is read once. A file that another program changes while the editor runs is drawn as it was.
 
-The editor's camera has no exposure or post-processing of its own: the configuration is that of a game started with the default `RenderConfig`, with the shadows of the sun and of lamps (`viewport_config` in `crates/vibe-editor/src/window/scene_picture.rs`), so that a light that casts shadows casts them in the viewport (issue #658). The exposure is that of the scene's active camera (REQ-RND-043). Taking the configuration from the project is a separate requirement.
+The editor's camera has no exposure or post-processing of its own: the configuration is that of a game started with the default `RenderConfig`, with the shadows of the sun and of lamps (`viewport_config` in `crates/vibe-editor/src/window/scene_picture.rs`), so that a light that casts shadows casts them in the viewport (issue #658). The exposure is that of the scene's active camera (REQ-RND-044). Taking the configuration from the project is a separate requirement.
 
 The work is tracked in issue #321.

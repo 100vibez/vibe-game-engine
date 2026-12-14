@@ -1,6 +1,6 @@
 # Light Units and Exposure
 
-The renderer takes light in the units of real light ([REQ-RND-043](../requirements/rendering/REQ-RND-043.md), [ADR-0037](../decisions/ADR-0037-light-in-physical-units.md)). Values can be taken from a table of real light, and the camera is exposed as a photographer would expose it.
+The renderer takes light in the units of real light ([REQ-RND-044](../requirements/rendering/REQ-RND-044.md), [ADR-0040](../decisions/ADR-0040-light-in-physical-units.md)). Values can be taken from a table of real light, and the camera is exposed as a photographer would expose it.
 
 ## Units
 
@@ -29,7 +29,7 @@ The Inspector of the editor shows the unit next to each of these fields.
 
 ## The sky
 
-A `Skybox` without a picture is the sky of a clear day: the light of the sun scattered by the air (Hillaire 2020). The sun is the first directional light of the scene, the one that casts shadows. The sky follows its direction (blue overhead at noon, orange near the horizon at sunset) and its illuminance: on a horizontal surface, the sky adds about a sixth of the light that the sun gives, as a clear sky does ([REQ-RND-044](../requirements/rendering/REQ-RND-044.md)). The background shows the disc of the sun.
+A `Skybox` without a picture is the sky of a clear day: the light of the sun scattered by the air (Hillaire 2020). The sun is the first directional light of the scene, the one that casts shadows. The sky follows its direction (blue overhead at noon, orange near the horizon at sunset) and its illuminance: on a horizontal surface, the sky adds about a sixth of the light that the sun gives, as a clear sky does ([REQ-RND-045](../requirements/rendering/REQ-RND-045.md)). The background shows the disc of the sun.
 
 Without a directional light, the sky without a picture is dark. A sky with a picture is as its picture is.
 

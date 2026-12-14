@@ -16,7 +16,7 @@ fn config(ssao: bool) -> RenderConfig {
 
 /// Ambient occlusion with `settings` if `ssao` is on, and none otherwise. The sky has the
 /// same light in every direction: the sky without a picture follows the sun and gives a sixth
-/// of its light (REQ-RND-044), which would leave occlusion, which darkens only the light of
+/// of its light (REQ-RND-045), which would leave occlusion, which darkens only the light of
 /// the sky, little to show.
 fn with_settings(ssao: bool, settings: SsaoSettings) -> RenderConfig {
     RenderConfig {

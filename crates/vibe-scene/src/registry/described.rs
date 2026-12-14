@@ -6,7 +6,7 @@ use vibe_renderer::{ScreenPlace, TextAlign, TextFacing, TextUnits};
 use super::ComponentRegistry;
 use crate::component_types::{ComponentType, ComponentTypes, FieldKind};
 
-/// The units of the fields, as the editor shows them (ADR-0037).
+/// The units of the fields, as the editor shows them (ADR-0040).
 const LUX: &str = "lux";
 const CANDELA: &str = "cd";
 const NITS: &str = "cd/m²";
@@ -217,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_084_built_in_types_give_the_units_of_light() {
+    fn req_editor_088_built_in_types_give_the_units_of_light() {
         let types = ComponentRegistry::with_builtins().component_types();
         let unit = |name: &str, field: &str| {
             let kind = types.get(name).expect("described");

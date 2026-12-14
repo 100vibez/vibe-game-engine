@@ -23,7 +23,7 @@ const SPHERE: PrimitiveType = PrimitiveType::Sphere { subdivisions: 16 };
 /// More frames than an object has to stand still for until it counts as one that does.
 const SETTLED: u32 = 31;
 
-/// The sky is a dark one that does not follow the sun (REQ-RND-044), so that turning the sun
+/// The sky is a dark one that does not follow the sun (REQ-RND-045), so that turning the sun
 /// draws the shadow maps and not the maps of the sky, and the shadows are dark.
 fn config_with(cascades: CsmConfig) -> RenderConfig {
     RenderConfig {

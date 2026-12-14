@@ -1,5 +1,5 @@
 //! A sunny day: the light of the sun in lux, the sky that goes with it, and the exposure of
-//! the camera in EV100 (REQ-RND-043, REQ-RND-044, ADR-0037).
+//! the camera in EV100 (REQ-RND-044, REQ-RND-045, ADR-0040).
 //!
 //! The limits come from the clear-sky model of the European Solar Radiation Atlas
 //! (Rigollier et al. 2000), as the annex to CIBSE Guide A (2015) tabulates it: with the sun
@@ -72,10 +72,10 @@ fn luminance(light: &Rgba32FImage, (x, y): (u32, u32)) -> f32 {
     sum / 25.0 / CameraExposure::new(SUNNY).exposure()
 }
 
-/// REQ-RND-043 and REQ-RND-044: a sun of 100,000 lux at 60 degrees gives a grey floor the
+/// REQ-RND-044 and REQ-RND-045: a sun of 100,000 lux at 60 degrees gives a grey floor the
 /// luminance that its illuminance gives, and the sky adds the part that a clear sky adds.
 #[test]
-fn req_rnd_044_the_sky_adds_to_the_sun_what_a_clear_sky_adds() {
+fn req_rnd_045_the_sky_adds_to_the_sun_what_a_clear_sky_adds() {
     let mut scene = sunny_scene(Vec3::new(0.0, 8.0, 14.0), Vec3::ZERO);
     let elevation = 60.0_f32.to_radians();
     let towards = Vec3::new(elevation.cos(), elevation.sin(), 0.0);
@@ -148,10 +148,10 @@ fn brighter_by(brightness: f32) -> TestScene {
     scene
 }
 
-/// REQ-RND-043: the exposure of the camera applies to all light. A scene with ten times the
+/// REQ-RND-044: the exposure of the camera applies to all light. A scene with ten times the
 /// light everywhere, seen with an exposure 3.3 stops higher, gives the same picture.
 #[test]
-fn req_rnd_043_the_exposure_of_the_camera_scales_all_light() {
+fn req_rnd_044_the_exposure_of_the_camera_scales_all_light() {
     let picture = |brightness| {
         let scene = brighter_by(brightness);
         let mut renderer = scene.renderer(&config())?;
@@ -199,11 +199,11 @@ fn courtyard() -> TestScene {
     scene
 }
 
-/// REQ-RND-044: in the courtyard, the floor in the sun is several times as bright as the
+/// REQ-RND-045: in the courtyard, the floor in the sun is several times as bright as the
 /// floor in the shadow of a wall, the face of a box towards the sun is brighter than its
 /// face away from it, and the sky is not the brightest part of the picture.
 #[test]
-fn req_rnd_044_the_courtyard_is_lit_by_its_sun() {
+fn req_rnd_045_the_courtyard_is_lit_by_its_sun() {
     let scene = courtyard();
     let mut renderer = require_gpu!(scene.renderer(&config()));
     let light = renderer.render_hdr(2).expect("a frame should render");

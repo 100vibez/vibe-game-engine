@@ -1,10 +1,10 @@
-# ADR-0037: Light in physical units, a sky lit by its sun, and the exposure of the camera
+# ADR-0040: Light in physical units, a sky lit by its sun, and the exposure of the camera
 
 | Field | Value |
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-14 |
-| Serves | REQ-RND-043, REQ-RND-044, REQ-EDITOR-084. Issue #658 |
+| Serves | REQ-RND-044, REQ-RND-045, REQ-EDITOR-088. Issue #658 |
 
 ## Context
 

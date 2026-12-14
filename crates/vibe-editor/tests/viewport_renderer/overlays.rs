@@ -78,7 +78,7 @@ fn req_editor_071_a_mesh_hides_the_grid_behind_it() {
 #[test]
 fn req_editor_071_the_grid_has_the_same_colour_in_any_light() {
     let dir = TempDir::new().expect("temp dir");
-    // The sky follows the luminance of the sun (REQ-RND-044), and the grid is drawn over it
+    // The sky follows the luminance of the sun (REQ-RND-045), and the grid is drawn over it
     // with some transparency. So the second sun is red and much stronger, with the same
     // luminance: the sky stays the same, and a grid that took light would turn red.
     let white = vibe_renderer::DirectionalLight {

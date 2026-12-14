@@ -34,7 +34,7 @@ pub struct CameraUniformPbr {
     /// From the picture back to the world.
     pub inverse_view_proj: [[f32; 4]; 4],
     /// The factor of the exposure of the camera (x), which the glow of materials is
-    /// multiplied by before it is stored (ADR-0037).
+    /// multiplied by before it is stored (ADR-0040).
     pub exposure: [f32; 4],
 }
 

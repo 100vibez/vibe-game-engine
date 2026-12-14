@@ -180,7 +180,7 @@ fn white_surface_is_as_bright_as_the_sky_that_lights_it() {
     let mut scene = TestScene::new(Vec3::new(0.0, 3.0, 8.0), Vec3::new(0.0, 3.0, 0.0));
     scene.sun(sun_light().with_intensity(0.001));
     // A sky of the same light in every direction. The sky without a picture follows the
-    // sun (REQ-RND-044) and is brighter around it, so it is not the same everywhere.
+    // sun (REQ-RND-045) and is brighter around it, so it is not the same everywhere.
     let picture = write_uniform_sky("sky_uniform.hdr", 0.5);
     let sky = Skybox::from_picture(picture.as_str());
     scene.doc.spawn("Sky").component("Skybox", &sky).build();
@@ -233,7 +233,7 @@ fn each_of_a_thousand_lamps_lights_its_place() {
     }
 }
 
-// REQ-RND-022, REQ-RND-044
+// REQ-RND-022, REQ-RND-045
 #[test]
 fn sky_intensity_changes_the_background_and_its_light() {
     let shoot = |name: &str, intensity: f32| {
