@@ -6,8 +6,8 @@
 #   scripts/same_pictures.sh <commit> --shader  allow 1 of 255, for a change of a shader
 #
 # The commit is checked out into target/same/source and built there with its own version of
-# the tool, so both sides have to contain `vibe-benchmark pictures`. Set VIBE_SPONZA to have
-# Intel Sponza in the set (`python3 scripts/fetch_sponza.py` fetches it and prints the value).
+# the tool, so both sides have to contain `vibe-benchmark pictures`. Intel Sponza is in
+# the set when `python3 scripts/fetch_sponza.py` has fetched it, or VIBE_SPONZA names it.
 set -euo pipefail
 
 base="${1:-origin/develop}"
@@ -15,6 +15,12 @@ limit="${2:-}"
 root="$(git rev-parse --show-toplevel)"
 out="$root/target/same"
 source="$out/source"
+
+# The checkout of the other commit has no fetched scene, so both sides are told where it is.
+fetched="$root/external/sponza/main_sponza/NewSponza_Main_glTF_003.gltf"
+if [ -z "${VIBE_SPONZA:-}" ] && [ -f "$fetched" ]; then
+    export VIBE_SPONZA="$fetched"
+fi
 
 commit="$(git -C "$root" rev-parse --verify "$base^{commit}")"
 if [ -d "$source" ]; then

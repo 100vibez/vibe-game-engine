@@ -8,6 +8,11 @@ use super::{SourceVersion, ThumbnailCache, ThumbnailEntry, ThumbnailStatus};
 use crate::mesh_thumbnails::MeshThumbnailRenderer;
 use crate::model_loader::ModelLoader;
 
+/// The folder, inside the cache folder, of the pictures of models. Its name changes when the
+/// pictures are drawn otherwise, so that pictures drawn the old way are not shown: version 2
+/// draws every part of a model where the file places it, at 256 pixels.
+const MODEL_PICTURES_DIR: &str = "models-2";
+
 impl ThumbnailCache {
     /// Sets the mesh thumbnail renderer.
     ///
@@ -39,7 +44,8 @@ impl ThumbnailCache {
 
         // Try to load from disk cache first
         let version = SourceVersion::of(path).ok();
-        if let Some(entry) = version.and_then(|version| self.load_from_disk_cache(path, version)) {
+        let dir = self.cache_dir.join(MODEL_PICTURES_DIR);
+        if let Some(entry) = version.and_then(|version| Self::load_from_dir(&dir, path, version)) {
             self.textures.insert(path.to_path_buf(), entry);
             return;
         }
@@ -125,7 +131,8 @@ impl ThumbnailCache {
         };
         let size = crate::mesh_thumbnails::MESH_THUMBNAIL_SIZE;
         let entry = ThumbnailEntry::new(pixels, size, size, version.modified);
-        if let Err(e) = Self::save_to_disk_cache(path, version, &entry, &self.cache_dir) {
+        let dir = self.cache_dir.join(MODEL_PICTURES_DIR);
+        if let Err(e) = Self::save_to_disk_cache(path, version, &entry, &dir) {
             log::warn!("Failed to save mesh thumbnail to disk: {e}");
         }
         Some(entry)

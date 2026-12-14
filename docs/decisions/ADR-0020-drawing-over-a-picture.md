@@ -55,7 +55,7 @@ Option 4, and the renderer keeps what is missing:
 - `SceneRenderer::left_out()` gives the ids of the entities for which there was no room. The table of objects now stops at the limit of the device, where it went over it before.
 - `SceneRenderer::set_room()` sets a smaller limit, because no test can fill the memory of a GPU.
 
-The public functions take `wgpu::TextureView`, as `SceneRenderer::draw` does. The editor is a crate of the workspace, so ADR-0016 allows it. No type of `bevy_ecs` is in them (ADR-0012).
+The public functions take `wgpu::TextureView`, as `SceneRenderer::draw` does. The editor is a crate of the workspace, so ADR-0016 allows it. No type of the ECS library is in them (ADR-0012).
 
 ## Consequences
 

@@ -18,6 +18,7 @@ mod commands;
 mod diagnostics;
 pub mod game_process;
 mod gizmo;
+mod gltf_uris;
 mod grid;
 mod mesh_thumbnails;
 mod model_loader;

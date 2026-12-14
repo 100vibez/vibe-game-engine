@@ -15,6 +15,7 @@ mod components;
 mod entities;
 mod game;
 mod game_notices;
+mod import;
 mod open_scenes;
 mod picture;
 mod play;
