@@ -84,7 +84,7 @@ impl ShadowPipeline {
             ],
             immediate_size: 0,
         });
-        let module = shader::create_shader_module(device, SHADOW_SHADER, "Shadow Shader");
+        let module = shader::create_material_shader(device, SHADOW_SHADER, "Shadow Shader");
         let create = |masked: bool| {
             device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("Shadow Pipeline"),

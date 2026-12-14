@@ -24,3 +24,14 @@ pub fn create_shader_module(device: &Device, source: &str, label: &str) -> Shade
         source: wgpu::ShaderSource::Wgsl(source.into()),
     })
 }
+
+/// How a material places its textures on a vertex: the function `map_vertex`, which the
+/// shaders that read the textures of materials call (REQ-RND-046).
+pub const TEXTURE_MAPPING: &str = include_str!("shaders/texture_mapping.wgsl");
+
+/// Creates a shader module that reads the textures of materials: `source` after
+/// [`TEXTURE_MAPPING`].
+#[must_use]
+pub fn create_material_shader(device: &Device, source: &str, label: &str) -> ShaderModule {
+    create_shader_module(device, &format!("{TEXTURE_MAPPING}\n{source}"), label)
+}

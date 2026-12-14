@@ -22,6 +22,8 @@ struct ModelUniform {
     texture_params: vec4<f32>,
     // Model matrix of the frame before.
     previous_model: mat4x4<f32>,
+    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z).
+    texture_mapping: vec4<f32>,
 }
 
 const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
@@ -90,9 +92,11 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     let world_position = objects[row].model * vec4<f32>(in.position, 1.0);
     out.clip_position = camera.view_proj * world_position;
     out.world_normal = normalize((objects[row].normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
-    out.world_tangent = normalize((objects[row].model * vec4<f32>(in.tangent.xyz, 0.0)).xyz);
-    out.bitangent_sign = in.tangent.w;
-    out.uv = in.uv;
+    let model = objects[row].model;
+    let mapped = map_vertex(in.position, in.normal, in.uv, in.tangent, model, objects[row].texture_mapping);
+    out.world_tangent = normalize((model * vec4<f32>(mapped.tangent.xyz, 0.0)).xyz);
+    out.bitangent_sign = mapped.tangent.w;
+    out.uv = mapped.uv;
     out.row = row;
     return out;
 }
