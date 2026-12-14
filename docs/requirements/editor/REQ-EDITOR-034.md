@@ -20,7 +20,7 @@ The old interface loses work here (issue #45). On exit its dialog names the firs
 ## Acceptance criteria
 
 1. File > Exit, the window's close button, opening a project (REQ-EDITOR-031) and creating one (REQ-EDITOR-032) ask the question when a scene would lose changes, and otherwise act at once.
-2. The scenes asked about are those with unsaved changes, in the order they were opened, except an untitled scene with no entity, description or metadata.
+2. The scenes asked about are those with unsaved changes, in the order they were opened, except an untitled scene with no entity, description or metadata, and an untitled scene that is still as File > New Scene made it (REQ-EDITOR-097).
 3. The question names one scene, says how many others have unsaved changes, and offers Save, Don't Save and Cancel.
 4. Save saves the scene named, whether it is the active scene or not; a scene with no file gets the Save As file dialog. Then the next scene is asked about, and after the last one the action is carried out.
 5. When that Save As is cancelled, the question stays. When the save fails, the question stays and shows the reason, which is also in the Console. The action is not carried out.

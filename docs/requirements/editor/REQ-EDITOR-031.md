@@ -22,7 +22,7 @@ The Assets pane shows the open project's content folder, and nothing in the egui
 1. File > Open Project... shows the project browser. It lists the recent projects by name, each with its folder and when it was last opened, or says "No recent projects".
 2. A click selects a project; Open opens the selected one, and is disabled while none is selected. A double click opens a project.
 3. Open Other... asks for a folder in a file dialog and opens the project in it; cancelling the file dialog changes nothing.
-4. Opening a project closes every open scene, after the question of REQ-EDITOR-034, then opens the scene files that were open in that project last, in the same order, and makes the one that was active the active one. A file that no longer exists is left out. When none opens, it opens the project's default scene, or a new empty scene when it has none. The browser closes.
+4. Opening a project closes every open scene, after the question of REQ-EDITOR-034, then opens the scene files that were open in that project last, in the same order, and makes the one that was active the active one. A file that no longer exists is left out. When none opens, it opens the project's default scene, or, when it has none, a new scene as File > New Scene makes it (REQ-EDITOR-097). The browser closes.
 5. The opened project becomes the first recent project and the last project in the preferences; both are saved at once.
 6. When the project cannot be opened, the browser stays open and says why, the Console has an error, and the open scenes and project are unchanged.
 7. New Project... closes the browser and shows the New Project dialog (REQ-EDITOR-032).

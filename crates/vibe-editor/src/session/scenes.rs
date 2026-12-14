@@ -7,7 +7,7 @@ use uuid::Uuid;
 use vibe_scene::SceneDocument;
 
 use crate::commands::Command;
-use crate::scene::OpenScene;
+use crate::scene::{starter, OpenScene};
 
 use super::{autosave, EditorSession, NoticeLevel};
 
@@ -38,14 +38,29 @@ pub enum SaveOutcome {
 }
 
 impl EditorSession {
-    /// Creates a new empty scene and makes it active.
+    /// Creates a new scene without entities and makes it active: File > New Empty Scene
+    /// (REQ-EDITOR-098).
     ///
     /// Refused in play mode, which belongs to the scene it started in; a notice says so.
     pub fn new_scene(&mut self) {
+        self.create_scene(|_| {});
+    }
+
+    /// Creates a new scene with a sun, a sky and a camera exposed for them
+    /// ([`starter::add_daylight`]) and makes it active: File > New Scene (REQ-EDITOR-097).
+    ///
+    /// Refused in play mode, as [`Self::new_scene`] is.
+    pub fn new_daylight_scene(&mut self) {
+        self.create_scene(starter::add_daylight);
+    }
+
+    /// Creates a new scene, lets `fill` add its first entities, and makes it active.
+    fn create_scene(&mut self, fill: impl FnOnce(&mut SceneDocument)) {
         if self.refused_in_play("create a scene") {
             return;
         }
-        let name = self.scenes.new_scene().display_name().to_string();
+        let scene = self.scenes.new_scene_with(fill);
+        let name = scene.display_name().to_string();
         self.notify(NoticeLevel::Info, format!("Created new scene: {name}"));
     }
 
@@ -366,11 +381,12 @@ impl EditorSession {
     }
 }
 
-/// Whether `scene` is untitled and holds nothing that closing it would lose.
+/// Whether `scene` is untitled and holds nothing that closing it would lose: it is empty, or
+/// still as File > New Scene made it.
 fn is_blank_untitled(scene: &OpenScene) -> bool {
     let document = scene.document();
-    scene.path().is_none()
-        && document.entities.is_empty()
+    let empty = document.entities.is_empty()
         && document.description.is_none()
-        && document.metadata.is_empty()
+        && document.metadata.is_empty();
+    scene.path().is_none() && (empty || scene.is_as_created())
 }
