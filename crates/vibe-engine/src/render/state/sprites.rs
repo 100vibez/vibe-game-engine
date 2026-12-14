@@ -52,7 +52,7 @@ impl RenderState {
         };
         self.sprites.place(
             (&self.context.device, &self.context.queue),
-            (&data.sprites, &data.camera.view),
+            (&data.sprites, &data.camera),
             self.graph_pipeline.resources.motion_vectors.is_some(),
             &self.default_textures.material_views().base_color,
             texture,

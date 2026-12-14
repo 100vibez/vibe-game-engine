@@ -82,12 +82,11 @@ pub fn setup_renderer(app: &mut crate::core::App) {
 
 /// Renders a frame using the render graph pipeline.
 fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
-    // Get render state and aspect ratio
-    let aspect = {
+    let size = {
         let Some(state) = world.get_resource::<RenderState>() else {
             return;
         };
-        state.aspect_ratio()
+        state.dimensions()
     };
 
     let pipeline_config = world.get_resource::<RenderConfigResource>().cloned();
@@ -95,7 +94,7 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     let window = world.get_resource::<WindowHandle>().cloned();
     note_display(world, window.as_ref());
 
-    let scene_data = extract_scene_data(world, aspect);
+    let scene_data = extract_scene_data(world, size);
     let delta_time = world
         .get_resource::<vibe_core::Time>()
         .map(|t| t.delta_secs())

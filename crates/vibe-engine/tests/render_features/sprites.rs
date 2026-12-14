@@ -7,3 +7,5 @@ mod pictures;
 mod place;
 mod sheet;
 mod stage;
+
+pub use stage::picture;

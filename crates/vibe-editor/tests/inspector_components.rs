@@ -10,8 +10,8 @@ use vibe_editor::shell::EditorShell;
 use vibe_engine::{component_registry, SpriteAnimation};
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
-    Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, Sprite, TextInWorld,
-    TextOnScreen,
+    Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, Skybox, SpotLight, Sprite,
+    TextInWorld, TextOnScreen,
 };
 use vibe_scene::{ComponentData, EntityData, EntityIdMap, SceneSpawner};
 
@@ -97,6 +97,7 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     assert!(world.get::<DirectionalLight>(lamp).is_some());
     assert!(world.get::<Material>(lamp).is_some());
     assert!(world.get::<Mesh>(lamp).is_some());
+    assert!(world.get::<PixelArtView>(lamp).is_some());
     assert!(world.get::<PointLight>(lamp).is_some());
     assert!(world.get::<RigidBodyType>(lamp).is_some());
     assert!(world.get::<Skybox>(lamp).is_some());
