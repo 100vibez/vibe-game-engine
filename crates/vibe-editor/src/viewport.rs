@@ -299,7 +299,7 @@ impl OrbitCamera {
     }
 
     /// Stands at `eye` and looks along `forward`, in perspective, turning around the point
-    /// [`START_DISTANCE`] ahead (REQ-EDITOR-170). A direction straight up or down is turned
+    /// the start view's distance (10 m) ahead (REQ-EDITOR-170). A direction straight up or down is turned
     /// to the highest or lowest the orbit allows.
     pub fn look_from(&mut self, eye: Vec3, forward: Vec3) {
         let forward = forward.normalize_or(Vec3::NEG_Z);
