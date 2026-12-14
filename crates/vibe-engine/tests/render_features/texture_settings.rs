@@ -19,7 +19,7 @@ const ART: &str = "art.png";
 const ART_SETTINGS: &str = "art.png.vmeta";
 const MODEL: &str = "squares.gltf";
 
-type File = (&'static str, Vec<u8>);
+pub type File = (&'static str, Vec<u8>);
 
 fn png(side: u32, pixel: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
     let image = image::RgbaImage::from_fn(side, side, |x, y| image::Rgba(pixel(x, y)));
@@ -38,13 +38,13 @@ const BLACK: [u8; 4] = [0, 0, 0, 255];
 const WHITE: [u8; 4] = [255; 4];
 
 /// A `.vmeta` file with these settings.
-fn vmeta(import: ImportSettings) -> Vec<u8> {
+pub fn vmeta(import: ImportSettings) -> Vec<u8> {
     let mut vmeta = VMeta::generate("file", AssetTypeId::Texture2D);
     vmeta.import = import;
     vmeta.to_json().expect("the metadata is written").into()
 }
 
-fn nearest() -> ImportSettings {
+pub fn nearest() -> ImportSettings {
     ImportSettings {
         filter: Some(TextureFilter::Nearest),
         ..Default::default()
@@ -58,7 +58,7 @@ fn clamped() -> ImportSettings {
     }
 }
 
-fn reader(files: &[File]) -> AssetReader {
+pub fn reader(files: &[File]) -> AssetReader {
     let files: HashMap<_, _> = files.iter().cloned().collect();
     AssetReader::new(move |file: &Path| {
         let found = file.to_str().and_then(|name| files.get(name));

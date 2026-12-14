@@ -21,6 +21,7 @@ See [Architecture Overview](../architecture/overview.md) and [Scene Format](../s
 | Lighting | Physically based shading; directional, point and spot lights; light from a built-in sky |
 | Shadows | Cascaded shadow maps, point and spot light shadows, contact shadows |
 | Materials | Five texture types, transparency, alpha cutoff |
+| [Sprites](../rendering/sprites.md) | Pictures and parts of pictures in the world, with their own colours, sorted by depth |
 | Effects | SSAO, screen-space reflections, bloom, fog |
 | Final image | ACES, AgX, Filmic or Reinhard tone mapping; exposure; FXAA or TAA |
 

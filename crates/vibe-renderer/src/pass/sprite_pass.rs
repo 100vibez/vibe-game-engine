@@ -1,0 +1,255 @@
+//! Draws the sprites, and how they moved since the frame before.
+//!
+//! After transparent objects and before the texts in the world, from back to front. Sprites
+//! that follow each other with the same picture are one draw call.
+
+use std::sync::Mutex;
+
+use bytemuck::{Pod, Zeroable};
+use wgpu::{BindGroupLayout, Device, RenderPipeline, ShaderStages};
+
+use super::kept_uniform::KeptUniform;
+use super::node::{Node, NodeContext, NodeError, PassResources};
+use super::opaque_pass::HDR_FORMAT;
+use super::MOTION_VECTORS_FORMAT;
+use crate::shader;
+use crate::sprite::{picture_layout, SpriteFrame, PLACE_LAYOUT, ROW_LAYOUT};
+use crate::work::{CountedDevice, CountedPass};
+
+const SHADER: &str = concat!(
+    include_str!("../shaders/fog.wgsl"),
+    include_str!("../shaders/sprite.wgsl")
+);
+
+/// What the pass is made for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpriteSettings {
+    /// Whether the frame has motion vectors, which temporal anti-aliasing reads.
+    pub draws_motion: bool,
+    /// The format of the depth of solid objects.
+    pub depth_format: wgpu::TextureFormat,
+}
+
+/// The views of a frame as the shader reads them.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+struct Views {
+    drawn: [[f32; 4]; 4],
+    now: [[f32; 4]; 4],
+    before: [[f32; 4]; 4],
+    camera_position: [f32; 4],
+    target_size: [f32; 4],
+}
+
+impl Views {
+    fn of(resources: &PassResources) -> Self {
+        let view = resources.camera_view;
+        let (width, height) = resources.target_size;
+        Self {
+            drawn: (resources.camera_projection * view).to_cols_array_2d(),
+            now: (resources.camera_projection_unjittered * view).to_cols_array_2d(),
+            before: resources.prev_view_proj.to_cols_array_2d(),
+            camera_position: resources.camera_position.extend(1.0).to_array(),
+            target_size: [width as f32, height as f32, 0.0, 0.0],
+        }
+    }
+}
+
+/// Blends the sprites into the light of the scene, where no solid object hides them.
+///
+/// A sprite is also drawn into the motion vectors, if the frame has them: it is not in the
+/// depth that they are computed from, so temporal anti-aliasing would mix it with what was at
+/// the same place of the screen before.
+pub struct SpritePass {
+    settings: SpriteSettings,
+    frame_layout: BindGroupLayout,
+    pipeline: RenderPipeline,
+    views: Mutex<KeptUniform>,
+}
+
+impl SpritePass {
+    /// Creates the pass.
+    #[must_use]
+    pub fn new(device: &Device, settings: SpriteSettings) -> Self {
+        let frame_layout = frame_layout(device);
+        let views = KeptUniform::new(device, "Sprite Views", std::mem::size_of::<Views>());
+        Self {
+            settings,
+            pipeline: pipeline(device, settings, &frame_layout),
+            frame_layout,
+            views: Mutex::new(views),
+        }
+    }
+
+    /// Writes the views of the frame, and binds them with the fog (group 0). It is asked for
+    /// also when there is nothing to draw, so that a sprite that comes and goes makes none.
+    fn frame_group(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        resources: &PassResources,
+    ) -> Result<wgpu::BindGroup, NodeError> {
+        let fog = &resources.scene()?.fog;
+        let mut views = self.views.lock().expect("views lock poisoned");
+        views.write(ctx.queue, bytemuck::bytes_of(&Views::of(resources)));
+        Ok(ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
+            label: Some("Sprites"),
+            layout: &self.frame_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: views.buffer().as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: fog.as_entire_binding(),
+                },
+            ],
+        }))
+    }
+}
+
+/// The layout of group 0: the views and the fog.
+fn frame_layout(device: &Device) -> BindGroupLayout {
+    let uniform = |binding, visibility| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    };
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Sprites"),
+        entries: &[
+            uniform(0, ShaderStages::VERTEX_FRAGMENT),
+            uniform(1, ShaderStages::FRAGMENT),
+        ],
+    })
+}
+
+fn pipeline(
+    device: &Device,
+    settings: SpriteSettings,
+    frame_layout: &BindGroupLayout,
+) -> RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("Sprites"),
+        bind_group_layouts: &[Some(frame_layout), Some(&picture_layout(device))],
+        immediate_size: 0,
+    });
+    let module = shader::create_shader_module(device, SHADER, "Sprites");
+    let light = wgpu::ColorTargetState {
+        format: HDR_FORMAT,
+        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        write_mask: wgpu::ColorWrites::ALL,
+    };
+    let targets = [Some(light), Some(MOTION_VECTORS_FORMAT.into())];
+    let (vertex, fragment, written) = if settings.draws_motion {
+        ("vs_moving", "fs_moving", 2)
+    } else {
+        ("vs_sprite", "fs_sprite", 1)
+    };
+    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Sprites"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some(vertex),
+            buffers: &[Some(ROW_LAYOUT), Some(PLACE_LAYOUT)][..written],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some(fragment),
+            targets: &targets[..written],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        // Seen from both sides.
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: settings.depth_format,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::Less),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// A target that keeps what it shows, and gets more drawn over it.
+fn over(view: &wgpu::TextureView) -> Option<wgpu::RenderPassColorAttachment<'_>> {
+    Some(wgpu::RenderPassColorAttachment {
+        view,
+        resolve_target: None,
+        ops: wgpu::Operations {
+            load: wgpu::LoadOp::Load,
+            store: wgpu::StoreOp::Store,
+        },
+        depth_slice: None,
+    })
+}
+
+fn missing(name: &str) -> NodeError {
+    NodeError::MissingResource(name.into())
+}
+
+/// Draws each run with one call.
+fn draw(pass: &mut wgpu::RenderPass<'_>, sprites: &SpriteFrame) {
+    for run in sprites.runs.iter() {
+        pass.set_bind_group(1, &run.picture.group, &[]);
+        // The shader reads a picture pixel by pixel from the seventh vertex on.
+        let first = if run.picture.nearest { 6 } else { 0 };
+        pass.draw_counted(first..first + 6, run.rows.clone());
+    }
+}
+
+impl Node for SpritePass {
+    fn name(&self) -> &str {
+        "sprites"
+    }
+
+    fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+        let Some(sprites) = &resources.sprites else {
+            return Ok(());
+        };
+        let targets = &resources.targets;
+        let hdr = targets.hdr.as_ref().ok_or_else(|| missing("hdr"))?;
+        let depth = targets.depth.as_ref().ok_or_else(|| missing("depth"))?;
+        let group = self.frame_group(ctx, resources)?;
+        if sprites.runs.is_empty() {
+            return Ok(());
+        }
+        let mut attachments = vec![over(hdr)];
+        if self.settings.draws_motion {
+            let motion = targets.motion_vectors.as_ref();
+            attachments.push(over(motion.ok_or_else(|| missing("motion_vectors"))?));
+        }
+        let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Sprites"),
+            color_attachments: &attachments,
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: depth,
+                depth_ops: None,
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.set_vertex_buffer(0, sprites.rows.slice(..));
+        if self.settings.draws_motion {
+            let before = sprites.before.as_ref();
+            let before = before.ok_or_else(|| missing("the places of the sprites before"))?;
+            pass.set_vertex_buffer(1, before.slice(..));
+        }
+        draw(&mut pass, sprites);
+        Ok(())
+    }
+}

@@ -12,7 +12,7 @@ use vibe_assets::{
     GltfLoader,
 };
 use vibe_audio::AudioSource;
-use vibe_renderer::{Material, Mesh, MeshSource, Skybox, TextInWorld, TextOnScreen};
+use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen};
 use vibe_scene::{EntityData, SceneError, SceneSources};
 
 use crate::asset_handles::pictures_of;
@@ -149,8 +149,8 @@ impl SceneAssets {
 }
 
 /// Finds the assets that the scenes name: every model, picture, sky picture, font and sound
-/// that a `Mesh`, a `Material`, a `Skybox`, a `TextOnScreen`, a `TextInWorld` or an
-/// `AudioSource` of an entity names,
+/// that a `Mesh`, a `Material`, a `Sprite`, a `Skybox`, a `TextOnScreen`, a `TextInWorld` or
+/// an `AudioSource` of an entity names,
 /// and every file that such a model names as a file of its own (a buffer, and a picture that one
 /// of its materials shows).
 ///
@@ -219,15 +219,19 @@ fn model_of(entity: &EntityData) -> Option<String> {
     }
 }
 
-/// The pictures that the `Material` and the `Skybox` of an entity name, the font that its
-/// `TextOnScreen`, its `TextInWorld` and its `Menu` name, and the sound that its `AudioSource`
-/// names.
+/// The pictures that the `Material`, the `Sprite` and the `Skybox` of an entity name, the font
+/// that its `TextOnScreen`, its `TextInWorld` and its `Menu` name, and the sound that its
+/// `AudioSource` names.
 fn files_named_by(entity: &EntityData) -> Vec<String> {
     let mut files = Vec::new();
     let material = entity.get_component("Material");
     if let Some(material) = material.and_then(|data| data.to_value::<Material>().ok()) {
         let named = pictures_of(&material).into_iter().flatten();
         files.extend(named.map(str::to_owned));
+    }
+    let sprite = entity.get_component("Sprite");
+    if let Some(sprite) = sprite.and_then(|data| data.to_value::<Sprite>().ok()) {
+        files.extend(sprite.picture);
     }
     let sky = entity.get_component("Skybox");
     if let Some(sky) = sky.and_then(|data| data.to_value::<Skybox>().ok()) {

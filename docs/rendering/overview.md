@@ -135,7 +135,7 @@ In this frame a colour reaches the screen with the bytes that it has in its pict
 What holds when `surface` is `None`, whatever the rest of the configuration is:
 
 - Entities with a mesh and a solid or cut-out material are not drawn, and neither is the sky. The scene can have them.
-- Transparent objects, texts in the world and a game's own features are drawn over the background. Transparent objects and texts are lit as always. So solid objects that are not drawn still cast shadows on transparent ones, if shadows are on.
+- Transparent objects, [sprites](sprites.md), texts in the world and a game's own features are drawn over the background. Transparent objects and texts are lit as always. So solid objects that are not drawn still cast shadows on transparent ones, if shadows are on.
 - `occlusion`, `contact_shadows` and `reflections` work on the surfaces of solid objects. With one of them the frame is not put together, and the error in the log names the setting. At the start of a game nothing is drawn then. While the game runs, the frame before goes on.
 - A game's own feature that asks for normals gets the same kind of error, with the name of its pass.
 - The sky and its light are not prepared while nothing in the frame reads them.
@@ -169,7 +169,7 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 7. Sky
 8. Light on opaque objects
 9. SSR
-10. Transparent objects, from back to front. After them the texts in the world, from the first one on
+10. Transparent objects, from back to front. After them the [sprites](sprites.md) and then the texts in the world, each from the first one on
 11. TAA
 12. Scaling to the size of the window, if `output.scale` is not 1
 13. Automatic exposure: the brightness of the picture is measured

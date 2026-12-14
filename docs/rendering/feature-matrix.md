@@ -46,7 +46,7 @@ How passes work together, and what a game can change.
 | Feature | Techniques | Vibe | State and plan |
 |---|---|---|---|
 | Forward shading | With a depth pass first | ✅&nbsp;Yes | For transparent objects, and for all with `Surface::Forward` |
-| Frame without 3D objects | Colours as they are stored, for 2D games | ✅&nbsp;Yes | `RenderConfig::for_2d`, [REQ-RND-043](../requirements/rendering/REQ-RND-043.md). Sprites are not there yet (#628) |
+| Frame without 3D objects | Colours as they are stored, for 2D games | ✅&nbsp;Yes | `RenderConfig::for_2d`, [REQ-RND-043](../requirements/rendering/REQ-RND-043.md). For [sprites](sprites.md) |
 | Deferred shading | Surface data in textures, light afterwards | ✅&nbsp;Yes | The default for solid objects, [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md) |
 | Clustered or tiled lights | A list of lights for each block of the view; the shorter of two lists (Geffroy et al. 2020) | ✅&nbsp;Yes | 16×9×24 blocks, sorted on the CPU |
 | Render graph | Passes declare what they read and write; memory is shared | 🟡&nbsp;Partly | Passes declare what they read and write by typed handles, and the graph orders them (ADR-0010). Textures of the frame come from a pool, but two textures never share memory |
@@ -213,6 +213,12 @@ After the scene is lit.
 |---|---|---|---|
 | Text on the screen | Glyph pictures, outlines, all scripts | ✅&nbsp;Yes | A component, and the debug overlay. ADR-0004, ADR-0019 |
 | Text in the world | Distance fields, outlines, lit or shining | ✅&nbsp;Yes | A component. ADR-0004, ADR-0021 |
+
+## 2D
+
+| Feature | Techniques | Vibe | State and plan |
+|---|---|---|---|
+| Sprites | Parts of a sheet, drawn together in one call | ✅&nbsp;Yes | A component, sorted by depth. ADR-0038 |
 
 ## Tools and checking
 

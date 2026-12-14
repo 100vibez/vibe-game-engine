@@ -25,11 +25,13 @@ use crate::asset_loading::Named;
 mod active_camera;
 mod between_steps;
 mod buffers;
+mod sprites;
 mod texts;
 mod view_height;
 pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
+pub(crate) use sprites::{collect_sprites, ExtractedSprites, SpriteToDraw};
 pub(crate) use texts::{
     collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,
     ExtractedWorldText, SceneText,
@@ -402,6 +404,8 @@ pub(crate) struct ExtractedSceneData {
     pub texts: ExtractedTexts,
     /// The texts in the world.
     pub world_texts: Vec<ExtractedWorldText>,
+    /// The sprites.
+    pub sprites: ExtractedSprites,
     /// How long reading the world took.
     pub read_time: std::time::Duration,
 }
@@ -432,6 +436,9 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     let world_texts = collect_world_texts(world);
     let fonts = world_texts.iter().filter_map(|text| text.text.font);
     named.extend(texts.fonts().chain(fonts).map(Named::Font));
+    let sprites = collect_sprites(world);
+    let pictures = sprites.pictures.iter();
+    named.extend(pictures.map(|picture| Named::Image(picture.id)));
     let fog = world
         .get_resource::<FogSettings>()
         .copied()
@@ -449,6 +456,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         fog,
         texts,
         world_texts,
+        sprites,
         read_time: start.elapsed(),
     }
 }
