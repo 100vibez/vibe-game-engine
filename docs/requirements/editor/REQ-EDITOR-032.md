@@ -21,7 +21,7 @@ In the old interface the dialog only refuses an empty name. Any other problem, s
 
 1. File > New Project... and New Project... in the project browser show the dialog, with the name "My Project" and the location of the last project's parent folder, or else the user's documents or home folder.
 2. Browse... asks for the location in a file dialog and puts the chosen folder in the location field.
-3. Create, or Enter in either field, creates the project in `<location>/<name>`, with spaces trimmed from both ends of the name: the project file, `Content/Scenes`, `Config` and the generated folders. The project is then opened as in REQ-EDITOR-031, after the question of REQ-EDITOR-034, with a new empty scene, and the dialog closes.
+3. Create, or Enter in either field, creates the project in `<location>/<name>`, with spaces trimmed from both ends of the name: the project file, `Content/Scenes`, `Config` and the generated folders. The project is then opened as in REQ-EDITOR-031, after the question of REQ-EDITOR-034, with a new scene as File > New Scene makes it (REQ-EDITOR-097), and the dialog closes.
 4. The dialog stays open and says why, and nothing is created, when the name is empty, contains `/` or `\`, or is `.` or `..`; when the location is empty or not a folder; when a file has the project folder's path; or when the project folder holds a project already.
 5. Cancel and Escape close it.
 

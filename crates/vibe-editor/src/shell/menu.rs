@@ -64,6 +64,7 @@ impl EditorShell {
         self.item(ui, Action::RunBuild, "Run Build");
         ui.separator();
         self.item(ui, Action::NewScene, "New Scene");
+        self.item(ui, Action::NewEmptyScene, "New Empty Scene");
         self.item(ui, Action::OpenScene, "Open Scene...");
         self.recent_scenes_menu(ui);
         self.item(ui, Action::SaveScene, "Save Scene");

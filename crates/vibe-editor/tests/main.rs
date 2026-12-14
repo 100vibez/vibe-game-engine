@@ -24,6 +24,7 @@ mod inspector_physics;
 mod layout;
 mod menus;
 mod model_thumbnails;
+mod new_scene;
 #[path = "play_game/main.rs"]
 mod play_game;
 mod play_mode;

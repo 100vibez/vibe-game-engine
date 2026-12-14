@@ -9,7 +9,7 @@ use vibe_assets::project::ProjectDescriptor;
 use vibe_editor::project::{ProjectError, ProjectState};
 use vibe_editor::session::{open_scenes_file, EditorSession, NoticeLevel, SaveOutcome};
 
-use super::session;
+use super::{entity_names, session};
 
 #[test]
 fn req_editor_034_unsaved_scenes_leave_out_blank_untitled_scenes() {
@@ -38,6 +38,26 @@ fn req_editor_034_unsaved_scenes_leave_out_blank_untitled_scenes() {
     assert_eq!(names, ["first", "Untitled Scene 2"]);
     assert!(unsaved[0].has_file);
     assert!(!unsaved[1].has_file);
+}
+
+/// REQ-EDITOR-034, criterion 2, and REQ-EDITOR-097: a scene that New Scene made with its
+/// sun, sky and camera loses nothing when it is closed unchanged.
+#[test]
+fn req_editor_034_a_new_scene_in_daylight_is_asked_about_only_once_changed() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    session.new_daylight_scene();
+    assert!(session.unsaved_scenes().is_empty(), "unchanged");
+
+    session.create_entity("Cube");
+    assert_eq!(session.unsaved_scenes().len(), 1, "a new entity");
+    session.undo();
+    assert!(session.unsaved_scenes().is_empty(), "as it was made again");
+
+    let sun = session.active_document().expect("open").entities[0].id;
+    session.set_selection(vec![sun]);
+    session.delete_selected();
+    assert_eq!(session.unsaved_scenes().len(), 1, "the sun is gone");
 }
 
 #[test]
@@ -104,7 +124,11 @@ fn req_editor_031_switching_project_replaces_the_scenes_unless_it_fails() {
 
     session.switch_project(&root).expect("project opens");
     assert_eq!(session.scenes.len(), 1, "replaced by a new scene");
-    assert_eq!(session.active_document().map(|d| d.entities.len()), Some(0));
+    assert_eq!(
+        entity_names(&session),
+        ["Sun", "Sky", "Camera"],
+        "REQ-EDITOR-097"
+    );
     assert_eq!(
         session.preferences.project.last_project_path,
         Some(root.clone())
@@ -301,7 +325,8 @@ fn req_editor_031_a_project_opens_with_the_scenes_that_were_open_in_it() {
     assert_eq!(names, ["Main", "Second"], "the untitled scene had no file");
     assert_eq!(active.as_deref(), Some("Main"));
     let document = session.active_document().expect("a scene is active");
-    assert_eq!(document.entities[0].name, "Cube");
+    let last = document.entities.last().expect("the scene has entities");
+    assert_eq!(last.name, "Cube");
 
     let project = session.project.as_ref().expect("open");
     let file = open_scenes_file(project);

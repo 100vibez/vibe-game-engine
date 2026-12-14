@@ -1,5 +1,5 @@
-//! A running game loads, removes and changes scenes (REQ-SCENE-025), and loads a scene in
-//! the background (REQ-SCENE-044).
+//! A running game loads, removes and changes scenes (REQ-SCENE-025), and loads a scene or
+//! changes to one in the background (REQ-SCENE-044, REQ-SCENE-045).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -24,9 +24,9 @@ pub enum SceneState {
     /// The engine has not done the request yet. It does so before the systems of the next
     /// frame run.
     Waiting,
-    /// The scene is loaded in the background ([`Scenes::load_in_background`]): it is being
-    /// read, or its entities are put into the world over some frames. Some of them can
-    /// be in the world.
+    /// The scene is loaded in the background ([`Scenes::load_in_background`],
+    /// [`Scenes::change_to_in_background`]): it is being read, or its entities are put
+    /// into the world over some frames. Some of them can be in the world.
     Loading,
     /// The entities of the scene are in the world. The handle names the spawn
     /// ([`SceneSpawner::entities`]).
@@ -78,6 +78,7 @@ enum Ask {
     LoadInBackground(SceneSource),
     Remove,
     Change(SceneSource),
+    ChangeInBackground(SceneSource),
 }
 
 /// The scenes of a running game: a system asks here for a scene to be loaded, for a loaded
@@ -111,6 +112,13 @@ enum Ask {
 /// that before it uses the scene.
 ///
 /// [`WorldLoadSettings::budget`]: crate::WorldLoadSettings::budget
+///
+/// [`Scenes::change_to_in_background`] is a change that loads in that way. The scenes
+/// that are loaded stay whole while the new scene is read and its units appear. In the
+/// frame in which its last unit appears, every scene that was asked for before the change
+/// is removed, and the request is [`SceneState::Loaded`]. So no frame has the new scene
+/// whole next to an old one, and none has neither. A scene that is asked for after the
+/// change stays. A change that fails removes nothing.
 ///
 /// A game that was given a pack of scenes (`Game::scene_pack`) reads every
 /// [`SceneSource::File`] from the pack, by the same path, or by its path against the asset
@@ -162,6 +170,23 @@ impl Scenes {
     /// it.
     pub fn change_to(&mut self, scene: SceneSource) -> SceneRequest {
         self.ask(Ask::Change(scene))
+    }
+
+    /// Asks for a change to this scene without a long frame. The scene is loaded as
+    /// [`Scenes::load_in_background`] loads it, next to the scenes that are there, and
+    /// the request is [`SceneState::Loading`] meanwhile. In the frame in which its last
+    /// unit appears, every scene that was asked for before this request is removed: one
+    /// that is loaded, and one that is still loading in the background.
+    ///
+    /// Until then the scenes that are loaded are whole, and their entities and those of
+    /// the new scene that have appeared are in the world together. So the new scene
+    /// cannot have an entity with the id of an entity of a loaded scene: the request then
+    /// fails, and nothing is removed. [`Scenes::change_to`] changes to such a scene.
+    ///
+    /// It is so for a [`SceneSource::File`] in a game that was given a pack of scenes.
+    /// For every other scene this is [`Scenes::change_to`].
+    pub fn change_to_in_background(&mut self, scene: SceneSource) -> SceneRequest {
+        self.ask(Ask::ChangeInBackground(scene))
     }
 
     /// Asks for a loaded scene to be removed. A scene that is loading in the background
@@ -240,21 +265,33 @@ impl Scenes {
         }
     }
 
+    /// Removes every loaded scene that was asked for before `request`: a change to the
+    /// scene of `request`, which was loaded in the background, is done.
+    pub(crate) fn remove_loaded_before(&mut self, world: &mut World, request: SceneRequest) {
+        for loaded in self.loaded() {
+            if loaded < request {
+                self.remove_now(world, loaded);
+            }
+        }
+    }
+
     /// Starts to load a scene in the background: a scene with a path, from the pack of the
-    /// game, is given to the thread. Every other scene is loaded here.
+    /// game, is given to the thread. Every other scene is loaded here. With `alone`, the
+    /// scenes that were asked for before it are removed when it is loaded.
     fn load_in_background_now(
         &mut self,
         world: &mut World,
         request: SceneRequest,
         from: SceneSource,
+        alone: bool,
     ) {
         if let (Some(_), SceneSource::File(path)) = (&self.pack, &from) {
-            if load_in_background(world, request, name_in_pack(world, path)) {
+            if load_in_background(world, request, name_in_pack(world, path), alone) {
                 self.states.insert(request, SceneState::Loading);
                 return;
             }
         }
-        self.load_now(world, request, from, false);
+        self.load_now(world, request, from, alone);
     }
 
     /// Reads a scene and checks it. A scene with a path comes from the pack of the game,
@@ -330,8 +367,13 @@ pub(crate) fn do_scene_requests(world: &mut World) {
     for (request, ask) in std::mem::take(&mut scenes.asked) {
         match ask {
             Ask::Load(from) => scenes.load_now(world, request, from, false),
-            Ask::LoadInBackground(from) => scenes.load_in_background_now(world, request, from),
+            Ask::LoadInBackground(from) => {
+                scenes.load_in_background_now(world, request, from, false);
+            }
             Ask::Change(from) => scenes.load_now(world, request, from, true),
+            Ask::ChangeInBackground(from) => {
+                scenes.load_in_background_now(world, request, from, true);
+            }
             Ask::Remove => scenes.remove_now(world, request),
         }
     }
