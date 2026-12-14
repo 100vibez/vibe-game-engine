@@ -36,6 +36,7 @@ pub use console_log::{ConsoleLog, CONSOLE_LEVELS};
 pub use dialogs::{FilePicker, FileRequest};
 pub use layout::{LayoutPreset, Pane};
 pub use theme::install_theme;
+pub use viewport::ViewportStats;
 pub(crate) use viewport::SELECTION_COLOUR;
 
 /// How often the shell looks at the program of the game while it runs.
@@ -49,6 +50,8 @@ pub struct ViewportLink {
     pub size_px: [u32; 2],
     /// The rectangle of the pane in points, as of the last frame.
     pub rect: egui::Rect,
+    /// What the window measures for the statistics of the pane (REQ-EDITOR-146).
+    pub stats: ViewportStats,
 }
 
 impl Default for ViewportLink {
@@ -57,6 +60,7 @@ impl Default for ViewportLink {
             texture: None,
             size_px: [0, 0],
             rect: egui::Rect::NOTHING,
+            stats: ViewportStats::default(),
         }
     }
 }

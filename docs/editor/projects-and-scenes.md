@@ -59,7 +59,7 @@ A change is in the next picture of the viewport and is written at once to `Confi
 
 The file can be edited by hand. A setting that it leaves out has the engine's default; a name that is not known makes the file unreadable, and the viewport and the game's log say why. A game reads the file when it starts on the project, and its settings go over those that the game sets in code with `Game::render_pipeline_config`. What the file does not describe, such as a feature that the game adds in code, is not drawn in the viewport.
 
-Without the file the viewport draws with the engine's defaults, as a game that sets nothing draws, and says so above the picture; the first change in Project Settings makes the file. Without a project the viewport draws with shadows and nothing else.
+Without the file the viewport draws with the engine's defaults, as a game that sets nothing draws, and says so in a message at the bottom of the picture; the first change in Project Settings makes the file. Without a project the viewport draws with shadows and nothing else.
 
 ## Working without a project
 
