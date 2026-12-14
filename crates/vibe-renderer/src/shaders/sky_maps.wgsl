@@ -38,6 +38,7 @@ const SAMPLES: u32 = 256u;
 @group(0) @binding(4) var transmittance_table: texture_2d<f32>;
 @group(0) @binding(5) var multiple_table: texture_2d<f32>;
 @group(0) @binding(6) var table_sampler: sampler;
+@group(0) @binding(7) var ground_table: texture_2d<f32>;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -110,6 +111,12 @@ fn fs_transmittance(in: VertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fs_multiple(in: VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(multiple_texel(table_place(in.place)), 1.0);
+}
+
+/// The table of the light of the sky on the ground.
+@fragment
+fn fs_ground(in: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(ground_texel(table_place(in.place)), 1.0);
 }
 
 /// A level of the sky with half the size of the one that is bound.
