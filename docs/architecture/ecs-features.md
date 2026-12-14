@@ -4,13 +4,13 @@ All features and functions of an entity component system that we know of, and fo
 
 The list was made for the [study of the ECS](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ecs.md), from published talks, papers and documentation. It shows **what exists**. What Vibe builds, and where the border to the library is, is decided in [ADR-0012](../decisions/ADR-0012-ecs-border.md).
 
-Last compared with the code: 2026-12-09. The column of the library was read again for the upgrades to 0.16, 0.17, 0.18 and 0.19 on 2026-12-14: sixteen rows changed.
+Last compared with the code: 2026-12-09. For the upgrade of the library from 0.15 to 0.20 on 2026-12-14, the rows that named a later version were read again in the code of each release: twenty rows changed. The other rows of the column are as they were compared at 0.15.
 
 ## How to read it
 
 | Column | Meaning |
 |---|---|
-| **Library** | Version 0.19.1 of the ECS library, the version that the engine builds with. A version number after "No" is the later version that added the feature; "Since" and a version mark a feature that came with an upgrade from 0.15 |
+| **Library** | Version 0.20.1 of the ECS library, the version that the engine builds with. "Since" and a version mark a feature that came with the upgrade from 0.15 |
 | **Engine** | Whether the engine uses the feature, or has it by code of its own |
 | **Matters for** | The work that needs it, where one is known. Empty does not mean that it is not useful |
 
@@ -32,7 +32,7 @@ What each feature costs is in the study, section 1.
 | Stable/persistent id component + index | Saves, scenes, network, editor refs | ❌&nbsp;No | ✅&nbsp;Yes. `EntityId` and the id map of the scene crate. Engine code, not the library | Scenes, saved games, the editor |
 | Id ranges per world/cell/peer | Merge without remap; prediction ids | ❌&nbsp;No | ❌&nbsp;No | Loading a world in parts |
 | Entity relocation between worlds | Streaming, staging | ❌&nbsp;No | ❌&nbsp;No | Loading a world in parts |
-| Components/systems/resources as entities | One mechanism for metadata | 🟡&nbsp;Partly. Components have ids; they are not entities | ❌&nbsp;No |  |
+| Components/systems/resources as entities | One mechanism for metadata | 🟡&nbsp;Partly. Resources are on entities since 0.19; components have ids and are not entities | ❌&nbsp;No |  |
 | Entity names/paths | Tools, lookup by name | ❌&nbsp;No | 🟡&nbsp;Partly. `Name` is a component; nothing looks an entity up by it |  |
 | Archetype tables (SoA) | Fast multi-component iteration | ✅&nbsp;Yes | ✅&nbsp;Yes. Every component is in a table |  |
 | Fixed-size chunks | Stable allocs, per-chunk metadata, chunk moves | ❌&nbsp;No | ❌&nbsp;No | Moving loaded data into the world by blocks |
@@ -54,7 +54,7 @@ What each feature costs is in the study, section 1.
 | Bundle insert/remove (one move) | Avoids N intermediate archetypes | ✅&nbsp;Yes | ✅&nbsp;Yes. The scene spawner inserts seven components in one move |  |
 | Batch spawn | Bulk column writes | ✅&nbsp;Yes | ❌&nbsp;No. A scene is spawned entity by entity | Loading a cell in one frame |
 | Batch add/remove by query; whole-chunk retag | Orders of magnitude cheaper | ❌&nbsp;No | ❌&nbsp;No | Loading and removing a cell |
-| Bulk despawn by filter | Fast unload | ❌&nbsp;No. 0.20 | ❌&nbsp;No | Removing a cell |
+| Bulk despawn by filter | Fast unload | ✅&nbsp;Yes. Since 0.20 | ❌&nbsp;No | Removing a cell |
 | Command buffers | Safe changes during iteration | ✅&nbsp;Yes | 🟡&nbsp;Partly. One example and one test use commands |  |
 | Automatic sync-point insertion | Minimal serial sections | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Parallel command recording | Commands from jobs | ✅&nbsp;Yes | ❌&nbsp;No |  |
@@ -78,7 +78,7 @@ What each feature costs is in the study, section 1.
 | Default query filters (hide disabled) | Uniform disabling | ✅&nbsp;Yes. Since 0.16 | ❌&nbsp;No |  |
 | Per-entity ticks (added/changed) | Fine-grained, no clear pass | ✅&nbsp;Yes | ✅&nbsp;Yes. `Changed` in the transform system and in physics, `Added` in physics; ticks read by hand in one file of the renderer |  |
 | Per-chunk/column versions | Near-free, skip whole chunks | ❌&nbsp;No | ❌&nbsp;No | Reading only what changed, at a million entities |
-| Summary tick per column (opt-in) | Skip unchanged columns | ❌&nbsp;No. 0.20 | ❌&nbsp;No | The same |
+| Summary tick per column (opt-in) | Skip unchanged columns | ✅&nbsp;Yes. Since 0.20 | ❌&nbsp;No | The same |
 | Removal detection (event list/hook) | React to removals | ✅&nbsp;Yes | ✅&nbsp;Yes. `RemovedComponents` in the transform system and in physics |  |
 | Cleanup components | External resource release | ❌&nbsp;No | ❌&nbsp;No |  |
 | Bypass/set-if-changed helpers | Fewer false positives | ✅&nbsp;Yes | ❌&nbsp;No |  |
@@ -96,7 +96,7 @@ What each feature costs is in the study, section 1.
 | Systems with declared access | Basis for scheduling and tools | ✅&nbsp;Yes | ✅&nbsp;Yes |  |
 | Automatic parallel execution | Multi-core use | 🟡&nbsp;Partly. The feature `multi_threaded`; it is off in the build of the engine | ❌&nbsp;No | More than one core |
 | Ordering constraints, sets, phases | Explicit order | ✅&nbsp;Yes | ✅&nbsp;Yes. Six phases, and `before`, `after`, `chain` and groups of `SystemOrder` (REQ-CORE-010, REQ-CORE-011, REQ-CORE-015) |  |
-| Weak (conflict-only) ordering | Order without lost parallelism | ❌&nbsp;No. 0.20 | ❌&nbsp;No |  |
+| Weak (conflict-only) ordering | Order without lost parallelism | ✅&nbsp;Yes. Since 0.20 | ❌&nbsp;No |  |
 | Run conditions | Skip work | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Fixed-timestep schedule | Stable physics, determinism | ❌&nbsp;No. In another crate of the same project | ✅&nbsp;Yes. The phase `FixedStep` of the engine, with its own rate (REQ-CORE-002); physics runs in it (REQ-PHYS-003) |  |
 | Exclusive systems | Whole-world operations | ✅&nbsp;Yes | ✅&nbsp;Yes. Loading the scene, the fly camera |  |
@@ -105,7 +105,7 @@ What each feature costs is in the study, section 1.
 | Chunk-level parallel for-each | Data parallelism | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Main-thread pinning | Platform handles | ✅&nbsp;Yes. Data that is not `Send` | ❌&nbsp;No |  |
 | Ambiguity detection | Finds order bugs | ✅&nbsp;Yes | ✅&nbsp;Yes. `App::check_order` and `App::unordered_systems`; a test keeps the systems of the engine free of them |  |
-| Deterministic/single-thread executor; seeded shuffle | Reproducibility, tests | 🟡&nbsp;Partly. A single-thread executor. Seeded shuffle came in 0.20 | ✅&nbsp;Yes. One thread; the order comes from the stated orders, not from the order of adding |  |
+| Deterministic/single-thread executor; seeded shuffle | Reproducibility, tests | ✅&nbsp;Yes. A single-thread executor; a seeded shuffle since 0.20 | ✅&nbsp;Yes. One thread; the order comes from the stated orders, not from the order of adding |  |
 | Add/remove systems at run time | Plugins, hot reload | ✅&nbsp;Yes. Since 0.18 | ❌&nbsp;No |  |
 | States and state-scoped entities | Game-mode structure | ❌&nbsp;No. In another crate of the same project | ❌&nbsp;No |  |
 | Resources (singletons) | Global data with access tracking | ✅&nbsp;Yes | ✅&nbsp;Yes. 27 resource types |  |
@@ -148,7 +148,7 @@ What each feature costs is in the study, section 1.
 
 | | ✅&nbsp;Yes | 🟡&nbsp;Partly | ❌&nbsp;No |
 |---|---|---|---|
-| The library, 0.19.1 | 55 | 8 | 56 |
+| The library, 0.20.1 | 59 | 7 | 53 |
 | The engine | 19 | 10 | 90 |
 
 Of 119 features. A feature that the library has and the engine does not use costs nothing to start using. A feature that the library does not have is built in the engine, comes with a later version of the library, or is left out.

@@ -204,3 +204,14 @@ Each step of decision 19 is written here by its pull request.
 - *What a game sees.* A type cannot be both a component and a resource. Nothing else.
 - *Measured* as before, the step to 0.18 against this step. A query over a million rows: 0.817 ms as before; **with the entity 0.863 ms, back from 1.059 ms** (0.847 ms at 0.17). The system of the transforms: all moved 1.24 ms (1.22 ms before), 100 moved 39 µs (48 µs), none moved 34 µs (44 µs).
 - *Not run:* Miri.
+
+**0.20** (issue #400). The last step. Every change is in two files of `crates/vibe-ecs/`.
+
+- *The query of the entity.* The library's trait for a query has two more functions, and none of its functions has a default body any more. The entity of the engine passes both to the entity of the library, as it does the others. The `unsafe` code of the entity was read again against the library's own: it is the same, function by function.
+- *What a system reads and writes* is now one of three: nothing, a list, or the whole world. The check for an event type that was not added reads the list, and passes over the other two; a system that takes the whole world has no reader or writer of events. The function that gave the list is marked as old in this release; the crate uses the one that the library names in its place.
+- *The items of decision 18* stay 18.
+- *`Cargo.lock`* lists one more version of two crates of the graphics library, for the reason of the step to 0.16: the library names them for features that the crate does not ask for. They are not built. The check of the dependencies passes.
+- *What a game sees.* Nothing.
+- *Measured* with the programs of the step to 0.19 and of this step, run in turn five times, while other work was loading the machine. The numbers are higher than those of the other steps for that reason, and are compared with each other only. A query over a million rows: 1.121 ms and 1.121 ms; with the entity 1.233 ms and 1.243 ms. The system of the transforms: all moved 1.76 ms and 1.59 ms, 100 moved 54 µs and 54 µs, none moved 47 µs and 47 µs. On a quiet machine this step was not measured.
+- *Tests.* One test of the renderer failed in the run of the whole workspace, with "out of memory" of the graphics card, while another program held the card. The file of that test was run again alone: 281 passed, none failed.
+- *Not run:* Miri.
