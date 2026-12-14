@@ -60,14 +60,8 @@ fn lines(ui: &mut egui::Ui, log: &ConsoleLog, reveal: Option<&str>) {
     }
     let row_height = ui.text_style_height(&egui::TextStyle::Monospace);
     let gap = ui.spacing().item_spacing.y;
-    // Where each entry starts, and the end of the last.
-    let mut tops = Vec::with_capacity(visible.len() + 1);
-    let mut y = 0.0;
-    for notice in &visible {
-        tops.push(y);
-        y += notice.message.lines().count().max(1) as f32 * row_height + gap;
-    }
-    tops.push(y);
+    let tops = entry_tops(&visible, row_height, gap);
+    let y = tops[visible.len()];
     let mut area = egui::ScrollArea::vertical().auto_shrink(false);
     let row = reveal.and_then(|first| visible.iter().rposition(|n| first_line(n) == first));
     match row {
@@ -80,7 +74,7 @@ fn lines(ui: &mut egui::Ui, log: &ConsoleLog, reveal: Option<&str>) {
     }
     let marked = log.marked();
     // Only the entries in view are laid out, so a full Console costs no more than a short one.
-    area.show_viewport(ui, |ui, view| {
+    let output = area.show_viewport(ui, |ui, view| {
         ui.set_height(y);
         let first = tops
             .partition_point(|top| *top <= view.min.y)
@@ -98,7 +92,26 @@ fn lines(ui: &mut egui::Ui, log: &ConsoleLog, reveal: Option<&str>) {
                 line(ui, notice, marked == Some(first_line(notice)));
             }
         });
+        view.min.y
     });
+    // Following the newest entry moves the view after the entries were laid out for the old
+    // one: the next frame shows the new entry, without waiting for input.
+    if (output.state.clamped_offset().y - output.inner).abs() > 0.5 {
+        ui.ctx().request_repaint();
+    }
+}
+
+/// Where each entry starts in the Console, and the end of the last, with rows of
+/// `row_height` and `gap` between entries.
+fn entry_tops(visible: &[&Notice], row_height: f32, gap: f32) -> Vec<f32> {
+    let mut tops = Vec::with_capacity(visible.len() + 1);
+    let mut y = 0.0;
+    for notice in visible {
+        tops.push(y);
+        y += notice.message.lines().count().max(1) as f32 * row_height + gap;
+    }
+    tops.push(y);
+    tops
 }
 
 /// The first line of the message of `notice`.

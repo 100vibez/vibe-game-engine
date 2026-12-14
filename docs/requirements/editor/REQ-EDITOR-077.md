@@ -19,7 +19,7 @@ A scene entity has tags, which a game reads in the component `Tags` (`crates/vib
 
 ## Acceptance criteria
 
-1. Under the transform the Inspector has a section Tags, with a button for each tag of the entity, in its order, named "Remove the tag" and the tag, and a text field "New tag".
+1. Under the name of the entity the Inspector has its tags as chips (REQ-EDITOR-125), in their order, each with a button named "Remove the tag" and the tag, and a text field "New tag".
 2. Enter, or a click elsewhere, adds the text of the field as a tag at the end, without the spaces at its ends, and empties the field. Escape adds nothing.
 3. An empty text and a tag that the entity has already add nothing, and are no undo step.
 4. A click on the button of a tag removes it.
