@@ -186,7 +186,7 @@ Automated checks:
 |---|---|
 | Format (`cargo fmt --check`) | Enforced in CI |
 | Lint (`cargo clippy -D warnings`) | Enforced in CI |
-| Tests (`cargo nextest run --all-features`) | Enforced in CI |
+| Tests, without the slow ones (`cargo nextest run --all-features --profile pr`) | Enforced in CI |
 | API docs (`cargo doc` with warnings denied) | Enforced in CI |
 | Security and licences (`cargo audit`, `cargo deny check`) | Enforced in CI |
 | AI review | **To add**; see section 7 |
@@ -223,8 +223,9 @@ visible on the pull request page.
 **Activities**
 
 - CI runs on the merge commit on `develop`.
-- The nightly workflow runs Miri on the pure-logic crates, `cargo udeps`, and the tests under
-  `cargo llvm-cov` for a report of coverage.
+- The nightly workflow runs Miri on the pure-logic crates, `cargo udeps`, and every test, also
+  the slow ones that pull requests do not wait for, with a report of coverage. When a test
+  fails it opens an issue (`CONTRIBUTING.md` 7.7).
 - A nightly failure is an intake item of the highest priority: it is fixed or the change that
   caused it is reverted before other work is merged.
 
@@ -303,7 +304,7 @@ As of 2026-12-13:
 | Interface tests of the editor | Run in the job `Tests`: interaction tests and picture snapshots on the software Vulkan driver, and the window test on a virtual display. A failed snapshot uploads its pictures as the artifact `snapshot-failures`. How to update a snapshot: `CONTRIBUTING.md` 7.4. |
 | Pull request template | In place, with the G4 and G5 checklists. |
 | AI review | **Not set up.** |
-| Nightly workflow | Runs. Results are not connected to any gate. |
+| Nightly workflow | Runs. A failed test opens an issue; nothing else is connected to a gate. |
 
 A new CI job becomes a gate only when it is added to the required status checks. Add it after
 it has run on `develop`, otherwise every open pull request is blocked waiting for a check that

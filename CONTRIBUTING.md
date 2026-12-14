@@ -263,10 +263,10 @@ Policy:
 - Tests must be deterministic and fast
 - Flaky tests are unacceptable
 
-CI:
+CI, for each pull request, and every test at night (section 7.7):
 
 ```bash
-cargo nextest run --all-features
+cargo nextest run --all-features --profile pr
 ```
 
 ---
@@ -428,6 +428,18 @@ The weekly report names every package from outside the workspace that depends on
 
 ---
 
+### 7.7 Slow Tests Run at Night
+
+A pull request waits for every test except the slow ones. `.config/nextest.toml` lists those by name, in the profile `pr`. The nightly workflow runs every test on `develop`, and so do `cargo test` and `cargo nextest run` without a profile on your machine.
+
+- A test that takes more than 15 seconds in the job `Tests` becomes faster, or joins the list. Try to make it faster first: fewer renderers, fewer frames, an even light in place of the sky.
+- A test of the profile `pr` that takes a minute is stopped and fails.
+- When a test joins the list, another test of the same feature stays with the pull requests.
+- A change to a feature whose tests are on the list is tested with them before it is pushed, for example with `cargo test -p vibe-engine --test render_features indirect_light`.
+- When the nightly run fails, it opens the issue "Nightly: tests fail on develop", or comments on it. That issue comes before other work.
+
+---
+
 ## 9. Coverage (Informational)
 
 **Tool:** `cargo llvm-cov`
@@ -435,7 +447,7 @@ The weekly report names every package from outside the workspace that depends on
 Coverage is **measured, not gamed**.
 Low coverage is acceptable if justified.
 
-The nightly workflow has a job, Coverage, that runs the tests under `cargo llvm-cov` and writes the line coverage of each crate to the summary of the run. It is a report: no number fails a pull request.
+The nightly workflow has a job, `All tests, with coverage`, that runs every test under `cargo llvm-cov` and writes the line coverage of each crate to the summary of the run. It is a report: no number fails a pull request.
 
 To measure locally (install once with `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview`):
 
@@ -454,7 +466,7 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 
 1. `cargo fmt --check`
 2. `cargo clippy -D warnings`
-3. `cargo nextest run`
+3. `cargo nextest run --profile pr` (section 7.7)
 4. `cargo doc -D warnings`
 5. `cargo audit`
 6. `cargo deny check`
@@ -464,7 +476,7 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 
 - `cargo +nightly miri test`, for `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`
 - `cargo +nightly udeps --all-targets`
-- Coverage with `cargo llvm-cov` (section 9)
+- Every test, also the slow ones (section 7.7), with coverage by `cargo llvm-cov` (section 9)
 
 ---
 

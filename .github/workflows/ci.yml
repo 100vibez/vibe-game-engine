@@ -50,7 +50,7 @@ jobs:
             # On its own line, so that a failing diff stops the script. Without
             # rename detection, a moved file counts at its old place too.
             files=$(git diff --name-only --no-renames "$BASE...$HEAD")
-            pattern='^(crates/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|scripts/code_standards)'
+            pattern='^(crates/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|\.config/nextest\.toml$|scripts/code_standards)'
             if grep -Eq '^(\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)' <<< "$files"; then
               dependencies=true
             fi
@@ -152,8 +152,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
-    # The picture tests run on a software driver and the job takes about 19 minutes (#699);
-    # the limit stops a job that hangs, not one that is slow.
+    # The limit stops a job that hangs. Slow tests run at night (`.config/nextest.toml`).
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -183,7 +182,7 @@ jobs:
       - name: cargo nextest run
         env:
           VIBE_REQUIRE_GPU: "1"
-        run: cargo nextest run --all-features
+        run: cargo nextest run --all-features --profile pr
 
       # The editor's window test (REQ-EDITOR-005) is reported as ignored without a
       # display. It gets a virtual one here, in a step of its own so that no other
