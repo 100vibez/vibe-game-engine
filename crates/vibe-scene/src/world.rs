@@ -3,10 +3,11 @@
 
 mod built;
 mod header;
+mod layers;
 mod marks;
 mod references;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -14,6 +15,8 @@ use uuid::Uuid;
 pub use built::BuiltWorld;
 pub(crate) use header::WORLD_MARK;
 pub use header::{CellOfWorld, WorldHeader, WORLD_HEADER_VERSION};
+pub(crate) use layers::content as content_of_layers;
+pub use layers::InLayer;
 pub use marks::AlwaysLoaded;
 use marks::Marks;
 pub use references::{ReferenceEffect, UnitReference};
@@ -103,6 +106,9 @@ pub struct Unit {
     pub bounds: AxisBox,
     /// The cell of the unit: the one of its level that holds the centre of its box.
     pub cell: Cell,
+    /// The layer of the unit, when its root names one with the mark [`InLayer`]
+    /// (REQ-SCENE-035). A cell has the units of each layer, and those of no layer, apart.
+    pub layer: Option<String>,
 }
 
 /// Why an entity of a world is always loaded.
@@ -123,6 +129,10 @@ pub enum WhyAlwaysLoaded {
     /// component or for a setting, and this one is not. It is always loaded alone, so the
     /// entity over that content is in the world whenever the content is.
     OverAlwaysLoaded,
+    /// An entity somewhere under this one names a layer, and this one is of no layer. It
+    /// is always loaded alone, so the entity over the content of a layer is in the world
+    /// when the layer is turned on.
+    OverLayer,
     /// The box of the entity with everything under it is longer, on x or on z, than a cell
     /// of the highest level.
     TooLarge,
@@ -139,11 +149,11 @@ pub enum WhyAlwaysLoaded {
 
 /// An entity of a world that is always loaded, as the report of the build has it.
 ///
-/// One that is too large, out of the grid, with a setting of the scene or over an entity
-/// that is always loaded for what it has is always loaded alone: the entities under it
-/// are looked at one by one. An
-/// entity that is always loaded for its mark, or for a component that reaches everywhere,
-/// is so with every entity under it: each of them is here. A unit that a reference made
+/// One that is too large, out of the grid, with a setting of the scene, or over an entity
+/// that is always loaded for what it has or that names a layer, is always loaded alone:
+/// the entities under it are looked at one by one. An entity that is always loaded for
+/// its mark, or for a component that reaches everywhere, is so with every entity under
+/// it: each of them is here. A unit that a reference made
 /// always loaded is so whole: each of its entities is here, with the same reason.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AlwaysLoadedEntity {
@@ -192,6 +202,11 @@ impl WorldParts {
     /// three kinds somewhere under it, is always loaded, alone, and each entity directly
     /// under it is looked at in the same way.
     ///
+    /// An entity with the mark [`InLayer`] is a unit of its layer, with every entity under
+    /// it. An entity of no layer that has such an entity somewhere under it is always
+    /// loaded, alone. The content of a layer is never always loaded: an entity of a layer
+    /// that the rules above or the references below would make so stops the build.
+    ///
     /// The level of a unit is the lowest whose cells are at least as long as the longer
     /// side of its box, on x and z. The height plays no part.
     ///
@@ -204,7 +219,9 @@ impl WorldParts {
     /// cell of the highest level is always loaded, whole. A reference to an entity that is
     /// always loaded joins nothing. A unit that an entity names that is always loaded
     /// becomes always loaded, whole. [`WorldParts::references`] has each reference that
-    /// did one of these.
+    /// did one of these. A reference between an entity of a layer and an entity that is
+    /// not of that layer stops the build, unless the entity that is named is always
+    /// loaded.
     ///
     /// The same scene, sources, registry, model files and grid give the same parts.
     ///
@@ -212,7 +229,10 @@ impl WorldParts {
     ///
     /// [`SceneError::Grid`] for a grid without a level or with a side that is not more
     /// than 0, [`SceneError::MarkUnderMark`] for a marked entity under a marked entity,
-    /// and the errors of [`EntityBoxes::of`].
+    /// [`SceneError::LayerName`] for a mark of a layer without a name,
+    /// [`SceneError::LayerWithoutPlace`] for an entity of a layer that would be always
+    /// loaded, [`SceneError::ReferenceOutOfLayer`] for a reference into a layer or out of
+    /// it, and the errors of [`EntityBoxes::of`].
     pub fn of(
         scene: &SceneDocument,
         sources: &SceneSources,
@@ -230,14 +250,30 @@ impl WorldParts {
             always_loaded: Vec::new(),
             references: Vec::new(),
         };
-        parts.divide(&spawned, &boxes, &marks);
-        references::join(&mut parts, &spawned, &boxes);
+        parts.divide(&spawned, &boxes, &marks)?;
+        references::join(&mut parts, &spawned, &boxes)?;
         Ok(parts)
+    }
+
+    /// The layers of the world, in the order of their names, each with the number of its
+    /// units. A layer is here when a unit is of it.
+    #[must_use]
+    pub fn layers(&self) -> Vec<(&str, usize)> {
+        let mut layers: BTreeMap<&str, usize> = BTreeMap::new();
+        for layer in self.units.iter().filter_map(|unit| unit.layer.as_deref()) {
+            *layers.entry(layer).or_default() += 1;
+        }
+        layers.into_iter().collect()
     }
 
     /// Puts each entity into a unit or among those that are always loaded, by the marks
     /// and by the sizes. `spawned` are the entities in the order of the scene.
-    fn divide(&mut self, spawned: &[&EntityData], boxes: &EntityBoxes, marks: &Marks) {
+    fn divide(
+        &mut self,
+        spawned: &[&EntityData],
+        boxes: &EntityBoxes,
+        marks: &Marks,
+    ) -> Result<(), SceneError> {
         let mut under: HashMap<Uuid, Vec<&EntityData>> = HashMap::new();
         for entity in spawned {
             if let Some(parent) = entity.parent {
@@ -264,15 +300,24 @@ impl WorldParts {
                 self.always_loaded.extend(below);
                 continue;
             }
-            let alone = marks.alone(entity.id);
-            match alone.map_or_else(|| cell_of(bounds, &self.grid), Err) {
-                Ok(cell) => self.units.push(unit(entity, &under, bounds, cell)),
+            let (alone, layer) = (marks.alone(entity.id), marks.layer(entity.id));
+            let cell = alone.map_or_else(|| cell_of(bounds, &self.grid), Err);
+            if let (Err(why), Some(layer)) = (cell, layer) {
+                return Err(layers::without_place(entity.id, &entity.name, layer, why));
+            }
+            match cell {
+                Ok(cell) => {
+                    let unit = unit(entity, &under, bounds, cell);
+                    let layer = layer.map(str::to_owned);
+                    self.units.push(Unit { layer, ..unit });
+                }
                 Err(why) => {
                     self.always_loaded.push(always(entity, why));
                     open.extend(under.get(&entity.id).into_iter().flatten().rev());
                 }
             }
         }
+        Ok(())
     }
 }
 
@@ -311,7 +356,7 @@ fn with_everything_under<'a>(
     entities
 }
 
-/// The unit of an entity: the entity and every entity under it.
+/// The unit of an entity: the entity and every entity under it, of no layer.
 fn unit(
     root: &EntityData,
     under: &HashMap<Uuid, Vec<&EntityData>>,
@@ -325,5 +370,6 @@ fn unit(
         entities: entities.into_iter().map(|entity| entity.id).collect(),
         bounds,
         cell,
+        layer: None,
     }
 }

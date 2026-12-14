@@ -205,6 +205,7 @@ pub fn of_cell(cell: Cell, min: [f32; 3], max: [f32; 3], entities: u32) -> CellO
     };
     CellOfWorld {
         cell,
+        layer: None,
         bounds,
         entities,
     }

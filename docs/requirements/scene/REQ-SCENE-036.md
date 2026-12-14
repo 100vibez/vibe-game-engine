@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-036 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -45,7 +45,7 @@ Whether a cell is what the build step builds again when something changed (REQ-S
 
 ### As built (issue #560)
 
-A world in a pack, without layers: criteria 1, 2, 5 to 11, and criterion 3 without the layer. **Open, so the status is `Accepted`:** the layer of an entry (criterion 3) and the names of the layers (criterion 4). There are no layers before REQ-SCENE-035. When they come, the form of the header changes and its version with it.
+A world in a pack, without layers: criteria 1, 2, 5 to 11, and criterion 3 without the layer. The layer of an entry (criterion 3) and the names of the layers (criterion 4) were open then. Issue #648 built them, with the layers of REQ-SCENE-035; see "As built (issue #648)" below. The form of the header changed for it, and its version with it.
 
 **Naming a world.** The caller of the build step names the worlds in the settings of the build, `ScenePackSettings`: `worlds` has the names of the text scenes, `grid` the grid (REQ-SCENE-034), and `models` what gives the box of a model file (REQ-SCENE-033), which is `vibe_engine::model_boxes(root, reader)`. A name that is also among the scenes of the build is a world. A world with a mesh from a model file is not built while `models` is empty, and the error says so.
 
@@ -61,7 +61,7 @@ A scene of the same build cannot have one of these names: the build stops with `
 
 **A part** is a runtime scene (REQ-SCENE-026) with the id and the name of the text scene, and with the entities of the part in the order of the scene. The parts together have each entity of the runtime scene of the whole text scene once, unchanged. Since issue #604 a part also has the pairs of its entities whose units are put into a running world together (`RuntimeScene::together`, REQ-SCENE-040). An entity of a cell that has no parent in the cell has its parent in the part that is always loaded: the entity over a unit is always loaded (REQ-SCENE-034).
 
-**The header** is a `WorldHeader`: the grid, and for each cell with content a `CellOfWorld` with the cell, the box around its units and the number of its entities. The cells are in the order of their level, then x, then z. Its bytes begin with the mark `VWLD`, the version of the form (`WORLD_HEADER_VERSION`, now 1), and the encoding with its version, as the bytes of a runtime scene do. A cell takes about 30 bytes. The number of the entities of a cell is written in one to five bytes, so a header can be a few bytes longer for the same cells with more entities; nothing else in it depends on the entities.
+**The header** is a `WorldHeader`: the grid, and for each cell with content a `CellOfWorld` with the cell, the box around its units and the number of its entities. The cells are in the order of their level, then x, then z. Its bytes begin with the mark `VWLD`, the version of the form (`WORLD_HEADER_VERSION`, 1 then and 2 since issue #648), and the encoding with its version, as the bytes of a runtime scene do. A cell takes about 30 bytes. The number of the entities of a cell is written in one to five bytes, so a header can be a few bytes longer for the same cells with more entities; nothing else in it depends on the entities.
 
 **Reading.** `ScenePack::world(name)` gives a `PackedWorld`: the header and the part that is always loaded. It reads these two entries and no other. `ScenePack::cell(world, cell)` reads one cell. A cell that the header does not have is not in the pack, and asking for it is an error of the kind "not found". `ScenePack::open(reader, registry)` opens a pack through any reader of assets; a test counts with it what is read, by name.
 
@@ -77,3 +77,26 @@ A scene of the same build cannot have one of these names: the build stops with `
 - The program `vibe-scene-pack` builds no world. A game opens one since issue #584 (REQ-SCENE-037).
 
 Tests: `crates/vibe-engine/tests/world_pack.rs`, with the world of `crates/vibe-engine/tests/town_pack/mod.rs`.
+
+### As built (issue #648)
+
+The layers of REQ-SCENE-035 in the pack: criteria 3 and 4, and criteria 1 and 6 for the layers. With them every criterion is built, so the status is `Verified`.
+
+**The header.** A `WorldHeader` has `layers`: the names of the layers that have content, in their order as texts. A `CellOfWorld` has `layer`: the place of its layer in that list, or `None` for the content of no layer. So a name is written once. The layer of a cell takes one byte when the cell has none, and two for one of the first 128 layers. `WorldHeader::layer_of(cell)` gives the name of the layer of a cell, and `WorldHeader::place_of_layer(name)` the place of a name.
+
+A cell of the grid is in the header once for its content of no layer, and once for each layer that has content in it. The cells of no layer come first, and then those of each layer in the order of the names. Among these they are in the order of their level, then x, then z, as before. The box and the number of the entities are those of the one part.
+
+**The form of the header changed: `WORLD_HEADER_VERSION` is 2.** A header of version 1 is refused, and the world is built again.
+
+**The entries of a layer.** The content of a layer in a cell is an entry of its own, a runtime scene as every part is. Its name has the place of the layer in the header, and not the name of the layer:
+
+| Name | What it is |
+|---|---|
+| `worlds/town.vscene/cells/1/4_-2.vscene` | The content of no layer in the cell of level 1 at x 4 and z -2 |
+| `worlds/town.vscene/layers/0/cells/1/4_-2.vscene` | The content of the first layer of the header in that cell |
+
+So the name of a layer can be any text, also one with `/` or `..` in it. When a layer is added or taken away, the layers after it in the order of the names get other places, and their entries other names.
+
+**Reading.** `ScenePack::cell(world, cell)` reads the content of no layer of a cell, as before. `ScenePack::layer_cell(world, layer, cell)` reads what a layer has in a cell, by the place of the layer. Each reads one entry. `ScenePack::world(name)` still reads the header and the part that is always loaded, and nothing else.
+
+Tests: `req_scene_036_the_header_has_the_layers_and_the_layer_of_each_cell`, `req_scene_036_the_pack_has_an_entry_for_each_cell_of_each_layer` and `req_scene_036_the_header_has_the_name_of_a_layer_once` in `crates/vibe-engine/tests/world_layers.rs`.

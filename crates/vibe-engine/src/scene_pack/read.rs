@@ -27,7 +27,8 @@ pub struct ScenePack {
 pub struct PackedWorld {
     /// The name of the text scene, in its one spelling.
     pub name: String,
-    /// Where the content of the world is: the grid, and each cell with content.
+    /// Where the content of the world is: the grid, the names of the layers, and each
+    /// cell with content.
     pub header: WorldHeader,
     /// The entities that are always loaded.
     pub always_loaded: RuntimeScene,
@@ -191,8 +192,9 @@ impl ScenePack {
         })
     }
 
-    /// Reads one cell of a world: the entities of its units. An entity without a parent
-    /// in the cell has its parent in the part of the world that is always loaded.
+    /// Reads one cell of a world: the entities of its units of no layer. An entity
+    /// without a parent in the cell has its parent in the part of the world that is
+    /// always loaded.
     ///
     /// # Errors
     ///
@@ -201,7 +203,24 @@ impl ScenePack {
     /// hash that the pack has for them, and [`PackedSceneError::Scene`] when the bytes
     /// are not a runtime scene.
     pub fn cell(&self, world: &str, cell: Cell) -> Result<RuntimeScene, PackedSceneError> {
-        self.runtime_scene(cell_name(AssetPath::new(world).as_str(), cell))
+        self.runtime_scene(cell_name(AssetPath::new(world).as_str(), None, cell))
+    }
+
+    /// Reads what one layer of a world has in a cell: the entities of its units there
+    /// (REQ-SCENE-035). `layer` is the place of the layer among the layers of the header
+    /// of the world ([`WorldHeader::place_of_layer`]), as a cell of the header has it.
+    ///
+    /// # Errors
+    ///
+    /// As [`ScenePack::cell`]: the layer has no content in a cell that the header does
+    /// not have for it.
+    pub fn layer_cell(
+        &self,
+        world: &str,
+        layer: u32,
+        cell: Cell,
+    ) -> Result<RuntimeScene, PackedSceneError> {
+        self.runtime_scene(cell_name(AssetPath::new(world).as_str(), Some(layer), cell))
     }
 
     /// The bytes that the pack has under a name in its one spelling.

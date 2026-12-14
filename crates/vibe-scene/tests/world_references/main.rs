@@ -1,8 +1,10 @@
 //! Entities of a world that refer to each other are loaded together (REQ-SCENE-040): how
-//! the build step joins units (`joining`), and what a game gets of it (`loaded`). The grid
-//! of the tests has cells of 10, 20 and 40 units.
+//! the build step joins units (`joining`), what it does with a reference into a layer or
+//! out of it (`layers`), and what a game gets of it (`loaded`). The grid of the tests has
+//! cells of 10, 20 and 40 units.
 
 mod joining;
+mod layers;
 mod loaded;
 
 use std::collections::HashSet;

@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-034 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -51,9 +51,10 @@ The defaults of the two settings are chosen in the pull request, from a measurem
 
 ### As built (issue #550)
 
-The units and the cells: criteria 1, 2, 4 to 8 and 10, and criterion 3 without its last part. **Open, so the status is `Accepted`:**
+The units and the cells: criteria 1, 2, 4 to 8 and 10, and criterion 3 without its last part, "no entity under it is marked". That part came with REQ-SCENE-035, so every criterion is built and the status is `Verified`:
 
-- "No entity under it is marked" (criterion 3), for a mark that names a layer. Since issue #639 an entity that has an entity under it that is marked as always loaded is no unit (REQ-SCENE-035, criterion 4). There are no layers yet.
+- Since issue #639 an entity that has an entity under it that is marked as always loaded is no unit (REQ-SCENE-035, criterion 4).
+- Since issue #648 the same holds for an entity under it that names a layer (`req_scene_035_an_entity_over_a_layer_is_always_loaded_alone`). A `Unit` has the layer of its root in `layer`. An entity with the mark of a layer that does not fit the grid is not always loaded, as criterion 4 says for other content: it stops the build (REQ-SCENE-035, criterion 10).
 
 "The report of the build" (criterion 9) came with issue #560: the report of the build of a pack has the result of the function below for each world, in `BuiltWorldReport::parts` (REQ-SCENE-036).
 

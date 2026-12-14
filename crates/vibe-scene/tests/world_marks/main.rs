@@ -1,8 +1,12 @@
-//! An entity of a world can be marked as always loaded (REQ-SCENE-035): what the build
-//! step makes of the marks (`dividing`), and how a mark is written and what a game gets
-//! of it (`written`). The grid of the tests has cells of 10, 20 and 40 units.
+//! An entity of a world can be marked as always loaded, or name a layer (REQ-SCENE-035):
+//! what the build step makes of the mark "always loaded" (`dividing`), how that mark is
+//! written and what a game gets of it (`written`), what the build step makes of a layer
+//! (`layers`), and how a layer is written and spawned (`layers_written`). The grid of the
+//! tests has cells of 10, 20 and 40 units.
 
 mod dividing;
+mod layers;
+mod layers_written;
 mod written;
 
 use glam::Vec3;
@@ -64,6 +68,11 @@ fn with(entity: EntityData, name: &str, data: Value) -> EntityData {
 /// The mark on an entity, as a text scene has it.
 fn marked(entity: EntityData) -> EntityData {
     with(entity, "AlwaysLoaded", json!({}))
+}
+
+/// The mark of a layer on an entity, as a text scene has it.
+fn in_layer(entity: EntityData, layer: &str) -> EntityData {
+    with(entity, "InLayer", json!({ "name": layer }))
 }
 
 /// A cube with its middle at a place on the ground.
@@ -161,3 +170,4 @@ const REACHES: WhyAlwaysLoaded = WhyAlwaysLoaded::ReachesEverywhere;
 const UNDER: WhyAlwaysLoaded = WhyAlwaysLoaded::UnderAlwaysLoaded;
 const SETTING: WhyAlwaysLoaded = WhyAlwaysLoaded::HasSetting;
 const OVER: WhyAlwaysLoaded = WhyAlwaysLoaded::OverAlwaysLoaded;
+const OVER_LAYER: WhyAlwaysLoaded = WhyAlwaysLoaded::OverLayer;

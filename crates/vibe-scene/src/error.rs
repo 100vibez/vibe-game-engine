@@ -52,22 +52,54 @@ pub enum SceneError {
         name: String,
     },
 
-    /// An entity of a world is marked as always loaded, and so is an entity over it
-    /// (REQ-SCENE-035). The mark of the entity over it holds for it already.
+    /// An entity of a world has a mark, always loaded or of a layer, and so has an entity
+    /// over it (REQ-SCENE-035). The mark of the entity over it holds for it already.
     #[error(
-        "Entity '{name}' ({entity}) is marked as always loaded, and so is the entity \
-         '{over_name}' ({over}) over it: one of the two marks has to go"
+        "Entity '{}' ({}) is marked as {}, and the entity '{}' ({}) over it is marked as {}: \
+         one of the two marks has to go",
+        .0.name, .0.entity, mark(.0.layer.as_deref()), .0.over_name, .0.over, mark(.0.over_layer.as_deref())
     )]
-    MarkUnderMark {
-        /// The marked entity that is under another.
+    MarkUnderMark(Box<TwoMarks>),
+
+    /// The mark of a layer of an entity does not name a layer (REQ-SCENE-035).
+    #[error("Entity '{name}' ({entity}) has the mark of a layer, which names no layer: {why}")]
+    LayerName {
+        /// The entity with the mark.
         entity: uuid::Uuid,
         /// The name of that entity.
         name: String,
-        /// The marked entity over it.
-        over: uuid::Uuid,
-        /// The name of the entity over it.
-        over_name: String,
+        /// What is wrong with the data of the mark.
+        why: String,
     },
+
+    /// An entity of a layer of a world would be always loaded (REQ-SCENE-035). The
+    /// content of a layer has a place, so that it is there only while its layer is on.
+    #[error(
+        "Entity '{name}' ({entity}) is of the layer '{layer}' and would be always loaded: \
+         {why}. The content of a layer has to have a cell"
+    )]
+    LayerWithoutPlace {
+        /// The entity.
+        entity: uuid::Uuid,
+        /// The name of that entity.
+        name: String,
+        /// The layer that the entity is of, by its mark or by the mark of an entity over
+        /// it.
+        layer: String,
+        /// Why the entity would be always loaded.
+        why: crate::WhyAlwaysLoaded,
+    },
+
+    /// A component of an entity of a world names an entity, and one of the two is of a
+    /// layer that the other is not of (REQ-SCENE-040). The one could be in the running
+    /// world without the other.
+    #[error(
+        "The component '{}' of the entity '{}' ({}), which is {}, names the entity '{}' ({}), \
+         which is {}: a reference does not go into a layer or out of it",
+        .0.component, .0.name, .0.entity, of_layer(.0.layer.as_deref()),
+        .0.named_name, .0.named, of_layer(.0.named_layer.as_deref())
+    )]
+    ReferenceOutOfLayer(Box<LayerReference>),
 
     /// Two entities of a scene have the same id.
     #[error("Entity '{name}' has the id {entity}, which an earlier entity of the scene has")]
@@ -180,4 +212,56 @@ pub struct ModelError {
     pub file: String,
     /// Why the model cannot be read.
     pub error: String,
+}
+
+/// Two marked entities of a world, one under the other, in
+/// [`SceneError::MarkUnderMark`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TwoMarks {
+    /// The marked entity that is under another.
+    pub entity: uuid::Uuid,
+    /// The name of that entity.
+    pub name: String,
+    /// The layer that its mark names. `None` for the mark "always loaded".
+    pub layer: Option<String>,
+    /// The marked entity over it.
+    pub over: uuid::Uuid,
+    /// The name of the entity over it.
+    pub over_name: String,
+    /// The layer that the mark of the entity over it names. `None` for the mark "always
+    /// loaded".
+    pub over_layer: Option<String>,
+}
+
+/// A reference into a layer of a world or out of it, in
+/// [`SceneError::ReferenceOutOfLayer`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayerReference {
+    /// The entity with the component.
+    pub entity: uuid::Uuid,
+    /// The name of that entity.
+    pub name: String,
+    /// The name of the component.
+    pub component: String,
+    /// The layer of that entity. `None` for an entity of no layer.
+    pub layer: Option<String>,
+    /// The entity that the component names.
+    pub named: uuid::Uuid,
+    /// The name of the entity that is named.
+    pub named_name: String,
+    /// The layer of the entity that is named. `None` for an entity of no layer.
+    pub named_layer: Option<String>,
+}
+
+/// What a mark of a world says, for a message: `None` is the mark "always loaded".
+fn mark(layer: Option<&str>) -> String {
+    layer.map_or_else(|| "always loaded".to_owned(), |_| of_layer(layer))
+}
+
+/// The layer of an entity, for a message.
+fn of_layer(layer: Option<&str>) -> String {
+    match layer {
+        Some(layer) => format!("of the layer '{layer}'"),
+        None => "of no layer".to_owned(),
+    }
 }

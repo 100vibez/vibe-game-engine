@@ -129,6 +129,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
             "AlwaysLoaded",
             "Camera",
             "DirectionalLight",
+            "InLayer",
             "Material",
             "Mesh",
             "PointLight",

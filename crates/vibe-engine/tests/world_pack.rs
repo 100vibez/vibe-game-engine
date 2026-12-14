@@ -35,6 +35,7 @@ fn req_scene_036_the_header_is_read_back_and_says_where_the_content_is() {
 
     let wanted = WorldHeader {
         grid: GRID,
+        layers: Vec::new(),
         cells: vec![
             // The tree: its trunk is 4 high.
             of_cell(cell(0, -2, -1), [-15.5, -2.0, -5.5], [-14.5, 2.0, -4.5], 2),

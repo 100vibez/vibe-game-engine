@@ -8,21 +8,28 @@ use crate::{AxisBox, SceneError};
 
 /// The version of the form of the header of a world. It changes when [`WorldHeader`] or
 /// [`CellOfWorld`] changes; older bytes are then refused and the world is built again.
-pub const WORLD_HEADER_VERSION: u32 = 1;
+pub const WORLD_HEADER_VERSION: u32 = 2;
 
 /// The first bytes of the header of a world.
 pub(crate) const WORLD_MARK: &[u8; 4] = b"VWLD";
 
-/// What a game reads of a built world before it loads a cell: the grid, and the cells that
-/// have content.
+/// What a game reads of a built world before it loads a cell: the grid, the names of the
+/// layers, and the cells that have content.
 ///
-/// The header has nothing for each entity. Its size follows from the number of its cells.
+/// The header has nothing for each entity. Its size follows from the number of its cells
+/// and from the names of its layers.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WorldHeader {
     /// The grid that the cells are of.
     pub grid: GridSettings,
-    /// The cells that have content, in the order of their level, then x, then z. A cell
-    /// without content is not here.
+    /// The names of the layers of the world (REQ-SCENE-035), in their order as texts. A
+    /// layer is here when it has content.
+    pub layers: Vec<String>,
+    /// The cells that have content: first those of the content of no layer, and then
+    /// those of each layer, in the order of `layers`. Among these they are in the order of
+    /// their level, then x, then z. A cell of the grid is here once for the content of no
+    /// layer and once for each layer that has content in it, and not at all without
+    /// content.
     pub cells: Vec<CellOfWorld>,
 }
 
@@ -31,6 +38,9 @@ pub struct WorldHeader {
 pub struct CellOfWorld {
     /// The level and the place of the cell in the grid.
     pub cell: Cell,
+    /// The layer whose content in the cell this is: its place in [`WorldHeader::layers`].
+    /// `None` for the content of no layer.
+    pub layer: Option<u32>,
     /// The box around the units of the cell. It can reach out of the square of the cell: a
     /// unit is in the cell that holds the centre of its box.
     pub bounds: AxisBox,
@@ -43,6 +53,22 @@ fn unreadable(why: String) -> SceneError {
 }
 
 impl WorldHeader {
+    /// The name of the layer of one of the cells of this header. `None` for a cell with
+    /// the content of no layer.
+    #[must_use]
+    pub fn layer_of(&self, cell: &CellOfWorld) -> Option<&str> {
+        let layer = self.layers.get(cell.layer? as usize);
+        layer.map(String::as_str)
+    }
+
+    /// The place of a layer in [`WorldHeader::layers`]. `None` for a name that the world
+    /// does not have.
+    #[must_use]
+    pub fn place_of_layer(&self, name: &str) -> Option<u32> {
+        let place = self.layers.iter().position(|layer| layer == name);
+        place.map(|place| place as u32)
+    }
+
     /// Writes the header as bytes: first the version of its form, the encoding and the
     /// version of the encoding, and then the header.
     ///

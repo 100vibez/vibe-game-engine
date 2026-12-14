@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-035 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene`, `vibe-engine` |
 
@@ -28,6 +28,7 @@ Not all content has a place. The sun, the sky and an entity that holds the state
 7. A mark is kept when a scene is read and written (REQ-SCENE-017), and an instance can change it (REQ-SCENE-020).
 8. The report of the build has the number of entities that are always loaded, and the name of each layer with the number of its units.
 9. A scene that is loaded as a scene, and not opened as a world, spawns every entity. The marks have no effect there.
+10. The content of a layer is never always loaded. An entity of a layer that criteria 5 and 6, or the rules of REQ-SCENE-034 and REQ-SCENE-040, would make always loaded is an error of the build, which names the entity, the layer and the reason.
 
 ## Verification
 
@@ -36,14 +37,15 @@ Tests named `req_scene_035_*` in `vibe-scene`: a marked entity with children; a 
 | Criterion | Test |
 |---|---|
 | 1 | `req_scene_035_a_marked_entity_is_always_loaded_with_everything_under_it`, `req_scene_035_the_always_loaded_part_is_there_before_any_cell`; in a game, `req_scene_035_a_game_has_the_always_loaded_entities_wherever_it_is` |
-| 2 | Open |
-| 3 | `req_scene_035_a_mark_under_a_mark_is_an_error_that_names_both`, `req_scene_035_a_component_that_reaches_everywhere_is_no_mark`. Open for a mark that names a layer |
-| 4 | `req_scene_035_an_entity_over_a_marked_one_is_always_loaded_alone` |
+| 2 | `req_scene_035_an_entity_that_names_a_layer_is_of_it_with_everything_under_it`, `req_scene_035_a_cell_has_the_content_of_each_layer_apart`, `req_scene_035_the_same_scene_gives_the_same_layers`; in a pack, `req_scene_036_the_pack_has_an_entry_for_each_cell_of_each_layer` |
+| 3 | `req_scene_035_a_mark_under_a_mark_is_an_error_that_names_both`, `req_scene_035_a_component_that_reaches_everywhere_is_no_mark`; with a layer, `req_scene_035_a_mark_of_a_layer_under_a_mark_is_an_error_that_names_both`, `req_scene_035_a_mark_that_an_instance_adds_over_a_mark_stops_the_build` |
+| 4 | `req_scene_035_an_entity_over_a_marked_one_is_always_loaded_alone`, `req_scene_035_an_entity_over_a_layer_is_always_loaded_alone`, `req_scene_035_an_entity_over_both_kinds_has_the_reason_of_the_always_loaded_one` |
 | 5 | `req_scene_035_a_sun_and_a_sky_are_always_loaded_without_a_mark`, `req_scene_035_a_type_that_does_not_say_so_has_a_place`, `req_scene_035_a_game_says_that_a_type_of_its_own_is_always_loaded` |
 | 6 | `req_scene_035_an_entity_with_a_setting_of_the_scene_is_always_loaded`; in a game, `req_scene_035_a_game_has_the_always_loaded_entities_wherever_it_is` |
-| 7 | `req_scene_035_the_mark_is_kept_when_a_scene_is_written_and_read`, `req_scene_035_an_instance_adds_the_mark_and_takes_it_away` |
-| 8 | `req_scene_035_the_report_says_why_each_entity_is_always_loaded`, `req_scene_035_the_report_of_the_pack_has_the_always_loaded_entities`. Open for the layers |
-| 9 | `req_scene_035_a_scene_that_is_spawned_as_a_scene_spawns_every_entity` |
+| 7 | `req_scene_035_the_mark_is_kept_when_a_scene_is_written_and_read`, `req_scene_035_an_instance_adds_the_mark_and_takes_it_away`, `req_scene_035_the_mark_of_a_layer_is_kept_when_a_scene_is_written_and_read`, `req_scene_035_an_instance_adds_the_mark_of_a_layer_changes_it_and_takes_it_away` |
+| 8 | `req_scene_035_the_report_says_why_each_entity_is_always_loaded`, `req_scene_035_the_report_of_the_pack_has_the_always_loaded_entities`, `req_scene_035_the_report_has_each_layer_with_the_number_of_its_units`, `req_scene_035_the_report_of_the_pack_has_each_layer_with_its_units` |
+| 9 | `req_scene_035_a_scene_that_is_spawned_as_a_scene_spawns_every_entity`, `req_scene_035_a_scene_that_is_spawned_as_a_scene_spawns_the_content_of_its_layers` |
+| 10 | `req_scene_035_an_entity_of_a_layer_that_does_not_fit_the_grid_stops_the_build`, `req_scene_035_what_is_always_loaded_for_what_it_has_cannot_be_of_a_layer`, `req_scene_035_a_layer_under_a_sun_stops_the_build_and_under_a_setting_does_not`, `req_scene_040_units_of_a_layer_that_are_joined_have_to_fit_the_grid`; in a pack, `req_scene_035_a_layer_that_cannot_be_built_stops_the_build_of_the_pack` |
 
 `req_scene_035_a_reference_treats_a_marked_entity_as_always_loaded` checks the rule of REQ-SCENE-040 for an entity that is always loaded for its mark.
 
@@ -57,12 +59,7 @@ Content of a layer always has a place: a layer that is always loaded is not part
 
 ### As built (issue #639)
 
-The mark "always loaded": criteria 1, 4 to 7 and 9, and criteria 3 and 8 for this mark. **Open, so the status is `Accepted`:**
-
-- Criterion 2: an entity cannot name a layer yet.
-- Criterion 3 for a mark that names a layer, under or over another mark.
-- Criterion 8: the report has no layers.
-- REQ-SCENE-040, criterion 6, which needs the layers.
+The mark "always loaded": criteria 1, 4 to 7 and 9, and criteria 3 and 8 for this mark. The layers were open then: criterion 2, and criteria 3 and 8 for a mark that names a layer. Issue #648 built them; see "As built (issue #648)" below.
 
 **The mark is a component**, not a field of the entity: `AlwaysLoaded` of `vibe-scene`, without data. A text scene writes it among the components of the entity:
 
@@ -83,9 +80,9 @@ The mark "always loaded": criteria 1, 4 to 7 and 9, and criteria 3 and 8 for thi
 | A component of a type that reaches everywhere | With every entity under it | `ReachesEverywhere` |
 | A setting of the scene | Alone | `HasSetting` |
 
-An entity with more than one of these has the reason that is higher in the table. Every entity under a marked entity, or under one with a component that reaches everywhere, has the reason `UnderAlwaysLoaded`. An entity that has an entity of the table somewhere under it, and is none itself, is always loaded alone, with the reason `OverAlwaysLoaded` (criterion 4). The entities under an entity that is always loaded alone are looked at one by one, as REQ-SCENE-034 does for an entity that is too large. The reasons of REQ-SCENE-034 and REQ-SCENE-040 stay as they were, so `WorldParts::always_loaded` has one of nine reasons for each entity, and its length is the number of criterion 8.
+An entity with more than one of these has the reason that is higher in the table. Every entity under a marked entity, or under one with a component that reaches everywhere, has the reason `UnderAlwaysLoaded`. An entity that has an entity of the table somewhere under it, and is none itself, is always loaded alone, with the reason `OverAlwaysLoaded` (criterion 4). The entities under an entity that is always loaded alone are looked at one by one, as REQ-SCENE-034 does for an entity that is too large. The reasons of REQ-SCENE-034 and REQ-SCENE-040 stay as they were, so `WorldParts::always_loaded` has one of nine reasons for each entity (ten since issue #648), and its length is the number of criterion 8.
 
-**A mark under a mark** (criterion 3) is `SceneError::MarkUnderMark`, with the id and the name of both entities. `WorldParts::of` and `BuiltWorld::build` return it, and the build of a pack stops with it. Only two entities with the component are an error. A `DirectionalLight` under a marked entity, a marked entity under a `DirectionalLight`, and an entity with both are built: the first of the two that is met from the top is the one that the report names as the reason.
+**A mark under a mark** (criterion 3) is `SceneError::MarkUnderMark`, with the id and the name of both entities (since issue #648 in a `TwoMarks`, with the layer that each mark names). `WorldParts::of` and `BuiltWorld::build` return it, and the build of a pack stops with it. Only two entities with the component are an error. A `DirectionalLight` under a marked entity, a marked entity under a `DirectionalLight`, and an entity with both are built: the first of the two that is met from the top is the one that the report names as the reason.
 
 **A type that reaches everywhere** (criterion 5) says so in its registration: `ComponentRegistry::always_loaded::<T>()`, after the type is registered. A game says it with `Game::always_loaded_component::<T>()`. The built-in registration says it for `DirectionalLight` and `Skybox`.
 
@@ -104,3 +101,53 @@ An entity with more than one of these has the reason that is higher in the table
 - An entity that is not enabled is not spawned (REQ-SCENE-004), so its mark counts for nothing.
 
 Tests: `crates/vibe-scene/tests/world_marks/` for the build step, the writing and the instances, `crates/vibe-engine/tests/world_marks.rs` for a pack and a game with a load point 200 units from the marked content, and one test in `crates/vibe-engine/src/game/tests.rs` for the method of `Game`.
+
+### As built (issue #648)
+
+The layers: criterion 2, criteria 3, 4, 7, 8 and 9 for a mark that names a layer, and the new criterion 10. With it every criterion is built, so the status is `Verified`.
+
+**The mark is a second component**, `InLayer` of `vibe-scene`, with the name of the layer:
+
+```json
+{ "id": "…", "name": "Ruins", "components": { "InLayer": { "name": "after the fire" } } }
+```
+
+- It is a built-in type, as `AlwaysLoaded` is: every program that reads scenes knows it, reading and writing keep it, and the description of the component types for the editor has it, with its name as a text.
+- An instance adds it with `add`, gives the layer another name with `set`, and takes it away with `remove` (REQ-SCENE-020). The build step reads the marks after the entities of every instance are put in.
+- A name is any text that is not empty. Two entities are in one layer when their names are the same text. A mark without a name, or with an empty one, is `SceneError::LayerName`.
+- A spawned entity has the component, in a world and in a scene. Nothing reads it there.
+
+**The build step** (`WorldParts::of`). An entity with the mark is a unit, with every entity under it, in the cell of its box. The `Unit` has the name of its layer in `layer`, which is `None` for content of no layer. An entity of no layer that has an entity with the mark somewhere under it is always loaded, alone, with the reason `WhyAlwaysLoaded::OverLayer`, and the entities under it are looked at one by one (criterion 4). When always loaded content is under it too, it has the reason `OverAlwaysLoaded`.
+
+**The content of a layer has a place** (criterion 10). The content of a layer is in the running world only while its layer is on (REQ-SCENE-038), so no entity of a layer can be in the always loaded part. Where another rule would put it there, the build stops with `SceneError::LayerWithoutPlace`, which has the entity, the layer and the reason as a `WhyAlwaysLoaded`:
+
+| The entity of a layer | Reason |
+|---|---|
+| Has the mark, and its box with everything under it is longer than a cell of the highest level | `TooLarge` |
+| Has the mark, and the grid has no cell so far from the origin | `OutOfTheGrid` |
+| Has the mark `AlwaysLoaded` too | `Marked` |
+| Has a component that reaches everywhere, itself or under the entity with the mark | `ReachesEverywhere` |
+| Has a setting of the scene, itself or under the entity with the mark | `HasSetting` |
+| Has the mark under an entity with a component that reaches everywhere | `UnderAlwaysLoaded` |
+| Is of a unit that references joined into one that no longer fits the grid (REQ-SCENE-040) | `JoinedTooLarge` |
+
+So REQ-SCENE-034 is not followed in one point: an entity of no layer that is too large is always loaded, alone, and an entity with the mark of a layer that is too large stops the build. A person who gets this error puts the mark on the entities under that entity, each of which fits the grid, or raises the number of levels of the grid. An entity with the mark under an entity with a setting of the scene is no error: the entity with the setting is always loaded alone.
+
+**A mark under a mark** (criterion 3). The mark of a layer counts as a mark: `InLayer` under `InLayer`, with the same name or another, `InLayer` under `AlwaysLoaded`, and `AlwaysLoaded` under `InLayer` are `SceneError::MarkUnderMark`. The error has a `TwoMarks`: the id and the name of both entities, and the layer that each mark names, which is `None` for the mark "always loaded".
+
+**In the pack** (REQ-SCENE-036). A cell of the grid has one part for its content of no layer, and one for the content of each layer that has content there. The header has the names of the layers and the layer of each part. See REQ-SCENE-036, "As built (issue #648)".
+
+**The report** (criterion 8). `WorldParts::layers()` gives each layer, in the order of the names, with the number of its units. The number of the entities that are always loaded is the length of `WorldParts::always_loaded`, as before. The report of the build of a pack has both in `BuiltWorldReport::parts`.
+
+**In a game every layer is off.** A world that is opened from a pack has the cells with content of no layer, and no entry of a layer is read. A world that is opened from its text scene is spawned without the content of its layers: `SceneSpawner::spawn_without_layers_reporting` leaves out each entity with the mark and every entity under it. Turning a layer on and off is REQ-SCENE-038, which is not built.
+
+**A scene that is spawned as a scene** (criterion 9) spawns the content of its layers too.
+
+**Limits.**
+
+- A game cannot turn a layer on, so the content of a layer is in no running world yet.
+- The errors of the build are found by the build. A world that is opened from its text scene is not checked for them: a mark under a mark there is left out with the content of the mark over it, and a setting of the scene inside a layer is read.
+- An entity that is not enabled is not spawned (REQ-SCENE-004), so its mark names no layer.
+- The entity over the content of a layer is always loaded, so it is in the running world while the layer is off.
+
+Tests: `crates/vibe-scene/tests/world_marks/layers.rs` for the build step, `crates/vibe-scene/tests/world_marks/layers_written.rs` for the writing, the instances and the spawning, `crates/vibe-scene/tests/world_references/layers.rs` for the references, and `crates/vibe-engine/tests/world_layers.rs` for a pack and a game.

@@ -11,7 +11,8 @@ use crate::{
 };
 
 /// What [`BuiltWorld::build`] gives: the runtime scene of a text scene, divided into the
-/// part that is always loaded and one part for each cell that has content.
+/// part that is always loaded and one part for each cell, and each layer in it, that has
+/// content.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BuiltWorld {
     /// Where the content is. A game reads it before it loads a cell.
@@ -31,15 +32,21 @@ pub struct BuiltWorld {
     pub kept_as_text: Vec<KeptAsText>,
 }
 
+/// A part of a world that is not always loaded: a cell, with the place of its layer among
+/// the layers of the world. The parts of no layer come first in their order.
+type PartOfCell = (Option<u32>, Cell);
+
 impl BuiltWorld {
     /// Builds a text scene as a world.
     ///
     /// The scene is divided as [`WorldParts::of`] divides it, and built as
     /// [`RuntimeScene::build`] builds it. Every entity of the runtime scene is in exactly
-    /// one part: the part of the cell of its unit, or the always loaded part. Each part has
-    /// its entities in the order of the scene. A part with a unit that references joined
-    /// (REQ-SCENE-040) says which of its entities are put into a world together
-    /// ([`RuntimeScene::together`]), so such a unit is one unit for the game too.
+    /// one part: the part of the cell of its unit, or the always loaded part. A cell has
+    /// one part for its units of no layer, and one for those of each layer
+    /// (REQ-SCENE-035). Each part has its entities in the order of the scene. A part with
+    /// a unit that references joined (REQ-SCENE-040) says which of its entities are put
+    /// into a world together ([`RuntimeScene::together`]), so such a unit is one unit for
+    /// the game too.
     ///
     /// The same scene, sources, registry, model files and grid give the same world.
     ///
@@ -55,44 +62,42 @@ impl BuiltWorld {
     ) -> Result<Self, SceneError> {
         let parts = WorldParts::of(scene, sources, registry, models, grid)?;
         let built = RuntimeScene::build(scene, sources, registry)?;
-        let mut cell_of: HashMap<Uuid, Cell> = HashMap::new();
-        let mut cells: BTreeMap<Cell, (AxisBox, Vec<RuntimeEntity>)> = BTreeMap::new();
-        for unit in &parts.units {
-            cell_of.extend(unit.entities.iter().map(|id| (*id, unit.cell)));
-            let around = cells.entry(unit.cell).or_insert((unit.bounds, Vec::new()));
-            around.0 = around.0.joined(unit.bounds);
-        }
+        let layers = parts.layers().into_iter();
+        let layers: Vec<String> = layers.map(|(name, _)| name.to_owned()).collect();
+        let (part_of, mut cells) = cells_of(&parts, &layers);
         let (id, name) = (built.scene.id, built.scene.name);
         let mut always_loaded = Vec::new();
         for entity in built.scene.entities {
-            let cell = cell_of.get(&entity.id).and_then(|cell| cells.get_mut(cell));
+            let cell = part_of.get(&entity.id).and_then(|part| cells.get_mut(part));
             match cell {
                 Some((_, of_cell)) => of_cell.push(entity),
                 None => always_loaded.push(entity),
             }
         }
-        let mut together = together(&parts, &cell_of);
-        let mut part = |cell: Option<Cell>, entities: Vec<RuntimeEntity>| RuntimeScene {
+        let mut together = together(&parts, &part_of);
+        let mut part = |of: Option<PartOfCell>, entities: Vec<RuntimeEntity>| RuntimeScene {
             id,
             name: name.clone(),
             entities,
-            together: together.remove(&cell).unwrap_or_default(),
+            together: together.remove(&of).unwrap_or_default(),
         };
-        let mut header = WorldHeader {
-            grid: parts.grid,
-            cells: Vec::with_capacity(cells.len()),
-        };
+        let mut of_header = Vec::with_capacity(cells.len());
         let mut scenes = Vec::with_capacity(cells.len());
-        for (cell, (bounds, entities)) in cells {
-            header.cells.push(CellOfWorld {
+        for ((layer, cell), (bounds, entities)) in cells {
+            of_header.push(CellOfWorld {
                 cell,
+                layer,
                 bounds,
                 entities: entities.len() as u32,
             });
-            scenes.push(part(Some(cell), entities));
+            scenes.push(part(Some((layer, cell)), entities));
         }
         Ok(Self {
-            header,
+            header: WorldHeader {
+                grid: parts.grid,
+                layers,
+                cells: of_header,
+            },
             always_loaded: part(None, always_loaded),
             cells: scenes,
             parts,
@@ -102,17 +107,38 @@ impl BuiltWorld {
     }
 }
 
-/// The entities whose units are put into a world together, for each part: by its cell,
-/// and under `None` for the always loaded part. They are the two entities of each
-/// reference that joined units, which are in one part.
+/// The parts of the cells of a world, each with the box around its units and with its
+/// entities.
+type Cells = BTreeMap<PartOfCell, (AxisBox, Vec<RuntimeEntity>)>;
+
+/// The part of each entity of a unit, and the parts of the cells that have a unit, each
+/// with the box around its units and still without an entity. `layers` are the names of
+/// the layers of the world, in their order.
+fn cells_of(parts: &WorldParts, layers: &[String]) -> (HashMap<Uuid, PartOfCell>, Cells) {
+    let mut part_of: HashMap<Uuid, PartOfCell> = HashMap::new();
+    let mut cells = Cells::new();
+    for unit in &parts.units {
+        let layer = unit.layer.as_ref();
+        let layer = layer.and_then(|name| layers.binary_search(name).ok());
+        let part = (layer.map(|place| place as u32), unit.cell);
+        part_of.extend(unit.entities.iter().map(|id| (*id, part)));
+        let around = cells.entry(part).or_insert((unit.bounds, Vec::new()));
+        around.0 = around.0.joined(unit.bounds);
+    }
+    (part_of, cells)
+}
+
+/// The entities whose units are put into a world together, for each part: by its cell and
+/// its layer, and under `None` for the always loaded part. They are the two entities of
+/// each reference that joined units, which are in one part.
 fn together(
     parts: &WorldParts,
-    cell_of: &HashMap<Uuid, Cell>,
-) -> HashMap<Option<Cell>, Vec<(Uuid, Uuid)>> {
-    let mut together: HashMap<Option<Cell>, Vec<(Uuid, Uuid)>> = HashMap::new();
+    part_of: &HashMap<Uuid, PartOfCell>,
+) -> HashMap<Option<PartOfCell>, Vec<(Uuid, Uuid)>> {
+    let mut together: HashMap<Option<PartOfCell>, Vec<(Uuid, Uuid)>> = HashMap::new();
     for reference in &parts.references {
         if reference.effect == ReferenceEffect::JoinedUnits {
-            let part = cell_of.get(&reference.entity_id).copied();
+            let part = part_of.get(&reference.entity_id).copied();
             let pair = (reference.entity_id, reference.named_id);
             together.entry(part).or_default().push(pair);
         }

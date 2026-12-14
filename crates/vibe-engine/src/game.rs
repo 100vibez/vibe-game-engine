@@ -443,12 +443,32 @@ pub(crate) fn spawn_document(
     spawn_document_reporting(world, scene_doc).map(|(handle, _)| handle)
 }
 
+/// Spawns the text scene of a world as [`spawn_document`] spawns a scene, without the
+/// content of its layers: a layer of a world is off (REQ-SCENE-035).
+pub(crate) fn spawn_world_document(
+    world: &mut World,
+    scene_doc: SceneDocument,
+) -> Result<SceneHandle, SceneError> {
+    let spawn = SceneSpawner::spawn_without_layers_reporting;
+    spawn_document_with(world, scene_doc, spawn).map(|(handle, _)| handle)
+}
+
 fn spawn_document_reporting(
     world: &mut World,
     scene_doc: SceneDocument,
 ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
-    // Spawn all entities from the scene into the ECS world
-    let (handle, mut warnings) = SceneSpawner::spawn_reporting(world, &scene_doc)?;
+    spawn_document_with(world, scene_doc, SceneSpawner::spawn_reporting)
+}
+
+type Spawned = (SceneHandle, Vec<SpawnWarning>);
+
+fn spawn_document_with(
+    world: &mut World,
+    scene_doc: SceneDocument,
+    spawn: fn(&mut World, &SceneDocument) -> Result<Spawned, SceneError>,
+) -> Result<Spawned, SceneError> {
+    // Spawn the entities from the scene into the ECS world
+    let (handle, mut warnings) = spawn(world, &scene_doc)?;
     log::info!(
         "Spawned {} entities from scene '{}'",
         SceneSpawner::entities(world, handle).map_or(0, |entities| entities.len()),

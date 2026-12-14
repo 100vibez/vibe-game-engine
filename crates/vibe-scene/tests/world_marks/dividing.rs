@@ -1,7 +1,7 @@
 //! What the build step makes of the marks: which entities are always loaded, and why.
 
 use serde_json::json;
-use vibe_scene::{ReferenceEffect, SceneError, WhyAlwaysLoaded};
+use vibe_scene::{ReferenceEffect, SceneError, TwoMarks, WhyAlwaysLoaded};
 
 use crate::{
     always, block, built, cell, failed, id, in_parts, marked, parts, point, units, with, MARKED,
@@ -41,22 +41,24 @@ fn req_scene_035_a_mark_under_a_mark_is_an_error_that_names_both() {
         marked(point(3, "Cable", 0.0, 0.0)).with_parent(id(2)),
     ]);
 
-    let SceneError::MarkUnderMark {
-        entity,
-        name,
-        over,
-        over_name,
-    } = &error
-    else {
+    let SceneError::MarkUnderMark(marks) = &error else {
         panic!("another error: {error}");
     };
-    assert_eq!((*entity, name.as_str()), (id(3), "Cable"));
-    assert_eq!((*over, over_name.as_str()), (id(1), "Music"));
+    let wanted = TwoMarks {
+        entity: id(3),
+        name: "Cable".to_owned(),
+        layer: None,
+        over: id(1),
+        over_name: "Music".to_owned(),
+        over_layer: None,
+    };
+    assert_eq!(**marks, wanted);
     let text = error.to_string();
     assert!(
         text.contains("'Cable'") && text.contains("'Music'"),
         "{text}"
     );
+    assert_eq!(text.matches("marked as always loaded").count(), 2, "{text}");
 }
 
 /// Criterion 4: an entity that is not marked and has a marked entity somewhere under it

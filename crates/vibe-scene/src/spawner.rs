@@ -5,12 +5,15 @@ mod entities;
 use crate::entity_ref::with_entities;
 use crate::id_map::EntityIdMap;
 use crate::validate::{spawned_entities, validate};
+use crate::world::content_of_layers;
 use crate::{
     ComponentRegistry, EntityData, SceneDocument, SceneError, SceneHandle, SceneSources,
     SpawnProblem, SpawnWarning, Tags,
 };
 pub(crate) use entities::{spawn_entities, spawn_entities_of_part};
 use std::borrow::Cow;
+use std::collections::HashSet;
+use uuid::Uuid;
 use vibe_core::ecs::{Entity, Mut, World};
 use vibe_core::{Name, ParentId};
 
@@ -68,14 +71,23 @@ impl SceneSpawner {
         scene: &SceneDocument,
         registry: &ComponentRegistry,
     ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
-        let (scene, mut warnings) = without_instances(world, scene)?;
-        let scene = &*scene;
-        validate(scene)?;
-        let spawned = spawned_entities(scene);
-        let handle = spawn_entities(world, &spawned, |world, entity, data| {
-            spawn_components(world, entity, data, registry, &mut warnings);
-        })?;
-        Ok((handle, warnings))
+        spawn_chosen(world, scene, registry, |_| HashSet::new())
+    }
+
+    /// Spawns a scene as a world whose layers are off (REQ-SCENE-035): every entity, as
+    /// [`SceneSpawner::spawn_reporting`] does, but those of a layer. These are each entity
+    /// with the mark [`InLayer`](crate::InLayer) and every entity under it, with the
+    /// entities of every instance put in.
+    ///
+    /// A game opens a world so when it has no pack (REQ-SCENE-037).
+    pub fn spawn_without_layers_reporting(
+        world: &mut World,
+        scene: &SceneDocument,
+    ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
+        with_registry(world, |world, registry| {
+            let of_layers = |spawned: &[&EntityData]| content_of_layers(spawned, registry);
+            spawn_chosen(world, scene, registry, of_layers)
+        })
     }
 
     /// Checks a scene as [`SceneSpawner::spawn`] does before it spawns, with the sources of
@@ -145,6 +157,26 @@ fn without_instances<'a>(
     };
     let (scene, warnings) = scene.without_instances_reporting(sources)?;
     Ok((Cow::Owned(scene), warnings))
+}
+
+/// Spawns the entities of a scene, with the entities of every instance put in, but those
+/// that `left_out` gives.
+fn spawn_chosen(
+    world: &mut World,
+    scene: &SceneDocument,
+    registry: &ComponentRegistry,
+    left_out: impl Fn(&[&EntityData]) -> HashSet<Uuid>,
+) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
+    let (scene, mut warnings) = without_instances(world, scene)?;
+    let scene = &*scene;
+    validate(scene)?;
+    let mut spawned = spawned_entities(scene);
+    let left_out = left_out(&spawned);
+    spawned.retain(|entity| !left_out.contains(&entity.id));
+    let handle = spawn_entities(world, &spawned, |world, entity, data| {
+        spawn_components(world, entity, data, registry, &mut warnings);
+    })?;
+    Ok((handle, warnings))
 }
 
 pub(crate) fn with_registry<R>(

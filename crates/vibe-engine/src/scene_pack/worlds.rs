@@ -1,5 +1,5 @@
 //! Worlds in a pack of scenes (REQ-SCENE-036): a header, the part that is always loaded,
-//! and one part for each cell that has content.
+//! and one part for each cell, and each layer in it, that has content.
 
 use vibe_scene::{
     BuiltWorld, Cell, ComponentRegistry, KeptAsText, ModelBoxes, RuntimeScene, SceneSources,
@@ -18,10 +18,12 @@ pub struct BuiltWorldReport {
     pub warnings: Vec<SpawnWarning>,
     /// The components that are carried as text though their type has a binary encoding.
     pub kept_as_text: Vec<KeptAsText>,
-    /// The header that the pack has: the grid, and each cell with content.
+    /// The header that the pack has: the grid, the names of the layers, and each cell
+    /// with content.
     pub header: WorldHeader,
-    /// Each unit with its box, its level and its cell, and each entity that is always
-    /// loaded with the reason (REQ-SCENE-034).
+    /// Each unit with its box, its level, its cell and its layer, and each entity that is
+    /// always loaded with the reason (REQ-SCENE-034). [`WorldParts::layers`] has each
+    /// layer with the number of its units (REQ-SCENE-035).
     pub parts: WorldParts,
 }
 
@@ -30,10 +32,15 @@ pub(super) fn always_loaded_name(world: &str) -> String {
     format!("{world}/always.vscene")
 }
 
-/// The name under which a pack has a cell of a world.
-pub(super) fn cell_name(world: &str, cell: Cell) -> String {
+/// The name under which a pack has the content of a cell of a world: that of no layer,
+/// or that of the layer with a place among the layers of the header. A layer is named by
+/// its place, so the name of a layer can be any text.
+pub(super) fn cell_name(world: &str, layer: Option<u32>, cell: Cell) -> String {
     let Cell { level, x, z } = cell;
-    format!("{world}/cells/{level}/{x}_{z}.vscene")
+    match layer {
+        Some(layer) => format!("{world}/layers/{layer}/cells/{level}/{x}_{z}.vscene"),
+        None => format!("{world}/cells/{level}/{x}_{z}.vscene"),
+    }
 }
 
 /// Builds the world of one name and adds its header and its parts to the entries of the
@@ -62,7 +69,7 @@ pub(super) fn build(
         .header
         .cells
         .iter()
-        .map(|cell| cell_name(name, cell.cell));
+        .map(|cell| cell_name(name, cell.layer, cell.cell));
     let parts: Vec<(String, RuntimeScene)> = [always_loaded_name(name)]
         .into_iter()
         .chain(cells)

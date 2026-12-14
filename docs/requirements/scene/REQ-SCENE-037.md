@@ -40,7 +40,7 @@ Tests named `req_scene_037_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 
 ### As built (issue #584)
 
-A game opens a world and its cells follow the load points: criteria 1 to 14. **Open, so the status is `Accepted`:** layers (criteria 12 and 14) wait for REQ-SCENE-035: there are none, so every unit counts as on.
+A game opens a world and its cells follow the load points: criteria 1 to 14. **Open, so the status is `Accepted`:** "every layer on" of criterion 12 waits for REQ-SCENE-038. Since issue #648 a world can have layers (REQ-SCENE-035), and every layer is off in a game: a world from a pack has the cells with content of no layer, and a world from its text scene is spawned without the content of its layers (criterion 14, `req_scene_035_a_game_has_none_of_the_content_of_a_layer` and `req_scene_035_a_world_from_its_text_scene_has_none_of_the_content_of_a_layer`). No layer can be turned on yet, so criterion 12 is tested for a world without layers.
 
 Issue #591 closed criterion 10, with REQ-SCENE-039: a cell has the state `Loading` while it is read and while its units are put into the running world, and `Worlds::is_ready(request)` says whether the world is open and none of its cells is loading. A failed cell is not waited for. The engine looks at the load points once in a frame, before the systems of the game, so a load point that a system moves counts from the next frame on.
 

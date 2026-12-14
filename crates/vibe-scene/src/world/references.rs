@@ -5,10 +5,10 @@ use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
 
-use super::{cell_of, AlwaysLoadedEntity, Unit, WhyAlwaysLoaded, WorldParts};
+use super::{cell_of, layers, AlwaysLoadedEntity, Unit, WhyAlwaysLoaded, WorldParts};
 use crate::entity_ref::texts;
 use crate::groups::Groups;
-use crate::{EntityBoxes, EntityData};
+use crate::{EntityBoxes, EntityData, LayerReference, SceneError};
 
 /// What a reference did to the parts of a world.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,15 +42,25 @@ pub struct UnitReference {
 /// Joins the units that a reference goes between, until none does, and makes always loaded
 /// each unit that an entity names that is always loaded. `spawned` are the entities that
 /// the parts are of, in the order of the scene.
-pub(super) fn join(parts: &mut WorldParts, spawned: &[&EntityData], boxes: &EntityBoxes) {
+///
+/// # Errors
+///
+/// [`SceneError::ReferenceOutOfLayer`] for a reference between an entity of a layer and
+/// an entity of a unit that is not of that layer, and [`SceneError::LayerWithoutPlace`]
+/// for a joined unit of a layer that no longer fits the grid.
+pub(super) fn join(
+    parts: &mut WorldParts,
+    spawned: &[&EntityData],
+    boxes: &EntityBoxes,
+) -> Result<(), SceneError> {
     let names: Names = spawned
         .iter()
         .map(|entity| (entity.id, entity.name.as_str()))
         .collect();
     let mut groups = Groups::new(parts.units.len());
-    let named = note_references(parts, spawned, &names, &mut groups);
+    let named = note_references(parts, spawned, &names, &mut groups)?;
     if parts.references.is_empty() {
-        return;
+        return Ok(());
     }
     let always: HashSet<usize> = named
         .into_iter()
@@ -62,10 +72,14 @@ pub(super) fn join(parts: &mut WorldParts, spawned: &[&EntityData], boxes: &Enti
         } else {
             Ok(unit.cell)
         };
-        let why = match cell {
-            _ if always.contains(&first) => WhyAlwaysLoaded::NamedByAlwaysLoaded,
-            Err(_) => WhyAlwaysLoaded::JoinedTooLarge,
-            Ok(cell) => {
+        let why = match (cell, &unit.layer) {
+            (_, None) if always.contains(&first) => WhyAlwaysLoaded::NamedByAlwaysLoaded,
+            (Err(_), None) => WhyAlwaysLoaded::JoinedTooLarge,
+            (Err(_), Some(layer)) => {
+                let why = WhyAlwaysLoaded::JoinedTooLarge;
+                return Err(layers::without_place(unit.root, &unit.name, layer, why));
+            }
+            (Ok(cell), _) => {
                 unit.cell = cell;
                 parts.units.push(unit);
                 continue;
@@ -80,6 +94,7 @@ pub(super) fn join(parts: &mut WorldParts, spawned: &[&EntityData], boxes: &Enti
         });
         parts.always_loaded.extend(entities);
     }
+    Ok(())
 }
 
 /// The names of the entities that are spawned, by their ids.
@@ -87,13 +102,15 @@ type Names<'a> = HashMap<Uuid, &'a str>;
 
 /// Writes each reference that goes out of the unit of its entity into the report of the
 /// parts, and joins the groups of the two units. Returns the units that an entity names
-/// that is always loaded.
+/// that is always loaded. Stops at a reference between two units of which one is of a
+/// layer that the other is not of, and at one from an entity that is always loaded to a
+/// unit of a layer.
 fn note_references(
     parts: &mut WorldParts,
     spawned: &[&EntityData],
     names: &Names,
     groups: &mut Groups,
-) -> Vec<usize> {
+) -> Result<Vec<usize>, SceneError> {
     let places = parts.units.iter().enumerate();
     let unit_of: HashMap<Uuid, usize> = places
         .flat_map(|(place, unit)| unit.entities.iter().map(move |id| (*id, place)))
@@ -106,7 +123,14 @@ fn note_references(
             let Some(to) = unit_of.get(&named).copied() else {
                 continue;
             };
-            let effect = match unit_of.get(&entity.id).copied() {
+            let from = unit_of.get(&entity.id).copied();
+            let layer_of = |unit: usize| parts.units[unit].layer.as_deref();
+            let layers = (from.and_then(layer_of), layer_of(to));
+            if layers.0 != layers.1 {
+                let named = (named, names.get(&named).copied().unwrap_or_default());
+                return Err(out_of_layer(entity, component, named, layers));
+            }
+            let effect = match from {
                 Some(from) if from == to => continue,
                 Some(from) => {
                     groups.join(from, to);
@@ -127,7 +151,27 @@ fn note_references(
             });
         }
     }
-    named_by_always_loaded
+    Ok(named_by_always_loaded)
+}
+
+/// The error for a reference between an entity of a layer and an entity of a unit that is
+/// not of that layer. `named` is the entity that is named, with its name, and `layers`
+/// are the layer of the entity with the component and that of the entity that is named.
+fn out_of_layer(
+    entity: &EntityData,
+    component: &str,
+    named: (Uuid, &str),
+    layers: (Option<&str>, Option<&str>),
+) -> SceneError {
+    SceneError::ReferenceOutOfLayer(Box::new(LayerReference {
+        entity: entity.id,
+        name: entity.name.clone(),
+        component: component.to_owned(),
+        layer: layers.0.map(str::to_owned),
+        named: named.0,
+        named_name: named.1.to_owned(),
+        named_layer: layers.1.map(str::to_owned),
+    }))
 }
 
 /// The ids that the components of an entity have as a text of their data, each with the

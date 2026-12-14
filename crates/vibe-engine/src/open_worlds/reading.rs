@@ -33,7 +33,8 @@ pub(super) enum Read {
 pub(super) struct ReadWorld {
     /// The name of the world in the pack.
     pub name: String,
-    /// The cells that have content.
+    /// The cells that have content of no layer. A layer of a world is off (REQ-SCENE-035),
+    /// so the content of the layers is left where it is.
     pub cells: Vec<CellOfWorld>,
     /// The units of the always loaded part.
     pub always_loaded: Vec<Vec<RuntimeEntity>>,
@@ -104,9 +105,11 @@ fn read(pack: &PackedScenes, what: &What) -> Read {
 
 fn divided(world: PackedWorld) -> Result<ReadWorld, SceneError> {
     let settings = carriers_of_settings(&world.always_loaded);
+    let mut cells = world.header.cells;
+    cells.retain(|cell| cell.layer.is_none());
     Ok(ReadWorld {
         name: world.name,
-        cells: world.header.cells,
+        cells,
         always_loaded: world.always_loaded.into_units()?,
         settings,
     })
