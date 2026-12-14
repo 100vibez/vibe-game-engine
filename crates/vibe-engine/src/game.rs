@@ -52,9 +52,11 @@ use vibe_renderer::RenderConfig;
 mod build_packs;
 mod component_types;
 mod project;
+mod shown;
 mod start_scene;
 pub use build_packs::{BuildPacksError, ProjectPacksReport, BUILD_PACKS};
 pub use component_types::WRITE_COMPONENT_TYPES;
+pub use shown::{REPORT_SHOWN, SHOWN_LINE};
 pub use start_scene::START_SCENE;
 
 /// Source of scene data.
@@ -321,7 +323,9 @@ impl Game {
     /// systems, and nothing is drawn.
     ///
     /// When the environment variable [`START_SCENE`] names a scene file, that scene is the
-    /// initial scene, whatever [`Game::project`] or [`Game::scene`] set (ADR-0033).
+    /// initial scene, whatever [`Game::project`] or [`Game::scene`] set (ADR-0033). When
+    /// [`REPORT_SHOWN`] is set, the game says when its window shows its first picture
+    /// (ADR-0037).
     ///
     /// A [`WindowConfig`] that the game gave with [`Game::resource`] is kept as it is, for
     /// example to turn vertical sync off; [`Game::title`] and [`Game::window_size`] then do
@@ -329,6 +333,7 @@ impl Game {
     #[must_use]
     pub fn into_app(mut self) -> App {
         self.start_scene_from(std::env::var_os(START_SCENE));
+        self.report_shown_from(std::env::var_os(REPORT_SHOWN));
         // Configure the window, unless the game did
         if self.app.world().get_resource::<WindowConfig>().is_none() {
             self.app.insert_resource(WindowConfig {

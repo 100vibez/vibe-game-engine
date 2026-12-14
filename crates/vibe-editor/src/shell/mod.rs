@@ -19,6 +19,8 @@ mod panes;
 mod saved_layout;
 mod scene_tabs;
 mod status;
+mod task_paint;
+mod task_toast;
 mod viewport;
 
 use egui_tiles::Tree;
@@ -67,6 +69,8 @@ pub struct EditorShell {
     inspector: inspector::InspectorState,
     console: ConsoleLog,
     dialogs: dialogs::DialogsState,
+    /// Whether the user hid the notification of the task that runs.
+    notification_hidden: bool,
     exit_requested: bool,
 }
 
@@ -86,6 +90,7 @@ impl EditorShell {
             inspector: inspector::InspectorState::default(),
             console: ConsoleLog::default(),
             dialogs: dialogs::DialogsState::default(),
+            notification_hidden: false,
             exit_requested: false,
         }
     }
@@ -98,9 +103,13 @@ impl EditorShell {
         self.watch_game(&ctx);
         egui::Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui));
         egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
-        egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
+        let status =
+            egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
+        if status.inner {
+            self.show_task_notification();
+        }
         self.collect_notices();
-        egui::CentralPanel::default().show(ui, |ui| {
+        let panes = egui::CentralPanel::default().show(ui, |ui| {
             let mut behavior = panes::PaneBehavior {
                 session: &mut self.session,
                 viewport: &mut self.viewport,
@@ -112,6 +121,7 @@ impl EditorShell {
             };
             self.tree.ui(&mut behavior, ui);
         });
+        self.task_notification(&ctx, panes.response.rect);
         self.dialogs_ui(&ctx);
         self.session.remember_open_scenes();
     }

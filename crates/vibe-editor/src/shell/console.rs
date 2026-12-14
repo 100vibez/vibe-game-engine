@@ -9,11 +9,15 @@ use super::console_log::{console_line, ConsoleLog, CONSOLE_LEVELS};
 /// Width of the search field, in points.
 const SEARCH_WIDTH: f32 = 160.0;
 
+/// The lines above a revealed line that stay in view.
+const REVEAL_CONTEXT: usize = 3;
+
 /// Draws the Console pane.
 pub(super) fn show(ui: &mut egui::Ui, log: &mut ConsoleLog) {
     toolbar(ui, log);
     ui.separator();
-    lines(ui, log);
+    let reveal = log.take_reveal();
+    lines(ui, log, reveal.as_deref());
 }
 
 /// Clear, a button per level with its count, and the search field.
@@ -41,8 +45,9 @@ fn toolbar(ui: &mut egui::Ui, log: &mut ConsoleLog) {
     });
 }
 
-/// The shown lines, oldest first, following the newest while scrolled to the end.
-fn lines(ui: &mut egui::Ui, log: &ConsoleLog) {
+/// The shown lines, oldest first, following the newest while scrolled to the end, or
+/// scrolled to the newest line with the message `reveal`, which is then marked.
+fn lines(ui: &mut egui::Ui, log: &ConsoleLog, reveal: Option<&str>) {
     if log.is_empty() {
         ui.centered_and_justified(|ui| ui.weak("No messages"));
         return;
@@ -54,26 +59,42 @@ fn lines(ui: &mut egui::Ui, log: &ConsoleLog) {
     }
     // Only the rows in view are laid out, so a full Console costs no more than a short one.
     let row_height = ui.text_style_height(&egui::TextStyle::Monospace);
-    egui::ScrollArea::vertical()
-        .auto_shrink(false)
-        .stick_to_bottom(true)
-        .show_rows(ui, row_height, visible.len(), |ui, rows| {
-            for notice in &visible[rows] {
-                line(ui, notice);
-            }
-        });
+    let mut area = egui::ScrollArea::vertical().auto_shrink(false);
+    let row = reveal.and_then(|message| visible.iter().rposition(|n| n.message == message));
+    match row {
+        // A few lines of what came before stay in view above it.
+        Some(row) => {
+            let pitch = row_height + ui.spacing().item_spacing.y;
+            let offset = row.saturating_sub(REVEAL_CONTEXT) as f32 * pitch;
+            area = area.vertical_scroll_offset(offset);
+        }
+        None => area = area.stick_to_bottom(true),
+    }
+    let marked = log.marked();
+    area.show_rows(ui, row_height, visible.len(), |ui, rows| {
+        for notice in &visible[rows] {
+            line(ui, notice, marked == Some(notice.message.as_str()));
+        }
+    });
 }
 
 /// One message on one row, coloured by its level. A longer message is cut with an ellipsis
 /// and shown whole on hover.
-fn line(ui: &mut egui::Ui, notice: &Notice) {
+fn line(ui: &mut egui::Ui, notice: &Notice, marked: bool) {
+    let background = ui.painter().add(egui::Shape::Noop);
     let mut text = egui::RichText::new(console_line(notice)).monospace();
     match notice.level {
         NoticeLevel::Info => {}
         NoticeLevel::Warn => text = text.color(ui.visuals().warn_fg_color),
         NoticeLevel::Error => text = text.color(ui.visuals().error_fg_color),
     }
-    ui.add(egui::Label::new(text).truncate());
+    let rect = ui.add(egui::Label::new(text).truncate()).rect;
+    if marked {
+        let fill = ui.visuals().error_fg_color.gamma_multiply(0.18);
+        let row = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), rect.y_range());
+        ui.painter()
+            .set(background, egui::Shape::rect_filled(row, 2.0, fill));
+    }
 }
 
 /// The name of the filter button of `level`.

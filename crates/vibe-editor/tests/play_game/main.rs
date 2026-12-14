@@ -19,6 +19,7 @@ use vibe_scene::{ComponentType, ComponentTypes, SceneDocument, COMPONENT_TYPES_F
 
 use crate::support::{click_menu, harness_of, is_disabled, Shell};
 
+mod progress;
 mod stop;
 
 /// How long a test waits for the program before it fails.
@@ -99,7 +100,7 @@ fn program_with_a_grandchild() {
 }
 
 /// Writes the types of the game, with [`GAME_TYPE`], into the file that the editor named.
-fn write_types_if_asked() -> bool {
+pub(crate) fn write_types_if_asked() -> bool {
     let Some(file) = std::env::var_os(WRITE_COMPONENT_TYPES) else {
         return false;
     };

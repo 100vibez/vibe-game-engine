@@ -7,6 +7,7 @@
 //! The interface ([`crate::shell`]) calls these methods and draws the state in its next frame.
 //! It reads [`EditorSession::take_notices`] to show messages in the console.
 
+mod activity;
 mod autosave;
 mod build;
 mod component_types;
@@ -36,6 +37,7 @@ use crate::shapes::Shapes;
 use crate::viewport::OrbitCamera;
 
 pub use crate::gizmo::{GizmoMode, GizmoSpace};
+pub use activity::{Outcome, Progress, Stage, Task, TaskEnd, Units};
 pub use autosave::{autosave_path, RecoverableScene};
 pub use components::NewComponent;
 pub use entities::NewEntity;
@@ -95,6 +97,10 @@ pub struct EditorSession {
     saved_play_state: Option<SavedPlayState>,
     /// The program of the game that runs, for Play or for the component types.
     game: Option<game::GameRun>,
+    /// What Play, Build or another task does until the game runs or the work is done.
+    task: Option<activity::Activity>,
+    /// How the last task ended, for the interface to say.
+    task_end: Option<TaskEnd>,
     transform_drag: Option<viewport::TransformDrag>,
     picture: picture::PictureState,
     shapes: Shapes,
@@ -139,6 +145,8 @@ impl EditorSession {
             play_state: PlayState::default(),
             saved_play_state: None,
             game: None,
+            task: None,
+            task_end: None,
             transform_drag: None,
             picture: picture::PictureState::default(),
             shapes: Shapes::default(),
