@@ -42,15 +42,20 @@ pub fn propagate_transforms(
         open: Vec::new(),
         reported: false,
     };
-    for (entity, transform, parent, children) in &moved {
-        // The common case, without a walk: nothing above the entity and nothing under it.
-        if parent.is_none() && children.is_none() {
-            walk.write(entity, Some(transform.to_matrix()));
-        } else {
-            walk.start(entity);
-        }
-    }
-    for entity in linked.iter().chain(unlinked.read()).chain(without.read()) {
+    // `for_each`, and not a `for` loop: the rows that did not change are then passed over
+    // table by table, which is what takes the time when little moved.
+    moved
+        .iter()
+        .for_each(|(entity, transform, parent, children)| {
+            // The common case, without a walk: nothing above the entity and nothing under it.
+            if parent.is_none() && children.is_none() {
+                walk.write(entity, Some(transform.to_matrix()));
+            } else {
+                walk.start(entity);
+            }
+        });
+    linked.iter().for_each(|entity| walk.start(entity));
+    for entity in unlinked.read().chain(without.read()) {
         walk.start(entity);
     }
 }
