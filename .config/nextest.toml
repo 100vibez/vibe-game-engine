@@ -1,0 +1,4 @@
+# TEMPORARY (#760): shows the output of the measurement on the CI.
+[[profile.default.overrides]]
+filter = 'test(measure_760)'
+success-output = "immediate"
