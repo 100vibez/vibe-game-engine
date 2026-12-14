@@ -17,7 +17,7 @@ A ray cast and a shape cast SHALL take a `QueryFilter`, and SHALL pass through e
 
 A ray cast met every collider. A game cannot cast a ray from the player without hitting the player, cannot ignore the trigger of a door when it looks for the ground, and cannot pick only the things that can be carried.
 
-The other engines offer the same three filters: Unity has a layer mask and `QueryTriggerInteraction` on `Physics.Raycast` and `Physics.SphereCast`; Godot has `collision_mask`, `exclude` and `collide_with_areas` on `PhysicsRayQueryParameters3D`; Unreal traces on a channel and with a list of ignored actors.
+The three engines that were looked at filter their casts in the same ways: all three by a mask of layers or a channel, two by a list of what is left out, and two by a choice for sensors.
 
 ## Acceptance criteria
 
@@ -36,8 +36,8 @@ Tests named `req_phys_017_*` in `crates/vibe-physics/tests/query_filters.rs`. Ea
 
 Design choices, with the alternatives:
 
-- **The mask is tested against the memberships only**, as the layer mask of Unity and the collision mask of Godot are. The rule of REQ-PHYS-009 for two colliders also tests the filters of the other side; for a query that would mean giving it groups of its own, which none of the three engines asks for.
-- **Sensors are met by default**, as in Unity, where queries hit triggers unless told not to, and as in Rapier. Godot leaves its areas out by default. With this default, `ray_cast` with no filter is the ray cast of REQ-PHYS-016.
+- **The mask is tested against the memberships only**, as the masks of two of the three engines are. The rule of REQ-PHYS-009 for two colliders also tests the filters of the other side; for a query that would mean giving it groups of its own, which none of the three engines asks for.
+- **Sensors are met by default**, as in one of the three engines, where queries hit sensors unless told not to, and as in Rapier. Another of the three leaves them out by default. With this default, `ray_cast` with no filter is the ray cast of REQ-PHYS-016.
 - **An entity is excluded by its collider.** A collider in this engine belongs to one entity. The colliders of the children of an entity are not excluded with it; a game lists them.
 
 `point_intersections` takes no filter. It meets every collider, as REQ-PHYS-009, criterion 8 asks.

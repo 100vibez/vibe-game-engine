@@ -9,7 +9,7 @@
 | Text of a game in the world | `TextInWorld`, a component | [Text](text.md#text-in-the-world) |
 | The debug overlay of games | `vibe-engine`, `DebugOverlay` | [Text](text.md#debug-overlay) |
 
-egui is used by the editor only. Games do not depend on it. Why games have menus of the engine's own, and what Unity, Godot and Unreal do, is in [ADR-0029](../decisions/ADR-0029-game-ui.md).
+egui is used by the editor only. Games do not depend on it. Why games have menus of the engine's own is in [ADR-0029](../decisions/ADR-0029-game-ui.md).
 
 ## A menu
 

@@ -15,7 +15,7 @@ A character SHALL fall with the gravity of `PhysicsConfig` times `CharacterContr
 
 ## Rationale
 
-The controller owns the vertical motion, as Unreal's `CharacterMovementComponent` does, so that a game sets a walking velocity and a jump and writes no system in the fixed step (ADR-0025). The jump is given as a height, so that it does not change with the gravity scale. Unreal's default jump is 0.90 m, Godot's template 1.03 m; the default here is 1.0 m.
+The controller owns the vertical motion, so that a game sets a walking velocity and a jump and writes no system in the fixed step (ADR-0025). The jump is given as a height, so that it does not change with the gravity scale. The default jumps of two engines that were looked at are 0.90 m and 1.03 m; the default here is 1.0 m.
 
 ## Acceptance criteria
 

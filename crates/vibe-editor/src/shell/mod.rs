@@ -17,6 +17,7 @@ mod layout;
 mod menu;
 mod pane_tabs;
 mod panes;
+mod project_settings;
 mod saved_layout;
 mod scene_tabs;
 mod status;
@@ -77,6 +78,8 @@ pub struct EditorShell {
     dialogs: dialogs::DialogsState,
     /// Whether the user hid the notification of the task that runs.
     notification_hidden: bool,
+    /// Whether the Project Settings window is open.
+    project_settings_open: bool,
     exit_requested: bool,
 }
 
@@ -97,6 +100,7 @@ impl EditorShell {
             console: ConsoleLog::default(),
             dialogs: dialogs::DialogsState::default(),
             notification_hidden: false,
+            project_settings_open: false,
             exit_requested: false,
         }
     }
@@ -129,6 +133,7 @@ impl EditorShell {
             self.tree.ui(&mut behavior, ui);
         });
         self.task_notification(&ctx, panes.response.rect);
+        self.project_settings_ui(&ctx);
         self.dialogs_ui(&ctx);
         self.session.remember_open_scenes();
     }

@@ -1,6 +1,6 @@
 //! Hierarchy modification commands.
 //!
-//! Commands for reparenting entities and pasting copied entities.
+//! Commands for reparenting and moving entities and pasting copied entities.
 
 use uuid::Uuid;
 use vibe_scene::{EntityData, SceneDocument};
@@ -84,6 +84,100 @@ impl Command for ReparentEntityCommand {
 
     fn entity_id(&self) -> Option<Uuid> {
         Some(self.target_entity_id)
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+// ----------------------------------------------------------------------------
+// MoveEntityCommand
+// ----------------------------------------------------------------------------
+
+/// Command to give an entity a parent, or none, and a place among the children of that parent
+/// (REQ-EDITOR-115).
+///
+/// The children of an entity are in the order of the scene's list of entities, so the place
+/// is a place in that list: before another child, or after every entity.
+pub struct MoveEntityCommand {
+    description: String,
+    entity: Uuid,
+    /// The parent and the index in the scene's list that the entity had.
+    old: (Option<Uuid>, usize),
+    new_parent: Option<Uuid>,
+    /// The entity it goes before, or `None` for after every entity.
+    before: Option<Uuid>,
+}
+
+impl MoveEntityCommand {
+    /// A command that puts `entity` under `new_parent`, before the entity `before` in the
+    /// scene's list or at its end. `None` when the entity is not in `scene`.
+    pub fn new(
+        scene: &SceneDocument,
+        entity: Uuid,
+        new_parent: Option<Uuid>,
+        before: Option<Uuid>,
+    ) -> Option<Self> {
+        let index = scene.entities.iter().position(|e| e.id == entity)?;
+        let data = &scene.entities[index];
+        Some(Self {
+            description: format!("Move '{}'", data.name),
+            entity,
+            old: (data.parent, index),
+            new_parent,
+            before,
+        })
+    }
+}
+
+/// Takes `entity` out of the scene's list and puts it back at the index that `at` gives for
+/// the list without it.
+fn move_in_list(
+    scene: &mut SceneDocument,
+    entity: Uuid,
+    at: impl FnOnce(&SceneDocument) -> usize,
+) -> bool {
+    let Some(index) = scene.entities.iter().position(|e| e.id == entity) else {
+        return false;
+    };
+    let data = scene.entities.remove(index);
+    let at = at(scene).min(scene.entities.len());
+    scene.entities.insert(at, data);
+    true
+}
+
+impl Command for MoveEntityCommand {
+    fn description(&self) -> &str {
+        &self.description
+    }
+
+    fn execute(&mut self, scene: &mut SceneDocument) -> bool {
+        if self.before == Some(self.entity) {
+            return false;
+        }
+        if let Err(e) = scene.reparent_entity(self.entity, self.new_parent) {
+            log::warn!("Failed to move entity: {e}");
+            return false;
+        }
+        let before = self.before;
+        move_in_list(scene, self.entity, |scene| {
+            let index = before.and_then(|id| scene.entities.iter().position(|e| e.id == id));
+            index.unwrap_or(scene.entities.len())
+        })
+    }
+
+    fn undo(&mut self, scene: &mut SceneDocument) -> bool {
+        let (parent, index) = self.old;
+        if let Err(e) = scene.reparent_entity(self.entity, parent) {
+            log::warn!("Failed to undo the move of an entity: {e}");
+            return false;
+        }
+        move_in_list(scene, self.entity, |_| index)
+    }
+
+    fn entity_id(&self) -> Option<Uuid> {
+        Some(self.entity)
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

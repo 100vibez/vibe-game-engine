@@ -102,8 +102,12 @@ fn overlays(
         // The frame rate is that of the editor at work, not of an idle window.
         ui.ctx().request_repaint();
     }
-    if let Some(text) = session.left_out_text() {
-        stats::message(ui, rect, &text, covered);
+    // What the picture does not show, and render settings that are not those of the
+    // project (REQ-EDITOR-070, REQ-EDITOR-095), in one message.
+    let notes = [session.viewport_render().1, session.left_out_text()];
+    let notes: Vec<String> = notes.into_iter().flatten().collect();
+    if !notes.is_empty() {
+        stats::message(ui, rect, &notes.join(". "), covered);
     }
 }
 

@@ -6,7 +6,7 @@
 | Area | Scene |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #46; `CREATE_CHOICES` in `crates/vibe-editor/src/shell/hierarchy.rs`; `EditorSession::create_entity` in `crates/vibe-editor/src/session/entities.rs` |
+| Source | Issue #46; `CREATE_CHOICES` in the Hierarchy pane (now `crates/vibe-editor/src/shell/hierarchy/menu.rs`); `EditorSession::create_entity` in `crates/vibe-editor/src/session/entities.rs` |
 | Crates | `vibe-editor` |
 
 ## Requirement

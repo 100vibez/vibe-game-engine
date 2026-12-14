@@ -62,31 +62,7 @@ pub(crate) enum Look {
     /// when it has one.
     Mesh(MeshSource, Option<bool>),
     /// The engine draws nothing for it.
-    Marker(MarkerKind),
-}
-
-/// The kinds of entities that have a marker of their own (REQ-EDITOR-147).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum MarkerKind {
-    /// A directional light: the sun.
-    Sun,
-    /// A point light.
-    Lamp,
-    /// A spot light.
-    Spot,
-    /// The ambient light of the scene.
-    Ambient,
-    Camera,
-    Sky,
-    /// A source of sound.
-    Sound,
-    /// A character, moved by a character controller.
-    Character,
-    /// A door of the game.
-    Door,
-    /// An entity with a collider and nothing to draw: a wall that cannot be seen, a trigger.
-    Collider,
-    Other,
+    Marker,
 }
 
 impl EditorSession {
@@ -152,13 +128,15 @@ impl EditorSession {
 
     /// The entities of the active scene that the viewport shows: those that a game draws, and
     /// those that get a marker because a game draws nothing for them. What is not enabled, or
-    /// under an entity that is not, and what the renderer left out is not in the list.
+    /// under an entity that is not, what the user hid in the viewport (REQ-EDITOR-113) and
+    /// what the renderer left out is not in the list.
     ///
-    /// The drawing of the markers and the hit test take their entities from here.
+    /// The drawing of the markers takes its entities from here.
     pub(crate) fn visible_entities(&self) -> Vec<Visible> {
-        let Some(document) = self.active_document() else {
+        let Some(document) = self.viewport_document() else {
             return Vec::new();
         };
+        let document = document.as_ref();
         let nothing = PictureReport::default();
         let report = self.report().unwrap_or(&nothing);
         let left_out: HashSet<Uuid> = report.left_out.iter().copied().collect();
@@ -181,6 +159,14 @@ impl EditorSession {
         shown
             .filter(|entity| markers || matches!(entity.look, Look::Mesh(..)))
             .collect()
+    }
+
+    /// The entities that a click in the viewport can select: those it shows, less those that
+    /// the user locked (REQ-EDITOR-114). The hit test takes its entities from here.
+    pub(crate) fn pickable_entities(&self) -> Vec<Visible> {
+        let mut entities = self.visible_entities();
+        entities.retain(|entity| self.is_selectable_in_viewport(entity.id));
+        entities
     }
 
     /// How far along `ray` it meets what the engine draws of an entity.
@@ -235,7 +221,7 @@ fn look_of(entity: &EntityData, unreadable: &HashSet<&str>) -> Look {
         MeshSource::Asset(path) => !unreadable.contains(AssetPath::new(path.as_str()).as_str()),
     });
     let Some(source) = drawn else {
-        return Look::Marker(marker_of(entity));
+        return Look::Marker;
     };
     // The engine shows both sides of what one can see through.
     let both_sides = material.map(|material| {
@@ -254,62 +240,4 @@ fn mesh_of(entity: &EntityData) -> Option<MeshSource> {
     Mesh::deserialize(data.as_json())
         .ok()
         .map(|mesh| mesh.source)
-}
-
-fn marker_of(entity: &EntityData) -> MarkerKind {
-    const KINDS: [(&str, MarkerKind); 10] = [
-        ("DirectionalLight", MarkerKind::Sun),
-        ("PointLight", MarkerKind::Lamp),
-        ("SpotLight", MarkerKind::Spot),
-        ("AmbientLight", MarkerKind::Ambient),
-        ("Camera", MarkerKind::Camera),
-        ("Skybox", MarkerKind::Sky),
-        ("AudioSource", MarkerKind::Sound),
-        ("CharacterController", MarkerKind::Character),
-        ("Door", MarkerKind::Door),
-        ("Collider", MarkerKind::Collider),
-    ];
-    let kind = KINDS.iter().find(|(name, _)| entity.has_component(name));
-    kind.map_or(MarkerKind::Other, |(_, kind)| *kind)
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-    use vibe_scene::ComponentData;
-
-    use super::*;
-
-    fn with(components: &[&str]) -> EntityData {
-        let mut entity = EntityData::new("Entity");
-        for name in components {
-            let data = ComponentData(json!({}));
-            entity.components.insert((*name).to_string(), data);
-        }
-        entity
-    }
-
-    #[test]
-    fn req_editor_147_the_kind_of_a_marker_comes_from_the_components() {
-        let cases = [
-            (&["DirectionalLight"][..], MarkerKind::Sun),
-            (&["PointLight"], MarkerKind::Lamp),
-            (&["SpotLight"], MarkerKind::Spot),
-            (&["AmbientLight"], MarkerKind::Ambient),
-            (&["Camera", "CameraExposure"], MarkerKind::Camera),
-            (&["Skybox"], MarkerKind::Sky),
-            (&["AudioSource"], MarkerKind::Sound),
-            (
-                &["CharacterController", "Collider", "RigidBody"],
-                MarkerKind::Character,
-            ),
-            (&["Door", "Collider", "RigidBody"], MarkerKind::Door),
-            (&["Collider", "LevelExit"], MarkerKind::Collider),
-            (&["Pickup"], MarkerKind::Other),
-            (&[], MarkerKind::Other),
-        ];
-        for (components, kind) in cases {
-            assert_eq!(marker_of(&with(components)), kind, "{components:?}");
-        }
-    }
 }

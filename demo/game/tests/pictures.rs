@@ -1,7 +1,7 @@
 //! A picture of each level, from a fixed view, is compared with the one kept in
 //! `tests/pictures/` (the check of milestone M3 in `devlog/roadmap/demo-game.md`).
 //!
-//! The levels are drawn as the game draws them ([`vibe_demo::render_config`]), with the
+//! The levels are drawn as the game draws them, with the render settings of the project, with the
 //! fetched content and a GPU, so the tests are ignored:
 //!
 //! ```text
@@ -21,11 +21,13 @@
 
 use std::path::{Path, PathBuf};
 
-use vibe_demo::{render_config, PROJECT_FOLDER};
+use vibe_demo::PROJECT_FOLDER;
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::math::{Quat, Vec3};
 use vibe_engine::render::HeadlessRenderer;
+use vibe_engine::renderer::RenderConfig;
 use vibe_engine::scene::SceneDocument;
+use vibe_engine::{read_render_choices, rendering_file};
 
 /// The size of the picture drawn.
 const DRAWN: (u32, u32) = (640, 360);
@@ -115,6 +117,13 @@ fn looking(eye: Vec3, target: Vec3) -> Quat {
     let ahead = (target - eye).normalize();
     let yaw = (-ahead.x).atan2(-ahead.z);
     Quat::from_rotation_y(yaw) * Quat::from_rotation_x(ahead.y.asin())
+}
+
+/// The configuration of the game: the render settings of the project.
+fn render_config() -> RenderConfig {
+    let file = rendering_file(&Path::new(PROJECT_FOLDER).join("Config"));
+    let choices = read_render_choices(&file).expect("the render settings are read");
+    choices.expect("the project has render settings").config()
 }
 
 /// Draws a level from its view, writes the picture into `target/demo-pictures/`, and gives

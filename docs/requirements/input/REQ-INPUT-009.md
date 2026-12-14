@@ -15,7 +15,7 @@ An action SHALL give a value in one and in two dimensions from its keys and butt
 
 ## Rationale
 
-Before #564, `InputActions` (`crates/vibe-input/src/action.rs`) told only whether an action was pressed. A game that walks with W, A, S and D read four actions or four keys, computed the direction itself, and moved faster on a diagonal unless it shortened the sum. Unity (a 2D vector composite), Godot (`Input.get_vector`) and Unreal (an action of type 2D) give that value with the diagonal at length 1.
+Before #564, `InputActions` (`crates/vibe-input/src/action.rs`) told only whether an action was pressed. A game that walks with W, A, S and D read four actions or four keys, computed the direction itself, and moved faster on a diagonal unless it shortened the sum. The three engines that were looked at give that value as one action with two axes, with the diagonal at length 1.
 
 ## Acceptance criteria
 

@@ -20,9 +20,10 @@ const PRESET_SPEEDS: [f32; 7] = [0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0];
 /// The width of the menus with rows of steps.
 const STEPS_MENU_WIDTH: f32 = 300.0;
 
-/// The render settings that the viewport draws with, before the view mode.
-pub(super) fn render_config(_session: &EditorSession) -> RenderConfig {
-    crate::window::viewport_config()
+/// The render settings that the viewport draws with, before the view mode: those of the
+/// project (REQ-EDITOR-095).
+pub(super) fn render_config(session: &EditorSession) -> RenderConfig {
+    session.viewport_render().0
 }
 
 /// A small heading of a part of a menu.

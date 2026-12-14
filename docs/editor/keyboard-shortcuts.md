@@ -46,6 +46,19 @@ While you type in a text field, only the project and scene shortcuts (the first 
 
 These keys do nothing when the pointer is over another pane, or while you type in a text field.
 
+## While the Hierarchy has the focus
+
+The Hierarchy takes the focus with a click in it and keeps it until a click elsewhere.
+
+| Shortcut | Action |
+|---|---|
+| F2 | Rename the selected entity |
+| Down, Up | Select the next or the previous row |
+| Right | Show the children of the selected row, or select its first child |
+| Left | Hide the children of the selected row, or select its parent |
+| Ctrl+F | Go to the search of the Hierarchy (also with the pointer over it) |
+| Escape, in the search | Clear the search |
+
 ## Mouse
 
 | Input | Where | Action |
@@ -64,7 +77,9 @@ These keys do nothing when the pointer is over another pane, or while you type i
 | Shift + click | Hierarchy | Select a range |
 | Click the arrow of a row | Hierarchy | Show or hide the children |
 | Double click | Hierarchy | Rename the entity |
-| Drag a row | Hierarchy | Onto another row: make the entity a child of that entity. Onto the empty space: make it a root |
+| Drag a row | Hierarchy | Onto the middle of another row: make the entity a child of that entity. Onto the top or the bottom of a row: put the entity before or after it, which a line shows. Onto the empty space: make it the last root |
+| Click the eye of a row | Hierarchy | Hide the entity in the viewport, or show it; on a selected row, every selected entity |
+| Click the lock of a row | Hierarchy | Keep a click in the viewport from selecting the entity, or allow it again; on a selected row, every selected entity |
 | Right click | Hierarchy, Viewport, Assets | Context menu |
 | Double click | Assets | Open a scene file or a folder |
 | Drag | Assets to viewport | Open a scene, or add a model as an entity |

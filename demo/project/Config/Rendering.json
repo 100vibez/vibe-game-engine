@@ -1,0 +1,19 @@
+{
+  "surface": "Deferred",
+  "background": [
+    0,
+    0,
+    0
+  ],
+  "sun_shadows": "High",
+  "lamp_shadows": "High",
+  "indirect_light": "Probes",
+  "ambient_occlusion": "Medium",
+  "contact_shadows": true,
+  "reflections": "Medium",
+  "transparent": "SortedBlended",
+  "smoothing": "Temporal",
+  "exposure": "Fixed",
+  "bloom": true,
+  "tonemapping": "ACES"
+}

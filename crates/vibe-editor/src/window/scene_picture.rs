@@ -5,11 +5,10 @@ use std::path::{Path, PathBuf};
 use glam::{Quat, Vec3};
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::render::{SceneRenderer, TextureSettings};
-use vibe_engine::renderer::{
-    Camera, LampShadows, QualityTier, RenderConfig, RenderContext, SunShadows,
-};
+use vibe_engine::renderer::{Camera, RenderContext};
 use vibe_engine::scene::{EntityData, SceneDocument, SceneError};
 
+pub use crate::session::viewport_config;
 use crate::session::{EditorSession, PictureReport, UnreadableFile};
 use crate::viewport::OrbitCamera;
 use crate::world_transform::places;
@@ -31,9 +30,6 @@ pub(super) struct ScenePicture {
     /// What is drawn while no scene is open. It is kept, so that it is spawned once.
     no_scene: SceneDocument,
     room: Option<usize>,
-    /// The configuration the renderer draws with: that of the viewport in the view mode of
-    /// the session (REQ-EDITOR-145).
-    config: RenderConfig,
 }
 
 impl ScenePicture {
@@ -42,15 +38,13 @@ impl ScenePicture {
     /// When the engine's renderer cannot be made on this GPU.
     pub fn new(gpu: GpuHandles, format: wgpu::TextureFormat) -> Result<Self, String> {
         let folder = PathBuf::new();
-        let config = viewport_config();
         Ok(Self {
-            renderer: create_renderer(&gpu, format, &folder, config.clone())?,
+            renderer: create_renderer(&gpu, format, &folder)?,
             gpu,
             format,
             folder,
             no_scene: SceneDocument::new("No scene"),
             room: None,
-            config,
         })
     }
 
@@ -72,12 +66,18 @@ impl ScenePicture {
         target: &wgpu::TextureView,
         size: [u32; 2],
     ) -> Result<PictureReport, String> {
-        let config = session.view_mode.applied_to(viewport_config());
-        self.read_from(&session.asset_folder(), config)?;
+        self.read_from(&session.asset_folder())?;
+        // The render settings of the project (REQ-EDITOR-095), in the view mode of the
+        // viewport (REQ-EDITOR-145).
+        let config = session.viewport_render().0;
+        self.renderer
+            .configure(session.view_mode.applied_to(config));
         self.renderer.resize(size[0], size[1]);
         let (position, rotation, camera) = engine_camera(&session.camera);
         self.renderer.look_from(position, rotation, camera);
-        let scene = session.active_document().unwrap_or(&self.no_scene);
+        // What the user hid in the viewport is not drawn (REQ-EDITOR-113).
+        let shown = session.viewport_document();
+        let scene = shown.as_deref().unwrap_or(&self.no_scene);
         let problem = show(&mut self.renderer, scene);
         self.renderer.draw(target, STEP)?;
         Ok(PictureReport {
@@ -87,19 +87,24 @@ impl ScenePicture {
         })
     }
 
+    /// Whether the last picture is the one that the renderer keeps drawing while nothing
+    /// changes (REQ-RND-053).
+    pub fn is_settled(&self) -> bool {
+        self.renderer.is_settled()
+    }
+
     /// The renderer, to ask for the depth of the last picture.
     pub fn renderer(&mut self) -> &mut SceneRenderer {
         &mut self.renderer
     }
 
     /// Takes a new renderer when the files of the scenes are in another folder than before,
-    /// which also frees what the one before has loaded, or when the configuration changed.
-    fn read_from(&mut self, folder: &Path, config: RenderConfig) -> Result<(), String> {
-        if self.folder != folder || self.config != config {
-            self.renderer = create_renderer(&self.gpu, self.format, folder, config.clone())?;
+    /// which also frees what the one before has loaded.
+    fn read_from(&mut self, folder: &Path) -> Result<(), String> {
+        if self.folder != folder {
+            self.renderer = create_renderer(&self.gpu, self.format, folder)?;
             self.renderer.set_room(self.room);
             self.folder = folder.to_path_buf();
-            self.config = config;
         }
         Ok(())
     }
@@ -116,12 +121,12 @@ impl ScenePicture {
     }
 }
 
-/// The renderer of a game with the configuration `config`.
+/// The renderer of a game with the configuration of the viewport without a project. The
+/// picture takes that of the project before it draws.
 fn create_renderer(
     (instance, adapter, device, queue): &GpuHandles,
     format: wgpu::TextureFormat,
     folder: &Path,
-    config: RenderConfig,
 ) -> Result<SceneRenderer, String> {
     let gpu = (
         instance.clone(),
@@ -132,19 +137,7 @@ fn create_renderer(
     let context = RenderContext::on_device(gpu, format, (1, 1));
     let textures = TextureSettings::default();
     let root = AssetRoot::new(folder);
-    SceneRenderer::new(context, config, &textures, root)
-}
-
-/// The configuration that the viewport draws with: the default one of a game, with the
-/// shadows of the sun and of lamps, so that a light that casts shadows casts them in the
-/// viewport too (REQ-EDITOR-068, issue #658).
-#[must_use]
-pub fn viewport_config() -> RenderConfig {
-    RenderConfig {
-        sun_shadows: SunShadows::of(QualityTier::High),
-        lamp_shadows: LampShadows::of(QualityTier::High),
-        ..RenderConfig::default()
-    }
+    SceneRenderer::new(context, viewport_config(), &textures, root)
 }
 
 /// The place and the lens of the editor's camera, as a camera of a scene has them: in
@@ -190,19 +183,8 @@ fn try_to_show(renderer: &mut SceneRenderer, scene: &SceneDocument) -> Result<()
 #[cfg(test)]
 mod tests {
     use glam::Mat4;
-    use vibe_engine::renderer::{Exposure, IndirectLight, Smoothing};
 
     use super::*;
-
-    /// The viewport draws one picture for a change and then stops (REQ-EDITOR-005). An effect
-    /// that mixes several pictures would leave the first of them on the screen.
-    #[test]
-    fn req_editor_068_the_default_configuration_is_settled_after_one_picture() {
-        let config = viewport_config();
-        assert_eq!(config.smoothing, Smoothing::None);
-        assert_eq!(config.exposure, Exposure::Fixed);
-        assert_eq!(config.indirect_light, IndirectLight::SkyOnly);
-    }
 
     #[test]
     fn req_editor_068_the_camera_of_the_engine_sees_what_the_camera_of_the_editor_sees() {

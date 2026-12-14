@@ -37,7 +37,7 @@ Tests on a GPU or a software driver with no window, in `crates/vibe-editor/tests
 | 3 | `req_editor_068_an_entity_without_a_mesh_and_a_disabled_one_add_nothing` |
 | 4 | `req_editor_068_each_operation_is_in_the_next_picture`: after each operation the picture is another one, and equals that of a fresh viewport |
 | 5 | `req_editor_068_a_scene_without_a_light_is_lit_and_stays_without_one` |
-| 6 | `req_editor_005_idle_window_draws_no_frames` in `tests/window.rs`, with the engine's renderer in the window. The test of criterion 1 checks that the second picture equals the first. The unit test `req_editor_068_the_default_configuration_is_settled_after_one_picture` in `src/window/scene_picture.rs` fails when the default configuration gets an effect that needs several frames |
+| 6 | `req_editor_005_idle_window_draws_no_frames` in `tests/window.rs`, with the engine's renderer in the window. The test of criterion 1 draws until the viewport asks for no more frames (REQ-EDITOR-095), compares that picture, and checks that the next one is the same |
 | 7 | `req_editor_068_a_model_that_cannot_be_read_is_named_in_the_console` |
 
 `req_editor_068_the_pane_shows_the_picture_unchanged` in `tests/viewport_tools/overlays.rs` checks that the window shows the colours of the picture as they are. `req_editor_068_the_camera_of_the_engine_sees_what_the_camera_of_the_editor_sees` in `src/window/scene_picture.rs` compares the two cameras.
@@ -52,6 +52,6 @@ A scene that a game refuses, such as one with a parent that is not in it or an i
 
 A model file is read once. A file that another program changes while the editor runs is drawn as it was.
 
-The editor's camera has no exposure or post-processing of its own: the configuration is that of a game started with the default `RenderConfig`, with the shadows of the sun and of lamps (`viewport_config` in `crates/vibe-editor/src/window/scene_picture.rs`), so that a light that casts shadows casts them in the viewport (issue #658). The exposure is that of the scene's active camera (REQ-RND-047). Taking the configuration from the project is a separate requirement.
+The editor's camera has no exposure or post-processing of its own: the configuration is the render settings of the open project (REQ-EDITOR-095, ADR-0045), and without a project the default `RenderConfig` with the shadows of the sun and of lamps (`viewport_config` in `crates/vibe-editor/src/session/rendering.rs`), so that a light that casts shadows casts them in the viewport (issue #658). The exposure is that of the scene's active camera (REQ-RND-047). The test of criterion 1 draws with the settings of a new project, which have probes, ambient occlusion, contact shadows, reflections, bloom and temporal smoothing.
 
 The work is tracked in issue #321.

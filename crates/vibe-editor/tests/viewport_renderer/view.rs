@@ -17,16 +17,18 @@ fn req_editor_144_an_orthographic_picture_is_the_one_that_a_game_draws() {
     session.camera.distance = 8.0;
     let mut shell = shell_with(session, demo::scene());
     let mut viewport = Viewport::new();
-    let perspective = viewport.render(&mut shell);
+    let (perspective, _) = viewport.settle(&mut shell);
 
+    // A viewport of its own, as the game's renderer starts with no pictures before.
     shell.session.camera.orthographic = true;
-    let orthographic = viewport.render(&mut shell);
+    let (orthographic, pictures) = Viewport::new().settle(&mut shell);
     assert!(differing(&perspective, &orthographic) > 500);
-    assert_same_picture(&orthographic, &picture_of_a_game(&shell.session));
+    let game = picture_of_a_game(&shell.session, pictures);
+    assert_same_picture(&orthographic, &game);
 
     shell.session.camera.look_along(AxisView::Top);
-    let top = viewport.render(&mut shell);
-    assert_same_picture(&top, &picture_of_a_game(&shell.session));
+    let (top, pictures) = Viewport::new().settle(&mut shell);
+    assert_same_picture(&top, &picture_of_a_game(&shell.session, pictures));
 }
 
 #[test]
@@ -36,15 +38,15 @@ fn req_editor_145_a_view_mode_draws_its_view_and_lit_draws_the_scene_again() {
     session.show_grid = false;
     let mut shell = shell_with(session, demo::scene());
     let mut viewport = Viewport::new();
-    let lit = viewport.render(&mut shell);
+    let (lit, _) = viewport.settle(&mut shell);
 
     for mode in [ViewMode::Depth, ViewMode::Overdraw] {
         shell.session.view_mode = mode;
-        let view = viewport.render(&mut shell);
+        let (view, _) = viewport.settle(&mut shell);
         assert!(differing(&lit, &view) > 5000, "{mode:?}");
     }
     shell.session.view_mode = ViewMode::Lit;
-    let again = viewport.render(&mut shell);
+    let (again, _) = viewport.settle(&mut shell);
     assert_same_picture(&again, &lit);
 }
 

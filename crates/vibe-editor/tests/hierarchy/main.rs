@@ -1,8 +1,15 @@
-//! Tests of the Hierarchy pane with no window (REQ-EDITOR-006 to REQ-EDITOR-010).
+//! Tests of the Hierarchy pane with no window (REQ-EDITOR-006 to REQ-EDITOR-010 and
+//! REQ-EDITOR-110 to REQ-EDITOR-118).
 //!
 //! Rows are found by the entity's name, as a user reads them.
 
 mod context_menu;
+mod flags;
+mod header;
+mod keys;
+mod order;
+mod rows;
+mod search;
 
 use egui_kittest::kittest::{AccessKitNode, NodeT, Queryable};
 use egui_kittest::Harness;
@@ -60,6 +67,12 @@ fn id(session: &EditorSession, name: &str) -> Uuid {
         .id
 }
 
+/// The depth of the row `label` in the tree, as it tells assistive technology: rows are as
+/// wide as the pane, so the indent is not in their bounds.
+fn level(harness: &Shell, label: &str) -> Option<usize> {
+    harness.get_by_label(label).accesskit_node().data().level()
+}
+
 fn names(harness: &Shell) -> Vec<String> {
     let document = harness.state().session.active_document().expect("scene");
     document.entities.iter().map(|e| e.name.clone()).collect()
@@ -81,6 +94,26 @@ fn selected_names(harness: &Shell) -> Vec<String> {
         .filter_map(|&id| document.get_entity(id))
         .map(|entity| entity.name.clone())
         .collect()
+}
+
+/// How many steps of undo the active scene has.
+fn undo_steps(harness: &Shell) -> usize {
+    let scene = harness
+        .state()
+        .session
+        .scenes
+        .active_scene()
+        .expect("scene");
+    scene.command_history().undo_count()
+}
+
+/// A click in the middle of the viewport, which takes the focus from the Hierarchy.
+fn click_viewport(harness: &mut Shell) {
+    let centre = harness.state().viewport.rect.center();
+    harness.hover_at(centre);
+    harness.drag_at(centre);
+    harness.drop_at(centre);
+    harness.run();
 }
 
 fn click(harness: &mut Shell, label: &str) {
@@ -114,7 +147,7 @@ fn req_editor_006_children_are_listed_under_their_parent() {
     let dir = TempDir::new().expect("temp dir");
     let harness = shell(&dir);
 
-    let x = |label: &str| harness.get_by_label(label).rect().left();
+    let x = |label: &str| level(&harness, label);
     let y = |label: &str| harness.get_by_label(label).rect().top();
     assert!(x("Wheel") > x("Cube"), "a child is indented");
     assert_eq!(x("Cube"), x("Sphere"));
@@ -367,7 +400,7 @@ fn req_editor_009_a_drop_on_a_row_makes_it_the_parent() {
     let target = harness.get_by_label("Sphere").rect().center();
     drag(&mut harness, "Light", target);
     assert_eq!(parent_name(&harness, "Light").as_deref(), Some("Sphere"));
-    let x = |label: &str| harness.get_by_label(label).rect().left();
+    let x = |label: &str| level(&harness, label);
     assert!(
         x("Light") > x("Sphere"),
         "the moved row is shown as a child"
@@ -434,7 +467,7 @@ fn req_editor_009_a_drop_on_a_collapsed_row_expands_it() {
 
     assert_eq!(parent_name(&harness, "Light").as_deref(), Some("Cube"));
     harness.get_by_label("Collapse Cube");
-    let x = |label: &str| harness.get_by_label(label).rect().left();
+    let x = |label: &str| level(&harness, label);
     assert!(x("Light") > x("Cube"), "the moved row is shown");
     assert_eq!(x("Wheel"), x("Light"), "the other child is shown too");
 }

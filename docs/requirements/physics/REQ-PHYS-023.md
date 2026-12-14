@@ -15,7 +15,7 @@ A character that walks into a dynamic body SHALL push it by the momentum of `Cha
 
 ## Rationale
 
-The player of the demo pushes boxes onto plates. A kinematic character keeps a gap to what it touches, so the simulation alone never pushes a body. Unity and Godot leave the push to the game; Unreal pushes with the mass of the character, 100 kg by default, which is the default here.
+The player of the demo pushes boxes onto plates. A kinematic character keeps a gap to what it touches, so the simulation alone never pushes a body. Two of the three engines that were looked at leave the push to the game; the third pushes with the mass of the character, 100 kg by default, which is the default here.
 
 Rapier's `solve_character_collision_impulses` gives a box half the speed of the character (ADR-0025, finding 2), so the engine computes the impulse from the wanted velocity.
 

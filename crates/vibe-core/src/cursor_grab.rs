@@ -5,8 +5,7 @@ use crate::{KeyCode, WindowHandle, WindowReport};
 use winit::window::{CursorGrabMode, Window};
 
 /// Whether the window holds the cursor: hidden, and kept in the window, so that the mouse can
-/// turn a camera as far as the player moves it. Godot calls this the captured mouse mode,
-/// Unity a locked cursor.
+/// turn a camera as far as the player moves it.
 ///
 /// The cursor is grabbed from the call of [`Self::grab`] until one of these:
 ///

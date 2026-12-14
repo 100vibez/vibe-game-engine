@@ -16,25 +16,15 @@ It serves REQ-RND-029 (each job has a slot, chosen by a setting with a default) 
 
 ## Other engines
 
-What four shipped engines do for the same questions, from their documentation and source code (December 2026). It was checked where a choice of this page could have gone another way.
-
-| Question | Unity (URP, Unity 6) | Unreal Engine 5 | Godot 4 | Bevy (0.14 to 0.16) |
-|---|---|---|---|---|
-| How a technique is chosen | Renderer features on a list, each switched on or off | A setting with one value for each technique: `r.AmbientOcclusion.Method` (SSAO, GTAO), `r.ReflectionMethod` (none, Lumen, SSR), `r.DynamicGlobalIlluminationMethod` (none, Lumen, SSGI, plugin), `r.AntiAliasingMethod` (off, FXAA, TAA, MSAA, TSR) | Switches (`ssao_enabled`, `ssr_enabled`, `sdfgi_enabled`) and a few enums (`screen_space_aa`, `scaling_3d_mode`) | A plugin and a component on the camera for each effect |
-| Do the engine's own effects use the interface of a game? | Ambient occlusion is a renderer feature, like a game's. The passes of opaque objects and post-processing are not | No. Extensions of a view add passes at fixed points; the value "plugin" of indirect light hands the job to a plugin | No. A game adds effects; the built-in ones cannot be replaced | Yes. Ambient occlusion and TAA are nodes of the render graph, added and ordered the same way as a game's node |
-| Where a game adds a pass | 18 points, before and after shadows, prepasses, G-buffer, deferred lights, opaque objects, sky, transparent objects and post-processing | Before post-processing, and at points inside it (search index of Epic's API, not read in full) | After the depth pass, after opaque objects, after the sky, before and after transparent objects | Between any two nodes, such as after tone mapping |
-| How a pass says what it reads | `UseTexture`, `SetRenderAttachment` in the render graph | Parameters of the pass in the render dependency graph | Flags on the effect: `needs_motion_vectors`, `needs_normal_roughness` | Components of the view, such as the textures of the prepass |
-| What survives a resize or a change of settings | The feature object. History textures are made again when their size changes | Textures carried between graphs on request | The effect's own fields | Textures of the size of the view are made again. The state of the automatic exposure is kept: "so that the animation stays continuous" |
+What four shipped engines do for the same questions was looked at, from their documentation and source code (December 2026), where a choice of this page could have gone another way: how a technique is chosen, whether the engine's own effects use the interface of a game, where a game adds a pass, how a pass says what it reads, and what survives a resize or a change of settings. What each of them does is kept outside this repository.
 
 What this page takes from them:
 
-- **One setting for each job, with "none" among its versions,** as Unreal's methods: the slots.
-- **The engine's own versions through the same interface,** as Bevy for all of them and Unity for ambient occlusion: `RenderFeature`. Godot and Unreal show the cost of the other way: an effect that a game cannot replace.
-- **A feature says ahead what it reads that is made only on request,** as Godot's `needs_normal_roughness`: `reads`.
-- **A feature keeps what it measured, and drops what has the old size,** as Bevy does with the exposure and the history of TAA: features own their passes, and `KeptPasses` goes.
+- **One setting for each job, with "none" among its versions:** the slots. One of the four chooses its techniques in this way.
+- **The engine's own versions through the same interface:** `RenderFeature`. One of the four does this for all of its effects, and one for ambient occlusion. The other two show the cost of the other way: an effect that a game cannot replace.
+- **A feature says ahead what it reads that is made only on request:** `reads`. One of the four has flags for this.
+- **A feature keeps what it measured, and drops what has the old size:** features own their passes, and `KeptPasses` goes. One of the four does this with the exposure and the history of TAA.
 - **The points for a game's own feature** that all four have in some form are after opaque objects, before tone mapping and after it. They are the three of ADR-0010, for step 6.
-
-Sources: [Unity `ScriptableRendererFeature`](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/api/UnityEngine.Rendering.Universal.ScriptableRendererFeature.html), [Unity `RenderPassEvent`](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/api/UnityEngine.Rendering.Universal.RenderPassEvent.html), [Unity: SSAO is a renderer feature](https://docs.unity.com/en-us/engine/6000.0/manual/lighting-overview/lighting/shadows-in-urp/post-processing-ssao/ssao), [Unity: history textures](https://docs.unity3d.com/kr/6000.0/Manual/urp/render-graph-add-textures-to-camera-history.html), [Unreal render dependency graph](https://dev.epicgames.com/documentation/en-us/unreal-engine/render-dependency-graph-in-unreal-engine), [Unreal `FSceneViewExtensionBase`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/FSceneViewExtensionBase), Unreal's settings as the 5.4.4 source defines them, quoted by a [wiki that is not Epic's](https://indxzero.github.io/ue544cvarwiki/articles/r.dynamicglobalilluminationmethod), [Godot `CompositorEffect`](https://docs.godotengine.org/en/stable/classes/class_compositoreffect.html), [Godot `Environment`](https://docs.godotengine.org/en/stable/classes/class_environment.html), [Bevy `Node3d`](https://docs.rs/bevy/0.16.0/bevy/core_pipeline/core_3d/graph/enum.Node3d.html), [Bevy SSAO](https://github.com/bevyengine/bevy/blob/v0.15.0/crates/bevy_pbr/src/ssao/mod.rs), [Bevy automatic exposure](https://github.com/bevyengine/bevy/blob/v0.15.0/crates/bevy_core_pipeline/src/auto_exposure/buffers.rs).
 
 ## The trait
 
@@ -176,14 +166,7 @@ REQ-RND-029, criterion 9: "The shader of a surface contains the code of the chos
 
 ### Other engines
 
-From their documentation and source code (December 2026):
-
-| Engine | How a lit shader gets an optional technique | The bindings of a technique that is off |
-|---|---|---|
-| Bevy | Text: `#ifdef` of `naga_oil` up to 0.18, `@if` of WESL since 0.20, from flags of `MeshPipelineKey` | Up to 0.16 always declared, with a stand-in image. Since May 2026 (#23982) the layout of the view is made on demand from `MeshPipelineViewLayoutKey` (bits for ambient occlusion, contact shadows, irradiance volumes and more), and a binding is declared under the same `@if` as its code. The reason given: the old layout "uses too many bindings even if features like ssr, environment map are unused" |
-| Unity URP | Keywords (`multi_compile`, `shader_feature`): one program for each combination. Programs of a feature that a project does not use are stripped (`_MAIN_LIGHT_SHADOWS`, `_SCREEN_SPACE_OCCLUSION`) | Not documented |
-| Unreal 5 | Permutations (`TShaderPermutationDomain`), compiled as defines; `ShouldCompilePermutation` leaves out those not needed | A resource that the compiled permutation does not bind is cleared from the pass (`ClearUnusedGraphResources`) |
-| Godot 4 | Defines for large modes, specialization constants for small ones, and since 4.4 an ubershader that reads them from push constants while the specialized pipeline compiles. Ambient occlusion, contact shadows and reflections are flags in a uniform buffer, read at run time | Always bound; a black texture when ambient occlusion is off |
+How four shipped engines give a lit shader an optional technique, and what they do with the bindings of a technique that is off, was looked at from their documentation and source code (December 2026). All four choose by text for their large choices: conditional compilation, keywords or permutations. One of them reads flags at run time for ambient occlusion, contact shadows and reflections, and keeps their textures bound, with a black one when a technique is off. One makes the layout of its bindings from the same key as the text, since May 2026; before that it always declared them, with a stand-in image. One clears a resource that the compiled shader does not bind from the pass. What each of them does is kept outside this repository.
 
 What WGSL and wgpu allow:
 
@@ -191,7 +174,7 @@ What WGSL and wgpu allow:
 - **Constants that a pipeline overrides (`override`) do not help.** A binding read inside `if` on such a constant is statically used whatever its value. naga 30 replaces the constant and folds expressions, but does not remove a branch that cannot be taken, so its code reaches Metal.
 - **WGSL has no conditional compilation.** WESL's `@if` is a proposal (gpuweb #5140). Joining files is what remains in WGSL itself.
 
-What this section takes from them: **text, as all four do for their large choices, and a layout made from the same key, as Bevy does since May 2026.** Not Godot's run-time flags, since our choice changes only when the frame is put together, and not Unreal's and Unity's lists of precompiled permutations, since five slots with two versions give 32 shaders at most, and a frame makes one of them when it is put together.
+What this section takes from them: **text, as all four do for their large choices, and a layout made from the same key, as one of them does since May 2026.** Not flags at run time, since our choice changes only when the frame is put together, and not lists of precompiled permutations, since five slots with two versions give 32 shaders at most, and a frame makes one of them when it is put together.
 
 ### The border
 
@@ -270,7 +253,7 @@ Both are done (#423, and the pull request that closes #421). What the cut found:
 - **A shader library** (modules, variants from a key, pipelines kept across frames), step 4 of the design. It can replace the joining later without changing a border.
 - **A feature of a game that adds code to the shader of surfaces.** Step 6 adds features with their own passes; one with its own shader code needs a border of its own, decided then.
 
-Sources: [Bevy `mesh_view_bindings.rs` on main](https://github.com/bevyengine/bevy/blob/main/crates/bevy_pbr/src/render/mesh_view_bindings.rs), [the same in 0.16](https://github.com/bevyengine/bevy/blob/v0.16.0/crates/bevy_pbr/src/render/mesh_view_bindings.rs), [Bevy #23982](https://github.com/bevyengine/bevy/pull/23982), [Bevy #25088 (WESL)](https://github.com/bevyengine/bevy/pull/25088), [Unity: declaring keywords](https://docs.unity.com/en-us/engine/6000.7/manual/materials-and-shaders/shaders/writing-custom/shader-writing/sl-multiple-program-variants/declare), [URP stripping](https://docs.unity.com/en-us/engine/current/manual/materials-and-shaders/built-in/shaders-in-universalrp/shader-stripping/features-and-keywords), [Unreal `FShaderPermutationBool`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/RenderCore/FShaderPermutationBool), [Unreal `ClearUnusedGraphResources`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/RenderCore/ClearUnusedGraphResources), [Godot #90400 (ubershader)](https://github.com/godotengine/godot/pull/90400), [Godot `render_forward_clustered.cpp`](https://github.com/godotengine/godot/blob/master/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp), [WebGPU: statically used](https://www.w3.org/TR/webgpu/#gpuprogrammablestage), [WGSL: statically accessed](https://www.w3.org/TR/WGSL/#statically-accessed), [WGSL: reassociation and fusion](https://www.w3.org/TR/WGSL/#reassociation-and-fusion), [naga 30 `pipeline_constants.rs`](https://github.com/gfx-rs/wgpu/blob/v30.0.2/naga/src/back/pipeline_constants.rs), [gpuweb #5140](https://github.com/gpuweb/gpuweb/issues/5140), [Apple `fastMathEnabled`](https://developer.apple.com/documentation/metal/mtlcompileoptions/fastmathenabled), [Apple `MTLMathMode.relaxed`](https://developer.apple.com/documentation/metal/mtlmathmode/relaxed), [wgpu #10867](https://github.com/gfx-rs/wgpu/issues/10867).
+Sources: [WebGPU: statically used](https://www.w3.org/TR/webgpu/#gpuprogrammablestage), [WGSL: statically accessed](https://www.w3.org/TR/WGSL/#statically-accessed), [WGSL: reassociation and fusion](https://www.w3.org/TR/WGSL/#reassociation-and-fusion), [naga 30 `pipeline_constants.rs`](https://github.com/gfx-rs/wgpu/blob/v30.0.2/naga/src/back/pipeline_constants.rs), [gpuweb #5140](https://github.com/gpuweb/gpuweb/issues/5140), [Apple `fastMathEnabled`](https://developer.apple.com/documentation/metal/mtlcompileoptions/fastmathenabled), [Apple `MTLMathMode.relaxed`](https://developer.apple.com/documentation/metal/mtlmathmode/relaxed), [wgpu #10867](https://github.com/gfx-rs/wgpu/issues/10867).
 
 ## Step 6: a game's own features
 
@@ -291,25 +274,16 @@ REQ-RND-030: "A game SHALL be able to add its own feature to the frame, and to f
 
 ### Other engines
 
-From their documentation and source code (December 2026):
-
-| Question | Bevy (0.18, and main) | Unity URP (Unity 6) | Godot 4 | Unreal 5 |
-|---|---|---|---|---|
-| How a game adds a pass, and where | A node between two nodes of the graph (0.18). On main, a system ordered `.before()` or `.after()` one of the engine | A renderer feature on the renderer's list; each pass has one of 18 events (`AfterRenderingOpaques`, `BeforeRenderingPostProcessing`, ...) | A `CompositorEffect` with one of five points, the last before all post-processing. None after tone mapping | A scene view extension with hooks (`PrePostProcessPass`, `SubscribeToPostProcessingPass` with `Tonemap`, `FXAA`, ...) |
-| Several at one point | No fixed order without an explicit one | Order in which they were added (a stable sort by event) | Order of the list | `GetPriority()`, higher first |
-| A game's version of a built-in technique | No way. The texture of ambient occlusion is bound only with the engine's own component, whose fields are private | No public way. `ssaoTexture` has an `internal` setter; the lit shaders read a global with a fixed name | No way. The built-in pass makes the texture after the last point where a game could write it | Indirect light only: the method "plugin" hands the G-buffer, depth and the picture to the game. The interface is in a private header |
-| How it finds the textures | Typed: `ViewPrepassTextures` (depth, normals, motion), `ViewTarget` | Typed handles: `UniversalResourceData` (`activeColorTexture`, `cameraDepthTexture`, `cameraNormalsTexture`) | Typed getters for colour and depth, others by name | Typed: `FSceneTextures`, `FPostProcessMaterialInputs` |
-| A pass that changes the picture | `post_process_write` swaps two textures; the pass reads one and writes the other | Writes a new texture and sets `cameraColor` to it; reading and writing one texture in one pass is not allowed | Writes in place, one pixel at a time, in a compute shader | Returns a new texture |
-| Where the game keeps it | A component on the camera | On the renderer's asset; `SetActive(false)` skips it | A `Compositor` on the camera or the environment | The game holds the extension; it ends when the game lets it go |
+How a game adds a pass in four shipped engines was looked at, from their documentation and source code (December 2026): where the pass goes, the order of several passes at one point, whether a game can give its own version of a built-in technique, how a pass finds the textures, how a pass changes the picture, and where the game keeps it. In three of the four a game cannot replace a built-in technique, and in the fourth only indirect light. What each of them does is kept outside this repository.
 
 What this section takes from them:
 
-- **Named points, in the order of a list:** as Unity and Godot.
+- **Named points, in the order of a list:** as two of the four.
 - **Typed handles:** as all four.
-- **A pass that changes the picture writes a new texture and puts its handle in the place of the old one:** as Unity and Bevy. This keeps reading and writing apart without a copy.
-- **The game holds its feature, and the configuration names it:** as Unreal.
+- **A pass that changes the picture writes a new texture and puts its handle in the place of the old one:** as two of the four. This keeps reading and writing apart without a copy.
+- **The game holds its feature, and the configuration names it:** as one of the four.
 
-Where it goes further: a version of a slot from a game is official for every slot whose border is a texture. Only Unreal has one, for one slot.
+Where it goes further: a version of a slot from a game is official for every slot whose border is a texture. Only one of the four has one, for one slot.
 
 ### A game's feature in the configuration
 
@@ -334,7 +308,7 @@ config.occlusion = Occlusion::Custom(GameFeature::new(ConstantOcclusion(0.5)));
 | `BeforeToneMapping` | Transparent objects and texts in the world | Smoothing, exposure, bloom and tone mapping | `targets.hdr`, at the render size |
 | `AfterToneMapping` | Tone mapping | Fast smoothing (FXAA) | `targets.ldr_output`, for the display |
 
-- **"Before tone mapping" is before all of post-processing,** as in Unity, Godot and Unreal. An effect there is smoothed by temporal anti-aliasing and measured by the exposure, like the rest of the scene.
+- **"Before tone mapping" is before all of post-processing,** as in three of the four engines. An effect there is smoothed by temporal anti-aliasing and measured by the exposure, like the rest of the scene.
 - **A feature that changes the picture** makes a texture (`FrameBuilder::create_texture`), draws into it from the picture, and puts it in the place of the picture (`FrameTargets::replace_picture`). The features after it read the new one. `replace_picture` keeps `display_hdr` in step where it is the same handle as `hdr`.
 - **A feature after tone mapping** asks for the tone mapped picture (`Reads::tone_mapped`), as FXAA does. When no fast smoothing writes the output after it, the frame ends with a copy of the picture into the output. That pass is there only then.
 
@@ -363,7 +337,7 @@ pub enum Occlusion {
 - **`PassResources::texture(handle)`** gives the view of a texture of the frame from its handle:
   - for a texture of the graph, the graph's own;
   - for one that a pass makes and keeps, what that pass gave with `PassResources::give(handle, view)`.
-  - Only the textures that the pass declares, as read or written, are found. Another is not ordered before the pass, and the graph may give its memory to another texture in between. Unity's render graph refuses such a read in the same way.
+  - Only the textures that the pass declares, as read or written, are found. Another is not ordered before the pass, and the graph may give its memory to another texture in between. The render graph of one of the four engines refuses such a read in the same way.
   - The name is not `view`, which `PassResources` already uses for the buffers of the camera.
 - **`PassResources::texture_object(handle)`** gives the texture itself, for a texture of the graph. The pyramid of depth needs it, to copy between its levels.
 - **A game's pass reads depth and normals** by `texture(targets.depth)` and `texture(targets.normals)`: the same handles as the engine's features (criterion 4).
@@ -373,7 +347,7 @@ pub enum Occlusion {
 
 A pass is kept across frames that are put together again (`KeptPass`), but the handles are numbered again each time. Switching on temporal anti-aliasing, for one, adds the texture of motion before all others. So a pass cannot keep the handles from when it was made: it gets them each time it runs.
 
-- **`FrameBuilder::add_pass(pass, targets, node, init, run)`**: `init` makes the node the first time, and `run` draws with it. `run` is made again each time the frame is put together, and holds the handles of that frame. This is Unity's render function with its pass data.
+- **`FrameBuilder::add_pass(pass, targets, node, init, run)`**: `init` makes the node the first time, and `run` draws with it. `run` is made again each time the frame is put together, and holds the handles of that frame.
 - **`add_kept`** is `add_pass` whose `run` is the node's own `Node::run`, for a node that reads only the fixed fields of `PassResources`. `add_display` and `add_into_display` stay as they are.
 - **`TargetViews::handles`** is the `FrameTargets` that the pass was added with. A node of `add_kept` finds the handles of its frame there, as the surface finds ambient occlusion by `texture(handles.occlusion)`. `add_pass` is for the handles that `FrameTargets` has no field for, such as a texture of the game's own.
 - **`FrameBuilder::add_compute`** does the same for a compute pass. The motion vectors and the pyramid of depth, which add their passes through the graph itself today, use it.
@@ -420,8 +394,6 @@ REQ-RND-031 applies to every pull request: the engine's own frames do not change
 - **A game's code in the shader of surfaces,** for the slots whose border is a function there (above).
 - **A game's version of the surface,** such as a visibility buffer. ADR-0010 says it replaces several slots at once and that the order of slots would then have to become data.
 - **Several views in one frame.** REQ-RND-030 leaves them out.
-
-Sources: [Bevy 0.18](https://bevy.org/news/bevy-0-18/), [Bevy 0.19 migration](https://bevy.org/learn/migration-guides/0-18-to-0-19/), [Bevy `ssao/mod.rs`](https://github.com/bevyengine/bevy/blob/a9abe93e56020054d6af1ac1d080b4fc38f24b91/crates/bevy_pbr/src/ssao/mod.rs), [Bevy `ViewTarget::post_process_write`](https://github.com/bevyengine/bevy/blob/a9abe93e56020054d6af1ac1d080b4fc38f24b91/crates/bevy_render/src/view/mod.rs), [Unity injection points](https://docs.unity.com/en-us/engine/6000.0/manual/render-pipelines/universal-render-pipeline/customizing-urp/inject-a-render-pass/custom-pass-injection-points), [Unity `UniversalResourceData`](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/api/UnityEngine.Rendering.Universal.UniversalResourceData.html), [Unity: reading and writing a texture](https://docs.unity3d.com/Manual/urp/render-graph-read-write-texture.html), [Godot `CompositorEffect`](https://docs.godotengine.org/en/latest/classes/class_compositoreffect.html), [Godot `RenderSceneBuffersRD`](https://docs.godotengine.org/en/latest/classes/class_renderscenebuffersrd.html), [Godot compositor](https://docs.godotengine.org/en/latest/tutorials/rendering/compositor.html), Unreal's `SceneViewExtension.h`, `PostProcessMaterialInputs.h` and `IndirectLightRendering.cpp` in its source at `1247d3d` (Epic's repository, which needs an account linked to Epic).
 
 ## Open questions
 

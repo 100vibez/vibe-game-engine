@@ -1,7 +1,8 @@
 //! The picture of the viewport, drawn with no window: the scene as the engine draws it
-//! (REQ-EDITOR-068), the place of each entity (REQ-EDITOR-069), scenes that are large
-//! (REQ-EDITOR-070), what is drawn over the scene (REQ-EDITOR-071), and the projection, the
-//! view mode and the counts of the picture (REQ-EDITOR-144 to REQ-EDITOR-146).
+//! (REQ-EDITOR-068), with the render settings of the project (REQ-EDITOR-095), the place of
+//! each entity (REQ-EDITOR-069), scenes that are large (REQ-EDITOR-070), what is drawn over
+//! the scene (REQ-EDITOR-071), and the projection, the view mode and the counts of the
+//! picture (REQ-EDITOR-144 to REQ-EDITOR-146).
 //!
 //! The picture that a game draws is that of `HeadlessRenderer`, with a camera in the scene
 //! where the editor's camera is.
@@ -16,7 +17,7 @@ use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, NewEntity, NoticeLevel};
 use vibe_editor::shell::EditorShell;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Camera, DirectionalLight, Mesh, MeshSource};
+use vibe_engine::renderer::{Camera, DirectionalLight, Mesh, MeshSource, RenderChoices};
 use vibe_scene::{ComponentData, EntityData, SceneBuilderExt, SceneDocument};
 
 use crate::support::demo::{self, matte};
@@ -30,9 +31,10 @@ fn shell(dir: &TempDir, scene: SceneDocument) -> EditorShell {
     shell_with(session, scene)
 }
 
-/// The picture that a game draws of the active scene, from a camera of the scene with the
-/// values of the editor's camera.
-fn picture_of_a_game(session: &EditorSession) -> RgbaImage {
+/// The picture that a game draws of the active scene after `frames` pictures, from a camera
+/// of the scene with the values of the editor's camera, with the render settings of the
+/// viewport.
+fn picture_of_a_game(session: &EditorSession, frames: u32) -> RgbaImage {
     let mut scene = session.active_document().expect("a scene is open").clone();
     let folder = session.asset_folder();
     for entity in &mut scene.entities {
@@ -57,9 +59,10 @@ fn picture_of_a_game(session: &EditorSession) -> RgbaImage {
     place.rotation(view.rotation()).camera(camera).build();
     let [width, height] = SIZE;
     crate::support::gpu_driver::keep_driver_loaded();
-    HeadlessRenderer::new(scene, vibe_editor::window::viewport_config(), width, height)
+    let (config, _) = session.viewport_render();
+    HeadlessRenderer::new(scene, config, width, height)
         .expect("a renderer")
-        .render(1)
+        .render(frames)
         .expect("a picture")
 }
 
@@ -85,6 +88,9 @@ fn assert_as_fresh(shell: &mut EditorShell, picture: &RgbaImage, what: &str) {
     assert_eq!(differing(&fresh, picture), 0, "{what}");
 }
 
+/// REQ-EDITOR-068, criteria 1, 2 and 6, and REQ-EDITOR-095, criteria 1 to 3: the project
+/// has the render settings of a new project, with probes, ambient occlusion, contact
+/// shadows, reflections, bloom and temporal smoothing.
 #[test]
 fn req_editor_068_the_picture_is_the_one_that_a_game_draws() {
     let dir = TempDir::new().expect("temp dir");
@@ -93,14 +99,19 @@ fn req_editor_068_the_picture_is_the_one_that_a_game_draws() {
     session.camera.distance = 8.0;
     let mut shell = shell_with(session, demo::scene());
     let mut viewport = Viewport::new();
+    let (config, note) = shell.session.viewport_render();
+    assert_eq!(config, RenderChoices::for_new_project().config());
+    assert_eq!(note, None);
 
-    let picture = viewport.render(&mut shell);
-    assert_same_picture(&picture, &picture_of_a_game(&shell.session));
+    let (picture, pictures) = viewport.settle(&mut shell);
+    assert!(pictures > 32, "the effects need {pictures} pictures");
+    assert_same_picture(&picture, &picture_of_a_game(&shell.session, pictures));
     assert!(shell.session.take_notices().is_empty());
-    // Nothing is left to settle: the next picture is the same, and the interface is done.
+    // Settled: the interface asks for no more, and another picture is the same but for
+    // the jitter of the smoothing.
     assert!(!viewport.draw(&mut shell));
     let next = viewport.render(&mut shell);
-    assert_eq!(differing(&picture, &next), 0);
+    assert_same_picture(&picture, &next);
 
     // With the model gone the picture is another one, so it was in the first.
     let document = shell.session.active_document_mut().expect("scene");
@@ -133,7 +144,7 @@ fn req_editor_068_an_entity_without_a_mesh_and_a_disabled_one_add_nothing() {
     document.get_entity_mut(disabled).expect("entity").enabled = false;
     let after = viewport.render(&mut shell);
     assert_eq!(differing(&before, &after), 0);
-    assert_same_picture(&after, &picture_of_a_game(&shell.session));
+    assert_same_picture(&after, &picture_of_a_game(&shell.session, 1));
 }
 
 #[test]
@@ -237,7 +248,7 @@ fn req_editor_068_a_scene_without_a_light_is_lit_and_stays_without_one() {
         brighter > 500,
         "the light gave {brighter} pixels more light"
     );
-    assert_same_picture(&unlit, &picture_of_a_game(&shell.session));
+    assert_same_picture(&unlit, &picture_of_a_game(&shell.session, 1));
 }
 
 #[test]
@@ -246,6 +257,8 @@ fn req_editor_068_a_model_that_cannot_be_read_is_named_in_the_console() {
     let root = project(&dir, "demo", "Demo");
     let mut session = session(&dir);
     session.open_project(&root).expect("the project opens");
+    // Settings that settle in one picture, so that each picture can be compared.
+    assert!(session.set_render_choices(RenderChoices::default()));
     session.show_grid = false;
     let mut scene = SceneDocument::new("Scene");
     scene.spawn_cube().material(matte(0.7, 0.3, 0.2)).build();

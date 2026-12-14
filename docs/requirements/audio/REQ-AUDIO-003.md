@@ -15,7 +15,7 @@ A source that is `spatial` SHALL be heard from the place of its entity by the en
 
 ## Rationale
 
-The player of the demo hears where the hum of a machine is, and that a door opens behind them on the left. The gain by distance and the pan law follow Unity, Godot, OpenAL and the Web Audio API (ADR-0027).
+The player of the demo hears where the hum of a machine is, and that a door opens behind them on the left. The gain by distance and the pan law follow OpenAL and the Web Audio API (ADR-0027).
 
 ## Acceptance criteria
 

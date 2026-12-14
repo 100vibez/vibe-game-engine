@@ -15,7 +15,7 @@ Run Build SHALL start the program that the project file of the build names, on t
 
 ## Rationale
 
-M2 of the demo plan checks that the courtyard runs the same from the editor and from the build. Unity's Build and Run and Godot's one-click deploy start the built game from the editor (ADR-0034).
+M2 of the demo plan checks that the courtyard runs the same from the editor and from the build. Two of the engines that were looked at start the built game from the editor (ADR-0034).
 
 ## Acceptance criteria
 
