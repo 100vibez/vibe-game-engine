@@ -26,7 +26,7 @@ use vibe_core::ecs::{Component, Entity, World};
 use crate::component_types::ComponentType;
 use crate::fields::{field_names, unknown_fields};
 use crate::runtime::TypeOfBuild;
-use crate::{AlwaysLoaded, SpawnProblem, TypeStamp};
+use crate::{AlwaysLoaded, InLayer, SpawnProblem, TypeStamp};
 
 mod always_loaded;
 mod described;
@@ -123,6 +123,7 @@ impl ComponentRegistry {
         self.register::<TextOnScreen>("TextOnScreen");
         self.register_with_defaults::<AlwaysLoaded>("AlwaysLoaded");
         self.always_loaded::<AlwaysLoaded>();
+        self.register_with_defaults::<InLayer>("InLayer");
         self.always_loaded::<DirectionalLight>();
         self.always_loaded::<Skybox>();
         self.register_builtin_extents();

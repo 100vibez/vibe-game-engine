@@ -14,7 +14,7 @@ use std::sync::Arc;
 use vibe_core::ecs::World;
 use vibe_core::App;
 
-use crate::game::{read_scene, spawn_document, SceneSource};
+use crate::game::{read_scene, spawn_world_document, SceneSource};
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, SceneError, SceneHandle};
 use crate::scenes::do_scene_requests;
@@ -115,9 +115,13 @@ struct OpenWorld {
 /// A cell that cannot be read or spawned is written to the log once. Its state is
 /// [`CellState::Failed`] until the world is closed, and the other cells are loaded.
 ///
+/// The layers of a world are off: an open world has none of the content that an entity
+/// puts into a layer with the mark [`InLayer`](crate::scene::InLayer), and no entry of a
+/// layer is read from the pack.
+///
 /// A game without a pack of scenes (`Game::scene_pack`) opens a world from its text scene.
-/// The whole scene is then read and spawned in one frame, the world has no cells, and load
-/// points have no effect.
+/// The scene is then read and spawned in one frame, whole but for the content of its
+/// layers, the world has no cells, and load points have no effect.
 ///
 /// A change of scene ([`Scenes::change_to`](crate::Scenes::change_to)) does not close a
 /// world. Two worlds can be open at once; the same world cannot, because its entities
@@ -174,8 +178,8 @@ impl Worlds {
         state.unwrap_or(WorldState::Closed)
     }
 
-    /// The cells of an open world that have content, each with its state, in the order of
-    /// their level, then x, then z. Empty for a world that is not open, and for one that
+    /// The cells of an open world that have content of no layer, each with its state, in
+    /// the order of their level, then x, then z. Empty for a world that is not open, and for one that
     /// was opened from its text scene.
     #[must_use]
     pub fn cells(&self, world: WorldRequest) -> Vec<(Cell, CellState)> {
@@ -220,7 +224,7 @@ impl Worlds {
             }
             None => {
                 let document = read_scene(SceneSource::File(scene.to_owned()));
-                match document.and_then(|document| spawn_document(world, document)) {
+                match document.and_then(|document| spawn_world_document(world, document)) {
                     Ok(spawn) => Part::Loaded(spawn),
                     Err(error) => return self.fail(world, request, &name, error),
                 }

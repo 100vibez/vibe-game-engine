@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-040 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 
@@ -46,7 +46,7 @@ Criterion 6 is strict because content of a layer can be off while the entity tha
 
 ### As built (issue #604)
 
-The build step joins the units that a reference goes between, and a joined unit is one unit for a game: criteria 1 to 5 and 7 to 9. **Open, so the status is `Accepted`:** criterion 6. There are no layers before REQ-SCENE-035.
+The build step joins the units that a reference goes between, and a joined unit is one unit for a game: criteria 1 to 5 and 7 to 9. Criterion 6 was open then: there were no layers before REQ-SCENE-035. Issue #648 built it; see "As built (issue #648)" below.
 
 **What a reference is.** A text in the data of a component is a reference when it is the id of another entity that is spawned from the scene, with the entities of every instance put in. An `EntityRef` is written so (REQ-SCENE-022). The data does not say which fields are of that type, so every text is looked at, as the spawner does for the ids of an instance. A text field of another type that holds the id of an entity joins units too. An entity of an instance is named by the id that it has in the world. An id that no entity has, or that an entity has that is not enabled, joins nothing: the build step gives the warning of REQ-SCENE-022 and leaves the component out, as before (criterion 9).
 
@@ -73,3 +73,28 @@ The build step joins the units that a reference goes between, and a joined unit 
 **Measured** (release build, the 100 000 entities of `crates/vibe-scene/tests/entity_boxes_time.rs`, which have no reference, 3 runs on the machine of the session): the boxes alone took 90 to 101 ms, and the boxes with the parts 95 to 113 ms. Before this issue REQ-SCENE-034 states 94 to 106 ms and 102 to 103 ms. So looking for references adds no time that this measurement can tell from the rest. A world with many references was not measured.
 
 Tests: `crates/vibe-scene/tests/world_references/` for the joining, the report and the units of a part, and `crates/vibe-engine/tests/world_references.rs` for a game: each cell of a world loaded alone, a joined unit with a budget of zero, and a load point that crosses the world.
+
+### As built (issue #648)
+
+Criterion 6, with the layers of REQ-SCENE-035. With it every criterion is built, so the status is `Verified`.
+
+A reference stops the build with `SceneError::ReferenceOutOfLayer` when the entity that is named is of a unit, and the entity with the component is not of the same layer as that unit:
+
+| The entity with the component | The entity that is named | What the build does |
+|---|---|---|
+| Of a unit of no layer | Of a unit of a layer | Error |
+| Of a unit of a layer | Of a unit of no layer | Error |
+| Of a unit of a layer | Of a unit of another layer | Error |
+| Always loaded | Of a unit of a layer | Error |
+| Of a unit of a layer | Always loaded | Nothing: the reference joins nothing (criterion 4) |
+| Of a unit of a layer | Of another unit of the same layer | The two units become one unit of that layer (criterion 1) |
+
+The error has a `LayerReference`: the id and the name of both entities, the name of the component, and the layer of each of the two, which is `None` for an entity of no layer. The place of the two entities plays no part: two entities in the same cell are refused too, as the criterion says.
+
+An entity that is always loaded is of no layer (REQ-SCENE-035, criterion 10), so its reference to an entity of a layer is refused. Without the layer it would make the unit always loaded (criterion 5).
+
+**A joined unit of a layer** is in the part of its layer in its cell, and that part says which of its entities are put into a world together (`RuntimeScene::together`). A joined unit of a layer that no longer fits the grid is not made always loaded, as criterion 3 says for content of no layer: the build stops with `SceneError::LayerWithoutPlace` and the reason `JoinedTooLarge` (REQ-SCENE-035, criterion 10).
+
+**Not tried.** Criterion 8 for the content of a layer in a running game: a game cannot turn a layer on before REQ-SCENE-038.
+
+Tests: `crates/vibe-scene/tests/world_references/layers.rs`, and `req_scene_040_a_reference_into_a_layer_stops_the_build_of_the_pack` in `crates/vibe-engine/tests/world_layers.rs`.

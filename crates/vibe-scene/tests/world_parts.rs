@@ -306,6 +306,7 @@ fn req_scene_034_the_result_says_where_each_unit_is_and_why_an_entity_is_always_
             max: Vec3::new(21.0, 1.0, -3.0),
         },
         cell: cell(1, 0, -1),
+        layer: None,
     };
     assert_eq!(parts.units, [wanted]);
     let large = AlwaysLoadedEntity {
