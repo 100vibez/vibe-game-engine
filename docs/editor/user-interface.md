@@ -98,30 +98,48 @@ The arrangement is saved when the window closes and restored at the next start. 
 
 ## Viewport
 
-The viewport shows the active scene from an orbit camera, drawn by the engine as a game draws it: meshes, materials, lights, shadows and the sky.
+The viewport shows the active scene from an orbit camera, drawn by the engine as a game draws it: meshes, materials, lights, shadows and the sky. The picture fills the pane, and its controls float over it in rounded groups.
 
 - A grid lies on the XZ plane, 100 units across, with a line every unit and a brighter line every 10 units. The X axis is red and the Z axis is blue.
 - A selected entity has an orange outline around its mesh, also where another mesh hides it.
-- An enabled entity that a game draws nothing for has a marker, which has the same size at any distance: a light, a camera, or a diamond for any other. The marker of a selected entity is orange. A mesh whose file cannot be read, and a Cube, Plane or Sphere without a `Material`, has a marker too.
+- An enabled entity that a game draws nothing for has a marker, which has the same size at any distance: the icon of its kind on a disc of the kind's colour, with a dark ring around it. A sun, a lamp, a spot light, a camera, a sky, a sound, a character, a door and an entity with a collider only each have their icon; any other entity has a crosshair. The marker of a selected entity has an orange ring. A mesh whose file cannot be read, and a Cube, Plane or Sphere without a `Material`, has a marker too.
 - A scene without a light is lit by a light that the engine adds, as in a game. It is not part of the scene, and it is gone when the scene gets a light.
-- A model file that cannot be read is named in the Console. When the GPU has no room for all entities, the viewport and the Console say how many are not drawn.
+- A model file that cannot be read is named in the Console. When the GPU has no room for all entities, the Console says how many are not drawn, and so does a message at the bottom of the viewport.
 - When no scene is open the viewport says "No scene is open".
 
-### Toolbar
+### Controls
 
-| Button | Action |
+At the top left:
+
+| Control | Action |
 |---|---|
-| Select, Move, Rotate, Scale | Choose the [transform tool](entity-operations.md#transform-tools). The active one is highlighted |
-| Local | Makes the handles of the gizmo follow the [rotation of the entity](entity-operations.md#world-and-local-axes). Off at the start |
-| Focus | Brings the selected entities into view. Disabled with nothing selected |
-| Grid | Shows or hides the grid. On at the start |
-| Play, Pause, Stop | See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
+| Select, Move, Rotate, Scale | Choose the [transform tool](entity-operations.md#transform-tools). The active one is blue |
+| Globe or cube | The axes of the gizmo: the globe for those of the world, the cube for those of the [entity](entity-operations.md#world-and-local-axes). A click switches. The world's at the start |
+| Magnet and step | Snapping on or off, and the step of the active tool; the step opens the steps of moving (0.01 to 10 m), rotating (1° to 90°) and scaling (0.01 to 1). Off at the start, with 0.25 m, 15° and 0.1. Ctrl (Cmd on macOS) during a drag does the opposite |
+| Crosshair | Focus: brings the selected entities into view. Disabled with nothing selected |
 
-The text next to the buttons says "Editing", "Starting" (while the game is built and started), "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled, and Stop ends it, also when it only writes the component types.
+At the top right:
+
+| Control | Action |
+|---|---|
+| View mode | Lit, or a view of the renderer's work: Depth, Shadow Cascades (when the sun casts shadows) and Overdraw |
+| Projection | Perspective, Orthographic, or a view along an axis: Top, Bottom, Front, Back, Right, Left |
+| Camera speed | The speed at which the camera flies, 0.1 to 100 m/s |
+| Grid, Statistics | Show or hide the grid (on at the start) and the statistics (off at the start) |
+
+When the pane is too narrow for both sides, the controls of the right side are in one View menu.
+
+Under them, the axis gizmo shows the axes of the world as the camera sees them: a click on the end of an axis looks along it from that side, a click on its centre switches between perspective and orthographic, and a drag on it orbits the camera.
+
+The statistics, at the bottom left, are measured while they show: the frames per second and the time between them, the entities of the scene, the draw calls and triangles of the last picture, the size of the picture in pixels, and the GPU and its backend. While they show, the editor draws frame after frame.
+
+The play controls are in a row above the picture: Play, Pause, Stop; see [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop). The text next to them says "Editing", "Starting" (while the game is built and started), "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled, and Stop ends it, also when it only writes the component types.
 
 ### Camera
 
-The camera orbits around a focus point, and can be panned and zoomed. The keys and mouse inputs that move it are listed in [Keyboard Shortcuts](keyboard-shortcuts.md#with-the-pointer-over-the-viewport).
+The camera orbits around a focus point, and can be panned and zoomed. With the right button held it flies: the pointer turns it where it stands, W, A, S and D move it forward, left, back and right, Q and E down and up, and the wheel changes its speed. The keys and mouse inputs that move it are listed in [Keyboard Shortcuts](keyboard-shortcuts.md#with-the-pointer-over-the-viewport).
+
+In orthographic projection the picture shows as much of the scene at the focus point as perspective does, and the wheel changes how much.
 
 Focus, with F or the Focus button, makes the centre of the selected entities the focus point, at a distance that shows all of them. It does not change the direction from which the camera looks. Reset Camera, with Home or in the context menu, puts the camera back where it is when the editor starts, 10 units from the origin. The distance to the focus point can be between 0.5 and 500 units. All scenes share one camera.
 

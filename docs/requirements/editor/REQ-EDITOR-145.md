@@ -26,8 +26,8 @@ When a scene looks wrong, the first question is which part of the renderer is wr
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/controls.rs`, named `req_editor_145_*`, choose each mode and check the configuration that the viewport draws with; a GPU test in `crates/vibe-editor/tests/viewport_renderer.rs` checks that the depth view gives another picture than the lit one.
+Unit tests `req_editor_145_*` in `crates/vibe-editor/src/session/view_mode.rs` check the configuration of each mode and that Shadow Cascades needs shadows of the sun. `req_editor_145_the_view_mode_is_chosen_in_its_menu` in `crates/vibe-editor/tests/viewport_tools/controls.rs` chooses the modes in the menu; the GPU test `req_editor_145_a_view_mode_draws_its_view_and_lit_draws_the_scene_again` in `crates/vibe-editor/tests/viewport_renderer/view.rs` checks that a view is another picture and that Lit gives the scene again.
 
 ## Notes
 
-The design names Unlit and Wireframe too. The renderer has no such views yet; they belong to the renderer and are tracked in an issue of their own.
+The design names Unlit and Wireframe too. The renderer has no such views yet; they belong to the renderer and are issue #705.

@@ -5,7 +5,7 @@ use egui::{Color32, Response, Role, Sense, Ui, WidgetInfo};
 
 use crate::shell::icons;
 use crate::shell::theme::tokens::{
-    ACCENT_FILL, BG_ACTIVE, BG_HOVER, BG_RAISED, ICON_SIZE, LINE_SUBTLE, RADIUS_FIELD, RADIUS_MENU,
+    ACCENT_FILL, BG_ACTIVE, BG_RAISED, ICON_SIZE, LINE_SUBTLE, RADIUS_FIELD, RADIUS_MENU,
     TEXT_DISABLED, TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use crate::shell::theme::{icon_font, BODY_SIZE};
@@ -20,6 +20,8 @@ const GROUP_BORDER: f32 = 1.0;
 pub(super) const GROUP_HEIGHT: f32 = BUTTON + 2.0 * (GROUP_PADDING as f32 + GROUP_BORDER);
 /// How opaque the groups are over the picture.
 const GROUP_OPACITY: f32 = 0.92;
+/// How much lighter than `bg.active` a pressed control is.
+const PRESSED_LIGHTEN: f32 = 0.3;
 /// The size of the caret of a pill.
 const CARET_SIZE: f32 = 10.0;
 
@@ -48,14 +50,15 @@ pub(super) struct Named<'a> {
     pub tooltip: &'a str,
 }
 
-/// The fill of a control in its state.
+/// The fill of a control in its state. Over a group of `bg.raised`, `bg.hover` could hardly
+/// be told from the group, so hover is `bg.active` and pressed a step lighter.
 fn fill(response: &Response, on: bool) -> Color32 {
     if on {
         ACCENT_FILL
     } else if response.is_pointer_button_down_on() {
-        BG_ACTIVE
+        BG_ACTIVE.lerp_to_gamma(TEXT_DISABLED, PRESSED_LIGHTEN)
     } else if response.hovered() {
-        BG_HOVER
+        BG_ACTIVE
     } else {
         Color32::TRANSPARENT
     }

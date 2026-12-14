@@ -41,6 +41,8 @@ While you type in a text field, only the project and scene shortcuts (the first 
 | R | Scale tool |
 | F | Bring the selected entities into view |
 | Home | Reset the camera |
+| W, A, S, D with the right button held | Fly the camera forward, left, back and right |
+| Q, E with the right button held | Fly the camera down and up |
 
 These keys do nothing when the pointer is over another pane, or while you type in a text field.
 
@@ -54,7 +56,10 @@ These keys do nothing when the pointer is over another pane, or while you type i
 | Alt + left drag | Viewport | Orbit the camera |
 | Alt + middle drag | Viewport | Pan the camera |
 | Alt + right drag | Viewport | Zoom the camera |
-| Scroll wheel | Viewport | Zoom the camera |
+| Right drag | Viewport | Turn the camera where it stands |
+| Scroll wheel | Viewport | Zoom the camera; with the right button held, change the speed of flying |
+| Ctrl + drag of a gizmo handle | Viewport | Snap, or do not snap while snapping is on |
+| Click on the axis gizmo | Viewport | Look along an axis; on its centre, switch perspective and orthographic |
 | Left click | Hierarchy | Select the entity of the row; on the empty space under the rows, clear the selection |
 | Shift + click | Hierarchy | Select a range |
 | Click the arrow of a row | Hierarchy | Show or hide the children |

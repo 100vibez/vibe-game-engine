@@ -28,4 +28,4 @@ Without the axes the user cannot tell which way is X in a scene of grey boxes, a
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/axis_gizmo.rs`, named `req_editor_143_*`, click each end and the centre and read the camera of the session.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/camera.rs`, named `req_editor_143_*`, click each end and the centre and read the camera of the session.

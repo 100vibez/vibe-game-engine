@@ -10,7 +10,7 @@ use vibe_renderer::{Camera, CameraView, Projection};
 /// the focus point is not cut off by the near plane (REQ-EDITOR-144, criterion 4).
 ///
 /// It is not larger because the cascades of the sun's shadows are spheres around the camera's
-/// position: a camera far behind what it shows would show it without shadows.
+/// position: a camera far behind what it shows would show it without shadows (issue #706).
 pub const ORTHOGRAPHIC_SETBACK: f32 = 20.0;
 /// The slowest and fastest the camera flies, in metres per second.
 pub const SPEED_RANGE: (f32, f32) = (0.1, 100.0);

@@ -1,12 +1,14 @@
 //! The picture of the viewport, drawn with no window: the scene as the engine draws it
 //! (REQ-EDITOR-068), the place of each entity (REQ-EDITOR-069), scenes that are large
-//! (REQ-EDITOR-070) and what is drawn over the scene (REQ-EDITOR-071).
+//! (REQ-EDITOR-070), what is drawn over the scene (REQ-EDITOR-071), and the projection, the
+//! view mode and the counts of the picture (REQ-EDITOR-144 to REQ-EDITOR-146).
 //!
 //! The picture that a game draws is that of `HeadlessRenderer`, with a camera in the scene
 //! where the editor's camera is.
 
 mod overlays;
 mod placement;
+mod view;
 
 use glam::{Quat, Vec3};
 use image::RgbaImage;
@@ -14,7 +16,7 @@ use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, NewEntity, NoticeLevel};
 use vibe_editor::shell::EditorShell;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Camera, DirectionalLight, Mesh, MeshSource, Projection};
+use vibe_engine::renderer::{Camera, DirectionalLight, Mesh, MeshSource};
 use vibe_scene::{ComponentData, EntityData, SceneBuilderExt, SceneDocument};
 
 use crate::support::demo::{self, matte};
@@ -45,19 +47,14 @@ fn picture_of_a_game(session: &EditorSession) -> RgbaImage {
             *data = ComponentData::from_value(&Mesh::asset(path)).expect("a mesh");
         }
     }
+    // In perspective or orthographic projection (REQ-EDITOR-144).
     let view = &session.camera;
-    let projection = Projection::Perspective {
-        fov: view.fov,
-        aspect: 1.0,
-        near: view.near,
-        far: view.far,
-    };
     let camera = Camera {
-        projection,
+        projection: view.lens().projection,
         ..Default::default()
     };
     let place = scene.spawn("Editor").position_vec(view.position());
-    place.looking_at(view.target).camera(camera).build();
+    place.rotation(view.rotation()).camera(camera).build();
     let [width, height] = SIZE;
     crate::support::gpu_driver::keep_driver_loaded();
     HeadlessRenderer::new(scene, vibe_editor::window::viewport_config(), width, height)

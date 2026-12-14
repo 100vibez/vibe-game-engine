@@ -27,4 +27,4 @@ A user who builds a scene needs to see what it costs while building it. The prot
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/statistics.rs`, named `req_editor_146_*`, give the pane known measurements and check the lines; unit tests `req_editor_146_*` check the measurement of the frame rate. A GPU test checks that the counts of a picture with one cube are not zero.
+`req_editor_146_the_statistics_show_what_was_measured` in `crates/vibe-editor/tests/viewport_tools/controls.rs` gives the pane known measurements and finds each line; unit tests `req_editor_146_*` in `crates/vibe-editor/src/shell/viewport/stats.rs` check the frame rate over the last second. The GPU test `req_editor_146_the_counts_are_those_of_the_last_picture` in `crates/vibe-editor/tests/viewport_renderer/view.rs` checks that the counts come from the last picture.

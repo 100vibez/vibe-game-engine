@@ -88,15 +88,19 @@ pub(super) fn camera_speed(ui: &mut Ui, session: &mut EditorSession) {
 }
 
 fn speed_contents(ui: &mut Ui, session: &mut EditorSession) {
-    heading(ui, "Camera speed");
+    heading(ui, "Camera speed (m/s)");
     let mut speed = session.camera.speed;
     let (slowest, fastest) = SPEED_RANGE;
+    // The value is in the pill and in the row of speeds; the slider has no field of its own.
     let slider = egui::Slider::new(&mut speed, slowest..=fastest)
         .logarithmic(true)
-        .max_decimals(1)
-        .suffix(" m/s")
-        .text("Speed");
-    if ui.add(slider).changed() {
+        .show_value(false);
+    ui.spacing_mut().slider_width = STEPS_MENU_WIDTH - 16.0;
+    let response = ui.add(slider);
+    response.widget_info(|| {
+        egui::WidgetInfo::slider(true, f64::from(session.camera.speed), "Camera speed")
+    });
+    if response.changed() {
         session.camera.set_speed(speed);
     }
     let mut preset = session.camera.speed;

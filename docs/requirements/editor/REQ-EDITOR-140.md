@@ -29,4 +29,4 @@ The viewport had a row of text buttons above its picture (Select, Move, Rotate, 
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/controls.rs`, named `req_editor_140_*`, find every control by its accessible name, check where it is in the pane, that the right group folds into the View menu in a narrow pane, and that a click on a control keeps the selection. The look is in the snapshot `viewport_move_gizmo` and is judged by eye on screenshots of the real editor at 1x and 2x.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/controls.rs`, named `req_editor_140_*`, find every control by its accessible name, check where it is in the pane, that the right group folds into the View menu in a narrow pane and unfolds in a wide one, that a click on a control keeps the selection, and where the message of the viewport is. The look (criterion 4) is in the snapshots `viewport_move_gizmo` and `default_layout` and is judged by eye on screenshots of the real editor at 1x and 2x.

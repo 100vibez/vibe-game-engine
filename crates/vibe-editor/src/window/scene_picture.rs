@@ -31,6 +31,9 @@ pub(super) struct ScenePicture {
     /// What is drawn while no scene is open. It is kept, so that it is spawned once.
     no_scene: SceneDocument,
     room: Option<usize>,
+    /// The configuration the renderer draws with: that of the viewport in the view mode of
+    /// the session (REQ-EDITOR-145).
+    config: RenderConfig,
 }
 
 impl ScenePicture {
@@ -39,13 +42,15 @@ impl ScenePicture {
     /// When the engine's renderer cannot be made on this GPU.
     pub fn new(gpu: GpuHandles, format: wgpu::TextureFormat) -> Result<Self, String> {
         let folder = PathBuf::new();
+        let config = viewport_config();
         Ok(Self {
-            renderer: create_renderer(&gpu, format, &folder)?,
+            renderer: create_renderer(&gpu, format, &folder, config.clone())?,
             gpu,
             format,
             folder,
             no_scene: SceneDocument::new("No scene"),
             room: None,
+            config,
         })
     }
 
@@ -67,7 +72,8 @@ impl ScenePicture {
         target: &wgpu::TextureView,
         size: [u32; 2],
     ) -> Result<PictureReport, String> {
-        self.read_from(&session.asset_folder())?;
+        let config = session.view_mode.applied_to(viewport_config());
+        self.read_from(&session.asset_folder(), config)?;
         self.renderer.resize(size[0], size[1]);
         let (position, rotation, camera) = engine_camera(&session.camera);
         self.renderer.look_from(position, rotation, camera);
@@ -87,12 +93,13 @@ impl ScenePicture {
     }
 
     /// Takes a new renderer when the files of the scenes are in another folder than before,
-    /// which also frees what the one before has loaded.
-    fn read_from(&mut self, folder: &Path) -> Result<(), String> {
-        if self.folder != folder {
-            self.renderer = create_renderer(&self.gpu, self.format, folder)?;
+    /// which also frees what the one before has loaded, or when the configuration changed.
+    fn read_from(&mut self, folder: &Path, config: RenderConfig) -> Result<(), String> {
+        if self.folder != folder || self.config != config {
+            self.renderer = create_renderer(&self.gpu, self.format, folder, config.clone())?;
             self.renderer.set_room(self.room);
             self.folder = folder.to_path_buf();
+            self.config = config;
         }
         Ok(())
     }
@@ -109,11 +116,12 @@ impl ScenePicture {
     }
 }
 
-/// The renderer of a game with the default configuration.
+/// The renderer of a game with the configuration `config`.
 fn create_renderer(
     (instance, adapter, device, queue): &GpuHandles,
     format: wgpu::TextureFormat,
     folder: &Path,
+    config: RenderConfig,
 ) -> Result<SceneRenderer, String> {
     let gpu = (
         instance.clone(),
@@ -124,7 +132,7 @@ fn create_renderer(
     let context = RenderContext::on_device(gpu, format, (1, 1));
     let textures = TextureSettings::default();
     let root = AssetRoot::new(folder);
-    SceneRenderer::new(context, viewport_config(), &textures, root)
+    SceneRenderer::new(context, config, &textures, root)
 }
 
 /// The configuration that the viewport draws with: the default one of a game, with the
