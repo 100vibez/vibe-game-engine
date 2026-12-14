@@ -117,7 +117,13 @@ impl EditorShell {
             .exact_size(theme::tokens::TOP_BAR_HEIGHT)
             .frame(top_bar::frame())
             .show(ui, |ui| self.top_bar(ui));
-        egui::Panel::top("scene_tabs").show(ui, |ui| self.scene_tabs(ui));
+        if !self.session.scenes.is_empty() {
+            egui::Panel::top("scene_tabs")
+                .exact_size(theme::tokens::TAB_STRIP_HEIGHT)
+                .frame(scene_tabs::frame())
+                .show_separator_line(false)
+                .show(ui, |ui| self.scene_tabs(ui));
+        }
         let status =
             egui::Panel::bottom("status_bar").show(ui, |ui| status::show(ui, &self.session));
         if status.inner {
@@ -144,8 +150,9 @@ impl EditorShell {
         self.session.remember_open_scenes();
     }
 
-    /// The tabs of the open scenes: a click makes a scene the active one, and its close
-    /// button closes it, after the question about unsaved changes when it has any.
+    /// The tabs of the open scenes, a strip that shows only while a scene is open: a click
+    /// makes a scene the active one, and its close button or the middle button closes it,
+    /// after the question about unsaved changes when it has any.
     fn scene_tabs(&mut self, ui: &mut egui::Ui) {
         match scene_tabs::show(ui, &self.session) {
             Some(scene_tabs::TabAction::Activate(tab_id)) => {
