@@ -1,62 +1,38 @@
-# REQ-RND-049: A camera keeps pixel art sharp
+# REQ-RND-049: A picture of the sky is set by the illuminance it gives without its sun
 
 | Field | Value |
 |---|---|
 | ID | REQ-RND-049 |
 | Area | Rendering |
 | Priority | High |
-| Status | Verified |
-| Source | Issue #656; ADR-0014, decision 3a; ADR-0043 |
-| Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene`, `vibe-editor` |
+| Status | Implemented |
+| Source | Issue #658; `docs/decisions/ADR-0040-light-in-physical-units.md` |
+| Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
 
-A camera without perspective that has the component `PixelArtView` SHALL draw each pixel of the art as a square of a whole number of pixels of the screen, at every size of the window, and SHALL move over the world in whole pixels of the art.
+A `Skybox` with a picture and an `illuminance` greater than 0 SHALL be scaled so that, with the texels of its sun cut off, it gives a horizontal surface that illuminance in lux, and the texels of its sun SHALL be cut off in the light that it gives and in the background, so that the scene's directional light is the only sun.
 
 ## Rationale
 
-A window is rarely a whole multiple of what a camera shows. With a view of 180 pixels of the art in a window 800 pixels high, a pixel of the art is 4.44 pixels of the screen: some are 4 wide and others 5, and which ones changes when the camera moves. Pixel art then flickers and looks uneven.
+Pictures of the sky are seldom calibrated: their values are relative, about 1, and their sun is a few texels with most of their light. With physical units (REQ-RND-047), the picture of the demo was 40,000 times too dark at EV100 15. The sky was black, and the shadows had no light from the sky (issue #658). Its own sun gave three times the light of the rest of the picture, so a picture scaled by its sun would light the scene with the sun twice, once from the picture and once from the directional light.
 
 ## Acceptance criteria
 
-"The art" is every sprite whose `pixels_per_unit` is that of the camera, read with the filter `nearest`, and that is not turned, or turned by quarters, and scaled by whole numbers.
-
-1. Each pixel of the art is a square of N by N pixels of the screen with the bytes of its file, at even and odd widths and heights of the window, also when the camera and the sprites are at parts of a pixel.
-2. N is the largest whole number with which the view still shows the height that the camera asks for, and at least 1. A height that fits exactly is drawn as it is.
-3. The camera is drawn at the whole pixel of the art nearest to its place in the world, along its own right and up. A camera on a body is drawn at the one nearest to the place of the body between two steps. Its depth, its `Transform` and the height in its `Camera` stay.
-4. The edges of the art are on the edges of these pixels, wherever the anchor is and also when the sprite is mirrored.
-5. A sprite or a text in the world that moves together with the camera, at a distance of whole pixels of the art or none, stays on the same pixels of the screen. So does a sprite that is turned or scaled in any way.
-6. A sprite that is turned or scaled in another way than the art keeps its turn, its size and its anchor exactly.
-7. With perspective the picture is that of the camera without the component, and the log says so once.
-8. The same holds for a `pixels_per_unit` that is not a finite number above 0.
-9. `CameraView` tells the view that is drawn: the ray through the middle of any pixel of the screen meets the pixel of the art that is seen there.
-10. Temporal smoothing takes the view that is drawn as the view of the frame before. A camera that moves inside a pixel of the art leaves no trace in the picture.
-11. `OutputSettings::scale` does not change what the view shows. At 2 the picture is the same as at 1.
-12. Nothing changes for a camera without the component, and for the camera that a program gives to `SceneRenderer`, as the viewport of the editor does.
-13. The component can be in a scene file, and can be added in the Inspector of the editor. A field that is left out has its default.
+1. With a picture whose sun alone would give 60 times the light of the rest of it, an `illuminance` of 15,000 lux and a sun of 100,000 lux at 60 degrees, the floor in a shadow has the luminance that 15,000 lux give it, within 10 %. The floor in the sun has the luminance of the sun's illuminance on top, within 10 %. So the sky adds 0.11 to 0.28 of the sun's light, the range of REQ-RND-048.
+2. Without `illuminance`, a value of 1 in the picture is 1 cd/m² times `intensity`, and the picture's sun is kept.
+3. A texel counts as the sun when its luminance is more than 64 times the median of the texels above the horizon. It is cut off to that.
+4. The illuminance of the picture is measured once, when it is loaded.
 
 ## Verification
 
-In `crates/vibe-engine/src/render/extraction/pixel_art/tests.rs` ("unit") without a GPU, and in `crates/vibe-engine/tests/render_features/pixel_art.rs` ("picture") with one.
-
-| Criterion | How |
+| Criterion | Test |
 |---|---|
-| 1 | Picture: `req_rnd_049_each_pixel_of_the_art_is_a_square_with_the_bytes_of_its_file` compares every byte at eight sizes and five places of the camera. Unit: `req_rnd_049_an_odd_side_moves_the_view_by_half_a_pixel_of_the_screen` |
-| 2 | Unit: `req_rnd_049_the_view_shows_what_is_asked_for_with_the_largest_whole_pixels` and `req_rnd_049_a_height_that_fits_exactly_is_drawn_as_it_is`; the picture test of criterion 1 |
-| 3 | Unit: `req_rnd_049_the_camera_is_drawn_at_whole_pixels_of_the_art` and `req_rnd_049_a_turned_camera_moves_along_its_own_sides`. `req_rnd_049_a_camera_on_a_body_is_drawn_at_the_whole_pixel_nearest_to_the_body` in `between_steps/tests/cases.rs` |
-| 4 | Unit: `req_rnd_049_the_edges_of_a_sprite_are_on_the_grid` and `req_rnd_049_a_mirrored_sprite_covers_the_same_pixels` |
-| 5 | Picture: `req_rnd_049_what_moves_with_the_camera_stays_on_the_same_pixels_of_the_screen`. Unit: `req_rnd_049_a_text_is_put_on_the_grid_only_for_such_a_camera` |
-| 6 | Unit: `req_rnd_049_a_sprite_that_turns_or_grows_is_exact_around_its_anchor` |
-| 7 | Picture: `req_rnd_049_with_perspective_the_picture_is_that_of_the_camera_alone`. Unit: `req_rnd_049_a_camera_that_cannot_do_it_is_drawn_as_without_and_the_log_says_it_once` |
-| 8 | The same unit test |
-| 9 | Picture: `req_rnd_049_a_click_finds_the_pixel_of_the_art_under_it` asks for every pixel of the screen |
-| 10 | Picture: `req_rnd_049_frames_are_mixed_over_the_view_that_is_drawn` |
-| 11 | Picture: `req_rnd_049_the_view_is_the_same_at_every_scale_of_the_output` |
-| 12 | Picture: `req_rnd_049_a_camera_of_the_caller_is_drawn_exactly_where_it_is`. For other scenes, the counts of `tools/benchmark/counts.json` and the picture tests of the other requirements |
-| 13 | `req_scene_006_the_built_in_names_spawn_with_no_registration` in `crates/vibe-scene/tests/spawner_registry.rs` and `req_editor_067_every_added_component_is_read_by_a_game` in `crates/vibe-editor/tests/inspector_components.rs`. The camera of the picture tests comes from a scene |
+| 1 | `req_rnd_049_a_picture_of_the_sky_gives_its_illuminance_without_its_sun` in `crates/vibe-engine/tests/render_features/daylight_picture.rs` |
+| 2 | `req_rnd_049_without_an_illuminance_the_values_of_a_picture_are_luminances` in the same file |
+| 3 | `a_uniform_sky_gives_pi_times_its_luminance` and `the_sun_of_a_picture_is_cut_off` in `crates/vibe-renderer/src/sky/maps/picture_light.rs` |
+| 4 | Review: `measure` is called by `SkyPicture::new` |
 
 ## Notes
 
-A height of the camera that cannot be used (REQ-RND-039) is drawn as 10 units, without whole pixels. The log names the height.
-
-A small picture that is scaled, in which turned sprites have whole pixels too, is issue #629.
+The picture of the demo (`kloofendal_48d_partly_cloudy_puresky_2k.hdr`) gives 4.8 in its own values, 1.53 of which without its sun. Its median above the horizon is 0.34. Its sun stands at 48 degrees, where the scenes of the demo have their directional light.

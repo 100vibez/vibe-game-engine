@@ -1,4 +1,4 @@
-//! The view that is drawn, and the places of sprites in it, without a GPU (REQ-RND-049).
+//! The view that is drawn, and the places of sprites in it, without a GPU (REQ-RND-051).
 
 use glam::{Quat, Vec3};
 use vibe_core::systems::compute_global_transforms;
@@ -43,9 +43,9 @@ fn grid() -> ArtGrid {
     view.art_grid.expect("a grid")
 }
 
-// REQ-RND-049, criterion 2. The same sizes are in docs/rendering/sprites.md.
+// REQ-RND-051, criterion 2. The same sizes are in docs/rendering/sprites.md.
 #[test]
-fn req_rnd_049_the_view_shows_what_is_asked_for_with_the_largest_whole_pixels() {
+fn req_rnd_051_the_view_shows_what_is_asked_for_with_the_largest_whole_pixels() {
     let sizes = [
         ((1280, 720), 4.0, 180.0),
         ((1280, 800), 4.0, 200.0),
@@ -68,9 +68,9 @@ fn req_rnd_049_the_view_shows_what_is_asked_for_with_the_largest_whole_pixels() 
     }
 }
 
-// REQ-RND-049, criterion 2: heights that have no exact number are not a little too high.
+// REQ-RND-051, criterion 2: heights that have no exact number are not a little too high.
 #[test]
-fn req_rnd_049_a_height_that_fits_exactly_is_drawn_as_it_is() {
+fn req_rnd_051_a_height_that_fits_exactly_is_drawn_as_it_is() {
     for per_unit in [1.0, 7.0, 16.0, 24.0, 32.0, 48.0, 100.0] {
         let art = PixelArtView::new(per_unit);
         for pixels in [90.0, 135.0, 144.0, 180.0, 216.0, 270.0] {
@@ -87,9 +87,9 @@ fn req_rnd_049_a_height_that_fits_exactly_is_drawn_as_it_is() {
     }
 }
 
-// REQ-RND-049, criterion 3
+// REQ-RND-051, criterion 3
 #[test]
-fn req_rnd_049_the_camera_is_drawn_at_whole_pixels_of_the_art() {
+fn req_rnd_051_the_camera_is_drawn_at_whole_pixels_of_the_art() {
     let cases = [
         ([0.0, 0.0], [0.0, 0.0]),
         ([0.4, -0.4], [0.0, 0.0]),
@@ -104,9 +104,9 @@ fn req_rnd_049_the_camera_is_drawn_at_whole_pixels_of_the_art() {
     }
 }
 
-// REQ-RND-049, criterion 1
+// REQ-RND-051, criterion 1
 #[test]
-fn req_rnd_049_an_odd_side_moves_the_view_by_half_a_pixel_of_the_screen() {
+fn req_rnd_051_an_odd_side_moves_the_view_by_half_a_pixel_of_the_screen() {
     for (size, [x, y]) in [
         ((1921, 1080), [0.5, 0.0]),
         ((1920, 1081), [0.0, -0.5]),
@@ -118,9 +118,9 @@ fn req_rnd_049_an_odd_side_moves_the_view_by_half_a_pixel_of_the_screen() {
     }
 }
 
-// REQ-RND-049, criterion 3: the grid turns with the camera.
+// REQ-RND-051, criterion 3: the grid turns with the camera.
 #[test]
-fn req_rnd_049_a_turned_camera_moves_along_its_own_sides() {
+fn req_rnd_051_a_turned_camera_moves_along_its_own_sides() {
     let turn = Quat::from_euler(glam::EulerRot::YXZ, 0.7, -0.4, 0.2);
     let mut world = World::new();
     let at = Vec3::new(3.21, -1.7, 5.3);
@@ -138,9 +138,9 @@ fn req_rnd_049_a_turned_camera_moves_along_its_own_sides() {
     assert!(drawn.distance(at) * UNIT < 0.75, "{at} is drawn at {drawn}");
 }
 
-// REQ-RND-049, criteria 7 and 8
+// REQ-RND-051, criteria 7 and 8
 #[test]
-fn req_rnd_049_a_camera_that_cannot_do_it_is_drawn_as_without_and_the_log_says_it_once() {
+fn req_rnd_051_a_camera_that_cannot_do_it_is_drawn_as_without_and_the_log_says_it_once() {
     let deep = Camera::perspective(60.0, 1.0, 0.1, 100.0);
     let good = PixelArtView::new(UNIT);
     let mut cases = vec![(deep, good)];
@@ -170,7 +170,7 @@ fn req_rnd_049_a_camera_that_cannot_do_it_is_drawn_as_without_and_the_log_says_i
 
 // A height that cannot be used has its own warning, which tells the height that is drawn.
 #[test]
-fn req_rnd_049_a_height_that_cannot_be_used_is_drawn_as_the_fallback() {
+fn req_rnd_051_a_height_that_cannot_be_used_is_drawn_as_the_fallback() {
     for height in [0.0, -1.0, f32::NAN] {
         let camera = Camera::orthographic(height, 0.1, 100.0);
         let view = view(camera.clone(), [0.3; 2], (1920, 1080));
@@ -205,9 +205,9 @@ fn is_whole([x, y]: [f32; 2]) -> bool {
     [x, y].iter().all(|at| (at - at.round()).abs() < 1e-3)
 }
 
-// REQ-RND-049, criterion 4
+// REQ-RND-051, criterion 4
 #[test]
-fn req_rnd_049_the_edges_of_a_sprite_are_on_the_grid() {
+fn req_rnd_051_the_edges_of_a_sprite_are_on_the_grid() {
     let anchors = [[0.5, 0.5], [0.5, 1.0], [0.0, 0.0], [0.3, 0.71]];
     let places = [0.0, 0.2, 0.5, 0.77, 100.3, -7.5];
     let looks = [(0.0, 1.0), (1.0, 1.0), (2.0, 2.0), (3.0, 3.0)];
@@ -232,9 +232,9 @@ fn req_rnd_049_the_edges_of_a_sprite_are_on_the_grid() {
     }
 }
 
-// REQ-RND-049, criterion 4: a sprite that is mirrored in place covers the same pixels.
+// REQ-RND-051, criterion 4: a sprite that is mirrored in place covers the same pixels.
 #[test]
-fn req_rnd_049_a_mirrored_sprite_covers_the_same_pixels() {
+fn req_rnd_051_a_mirrored_sprite_covers_the_same_pixels() {
     let mirrored = Sprite {
         mirror_x: true,
         ..art()
@@ -246,9 +246,9 @@ fn req_rnd_049_a_mirrored_sprite_covers_the_same_pixels() {
     }
 }
 
-// REQ-RND-049, criterion 6
+// REQ-RND-051, criterion 6
 #[test]
-fn req_rnd_049_a_sprite_that_turns_or_grows_is_exact_around_its_anchor() {
+fn req_rnd_051_a_sprite_that_turns_or_grows_is_exact_around_its_anchor() {
     let turned = Quat::from_rotation_z(0.3);
     let tilted = Quat::from_rotation_y(0.3);
     for place in [
@@ -265,9 +265,9 @@ fn req_rnd_049_a_sprite_that_turns_or_grows_is_exact_around_its_anchor() {
     }
 }
 
-// REQ-RND-049, criterion 5
+// REQ-RND-051, criterion 5
 #[test]
-fn req_rnd_049_a_text_is_put_on_the_grid_only_for_such_a_camera() {
+fn req_rnd_051_a_text_is_put_on_the_grid_only_for_such_a_camera() {
     let drawn = |art: Option<PixelArtView>| {
         let (mut world, camera) = world_with(flat(180.0), PixelArtView::new(UNIT), [0.0; 2]);
         world.remove::<PixelArtView>(camera);

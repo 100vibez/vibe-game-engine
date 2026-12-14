@@ -1,4 +1,4 @@
-//! What a camera needs to know to keep pixel art sharp (REQ-RND-049,
+//! What a camera needs to know to keep pixel art sharp (REQ-RND-051,
 //! `docs/decisions/ADR-0043-pixel-art-camera.md`).
 
 use serde::{Deserialize, Serialize};

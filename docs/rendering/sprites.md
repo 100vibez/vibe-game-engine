@@ -66,7 +66,7 @@ Put these settings into the `.vmeta` file [beside the picture](materials.md#how-
 
 ### A camera that keeps it sharp
 
-A window is rarely a whole multiple of what a camera shows. Then a pixel of the art is, for example, 4.44 pixels of the screen: some are 4 wide and others 5, and they change when the camera moves. The component `PixelArtView`, beside a `Camera` without perspective, prevents that ([REQ-RND-049](../requirements/rendering/REQ-RND-049.md), [ADR-0043](../decisions/ADR-0043-pixel-art-camera.md)):
+A window is rarely a whole multiple of what a camera shows. Then a pixel of the art is, for example, 4.44 pixels of the screen: some are 4 wide and others 5, and they change when the camera moves. The component `PixelArtView`, beside a `Camera` without perspective, prevents that ([REQ-RND-051](../requirements/rendering/REQ-RND-051.md), [ADR-0043](../decisions/ADR-0043-pixel-art-camera.md)):
 
 ```rust,no_run
 use vibe_engine::prelude::*;

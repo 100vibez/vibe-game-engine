@@ -1,4 +1,4 @@
-//! The view of a camera that keeps pixel art sharp (REQ-RND-049, ADR-0043).
+//! The view of a camera that keeps pixel art sharp (REQ-RND-051, ADR-0043).
 //!
 //! The picture and the [`CameraView`](vibe_renderer::CameraView) of a game both ask
 //! [`drawn_view`], so that a click lands on what is drawn.

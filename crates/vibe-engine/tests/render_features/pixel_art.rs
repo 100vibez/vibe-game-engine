@@ -1,4 +1,4 @@
-//! A camera that keeps pixel art sharp (REQ-RND-049).
+//! A camera that keeps pixel art sharp (REQ-RND-051).
 //!
 //! The expected pictures are put together here with whole numbers only, and compared byte by
 //! byte.
@@ -118,7 +118,7 @@ impl View {
     }
 
     fn shoot(&mut self, name: &str) -> RgbaImage {
-        let name = format!("req_rnd_049_{name}");
+        let name = format!("req_rnd_051_{name}");
         self.scene.shoot_with(&mut self.renderer, &name, 1).image
     }
 }
@@ -179,9 +179,9 @@ const LOOKS: [Look; 5] = [
     ([0.5, -0.5], [1, 0]),
 ];
 
-// REQ-RND-049, criteria 1 to 4
+// REQ-RND-051, criteria 1 to 4
 #[test]
-fn req_rnd_049_each_pixel_of_the_art_is_a_square_with_the_bytes_of_its_file() {
+fn req_rnd_051_each_pixel_of_the_art_is_a_square_with_the_bytes_of_its_file() {
     let mut view = require_gpu!(View::new(RenderConfig::for_2d()));
     let corner = sprite("art.png").with_anchor([0.0, 0.0]);
     // Each with its place, and the pixel of its top left corner from the middle of the world,
@@ -223,9 +223,9 @@ fn followed(view: &mut View, things: &[(Entity, Transform)], name: &str) -> Vec<
     (0..32).map(picture).collect()
 }
 
-// REQ-RND-049, criterion 5
+// REQ-RND-051, criterion 5
 #[test]
-fn req_rnd_049_what_moves_with_the_camera_stays_on_the_same_pixels_of_the_screen() {
+fn req_rnd_051_what_moves_with_the_camera_stays_on_the_same_pixels_of_the_screen() {
     let mut view = require_gpu!(View::new(RenderConfig::for_2d()));
     let turned = Quat::from_rotation_z(0.4);
     let name = TextInWorld::new("Ada").with_look(TextLook::new(12.0 / UNIT));
@@ -288,9 +288,9 @@ fn told(from: Transform, (width, height): (u32, u32)) -> CameraView {
     *app.world().resource::<CameraView>()
 }
 
-// REQ-RND-049, criterion 9
+// REQ-RND-051, criterion 9
 #[test]
-fn req_rnd_049_a_click_finds_the_pixel_of_the_art_under_it() {
+fn req_rnd_051_a_click_finds_the_pixel_of_the_art_under_it() {
     let mut view = require_gpu!(View::new(RenderConfig::for_2d()));
     let art = sprite("art.png").with_anchor([0.0, 0.0]);
     view.renderer.world_mut().spawn((art, at(-20.0, 12.0, 0.0)));
@@ -320,9 +320,9 @@ fn req_rnd_049_a_click_finds_the_pixel_of_the_art_under_it() {
     }
 }
 
-// REQ-RND-049, criterion 10
+// REQ-RND-051, criterion 10
 #[test]
-fn req_rnd_049_frames_are_mixed_over_the_view_that_is_drawn() {
+fn req_rnd_051_frames_are_mixed_over_the_view_that_is_drawn() {
     let config = RenderConfig {
         smoothing: Smoothing::Temporal,
         ..RenderConfig::for_2d()
@@ -343,9 +343,9 @@ fn req_rnd_049_frames_are_mixed_over_the_view_that_is_drawn() {
     assert_stands_still(&moving, &still, "a camera that moves inside a pixel");
 }
 
-// REQ-RND-049, criterion 11
+// REQ-RND-051, criterion 11
 #[test]
-fn req_rnd_049_the_view_is_the_same_at_every_scale_of_the_output() {
+fn req_rnd_051_the_view_is_the_same_at_every_scale_of_the_output() {
     let mut view = require_gpu!(View::new(RenderConfig::for_2d()));
     let art = sprite("art.png").with_anchor([0.0, 0.0]);
     view.renderer.world_mut().spawn((art, at(-20.0, 12.0, 0.0)));
@@ -381,9 +381,9 @@ fn req_rnd_049_the_view_is_the_same_at_every_scale_of_the_output() {
     assert!(shown != expected, "the edges are soft");
 }
 
-// REQ-RND-049, criterion 7
+// REQ-RND-051, criterion 7
 #[test]
-fn req_rnd_049_with_perspective_the_picture_is_that_of_the_camera_alone() {
+fn req_rnd_051_with_perspective_the_picture_is_that_of_the_camera_alone() {
     let mut view = require_gpu!(View::new(RenderConfig::for_2d()));
     let world = view.renderer.world_mut();
     world.spawn((sprite("art.png"), at(0.3, 0.4, 0.0)));
@@ -399,9 +399,9 @@ fn req_rnd_049_with_perspective_the_picture_is_that_of_the_camera_alone() {
     assert!(seen.count() > 1000, "the art is seen");
 }
 
-// REQ-RND-049, criterion 12: the viewport of the editor has a camera of its own.
+// REQ-RND-051, criterion 12: the viewport of the editor has a camera of its own.
 #[test]
-fn req_rnd_049_a_camera_of_the_caller_is_drawn_exactly_where_it_is() {
+fn req_rnd_051_a_camera_of_the_caller_is_drawn_exactly_where_it_is() {
     let mut caller = require_gpu!(Caller::new(RenderConfig::for_2d()));
     let mut seen = Vec::new();
     for with in [true, false] {

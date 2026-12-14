@@ -4,7 +4,8 @@
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    AmbientLight, Occlusion, QualityTier, RenderConfig, SsaoSettings, DEFAULT_SSAO_RADIUS,
+    AmbientLight, DebugSettings, Occlusion, QualityTier, RenderConfig, SsaoSettings,
+    DEFAULT_SSAO_RADIUS,
 };
 
 use crate::common::*;
@@ -13,9 +14,16 @@ fn config(ssao: bool) -> RenderConfig {
     with_settings(ssao, QualityTier::Medium.ssao_settings())
 }
 
-/// Ambient occlusion with `settings` if `ssao` is on, and none otherwise.
+/// Ambient occlusion with `settings` if `ssao` is on, and none otherwise. The sky has the
+/// same light in every direction: the sky without a picture follows the sun and gives a sixth
+/// of its light (REQ-RND-048), which would leave occlusion, which darkens only the light of
+/// the sky, little to show.
 fn with_settings(ssao: bool, settings: SsaoSettings) -> RenderConfig {
     RenderConfig {
+        debug: DebugSettings {
+            uniform_sky: Some(1.0),
+            ..Default::default()
+        },
         occlusion: if ssao {
             Occlusion::ScreenSpace(settings)
         } else {

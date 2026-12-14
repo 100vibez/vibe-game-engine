@@ -3,8 +3,8 @@
 use uuid::Uuid;
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
-    Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, Skybox, SpotLight, Sprite,
-    TextInWorld, TextOnScreen,
+    Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView, PointLight, Skybox,
+    SpotLight, Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_scene::ComponentData;
 
@@ -15,6 +15,8 @@ use super::EditorSession;
 pub enum NewComponent {
     /// The view of a game.
     Camera,
+    /// How bright the light of the scene is shown when the camera of the entity is active.
+    CameraExposure,
     /// The shape that touches other bodies.
     Collider,
     /// A light from one direction, such as the sun.
@@ -43,8 +45,9 @@ pub enum NewComponent {
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Camera,
+        Self::CameraExposure,
         Self::Collider,
         Self::DirectionalLight,
         Self::Material,
@@ -64,6 +67,7 @@ impl NewComponent {
     pub fn name(self) -> &'static str {
         match self {
             Self::Camera => "Camera",
+            Self::CameraExposure => "CameraExposure",
             Self::Collider => "Collider",
             Self::DirectionalLight => "DirectionalLight",
             Self::Material => "Material",
@@ -84,6 +88,7 @@ impl NewComponent {
     fn data(self) -> Option<ComponentData> {
         let data = match self {
             Self::Camera => ComponentData::from_value(&Camera::default()),
+            Self::CameraExposure => ComponentData::from_value(&CameraExposure::default()),
             Self::Collider => ComponentData::from_value(&Collider::default()),
             Self::DirectionalLight => ComponentData::from_value(&DirectionalLight::default()),
             Self::Material => ComponentData::from_value(&Material::default()),

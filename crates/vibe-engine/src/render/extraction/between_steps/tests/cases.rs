@@ -295,9 +295,9 @@ fn req_phys_003_a_program_without_physics_gets_nothing() {
     assert!(!app.world().contains_resource::<DrawnPlaces>());
 }
 
-// REQ-RND-049, criterion 3: the place between two steps is found first.
+// REQ-RND-051, criterion 3: the place between two steps is found first.
 #[test]
-fn req_rnd_049_a_camera_on_a_body_is_drawn_at_the_whole_pixel_nearest_to_the_body() {
+fn req_rnd_051_a_camera_on_a_body_is_drawn_at_the_whole_pixel_nearest_to_the_body() {
     const PIXEL: f32 = 1.0 / 8.0;
     let mut app = app();
     let body = mover(&mut app, RigidBodyType::Dynamic);

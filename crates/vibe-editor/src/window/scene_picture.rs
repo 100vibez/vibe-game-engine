@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use glam::{Quat, Vec3};
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::render::{SceneRenderer, TextureSettings};
-use vibe_engine::renderer::{Camera, Projection, RenderConfig, RenderContext};
+use vibe_engine::renderer::{
+    Camera, LampShadows, Projection, QualityTier, RenderConfig, RenderContext, SunShadows,
+};
 use vibe_engine::scene::{EntityData, SceneDocument, SceneError};
 
 use crate::session::{EditorSession, PictureReport, UnreadableFile};
@@ -122,7 +124,19 @@ fn create_renderer(
     let context = RenderContext::on_device(gpu, format, (1, 1));
     let textures = TextureSettings::default();
     let root = AssetRoot::new(folder);
-    SceneRenderer::new(context, RenderConfig::default(), &textures, root)
+    SceneRenderer::new(context, viewport_config(), &textures, root)
+}
+
+/// The configuration that the viewport draws with: the default one of a game, with the
+/// shadows of the sun and of lamps, so that a light that casts shadows casts them in the
+/// viewport too (REQ-EDITOR-068, issue #658).
+#[must_use]
+pub fn viewport_config() -> RenderConfig {
+    RenderConfig {
+        sun_shadows: SunShadows::of(QualityTier::High),
+        lamp_shadows: LampShadows::of(QualityTier::High),
+        ..RenderConfig::default()
+    }
 }
 
 /// The place and the lens of the editor's camera, as a camera of a scene has them.
@@ -187,7 +201,7 @@ mod tests {
     /// that mixes several pictures would leave the first of them on the screen.
     #[test]
     fn req_editor_068_the_default_configuration_is_settled_after_one_picture() {
-        let config = RenderConfig::default();
+        let config = viewport_config();
         assert_eq!(config.smoothing, Smoothing::None);
         assert_eq!(config.exposure, Exposure::Fixed);
         assert_eq!(config.indirect_light, IndirectLight::SkyOnly);

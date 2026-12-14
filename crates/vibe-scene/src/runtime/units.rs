@@ -1,5 +1,5 @@
-//! The units of a part of a built world: the entities that are put into a world together
-//! (REQ-SCENE-039, REQ-SCENE-040).
+//! The units of a runtime scene, and of a part of a built world: the entities that are put
+//! into a world together (REQ-SCENE-039, REQ-SCENE-040, REQ-SCENE-044).
 
 use std::collections::HashMap;
 
@@ -11,14 +11,16 @@ use crate::validate::check_part;
 use crate::SceneError;
 
 impl RuntimeScene {
-    /// Divides the entities of a part of a built world ([`BuiltWorld`](crate::BuiltWorld))
-    /// into its units: each entity without a parent in the part, with every entity of the
-    /// part under it. Two of these are one unit when [`RuntimeScene::together`] has an
-    /// entity of the one with an entity of the other (REQ-SCENE-040).
+    /// Divides the entities of a runtime scene, or of a part of a built world
+    /// ([`BuiltWorld`](crate::BuiltWorld)), into its units: each entity without a parent
+    /// in the part, with every entity of the part under it. Two of these are one unit when
+    /// [`RuntimeScene::together`] has an entity of the one with an entity of the other
+    /// (REQ-SCENE-040).
     ///
-    /// For a cell these are the units of the build step (REQ-SCENE-034). The units are in
-    /// the order of their first entities in the part, and each has its entities in the
-    /// order of the part. Every entity is in one unit.
+    /// For a cell these are the units of the build step (REQ-SCENE-034). For a scene that
+    /// is not a world, no component of a unit names an entity of another unit
+    /// (REQ-SCENE-044). The units are in the order of their first entities in the part,
+    /// and each has its entities in the order of the part. Every entity is in one unit.
     ///
     /// # Errors
     ///

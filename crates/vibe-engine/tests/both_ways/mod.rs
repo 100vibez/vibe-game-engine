@@ -17,7 +17,8 @@ use vibe_engine::physics::{
 };
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
-    AmbientLight, Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight,
+    AmbientLight, Camera, CameraExposure, DirectionalLight, Material, Mesh, PointLight, Skybox,
+    SpotLight,
 };
 use vibe_engine::scene::{
     read_setting, BuiltScene, ComponentRegistry, RuntimeScene, SceneDocument, SceneHandle,
@@ -37,6 +38,7 @@ pub fn text<T: Component + Serialize>(world: &World, entity: Entity) -> Option<V
 pub fn engine_writers() -> Vec<(&'static str, Writer)> {
     vec![
         ("Camera", text::<Camera>),
+        ("CameraExposure", text::<CameraExposure>),
         ("CharacterController", text::<CharacterController>),
         ("Collider", text::<Collider>),
         ("DirectionalLight", text::<DirectionalLight>),

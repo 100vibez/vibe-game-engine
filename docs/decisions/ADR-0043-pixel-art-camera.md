@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-14 |
-| Serves | REQ-RND-049. Issue #656 |
+| Serves | REQ-RND-051. Issue #656 |
 
 ## Context
 

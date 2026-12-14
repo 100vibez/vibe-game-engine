@@ -888,6 +888,9 @@
               "near": 0.1
             }
           }
+        },
+        "CameraExposure": {
+          "ev100": 14.6
         }
       },
       "enabled": true
@@ -1015,15 +1018,15 @@
           "cast_shadows": true,
           "color": [
             1.0,
-            1.0,
-            1.0
+            0.95,
+            0.88
           ],
           "direction": [
             -0.536,
             -0.742,
             -0.402
           ],
-          "intensity": 1.2,
+          "intensity": 100000.0,
           "shadow_bias": 0.002,
           "shadow_distance": 40.0,
           "shadow_resolution": 2048
@@ -1056,7 +1059,8 @@
         "Skybox": {
           "intensity": 1.0,
           "picture": "Content/Fetched/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
-          "rotation": -92.69999694824219
+          "rotation": -92.69999694824219,
+          "illuminance": 20000.0
         }
       },
       "enabled": true
