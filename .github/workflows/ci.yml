@@ -152,7 +152,9 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The picture tests run on a software driver and the job takes about 19 minutes (#699);
+    # the limit stops a job that hangs, not one that is slow.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
