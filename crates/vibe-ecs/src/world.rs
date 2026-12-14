@@ -86,7 +86,10 @@ impl World {
     /// The number of entities.
     #[must_use]
     pub fn entity_count(&self) -> usize {
-        self.0.entities().len() as usize
+        // The library counts the places that it ever gave out, also those of removed
+        // entities. Every entity that is there is in one group of the library's storage.
+        let groups = self.0.archetypes().iter();
+        groups.map(|group| group.len() as usize).sum()
     }
 
     /// Reads a component of an entity. `None` when either does not exist.

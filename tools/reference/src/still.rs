@@ -135,7 +135,7 @@ fn unsqueeze(color: [f32; 3]) -> [f32; 3] {
 }
 
 /// The mean light of each block of `scale` x `scale` pixels.
-fn average(image: &Rgba32FImage, scale: u32) -> Picture {
+pub(crate) fn average(image: &Rgba32FImage, scale: u32) -> Picture {
     let (width, height) = (image.width() / scale, image.height() / scale);
     let share = 1.0 / (scale * scale) as f32;
     let block = |x: u32, y: u32| {
