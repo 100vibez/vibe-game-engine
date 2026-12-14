@@ -15,7 +15,7 @@
 
 pub use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
 pub use bevy_ecs::component::{Component, Tick};
-pub use bevy_ecs::event::Event;
+pub use bevy_ecs::message::Message as Event;
 pub use bevy_ecs::query::{Added, Changed, With, Without};
 pub use bevy_ecs::resource::Resource;
 pub use bevy_ecs::world::{Mut, Ref};
@@ -46,29 +46,11 @@ pub use world::{World, WorldQuery};
 #[doc(hidden)]
 pub mod __library {
     pub use bevy_ecs::component::{
-        Component, ComponentId, ComponentsRegistrator, Mutable, RequiredComponents, StorageType,
+        Component, ComponentId, Mutable, RequiredComponentsRegistrator, StorageType,
     };
-    pub use bevy_ecs::event::Event;
-    pub use bevy_ecs::label::DynEq;
+    pub use bevy_ecs::message::Message as Event;
     pub use bevy_ecs::resource::Resource;
     pub use bevy_ecs::schedule::SystemSet;
-
-    /// Writes down that a `T` brings an `R`, in the steps of the library's own macro
-    /// for the same: the check for a circle, the rule, then the rules of `R`.
-    pub fn bring<T: Component, R: Component + Default>(
-        requiree: ComponentId,
-        components: &mut ComponentsRegistrator,
-        required: &mut RequiredComponents,
-        depth: u16,
-        stack: &mut Vec<ComponentId>,
-    ) {
-        bevy_ecs::component::enforce_no_required_components_recursion(components, stack);
-        let own = components.register_component::<T>();
-        stack.push(own);
-        components.register_required_components_manual::<T, R>(required, R::default, depth, stack);
-        R::register_required_components(requiree, components, required, depth + 1, stack);
-        stack.pop();
-    }
 }
 
 /// Declares that a type is a component: data that an entity can have.
@@ -115,15 +97,10 @@ macro_rules! component_with {
             type Mutability = $crate::__library::Mutable;
 
             fn register_required_components(
-                requiree: $crate::__library::ComponentId,
-                components: &mut $crate::__library::ComponentsRegistrator,
-                required: &mut $crate::__library::RequiredComponents,
-                depth: u16,
-                stack: &mut ::std::vec::Vec<$crate::__library::ComponentId>,
+                _requiree: $crate::__library::ComponentId,
+                required: &mut $crate::__library::RequiredComponentsRegistrator,
             ) {
-                $crate::__library::bring::<Self, $with>(
-                    requiree, components, required, depth, stack,
-                );
+                required.register_required::<$with>(<$with as Default>::default);
             }
         }
     };
@@ -160,15 +137,7 @@ macro_rules! resource {
 #[macro_export]
 macro_rules! event {
     ($type:ty) => {
-        impl $crate::__library::Event for $type {
-            type Traversal = ();
-            const AUTO_PROPAGATE: bool = false;
-        }
-        impl $crate::__library::Component for $type {
-            const STORAGE_TYPE: $crate::__library::StorageType =
-                $crate::__library::StorageType::SparseSet;
-            type Mutability = $crate::__library::Mutable;
-        }
+        impl $crate::__library::Event for $type {}
     };
 }
 
@@ -201,15 +170,6 @@ macro_rules! system_group {
         impl $crate::__library::SystemSet for $type {
             fn dyn_clone(&self) -> ::std::boxed::Box<dyn $crate::__library::SystemSet> {
                 ::std::boxed::Box::new(::core::clone::Clone::clone(self))
-            }
-
-            fn as_dyn_eq(&self) -> &dyn $crate::__library::DynEq {
-                self
-            }
-
-            fn dyn_hash(&self, mut state: &mut dyn ::core::hash::Hasher) {
-                ::core::hash::Hash::hash(&::core::any::TypeId::of::<Self>(), &mut state);
-                ::core::hash::Hash::hash(self, &mut state);
             }
         }
     };

@@ -4,13 +4,13 @@ All features and functions of an entity component system that we know of, and fo
 
 The list was made for the [study of the ECS](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ecs.md), from published talks, papers and documentation. It shows **what exists**. What Vibe builds, and where the border to the library is, is decided in [ADR-0012](../decisions/ADR-0012-ecs-border.md).
 
-Last compared with the code: 2026-12-09. The column of the library was read again for the upgrade to 0.16 on 2026-12-14: eight rows changed.
+Last compared with the code: 2026-12-09. The column of the library was read again for the upgrades to 0.16 and to 0.17 on 2026-12-14: eleven rows changed.
 
 ## How to read it
 
 | Column | Meaning |
 |---|---|
-| **Library** | Version 0.16.1 of the ECS library, the version that the engine builds with. A version number after "No" is the later version that added the feature; "Since 0.16" marks a feature that came with the upgrade from 0.15 |
+| **Library** | Version 0.17.3 of the ECS library, the version that the engine builds with. A version number after "No" is the later version that added the feature; "Since 0.16" and "Since 0.17" mark a feature that came with an upgrade from 0.15 |
 | **Engine** | Whether the engine uses the feature, or has it by code of its own |
 | **Matters for** | The work that needs it, where one is known. Empty does not mean that it is not useful |
 
@@ -83,14 +83,14 @@ What each feature costs is in the study, section 1.
 | Cleanup components | External resource release | ❌&nbsp;No | ❌&nbsp;No |  |
 | Bypass/set-if-changed helpers | Fewer false positives | ✅&nbsp;Yes | ❌&nbsp;No |  |
 | Change source tracking | "Who changed it" | 🟡&nbsp;Partly. An optional feature of the build | ❌&nbsp;No |  |
-| Spawn tick / spawned filter | Detect new entities | ❌&nbsp;No. 0.17 | ❌&nbsp;No |  |
+| Spawn tick / spawned filter | Detect new entities | ✅&nbsp;Yes. Since 0.17 | ❌&nbsp;No |  |
 | Parent/child components kept in sync | Hierarchy | ❌&nbsp;No. In another crate of the same project, which the engine does not use | ✅&nbsp;Yes. `Parent` and `Children` of the engine, and the id forms |  |
 | General relationship + target collection | Any one-to-many graph | ✅&nbsp;Yes. Since 0.16 | ❌&nbsp;No |  |
 | First-class pairs in archetype | Indexed graph queries | ❌&nbsp;No | ❌&nbsp;No |  |
 | Cleanup policies (remove/cascade/forbid) | Referential integrity | 🟡&nbsp;Partly. Since 0.16: removing the target removes what points to it, where a relationship asks for it | ❌&nbsp;No |  |
 | Ordered children | UI, determinism | ❌&nbsp;No. With the hierarchy crate | 🟡&nbsp;Partly. The order of the list, not kept by any rule |  |
 | Transform propagation (parallel, skip static) | Scales to large static scenes | ❌&nbsp;No | 🟡&nbsp;Partly. One system in the phase `Derive`, on one thread, that computes only what changed; the renderer reads its result (REQ-CORE-016) | A large scene that mostly stands still |
-| Component propagation down a hierarchy | Inherited settings | ❌&nbsp;No. 0.17 | ❌&nbsp;No |  |
+| Component propagation down a hierarchy | Inherited settings | ✅&nbsp;Yes. Since 0.17 | ❌&nbsp;No |  |
 | A scene that takes its data from another (is-a) | Shared data across instances | ❌&nbsp;No | ❌&nbsp;No |  |
 | Many-to-many | General graphs | ❌&nbsp;No | ❌&nbsp;No |  |
 | Systems with declared access | Basis for scheduling and tools | ✅&nbsp;Yes | ✅&nbsp;Yes |  |
@@ -125,7 +125,7 @@ What each feature costs is in the study, section 1.
 | World clone/snapshot | Rollback, play mode | ❌&nbsp;No | ❌&nbsp;No | Play mode in the editor, rollback |
 | World diff/patch | Live link, undo, net deltas | ❌&nbsp;No | ❌&nbsp;No | Undo, live editing |
 | Changes of an instance of a scene, also nested | Editor workflows | ❌&nbsp;No | ✅&nbsp;Yes, in the scene format: `overrides` of an instance (REQ-SCENE-018, REQ-SCENE-020). The editor does not edit them | REQ-SCENE-018, REQ-SCENE-020 |
-| Hot reload of systems | Iteration speed | ❌&nbsp;No. 0.17 | ❌&nbsp;No |  |
+| Hot reload of systems | Iteration speed | 🟡&nbsp;Partly. Since 0.17, behind a feature of the library that the build does not turn on | ❌&nbsp;No |  |
 | Multiple worlds | Isolation | ✅&nbsp;Yes | 🟡&nbsp;Partly. Tests make worlds; a game has one |  |
 | Extraction to a render world (retained) | Parallel sim/render, O(changed) sync | ❌&nbsp;No. In the render crate of the same project | ❌&nbsp;No. The renderer reads the one world in a callback after the systems | Rendering while the next frame is simulated |
 | Off-thread staging world + chunk move | Stall-free streaming | ❌&nbsp;No | ❌&nbsp;No | Loading a cell without stopping the frame |
@@ -148,7 +148,7 @@ What each feature costs is in the study, section 1.
 
 | | ✅&nbsp;Yes | 🟡&nbsp;Partly | ❌&nbsp;No |
 |---|---|---|---|
-| The library, 0.16.1 | 49 | 7 | 63 |
+| The library, 0.17.3 | 51 | 8 | 60 |
 | The engine | 19 | 10 | 90 |
 
 Of 119 features. A feature that the library has and the engine does not use costs nothing to start using. A feature that the library does not have is built in the engine, comes with a later version of the library, or is left out.

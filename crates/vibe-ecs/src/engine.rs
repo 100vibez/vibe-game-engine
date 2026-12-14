@@ -4,7 +4,7 @@
 //! do not get it: they add systems and events to an `App`, which works through it.
 
 use crate::{Children, Entity, Event, World};
-use bevy_ecs::event::Events;
+use bevy_ecs::message::Messages;
 use bevy_ecs::world::World as LibraryWorld;
 
 pub use crate::schedule::Systems;
@@ -64,15 +64,15 @@ impl EngineWorld for World {
     }
 
     fn has_event_list<E: Event>(&self) -> bool {
-        self.library().contains_resource::<Events<E>>()
+        self.library().contains_resource::<Messages<E>>()
     }
 
     fn add_event_list<E: Event>(&mut self) {
-        self.library_mut().init_resource::<Events<E>>();
+        self.library_mut().init_resource::<Messages<E>>();
     }
 
     fn end_round_of_events<E: Event>(&mut self) {
-        self.library_mut().resource_mut::<Events<E>>().update();
+        self.library_mut().resource_mut::<Messages<E>>().update();
     }
 }
 
