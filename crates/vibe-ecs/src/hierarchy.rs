@@ -4,7 +4,7 @@
 //! feature of the library.
 
 use super::{Commands, Entity, World};
-use bevy_ecs::component::{Component, ComponentHooks, ComponentId, StorageType};
+use bevy_ecs::component::{Component, ComponentHook, HookContext, Mutable, StorageType};
 use bevy_ecs::entity::Entity as LibraryEntity;
 use bevy_ecs::world::{DeferredWorld, World as LibraryWorld};
 use std::collections::HashSet;
@@ -99,25 +99,30 @@ impl Children {
 
 impl Component for Parent {
     const STORAGE_TYPE: StorageType = StorageType::Table;
+    type Mutability = Mutable;
 
-    fn register_component_hooks(hooks: &mut ComponentHooks) {
-        hooks
-            .on_insert(add_to_children)
-            .on_replace(take_from_children);
+    fn on_insert() -> Option<ComponentHook> {
+        Some(add_to_children)
+    }
+
+    fn on_replace() -> Option<ComponentHook> {
+        Some(take_from_children)
     }
 }
 
 impl Component for Children {
     const STORAGE_TYPE: StorageType = StorageType::Table;
+    type Mutability = Mutable;
 
-    fn register_component_hooks(hooks: &mut ComponentHooks) {
-        hooks.on_remove(keep_the_list);
+    fn on_remove() -> Option<ComponentHook> {
+        Some(keep_the_list)
     }
 }
 
 /// Runs before the `Children` of an entity is removed. When the entity stays and still has
 /// children, the list is put back, so that it goes on agreeing with `Parent`.
-fn keep_the_list(mut world: DeferredWorld, parent: LibraryEntity, _: ComponentId) {
+fn keep_the_list(mut world: DeferredWorld, context: HookContext) {
+    let parent = context.entity;
     let listed: Vec<Entity> = world
         .get::<Children>(parent)
         .map(|children| children.0.clone())
@@ -149,7 +154,8 @@ fn push_once(children: &mut Children, child: Entity) {
 }
 
 /// Runs after an entity got a `Parent`, in any way: puts it in the list of that parent.
-fn add_to_children(mut world: DeferredWorld, child: LibraryEntity, _: ComponentId) {
+fn add_to_children(mut world: DeferredWorld, context: HookContext) {
+    let child = context.entity;
     let Some(parent) = world.get::<Parent>(child).map(|parent| parent.0.library()) else {
         return;
     };
@@ -183,7 +189,8 @@ fn add_with_a_new_list(world: &mut LibraryWorld, child: LibraryEntity, parent: L
 
 /// Runs before the `Parent` of an entity is replaced or removed, also when the entity is
 /// removed: takes it out of the list of that parent.
-fn take_from_children(mut world: DeferredWorld, child: LibraryEntity, _: ComponentId) {
+fn take_from_children(mut world: DeferredWorld, context: HookContext) {
+    let child = context.entity;
     let Some(parent) = world.get::<Parent>(child).map(|parent| parent.0.library()) else {
         return;
     };

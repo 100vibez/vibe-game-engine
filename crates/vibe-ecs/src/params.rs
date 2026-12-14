@@ -4,7 +4,8 @@ use super::{Entity, World};
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use bevy_ecs::query::{QueryData, QueryFilter, QueryIter, ROQueryItem};
-use bevy_ecs::system::{Resource, SystemParam};
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::SystemParam;
 
 /// The rows of the world that a system works on: the entities that have what `D` asks for
 /// and pass the filter `F`.
@@ -51,12 +52,12 @@ impl<'w, 's, D: QueryData + 'static, F: QueryFilter + 'static> Query<'w, 's, D, 
 
     /// Reads the only row. `None` when no row or more than one matches.
     pub fn single(&self) -> Option<ROQueryItem<'_, D>> {
-        self.inner.get_single().ok()
+        self.inner.single().ok()
     }
 
     /// Gives the only row to change. `None` when no row or more than one matches.
     pub fn single_mut(&mut self) -> Option<D::Item<'_>> {
-        self.inner.get_single_mut().ok()
+        self.inner.single_mut().ok()
     }
 
     /// Says whether no row matches.
@@ -118,15 +119,15 @@ impl Commands<'_, '_> {
 
     /// Adds components to an entity. Nothing happens when the entity is gone by then.
     pub fn insert<B: Bundle>(&mut self, entity: Entity, components: B) {
-        if let Some(mut found) = self.inner.get_entity(entity.library()) {
+        if let Ok(mut found) = self.inner.get_entity(entity.library()) {
             found.try_insert(components);
         }
     }
 
     /// Removes components from an entity.
     pub fn remove<B: Bundle>(&mut self, entity: Entity) {
-        if let Some(mut found) = self.inner.get_entity(entity.library()) {
-            found.remove::<B>();
+        if let Ok(mut found) = self.inner.get_entity(entity.library()) {
+            found.try_remove::<B>();
         }
     }
 
