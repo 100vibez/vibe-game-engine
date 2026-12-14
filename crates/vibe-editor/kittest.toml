@@ -1,0 +1,7 @@
+# Settings of egui_kittest for the editor's snapshot tests.
+#
+# The pictures are drawn on a Mac. The CI draws them again on Linux with a software driver,
+# which shades the edges of letters one step apart: a few of those pixels pass the threshold,
+# and which picture fails changes with its text (#722). A Mac keeps no allowance.
+[linux]
+max_failed_pixels = 16
