@@ -128,6 +128,7 @@ fn choice_rows(ui: &mut egui::Ui, choices: &mut RenderChoices) {
     } else {
         Transparent::None
     };
+    switch(ui, "Aerial perspective", &mut choices.aerial_perspective);
     pick(ui, "Smoothing", &mut choices.smoothing, &SMOOTHING);
     pick(ui, "Exposure", &mut choices.exposure, &EXPOSURE);
     switch(ui, "Bloom", &mut choices.bloom);

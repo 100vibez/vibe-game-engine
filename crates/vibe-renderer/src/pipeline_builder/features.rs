@@ -1,5 +1,6 @@
 //! The features of a frame, and the one place that turns the configuration into them.
 
+use super::air::AirVolume;
 use super::background::Background;
 use super::compute::FromDepth;
 use super::debug::DebugViews;
@@ -18,8 +19,8 @@ use crate::game_feature::{Added, GameFeature, Point};
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
-    Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion, Smoothing, SunShadows,
-    Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
+    Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// The features of the frame, in the order in which they add their passes.
@@ -32,6 +33,8 @@ pub struct FrameFeatures {
     sun_shadows: Option<Cascades>,
     lamp_shadows: Option<SharedLampMaps>,
     indirect_light: Option<Probes>,
+    /// The air between the camera and the surfaces, when a lit surface reads it.
+    air: Option<AirVolume>,
     /// In the place of the surface, when no solid objects are drawn.
     background: Option<Background>,
     surface_depth: Option<SurfaceDepth>,
@@ -173,6 +176,18 @@ impl FrameFeatures {
         set(&mut self.transparent, transparent.then_some(blended));
         let world_text = self.draws_world_text.then_some(blended);
         set(&mut self.world_text, world_text);
+        self.update_air(config);
+    }
+
+    /// The air between the camera and the surfaces, when a lit surface reads it.
+    fn update_air(&mut self, config: &RenderConfig) {
+        let air = match config.aerial_perspective {
+            AerialPerspective::Volume(settings) => Some(settings),
+            AerialPerspective::None => None,
+        };
+        let lit = self.surface_light.is_some() || self.transparent.is_some();
+        let read = lit || self.world_text.is_some();
+        set(&mut self.air, air.filter(|_| read));
     }
 
     /// The chosen features, in the order in which they add their passes.
@@ -182,6 +197,7 @@ impl FrameFeatures {
             chosen(&mut self.sun_shadows),
             chosen(&mut self.lamp_shadows),
             chosen(&mut self.indirect_light),
+            chosen(&mut self.air),
             chosen(&mut self.background),
             chosen(&mut self.surface_depth),
             chosen(&mut self.from_depth),
@@ -293,6 +309,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         // A version of the game delivers the same texture as the engine's.
         occlusion: config.occlusion != Occlusion::None,
         probes: config.indirect_light == IndirectLight::Probes,
+        air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
     }
 }
 

@@ -364,17 +364,7 @@ fn create_targets(graph: &mut RenderGraph, plan: &FramePlan, reads: Reads) -> Fr
         graph.create_texture("motion_vectors", desc)
     });
     let ldr_output = reads.tone_mapped.then(|| ldr_output(graph, plan));
-    let hiz_pyramid = reads.depth_pyramid.then(|| {
-        let usage = attachment
-            | TextureUsages::STORAGE_BINDING
-            | TextureUsages::COPY_DST
-            | TextureUsages::COPY_SRC;
-        let desc = sized(HIZ_FORMAT)
-            .with_label("hiz_pyramid")
-            .with_usage(usage)
-            .with_mip_levels(hiz_mip_count(plan.width, plan.height));
-        graph.create_texture("hiz_pyramid", desc)
-    });
+    let hiz_pyramid = reads.depth_pyramid.then(|| hiz_pyramid(graph, plan));
     let [normals, roughness] =
         [("normals", NORMALS_FORMAT), ("roughness", ROUGHNESS_FORMAT)].map(|(name, format)| {
             let desc = sized(format).with_label(name).with_usage(attachment);
@@ -396,12 +386,27 @@ fn create_targets(graph: &mut RenderGraph, plan: &FramePlan, reads: Reads) -> Fr
         lamp_shadow_maps: None,
         lamp_shadows: None,
         probes: None,
+        air: None,
         occlusion: None,
         base_color: None,
         emissive: None,
         bloom: None,
         exposure: None,
     }
+}
+
+/// The pyramid of depth, for the passes that march a ray over the picture.
+fn hiz_pyramid(graph: &mut RenderGraph, plan: &FramePlan) -> TextureHandle {
+    let usage = TextureUsages::RENDER_ATTACHMENT
+        | TextureUsages::TEXTURE_BINDING
+        | TextureUsages::STORAGE_BINDING
+        | TextureUsages::COPY_DST
+        | TextureUsages::COPY_SRC;
+    let desc = TextureDesc::new_2d(plan.width, plan.height, HIZ_FORMAT)
+        .with_label("hiz_pyramid")
+        .with_usage(usage)
+        .with_mip_levels(hiz_mip_count(plan.width, plan.height));
+    graph.create_texture("hiz_pyramid", desc)
 }
 
 /// The tone mapped picture that FXAA reads, at the size of the display. FXAA can be switched

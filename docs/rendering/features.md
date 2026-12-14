@@ -79,6 +79,7 @@ The order is fixed and written in one place. The setting of each slot is an enum
 | 1 | Shadows of the sun | `sun_shadows` | `Cascades(CsmConfig)`, `None` | The scene | `shadow_maps`, `cascades` |
 | 2 | Shadows of lamps | `lamp_shadows` | `SharedMaps { resolution }`, `None` | The scene | `lamp_shadow_maps`, `lamp_shadows` |
 | 3 | Indirect light | `indirect_light` | `Probes`, `SkyOnly` | The scene | `probes` |
+| 3a | The air between the camera and the surfaces ([ADR-0072](../decisions/ADR-0072-aerial-perspective.md)) | `aerial_perspective` | `Volume(AirVolumeSettings)`, `None` | The view, the tables of the sky | `air`, which the shader of surfaces reads |
 | 4 | Surface, first half | `surface` | `Deferred`, `Forward` | The scene, the view | depth, and on request normals, roughness; base colour and emission for `Deferred` |
 | 5 | Ambient occlusion | `occlusion` | `ScreenSpace(SsaoSettings)`, `None` | Depth, normals | `occlusion` |
 | 6 | Contact shadows | `contact_shadows` | `ScreenSpace(ContactShadowSettings)`, `None` | The depth pyramid | Nothing: the surface's shader reads the pyramid (step 5 makes this a border of shader functions) |
