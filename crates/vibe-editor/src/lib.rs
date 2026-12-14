@@ -15,6 +15,7 @@
 
 pub mod cargo_output;
 mod commands;
+mod diagnostics;
 pub mod game_process;
 mod gizmo;
 mod grid;

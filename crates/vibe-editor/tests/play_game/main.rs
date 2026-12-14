@@ -17,7 +17,7 @@ use vibe_editor::shell::EditorShell;
 use vibe_engine::{START_SCENE, WRITE_COMPONENT_TYPES};
 use vibe_scene::{ComponentType, ComponentTypes, SceneDocument, COMPONENT_TYPES_FILE};
 
-use crate::support::{click_menu, harness_of, is_disabled, Shell};
+use crate::support::{click_menu_once, harness_of, is_disabled, Shell};
 
 mod progress;
 mod stop;
@@ -438,7 +438,8 @@ fn req_editor_079_the_toolbar_plays_and_stops_the_game() {
     let mut harness = harness_of(EditorShell::new(session));
 
     harness.get_by_label("Play").click();
-    harness.run();
+    // One frame: the next one would already look at the program, which may have ended.
+    harness.step();
     assert!(harness.state().session.game_running());
     step_until(&mut harness, |shell| {
         let session = &shell.session;
@@ -469,7 +470,7 @@ fn req_editor_081_the_file_menu_writes_the_types() {
     let other = TempDir::new().expect("temp dir");
     let session = session_playing_with(&other, Some("program_that_plays"));
     let mut harness = harness_of(EditorShell::new(session));
-    click_menu(&mut harness, "File", "Write Component Types");
+    click_menu_once(&mut harness, "File", "Write Component Types");
     assert!(harness.state().session.game_running());
     step_until(&mut harness, |shell| !shell.session.game_running());
     assert!(harness.state().session.component_type(GAME_TYPE).is_some());

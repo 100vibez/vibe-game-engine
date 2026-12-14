@@ -145,7 +145,7 @@ From the moment Play is pressed until the window of the game shows its first pic
 
 The Play button says "Starting…" and cannot be pressed meanwhile; the text beside it says "Starting", then "Playing". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0039); the card then says "The game is running" and goes away after a few seconds. The × of the card hides it; a click on the line of the status bar shows it again.
 
-When the build or the game fails, the card says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that line. The whole output is in the Console, as always.
+When the build or the game fails, the card says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that error. The whole output is in the Console, as always; each error or warning of the compiler is one entry there, with its place, its code and its notes under it, and counts once in Error or Warn.
 
 File > Build, Run Build and Write Component Types show their progress in the same way.
 

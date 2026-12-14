@@ -12,12 +12,15 @@ use vibe_assets::project::GameProgram;
 use vibe_engine::{BUILD_PACKS, REPORT_SHOWN, START_SCENE, WRITE_COMPONENT_TYPES};
 use vibe_scene::COMPONENT_TYPES_FILE;
 
-use crate::game_process::{game_command, GameLine, GameProcess};
+use crate::diagnostics::DiagnosticJoiner;
+use crate::game_process::{game_command, GameLine, GameProcess, GameStream};
 
 use super::activity::{Outcome, Seen, Stage, Task};
 use super::build::BuildStep;
 use super::work::{FileWork, Work};
-use super::{EditorSession, Notice, NoticeLevel};
+
+use super::game_notices::{error_entry_notice, game_line_notice};
+use super::{EditorSession, NoticeLevel};
 
 /// The folder in the project's `.vibe/` folder into which Play writes the open scene.
 pub const PLAY_FOLDER: &str = "Play";
@@ -47,6 +50,8 @@ pub(super) enum Purpose {
 pub(super) struct GameRun {
     work: Work,
     purpose: Purpose,
+    /// Joins the lines of each diagnostic of its error output into one notice.
+    diagnostics: DiagnosticJoiner,
 }
 
 impl EditorSession {
@@ -101,20 +106,27 @@ impl EditorSession {
         };
         let lines = run.work.take_lines();
         let ended = run.work.ended();
-        self.show_lines(&mut run.purpose, lines);
+        // A diagnostic whose lines stopped coming is complete for now.
+        let quiet = lines.is_empty();
+        self.show_lines(&mut run, lines);
         let Some(result) = ended else {
+            if quiet {
+                self.flush_diagnostic(&mut run);
+            }
             self.game = Some(run);
             return;
         };
         // What arrived after the wait for the output, when the program left it open.
         let last = run.work.take_lines();
-        self.show_lines(&mut run.purpose, last);
+        self.show_lines(&mut run, last);
+        self.flush_diagnostic(&mut run);
         self.finish_run(run.purpose, result.err());
     }
 
     /// Reads the lines of a program for the task that runs, and moves those that a
-    /// terminal keeps to the notices, apart from the messages of Cargo in a build.
-    fn show_lines(&mut self, purpose: &mut Purpose, lines: Vec<GameLine>) {
+    /// terminal keeps to the notices, apart from the messages of Cargo in a build. The
+    /// lines of a diagnostic on the error output become one notice (REQ-EDITOR-088).
+    fn show_lines(&mut self, run: &mut GameRun, lines: Vec<GameLine>) {
         let mut kept = Vec::with_capacity(lines.len());
         for line in lines {
             match self.read_task_line(&line) {
@@ -123,10 +135,25 @@ impl EditorSession {
                 Seen::GameShown => self.game_shown(),
             }
         }
-        if let Purpose::Build(step) = purpose {
+        if let Purpose::Build(step) = &mut run.purpose {
             kept = step.take_messages(kept);
         }
-        self.notices.extend(kept.iter().map(game_line_notice));
+        for line in kept {
+            if line.stream == GameStream::Output {
+                self.notices.push(game_line_notice(&line));
+                continue;
+            }
+            let entries = run.diagnostics.push(&line.text);
+            let notices = entries.into_iter().map(error_entry_notice);
+            self.notices.extend(notices);
+        }
+    }
+
+    /// Moves the diagnostic that is not yet complete to the notices.
+    fn flush_diagnostic(&mut self, run: &mut GameRun) {
+        if let Some(text) = run.diagnostics.flush() {
+            self.notices.push(error_entry_notice(text));
+        }
     }
 
     /// Starts the game for Play: writes the active scene, then runs the program to write
@@ -157,7 +184,8 @@ impl EditorSession {
             return;
         };
         let lines = run.work.take_lines();
-        self.show_lines(&mut run.purpose, lines);
+        self.show_lines(&mut run, lines);
+        self.flush_diagnostic(&mut run);
         self.end_task(Outcome::Cancelled);
         let stopped = run.work.stop();
         let what = match &run.purpose {
@@ -276,7 +304,11 @@ impl EditorSession {
             Ok(process) => {
                 self.notify(NoticeLevel::Info, format!("{doing}: {program}"));
                 let work = Work::Program(process);
-                self.game = Some(GameRun { work, purpose });
+                self.game = Some(GameRun {
+                    work,
+                    purpose,
+                    diagnostics: DiagnosticJoiner::default(),
+                });
                 true
             }
             Err(error) => {
@@ -299,7 +331,11 @@ impl EditorSession {
         match FileWork::start("build files", work) {
             Ok(files) => {
                 let work = Work::Files(files);
-                self.game = Some(GameRun { work, purpose });
+                self.game = Some(GameRun {
+                    work,
+                    purpose,
+                    diagnostics: DiagnosticJoiner::default(),
+                });
                 true
             }
             Err(error) => {
@@ -418,54 +454,4 @@ impl EditorSession {
 /// When `file` was last changed, if it exists.
 fn modified(file: &Path) -> Option<SystemTime> {
     std::fs::metadata(file).and_then(|m| m.modified()).ok()
-}
-
-/// The notice of a line of the program, after `game: `. A line that starts with `error` or
-/// has `ERROR` is an error, one that starts with `warning` or has `WARN` a warning, as
-/// Cargo and the log of the engine write them; any other line is information.
-fn game_line_notice(line: &GameLine) -> Notice {
-    let text = line.text.trim_start();
-    let lower = text.to_ascii_lowercase();
-    let level = if lower.starts_with("error") || text.contains("ERROR") {
-        NoticeLevel::Error
-    } else if lower.starts_with("warning") || text.contains("WARN") {
-        NoticeLevel::Warn
-    } else {
-        NoticeLevel::Info
-    };
-    Notice {
-        level,
-        message: format!("game: {}", line.text),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::game_process::GameStream;
-
-    fn level_of(text: &str) -> NoticeLevel {
-        let line = GameLine::new(GameStream::Error, text);
-        game_line_notice(&line).level
-    }
-
-    #[test]
-    fn req_editor_080_lines_have_the_level_that_their_words_give() {
-        assert_eq!(
-            level_of("error[E0425]: cannot find value"),
-            NoticeLevel::Error
-        );
-        assert_eq!(
-            level_of("[2026-12-13T10:00:00Z ERROR vibe] no scene"),
-            NoticeLevel::Error
-        );
-        assert_eq!(level_of("warning: unused variable"), NoticeLevel::Warn);
-        assert_eq!(
-            level_of("[2026-12-13T10:00:00Z WARN vibe] slow"),
-            NoticeLevel::Warn
-        );
-        assert_eq!(level_of("   Compiling vibe-demo v0.1.0"), NoticeLevel::Info);
-        let line = GameLine::new(GameStream::Output, "hello");
-        assert_eq!(game_line_notice(&line).message, "game: hello");
-    }
 }

@@ -27,6 +27,10 @@ use vibe_editor::session::NoticeLevel;
 /// The file in the folder of the project that lets `program_that_compiles` finish.
 const GATE: &str = "gate";
 
+/// The warning that `program_that_fails_to_compile` writes first, and the note under it.
+const WARNING: &str = "warning: unused variable: `x`";
+const NOTE: &str = "= note: `#[warn(unused_variables)]` on by default";
+
 /// The error that the programs that fail write.
 const ERROR: &str = "error[E0425]: cannot find value `speed` in this scope";
 
@@ -61,7 +65,8 @@ fn program_that_fails_to_compile() {
         error,
         "   Compiling fake-game v0.1.0\n    Building [=> ] 1/2: fake-game\r"
     );
-    let _ = writeln!(error, "\r{ERROR}\n  --> src/main.rs:42:9\n   |");
+    let _ = writeln!(error, "\r{WARNING}\n --> src/lib.rs:1:5\n  |\n  {NOTE}\n");
+    let _ = writeln!(error, "{ERROR}\n  --> src/main.rs:42:9\n   |");
     let _ = writeln!(
         error,
         "error: could not compile `fake-game` due to 1 previous error"
@@ -213,13 +218,21 @@ fn req_editor_087_a_build_that_fails_gives_its_first_error() {
     let error = error.expect("the first error");
     assert_eq!(error.message, ERROR);
     assert_eq!(error.location.as_deref(), Some("src/main.rs:42:9"));
-    // The whole output is in the Console.
-    assert!(has(&notices, NoticeLevel::Error, &format!("game: {ERROR}")));
-    assert!(has(
-        &notices,
-        NoticeLevel::Info,
-        "game:   --> src/main.rs:42:9"
-    ));
+    // The whole output is in the Console, each diagnostic as one entry with the level of
+    // its header (REQ-EDITOR-088).
+    let entry = format!("game: {ERROR}\n  --> src/main.rs:42:9\n   |");
+    assert!(
+        notices.contains(&(NoticeLevel::Error, entry)),
+        "{notices:#?}"
+    );
+    let warning = format!("game: {WARNING}\n --> src/lib.rs:1:5\n  |\n  {NOTE}");
+    assert!(
+        notices.contains(&(NoticeLevel::Warn, warning)),
+        "{notices:#?}"
+    );
+    assert!(!notices
+        .iter()
+        .any(|(level, m)| *level == NoticeLevel::Info && m.contains("-->")));
     assert!(has(
         &notices,
         NoticeLevel::Error,
@@ -318,10 +331,16 @@ fn req_editor_087_show_in_console_reveals_the_first_error() {
 
     harness.get_by_label("Show in Console").click();
     harness.run();
-    let line = format!("[ERROR] game: {ERROR}");
+    // One entry for the error with its place, under the text of its header.
+    let indent = " ".repeat("[ERROR] game: ".len());
+    let entry = format!("[ERROR] game: {ERROR}\n{indent}  --> src/main.rs:42:9");
     assert!(
-        harness.query_by_label_contains(&line).is_some(),
+        harness.query_by_label_contains(&entry).is_some(),
         "the Console shows it"
+    );
+    assert!(
+        harness.query_by_label("Warn (1)").is_some(),
+        "the warning counts"
     );
     // The failure stays until it is dismissed.
     assert_eq!(failed_labels(&harness), 2);
