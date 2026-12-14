@@ -59,7 +59,7 @@ impl EditorShell {
         }
         match clicked {
             Some(RightClick::Build) => self.perform(ui.ctx(), super::actions::Action::Build),
-            Some(RightClick::ShowProgress) => self.show_task_notification(),
+            Some(RightClick::ShowProgress) => self.notifications.request_task_list(),
             None => {}
         }
     }

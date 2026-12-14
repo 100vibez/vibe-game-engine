@@ -21,8 +21,8 @@ A bar that moves by time or by a guess says nothing about the build. Cargo's sch
 
 1. Every Cargo that Play and Build run has `CARGO_TERM_PROGRESS_WHEN=always` and `CARGO_TERM_PROGRESS_WIDTH` in its environment.
 2. The output of a program is read in pieces ended by `\n`, `\r\n` or a `\r` alone; the text of a line whose end has not arrived is read too. A piece that ends with `\r` alone, or has not ended, is not shown in the Console.
-3. A line `Building [==>   ] 125/392: vibe-core, wgpu(build)` on the error output sets the units to 125 done of 392, and what compiles now to `vibe-core` and `wgpu(build)`. The card shows `125 / 392 units` and the share done, floored to a whole percent, and the bar is full to that share, never past the whole. The line is not shown in the Console.
-4. Until Cargo has written a progress line in the stage, the bar moves without an end and the card says that it waits for Cargo's count; what compiles comes from Cargo's `Compiling` lines.
+3. A line `Building [==>   ] 125/392: vibe-core, wgpu(build)` on the error output sets the units to 125 done of 392, and what compiles now to `vibe-core` and `wgpu(build)`. The status bar shows `125 / 392`, the list of tasks also the share done, floored to a whole percent (`125 / 392  ·  31%`), and the bar is full to that share, never past the whole. The line is not shown in the Console.
+4. Until Cargo has written a progress line in the stage, the bar moves without an end and the list of tasks says "Counting"; what compiles comes from Cargo's `Compiling` lines.
 5. A stage that follows starts without units: the counts of one run are not shown for the next.
 6. While Cargo says that it waits for the lock of another Cargo, the stage says that it waits for another build.
 
