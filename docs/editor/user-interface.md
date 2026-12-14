@@ -198,7 +198,7 @@ Most diagnostic output does not appear here. It goes to the terminal that the ed
 
 ## Look
 
-The editor has one dark theme. Its text is Inter in three weights, and JetBrains Mono for monospace text; its icons are Phosphor. A button or field shows when it is under the pointer, pressed, focused (a blue ring, when the keyboard moved the focus to it), selected or disabled. Text meets a contrast of 4.5:1 with what it is drawn on. The colours, sizes and fonts are those of the design of the interface (`docs/editor/design.md`, section "Design language"), in `crates/vibe-editor/src/shell/theme/tokens.rs`.
+The editor has one dark theme. Its text is Inter in three weights, and JetBrains Mono for monospace text; its icons are Phosphor. A button or field shows when it is under the pointer, pressed, focused (a blue ring, when the keyboard moved the focus to it), selected or disabled. Text meets a contrast of 4.5:1 with what it is drawn on. The colours, sizes and fonts are those of the section "Design language" of [Interface Design](design.md).
 
 ## Window title
 
