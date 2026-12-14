@@ -315,6 +315,8 @@ mod book {
     mod scenes_scene_driven_games {}
     #[doc = include_str!("../../../docs/getting-started/quick-start.md")]
     mod getting_started_quick_start {}
+    #[doc = include_str!("../../../docs/getting-started/a-small-2d-game.md")]
+    mod getting_started_a_small_2d_game {}
     #[doc = include_str!("../../../docs/systems/audio.md")]
     mod systems_audio {}
     #[doc = include_str!("../../../docs/systems/input.md")]
