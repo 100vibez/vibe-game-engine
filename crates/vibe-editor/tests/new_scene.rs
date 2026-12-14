@@ -1,5 +1,6 @@
 //! A new scene starts with a sun, a sky and a camera exposed for them (REQ-EDITOR-097), and
-//! an empty scene stays a choice (REQ-EDITOR-098).
+//! an empty scene stays a choice (REQ-EDITOR-098). It starts with the view of the viewport's
+//! camera that has the horizon in the upper part of the picture (REQ-EDITOR-170).
 //!
 //! The limits of the light come from the clear-sky model of the European Solar Radiation
 //! Atlas (Rigollier et al. 2000), which the daylight tests of the engine use
@@ -10,6 +11,7 @@
 //! in the annex to CIBSE Guide A, 2015), that is 0.13 to 0.33 in illuminance.
 
 use std::f32::consts::PI;
+use std::time::Instant;
 
 use glam::camera::rh::proj::directx::perspective;
 use glam::camera::rh::view::look_at_mat4;
@@ -19,8 +21,9 @@ use tempfile::TempDir;
 use vibe_editor::scene::starter::{
     CAMERA_FOV_DEGREES, CAMERA_POSITION, CAMERA_TARGET, SUN_DIRECTION, SUN_LUX,
 };
-use vibe_editor::session::EditorSession;
+use vibe_editor::session::{EditorSession, SaveOutcome};
 use vibe_editor::shell::EditorShell;
+use vibe_editor::viewport::OrbitCamera;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{CameraExposure, Material};
 use vibe_scene::{SceneBuilderExt, SceneDocument};
@@ -224,4 +227,94 @@ fn req_editor_097_a_new_project_has_a_scene_in_daylight() {
     let names: Vec<&str> = document.entities.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(names, ["Sun", "Sky", "Camera"]);
     assert!(session.unsaved_scenes().is_empty(), "as it was made");
+}
+
+/// REQ-EDITOR-170, criterion 2: a new scene starts with the view the camera starts with.
+#[test]
+fn req_editor_170_a_new_scene_starts_with_the_start_view() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness_of(EditorShell::new(session(&dir)));
+    let start = OrbitCamera::default();
+    for item in ["New Scene", "New Empty Scene"] {
+        let camera = &mut harness.state_mut().session.camera;
+        camera.orbit(40.0, 30.0, 0.01);
+        camera.zoom(2.0, 0.1);
+        camera.set_speed(9.0);
+        click_menu(&mut harness, "File", item);
+        let camera = &harness.state().session.camera;
+        assert!(
+            camera.position().abs_diff_eq(start.position(), 1e-5),
+            "{item}"
+        );
+        assert_eq!(camera.target, start.target, "{item}");
+        assert!((camera.speed - 9.0).abs() < 1e-6, "{item}: the speed stays");
+    }
+}
+
+/// Saves the active scene of `session` to `file` and closes it.
+fn save_and_close(session: &mut EditorSession, file: &std::path::Path) {
+    let tab = session.scenes.active_scene().expect("a scene").tab_id();
+    let saved = session.save_active_scene_as(file, Instant::now());
+    assert_eq!(saved, SaveOutcome::Saved);
+    assert!(session.close_scene(tab));
+}
+
+/// REQ-EDITOR-170, criterion 3: a scene opened from a file is seen from its active camera;
+/// one without a camera, one already open and a switch to another scene leave the camera.
+#[test]
+fn req_editor_170_an_opened_scene_is_seen_from_its_camera() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    let (day, empty) = (
+        dir.path().join("Day.vscene"),
+        dir.path().join("Empty.vscene"),
+    );
+    session.new_daylight_scene();
+    save_and_close(&mut session, &day);
+    session.new_scene();
+    save_and_close(&mut session, &empty);
+    session.new_scene();
+
+    session.camera.orbit(-20.0, 10.0, 0.01);
+    assert!(session.open_scene(&day));
+    let forward = (CAMERA_TARGET - CAMERA_POSITION).normalize();
+    assert!(session.camera.eye().abs_diff_eq(CAMERA_POSITION, 1e-4));
+    assert!(session.camera.forward().abs_diff_eq(forward, 1e-4));
+
+    session.camera.orbit(-20.0, 10.0, 0.01);
+    let moved = session.camera.position();
+    assert!(session.open_scene(&empty));
+    assert_eq!(session.camera.position(), moved, "a scene without a camera");
+    assert!(session.open_scene(&day));
+    assert_eq!(session.camera.position(), moved, "a scene already open");
+    let other = session.scenes.iter().next().expect("a scene").tab_id();
+    assert!(session.activate_scene(other));
+    assert_eq!(session.camera.position(), moved, "a switch of scene");
+}
+
+/// REQ-EDITOR-170, criterion 4: the viewport shows a new scene with its sky above the horizon,
+/// in the upper part of the picture, and the ground with the grid below it.
+#[test]
+fn req_editor_170_the_viewport_shows_the_sky_of_a_new_scene() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir);
+    let scene = new_scene(&mut session);
+    let mut shell = shell_with(session, scene);
+    let picture = Viewport::new().render(&mut shell);
+    save("new_scene_start_view", &picture);
+    let [width, height] = SIZE;
+    let row = |part: f32| -> Vec<[u8; 4]> {
+        let y = (part * height as f32) as u32;
+        let xs = (8..width - 8).step_by(16);
+        xs.map(|x| picture.get_pixel(x, y).0).collect()
+    };
+    let blue = |[r, g, b, _]: [u8; 4]| b > r.saturating_add(20) && b >= g;
+    for part in [0.02, 0.1, 0.19] {
+        let pixels = row(part);
+        assert!(pixels.iter().all(|&p| blue(p)), "row {part}: {pixels:?}");
+    }
+    for part in [0.3, 0.6, 0.95] {
+        let pixels = row(part);
+        assert!(!pixels.iter().any(|&p| blue(p)), "row {part}: {pixels:?}");
+    }
 }

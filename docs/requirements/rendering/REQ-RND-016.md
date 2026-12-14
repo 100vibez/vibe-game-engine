@@ -47,9 +47,11 @@ The status becomes `Verified` when the maintainer accepts the differences of cri
 
 On 2026-12-12, on an RTX 2080 Super with Vulkan and Wayland, in a release build and a window of 2530×1378 pixels. A script inside the program sent the key events that the window sends, and the pictures of the window were saved and looked at: the six cameras, each of the eight effects off, moving and turning, the times of the passes, and the text hidden. With `V`, the present mode went from `Fifo` (60 FPS) to `Immediate` (134 FPS) and back. Not checked: real keys under a hand, and how the movement feels.
 
+On 2026-12-14 the maintainer ran the viewer on a Mac, after fetching the scene with the script, and found that the scene and the keyboard work well. The mouse was not mentioned.
+
 ### Criterion 5, the six cameras
 
-On 2026-12-12, `sponza-viewer pictures` drew each camera at 1920×1080. `Render_Main_A` to `Render_Main_F` show `PhysCamera001` to `PhysCamera006` in this order.
+On 2026-12-12, and again on 2026-12-14 with the light of #742 and the exposure of #741, `sponza-viewer pictures` drew each camera at 1920×1080. `Render_Main_A` to `Render_Main_F` show `PhysCamera001` to `PhysCamera006` in this order.
 
 **What matches.** The cameras: patches of 64×64 pixels were searched in the other picture by their edges. 298 of 324 were found, the others are too dark or too flat. 259 of them lie on the same pixel, and most of the rest within two. The textures are on the right parts, at the right size and in the right direction, and the stone, the plaster, the yellow ceiling and the inscription have the same patterns and similar colours.
 
@@ -57,10 +59,10 @@ On 2026-12-12, `sponza-viewer pictures` drew each camera at 1920×1080. `Render_
 
 | Difference | Cause |
 |---|---|
-| Our pictures are 2.0 to 2.6 times as bright on average, and the arcades are light where theirs are nearly black | Our light and exposure. The exposure follows the picture to a middle grey; without it (F7) the arcades are dark here, too. The ambient light of 0.1 reaches closed corners, and the curve of the tone mapping is probably another one |
-| Bluer walls in the upper half | Our sky is a saturated blue gradient. Theirs is the HDR sky, which comes with step 6 |
+| Our pictures are 1.6 to 2.2 times as bright on average, and the places in the sun lose their detail: 9% of the pixels are brighter than 0.8, and 3% of theirs | Exposure. Ours counts in stops and leaves out the brightest tenth, so it follows the shade, which fills most of each picture. Theirs was chosen by hand. The dark places are alike: the darkest tenth of the pixels is at sRGB 27 here and at 21 there |
+| Another colour of the light in the shade | Our sky is that of a clear day (REQ-RND-048). Theirs is an HDR picture |
 | Edges of the sunlight lie a little differently | Our sun. The node `SUN` of the file does not help: its light goes towards +Z, and the supplied pictures show light towards -Z |
-| The roof tiles are pale, the red door is bright | They are brighter in our picture, and the curve of the tone mapping takes colour from bright places |
+| The roof tiles are pale | They are brighter in our picture, and the curve of the tone mapping takes colour from bright places |
 | Lanterns have white panes instead of glass, and their bulbs are hidden | The file gives `lamp_glass_01` as opaque, with a grey of 0.61. Render_Main_E itself has blue panes, and `Render_Main_E_Fix` clear ones with a light inside |
 | No daylight through the holes of the shutter at the entrance | Probably the panes behind it: the file gives `glass` as opaque and black. Not checked further |
 | The metal doors are nearly black. Compared with the wall beside them they have a fourteenth of the brightness they have in the supplied picture | Not settled. The file says dark metal (metalness 0.81, reflectance about 4%), which is dark in any renderer that follows glTF. Reflections indoors come only from the coarse probes, and the tone mapping darkens dark places further. A path-traced picture would tell the parts apart |
@@ -68,9 +70,13 @@ On 2026-12-12, `sponza-viewer pictures` drew each camera at 1920×1080. `Render_
 
 Nothing was tuned for this comparison, and the renderer was not changed for it.
 
-**What differed and does not any more.** The relief of the stone was turned around from top to bottom: pits of the sunlit walls looked like bumps. The green channel of the normal maps of the file points down, as 3ds Max uses it, and glTF says up. All 23 maps show it: the slopes that they store fit together as one surface only with green pointing down. With the green channel negated in a copy of the textures, the correlation of the vertical changes of brightness with the supplied picture rose from 0.16 to 0.74 on the sunlit wall of camera 5, and from -0.19 to 0.70 on that of camera 6. Since #557 the script writes a setting beside each map that says so (REQ-RND-038), and the engine shows the pits. A copy of the scene from before gets the settings by running the script again with the same folder.
+**What differed and does not any more.** Until #742 the scene had a constant light of 0.1 everywhere, also in closed corners. The arcades were light where theirs are nearly black: the darkest tenth of the pixels was at sRGB 89. A path tracer showed that the engine does not need that light. The first camera was drawn with Blender Cycles, with a sun of 4, an even sky of 0.218 (a clear day has this ratio) and 8 bounces, and with the engine and its probes. The engine has 101% of the light of the whole picture. Sorted by the light of the path tracer, the brighter five tenths are within 7%, the next three have 1.1 to 1.3 times the light, and the darkest two 1.5 to 1.9 times, where the noise of the path tracer counts too. The other cameras were not compared.
+
+The relief of the stone was turned around from top to bottom: pits of the sunlit walls looked like bumps. The green channel of the normal maps of the file points down, as 3ds Max uses it, and glTF says up. All 23 maps show it: the slopes that they store fit together as one surface only with green pointing down. With the green channel negated in a copy of the textures, the correlation of the vertical changes of brightness with the supplied picture rose from 0.16 to 0.74 on the sunlit wall of camera 5, and from -0.19 to 0.70 on that of camera 6. Since #557 the script writes a setting beside each map that says so (REQ-RND-038), and the engine shows the pits. A copy of the scene from before gets the settings by running the script again with the same folder.
 
 ## Notes
+
+Since #742 the light has real values: a sun of 100,000 lux, the sky of a clear day, and a camera with EV100 10. Pictures and times of the benchmark from before and after cannot be compared. The scenes of `vibe-reference` keep a sun of 4 and an even sky, because they compare light before the exposure.
 
 Depends on REQ-RND-009 to REQ-RND-012 for the materials, and on REQ-RND-015 for measuring.
 

@@ -85,6 +85,7 @@ pub fn new(name: &'static str, fov: f32, path: Path) -> Scene {
 fn sponza_courtyard(model: &str) -> Scene {
     let mut document = SceneDocument::new("sponza");
     let camera = document.spawn("Camera");
+    let camera = camera.component("CameraExposure", &sponza_viewer::camera_exposure());
     let _ = camera.camera_perspective(PATH_FOV_DEGREES).build();
     sponza_viewer::spawn(&mut document, model);
     Scene {
