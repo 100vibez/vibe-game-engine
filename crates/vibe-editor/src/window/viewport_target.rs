@@ -12,9 +12,6 @@ const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// How egui reads the same texture. It mixes colours as they are stored, and the GPU would
 /// turn those of an sRGB texture into linear light, which shows the picture too dark.
 const SHOWN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-/// How much nearer than it is the grid counts, as a share of the distance, so that it is
-/// seen on a floor that lies in its plane.
-const GRID_LIFT: f32 = 0.002;
 
 /// The texture that the pane shows, and what draws into it.
 pub struct ViewportTarget {
@@ -127,10 +124,9 @@ impl ViewportTarget {
     fn draw_over(&mut self, shell: &EditorShell) {
         let session = &shell.session;
         if session.show_grid {
-            let aspect = self.size[0] as f32 / self.size[1] as f32;
-            let mut view_proj = session.camera.view_projection_matrix(aspect);
-            view_proj.w_axis.z -= session.camera.near * GRID_LIFT;
-            self.grid.update_camera(&self.queue, view_proj);
+            let scale = pixels_per_point(shell.viewport.rect, self.size);
+            self.grid
+                .update(&self.queue, &session.camera, self.size, scale);
             self.scene.renderer().draw_depth(&self.textures.depth);
             let mut encoder = self.encoder();
             self.draw_grid(&mut encoder);
@@ -268,6 +264,16 @@ impl Textures {
             depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
             color,
         }
+    }
+}
+
+/// How many pixels of the picture make a point of the pane: 1 before the pane was laid out.
+fn pixels_per_point(pane: egui::Rect, [_, height]: [u32; 2]) -> f32 {
+    let points = pane.height();
+    if points.is_finite() && points > 0.0 {
+        height as f32 / points
+    } else {
+        1.0
     }
 }
 

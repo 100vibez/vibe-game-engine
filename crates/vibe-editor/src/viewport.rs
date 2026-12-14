@@ -1,7 +1,7 @@
 //! The camera of the viewport: it orbits a focus point, flies, and draws in perspective or
 //! orthographic projection (REQ-EDITOR-004, REQ-EDITOR-142, REQ-EDITOR-144).
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 use glam::{Mat4, Quat, Vec2, Vec3};
 use vibe_renderer::{Camera, CameraView, Projection};
@@ -18,6 +18,13 @@ pub const SPEED_RANGE: (f32, f32) = (0.1, 100.0);
 pub const SPEED_STEP: f32 = 1.25;
 /// The highest the orbit lifts the camera, short of straight above, where it would flip.
 const PITCH_LIMIT: f32 = FRAC_PI_2 - 0.01;
+/// The vertical field of view the camera starts with: 45 degrees.
+const START_FOV: f32 = FRAC_PI_4;
+/// How far the camera starts from the origin, in metres.
+const START_DISTANCE: f32 = 10.0;
+/// Where the horizon of the view the camera starts with lies: this part of the height of the
+/// picture below its top edge (REQ-EDITOR-170).
+pub const START_HORIZON: f32 = 0.25;
 
 /// A view along an axis of the world: the camera stands on that side of its focus point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,14 +117,24 @@ pub struct OrbitCamera {
     pub speed: f32,
 }
 
+/// The pitch at which a perspective camera with the vertical field of view `fov` sees the
+/// horizon `below_top` of the height of its picture below the top edge.
+fn pitch_with_horizon_at(below_top: f32, fov: f32) -> f32 {
+    ((1.0 - 2.0 * below_top) * (fov / 2.0).tan()).atan()
+}
+
+/// The view the camera starts with (REQ-EDITOR-170): it looks at the origin from 45 degrees
+/// between +X and +Z, a little downwards, so that the horizon lies in the upper part of the
+/// picture, the sky above it and the ground below it. The eye stands about 2 metres above the
+/// ground, as the camera of a new scene does.
 impl Default for OrbitCamera {
     fn default() -> Self {
         Self {
             target: Vec3::ZERO,
-            distance: 10.0,
-            yaw: std::f32::consts::FRAC_PI_4,
-            pitch: std::f32::consts::FRAC_PI_6,
-            fov: std::f32::consts::FRAC_PI_4,
+            distance: START_DISTANCE,
+            yaw: FRAC_PI_4,
+            pitch: pitch_with_horizon_at(START_HORIZON, START_FOV),
+            fov: START_FOV,
             near: 0.1,
             far: 1000.0,
             orthographic: false,
@@ -281,6 +298,18 @@ impl OrbitCamera {
         (aligned.forward().dot(forward) > 1.0 - 1e-6).then_some(view)
     }
 
+    /// Stands at `eye` and looks along `forward`, in perspective, turning around the point
+    /// the start view's distance (10 m) ahead (REQ-EDITOR-170). A direction straight up or down is turned
+    /// to the highest or lowest the orbit allows.
+    pub fn look_from(&mut self, eye: Vec3, forward: Vec3) {
+        let forward = forward.normalize_or(Vec3::NEG_Z);
+        self.yaw = (-forward.x).atan2(-forward.z);
+        self.pitch = (-forward.y).asin().clamp(-PITCH_LIMIT, PITCH_LIMIT);
+        self.distance = START_DISTANCE;
+        self.orthographic = false;
+        self.target = eye - self.rotation() * Vec3::Z * self.distance;
+    }
+
     /// Focuses on a specific position.
     pub fn focus_on(&mut self, position: Vec3) {
         self.target = position;
@@ -394,6 +423,51 @@ mod tests {
         }
         camera.orthographic = false;
         assert_eq!(camera.axis_view(), None);
+    }
+
+    /// REQ-EDITOR-170, criterion 1: the start view has the horizon a quarter of the height
+    /// below the top edge, the origin in the middle and the ground at the bottom edge.
+    #[test]
+    fn req_editor_170_the_start_view_has_the_horizon_in_the_upper_part() {
+        let camera = OrbitCamera::default();
+        let size = Vec2::new(1600.0, 900.0);
+        let view = camera.view(size);
+        let eye = camera.eye();
+        let ahead = Vec3::new(camera.forward().x, 0.0, camera.forward().z).normalize();
+        // A point as far as the camera sees, at the height of its eye: on the horizon.
+        let horizon = view.point_of(eye + ahead * 900.0).expect("in front");
+        assert!(
+            (horizon.y / size.y - START_HORIZON).abs() < 0.01,
+            "{horizon}"
+        );
+        let origin = view.point_of(Vec3::ZERO).expect("in front");
+        assert!(origin.distance(size / 2.0) < 1.0, "the origin at {origin}");
+        let bottom = view.ray((size.x / 2.0, size.y));
+        assert!(bottom.direction.y < 0.0, "the bottom edge shows the ground");
+        assert!((1.5..2.5).contains(&eye.y), "the eye {} m high", eye.y);
+    }
+
+    /// REQ-EDITOR-170, criterion 3: the camera looks from a place along a direction.
+    #[test]
+    fn req_editor_170_the_camera_looks_from_a_place_along_a_direction() {
+        let mut camera = OrbitCamera {
+            orthographic: true,
+            ..Default::default()
+        };
+        let eye = Vec3::new(1.0, 1.6, 3.0);
+        for forward in [
+            Vec3::NEG_Z,
+            Vec3::new(1.0, -0.5, 0.3),
+            Vec3::new(-2.0, 0.2, 1.0),
+        ] {
+            camera.look_from(eye, forward);
+            assert!(close(camera.eye(), eye), "{forward}");
+            assert!(close(camera.forward(), forward.normalize()), "{forward}");
+            assert!(!camera.orthographic);
+        }
+        camera.look_from(eye, Vec3::NEG_Y);
+        assert!(close(camera.eye(), eye));
+        assert!(camera.forward().y < -0.99);
     }
 
     #[test]

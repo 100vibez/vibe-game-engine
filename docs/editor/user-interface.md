@@ -113,7 +113,7 @@ The arrangement is saved when the window closes and restored at the next start. 
 
 The viewport shows the active scene from an orbit camera, drawn by the engine as a game draws it: meshes, materials, lights, shadows and the sky, with the [render settings of the project](projects-and-scenes.md#project-settings). The picture fills the pane, and its controls float over it in rounded groups.
 
-- A grid lies on the XZ plane, 100 units across, with a line every unit and a brighter line every 10 units. The X axis is red and the Z axis is blue.
+- A grid lies on the XZ plane and reaches the horizon, with a line every metre and a brighter line every 10 metres. Where the lines of a metre would come closer together than a few pixels, they fade out and those of 10 metres take their place, and so on by tens; near the horizon the lines become an even tone. The X axis is red and the Z axis is blue. An orthographic view from the front, the back or a side has the grid across the axis it looks along, with the Y axis green.
 - A selected entity has an orange outline around its mesh, also where another mesh hides it.
 - An enabled entity that a game draws nothing for has a marker, which has the same size at any distance: the icon of its kind on a disc of the kind's colour, with a dark ring around it. The kind and its icon are those of the entity's row in the Hierarchy. The marker of a selected entity has an orange ring. A mesh whose file cannot be read, and a Cube, Plane or Sphere without a `Material`, has a marker too.
 - A scene without a light is lit by a light that the engine adds, as in a game. It is not part of the scene, and it is gone when the scene gets a light.

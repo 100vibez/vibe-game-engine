@@ -7,6 +7,7 @@ use vibe_editor::session::{PictureReport, UnreadableFile};
 use vibe_editor::shell::theme::tokens::{
     KIND_CAMERA, KIND_LIGHT, KIND_OTHER, TEXT_ON_KIND, VIEWPORT_SELECTION,
 };
+use vibe_editor::viewport::OrbitCamera;
 use vibe_renderer::{Camera, PointLight};
 use vibe_scene::SceneDocument;
 
@@ -140,7 +141,8 @@ fn req_editor_071_a_click_selects_the_nearest_mesh_or_marker() {
     let dir = TempDir::new().expect("temp dir");
     let (mut scene, entities) = three_without_a_mesh();
     // A ball in front of the empty entity, as the camera sees it, and one behind it.
-    let towards = Vec3::new(1.0, 0.8, 1.0).normalize();
+    let camera = OrbitCamera::default();
+    let towards = (camera.eye() - camera.target).normalize();
     let empty = entities[2].0;
     let behind = scene.spawn("Behind").mesh_sphere();
     let behind = behind.position_vec(empty - towards * 2.0).color([1.0; 4]);

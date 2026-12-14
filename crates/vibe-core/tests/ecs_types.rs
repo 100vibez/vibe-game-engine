@@ -47,6 +47,19 @@ fn req_core_007_an_entity_is_small_and_can_be_copied_compared_ordered_hashed_and
 }
 
 #[test]
+fn req_core_007_of_two_entities_the_one_that_was_made_later_is_the_greater() {
+    let mut world = World::new();
+    let made: Vec<Entity> = (0..100).map(|_| world.spawn_empty()).collect();
+
+    assert!(made.windows(2).all(|pair| pair[0] < pair[1]), "{made:?}");
+
+    // An entity that takes the place of a removed one is still the later one.
+    world.despawn(made[40]);
+    let again = world.spawn_empty();
+    assert!(made.iter().all(|entity| *entity < again), "{again:?}");
+}
+
+#[test]
 fn req_core_007_a_query_gives_the_entities_that_the_world_gave_each_with_its_components() {
     let mut world = World::new();
     let mut expected = Vec::new();

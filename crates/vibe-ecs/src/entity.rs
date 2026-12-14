@@ -31,7 +31,10 @@ use bevy_ecs::world::World as LibraryWorld;
 /// let seen: Vec<Entity> = healths.iter(&world).map(|(entity, _)| entity).collect();
 /// assert_eq!(seen, vec![hero]);
 /// ```
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+///
+/// Entities have an order. Of two entities of a world that removed no entity, the one
+/// that was made later is the greater.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct Entity(LibraryEntity);
 
@@ -42,6 +45,25 @@ impl Entity {
 
     pub(crate) fn library(self) -> LibraryEntity {
         self.0
+    }
+
+    /// What the order of entities compares: how many times the place of the entity in
+    /// the world was used before, and then the place. The library has an order of its
+    /// own, which says nothing about which entity is the later one.
+    fn order(self) -> (u32, u32) {
+        (self.0.generation().to_bits(), self.0.index())
+    }
+}
+
+impl Ord for Entity {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.order().cmp(&other.order())
+    }
+}
+
+impl PartialOrd for Entity {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
     }
 }
 
@@ -67,9 +89,9 @@ unsafe impl WorldQuery for Entity {
         <LibraryEntity as WorldQuery>::shrink_fetch(fetch);
     }
 
-    unsafe fn init_fetch<'w>(
+    unsafe fn init_fetch<'w, 's>(
         world: UnsafeWorldCell<'w>,
-        state: &Self::State,
+        state: &'s Self::State,
         last_run: Tick,
         this_run: Tick,
     ) -> Self::Fetch<'w> {
@@ -79,9 +101,9 @@ unsafe impl WorldQuery for Entity {
 
     const IS_DENSE: bool = <LibraryEntity as WorldQuery>::IS_DENSE;
 
-    unsafe fn set_archetype<'w>(
+    unsafe fn set_archetype<'w, 's>(
         fetch: &mut Self::Fetch<'w>,
-        state: &Self::State,
+        state: &'s Self::State,
         archetype: &'w Archetype,
         table: &'w Table,
     ) {
@@ -89,12 +111,16 @@ unsafe impl WorldQuery for Entity {
         unsafe { <LibraryEntity as WorldQuery>::set_archetype(fetch, state, archetype, table) }
     }
 
-    unsafe fn set_table<'w>(fetch: &mut Self::Fetch<'w>, state: &Self::State, table: &'w Table) {
+    unsafe fn set_table<'w, 's>(
+        fetch: &mut Self::Fetch<'w>,
+        state: &'s Self::State,
+        table: &'w Table,
+    ) {
         // SAFETY: the caller keeps the contract of the library's function.
         unsafe { <LibraryEntity as WorldQuery>::set_table(fetch, state, table) }
     }
 
-    fn update_component_access(state: &Self::State, access: &mut FilteredAccess<ComponentId>) {
+    fn update_component_access(state: &Self::State, access: &mut FilteredAccess) {
         <LibraryEntity as WorldQuery>::update_component_access(state, access);
     }
 
@@ -118,19 +144,22 @@ unsafe impl WorldQuery for Entity {
 unsafe impl QueryData for Entity {
     const IS_READ_ONLY: bool = <LibraryEntity as QueryData>::IS_READ_ONLY;
     type ReadOnly = Self;
-    type Item<'w> = Entity;
+    type Item<'w, 's> = Entity;
 
-    fn shrink<'wlong: 'wshort, 'wshort>(item: Self::Item<'wlong>) -> Self::Item<'wshort> {
+    fn shrink<'wlong: 'wshort, 'wshort, 's>(
+        item: Self::Item<'wlong, 's>,
+    ) -> Self::Item<'wshort, 's> {
         item
     }
 
-    unsafe fn fetch<'w>(
+    unsafe fn fetch<'w, 's>(
+        state: &'s Self::State,
         fetch: &mut Self::Fetch<'w>,
         entity: LibraryEntity,
         table_row: TableRow,
-    ) -> Self::Item<'w> {
+    ) -> Self::Item<'w, 's> {
         // SAFETY: the caller keeps the contract of the library's function.
-        Entity(unsafe { <LibraryEntity as QueryData>::fetch(fetch, entity, table_row) })
+        Entity(unsafe { <LibraryEntity as QueryData>::fetch(state, fetch, entity, table_row) })
     }
 }
 

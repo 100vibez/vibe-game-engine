@@ -8,10 +8,17 @@ description = "The entity component system of the Vibe game engine: the border t
 # The dependencies that only this crate may name (ADR-0012). `scripts/code_standards.py`
 # reads the list and counts every line of another file that names one of them.
 [package.metadata.vibe]
-private-dependencies = ["bevy_ecs"]
+private-dependencies = ["bevy_ecs", "bevy_utils"]
+
+# `bevy_utils` is listed for one of its features and is not named in the code, so the
+# nightly check for unused dependencies is told to pass over it.
+[package.metadata.cargo-udeps.ignore]
+normal = ["bevy_utils"]
 
 [dependencies]
-bevy_ecs = { version = "0.16", default-features = false, features = ["std"] }
+bevy_ecs = { version = "0.17", default-features = false, features = ["std"] }
+# Not used by name: its feature keeps the names of the systems, which the engine shows.
+bevy_utils = { version = "0.17", default-features = false, features = ["debug"] }
 log.workspace = true
 
 [dev-dependencies]
