@@ -8,6 +8,7 @@
 //! GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
 mod active_camera;
+mod air_model;
 mod ambient_occlusion;
 mod blended_order;
 mod camera_and_meshes;
@@ -21,6 +22,7 @@ mod exposure;
 mod game_features;
 #[path = "../gpu_driver/mod.rs"]
 mod gpu_driver;
+mod horizon;
 mod indirect_light;
 mod lamps;
 mod lighting;

@@ -4,7 +4,9 @@
 // Technique" (Computer Graphics Forum 39(4), EGSR 2020): a table of the transmittance, a table
 // of the light that is scattered more than once, and a march along each ray of the view. The
 // table of the transmittance is laid out as in Bruneton and Neyret 2008, "Precomputed
-// Atmospheric Scattering" (EGSR 2008).
+// Atmospheric Scattering" (EGSR 2008). The ground below the horizon is lit by the sun and by
+// the sky, as in Bruneton and Neyret 2008, equations 14 and 15, from a third table: the light
+// of the sky on the ground.
 //
 // Lengths are in kilometres. The light is that of a sun with an illuminance of 1 at the top of
 // the air; `sky_light` scales it to the sun of the scene.
@@ -132,6 +134,13 @@ fn multiple_scattering(height: f32, mu_sun: f32) -> vec3<f32> {
     return textureSampleLevel(multiple_table, table_sampler, place, 0.0).rgb;
 }
 
+/// The illuminance that the sky gives the ground, for the cosine of the sun from the zenith
+/// there: the table that `ground_texel` draws.
+fn sky_on_ground(mu_sun: f32) -> vec3<f32> {
+    let place = vec2<f32>(mu_sun * 0.5 + 0.5, 0.5);
+    return textureSampleLevel(ground_table, table_sampler, place, 0.0).rgb;
+}
+
 /// What a march along a ray finds: the light that reaches its start, and the part of the
 /// light that is scattered towards it per unit of light that arrives everywhere.
 struct March {
@@ -141,7 +150,8 @@ struct March {
 
 /// Marches from a place along `direction` with the sun at `sun`. With `isotropic`, every
 /// direction scatters alike and the light that is scattered more than once is left out, as
-/// the table of it needs (Hillaire 2020, section 5.5).
+/// the table of it needs (Hillaire 2020, section 5.5); the ground is then lit by the sun
+/// only. Otherwise the ground is lit by the sun and by the sky.
 fn march(place: vec3<f32>, direction: vec3<f32>, sun: vec3<f32>, steps: i32, isotropic: bool) -> March {
     let r = length(place);
     let mu = dot(place, direction) / r;
@@ -186,7 +196,10 @@ fn march(place: vec3<f32>, direction: vec3<f32>, sun: vec3<f32>, steps: i32, iso
         let end = place + direction * far;
         let up = normalize(end);
         let mu_sun = dot(up, sun);
-        let lit = sun_transmittance(length(end), mu_sun) * max(mu_sun, 0.0);
+        var lit = sun_transmittance(length(end), mu_sun) * max(mu_sun, 0.0);
+        if !isotropic {
+            lit += sky_on_ground(mu_sun);
+        }
         result.light += through * lit * GROUND_ALBEDO / ATMOSPHERE_PI;
     }
     return result;
@@ -242,4 +255,26 @@ fn multiple_texel(place: vec2<f32>) -> vec3<f32> {
     // its average.
     let f = transfer / count;
     return second / count / (vec3<f32>(1.0) - f);
+}
+
+/// A place of the table of the light of the sky on the ground (Bruneton and Neyret 2008,
+/// equation 15): the illuminance that the sky above gives a horizontal surface on the
+/// ground, for a sun of 1 at the top of the air. It reads the other two tables.
+fn ground_texel(place: vec2<f32>) -> vec3<f32> {
+    let mu_sun = place.x * 2.0 - 1.0;
+    let sun = vec3<f32>(sqrt(max(1.0 - mu_sun * mu_sun, 0.0)), mu_sun, 0.0);
+    let start = vec3<f32>(0.0, BOTTOM, 0.0);
+    var sum = vec3<f32>(0.0);
+    // Directions with the density of the cosine, so that the illuminance is pi times the
+    // average of their light.
+    let side = 16;
+    for (var i = 0; i < side * side; i = i + 1) {
+        let u = (f32(i % side) + 0.5) / f32(side);
+        let v = (f32(i / side) + 0.5) / f32(side);
+        let phi = 2.0 * ATMOSPHERE_PI * u;
+        let sin_theta = sqrt(v);
+        let direction = vec3<f32>(cos(phi) * sin_theta, sqrt(1.0 - v), sin(phi) * sin_theta);
+        sum += march(start, direction, sun, 40, false).light;
+    }
+    return sum * ATMOSPHERE_PI / f32(side * side);
 }
