@@ -4,13 +4,13 @@ All features and functions of an entity component system that we know of, and fo
 
 The list was made for the [study of the ECS](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ecs.md), from published talks, papers and documentation. It shows **what exists**. What Vibe builds, and where the border to the library is, is decided in [ADR-0012](../decisions/ADR-0012-ecs-border.md).
 
-Last compared with the code: 2026-12-09. The column of the library was read again for the upgrades to 0.16 and to 0.17 on 2026-12-14: eleven rows changed.
+Last compared with the code: 2026-12-09. The column of the library was read again for the upgrades to 0.16, 0.17 and 0.18 on 2026-12-14: twelve rows changed.
 
 ## How to read it
 
 | Column | Meaning |
 |---|---|
-| **Library** | Version 0.17.3 of the ECS library, the version that the engine builds with. A version number after "No" is the later version that added the feature; "Since 0.16" and "Since 0.17" mark a feature that came with an upgrade from 0.15 |
+| **Library** | Version 0.18.1 of the ECS library, the version that the engine builds with. A version number after "No" is the later version that added the feature; "Since" and a version mark a feature that came with an upgrade from 0.15 |
 | **Engine** | Whether the engine uses the feature, or has it by code of its own |
 | **Matters for** | The work that needs it, where one is known. Empty does not mean that it is not useful |
 
@@ -106,7 +106,7 @@ What each feature costs is in the study, section 1.
 | Main-thread pinning | Platform handles | ✅&nbsp;Yes. Data that is not `Send` | ❌&nbsp;No |  |
 | Ambiguity detection | Finds order bugs | ✅&nbsp;Yes | ✅&nbsp;Yes. `App::check_order` and `App::unordered_systems`; a test keeps the systems of the engine free of them |  |
 | Deterministic/single-thread executor; seeded shuffle | Reproducibility, tests | 🟡&nbsp;Partly. A single-thread executor. Seeded shuffle came in 0.20 | ✅&nbsp;Yes. One thread; the order comes from the stated orders, not from the order of adding |  |
-| Add/remove systems at run time | Plugins, hot reload | ❌&nbsp;No. 0.18 | ❌&nbsp;No |  |
+| Add/remove systems at run time | Plugins, hot reload | ✅&nbsp;Yes. Since 0.18 | ❌&nbsp;No |  |
 | States and state-scoped entities | Game-mode structure | ❌&nbsp;No. In another crate of the same project | ❌&nbsp;No |  |
 | Resources (singletons) | Global data with access tracking | ✅&nbsp;Yes | ✅&nbsp;Yes. 27 resource types |  |
 | Resources stored as entities | Uniform hooks/reflection | ❌&nbsp;No. 0.19 | ❌&nbsp;No |  |
@@ -148,7 +148,7 @@ What each feature costs is in the study, section 1.
 
 | | ✅&nbsp;Yes | 🟡&nbsp;Partly | ❌&nbsp;No |
 |---|---|---|---|
-| The library, 0.17.3 | 51 | 8 | 60 |
+| The library, 0.18.1 | 52 | 8 | 59 |
 | The engine | 19 | 10 | 90 |
 
 Of 119 features. A feature that the library has and the engine does not use costs nothing to start using. A feature that the library does not have is built in the engine, comes with a later version of the library, or is left out.
