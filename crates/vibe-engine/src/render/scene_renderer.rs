@@ -179,6 +179,12 @@ impl SceneRenderer {
         self.run(target, seconds, false).map(|_| ())
     }
 
+    /// How much work the last picture gave the GPU: its draw calls, triangles and uploads.
+    #[must_use]
+    pub fn frame_counts(&self) -> vibe_renderer::work::FrameCounts {
+        self.state.frame_counts()
+    }
+
     /// Draws one picture, and measures each pass if that is asked for.
     pub(super) fn run(
         &mut self,

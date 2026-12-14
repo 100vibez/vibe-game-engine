@@ -18,14 +18,6 @@ use crate::world_transform::{places, world_matrix};
 
 use super::{EditorSession, NoticeLevel};
 
-/// The names of the components that are lights.
-const LIGHTS: [&str; 4] = [
-    "DirectionalLight",
-    "PointLight",
-    "SpotLight",
-    "AmbientLight",
-];
-
 /// What the last picture of the active scene does not show, as its renderer says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PictureReport {
@@ -70,15 +62,7 @@ pub(crate) enum Look {
     /// when it has one.
     Mesh(MeshSource, Option<bool>),
     /// The engine draws nothing for it.
-    Marker(MarkerKind),
-}
-
-/// The kinds of entities that have a marker of their own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum MarkerKind {
-    Light,
-    Camera,
-    Other,
+    Marker,
 }
 
 impl EditorSession {
@@ -237,7 +221,7 @@ fn look_of(entity: &EntityData, unreadable: &HashSet<&str>) -> Look {
         MeshSource::Asset(path) => !unreadable.contains(AssetPath::new(path.as_str()).as_str()),
     });
     let Some(source) = drawn else {
-        return Look::Marker(marker_of(entity));
+        return Look::Marker;
     };
     // The engine shows both sides of what one can see through.
     let both_sides = material.map(|material| {
@@ -256,14 +240,4 @@ fn mesh_of(entity: &EntityData) -> Option<MeshSource> {
     Mesh::deserialize(data.as_json())
         .ok()
         .map(|mesh| mesh.source)
-}
-
-fn marker_of(entity: &EntityData) -> MarkerKind {
-    if LIGHTS.iter().any(|name| entity.has_component(name)) {
-        MarkerKind::Light
-    } else if entity.has_component("Camera") {
-        MarkerKind::Camera
-    } else {
-        MarkerKind::Other
-    }
 }
