@@ -161,7 +161,7 @@ fn ambient_light_brightens_everything() {
 #[test]
 fn metal_reflects_the_sky() {
     let mut scene = TestScene::new(Vec3::new(0.0, 0.5, 6.0), Vec3::ZERO);
-    scene.sphere(Vec3::ZERO, 3.0, mirror(Vec3::ONE));
+    scene.sky().sphere(Vec3::ZERO, 3.0, mirror(Vec3::ONE));
     let shot = require_gpu!(scene.shoot("ibl_metal", &config(), 1));
     let up = shot.color(Vec3::new(0.0, 1.1, 0.9));
     let down = shot.color(Vec3::new(0.0, -1.1, 0.9));
