@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use vibe_core::ecs::World;
 
 use super::cells::{self, load_points, OpenCell};
+use super::layers::layer_of;
 use super::parts::Part;
 use super::reading::{Read, ReadId, ReadWorld, What};
 use super::{settings_of, WorldRequest, WorldState, Worlds};
@@ -51,10 +52,14 @@ impl Worlds {
                 return self.fail(world, request, &name, error);
             }
         };
-        for warning in insert_settings_of(world, &packed.settings) {
-            log::warn!("World '{}': {warning}", packed.name);
-        }
         open.name = packed.name;
+        if let Err(error) = open.name_layers(packed.layers) {
+            let name = open.name.clone();
+            return self.fail(world, request, &name, error);
+        }
+        for warning in insert_settings_of(world, &packed.settings) {
+            log::warn!("World '{}': {warning}", open.name);
+        }
         open.cells = packed.cells.into_iter().map(OpenCell::new).collect();
         open.always_loaded = Part::read(packed.always_loaded);
     }
@@ -75,12 +80,21 @@ impl Worlds {
         }
         cell.part = match units {
             Ok(units) => Part::read(units),
-            Err(error) => failed_cell(&open.name, cell.of.cell, error),
+            Err(error) => {
+                log_failed_cell(
+                    &open.name,
+                    layer_of(&open.layers, &cell.of),
+                    cell.of.cell,
+                    &error,
+                );
+                Part::Failed(Arc::new(error))
+            }
         };
     }
 
-    /// For each open world: removes the cells that no load point is near, and gives the
-    /// cells that a load point is near to the thread, the nearest first.
+    /// For each open world: removes the cells that no load point is near and those of
+    /// the layers that are off, and gives the cells that a load point is near to the
+    /// thread, the nearest first.
     pub(super) fn keep_near(&mut self, world: &mut World, pack: &Arc<PackedScenes>) {
         let points = load_points(world);
         let settings = settings_of(world);
@@ -88,13 +102,15 @@ impl Worlds {
             if !matches!(open.always_loaded, Part::Loaded(_)) {
                 continue;
             }
-            for index in cells::keep_near(world, &mut open.cells, &points, settings) {
+            let near = cells::keep_near(world, &mut open.cells, &open.layers, &points, settings);
+            for index in near {
                 let cell = &mut open.cells[index];
-                let what = What::Cell(open.name.clone(), cell.of.cell);
+                let what = What::Cell(open.name.clone(), cell.of.layer, cell.of.cell);
                 let read = self.reader.send(pack, what);
                 self.reads.insert(read, (*request, Some(index)));
                 cell.part = Part::Reading(read);
             }
+            open.layers.iter_mut().for_each(|layer| layer.seen = true);
         }
     }
 
@@ -152,7 +168,8 @@ impl Worlds {
             }
             (Part::Failed(error), Some(cell)) => {
                 let error = Arc::clone(error);
-                log_failed_cell(&open.name, open.cells[cell].of.cell, &error);
+                let of = &open.cells[cell].of;
+                log_failed_cell(&open.name, layer_of(&open.layers, of), of.cell, &error);
             }
             (Part::Failed(error), None) => {
                 let (name, error) = (open.name.clone(), Arc::clone(error));
@@ -166,15 +183,12 @@ impl Worlds {
     }
 }
 
-fn log_failed_cell(name: &str, cell: Cell, error: &SceneError) {
+fn log_failed_cell(name: &str, layer: Option<&str>, cell: Cell, error: &SceneError) {
     let Cell { level, x, z } = cell;
+    let layer = layer.map(|layer| format!(" of the layer '{layer}'"));
+    let layer = layer.unwrap_or_default();
     log::error!(
-        "The cell at level {level}, x {x}, z {z} of the world '{name}' is not loaded: {error}"
+        "The cell at level {level}, x {x}, z {z}{layer} of the world '{name}' is not loaded: \
+         {error}"
     );
-}
-
-/// A cell that could not be read, written to the log.
-fn failed_cell(name: &str, cell: Cell, error: SceneError) -> Part {
-    log_failed_cell(name, cell, &error);
-    Part::Failed(Arc::new(error))
 }

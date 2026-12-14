@@ -139,14 +139,13 @@ So REQ-SCENE-034 is not followed in one point: an entity of no layer that is too
 
 **The report** (criterion 8). `WorldParts::layers()` gives each layer, in the order of the names, with the number of its units. The number of the entities that are always loaded is the length of `WorldParts::always_loaded`, as before. The report of the build of a pack has both in `BuiltWorldReport::parts`.
 
-**In a game every layer is off.** A world that is opened from a pack has the cells with content of no layer, and no entry of a layer is read. A world that is opened from its text scene is spawned without the content of its layers: `SceneSpawner::spawn_without_layers_reporting` leaves out each entity with the mark and every entity under it. Turning a layer on and off is REQ-SCENE-038, which is not built.
+**In a game a layer is off** until the game turns it on. A world that is opened from a pack reads no entry of a layer that is off. A world that is opened from its text scene is spawned without the content of its layers: `SceneSpawner::spawn_without_layers_reporting` leaves out each entity with the mark and every entity under it. Turning a layer on and off is REQ-SCENE-038, which issue #652 built.
 
 **A scene that is spawned as a scene** (criterion 9) spawns the content of its layers too.
 
 **Limits.**
 
-- A game cannot turn a layer on, so the content of a layer is in no running world yet.
-- The errors of the build are found by the build. A world that is opened from its text scene is not checked for them: a mark under a mark there is left out with the content of the mark over it, and a setting of the scene inside a layer is read.
+- The errors of the build are found by the build. A world that is opened from its text scene is not checked for them, but for one: a mark of a layer whose data is not a name fails the request, with `SceneError::LayerName`. A mark of a layer under a mark of a layer there gives the entity to the layer of the nearest mark, and a setting of the scene inside a layer is read.
 - An entity that is not enabled is not spawned (REQ-SCENE-004), so its mark names no layer.
 - The entity over the content of a layer is always loaded, so it is in the running world while the layer is off.
 

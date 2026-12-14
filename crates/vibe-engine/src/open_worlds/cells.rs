@@ -7,6 +7,7 @@ use std::time::Duration;
 use vibe_core::ecs::{With, World};
 use vibe_core::{GlobalTransform, Parent, Transform};
 
+use super::layers::Layer;
 use super::parts::Part;
 use crate::math::Vec3;
 use crate::scene::{AxisBox, CellOfWorld, SceneError, SceneHandle};
@@ -154,12 +155,14 @@ fn to_the_nearest(points: &[Vec3], bounds: AxisBox) -> f32 {
 }
 
 /// Finds the distance from each cell of a world to the nearest load point. Takes out the
-/// cells that no load point is near: a loaded cell is removed, and one that is on its way
-/// is dropped. Gives the cells that are not loaded and that a load point is near, the
-/// nearest first, by their places among the cells.
+/// cells that no load point is near, and those of a layer that is off: a loaded cell is
+/// removed, and one that is on its way is dropped. Gives the cells that are not loaded and
+/// that a load point is near, the nearest first, by their places among the cells. A cell
+/// of a layer that is off is not among them.
 pub(super) fn keep_near(
     world: &mut World,
     cells: &mut [OpenCell],
+    layers: &[Layer],
     points: &[Vec3],
     settings: WorldLoadSettings,
 ) -> Vec<usize> {
@@ -169,6 +172,11 @@ pub(super) fn keep_near(
     for (index, cell) in cells.iter_mut().enumerate() {
         let twice = 2f32.powi(cell.of.cell.level as i32);
         cell.nearest = to_the_nearest(points, cell.of.bounds);
+        let is_on = |layer: u32| layers.get(layer as usize).is_some_and(|layer| layer.on);
+        if !cell.of.layer.is_none_or(is_on) {
+            cell.part.remove(world);
+            continue;
+        }
         match cell.part {
             Part::NotLoaded if cell.nearest < load * twice => wanted.push(index),
             Part::NotLoaded | Part::Failed(_) => {}

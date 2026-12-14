@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-037 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine`, `vibe-scene` |
 
@@ -40,7 +40,7 @@ Tests named `req_scene_037_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 
 ### As built (issue #584)
 
-A game opens a world and its cells follow the load points: criteria 1 to 14. **Open, so the status is `Accepted`:** "every layer on" of criterion 12 waits for REQ-SCENE-038. Since issue #648 a world can have layers (REQ-SCENE-035), and every layer is off in a game: a world from a pack has the cells with content of no layer, and a world from its text scene is spawned without the content of its layers (criterion 14, `req_scene_035_a_game_has_none_of_the_content_of_a_layer` and `req_scene_035_a_world_from_its_text_scene_has_none_of_the_content_of_a_layer`). No layer can be turned on yet, so criterion 12 is tested for a world without layers.
+A game opens a world and its cells follow the load points: criteria 1 to 14. Since issue #648 a world can have layers (REQ-SCENE-035), and a layer is off until the game turns it on: a world from a pack reads no entry of a layer that is off, and a world from its text scene is spawned without the content of such a layer (criterion 14, `req_scene_035_a_game_has_none_of_the_content_of_a_layer` and `req_scene_035_a_world_from_its_text_scene_has_none_of_the_content_of_a_layer`). Since issue #652 a game turns a layer on and off (REQ-SCENE-038), so "every layer on" of criterion 12 is tested: `req_scene_037_with_every_cell_and_every_layer_the_world_is_the_text_scene` in `crates/vibe-engine/tests/world_layers_text.rs` compares a world with two layers, and `req_scene_037_with_every_cell_loaded_the_world_is_the_text_scene` one without layers.
 
 Issue #591 closed criterion 10, with REQ-SCENE-039: a cell has the state `Loading` while it is read and while its units are put into the running world, and `Worlds::is_ready(request)` says whether the world is open and none of its cells is loading. A failed cell is not waited for. The engine looks at the load points once in a frame, before the systems of the game, so a load point that a system moves counts from the next frame on.
 
@@ -52,11 +52,11 @@ Issue #591 closed criterion 10, with REQ-SCENE-039: a cell has the state `Loadin
 
 **In each frame**, for each open world: the cells that are at the remove distance or farther from every load point are removed, those that are loaded and those that are loading. The cells that are not loaded and nearer than the load distance are given to the thread that reads them, the nearest first. Cells at the same distance are in the order of the header.
 
-**A cell** is one spawn, which `SceneSpawner::spawn_runtime_unit_reporting` of `vibe-scene` makes unit by unit. An entity of the cell without a parent in the cell is put under the entity that the map of ids has for its parent, which is of the always loaded part. Removing the cell is `SceneSpawner::despawn`: the entities of the spawn that are alive are removed, an entity of the game under one of them stays without a parent, and the entity above the cell no longer has the entities of the cell in its list of children. `Worlds::cells(request)` and `Worlds::cell(request, cell)` give a `CellState`: `NotLoaded`, `Loading`, `Loaded` with the handle of the spawn, or `Failed` with the error.
+**A cell** is one spawn, which `SceneSpawner::spawn_runtime_unit_reporting` of `vibe-scene` makes unit by unit. An entity of the cell without a parent in the cell is put under the entity that the map of ids has for its parent, which is of the always loaded part. Removing the cell is `SceneSpawner::despawn`: the entities of the spawn that are alive are removed, an entity of the game under one of them stays without a parent, and the entity above the cell no longer has the entities of the cell in its list of children. `Worlds::cells(request)` and `Worlds::cell(request, cell)` give a `CellState`: `NotLoaded`, `Loading`, `Loaded` with the handle of the spawn, or `Failed` with the error. They are about the content of no layer. What a layer has in a cell is a spawn of its own, with a state of its own: `Worlds::layer_cells(request, layer)`.
 
 **A failed cell** is written to the log once and is not tried again while the world is open.
 
-**Without a pack**, `open(path)` reads the text scene at the path and spawns it whole, as a scene is loaded. The world has no cells then.
+**Without a pack**, `open(path)` reads the text scene at the path and spawns it whole but for the content of its layers, as a scene is loaded. The world has no cells then. A layer that is on is spawned whole from the text scene (REQ-SCENE-038).
 
 **Two worlds** can be open at once. The same world cannot be open twice: the second request fails, because the ids are in the world.
 

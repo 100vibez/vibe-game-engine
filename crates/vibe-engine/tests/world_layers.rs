@@ -1,58 +1,21 @@
 //! The layers of a world in a pack and in a game (REQ-SCENE-035, REQ-SCENE-036): the
 //! header names them, the pack has their content apart, and a game has none of it.
 //!
-//! The harbour has a quay and a crane 20 units from it, and docks over the content of two
-//! layers: with the tide in, a ship with its mast at the quay and a boat at the crane;
-//! with the tide out, a wreck at the quay.
+//! The world is the harbour of `town_pack::harbour`.
 
 mod town_pack;
 
-use std::path::Path;
-use std::sync::{Arc, Mutex};
-
 use serde_json::json;
+use town_pack::harbour::{
+    harbour, harbour_with, in_layer, noting, pack, pack_of, ALWAYS, HARBOUR, TIDE_IN, TIDE_OUT,
+};
 use town_pack::{
     block, cell, game_reading, id, load_point, loaded, move_to, names, names_of, of_cell, open,
     point, run, scene, sources, with, worlds, Pack, DISTANCES,
 };
-use vibe_engine::assets::AssetReader;
 use vibe_engine::prelude::*;
-use vibe_engine::scene::{
-    CellOfWorld, EntityData, SceneDocument, SceneSources, WhyAlwaysLoaded, WorldHeader,
-};
+use vibe_engine::scene::{CellOfWorld, EntityData, SceneSources, WhyAlwaysLoaded, WorldHeader};
 use vibe_engine::{PackedSceneError, SCENE_STAMP_NAME};
-
-const HARBOUR: &str = "worlds/harbour.vscene";
-const ALWAYS: &str = "worlds/harbour.vscene/always.vscene";
-/// The names of the two layers. A name is any text: the pack names a layer by its place.
-const TIDE_IN: &str = "tide in";
-const TIDE_OUT: &str = "tide/../out";
-
-fn in_layer(entity: EntityData, layer: &str) -> EntityData {
-    with(entity, "InLayer", json!({ "name": layer }))
-}
-
-fn harbour_with(tide_in: &str) -> SceneDocument {
-    let entities = vec![
-        block(1, "Quay", 5.0, 5.0, [2.0, 2.0, 2.0]),
-        block(2, "Crane", 25.0, 5.0, [2.0, 2.0, 2.0]),
-        point(3, "Docks", 0.0, 0.0),
-        in_layer(block(4, "Ship", 4.0, 4.0, [2.0, 2.0, 2.0]), tide_in).with_parent(id(3)),
-        point(5, "Mast", 0.0, 0.0).with_parent(id(4)),
-        in_layer(block(6, "Wreck", 6.0, 6.0, [2.0, 2.0, 2.0]), TIDE_OUT).with_parent(id(3)),
-        in_layer(block(7, "Boat", 24.0, 4.0, [2.0, 2.0, 2.0]), tide_in).with_parent(id(3)),
-    ];
-    scene("Harbour", entities)
-}
-
-fn pack_of(world: SceneDocument) -> Pack {
-    let from = sources(vec![(HARBOUR, world)]);
-    Pack::build(&[], worlds(&[HARBOUR]), &from).expect("the pack is built")
-}
-
-fn pack() -> Pack {
-    pack_of(harbour_with(TIDE_IN))
-}
 
 /// A cell of the header with the content of a layer.
 fn of_layer(layer: u32, mut of: CellOfWorld) -> CellOfWorld {
@@ -176,18 +139,6 @@ fn req_scene_035_the_report_of_the_pack_has_each_layer_with_its_units() {
     assert_eq!(world.warnings, []);
 }
 
-/// A reader of the pack that notes each name that is read.
-fn noting(pack: &Pack) -> (AssetReader, Arc<Mutex<Vec<String>>>) {
-    let (inner, read) = (pack.reader(), Arc::new(Mutex::new(Vec::new())));
-    let noted = Arc::clone(&read);
-    let reader = AssetReader::new(move |file: &Path| {
-        let name = file.to_string_lossy().into_owned();
-        noted.lock().expect("the names").push(name);
-        inner.read(file)
-    });
-    (reader, read)
-}
-
 /// The layers of a world are off in a game: near a load point or not, no unit of a layer
 /// is in the running world, and no entry of a layer is read from the pack. The content of
 /// no layer in the same cells is loaded and removed as before.
@@ -231,9 +182,7 @@ fn req_scene_035_a_game_has_none_of_the_content_of_a_layer() {
 #[test]
 fn req_scene_035_a_world_from_its_text_scene_has_none_of_the_content_of_a_layer() {
     let file = std::env::temp_dir().join(format!("vibe-{}-harbour.vscene", std::process::id()));
-    let text = harbour_with(TIDE_IN)
-        .to_json()
-        .expect("the harbour is written");
+    let text = harbour().to_json().expect("the harbour is written");
     std::fs::write(&file, text).expect("the scene file is written");
     let mut app = Game::new().resource(DISTANCES).into_app();
     app.insert_resource::<SceneSources>(sources(vec![]));
