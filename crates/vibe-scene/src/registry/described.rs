@@ -120,9 +120,12 @@ fn lamp(kind: ComponentType) -> ComponentType {
 
 /// A material: its colours and its pictures.
 fn material() -> ComponentType {
+    use vibe_renderer::TextureMapping;
+    let mappings = [TextureMapping::Mesh, TextureMapping::Box];
     let mut material = ComponentType::of::<vibe_renderer::Material>("Material")
         .field("base_color", FieldKind::Colour)
         .field("emissive", FieldKind::Colour)
+        .field("texture_mapping", FieldKind::choice_of(&mappings))
         .unit("emissive_intensity", NITS);
     for picture in [
         "base_color_texture",
@@ -239,5 +242,17 @@ mod tests {
         // The file of component types keeps them.
         let read = ComponentTypes::from_text(&types.to_text()).expect("read back");
         assert_eq!(read, types);
+    }
+
+    // REQ-RND-046, criterion 7
+    #[test]
+    fn req_rnd_046_the_editor_offers_the_texture_mapping_as_a_choice() {
+        let types = ComponentRegistry::with_builtins().component_types();
+        let material = types.get("Material").expect("material");
+        let choices = vec!["Mesh".to_owned(), "Box".to_owned()];
+        let kind = material.kind_of("texture_mapping");
+        assert_eq!(kind, Some(&FieldKind::Choice { choices }));
+        assert_eq!(material.default["texture_mapping"], json!("Mesh"));
+        assert_eq!(material.default["uv_scale"], json!([1.0, 1.0]));
     }
 }

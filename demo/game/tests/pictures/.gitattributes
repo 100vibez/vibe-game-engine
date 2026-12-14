@@ -1,0 +1,2 @@
+# The kept pictures are binary PPM files: no line endings are changed, no diff is shown.
+*.ppm binary

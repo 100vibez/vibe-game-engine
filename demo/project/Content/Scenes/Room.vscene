@@ -38,21 +38,30 @@
         },
         "Material": {
           "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
-            0.5,
-            0.5,
-            0.5,
+            1.0,
+            1.0,
+            1.0,
             1.0
           ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
             0.0
           ],
           "emissive_intensity": 1.0,
-          "metallic": 0.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "roughness": 0.9
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
         },
         "Mesh": {
           "source": {
@@ -98,21 +107,30 @@
         },
         "Material": {
           "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
           "base_color": [
-            0.55,
-            0.55,
-            0.55,
+            1.0,
+            1.0,
+            1.0,
             1.0
           ],
+          "base_color_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
             0.0
           ],
           "emissive_intensity": 1.0,
-          "metallic": 0.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "roughness": 0.9
+          "normal_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
         },
         "Mesh": {
           "source": {
@@ -158,21 +176,30 @@
         },
         "Material": {
           "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
           "base_color": [
-            0.55,
-            0.55,
-            0.55,
+            1.0,
+            1.0,
+            1.0,
             1.0
           ],
+          "base_color_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
             0.0
           ],
           "emissive_intensity": 1.0,
-          "metallic": 0.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "roughness": 0.9
+          "normal_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
         },
         "Mesh": {
           "source": {
@@ -218,21 +245,30 @@
         },
         "Material": {
           "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
           "base_color": [
-            0.55,
-            0.55,
-            0.55,
+            1.0,
+            1.0,
+            1.0,
             1.0
           ],
+          "base_color_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
             0.0
           ],
           "emissive_intensity": 1.0,
-          "metallic": 0.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "roughness": 0.9
+          "normal_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
         },
         "Mesh": {
           "source": {
@@ -278,21 +314,30 @@
         },
         "Material": {
           "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
           "base_color": [
-            0.55,
-            0.55,
-            0.55,
+            1.0,
+            1.0,
+            1.0,
             1.0
           ],
+          "base_color_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
             0.0
           ],
           "emissive_intensity": 1.0,
-          "metallic": 0.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "roughness": 0.9
+          "normal_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
         },
         "Mesh": {
           "source": {
@@ -402,6 +447,7 @@
       },
       "components": {
         "Collider": {
+          "sensor": true,
           "shape": {
             "Box": {
               "half_extents": [
@@ -410,8 +456,7 @@
                 0.5
               ]
             }
-          },
-          "sensor": true
+          }
         },
         "LevelExit": {
           "scene": "Scenes/Courtyard.vscene"
@@ -443,21 +488,30 @@
       "components": {
         "Material": {
           "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/metal_plate/metal_plate_arm_1k.jpg",
           "base_color": [
-            0.2,
-            0.6,
-            0.3,
+            1.0,
+            1.0,
+            1.0,
             1.0
           ],
+          "base_color_texture": "Content/Fetched/Materials/metal_plate/metal_plate_diff_1k.jpg",
           "emissive": [
-            0.2,
-            0.9,
-            0.3
+            0.0,
+            0.0,
+            0.0
           ],
           "emissive_intensity": 2.0,
-          "metallic": 0.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/metal_plate/metal_plate_arm_1k.jpg",
           "normal_scale": 1.0,
-          "roughness": 0.9
+          "normal_texture": "Content/Fetched/Materials/metal_plate/metal_plate_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.8333333134651184,
+            0.8333333134651184
+          ]
         },
         "Mesh": {
           "source": {
@@ -497,9 +551,9 @@
             0.88
           ],
           "direction": [
-            -0.4,
-            -1.0,
-            -0.3
+            -0.536,
+            -0.742,
+            -0.402
           ],
           "intensity": 100000.0,
           "shadow_bias": 0.002,
@@ -533,9 +587,943 @@
       "components": {
         "Skybox": {
           "intensity": 1.0,
-          "picture": null,
-          "rotation": 0.0
+          "picture": "Content/Fetched/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+          "rotation": -92.69999694824219
         }
+      },
+      "enabled": true
+    },
+    {
+      "id": "c438576d-488d-4fc2-af79-d174937247ca",
+      "name": "WallBackCap",
+      "transform": {
+        "position": [
+          0.0,
+          4.08,
+          5.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.16,
+          0.16,
+          0.65999997
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "ca3577e8-9555-412f-8658-384a1a7c5d03",
+      "name": "WallFrontCap",
+      "transform": {
+        "position": [
+          0.0,
+          4.08,
+          -5.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.16,
+          0.16,
+          0.65999997
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "7a50da4d-68aa-4d43-a024-1fe794379879",
+      "name": "WallLeftCap",
+      "transform": {
+        "position": [
+          -5.25,
+          4.08,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.65999997,
+          0.16,
+          11.16
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "6287b17e-4010-40d1-9a81-0af4af76d602",
+      "name": "WallRightCap",
+      "transform": {
+        "position": [
+          5.25,
+          4.08,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.65999997,
+          0.16,
+          11.16
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "9e4c6cfc-64cf-4f63-a364-10985ccab63d",
+      "name": "CurbBack",
+      "transform": {
+        "position": [
+          0.0,
+          0.06,
+          4.825
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.12,
+          0.35
+        ]
+      },
+      "components": {
+        "Collider": {
+          "density": 1.0,
+          "friction": 0.5,
+          "restitution": 0.0,
+          "sensor": false,
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "fc0f447f-6a04-4731-82ac-499017759ca7",
+      "name": "CurbFront",
+      "transform": {
+        "position": [
+          0.0,
+          0.06,
+          -4.825
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.12,
+          0.35
+        ]
+      },
+      "components": {
+        "Collider": {
+          "density": 1.0,
+          "friction": 0.5,
+          "restitution": 0.0,
+          "sensor": false,
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "5e7c077b-ef29-424c-a0f0-afe23a93196a",
+      "name": "CurbLeft",
+      "transform": {
+        "position": [
+          -4.825,
+          0.06,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.35,
+          0.12,
+          9.3
+        ]
+      },
+      "components": {
+        "Collider": {
+          "density": 1.0,
+          "friction": 0.5,
+          "restitution": 0.0,
+          "sensor": false,
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "b6095b59-2154-4f2a-ba87-8517c28f5607",
+      "name": "CurbRight",
+      "transform": {
+        "position": [
+          4.825,
+          0.06,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.35,
+          0.12,
+          9.3
+        ]
+      },
+      "components": {
+        "Collider": {
+          "density": 1.0,
+          "friction": 0.5,
+          "restitution": 0.0,
+          "sensor": false,
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4000000059604645,
+            0.4000000059604645
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "4e5d891c-1ff1-4349-94d2-9ea40ee12f89",
+      "name": "Beam1",
+      "transform": {
+        "position": [
+          0.0,
+          4.25,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          11.0,
+          0.3,
+          0.24
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "f8147f2d-5d09-4e1e-8a0e-1a75c5f58caf",
+      "name": "Beam2",
+      "transform": {
+        "position": [
+          0.0,
+          4.25,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          11.0,
+          0.3,
+          0.24
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "bd70906e-a18b-448c-b67d-b2d2d524c036",
+      "name": "Beam3",
+      "transform": {
+        "position": [
+          0.0,
+          4.25,
+          1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          11.0,
+          0.3,
+          0.24
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "96dfa8fb-6ce8-4782-83d2-0da5531d2b6f",
+      "name": "Beam4",
+      "transform": {
+        "position": [
+          0.0,
+          4.25,
+          3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          11.0,
+          0.3,
+          0.24
+        ]
+      },
+      "components": {
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "586613ec-e395-4280-9a12-be27b83d0477",
+      "name": "LampLeft",
+      "transform": {
+        "position": [
+          -5.0,
+          2.6,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.70710677,
+          0.0,
+          0.70710677
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0a6a0c3b-f3bd-43ec-8a68-75394b37672e",
+      "name": "LampRight",
+      "transform": {
+        "position": [
+          5.0,
+          2.6,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          -0.70710677,
+          0.0,
+          0.70710677
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "2913f595-7886-4f29-b88b-cea2f7365496",
+      "name": "LampExitLeft",
+      "transform": {
+        "position": [
+          -2.2,
+          2.6,
+          -5.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "25dffc6e-4785-4486-be93-e608121bb083",
+      "name": "LampExitRight",
+      "transform": {
+        "position": [
+          2.2,
+          2.6,
+          -5.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "05702631-45ab-4b86-a2a7-08b6132a82ae",
+      "name": "PowerBox",
+      "transform": {
+        "position": [
+          -4.95,
+          1.4,
+          3.0
+        ],
+        "rotation": [
+          0.0,
+          0.70710677,
+          0.0,
+          0.70710677
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/power_box_01/power_box_01_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e07e8fd8-781a-4ef7-a2f2-d09b66d12464",
+      "name": "CrateCorner",
+      "transform": {
+        "position": [
+          3.9,
+          0.0,
+          3.9
+        ],
+        "rotation": [
+          0.0,
+          0.17364818,
+          0.0,
+          0.9848077
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "ModelConvexHull": {}
+          }
+        },
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/wooden_crate_01/wooden_crate_01_1k.gltf"
+          }
+        },
+        "RigidBody": "Static"
       },
       "enabled": true
     }

@@ -18,6 +18,8 @@ struct ModelUniform {
     texture_params: vec4<f32>,
     // Model matrix of the frame before.
     previous_model: mat4x4<f32>,
+    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z).
+    texture_mapping: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;

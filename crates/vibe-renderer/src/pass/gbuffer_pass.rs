@@ -92,7 +92,7 @@ impl GBufferPipeline {
             immediate_size: 0,
         });
 
-        let shader_module = shader::create_shader_module(device, GBUFFER_SHADER, "GBuffer Shader");
+        let shader_module = shader::create_material_shader(device, GBUFFER_SHADER, "GBuffer");
 
         // Deferred lighting needs two more pictures.
         let formats = [

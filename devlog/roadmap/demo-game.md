@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-14 (#558, #561, #569, #573, #579, #599, #600, #608, #612)
+**Last updated:** 2026-12-14 (#558, #561, #569, #573, #579, #599, #600, #608, #612, #660)
 
 ---
 
@@ -88,7 +88,7 @@ choice between real alternatives.
 | G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing. Issue #579, in the pull request that closes it: REQ-UI-001 to 007 | The main and pause menus | Written: `docs/decisions/ADR-0029-game-ui.md`, the engine's own menus on `vibe-text` and the renderer |
 | G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
 | G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
-| G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors. Issue #612: `scripts/fetch_demo_content.py` fetches 71 files (about 32 MB), listed with their sizes and SHA-256 in `scripts/fetch_demo_content.json`, into `demo/project/Content/Fetched/`: five Poly Haven models (a crate, an iron gate, a manhole cover for the plates, a power box for the lever, a wall lamp), four Poly Haven materials (two concretes, a metal plate, wooden planks), a Poly Haven sky, and 28 sounds from OpenGameArt (Kenney's RPG sounds, rubberduck's wood and metal sounds, two ambient loops). The authors are in `demo/project/CREDITS.md`, written from the manifest. `cargo test -p vibe-demo --test fetched_content -- --ignored` reads each file with the engine's loaders and plays each sound in the demo game. No level uses them yet | The look of a game | No |
+| G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors. Issue #612: `scripts/fetch_demo_content.py` fetches 71 files (about 32 MB), listed with their sizes and SHA-256 in `scripts/fetch_demo_content.json`, into `demo/project/Content/Fetched/`: five Poly Haven models (a crate, an iron gate, a manhole cover for the plates, a power box for the lever, a wall lamp), four Poly Haven materials (two concretes, a metal plate, wooden planks), a Poly Haven sky, and 28 sounds from OpenGameArt (Kenney's RPG sounds, rubberduck's wood and metal sounds, two ambient loops). The authors are in `demo/project/CREDITS.md`, written from the manifest. `cargo test -p vibe-demo --test fetched_content -- --ignored` reads each file with the engine's loaders and plays each sound in the demo game. The courtyard and the room are made of them (#660): floors, walls and curbs of scaled cubes with the four materials, placed at their size in metres ([REQ-RND-046](../../docs/requirements/rendering/REQ-RND-046.md), [ADR-0041](../../docs/decisions/ADR-0041-textures-at-their-size.md)), the crate as the box, the manhole cover as the plate, the iron gate, wall lamps, the power box, and the sky in the `Skybox`. The box, the plate and the gate keep colliders of primitives, so that the playthrough is the same without the content; the model is drawn by a child entity. Without the content the game says in its log how to fetch it, and `tests/levels.rs` checks that a build packs it | The look of a game | No |
 | G15 | **Recorded input**: record what the player does and play it back with a fixed time step. Done in #598 (issue #565): REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
 
 Not needed for this demo: skinning and animation, scripting, particles, gamepads, networking,
@@ -142,6 +142,10 @@ The same level, built and played in the editor.
 All scenes, with real content.
 
 - G6, G10, G11, G12, G13, G14, then the archive, the tower, the menus and the end.
+- **Pictures of the levels, issue #660.** `demo/game/tests/pictures.rs` draws each level from
+  a fixed view, as the game draws it, and compares a small version of the picture with the one
+  kept in `demo/game/tests/pictures/`. It needs the fetched content and a GPU, so it is run by
+  hand (`-- --ignored`) and not in CI; `make_the_pictures` makes the kept pictures again.
 - **Check:** the whole game is played from the main menu to the end by recorded input in CI,
   and each level has a picture compared with a stored one.
 

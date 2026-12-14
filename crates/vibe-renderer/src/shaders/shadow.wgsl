@@ -10,6 +10,8 @@ struct ModelUniform {
     texture_params: vec4<f32>,
     // Model matrix of the frame before.
     previous_model: mat4x4<f32>,
+    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z).
+    texture_mapping: vec4<f32>,
 }
 
 const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
@@ -47,7 +49,9 @@ fn vs_masked(in: VertexInput, @builtin(instance_index) instance: u32) -> MaskedV
     var out: MaskedVertex;
     out.row = visible_rows[instance];
     out.position = light_position(in.position, out.row);
-    out.uv = in.uv;
+    let object = objects[out.row];
+    let tangent = vec4<f32>(1.0, 0.0, 0.0, 1.0);
+    out.uv = map_vertex(in.position, in.normal, in.uv, tangent, object.model, object.texture_mapping).uv;
     return out;
 }
 
