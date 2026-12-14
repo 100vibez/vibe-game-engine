@@ -117,13 +117,18 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     assert!(world.get::<Mesh>(entity(cube)).is_some());
     assert!(world.get::<Material>(entity(cube)).is_some());
     assert!(world.get::<DirectionalLight>(entity(lamp)).is_some());
-    assert!(world.get::<PixelArtView>(entity(lamp)).is_some());
+    let art = world.get::<PixelArtView>(entity(lamp));
+    assert_eq!(art, Some(&PixelArtView::new(100.0)));
     assert!(world.get::<PointLight>(entity(lamp)).is_some());
     assert!(world.get::<SpotLight>(entity(lamp)).is_some());
     assert!(world.get::<Skybox>(entity(lamp)).is_some());
     assert_eq!(world.get::<Sprite>(entity(lamp)), Some(&Sprite::default()));
     assert!(world.get::<TextInWorld>(entity(lamp)).is_some());
     assert!(world.get::<TextOnScreen>(entity(lamp)).is_some());
+}
+
+#[test]
+fn req_scene_006_the_built_in_names_are_known() {
     let registry = ComponentRegistry::with_builtins();
     let mut names: Vec<&str> = registry.registered_names().collect();
     names.sort_unstable();

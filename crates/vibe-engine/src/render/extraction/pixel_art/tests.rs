@@ -210,23 +210,23 @@ fn is_whole([x, y]: [f32; 2]) -> bool {
 fn req_rnd_049_the_edges_of_a_sprite_are_on_the_grid() {
     let anchors = [[0.5, 0.5], [0.5, 1.0], [0.0, 0.0], [0.3, 0.71]];
     let places = [0.0, 0.2, 0.5, 0.77, 100.3, -7.5];
-    let quarter = std::f32::consts::FRAC_PI_2;
-    for size in [[16, 24], [15, 15], [1, 2]] {
-        for anchor in anchors {
-            for place in places.map(|x| at(x, 3.0 - x)) {
-                for (turns, scale) in [(0.0, 1.0), (1.0, 1.0), (2.0, 2.0), (3.0, 3.0)] {
-                    for mirror_x in [false, true] {
-                        let sprite = Sprite {
-                            mirror_x,
-                            ..art().with_anchor(anchor)
-                        };
-                        let place = place
-                            .with_rotation(Quat::from_rotation_z(quarter * turns))
-                            .with_scale(Vec3::splat(scale));
-                        let corner = corner(&sprite, place, size);
-                        assert!(is_whole(corner), "{size:?} {anchor:?}: {corner:?}");
-                    }
-                }
+    let looks = [(0.0, 1.0), (1.0, 1.0), (2.0, 2.0), (3.0, 3.0)];
+    for (size, anchor) in [[16, 24], [15, 15], [1, 2]]
+        .into_iter()
+        .flat_map(|size| anchors.map(|anchor| (size, anchor)))
+    {
+        let mirrored = Sprite {
+            mirror_x: true,
+            ..art().with_anchor(anchor)
+        };
+        for sprite in [art().with_anchor(anchor), mirrored] {
+            for (x, (quarters, scale)) in
+                places.into_iter().flat_map(|x| looks.map(|look| (x, look)))
+            {
+                let turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2 * quarters);
+                let place = at(x, 3.0 - x).with_rotation(turn);
+                let corner = corner(&sprite, place.with_scale(Vec3::splat(scale)), size);
+                assert!(is_whole(corner), "{size:?} {anchor:?}: {corner:?}");
             }
         }
     }

@@ -29,7 +29,7 @@ const ART: [u32; 2] = [48, 32];
 const ODD: [u32; 2] = [15, 15];
 /// Sizes of the window, and the pixels of the screen that one of the art covers there: even and
 /// odd sides, a tall window, and one that is smaller than the art.
-const SIZES: [((u32, u32), i64); 8] = [
+const SIZES: [Size; 8] = [
     ((480, 270), 3),
     ((481, 271), 3),
     ((640, 359), 3),
@@ -161,8 +161,17 @@ fn squares_of(
     })
 }
 
+type Size = ((u32, u32), i64);
+type Look = ([f32; 2], [i64; 2]);
+
+/// Each size of the window with each place of the camera.
+fn sizes_and_looks() -> impl Iterator<Item = (Size, Look)> {
+    let sizes = SIZES.into_iter();
+    sizes.flat_map(|size| LOOKS.map(|look| (size, look)))
+}
+
 /// Places of the camera in pixels of the art, and the whole pixels where it is drawn.
-const LOOKS: [([f32; 2], [i64; 2]); 5] = [
+const LOOKS: [Look; 5] = [
     ([0.0, 0.0], [0, 0]),
     ([0.3, -0.3], [0, 0]),
     ([7.6, 4.45], [8, 4]),
@@ -184,18 +193,16 @@ fn req_rnd_049_each_pixel_of_the_art_is_a_square_with_the_bytes_of_its_file() {
     ];
     for (thing, place, art, [left, top]) in things {
         let entity = view.renderer.world_mut().spawn((thing, place));
-        for (size, scale) in SIZES {
+        for ((size, scale), ([x, y], [drawn_x, drawn_y])) in sizes_and_looks() {
             view.renderer.resize(size.0, size.1);
-            for ([x, y], [drawn_x, drawn_y]) in LOOKS {
-                view.look_from(x, y);
-                let shown = view.shoot(&format!("{}x{}", size.0, size.1));
-                let expected = squares_of(art, size, scale, [left - drawn_x, top + drawn_y]);
-                let what = format!("{art:?} in {size:?} from ({x}, {y})");
-                assert_same_bytes(&shown, &expected, &what);
-                let camera = view.renderer.world_mut().get::<Transform>(view.camera);
-                let camera = camera.map(|camera| camera.position);
-                assert_eq!(camera, Some(eye(x, y).position), "the game's own place");
-            }
+            view.look_from(x, y);
+            let shown = view.shoot(&format!("{}x{}", size.0, size.1));
+            let expected = squares_of(art, size, scale, [left - drawn_x, top + drawn_y]);
+            let what = format!("{art:?} in {size:?} from ({x}, {y})");
+            assert_same_bytes(&shown, &expected, &what);
+            let camera = view.renderer.world_mut().get::<Transform>(view.camera);
+            let camera = camera.map(|camera| camera.position);
+            assert_eq!(camera, Some(eye(x, y).position), "the game's own place");
         }
         assert!(view.renderer.world_mut().despawn(entity));
     }
@@ -288,30 +295,28 @@ fn req_rnd_049_a_click_finds_the_pixel_of_the_art_under_it() {
     let art = sprite("art.png").with_anchor([0.0, 0.0]);
     view.renderer.world_mut().spawn((art, at(-20.0, 12.0, 0.0)));
     let stored = every_value(ART[0], ART[1]);
-    for (size, _) in SIZES {
+    for ((size, _), ([x, y], _)) in sizes_and_looks() {
         view.renderer.resize(size.0, size.1);
-        for ([x, y], _) in LOOKS {
-            view.look_from(x, y);
-            let shown = view.shoot("clicked");
-            let told = told(eye(x, y), size);
-            let mut hits = 0;
-            for (column, row, seen) in shown.enumerate_pixels() {
-                let middle = (column as f32 + 0.5, row as f32 + 0.5);
-                let met = told.ray(middle).meets_plane(Vec3::ZERO, Vec3::Z);
-                let met = met.expect("the camera looks at the plane") * UNIT;
-                let (x, y) = ((met.x + 20.0).floor(), (12.0 - met.y).floor());
-                let inside = x >= 0.0 && y >= 0.0 && x < ART[0] as f32 && y < ART[1] as f32;
-                let [r, g, b] = BACKGROUND;
-                let expected = if inside {
-                    *stored.get_pixel(x as u32, y as u32)
-                } else {
-                    Rgba([r, g, b, 255])
-                };
-                assert_eq!(*seen, expected, "{size:?}: ({column}, {row}) is ({x}, {y})");
-                hits += u32::from(inside);
-            }
-            assert!(hits > 1000, "{size:?}: the art is seen");
+        view.look_from(x, y);
+        let shown = view.shoot("clicked");
+        let told = told(eye(x, y), size);
+        let mut hits = 0;
+        for (column, row, seen) in shown.enumerate_pixels() {
+            let middle = (column as f32 + 0.5, row as f32 + 0.5);
+            let met = told.ray(middle).meets_plane(Vec3::ZERO, Vec3::Z);
+            let met = met.expect("the camera looks at the plane") * UNIT;
+            let (x, y) = ((met.x + 20.0).floor(), (12.0 - met.y).floor());
+            let inside = x >= 0.0 && y >= 0.0 && x < ART[0] as f32 && y < ART[1] as f32;
+            let [r, g, b] = BACKGROUND;
+            let expected = if inside {
+                *stored.get_pixel(x as u32, y as u32)
+            } else {
+                Rgba([r, g, b, 255])
+            };
+            assert_eq!(*seen, expected, "{size:?}: ({column}, {row}) is ({x}, {y})");
+            hits += u32::from(inside);
         }
+        assert!(hits > 1000, "{size:?}: the art is seen");
     }
 }
 

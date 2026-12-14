@@ -102,6 +102,7 @@ With one entity selected, **Add Component** at the end of the Inspector lists th
 | Component | In a game |
 |---|---|
 | Camera | The view of the game |
+| PixelArtView | Keeps pixel art sharp in the view of the camera |
 | DirectionalLight | A light from one direction, such as the sun |
 | PointLight | A light from one point in all directions |
 | SpotLight | A light from one point in a cone |

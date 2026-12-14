@@ -64,6 +64,60 @@ Put these settings into the `.vmeta` file [beside the picture](materials.md#how-
 
 `filter` gives hard pixels, `generate_mips` keeps the pixels of the file at every distance, and `compression` keeps its exact colours. `edges` has no effect on sprites: nothing outside the part is read.
 
+### A camera that keeps it sharp
+
+A window is rarely a whole multiple of what a camera shows. Then a pixel of the art is, for example, 4.44 pixels of the screen: some are 4 wide and others 5, and they change when the camera moves. The component `PixelArtView`, beside a `Camera` without perspective, prevents that ([REQ-RND-049](../requirements/rendering/REQ-RND-049.md), [ADR-0043](../decisions/ADR-0043-pixel-art-camera.md)):
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+/// Pixels of the art in a unit of the world, for the sprites and for the camera.
+const UNIT: f32 = 16.0;
+
+let mut scene = SceneDocument::new("Level");
+scene
+    .spawn("Camera")
+    .position(0.0, 0.0, 10.0)
+    .camera_orthographic(180.0 / UNIT) // 180 pixels of the art
+    .component("PixelArtView", &PixelArtView::new(UNIT))
+    .build();
+
+// The frame that shows the colours of the files as they are.
+Game::new()
+    .scene_document(scene)
+    .render_pipeline_config(RenderConfig::for_2d())
+    .run();
+```
+
+**What is seen.** A pixel of the art is a square of N by N pixels of the screen. N is the largest whole number with which the view still shows the `height` of the camera. So a game sees what it asks for, and in most windows a little more. For a height of 180 pixels of the art:
+
+| Window | N | Pixels of the art in the view |
+|---|---|---|
+| 1280 × 720 | 4 | 320 × 180 |
+| 1280 × 800 | 4 | 320 × 200 |
+| 1366 × 768 | 4 | 341.5 × 192 |
+| 1600 × 900 | 5 | 320 × 180 |
+| 1920 × 1080 | 6 | 320 × 180 |
+| 1920 × 1200 | 6 | 320 × 200 |
+| 2560 × 1440 | 8 | 320 × 180 |
+| 3840 × 2160 | 12 | 320 × 180 |
+| 800 × 600 | 3 | 266.7 × 200 |
+| 640 × 359 | 1 | 640 × 359 |
+| 300 × 100, smaller than the art | 1 | 300 × 100 |
+
+The smaller the window, the more the view can grow: it is always less than (N + 1) / N times the height. Draw the level a little beyond what the camera asks for. A `height` that changes slowly, to zoom, goes from one N to the next in steps.
+
+**What moves.** The camera is drawn at the nearest whole pixel of the art, and so is every sprite and every [text in the world](../systems/text.md#text-in-the-world). Only the picture knows of this: `Transform` and the `height` of the `Camera` stay what the game wrote, so a game moves things as smoothly as it likes.
+
+- A sprite that the camera follows stays on the same pixels of the screen, if the two are at the same place or at a distance of whole pixels of the art. At another distance, such as 3.3 pixels, or behind a camera that catches up slowly, the two go to their next pixel at different times, and the sprite goes forth and back by one pixel of the art.
+- A sprite that is turned, or scaled by 1.3, keeps its turn and its size. Its own pixels are then not squares of the screen.
+- A sprite with an odd width and its anchor in the middle has its edges at half pixels. It is drawn half a pixel of the art to the side, always to the same one, and exactly around its anchor while it turns. An anchor at a corner of a pixel of the picture avoids this small jump.
+- 3D objects are drawn where they are.
+
+**Under the mouse.** [`CameraView`](../systems/input.md#what-is-under-the-mouse) tells the view that is drawn. The position of the mouse is the top left corner of a pixel of the screen, which can be exactly between two pixels of the art. Add half a pixel to both of its numbers to find the one that is seen.
+
+`pixels_per_unit` is 100 when it is left out, as that of a sprite. `PixelArtView` changes nothing, and the log says why, when the camera has perspective or the number is not a finite one above 0. Smoothing of edges, and an `output.scale` below 1, make the edges soft again; the view stays the same.
+
 ## Sheets
 
 A **sheet** is a picture with many small ones. `rect` chooses one, and a system can change it in every frame: that costs no more than moving the sprite.
