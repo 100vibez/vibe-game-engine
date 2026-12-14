@@ -68,7 +68,7 @@ fn path_start(text: &str) -> Option<usize> {
 }
 
 /// `path` with the folders between its first and its last two left out:
-/// `/Users/…/crates/vibe-ecs`. A path of three parts or fewer stays as it is.
+/// `/Users/…/crates/vibe-text`. A path of three parts or fewer stays as it is.
 fn middle_ellipsis(path: &str) -> String {
     let separator = if path.contains('\\') { '\\' } else { '/' };
     let parts: Vec<&str> = path
@@ -124,10 +124,11 @@ mod tests {
             shown_text(opened, Some(root)),
             "Opened scene: Courtyard (Content/Scenes/Courtyard.vscene)"
         );
-        let compiling = "game:    Compiling vibe-ecs v0.1.0 (/Users/me/src/engine/crates/vibe-ecs)";
+        let compiling =
+            "game:    Compiling vibe-text v0.1.0 (/Users/me/src/engine/crates/vibe-text)";
         assert_eq!(
             shown_text(compiling, Some(root)),
-            "game: Compiling vibe-ecs v0.1.0 (/Users/…/crates/vibe-ecs)"
+            "game: Compiling vibe-text v0.1.0 (/Users/…/crates/vibe-text)"
         );
         let windows = r"Saved C:\Users\me\Documents\Games\level.vscene";
         assert_eq!(shown_text(windows, None), r"Saved C:\…\Games\level.vscene");
