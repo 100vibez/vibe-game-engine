@@ -3,8 +3,7 @@
 //! The library has a step of its own, but it moves the character onto the step only when
 //! the move of one call is as long as the room it asks for on the step. A step of the
 //! simulation moves a walking character by a few centimetres, so it never climbs. This one
-//! climbs in the way of Unreal's `StepUp`: by the move of one step, so the character goes
-//! over the edge in a few steps.
+//! climbs by the move of one step, so the character goes over the edge in a few steps.
 
 use glam::Vec3;
 use rapier3d::geometry::Shape;

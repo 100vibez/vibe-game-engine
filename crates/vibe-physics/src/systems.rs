@@ -1,6 +1,6 @@
 //! Physics systems.
 
-// Bevy ECS system functions take ownership of their parameters by design
+// Systems of the ECS library take ownership of their parameters by design
 #![allow(clippy::needless_pass_by_value)]
 
 use vibe_core::ecs::{Entity, Query, RemovedComponents, ResMut};
