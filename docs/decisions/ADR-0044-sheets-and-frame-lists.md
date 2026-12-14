@@ -84,13 +84,13 @@ The frame in which a list starts does not count for it, so its first frame is sh
 
 ### Where in the frame
 
-At the start of the phase `Derive`: after the handles of the sheets, and before the handles of the pictures. So it comes after every system of `Update`, whatever order the game gave them, and before everything that reads `Sprite`. The end of a list is an event, which a system of `Update` reads in the next frame, as with `MenuPressed`.
+At the start of the phase `Derive`: after the handles of the sheets, and before the handles of the pictures. So it comes after every system of `Update`, whatever order the game gave them, and before everything that reads `Sprite`. The end of a list is an event, which a system of `Update` reads in the next frame, as it does with the events of the assets.
 
 A sheet becomes loaded later in the same phase, so its first frame is shown one frame after that. To avoid this, the handles of the pictures would have to be derived a second time in every frame.
 
 ### A scene that is not played shows the first frame
 
-The view of the editor has a world without systems. Before it draws, it puts the first frame of its list on each sprite, with the same code and a step of zero. Without that, a sprite whose picture comes from its sheet would be one white pixel, and could not be placed. Nothing plays there: the editor draws only when something changes.
+The view of the editor has a world without systems. Before it draws, it puts the first frame of its list on each sprite, with the same code and a step of zero. Without that, a sprite whose picture comes from its sheet would be one white pixel, and could not be placed. Nothing plays there: the editor draws one picture for a change and then stops (REQ-EDITOR-005).
 
 ## Cost
 

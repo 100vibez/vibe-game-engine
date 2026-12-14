@@ -123,6 +123,11 @@ fn req_rnd_050_a_list_that_plays_once_stays_at_its_end_and_says_so_once() {
     }
     millis(&mut app, 10_000);
     assert_eq!(ends(&app), ["walk"]);
+    // Nor does a game that writes the sprite after the end make it end again.
+    let written = app.world_mut().get_mut::<Sprite>(entity);
+    written.expect("a sprite").color = [1.0, 0.0, 0.0, 1.0];
+    millis(&mut app, 10);
+    assert_eq!(ends(&app), ["walk"]);
 
     // One frame that is longer than the list many times is one end.
     change(&mut app, entity, |animation| animation.play_once("attack"));
