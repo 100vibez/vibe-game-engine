@@ -22,11 +22,17 @@ Four questions are decided here: where the demo lives, how a game finds its proj
 
 ### How shipped engines do it
 
-- **Godot.** The project is the folder of `project.godot`; `res://` is that folder, and every path of a resource is written against it ([data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)). The scene that a game starts with is the setting `application/run/main_scene`, a `res://` path ([ProjectSettings](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-application-run-main-scene)). The program finds the project by the argument `--path`, or else in the working folder; `--upwards` searches the folders above ([command line](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html)). An exported game reads its project from a pack, which `--main-pack` can name.
-- **Unreal.** The project is the folder of `<name>.uproject`. The map that a game starts with is `GameDefaultMap` in the section `[/Script/EngineSettings.GameMapsSettings]` of `Config/DefaultEngine.ini`, a path under `/Game/`, which is the folder `Content` of the project; the editor starts with `EditorStartupMap`, another setting ([UGameMapsSettings](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/EngineSettings/UGameMapsSettings), [configuration files](https://dev.epicgames.com/documentation/en-us/unreal-engine/configuration-files-in-unreal-engine)). A game run from the editor's program takes the `.uproject` as its first argument, with `-game` ([command-line arguments](https://dev.epicgames.com/documentation/en-us/unreal-engine/command-line-arguments-in-unreal-engine)). A packaged game finds its content next to its executable.
-- **Unity.** The editor opens a project folder named by `-projectPath`, absolute or against the working folder ([editor command line](https://docs.unity.com/en-us/engine/current/manual/unity-editor/command-line-arguments/editor)). A built player starts with the first scene of the scene list of the build ([scene list](https://docs.unity.com/en-us/engine/current/manual/building-and-publishing/build-settings/build-profile-scene-list)), and reads its data from the folder `<executable>_Data` next to the executable, or from `Contents` in the app bundle on macOS ([Application.dataPath](https://docs.unity.com/en-us/engine/current/script-reference/unityengine/application/datapath)).
+Three shipped engines were looked at.
+
+- **The project.** In all three the project is a folder. In two of them a project file in the folder marks it; the editor of the third opens a folder that an argument names, absolute or against the working folder.
+- **The roots of paths.** One has a single root, the folder of the project, and every path of a resource is written against it. Another writes the paths of content under a root that is the content folder of the project.
+- **The start scene.** In two it is a setting of the project, a path against the root of that engine; one of these has another setting for the scene that its editor starts with. In the third, a built game starts with the first scene of the list of scenes of the build.
+- **How the program finds the project.** One takes an argument for the folder of the project, or else looks in the working folder, and can search the folders above. In another, a game run from the editor's program takes the project file as its first argument.
+- **A built game.** One reads its project from a pack, which an argument can name. One finds its content next to its executable. One reads its data from a folder next to the executable, or from inside the app bundle on macOS.
 
 All three keep the start scene in a file of the project, written by the editor. All three name the project by an argument while it is being made, and find their data next to the executable once it is built.
+
+What each of them does, with the sources, is kept outside this repository.
 
 ## Options considered
 
@@ -34,23 +40,23 @@ All three keep the start scene in a file of the project, written by the editor. 
 
 1. **`demo/`, with the project in `demo/project/` and the crate in `demo/game/`.** The project is a folder that the editor opens, with nothing in it but the project. The crate can be started on another project.
 2. **Under `examples/`, as `examples/demo-game/`.** It is found next to the other programs. But an example in this repository is a small program that shows one feature, run from the root of the repository; the demo is a game with a project, content that is fetched, many scenes and tests of its own. It would be the only example with a project.
-3. **The crate inside the project, in its folder `Source/`.** That is how Unreal does it, and the project file has `source_root = "Source"` already. The folder that the editor opens then holds a `Cargo.toml` and code, and the crate is tied to that one project.
+3. **The crate inside the project, in its folder `Source/`.** One of the engines that were looked at keeps the code of a game there, and the project file has `source_root = "Source"` already. The folder that the editor opens then holds a `Cargo.toml` and code, and the crate is tied to that one project.
 4. **A repository of its own.** The demo would build against a released engine. There is none, and every gap that the demo finds would need two pull requests.
 
 ### 2. How a game finds its project
 
 1. **The game names the folder** when it starts the engine. The engine searches nowhere by itself.
 2. **The engine searches the working folder and the folders above** for a project file, as `ProjectDescriptor::find_in_directory` can. A game started from another folder finds another project or none.
-3. **The folder of the executable.** Right for a built game, as Unity and Unreal do; wrong for `cargo run`, whose executable is in `target/`.
+3. **The folder of the executable.** Right for a built game; wrong for `cargo run`, whose executable is in `target/`.
 4. **An environment variable.** Easy to forget, and the same in every program of a shell.
 
-For the demo, which folder it names: the first argument, as Unreal and Godot take it, or else the folder of the project in this repository, which the build knows (`CARGO_MANIFEST_DIR`). Or the working folder, which works only when the demo is started from `demo/project`.
+For the demo, which folder it names: the first argument, or else the folder of the project in this repository, which the build knows (`CARGO_MANIFEST_DIR`). Or the working folder, which works only when the demo is started from `demo/project`.
 
 ### 3. What the engine reads from the project file
 
 1. **The name, the start scene and the content folders**, by the editor's rules: the start scene in the first content folder, the paths of assets against the folder of the project.
-2. **One root for everything**, as Godot's `res://`: the start scene against the folder of the project too. The start scene of a project would then be `Content/Scenes/Main.vscene`. The editor, the projects that exist and the meaning of `startup.default_scene` change.
-3. **The content folder as the root of assets too**, as Unreal's `/Game/`. REQ-SCENE-011 decided against it: a project can have several content folders, and the path would not say which one.
+2. **One root for everything**: the start scene against the folder of the project too. The start scene of a project would then be `Content/Scenes/Main.vscene`. The editor, the projects that exist and the meaning of `startup.default_scene` change.
+3. **The content folder as the root of assets too.** REQ-SCENE-011 decided against it: a project can have several content folders, and the path would not say which one.
 4. **Everything in the file**, also the targets, the version of the engine and `default_game_mode`. Nothing uses them yet, and each needs a rule of its own.
 
 ### 4. Where content that is fetched goes
