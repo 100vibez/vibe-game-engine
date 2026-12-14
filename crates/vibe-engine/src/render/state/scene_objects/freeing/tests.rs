@@ -120,6 +120,7 @@ fn remove(world: &mut World) {
         fonts: &mut Assets::default(),
         sounds: &mut Assets::default(),
         streams: &mut Assets::default(),
+        sheets: &mut Assets::default(),
         model_images: &mut ModelImages::default(),
     };
     assert_eq!(

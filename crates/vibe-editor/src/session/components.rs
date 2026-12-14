@@ -1,6 +1,7 @@
 //! Adding components to an entity and removing them.
 
 use uuid::Uuid;
+use vibe_engine::SpriteAnimation;
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
     Camera, DirectionalLight, Material, Mesh, PointLight, Skybox, SpotLight, Sprite, TextInWorld,
@@ -33,6 +34,8 @@ pub enum NewComponent {
     SpotLight,
     /// A picture in the world, at the entity.
     Sprite,
+    /// A list of frames of a sheet that the sprite of the entity plays.
+    SpriteAnimation,
     /// A text in the world, at the entity.
     TextInWorld,
     /// A text on the screen.
@@ -41,7 +44,7 @@ pub enum NewComponent {
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Camera,
         Self::Collider,
         Self::DirectionalLight,
@@ -52,6 +55,7 @@ impl NewComponent {
         Self::Skybox,
         Self::SpotLight,
         Self::Sprite,
+        Self::SpriteAnimation,
         Self::TextInWorld,
         Self::TextOnScreen,
     ];
@@ -70,6 +74,7 @@ impl NewComponent {
             Self::Skybox => "Skybox",
             Self::SpotLight => "SpotLight",
             Self::Sprite => "Sprite",
+            Self::SpriteAnimation => "SpriteAnimation",
             Self::TextInWorld => "TextInWorld",
             Self::TextOnScreen => "TextOnScreen",
         }
@@ -89,6 +94,7 @@ impl NewComponent {
             Self::Skybox => ComponentData::from_value(&Skybox::default()),
             Self::SpotLight => ComponentData::from_value(&SpotLight::default()),
             Self::Sprite => ComponentData::from_value(&Sprite::default()),
+            Self::SpriteAnimation => ComponentData::from_value(&SpriteAnimation::default()),
             Self::TextInWorld => ComponentData::from_value(&TextInWorld::default()),
             Self::TextOnScreen => ComponentData::from_value(&TextOnScreen::default()),
         };

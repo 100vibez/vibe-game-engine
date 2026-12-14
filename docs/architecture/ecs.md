@@ -181,6 +181,7 @@ A system that reads or writes an event type that was not added stops the app at 
 | `Skybox` | `vibe-renderer` | Sky |
 | `TextOnScreen` | `vibe-renderer` | Text at a place on the screen ([Text](../systems/text.md#text-on-the-screen)) |
 | `Sprite` | `vibe-renderer` | A picture at the entity, in the 3D world ([Sprites](../rendering/sprites.md)) |
+| `SpriteAnimation` | `vibe-engine` | A list of frames that the `Sprite` of the entity plays ([Sheets and Frame Lists](../rendering/sheets.md)) |
 | `TextInWorld` | `vibe-renderer` | Text at the entity, in the 3D world ([Text](../systems/text.md#text-in-the-world)) |
 
 The renderer components are described in [Rendering Basics](../rendering/basics.md), [PBR Pipeline](../rendering/pbr-pipeline.md) and [Materials](../rendering/materials.md).

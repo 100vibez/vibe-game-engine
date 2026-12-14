@@ -52,6 +52,7 @@
 - [Shadows](rendering/shadows.md)
 - [Materials](rendering/materials.md)
 - [Sprites](rendering/sprites.md)
+- [Sheets and Frame Lists](rendering/sheets.md)
 - [Feature Matrix](rendering/feature-matrix.md)
 - [Renderer Design](rendering/design.md)
 

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
-    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, PictureSettings,
+    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, PictureSettings, Sheet,
 };
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Resource, World};
@@ -24,6 +24,13 @@ pub(crate) enum Content {
     Font(FontFile),
     Sound(Sound),
     Stream(StreamedSound),
+    Sheet(Sheet),
+}
+
+/// An asset whose file names pictures. It becomes loaded after them.
+pub(crate) enum WithPictures {
+    Model(GltfScene),
+    Sheet(Sheet),
 }
 
 /// Reads and decodes the file of an asset. Any thread can call it.
@@ -57,7 +64,14 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
             let sound = StreamedSound::new(bytes()?).map(Content::Stream);
             sound.map_err(|err| err.to_string())
         }
+        Named::Sheet(_) => read_sheet(&bytes()?).map(Content::Sheet),
     }
+}
+
+/// Reads the content of a sheet file.
+pub(crate) fn read_sheet(bytes: &[u8]) -> Result<Sheet, String> {
+    let text = std::str::from_utf8(bytes).map_err(|_| "the file is not text in UTF-8")?;
+    Sheet::parse(text).map_err(|err| err.to_string())
 }
 
 /// How textures are made from the pictures of a file and read, by the settings beside it
@@ -91,6 +105,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     let mut fonts: Assets<FontFile> = take(world);
     let mut sounds: Assets<Sound> = take(world);
     let mut streams: Assets<StreamedSound> = take(world);
+    let mut sheets: Assets<Sheet> = take(world);
     let mut model_images: ModelImages = take(world);
     let mut loader = Loader {
         reader: reader.unwrap_or_default(),
@@ -102,6 +117,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
         fonts: &mut fonts,
         sounds: &mut sounds,
         streams: &mut streams,
+        sheets: &mut sheets,
         model_images: &mut model_images,
     };
     for named in wanted {
@@ -114,6 +130,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     fonts.take_changes();
     sounds.take_changes();
     streams.take_changes();
+    sheets.take_changes();
     world.insert_resource(names);
     world.insert_resource(models);
     world.insert_resource(images);
@@ -121,6 +138,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     world.insert_resource(fonts);
     world.insert_resource(sounds);
     world.insert_resource(streams);
+    world.insert_resource(sheets);
     world.insert_resource(model_images);
 }
 
@@ -153,6 +171,7 @@ pub(crate) struct Loader<'a> {
     pub fonts: &'a mut Assets<FontFile>,
     pub sounds: &'a mut Assets<Sound>,
     pub streams: &'a mut Assets<StreamedSound>,
+    pub sheets: &'a mut Assets<Sheet>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -164,11 +183,11 @@ impl Loader<'_> {
             return;
         };
         let content = read(&self.reader, named, &file);
-        if let Some((scene, images)) = self.finish(named, &file, content) {
+        if let Some((asset, images)) = self.finish(named, &file, content) {
             for image in images {
                 self.load(Named::Image(image));
             }
-            self.insert_model(named.id(), scene);
+            self.insert_with_pictures(named.id(), asset);
         }
     }
 
@@ -176,7 +195,8 @@ impl Loader<'_> {
     /// `None` for an asset that is not new, and for one without a name, which fails here.
     pub fn begin(&mut self, named: Named) -> Option<String> {
         let stores = Stores::new(self.models, self.images, self.skies, self.fonts);
-        if !stores.with_sounds(self.sounds, self.streams).is_new(named) {
+        let stores = stores.with_sounds(self.sounds, self.streams);
+        if !stores.with_sheets(self.sheets).is_new(named) {
             return None;
         }
         self.set_state(named, LoadState::Loading);
@@ -191,14 +211,14 @@ impl Loader<'_> {
     /// Takes what was read from the file of an asset: the asset becomes loaded or failed.
     ///
     /// A model is not loaded yet. It is given back with the pictures that its materials name
-    /// as files of their own: the caller loads them, and then gives the model to
-    /// [`Self::insert_model`].
+    /// as files of their own, and a sheet with its picture: the caller loads them, and then
+    /// gives the model or the sheet to [`Self::insert_with_pictures`].
     pub fn finish(
         &mut self,
         named: Named,
         file: &str,
         content: Result<Content, String>,
-    ) -> Option<(GltfScene, Vec<AssetId>)> {
+    ) -> Option<(WithPictures, Vec<AssetId>)> {
         match content {
             Err(reason) => self.fail(named, file, reason),
             Ok(Content::Image(image)) => {
@@ -218,15 +238,43 @@ impl Loader<'_> {
             }
             Ok(Content::Model(scene)) => {
                 let images = self.images_of(named.id(), &scene);
-                return Some((scene, images));
+                return Some((WithPictures::Model(scene), images));
+            }
+            Ok(Content::Sheet(sheet)) => {
+                let picture = self.names.handle::<EncodedImage>(sheet.picture()).id();
+                self.model_images.insert(named.id(), vec![Some(picture)]);
+                return Some((WithPictures::Sheet(sheet), vec![picture]));
             }
         }
         None
     }
 
-    /// Puts a model into its store.
-    pub fn insert_model(&mut self, id: AssetId, scene: GltfScene) {
-        self.models.insert_with_id(id, scene);
+    /// Puts a model or a sheet into its store, after its pictures are loaded or failed.
+    /// Returns whether it is loaded: a sheet with a rectangle that is not in its picture
+    /// fails here, where the size of the picture is known.
+    pub fn insert_with_pictures(&mut self, id: AssetId, asset: WithPictures) -> bool {
+        let sheet = match asset {
+            WithPictures::Model(scene) => {
+                self.models.insert_with_id(id, scene);
+                return true;
+            }
+            WithPictures::Sheet(sheet) => sheet,
+        };
+        let picture = self.names.handle::<EncodedImage>(sheet.picture());
+        let picture = self.images.get(&picture);
+        let checked = picture.map(|picture| sheet.check_picture(picture.width(), picture.height()));
+        if let Some(Err(error)) = checked {
+            let name = self.names.name_of(id);
+            let file = name.map(|name| self.root.file_of(name.as_str()));
+            self.fail(
+                Named::Sheet(id),
+                &file.unwrap_or_default(),
+                error.to_string(),
+            );
+            return false;
+        }
+        self.sheets.insert_with_id(id, sheet);
+        true
     }
 
     /// Whether a picture is loaded or failed.
@@ -258,6 +306,7 @@ impl Loader<'_> {
             Named::Font(id) => self.fonts.set_load_state(&Handle::new(id), state),
             Named::Sound(id) => self.sounds.set_load_state(&Handle::new(id), state),
             Named::Stream(id) => self.streams.set_load_state(&Handle::new(id), state),
+            Named::Sheet(id) => self.sheets.set_load_state(&Handle::new(id), state),
         }
     }
 
@@ -270,6 +319,7 @@ impl Loader<'_> {
             Named::Sky(_) => "sky picture",
             Named::Font(_) => "font",
             Named::Sound(_) | Named::Stream(_) => "sound",
+            Named::Sheet(_) => "sheet",
         };
         log::error!("Failed to load the {kind} '{file}': {reason}");
         self.set_state(named, LoadState::Failed(reason));
