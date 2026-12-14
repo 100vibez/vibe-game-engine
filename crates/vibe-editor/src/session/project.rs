@@ -147,7 +147,7 @@ impl EditorSession {
         self.selected_asset_path = None;
         self.adopt_project(project, path);
         if self.scenes.is_empty() {
-            self.new_scene();
+            self.new_daylight_scene();
         }
     }
 

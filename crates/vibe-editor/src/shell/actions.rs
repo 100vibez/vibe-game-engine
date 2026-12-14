@@ -25,6 +25,8 @@ pub(super) enum Action {
     /// Run the game of the build.
     RunBuild,
     NewScene,
+    /// A new scene without the sun, sky and camera that [`Action::NewScene`] gives it.
+    NewEmptyScene,
     OpenScene,
     SaveScene,
     SaveSceneAs,
@@ -132,7 +134,7 @@ impl EditorShell {
         match action {
             // A program of the game belongs to the project that is open.
             Action::NewProject | Action::OpenProject => editing && !session.game_running(),
-            Action::NewScene | Action::OpenScene => editing,
+            Action::NewScene | Action::NewEmptyScene | Action::OpenScene => editing,
             Action::SaveProject | Action::ProjectSettings => session.project.is_some(),
             Action::WriteComponentTypes => {
                 let named = session.project.as_ref();
@@ -183,7 +185,8 @@ impl EditorShell {
             Action::RunBuild => {
                 self.session.run_build();
             }
-            Action::NewScene => self.session.new_scene(),
+            Action::NewScene => self.session.new_daylight_scene(),
+            Action::NewEmptyScene => self.session.new_scene(),
             Action::OpenScene => self.open_scene_file(),
             Action::SaveScene => self.save_active_scene(),
             Action::SaveSceneAs => self.save_active_scene_as(),

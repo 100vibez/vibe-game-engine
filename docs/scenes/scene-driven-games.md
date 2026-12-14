@@ -122,6 +122,7 @@ fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
 |---|---|
 | `load(source)` | The scene, next to the scenes that are loaded. Returns the request |
 | `load_in_background(source)` | The same scene, read on another thread and put into the world over some frames. Returns the request |
+| `change_to_in_background(source)` | A change to the scene that loads in that way. The scenes that are there stay until it is whole. Returns the request |
 | `change_to(source)` | Every loaded scene removed and this one loaded, between two frames. Returns the request |
 | `remove(request)` | The scene of the request removed |
 | `state(request)` | `Waiting`, `Loading` in the background, `Loaded` with the handle of the spawn, `Failed` with the error, or `Removed` |
@@ -131,6 +132,7 @@ fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
 - The engine does the requests once in a frame, in the phase `Input`, before the systems of the game. So the entities of a scene that was asked for in one frame are there in the next frame.
 - A scene is read and spawned whole in that step. A large scene makes that frame long.
 - `load_in_background` does not make a long frame, for a scene with a path in a game with a [pack of scenes](#scenes-from-a-pack) ([REQ-SCENE-044](../requirements/scene/REQ-SCENE-044.md)). The scene is read on another thread and put into the world unit by unit, within `WorldLoadSettings::budget` for each frame. A unit is an entity without a parent with everything under it, together with the units that its components name an entity of, and appears whole. The request is `Loading` until the last unit is there, and then `Loaded`, with the world that `load` gives. So a game waits for `Loaded` before it uses the scene. `remove`, and `change_to`, drop a scene that is loading. Without a pack, and for a scene from text or from a document, it does what `load` does.
+- `change_to_in_background` is a change that loads in that way ([REQ-SCENE-045](../requirements/scene/REQ-SCENE-045.md)). The scenes that are loaded stay whole while the new scene is read and its units appear next to them. In the frame in which its last unit appears, every scene that was asked for before the change is removed, and the request is `Loaded`. A scene that is asked for after the change stays. A change that fails removes nothing. The two scenes are in the world together for a time, so the new scene cannot have an entity with the id of an entity of a loaded scene, and the systems of the game see the entities of both. A game that goes from one level to another in the same place can `change_to` a small scene first. Without a pack, and for a scene from text or from a document, it does what `change_to` does.
 - A scene that cannot be read or spawned is written to the log once, and the world stays as it was. A change that fails removes nothing.
 - An entity that the game made in code stays. So does a scene that the game spawned itself with `SceneSpawner`.
 - Two loaded scenes cannot have an entity with the same id. So the same scene cannot be loaded two times next to itself; `change_to` the same scene loads it again.

@@ -34,7 +34,7 @@ The editor creates a folder named after the project inside the location:
 
 The project file is named after the project. A character that a file name cannot have (`< > : " / \ | ? *`) is written as `_`. The file keeps its name when the project gets another name later; the editor finds it by its ending. A folder with more than one `.vproject` file is not opened, and the message names the files.
 
-It also creates folders for generated data, such as `.vibe/`. Then it opens the project with a new, empty, untitled scene.
+It also creates folders for generated data, such as `.vibe/`. Then it opens the project with a new untitled scene, as [New Scene](#new-scene) makes it.
 
 A project can also have the file `Components.vtypes`, which its game writes: the components that the game describes, which the editor then offers ([Components of the game](entity-operations.md#components-of-the-game)). It is kept with the project, in git.
 
@@ -75,7 +75,17 @@ Several scenes can be open at once. Each has a tab under the menu bar, and its o
 
 ## New scene
 
-**File > New Scene** or Ctrl+N adds an empty scene in a new tab. It is called "Untitled Scene", then "Untitled Scene 2" and so on.
+**File > New Scene** or Ctrl+N adds a scene in a new tab. It is called "Untitled Scene", then "Untitled Scene 2" and so on. It starts lit as on a clear day, so that the first object placed in it already looks right:
+
+| Entity | Component | Values |
+|---|---|---|
+| Sun | `DirectionalLight` | 100,000 lux, colour (1, 0.95, 0.88), 48 degrees above the horizon, casts shadows |
+| Sky | `Skybox` | No picture: the sky of a clear day, lit by the sun |
+| Camera | `Camera`, `CameraExposure` | The active camera, with the exposure of a sunny day, EV100 15 |
+
+The units are those of [Light Units](../rendering/light-units.md). A scene for other light, such as an interior at night, needs a lower exposure on its camera: a sun of 100,000 lux and EV100 15 belong together.
+
+**File > New Empty Scene** adds a scene without entities. Without a light, the scene is drawn with the engine's fallback light, and without `CameraExposure` the light is shown as it is.
 
 ## Opening a scene
 
@@ -104,7 +114,7 @@ A save that fails leaves the scene marked as changed and puts an error in the Co
 
 ## Unsaved changes
 
-A scene that would lose changes if it were closed has a mark after its name on the tab, and the window title shows `*` after the name of the active scene. An untitled scene with no entity is not marked: there is nothing to lose.
+A scene that would lose changes if it were closed has a mark after its name on the tab, and the window title shows `*` after the name of the active scene. An untitled scene with no entity, or one still as New Scene made it, is not marked: there is nothing to lose.
 
 The editor asks before it closes such a scene. This happens on **File > Exit**, on the window's close button, when a project is opened or created (the open scenes are closed), and when one scene is closed.
 

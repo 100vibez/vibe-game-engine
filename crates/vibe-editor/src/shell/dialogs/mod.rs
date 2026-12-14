@@ -92,7 +92,7 @@ impl EditorShell {
             }
         }
         if self.session.scenes.is_empty() {
-            self.session.new_scene();
+            self.session.new_daylight_scene();
         }
         self.show_project_browser();
         if let Some(browser) = &mut self.dialogs.browser {
