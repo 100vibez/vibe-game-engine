@@ -52,6 +52,23 @@ pub enum SceneError {
         name: String,
     },
 
+    /// An entity of a world is marked as always loaded, and so is an entity over it
+    /// (REQ-SCENE-035). The mark of the entity over it holds for it already.
+    #[error(
+        "Entity '{name}' ({entity}) is marked as always loaded, and so is the entity \
+         '{over_name}' ({over}) over it: one of the two marks has to go"
+    )]
+    MarkUnderMark {
+        /// The marked entity that is under another.
+        entity: uuid::Uuid,
+        /// The name of that entity.
+        name: String,
+        /// The marked entity over it.
+        over: uuid::Uuid,
+        /// The name of the entity over it.
+        over_name: String,
+    },
+
     /// Two entities of a scene have the same id.
     #[error("Entity '{name}' has the id {entity}, which an earlier entity of the scene has")]
     DuplicateEntity {

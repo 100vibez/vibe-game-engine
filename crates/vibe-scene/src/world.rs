@@ -3,6 +3,7 @@
 
 mod built;
 mod header;
+mod marks;
 mod references;
 
 use std::collections::HashMap;
@@ -13,6 +14,8 @@ use uuid::Uuid;
 pub use built::BuiltWorld;
 pub(crate) use header::WORLD_MARK;
 pub use header::{CellOfWorld, WorldHeader, WORLD_HEADER_VERSION};
+pub use marks::AlwaysLoaded;
+use marks::Marks;
 pub use references::{ReferenceEffect, UnitReference};
 
 use crate::validate::spawned_entities;
@@ -105,6 +108,21 @@ pub struct Unit {
 /// Why an entity of a world is always loaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WhyAlwaysLoaded {
+    /// The entity has the mark [`AlwaysLoaded`] (REQ-SCENE-035).
+    Marked,
+    /// The entity has a component of a type that reaches everywhere, such as a
+    /// `DirectionalLight` or a `Skybox` ([`ComponentRegistry::always_loaded`]).
+    ReachesEverywhere,
+    /// The entity is under one that is always loaded for its mark or for such a component.
+    UnderAlwaysLoaded,
+    /// The entity has a setting of the scene, such as an `AmbientLight`
+    /// ([`ComponentRegistry::register_setting`]), which a game reads when it opens the
+    /// world. It is always loaded alone.
+    HasSetting,
+    /// An entity somewhere under this one is always loaded for its mark, for such a
+    /// component or for a setting, and this one is not. It is always loaded alone, so the
+    /// entity over that content is in the world whenever the content is.
+    OverAlwaysLoaded,
     /// The box of the entity with everything under it is longer, on x or on z, than a cell
     /// of the highest level.
     TooLarge,
@@ -119,13 +137,16 @@ pub enum WhyAlwaysLoaded {
     NamedByAlwaysLoaded,
 }
 
-/// An entity of a world that is always loaded.
+/// An entity of a world that is always loaded, as the report of the build has it.
 ///
-/// One that is too large or out of the grid is always loaded alone: the entities under it
-/// are looked at one by one. A unit that a reference made always loaded is so whole: each
-/// of its entities is here, with the same reason.
+/// One that is too large, out of the grid, with a setting of the scene or over an entity
+/// that is always loaded for what it has is always loaded alone: the entities under it
+/// are looked at one by one. An
+/// entity that is always loaded for its mark, or for a component that reaches everywhere,
+/// is so with every entity under it: each of them is here. A unit that a reference made
+/// always loaded is so whole: each of its entities is here, with the same reason.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AlwaysLoaded {
+pub struct AlwaysLoadedEntity {
     /// The id of the entity.
     pub entity: Uuid,
     /// The name of the entity.
@@ -145,10 +166,11 @@ pub struct WorldParts {
     pub grid: GridSettings,
     /// The units, in the order of the scene.
     pub units: Vec<Unit>,
-    /// The entities that are always loaded: first those that are too large or out of the
-    /// grid, in the order of the scene, and then those of the units that a reference made
-    /// always loaded, unit by unit.
-    pub always_loaded: Vec<AlwaysLoaded>,
+    /// The entities that are always loaded: first those that are so for a mark, for a
+    /// component, for their size or for their place, each before the entities under it
+    /// and otherwise in the order of the scene, and then those of the units that a
+    /// reference made always loaded, unit by unit.
+    pub always_loaded: Vec<AlwaysLoadedEntity>,
     /// Each reference that joined two units or made a unit always loaded (REQ-SCENE-040),
     /// in the order of the scene.
     pub references: Vec<UnitReference>,
@@ -162,6 +184,13 @@ impl WorldParts {
     /// is no longer, on x and on z, than a cell of the highest level of `grid`. One that
     /// is longer is always loaded, alone, and each entity directly under it is looked at
     /// in the same way. So the entity over a unit is always loaded.
+    ///
+    /// The marks come before the sizes (REQ-SCENE-035). An entity with the mark
+    /// [`AlwaysLoaded`], or with a component of a type that reaches everywhere
+    /// ([`ComponentRegistry::always_loaded`]), is always loaded, with every entity under
+    /// it. An entity with a setting of the scene, and one that has an entity of these
+    /// three kinds somewhere under it, is always loaded, alone, and each entity directly
+    /// under it is looked at in the same way.
     ///
     /// The level of a unit is the lowest whose cells are at least as long as the longer
     /// side of its box, on x and z. The height plays no part.
@@ -182,7 +211,8 @@ impl WorldParts {
     /// # Errors
     ///
     /// [`SceneError::Grid`] for a grid without a level or with a side that is not more
-    /// than 0, and the errors of [`EntityBoxes::of`].
+    /// than 0, [`SceneError::MarkUnderMark`] for a marked entity under a marked entity,
+    /// and the errors of [`EntityBoxes::of`].
     pub fn of(
         scene: &SceneDocument,
         sources: &SceneSources,
@@ -193,18 +223,27 @@ impl WorldParts {
         let grid = grid.checked()?;
         let (whole, boxes) = EntityBoxes::with_scene(scene, sources, registry, models)?;
         let spawned = spawned_entities(&whole);
-        let mut under: HashMap<Uuid, Vec<&EntityData>> = HashMap::new();
-        for entity in &spawned {
-            if let Some(parent) = entity.parent {
-                under.entry(parent).or_default().push(entity);
-            }
-        }
+        let marks = Marks::of(&spawned, registry)?;
         let mut parts = Self {
             grid,
             units: Vec::new(),
             always_loaded: Vec::new(),
             references: Vec::new(),
         };
+        parts.divide(&spawned, &boxes, &marks);
+        references::join(&mut parts, &spawned, &boxes);
+        Ok(parts)
+    }
+
+    /// Puts each entity into a unit or among those that are always loaded, by the marks
+    /// and by the sizes. `spawned` are the entities in the order of the scene.
+    fn divide(&mut self, spawned: &[&EntityData], boxes: &EntityBoxes, marks: &Marks) {
+        let mut under: HashMap<Uuid, Vec<&EntityData>> = HashMap::new();
+        for entity in spawned {
+            if let Some(parent) = entity.parent {
+                under.entry(parent).or_default().push(entity);
+            }
+        }
         // The entities that are still to be looked at, the next one last.
         let roots = spawned.iter().filter(|entity| entity.parent.is_none());
         let mut open: Vec<&EntityData> = roots.rev().copied().collect();
@@ -212,21 +251,28 @@ impl WorldParts {
             let Some(bounds) = boxes.with_everything_under(entity.id) else {
                 continue;
             };
-            match cell_of(bounds, &grid) {
-                Ok(cell) => parts.units.push(unit(entity, &under, bounds, cell)),
+            let always = |entity: &EntityData, why| AlwaysLoadedEntity {
+                entity: entity.id,
+                name: entity.name.clone(),
+                bounds: boxes.with_everything_under(entity.id).unwrap_or(bounds),
+                why,
+            };
+            if let Some(why) = marks.whole(entity.id) {
+                let below = with_everything_under(entity, &under).into_iter().skip(1);
+                let below = below.map(|entity| always(entity, WhyAlwaysLoaded::UnderAlwaysLoaded));
+                self.always_loaded.push(always(entity, why));
+                self.always_loaded.extend(below);
+                continue;
+            }
+            let alone = marks.alone(entity.id);
+            match alone.map_or_else(|| cell_of(bounds, &self.grid), Err) {
+                Ok(cell) => self.units.push(unit(entity, &under, bounds, cell)),
                 Err(why) => {
-                    parts.always_loaded.push(AlwaysLoaded {
-                        entity: entity.id,
-                        name: entity.name.clone(),
-                        bounds,
-                        why,
-                    });
+                    self.always_loaded.push(always(entity, why));
                     open.extend(under.get(&entity.id).into_iter().flatten().rev());
                 }
             }
         }
-        references::join(&mut parts, &spawned, &boxes);
-        Ok(parts)
     }
 }
 
@@ -252,23 +298,31 @@ fn cell_of(bounds: AxisBox, grid: &GridSettings) -> Result<Cell, WhyAlwaysLoaded
     }
 }
 
-/// The unit of an entity: the entity and every entity under it, each after the entity
-/// that it is under.
+/// An entity and every entity under it, each after the entity that it is under.
+fn with_everything_under<'a>(
+    root: &'a EntityData,
+    under: &HashMap<Uuid, Vec<&'a EntityData>>,
+) -> Vec<&'a EntityData> {
+    let (mut entities, mut open) = (Vec::new(), vec![root]);
+    while let Some(entity) = open.pop() {
+        entities.push(entity);
+        open.extend(under.get(&entity.id).into_iter().flatten().rev());
+    }
+    entities
+}
+
+/// The unit of an entity: the entity and every entity under it.
 fn unit(
     root: &EntityData,
     under: &HashMap<Uuid, Vec<&EntityData>>,
     bounds: AxisBox,
     cell: Cell,
 ) -> Unit {
-    let (mut entities, mut open) = (Vec::new(), vec![root]);
-    while let Some(entity) = open.pop() {
-        entities.push(entity.id);
-        open.extend(under.get(&entity.id).into_iter().flatten().rev());
-    }
+    let entities = with_everything_under(root, under);
     Unit {
         root: root.id,
         name: root.name.clone(),
-        entities,
+        entities: entities.into_iter().map(|entity| entity.id).collect(),
         bounds,
         cell,
     }

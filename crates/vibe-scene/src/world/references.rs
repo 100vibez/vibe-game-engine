@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
 
-use super::{cell_of, AlwaysLoaded, Unit, WhyAlwaysLoaded, WorldParts};
+use super::{cell_of, AlwaysLoadedEntity, Unit, WhyAlwaysLoaded, WorldParts};
 use crate::entity_ref::texts;
 use crate::groups::Groups;
 use crate::{EntityBoxes, EntityData};
@@ -72,7 +72,7 @@ pub(super) fn join(parts: &mut WorldParts, spawned: &[&EntityData], boxes: &Enti
             }
         };
         // The unit is always loaded, whole: each of its entities.
-        let entities = unit.entities.iter().map(|id| AlwaysLoaded {
+        let entities = unit.entities.iter().map(|id| AlwaysLoadedEntity {
             entity: *id,
             name: names.get(id).copied().unwrap_or_default().to_owned(),
             bounds: boxes.with_everything_under(*id).unwrap_or(unit.bounds),

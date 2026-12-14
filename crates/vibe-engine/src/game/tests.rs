@@ -63,3 +63,21 @@ fn test_scene_embedded() {
     let json = r#"{"id":"00000000-0000-0000-0000-000000000000","name":"Test","entities":[]}"#;
     let _game = Game::new().scene_embedded(json);
 }
+
+/// REQ-SCENE-035, criterion 5: a game says of a type of its own that it reaches
+/// everywhere, and the registry that builds its packs has it so.
+#[test]
+fn req_scene_035_a_game_says_that_a_type_of_its_own_is_always_loaded() {
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Wind {
+        speed: f32,
+    }
+    vibe_core::component!(Wind);
+
+    let plain = Game::new().register_component::<Wind>("Wind");
+    assert!(!plain.components.is_always_loaded("Wind"));
+    assert!(plain.components.is_always_loaded("DirectionalLight"));
+
+    let game = plain.always_loaded_component::<Wind>();
+    assert!(game.components.is_always_loaded("Wind"));
+}

@@ -26,8 +26,9 @@ use vibe_core::ecs::{Component, Entity, World};
 use crate::component_types::ComponentType;
 use crate::fields::{field_names, unknown_fields};
 use crate::runtime::TypeOfBuild;
-use crate::{SpawnProblem, TypeStamp};
+use crate::{AlwaysLoaded, SpawnProblem, TypeStamp};
 
+mod always_loaded;
 mod described;
 mod encoding;
 mod extent;
@@ -63,6 +64,9 @@ struct ComponentInfo {
     read_any: Option<extent::ReadAny>,
     /// What a component of the type adds to the box of its entity (REQ-SCENE-033).
     extent: Option<extent::ExtentOf>,
+    /// Whether an entity with a component of the type is always loaded in a world
+    /// (REQ-SCENE-035).
+    always_loaded: bool,
 }
 
 /// Registry for serializable components.
@@ -98,7 +102,7 @@ impl ComponentRegistry {
     }
 
     /// Registers all built-in Vibe components: the rendering components that a scene can
-    /// have, and the names of the settings of a scene.
+    /// have, the mark [`AlwaysLoaded`], and the names of the settings of a scene.
     ///
     /// The physics components are registered by `vibe-engine`, so that this crate does not
     /// depend on the physics crate.
@@ -117,6 +121,10 @@ impl ComponentRegistry {
         self.register::<SpotLight>("SpotLight");
         self.register::<TextInWorld>("TextInWorld");
         self.register::<TextOnScreen>("TextOnScreen");
+        self.register_with_defaults::<AlwaysLoaded>("AlwaysLoaded");
+        self.always_loaded::<AlwaysLoaded>();
+        self.always_loaded::<DirectionalLight>();
+        self.always_loaded::<Skybox>();
         self.register_builtin_extents();
         self.describe_builtins();
 
@@ -173,6 +181,7 @@ impl ComponentRegistry {
             fields: Some(field_names::<T>),
             read_any: Some(extent::read_any(read::<T>)),
             extent: None,
+            always_loaded: false,
         };
 
         self.components.insert(name_string.clone(), info);
@@ -235,6 +244,7 @@ impl ComponentRegistry {
             fields: None,
             read_any: None,
             extent: None,
+            always_loaded: false,
         };
 
         self.components.insert(name_string.clone(), info);
