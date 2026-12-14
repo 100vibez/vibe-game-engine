@@ -27,16 +27,27 @@ fn report(out: &mut String, what: &str, times: &[(String, Duration)]) {
     let _ = writeln!(out, "  {what}: {} made, {total:.2?}", times.len());
     let mut sorted = times.to_vec();
     sorted.sort_by_key(|entry| std::cmp::Reverse(entry.1));
-    for (label, time) in sorted.iter().take(25) {
+    for (label, time) in sorted.iter().take(80) {
         let _ = writeln!(out, "      {label:<44} {time:>10.2?}");
     }
 }
 
-fn round(out: &mut String, name: &str) {
+fn demo_config() -> RenderConfig {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../demo/project/Config/Rendering.json"
+    );
+    let text = std::fs::read_to_string(path).expect("the demo's settings");
+    let choices: vibe_engine::renderer::RenderChoices =
+        serde_json::from_str(&text).expect("settings");
+    choices.config()
+}
+
+fn round(out: &mut String, name: &str, config: &RenderConfig) {
     let scene = scene();
     let _ = taken();
     let start = Instant::now();
-    let Some(mut renderer) = scene.renderer(&RenderConfig::default()) else {
+    let Some(mut renderer) = scene.renderer(config) else {
         return;
     };
     let _ = writeln!(out, "{name}: made in {:.2?}", start.elapsed());
@@ -66,8 +77,12 @@ fn measure_774_child() {
         let _ = writeln!(out, "gpu: {}", renderer.gpu());
     }
     let _ = taken();
-    round(&mut out, "renderer 1");
-    round(&mut out, "renderer 2, same process");
+    let default = RenderConfig::default();
+    round(&mut out, "default config, renderer 1", &default);
+    round(&mut out, "default config, renderer 2", &default);
+    let demo = demo_config();
+    round(&mut out, "demo config, renderer 1", &demo);
+    round(&mut out, "demo config, renderer 2", &demo);
     println!("CHILD774-BEGIN\n{out}CHILD774-END");
 }
 

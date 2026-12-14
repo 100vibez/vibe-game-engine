@@ -26,7 +26,7 @@
     "crates/vibe-renderer/src/objects.rs": 609,
     "crates/vibe-renderer/src/pass/gbuffer_pass.rs": 504,
     "crates/vibe-renderer/src/pass/motion_vectors_pass.rs": 538,
-    "crates/vibe-renderer/src/pass/opaque_pass.rs": 650,
+    "crates/vibe-renderer/src/pass/opaque_pass.rs": 528,
     "crates/vibe-renderer/src/pass/transparent_pass.rs": 588,
     "crates/vibe-renderer/src/tonemapping.rs": 688,
     "crates/vibe-scene/src/builder.rs": 538,
