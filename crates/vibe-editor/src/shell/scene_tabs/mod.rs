@@ -62,11 +62,12 @@ struct SceneTab {
 }
 
 /// Draws one tab per open scene, in the order they were opened, and returns what the user
-/// asked for. The tabs are disabled in play mode.
+/// asked for. The tabs are disabled in play mode and while another project opens in place
+/// of the scenes.
 pub(super) fn show(ui: &mut Ui, session: &EditorSession) -> Option<TabAction> {
     let tabs = scene_tabs(session);
     let name_width = name_width(ui.available_width(), tabs.len());
-    ui.add_enabled_ui(session.play_state().is_editing(), |ui| {
+    ui.add_enabled_ui(session.scenes_editable(), |ui| {
         ScrollArea::horizontal()
             .show(ui, |ui| {
                 ui.horizontal(|ui| row(ui, &tabs, name_width)).inner

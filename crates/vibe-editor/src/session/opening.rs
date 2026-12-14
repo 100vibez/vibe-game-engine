@@ -2,7 +2,9 @@
 //! read and its content scanned there. The session waits for it for [`QUIET_TIME`], so that
 //! a project that opens at once opens as it always did; a slower one goes on as the task
 //! "Open Project" of the status bar, which can be cancelled, and the project is taken in
-//! the frame in which the thread is done. A failure is a toast.
+//! the frame in which the thread is done. A failure is a toast. While a project opens in
+//! place of the open scenes, they are read-only, so that no change is made that the
+//! opening would throw away; a failure or a cancel leaves them as they were.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -24,12 +26,20 @@ const READING: &str = "Reading the project";
 /// The stage while the content is scanned.
 const SCANNING: &str = "Scanning the assets";
 
+/// The stage while the file of a project that replaces the open scenes is read: the status
+/// bar says why the scenes cannot be changed (REQ-EDITOR-192).
+const READING_LOCKED: &str = "Reading the project; the scenes are read-only";
+
+/// The stage while the content of a project that replaces the open scenes is scanned.
+const SCANNING_LOCKED: &str = "Scanning the assets; the scenes are read-only";
+
 /// What the thread gives.
 type Loading = Result<LoadedProject, ProjectError>;
 
 impl Outcome for Loading {
     fn stopped() -> Self {
-        Err(ProjectError::LoadError("the opening stopped".to_owned()))
+        let reason = "The opening stopped before the project was read";
+        Err(ProjectError::LoadError(reason.to_owned()))
     }
 }
 
@@ -52,12 +62,17 @@ impl EditorSession {
         // An opening that runs is given up for the newer one.
         self.opening = None;
         let folder = path.to_path_buf();
+        let (reading, scanning) = if replace {
+            (READING_LOCKED, SCANNING_LOCKED)
+        } else {
+            (READING, SCANNING)
+        };
         let work = move |reporter: &super::jobs::Reporter<Loading>| {
             let project = ProjectState::load(&folder)?;
-            reporter.stage(SCANNING);
+            reporter.stage(scanning);
             Ok(LoadedProject::scan(project))
         };
-        let mut job = Job::start(&mut self.task_list, (NAME, READING), true, work)?;
+        let mut job = Job::start(&mut self.task_list, (NAME, reading), true, work)?;
         let deadline = Instant::now() + QUIET_TIME;
         match job.wait_until(&mut self.task_list, Some(deadline)) {
             Some(loading) => self.finish_open(path, replace, loading),
@@ -73,6 +88,14 @@ impl EditorSession {
     #[must_use]
     pub fn opening_project(&self) -> bool {
         self.opening.is_some()
+    }
+
+    /// Whether a project opens in the background in place of the open scenes
+    /// ([`EditorSession::switch_project`]). Until it has opened, failed or been cancelled,
+    /// the open scenes cannot be changed: their changes would be lost (REQ-EDITOR-192).
+    #[must_use]
+    pub fn switching_project(&self) -> bool {
+        self.opening.as_ref().is_some_and(|run| run.replace)
     }
 
     /// The project that failed to open in the background since the last call, with why.

@@ -180,7 +180,7 @@ impl EditorSession {
     /// closed. Returns `false` when there is no offer for the scene or the copy cannot be
     /// read; the offer is withdrawn either way.
     pub fn recover_autosave(&mut self, tab_id: u64) -> bool {
-        if !self.take_offer(tab_id) {
+        if self.switching_project() || !self.take_offer(tab_id) {
             return false;
         }
         let Some(index) = self.scenes.find_by_tab_id(tab_id) else {

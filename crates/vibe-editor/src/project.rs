@@ -37,13 +37,13 @@ pub enum ProjectError {
     #[error("Project file not found: {0}")]
     NotFound(PathBuf),
 
-    /// Failed to load project descriptor.
-    #[error("Failed to load project: {0}")]
-    #[allow(dead_code)] // Reserved for detailed project load error handling
+    /// Failed to load project descriptor; the text says why, as a sentence of its own.
+    #[error("{0}")]
     LoadError(String),
 
-    /// Failed to create project.
-    #[error("Failed to create project: {0}")]
+    /// Failed to create project; the text says why. The caller says that it was the
+    /// creation of a project ("Failed to create project: …").
+    #[error("{0}")]
     CreateError(String),
 
     /// The editor is in play mode, which belongs to the scene it started in.
@@ -60,11 +60,11 @@ pub enum ProjectError {
     InvalidPath(String),
 
     /// I/O error during project operations.
-    #[error("IO error: {0}")]
+    #[error("The project folder cannot be read or written: {0}")]
     Io(#[from] std::io::Error),
 
-    /// Project descriptor error from vibe-assets.
-    #[error("Project descriptor error: {0}")]
+    /// Project descriptor error from vibe-assets, whose text says what failed.
+    #[error(transparent)]
     Descriptor(#[from] vibe_assets::project::ProjectError),
 }
 
@@ -174,9 +174,7 @@ impl ProjectState {
         let descriptor = ProjectDescriptor::new(name);
 
         // Save the project file
-        descriptor
-            .save(&project_file)
-            .map_err(|e| ProjectError::CreateError(format!("Failed to save project file: {e}")))?;
+        descriptor.save(&project_file)?;
 
         // Resolve paths
         let paths = ResolvedPaths::from_project(project_root, &descriptor.paths);

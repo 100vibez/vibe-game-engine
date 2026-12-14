@@ -76,10 +76,11 @@ struct Gizmo {
 }
 
 impl Gizmo {
-    /// `None` when no gizmo is shown: with the Select tool, with no selection, or in play mode.
+    /// `None` when no gizmo is shown: with the Select tool, with no selection, in play mode,
+    /// or while another project opens in place of the scenes.
     fn current(session: &EditorSession) -> Option<Self> {
         let mode = session.gizmo_mode;
-        if mode == GizmoMode::Select || !session.play_state().is_editing() {
+        if mode == GizmoMode::Select || !session.scenes_editable() {
             return None;
         }
         let entity = *session.gizmo_entities().first()?;

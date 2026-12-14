@@ -230,14 +230,14 @@ fn req_editor_193_a_long_line_takes_two_rows() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = scene(&dir);
     let short = "Courtyard.vscene: The disk is read-only";
-    let long = "Failed to load project: TOML parse error at line 1, column 5, \
-        invalid array, expected `]`, and the line goes on for longer than two rows of a toast";
+    let long = "TOML parse error at line 1, column 5: invalid array, expected `]`, \
+        and the line goes on for longer than two rows of a toast";
     session.post_toast(Toast::new(ToastLevel::Error, "Save failed", short));
     session.post_toast(Toast::new(ToastLevel::Error, "Opening Game failed", long));
     let harness = harness_of(EditorShell::new(session));
     let height = |text: &str| harness.get_by_label_contains(text).rect().height();
     let row = height("Courtyard.vscene");
-    let rows = height("Failed to load project");
+    let rows = height("TOML parse error");
     assert!(
         rows > 1.8 * row && rows < 2.2 * row,
         "two rows: {rows} for a row of {row}"

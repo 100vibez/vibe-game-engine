@@ -191,3 +191,17 @@ min_version = "0.1.0"
     assert!(descriptor.project.description.is_none());
     assert!(descriptor.project.authors.is_empty());
 }
+
+#[test]
+fn a_parse_error_says_its_place_and_reason_once_in_one_line() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("Broken.vproject");
+    fs::write(&path, "schema_version = 1\n[project\nname = \"Broken\"\n").expect("file");
+    let error = ProjectDescriptor::load(&path).expect_err("broken");
+    let text = error.to_string();
+    assert_eq!(
+        text,
+        "TOML parse error at line 2, column 9: unclosed table, expected `]`"
+    );
+    assert!(!text.contains('\n'));
+}

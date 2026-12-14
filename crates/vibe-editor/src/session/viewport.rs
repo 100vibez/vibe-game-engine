@@ -70,11 +70,12 @@ impl EditorSession {
     /// of [`EditorSession::gizmo_entities`] when `entity` is one of them.
     ///
     /// Until [`EditorSession::end_transform_drag`], [`EditorSession::drag_transform`] changes
-    /// the transforms directly, with no undo step. Refused in play mode and when the entity
+    /// the transforms directly, with no undo step. Refused in play mode, while another project
+    /// opens in place of the open scenes, and when the entity
     /// does not exist. A drag that is still open is ended first. Returns `true` when the drag
     /// started.
     pub fn begin_transform_drag(&mut self, entity: Uuid) -> bool {
-        if self.play_state.is_play_mode() {
+        if self.play_state.is_play_mode() || self.switching_project() {
             return false;
         }
         self.end_transform_drag();

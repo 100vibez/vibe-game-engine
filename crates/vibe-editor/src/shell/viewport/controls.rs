@@ -67,6 +67,10 @@ pub(super) fn show(
     let bar = bar(rect);
     let row = |layout| UiBuilder::new().max_rect(bar).layout(layout);
     let left = ui.scope_builder(row(Layout::left_to_right(Align::Center)), |ui| {
+        // The tools change the scene, which waits for the project that opens in its place.
+        if session.switching_project() {
+            ui.disable();
+        }
         left_side(ui, session);
     });
     let room = bar.width() - left.response.rect.width() - GAP;

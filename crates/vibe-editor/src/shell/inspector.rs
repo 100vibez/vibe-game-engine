@@ -175,7 +175,7 @@ enum Shown {
 pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut InspectorState) {
     state.text_drawn = false;
     let mut actions = Vec::new();
-    let editing = session.play_state().is_editing();
+    let editing = session.scenes_editable();
     // The pane draws to its edges, so that the headers of sections span it; rows keep the
     // inner margin of a pane.
     let margin = egui::vec2(tokens::PANE_MARGIN_X, tokens::PANE_MARGIN_Y);

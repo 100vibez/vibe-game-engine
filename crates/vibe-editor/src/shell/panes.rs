@@ -117,7 +117,13 @@ impl PaneBehavior<'_> {
         match pane {
             Pane::Viewport => viewport::show(ui, self.session, self.viewport, self.viewport_state),
             Pane::Console => console::show(ui, self.console),
-            Pane::Hierarchy => hierarchy::show(ui, self.session, self.hierarchy),
+            Pane::Hierarchy => {
+                // The scene waits for the project that opens in its place (REQ-EDITOR-192).
+                if self.session.switching_project() {
+                    ui.disable();
+                }
+                hierarchy::show(ui, self.session, self.hierarchy);
+            }
             Pane::Inspector => inspector::show(ui, self.session, self.inspector),
             Pane::Assets => assets::show(ui, self.session, self.assets),
         }

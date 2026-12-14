@@ -27,7 +27,7 @@ pub enum ProjectError {
     InvalidFormat(String),
 
     /// An I/O error occurred while reading or writing the project file.
-    #[error("IO error: {0}")]
+    #[error("The project file cannot be read or written: {0}")]
     Io(#[from] std::io::Error),
 
     /// A folder has more than one project file, so it does not say which project it is.
@@ -39,13 +39,27 @@ pub enum ProjectError {
         files: Vec<PathBuf>,
     },
 
-    /// Failed to parse the TOML content.
-    #[error("TOML parse error: {0}")]
+    /// Failed to parse the TOML content. Said in one line, with its place and its reason:
+    /// "TOML parse error at line 2, column 9: unclosed table, expected `]`".
+    #[error("{}", toml_parse_line(.0))]
     TomlParse(#[from] toml::de::Error),
 
     /// Failed to serialize the project to TOML.
     #[error("TOML serialize error: {0}")]
     TomlSerialize(#[from] toml::ser::Error),
+}
+
+/// A parse error of TOML in one line: the place that the error names first, then its
+/// reason. The error's own text spans several lines, with the line of the file and a mark.
+fn toml_parse_line(error: &toml::de::Error) -> String {
+    let text = error.to_string();
+    let first = text.lines().next().unwrap_or_default();
+    let reason = error.message().trim();
+    if first.starts_with("TOML parse error") && first.trim() != reason {
+        format!("{}: {reason}", first.trim())
+    } else {
+        format!("TOML parse error: {reason}")
+    }
 }
 
 /// The root project descriptor, representing the contents of a project file.

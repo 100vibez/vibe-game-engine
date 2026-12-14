@@ -402,9 +402,14 @@ fn req_editor_192_a_project_that_cannot_open_is_a_toast() {
     assert_eq!(toast.level, ToastLevel::Error);
     assert_eq!(toast.title, "Opening alpha failed");
     assert!(
-        toast.line.starts_with("Project descriptor error"),
+        toast.line.starts_with("TOML parse error at line 1"),
         "{}",
         toast.line
+    );
+    assert_eq!(
+        toast.line.matches("TOML parse error").count(),
+        1,
+        "said once"
     );
     let reveal = format!("Failed to open project: {}", toast.line);
     assert_eq!(toast.link, Some(ToastLink::Console(Some(reveal))));

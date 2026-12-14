@@ -103,17 +103,19 @@ impl EditorSession {
 
     /// Makes the open scene `tab_id` the active one. Returns `true` when it is now active.
     ///
-    /// Refused in play mode, which belongs to the scene it started in.
+    /// Refused in play mode, which belongs to the scene it started in, and while another
+    /// project opens in place of the open scenes.
     pub fn activate_scene(&mut self, tab_id: u64) -> bool {
-        self.play_state.is_editing() && self.scenes.set_active_by_tab_id(tab_id)
+        self.scenes_editable() && self.scenes.set_active_by_tab_id(tab_id)
     }
 
     /// Closes the open scene `tab_id` without saving it. Returns `true` when it was closed.
     ///
     /// When it was the active scene, the scene that takes its place in the order becomes
-    /// active, or the last one. Refused in play mode.
+    /// active, or the last one. Refused in play mode and while another project opens in
+    /// place of the open scenes.
     pub fn close_scene(&mut self, tab_id: u64) -> bool {
-        if !self.play_state.is_editing() {
+        if !self.scenes_editable() {
             return false;
         }
         let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
@@ -131,17 +133,27 @@ impl EditorSession {
         true
     }
 
-    /// Whether the editor is in play mode, where the active scene must stay; then a notice
-    /// says that it cannot `action`.
-    fn refused_in_play(&mut self, action: &str) -> bool {
-        if self.play_state.is_editing() {
+    /// Whether the editor is in play mode, where the active scene must stay, or another
+    /// project opens in place of the open scenes (REQ-EDITOR-192); then a notice says that
+    /// it cannot `action`.
+    pub(super) fn refused_in_play(&mut self, action: &str) -> bool {
+        let message = if self.switching_project() {
+            format!("Cannot {action} while another project opens: wait for it or cancel it")
+        } else if !self.play_state.is_editing() {
+            format!("Cannot {action} during Play: stop it first")
+        } else {
             return false;
-        }
-        self.notify(
-            NoticeLevel::Warn,
-            format!("Cannot {action} during Play: stop it first"),
-        );
+        };
+        self.notify(NoticeLevel::Warn, message);
         true
+    }
+
+    /// Whether the open scenes can be changed, activated and closed: not in play mode, and
+    /// not while another project opens in their place in the background (REQ-EDITOR-192),
+    /// which would close them with the changes.
+    #[must_use]
+    pub fn scenes_editable(&self) -> bool {
+        self.play_state.is_editing() && !self.switching_project()
     }
 
     /// The tab id of the active scene.

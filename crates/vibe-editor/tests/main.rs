@@ -30,6 +30,7 @@ mod notifications;
 mod play_game;
 mod play_mode;
 mod project_settings;
+mod project_switch;
 mod save_dialogs;
 mod save_failures;
 mod scene_format;
