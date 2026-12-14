@@ -132,12 +132,15 @@ fn tooltip_of(harness: &mut Shell, label: &str, text: &str) -> bool {
 fn req_editor_050_each_play_button_shows_its_key() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_selected_cube(&dir);
-    assert!(harness.query_by_label("F5").is_none(), "no tooltip yet");
-    assert!(tooltip_of(&mut harness, "Play", "F5"));
+    assert!(
+        harness.query_by_label("Play (F5)").is_none(),
+        "no tooltip yet"
+    );
+    assert!(tooltip_of(&mut harness, "Play", "Play (F5)"));
 
     press(&mut harness, Modifiers::NONE, Key::F5);
-    assert!(tooltip_of(&mut harness, "Pause", "F6"));
-    assert!(tooltip_of(&mut harness, "Stop", "Shift+F5"));
+    assert!(tooltip_of(&mut harness, "Pause", "Pause (F6)"));
+    assert!(tooltip_of(&mut harness, "Stop", "Stop (Shift+F5)"));
 }
 
 #[test]

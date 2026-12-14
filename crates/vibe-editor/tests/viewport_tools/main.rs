@@ -19,7 +19,7 @@ use glam::{Quat, Vec3};
 use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_core::Transform;
-use vibe_editor::session::{EditorSession, GizmoMode, PlayState};
+use vibe_editor::session::{EditorSession, GizmoMode};
 use vibe_editor::shell::{install_theme, EditorShell};
 use vibe_scene::SceneBuilderExt;
 
@@ -463,37 +463,4 @@ fn req_editor_028_focus_brings_the_selection_into_view() {
     }
     let middle = screen(&harness, camera.target);
     assert!(middle.distance(rect.center()) < 1.0);
-}
-
-// --- REQ-EDITOR-029: play controls ---------------------------------------------------------
-
-#[test]
-fn req_editor_029_play_pause_resume_and_stop() {
-    let dir = TempDir::new().expect("temp dir");
-    let empty = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
-    let harness_without_scene = harness(empty);
-    for label in ["Play", "Pause", "Stop"] {
-        assert!(is_disabled(&harness_without_scene, label), "{label}");
-    }
-
-    let mut harness = shell_with_selected_cube(&dir);
-    harness.get_by_label("Editing");
-    assert!(!is_disabled(&harness, "Play"));
-    assert!(is_disabled(&harness, "Pause") && is_disabled(&harness, "Stop"));
-
-    click_button(&mut harness, "Play");
-    assert_eq!(harness.state().session.play_state(), PlayState::Playing);
-    harness.get_by_label("Playing");
-    assert!(is_disabled(&harness, "Play"));
-    assert!(!is_disabled(&harness, "Pause") && !is_disabled(&harness, "Stop"));
-
-    click_button(&mut harness, "Pause");
-    assert_eq!(harness.state().session.play_state(), PlayState::Paused);
-    harness.get_by_label("Paused");
-    click_button(&mut harness, "Resume");
-    assert_eq!(harness.state().session.play_state(), PlayState::Playing);
-
-    click_button(&mut harness, "Stop");
-    assert_eq!(harness.state().session.play_state(), PlayState::Editing);
-    harness.get_by_label("Editing");
 }

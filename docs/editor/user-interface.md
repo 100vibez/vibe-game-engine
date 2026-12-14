@@ -1,6 +1,6 @@
 # User Interface
 
-From top to bottom the window has a menu bar, a row of scene tabs, an area with five panes, and a status bar.
+From top to bottom the window has a top bar, a row of scene tabs, an area with five panes, and a status bar.
 
 By default the panes are arranged like this:
 
@@ -13,6 +13,18 @@ By default the panes are arranged like this:
 ```
 
 Assets and Console share one area as two tabs.
+
+## Top bar
+
+| Where | What |
+|---|---|
+| Left | The editor's mark and the menus |
+| Middle | Play, Pause and Stop, centred on the window. See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
+| Right | The name of the open project (its folder when the pointer rests on it), **Build** and **Settings** |
+
+Play is green while you edit. While a game runs it is orange and cannot be pressed again, and the viewport has an orange frame with a tab at its top that says "Starting the game", "Playing in the game's window", "Playing" or "Paused". Pause is orange while paused. The tooltip of each button gives its key, and, when it is disabled, why. While the game is built and started, Play shows a spinner and a bar of the progress under it.
+
+**Build** does what File > Build does. While the build runs it shows a spinner and a bar of the progress; a click on it shows the card of the build. **Settings** opens a menu with Autosave and Autosave Every.
 
 ## Menus
 
@@ -136,7 +148,7 @@ Under them, the axis gizmo shows the axes of the world as the camera sees them: 
 
 The statistics, at the bottom left, are measured while they show: the frames per second and the time between them, the entities of the scene, the draw calls and triangles of the last picture, the size of the picture in pixels, and the GPU and its backend. While they show, the editor draws frame after frame.
 
-The play controls are in a row above the picture: Play, Pause, Stop; see [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop). The text next to them says "Editing", "Starting" (while the game is built and started), "Playing" or "Paused". While the program of the game runs, Play and Pause are disabled, and Stop ends it, also when it only writes the component types.
+The play controls are in the [top bar](#top-bar).
 
 ### Camera
 

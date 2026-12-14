@@ -1,4 +1,4 @@
-//! The menu bar of the shell.
+//! The menus of the top bar, and the menu of its Settings button.
 //!
 //! Every item is an [`Action`], apart from the recent scenes: it is enabled by
 //! [`EditorShell::is_enabled`], shows its shortcut, and is carried out by
@@ -19,7 +19,8 @@ const AUTOSAVE_MINUTES: [u32; 4] = [1, 5, 10, 30];
 
 impl EditorShell {
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
-        egui::MenuBar::new().ui(ui, |ui| {
+        let bar = egui::MenuBar::new().style(super::top_bar::menu_bar_style);
+        bar.ui(ui, |ui| {
             ui.menu_button("File", |ui| self.file_menu(ui));
             ui.menu_button("Edit", |ui| {
                 self.item(ui, Action::Undo, "Undo");
@@ -45,6 +46,15 @@ impl EditorShell {
                 self.item(ui, Action::About, "About Vibe Editor");
             });
         });
+    }
+
+    /// The menu of the Settings button of the top bar: the settings of the editor
+    /// (REQ-EDITOR-104).
+    pub(super) fn settings_menu(&mut self, ui: &mut egui::Ui) {
+        self.item(ui, Action::ProjectSettings, "Project Settings...");
+        ui.separator();
+        self.autosave_item(ui);
+        self.autosave_interval_menu(ui);
     }
 
     /// The File menu: projects, the build, scenes and Exit.

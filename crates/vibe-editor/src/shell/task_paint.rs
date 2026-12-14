@@ -14,7 +14,7 @@ use super::theme::{self, tokens};
 /// The colour of work that runs: the spinner and the bar.
 pub(super) const ACCENT: Color32 = tokens::ACCENT;
 
-/// The colour of an end that went well, as the toolbar's "Playing".
+/// The colour of an end that went well.
 pub(super) const SUCCESS: Color32 = tokens::STATE_SUCCESS;
 
 /// The colour of a failure.

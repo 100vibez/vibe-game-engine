@@ -271,7 +271,7 @@ fn req_editor_086_the_play_button_says_that_the_game_starts() {
         is_disabled(&harness, "Play"),
         "Play cannot be pressed twice"
     );
-    assert!(harness.query_by_label("Starting").is_some());
+    assert!(harness.query_by_label("Starting the game").is_some());
     assert!(harness.query_by_label("3 / 4 units  ·  75%").is_some());
     // The status bar says it too.
     assert!(harness.query_by_label("3 / 4").is_some());
@@ -287,7 +287,9 @@ fn req_editor_086_the_play_button_says_that_the_game_starts() {
     open_gate(&harness.state().session);
     step_until(&mut harness, |shell| shell.session.task_end().is_some());
     assert!(harness.query_by_label("The game is running").is_some());
-    assert!(harness.query_by_label("Playing").is_some());
+    assert!(harness
+        .query_by_label("Playing in the game's window")
+        .is_some());
     harness.get_by_label("Stop").click();
     harness.run();
 }

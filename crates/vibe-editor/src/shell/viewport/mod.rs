@@ -14,7 +14,6 @@ mod menu;
 mod menus;
 mod pick;
 mod stats;
-mod toolbar;
 mod widgets;
 
 pub use stats::ViewportStats;
@@ -45,7 +44,6 @@ pub(super) fn show(
     link: &mut ViewportLink,
     state: &mut ViewportState,
 ) {
-    toolbar::show(ui, session);
     let rect = ui.available_rect_before_wrap();
     let scale = ui.ctx().pixels_per_point();
     link.rect = rect;

@@ -71,7 +71,7 @@ To open a project later, use **File > Open Project...**. Opening or creating a p
 
 A scene is one JSON file. It holds an id, a name and a list of entities. Each entity has an id, a name, an optional parent, a transform, an enabled flag, tags and components. See also [Scene Format](../scenes/scene-format.md).
 
-Several scenes can be open at once. Each has a tab under the menu bar, and its own selection, undo history and unsaved-changes flag.
+Several scenes can be open at once. Each has a tab under the top bar, and its own selection, undo history and unsaved-changes flag.
 
 ## New scene
 
@@ -146,13 +146,13 @@ Nothing is autosaved in play mode. A scene that was never saved has no file and 
 
 ## Play, Pause and Stop
 
-These buttons of the viewport's toolbar, and their keys F5, F6 and Shift+F5, start and stop the game on the active scene. The game runs as a program of its own, in its own window (ADR-0033); the viewport shows the same scene, without the gizmo and the [markers](user-interface.md#viewport).
+These buttons in the middle of the [top bar](user-interface.md#top-bar), and their keys F5, F6 and Shift+F5, start and stop the game on the active scene. The game runs as a program of its own, in its own window (ADR-0033); the viewport shows the same scene, without the gizmo and the [markers](user-interface.md#viewport).
 
 | Button | What happens |
 |---|---|
-| Play | Takes a copy of the active scene, its selection and the camera. The toolbar says "Playing". When the project names the program of its game, Play writes the scene as it is, saved or not, into `.vibe/Play/` of the project, runs the program to write `Components.vtypes`, and then runs it on that scene |
-| Pause | The toolbar says "Paused" and the button becomes Resume. Disabled while the program of the game runs: it cannot be paused from the editor |
-| Stop | Ends the program of the game, puts the copy back and returns to "Editing" |
+| Play | Takes a copy of the active scene, its selection and the camera. Play turns orange and cannot be pressed again, and an orange frame around the viewport says "Playing". When the project names the program of its game, Play writes the scene as it is, saved or not, into `.vibe/Play/` of the project, runs the program to write `Components.vtypes`, and then runs it on that scene |
+| Pause | Pause turns orange and the frame says "Paused"; a second click resumes. Disabled while the program of the game runs: it cannot be paused from the editor |
+| Stop | Ends the program of the game, puts the copy back and returns to editing: the frame goes away |
 
 The project file names the program in its section `[game]`, either a Cargo package or a built program:
 
@@ -175,11 +175,11 @@ From the moment Play is pressed until the window of the game shows its first pic
 - what Cargo compiles at that moment, and a bar with the units of the build that Cargo has done of those that it planned, as Cargo counts them: each library, program and build script that it compiles, and each run of a build script. Until Cargo has counted them the bar moves without an end;
 - the time since Play was pressed, and **Cancel**, which does what Stop does.
 
-The Play button says "Starting…" and cannot be pressed meanwhile; the text beside it says "Starting", then "Playing". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0042); the card then says "The game is running" and goes away after a few seconds. The × of the card hides it; a click on the line of the status bar shows it again.
+The Play button shows a spinner and a bar of the progress under it, and cannot be pressed meanwhile; the frame around the viewport says "Starting the game", then "Playing in the game's window". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0042); the card then says "The game is running" and goes away after a few seconds. The × of the card hides it; a click on the line of the status bar shows it again.
 
 When the build or the game fails, the card says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that error. The whole output is in the Console, as always; each error or warning of the compiler is one entry there, with its place, its code and its notes under it, and counts once in Error or Warn.
 
-File > Build, Run Build and Write Component Types show their progress in the same way.
+File > Build, Run Build and Write Component Types show their progress in the same way. The Build button of the top bar shows a spinner and a bar while the build runs; a click on it shows the card.
 
 **File > Write Component Types** runs the program to write `Components.vtypes` again without playing, for example after a change of the components of the game, and the Inspector then offers the new types. Stop ends it, for example when a build takes too long.
 
