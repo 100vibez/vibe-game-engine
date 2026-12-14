@@ -115,14 +115,20 @@ pub(crate) struct ArtGrid {
 const NEARLY: f64 = 1e-4;
 
 impl ArtGrid {
-    /// The nearest point in which edges of the grid cross, at the same depth.
+    /// The nearest point in which edges of the grid cross, at the same depth. It is the same to
+    /// the last bit for all points that have the same one.
     fn nearest(&self, point: DVec3) -> DVec3 {
-        [self.right, self.up]
-            .into_iter()
-            .fold(point, |point, axis| {
-                let at = point.dot(axis) * self.per_unit;
-                point + axis * ((nearest_whole(at) - at) / self.per_unit)
-            })
+        let ahead = self.right.cross(self.up);
+        let on_grid = |axis: DVec3| axis * (self.whole(point.dot(axis)) / self.per_unit);
+        on_grid(self.right) + on_grid(self.up) + ahead * point.dot(ahead)
+    }
+
+    /// The whole pixel nearest to a length in the world. Halves go up, also when they are a
+    /// little less than a half because of rounding: the middle of a sprite of 15 pixels is at a
+    /// half, and two things that move together have to change at the same time.
+    fn whole(&self, length: f64) -> f64 {
+        const BELOW_A_HALF: f64 = 1.0 / 128.0;
+        (length * self.per_unit + 0.5 + BELOW_A_HALF).floor()
     }
 
     /// Where a sprite is drawn whose picture, or the part of it, has `size` pixels.
@@ -159,14 +165,6 @@ impl ArtGrid {
         };
         is_whole(right) && is_whole(down)
     }
-}
-
-/// The nearest whole number. Halves go up, also when they are a little less than a half because
-/// of rounding: the middle of a sprite of 15 pixels is at a half, and two things that move
-/// together have to change at the same time.
-fn nearest_whole(number: f64) -> f64 {
-    const BELOW_A_HALF: f64 = 1.0 / 128.0;
-    (number + 0.5 + BELOW_A_HALF).floor()
 }
 
 /// Puts the texts in the world at whole pixels of the art, if the camera asks for that. The
