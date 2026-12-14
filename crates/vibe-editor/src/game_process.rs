@@ -12,13 +12,15 @@
 //! Windows Cargo puts its children in a job object that ends with it.
 
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read};
+use std::io::Read;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 use vibe_assets::project::{GameConfig, GameConfigError, GameProgram};
+
+use crate::cargo_output::show_cargo_progress;
 
 /// How long Stop lets the program end after it was asked to, before it is killed.
 #[cfg(unix)]
@@ -37,6 +39,20 @@ pub enum GameStream {
     Error,
 }
 
+/// How the text of a [`GameLine`] ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineEnd {
+    /// With an end of line, `\n` or `\r\n`, or with the end of the stream: a line that a
+    /// terminal keeps.
+    Newline,
+    /// With a carriage return alone, `\r`: text that a terminal writes over with what
+    /// follows, as Cargo's progress line.
+    Return,
+    /// Not yet: the text that has arrived of a line whose end has not. The same text
+    /// arrives again, with more after it, once its end has.
+    Open,
+}
+
 /// One line that the program wrote, without its end of line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameLine {
@@ -44,13 +60,28 @@ pub struct GameLine {
     pub stream: GameStream,
     /// The text, with bytes that are not UTF-8 replaced.
     pub text: String,
+    /// How the text ended.
+    pub end: LineEnd,
+}
+
+impl GameLine {
+    /// A line of `stream` that ended with an end of line.
+    #[must_use]
+    pub fn new(stream: GameStream, text: impl Into<String>) -> Self {
+        Self {
+            stream,
+            text: text.into(),
+            end: LineEnd::Newline,
+        }
+    }
 }
 
 /// The command that runs the game that `game` names, for the project in the folder `root`.
 ///
 /// A Cargo package is run with `cargo run --package <package>`, and with `--bin` and
 /// `--manifest-path` when the section names them; `cargo` is the program that the
-/// environment variable `CARGO` names, or else `cargo` on the path. A built program is run
+/// environment variable `CARGO` names, or else `cargo` on the path. Cargo writes its
+/// progress line also into the pipe ([`show_cargo_progress`]). A built program is run
 /// as it is. The game gets the folder of the project as its first argument, then the
 /// arguments of the section, and runs in the folder of the project.
 ///
@@ -75,6 +106,7 @@ pub fn game_command(root: &Path, game: &GameConfig) -> Result<Command, GameConfi
                 command.arg("--manifest-path").arg(manifest);
             }
             command.arg("--");
+            show_cargo_progress(&mut command);
             command
         }
         GameProgram::Built(program) => Command::new(program),
@@ -230,30 +262,85 @@ impl Drop for GameProcess {
     }
 }
 
-/// Reads `stream` line by line on a thread of its own and sends each line, until the
-/// stream ends or nobody takes the lines.
+/// Reads `stream` on a thread of its own and sends its text in pieces, each ended by `\n`,
+/// `\r\n` or a `\r` alone ([`LineEnd`]), until the stream ends or nobody takes the pieces.
+/// The text of a line whose end has not arrived is sent too, as [`LineEnd::Open`], so that
+/// a progress line that Cargo writes over in place is seen when it is written.
 fn read_lines(stream: impl Read + Send + 'static, kind: GameStream, send: Sender<GameLine>) {
     let spawned = std::thread::Builder::new()
         .name("game output".to_owned())
         .spawn(move || {
-            let mut reader = BufReader::new(stream);
-            let mut bytes = Vec::new();
+            let mut stream = stream;
+            let mut chunk = [0_u8; 8192];
+            let mut pending = Vec::new();
             loop {
-                bytes.clear();
-                match reader.read_until(b'\n', &mut bytes) {
-                    Ok(0) | Err(_) => break,
-                    Ok(_) => {}
+                let read = match stream.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(read) => read,
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                };
+                pending.extend_from_slice(&chunk[..read]);
+                let mut pieces = take_pieces(&mut pending);
+                pieces.extend(open_piece(&pending));
+                if !send_pieces(&send, kind, pieces) {
+                    return;
                 }
-                let text = String::from_utf8_lossy(&bytes);
-                let text = text.trim_end_matches(['\n', '\r']).to_owned();
-                if send.send(GameLine { stream: kind, text }).is_err() {
-                    break;
-                }
+            }
+            if !pending.is_empty() {
+                let text = String::from_utf8_lossy(&pending);
+                let text = text.trim_end_matches('\r').to_owned();
+                send_pieces(&send, kind, vec![(text, LineEnd::Newline)]);
             }
         });
     if let Err(error) = spawned {
         log::error!("Cannot read the output of the game: {error}");
     }
+}
+
+/// Sends `pieces` as lines of `kind`. Returns whether somebody takes them.
+fn send_pieces(send: &Sender<GameLine>, kind: GameStream, pieces: Vec<(String, LineEnd)>) -> bool {
+    pieces.into_iter().all(|(text, end)| {
+        let line = GameLine {
+            stream: kind,
+            text,
+            end,
+        };
+        send.send(line).is_ok()
+    })
+}
+
+/// Takes the pieces of text that have their end out of the front of `pending`, with how
+/// each ended. A `\r` at the very end stays, until what follows it says whether it ends a
+/// line or the text before it.
+fn take_pieces(pending: &mut Vec<u8>) -> Vec<(String, LineEnd)> {
+    let mut pieces = Vec::new();
+    let mut start = 0;
+    let mut at = 0;
+    while at < pending.len() {
+        let (end, width) = match (pending[at], pending.get(at + 1)) {
+            (b'\n', _) => (LineEnd::Newline, 1),
+            (b'\r', Some(b'\n')) => (LineEnd::Newline, 2),
+            (b'\r', Some(_)) => (LineEnd::Return, 1),
+            (b'\r', None) => break,
+            _ => {
+                at += 1;
+                continue;
+            }
+        };
+        let text = String::from_utf8_lossy(&pending[start..at]).into_owned();
+        pieces.push((text, end));
+        at += width;
+        start = at;
+    }
+    pending.drain(..start);
+    pieces
+}
+
+/// The text of a line whose end has not arrived, if any has.
+fn open_piece(pending: &[u8]) -> Option<(String, LineEnd)> {
+    let text = pending.strip_suffix(b"\r").unwrap_or(pending);
+    (!text.is_empty()).then(|| (String::from_utf8_lossy(text).into_owned(), LineEnd::Open))
 }
 
 #[cfg(test)]
@@ -302,6 +389,8 @@ mod tests {
         assert_eq!(command.get_current_dir(), Some(root.as_path()));
         let program = command.get_program().to_string_lossy();
         assert!(program.contains("cargo"), "{program}");
+        let when = crate::cargo_output::tests::env_of(&command, "CARGO_TERM_PROGRESS_WHEN");
+        assert_eq!(when.as_deref(), Some("always"), "REQ-EDITOR-085");
     }
 
     #[test]
@@ -323,5 +412,46 @@ mod tests {
         let command = command.expect("a command");
         assert_eq!(command.get_current_dir(), Some(root().as_path()));
         assert_eq!(arguments(&command), [text(&root())]);
+    }
+
+    fn pieces(bytes: &[u8]) -> (Vec<(String, LineEnd)>, Vec<u8>) {
+        let mut pending = bytes.to_vec();
+        let pieces = take_pieces(&mut pending);
+        (pieces, pending)
+    }
+
+    #[test]
+    fn req_editor_080_lines_end_with_a_newline_or_a_return() {
+        let (taken, rest) = pieces(b"one\ntwo\r\n  Building 3/9\r   Compiling x\npart");
+        let expected = [
+            ("one", LineEnd::Newline),
+            ("two", LineEnd::Newline),
+            ("  Building 3/9", LineEnd::Return),
+            ("   Compiling x", LineEnd::Newline),
+        ];
+        let expected: Vec<(String, LineEnd)> = expected
+            .iter()
+            .map(|(text, end)| ((*text).to_owned(), *end))
+            .collect();
+        assert_eq!(taken, expected);
+        assert_eq!(rest, b"part");
+        assert_eq!(open_piece(&rest), Some(("part".to_owned(), LineEnd::Open)));
+    }
+
+    #[test]
+    fn req_editor_080_a_return_at_the_end_waits_for_what_follows() {
+        let (taken, rest) = pieces(b"Building 1/9\r");
+        assert!(taken.is_empty());
+        assert_eq!(rest, b"Building 1/9\r");
+        assert_eq!(
+            open_piece(&rest),
+            Some(("Building 1/9".to_owned(), LineEnd::Open))
+        );
+        let mut pending = rest;
+        pending.extend_from_slice(b"\n");
+        let taken = take_pieces(&mut pending);
+        assert_eq!(taken, [("Building 1/9".to_owned(), LineEnd::Newline)]);
+        assert!(pending.is_empty());
+        assert_eq!(open_piece(&pending), None);
     }
 }
