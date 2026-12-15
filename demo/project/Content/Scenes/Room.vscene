@@ -899,14 +899,14 @@
         },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_arm_1k.jpg",
+          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
-            0.95,
-            0.88,
-            0.8,
+            0.82,
+            0.637,
+            0.515,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_diff_1k.jpg",
+          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -914,9 +914,9 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_arm_1k.jpg",
-          "normal_scale": 0.4,
-          "normal_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_nor_gl_1k.jpg",
+          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
