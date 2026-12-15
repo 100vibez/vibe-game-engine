@@ -31,6 +31,7 @@
 use wgpu::{Device, Sampler, TextureView};
 
 use crate::pipeline_config::AntiAliasingMode;
+use crate::ssr::Surroundings;
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
 };
@@ -341,8 +342,14 @@ impl Node for SsrPass {
             normal_view,
             gbuffer_sampler,
         );
+        let reflections = resources.outputs.borrow().reflections.clone();
+        let surroundings = Surroundings {
+            sky: (prefilter_view, prefilter_sampler),
+            probes: reflections.as_ref(),
+            depth: depth_view,
+        };
         let resolve_ibl_bind_group =
-            resolve_pipeline.ibl_bind_group(ctx.bind_groups, prefilter_view, prefilter_sampler);
+            resolve_pipeline.ibl_bind_group(ctx.bind_groups, &surroundings);
 
         resolve_pipeline.resolve(
             ctx.encoder,

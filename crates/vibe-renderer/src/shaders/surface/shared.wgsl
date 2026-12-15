@@ -395,8 +395,15 @@ fn calculate_directional_lights(
     return result;
 }
 
+// Whether every lamp of the scene is taken, in place of those of the camera's blocks. The
+// capture of a reflection probe sees all directions, and lists every lamp in order (ADR-0095).
+override ALL_LAMPS: bool = false;
+
 /// The list of lamps near a place: its first entry and their number.
 fn lamps_near(position: vec3<f32>) -> vec2<u32> {
+    if ALL_LAMPS {
+        return vec2<u32>(0u, lighting.num_lamps);
+    }
     let distance = -(camera.view * vec4<f32>(position, 1.0)).z;
     if lighting.num_lamps == 0u || distance > lighting.clusters.z {
         return vec2<u32>(0u);

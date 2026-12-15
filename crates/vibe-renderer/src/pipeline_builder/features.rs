@@ -9,8 +9,9 @@ use super::post::{
     AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
 };
 use super::scene::{
-    Cascades, Probes, ScreenSpaceContactShadows, ScreenSpaceOcclusion, ScreenSpaceReflections,
-    SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight, SurfaceSettings,
+    Cascades, Probes, ReflectionProbes, ScreenSpaceContactShadows, ScreenSpaceOcclusion,
+    ScreenSpaceReflections, SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight,
+    SurfaceSettings,
 };
 use super::sprites::SpritesInWorld;
 use super::text::WorldTexts;
@@ -33,6 +34,9 @@ pub struct FrameFeatures {
     sun_shadows: Option<Cascades>,
     lamp_shadows: Option<SharedLampMaps>,
     indirect_light: Option<Probes>,
+    /// The reflection probes, from [`Self::draw_reflection_probes`] on.
+    reflection_probes: Option<ReflectionProbes>,
+    draws_reflection_probes: bool,
     /// The air between the camera and the surfaces, when a lit surface reads it.
     air: Option<AirVolume>,
     /// In the place of the surface, when no solid objects are drawn.
@@ -68,6 +72,13 @@ impl FrameFeatures {
         let first = self.sprites.is_none();
         self.sprites.get_or_insert_default();
         first
+    }
+
+    /// Puts the pass for reflection probes into the frames that are put together from now on,
+    /// and the reading of probes into the shader of surfaces, and returns whether they were not
+    /// there. A scene without a probe does not pay for them (ADR-0095).
+    pub fn draw_reflection_probes(&mut self) -> bool {
+        !std::mem::replace(&mut self.draws_reflection_probes, true)
     }
 
     /// Puts the pass for texts in the world into the frames that are put together from now on,
@@ -161,7 +172,7 @@ impl FrameFeatures {
             &mut self.contact_shadows,
             (sun.is_some() && contact).then_some(()),
         );
-        let shader = surface_shader(config);
+        let shader = self.update_reflection_probes(config, deferred.is_some());
         set(
             &mut self.surface_light,
             deferred.map(|deferred| SurfaceSettings { deferred, shader }),
@@ -177,6 +188,19 @@ impl FrameFeatures {
         let world_text = self.draws_world_text.then_some(blended);
         set(&mut self.world_text, world_text);
         self.update_air(config);
+    }
+
+    /// The reflection probes, when a scene has had one and solid surfaces are drawn, and the
+    /// shader of surfaces, which reads them then. Probes are drawn with the shader of solid
+    /// surfaces, and read by every lit one.
+    fn update_reflection_probes(&mut self, config: &RenderConfig, solid: bool) -> SurfaceShader {
+        let probes = self.draws_reflection_probes && solid;
+        let shader = SurfaceShader {
+            reflection_probes: probes,
+            ..surface_shader(config)
+        };
+        set(&mut self.reflection_probes, probes.then_some(shader));
+        shader
     }
 
     /// The air between the camera and the surfaces, when a lit surface reads it.
@@ -197,6 +221,7 @@ impl FrameFeatures {
             chosen(&mut self.sun_shadows),
             chosen(&mut self.lamp_shadows),
             chosen(&mut self.indirect_light),
+            chosen(&mut self.reflection_probes),
             chosen(&mut self.air),
             chosen(&mut self.background),
             chosen(&mut self.surface_depth),
@@ -310,6 +335,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         occlusion: config.occlusion != Occlusion::None,
         probes: config.indirect_light == IndirectLight::Probes,
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
+        reflection_probes: false,
     }
 }
 

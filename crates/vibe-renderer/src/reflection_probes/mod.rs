@@ -1,0 +1,258 @@
+//! Reflection probes: boxes whose surroundings are drawn from their middle, so that smooth
+//! surfaces inside them mirror their room and not the sky (ADR-0095).
+//!
+//! A probe is drawn when it appears and when the scene or the light changes: one side of its
+//! cube in a frame, and its levels filtered for rough mirrors in the frame after the sixth
+//! side, with the code of the sky maps. Surfaces read it corrected for its box (Lagarde and
+//! Zanuttini 2012, *Local Image-based Lighting with Parallax-corrected Cubemaps*).
+
+mod capture;
+mod filter;
+mod maps;
+mod schedule;
+
+use std::sync::Arc;
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3};
+use serde::{Deserialize, Serialize};
+use wgpu::{Buffer, Sampler, TextureView};
+
+pub(crate) use capture::Capture;
+pub(crate) use filter::Filter;
+pub(crate) use maps::ProbeMaps;
+pub(crate) use schedule::{Schedule, Work};
+
+use crate::sky::MIRRORED_LEVELS;
+
+/// Probes that are read at once. With more in a scene, those nearest the camera.
+pub const MAX_PROBES: usize = 16;
+/// Texels along a side of a probe's cube.
+pub const PROBE_SIZE: u32 = 128;
+/// Levels of a probe's cube: one for each roughness of the mirrored sky.
+pub const PROBE_LEVELS: u32 = MIRRORED_LEVELS;
+/// Levels of the cube that a probe is drawn into, down to one texel.
+const CAPTURE_LEVELS: u32 = PROBE_SIZE.ilog2() + 1;
+/// Bytes of a texel of the cubes: four half floats.
+const TEXEL_BYTES: u64 = 8;
+
+/// A box in which smooth surfaces mirror what is seen from its middle, in place of the sky.
+///
+/// The box is aligned with the axes of the world and centred on the entity's position. The
+/// entity's scale multiplies its size; its rotation is not used. Where boxes overlap, the
+/// smaller one counts first.
+///
+/// ```
+/// use vibe_renderer::ReflectionProbe;
+///
+/// // A room of 8 × 3 × 6 m, whose reflections fade out over a quarter of a metre around it.
+/// let room = ReflectionProbe::new(8.0, 3.0, 6.0).with_border(0.25);
+/// # assert_eq!(room.half_size.x, 4.0);
+/// ```
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReflectionProbe {
+    /// Half of the size of the box along X, Y and Z, in metres.
+    pub half_size: Vec3,
+    /// Width of the border around the box over which its reflections fade out, in metres.
+    /// Inside the box they are whole, so that the box can be the room itself.
+    pub border: f32,
+}
+vibe_core::component!(ReflectionProbe);
+
+impl Default for ReflectionProbe {
+    fn default() -> Self {
+        Self {
+            half_size: Vec3::splat(5.0),
+            border: 0.5,
+        }
+    }
+}
+
+impl ReflectionProbe {
+    /// A box of `width` × `height` × `depth` metres.
+    #[must_use]
+    pub fn new(width: f32, height: f32, depth: f32) -> Self {
+        Self {
+            half_size: Vec3::new(width, height, depth) * 0.5,
+            ..Self::default()
+        }
+    }
+
+    /// Sets the width of the border over which the reflections fade out.
+    #[must_use]
+    pub fn with_border(mut self, border: f32) -> Self {
+        self.border = border;
+        self
+    }
+}
+
+/// A probe in the world, as the renderer reads it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProbePlace {
+    /// The middle of the box, where the probe sees from.
+    pub center: Vec3,
+    /// Half of the size of the box.
+    pub half_size: Vec3,
+    /// Width of the border over which it fades out.
+    pub border: f32,
+}
+
+impl ProbePlace {
+    /// The place of `probe` on an entity with the transform `transform`.
+    #[must_use]
+    pub fn of(probe: &ReflectionProbe, transform: &Mat4) -> Self {
+        let (scale, _, center) = transform.to_scale_rotation_translation();
+        Self {
+            center,
+            half_size: (probe.half_size * scale.abs()).max(Vec3::splat(1e-3)),
+            border: probe.border.max(0.0),
+        }
+    }
+
+    fn volume(&self) -> f32 {
+        self.half_size.x * self.half_size.y * self.half_size.z
+    }
+}
+
+/// The probes of a frame, and the factor of the exposure that their glowing surfaces are
+/// drawn with.
+#[derive(Clone, Debug)]
+pub struct ProbeScene {
+    /// Every probe of the scene.
+    pub places: Arc<[ProbePlace]>,
+    /// The factor of the exposure of the camera, as in `CameraUniformPbr::exposure`.
+    pub exposure: f32,
+}
+
+impl Default for ProbeScene {
+    fn default() -> Self {
+        Self {
+            places: Arc::new([]),
+            exposure: 1.0,
+        }
+    }
+}
+
+/// What the surfaces read of the probes: the boxes, their cubes and the sampler.
+#[derive(Clone)]
+pub struct Reflections {
+    /// `ProbesUniform`.
+    pub boxes: Arc<Buffer>,
+    /// All cubes, in one array.
+    pub maps: Arc<TextureView>,
+    /// Reads the cubes, between texels and levels.
+    pub sampler: Arc<Sampler>,
+}
+
+/// One probe as the shaders read it (`ReflectionProbe` in `reflection_probes.wgsl`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub struct ProbeUniform {
+    /// The middle (xyz), and the cube in the array (w).
+    pub center: [f32; 4],
+    /// Half the size (xyz), and the width of the border (w).
+    pub extent: [f32; 4],
+}
+
+/// The probes that can be read, the smallest box first (`ReflectionProbes` in
+/// `reflection_probes.wgsl`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub struct ProbesUniform {
+    /// Their number (x).
+    pub count: [u32; 4],
+    pub probes: [ProbeUniform; MAX_PROBES],
+}
+
+impl ProbesUniform {
+    /// The uniform of `probes`: each with its cube and its place, at most [`MAX_PROBES`].
+    #[must_use]
+    pub fn of(probes: &[(usize, ProbePlace)]) -> Self {
+        let mut uniform = Self::zeroed();
+        for (slot, (cube, place)) in uniform.probes.iter_mut().zip(probes) {
+            *slot = ProbeUniform {
+                center: place.center.extend(*cube as f32).to_array(),
+                extent: place.half_size.extend(place.border).to_array(),
+            };
+        }
+        uniform.count[0] = probes.len().min(MAX_PROBES) as u32;
+        uniform
+    }
+}
+
+/// Bytes of the GPU that a probe takes: its cube with all levels.
+#[must_use]
+pub const fn probe_bytes() -> u64 {
+    cube_bytes(PROBE_LEVELS)
+}
+
+/// Bytes that the capture takes besides the probes: a cube with all levels down to one
+/// texel, and the depth of one side.
+#[must_use]
+pub const fn capture_bytes() -> u64 {
+    let side = PROBE_SIZE as u64 * PROBE_SIZE as u64;
+    cube_bytes(CAPTURE_LEVELS) + side * 4
+}
+
+/// Bytes of a cube of `PROBE_SIZE` with `levels` levels.
+const fn cube_bytes(levels: u32) -> u64 {
+    let mut texels = 0;
+    let mut level = 0;
+    while level < levels {
+        let size = (PROBE_SIZE >> level) as u64;
+        texels += size * size;
+        level += 1;
+    }
+    texels * 6 * TEXEL_BYTES
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn req_rnd_061_a_probe_takes_at_most_its_memory() {
+        assert!(probe_bytes() <= 1_100_000, "{} bytes", probe_bytes());
+        assert!(capture_bytes() <= 1_200_000, "{} bytes", capture_bytes());
+    }
+
+    #[test]
+    fn the_shaders_read_the_sizes_of_the_rust_side() {
+        let source = crate::pbr::REFLECTION_PROBES;
+        let levels = format!("const REFLECTION_LEVELS: f32 = {}.0;", PROBE_LEVELS - 1);
+        let count = format!("const MAX_REFLECTION_PROBES: u32 = {MAX_PROBES}u;");
+        let array = format!("probes: array<ReflectionProbe, {MAX_PROBES}>,");
+        for line in [levels, count, array] {
+            assert!(source.contains(&line), "{line}");
+        }
+        assert_eq!(std::mem::size_of::<ProbesUniform>(), 16 + 32 * MAX_PROBES);
+    }
+
+    #[test]
+    fn a_place_takes_the_position_and_the_scale_of_its_entity() {
+        let probe = ReflectionProbe::new(2.0, 4.0, 6.0).with_border(0.5);
+        let transform = Mat4::from_scale_rotation_translation(
+            Vec3::new(2.0, 1.0, -1.0),
+            glam::Quat::from_rotation_y(0.3),
+            Vec3::new(1.0, 2.0, 3.0),
+        );
+        let place = ProbePlace::of(&probe, &transform);
+        assert!(place.center.abs_diff_eq(Vec3::new(1.0, 2.0, 3.0), 1e-5));
+        assert!(place.half_size.abs_diff_eq(Vec3::new(2.0, 2.0, 3.0), 1e-5));
+        assert_eq!(place.border, 0.5);
+    }
+
+    #[test]
+    fn the_uniform_holds_each_probe_with_its_cube() {
+        let place = ProbePlace {
+            center: Vec3::ONE,
+            half_size: Vec3::splat(2.0),
+            border: 0.25,
+        };
+        let uniform = ProbesUniform::of(&[(3, place)]);
+        assert_eq!(uniform.count[0], 1);
+        assert_eq!(uniform.probes[0].center, [1.0, 1.0, 1.0, 3.0]);
+        assert_eq!(uniform.probes[0].extent, [2.0, 2.0, 2.0, 0.25]);
+    }
+}

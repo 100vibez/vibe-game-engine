@@ -2,7 +2,9 @@
 //
 // Replaces the sky reflection already in the scene colour with what the ray
 // hit, weighted by how much the surface reflects. Where no ray hits, the scene
-// keeps its sky reflection.
+// keeps its sky reflection. Inside the box of a reflection probe, that reflection
+// shows what the probe saw (ADR-0095); `reflection_probes.wgsl` is joined after
+// this file.
 
 // ============================================================================
 // Uniform Structures
@@ -45,6 +47,12 @@ struct ResolveParams {
 // IBL fallback
 @group(4) @binding(0) var ibl_prefilter: texture_cube<f32>;
 @group(4) @binding(1) var ibl_sampler: sampler;
+// The reflection probes, which the surfaces mirrored where they cover the sky, and the depth
+// that tells where a pixel is. Without probes, their number is 0.
+@group(4) @binding(2) var<uniform> reflection_probes: ReflectionProbes;
+@group(4) @binding(3) var reflection_maps: texture_cube_array<f32>;
+@group(4) @binding(4) var reflection_sampler: sampler;
+@group(4) @binding(5) var scene_depth: texture_depth_2d;
 
 // ============================================================================
 // Vertex Shader (Full-screen quad)
@@ -123,6 +131,14 @@ fn oct_decode(place: vec2<f32>) -> vec3<f32> {
         v = vec3<f32>((1.0 - abs(v.yx)) * signs, v.z);
     }
     return normalize(v);
+}
+
+/// The place of a pixel in the world.
+fn world_place(uv: vec2<f32>, pixel: vec2<i32>) -> vec3<f32> {
+    let depth = textureLoad(scene_depth, pixel, 0);
+    let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    let view = params.inv_projection * ndc;
+    return (params.inv_view * vec4<f32>(view.xyz / view.w, 1.0)).xyz;
 }
 
 /// Returns the view-space direction from the camera through a pixel.
@@ -239,7 +255,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let ray = view_ray(uv);
     let reflected = (params.inv_view * vec4<f32>(reflect(ray, normal), 0.0)).xyz;
     let mip = roughness * params.max_roughness_mip;
-    let sky_color = textureSampleLevel(ibl_prefilter, ibl_sampler, reflected, mip).rgb;
+    let distant = textureSampleLevel(ibl_prefilter, ibl_sampler, reflected, mip).rgb;
+    // What the surface mirrored: the probes around it, and the sky where they leave it open.
+    let local = light_from_reflection_probes(world_place(uv, pixel), reflected, roughness);
+    let sky_color = local.rgb + distant * (1.0 - local.a);
 
     let brdf = environment_brdf(f0, roughness, saturate(dot(normal, -ray)));
     // Only as much of the sky is taken away as was added. Indoors that is little. Its

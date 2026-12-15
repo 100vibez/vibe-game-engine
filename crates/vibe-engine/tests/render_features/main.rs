@@ -38,6 +38,7 @@ mod pixel_art;
 mod post_processing;
 mod read_once;
 mod reference;
+mod reflection_probes;
 mod scene_depth;
 mod scene_missing;
 mod scene_renderer;

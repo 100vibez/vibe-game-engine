@@ -45,6 +45,7 @@ mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
 mod pixel_art;
+pub mod reflection_probes;
 mod render_choices;
 mod slots;
 mod ssao;
@@ -90,6 +91,7 @@ pub use material::{
 pub use mesh::{GpuMesh, Mesh, MeshData, MeshSource, PrimitiveType};
 pub use object_depth::{ObjectDepth, OBJECT_DEPTH_FORMAT};
 pub use pixel_art::PixelArtView;
+pub use reflection_probes::{ProbePlace, ProbeScene, ReflectionProbe};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 pub use sky::{
     AirSource, PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, Skybox, SkyboxUniform,
