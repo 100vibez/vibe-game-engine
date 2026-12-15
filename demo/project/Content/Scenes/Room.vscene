@@ -4,8 +4,713 @@
   "name": "Room",
   "entities": [
     {
+      "id": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "name": "Lighting",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "8e481216-f08c-5564-89c6-013bc3c8a755",
+      "name": "Sun",
+      "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "transform": {
+        "position": [
+          0.0,
+          10.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "DirectionalLight": {
+          "cast_shadows": true,
+          "color": [
+            1.0,
+            0.8,
+            0.6
+          ],
+          "direction": [
+            -0.83301,
+            -0.32887,
+            -0.4449
+          ],
+          "intensity": 40000.0,
+          "shadow_bias": 0.002,
+          "shadow_distance": 30.0,
+          "shadow_resolution": 2048
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "bf927a8e-fbde-56be-b6bf-ca032bc4b488",
+      "name": "Sky",
+      "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Skybox": {
+          "intensity": 1.0,
+          "picture": "Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr",
+          "rotation": -82.07,
+          "illuminance": 14000.0
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e7127c50-38ea-5d02-a83c-58dfd8a5e8d6",
+      "name": "CeilingLamp",
+      "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "transform": {
+        "position": [
+          0.0,
+          3.5,
+          0.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "1839d245-aa66-560d-9728-5f1992e3da14",
+      "name": "CeilingLampModel",
+      "parent": "e7127c50-38ea-5d02-a83c-58dfd8a5e8d6",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/lantern_chandelier_01/lantern_chandelier_01_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "56b88240-7bbd-5f05-b583-9b4ff3435b70",
+      "name": "CeilingLampGlow",
+      "parent": "e7127c50-38ea-5d02-a83c-58dfd8a5e8d6",
+      "transform": {
+        "position": [
+          0.0,
+          -0.655,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Cylinder": {
+                "radius": 0.262,
+                "height": 0.25
+              }
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            1.0,
+            0.7,
+            0.4,
+            1.0
+          ],
+          "emissive": [
+            1.0,
+            0.7,
+            0.4
+          ],
+          "emissive_intensity": 2500.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.4
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "68a6a53b-cba5-558d-9241-0bac4525310e",
+      "name": "CeilingLampLight",
+      "parent": "e7127c50-38ea-5d02-a83c-58dfd8a5e8d6",
+      "transform": {
+        "position": [
+          0.0,
+          -0.95,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "PointLight": {
+          "cast_shadows": false,
+          "color": [
+            1.0,
+            0.7,
+            0.4
+          ],
+          "intensity": 900.0,
+          "range": 12.0
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "29fbae9e-3a8f-5026-914a-c4e6ecb82581",
+      "name": "TableLamp",
+      "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "transform": {
+        "position": [
+          -2.4,
+          1.18,
+          4.62
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "f17a51d5-9fe5-598c-9402-34b700abba91",
+      "name": "TableLampModel",
+      "parent": "29fbae9e-3a8f-5026-914a-c4e6ecb82581",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/vintage_oil_lamp/vintage_oil_lamp_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "31561a20-e142-562a-9b77-840ada92dab8",
+      "name": "TableLampFlame",
+      "parent": "29fbae9e-3a8f-5026-914a-c4e6ecb82581",
+      "transform": {
+        "position": [
+          0.0,
+          0.5,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.025,
+          0.05,
+          0.025
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Sphere": {
+                "subdivisions": 3
+              }
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            1.0,
+            0.6,
+            0.3,
+            1.0
+          ],
+          "emissive": [
+            1.0,
+            0.6,
+            0.3
+          ],
+          "emissive_intensity": 30000.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.4
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "2ecf6b0c-e848-5e35-acda-e511b2d4d75e",
+      "name": "TableLampLight",
+      "parent": "29fbae9e-3a8f-5026-914a-c4e6ecb82581",
+      "transform": {
+        "position": [
+          0.0,
+          0.55,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "PointLight": {
+          "cast_shadows": false,
+          "color": [
+            1.0,
+            0.62,
+            0.32
+          ],
+          "intensity": 60.0,
+          "range": 5.0
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "2913f595-7886-4f29-b88b-cea2f7365496",
+      "name": "LampExitLeft",
+      "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "transform": {
+        "position": [
+          -1.75,
+          2.45,
+          -5.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "aec60914-64d9-54ef-b84f-7eb1117867e1",
+      "name": "LampExitLeftModel",
+      "parent": "2913f595-7886-4f29-b88b-cea2f7365496",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "dff7b306-7178-5296-9b31-ce8c85a0202e",
+      "name": "LampExitLeftBulb",
+      "parent": "2913f595-7886-4f29-b88b-cea2f7365496",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.07
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.06,
+          0.08,
+          0.06
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Sphere": {
+                "subdivisions": 3
+              }
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            1.0,
+            0.7,
+            0.4,
+            1.0
+          ],
+          "emissive": [
+            1.0,
+            0.7,
+            0.4
+          ],
+          "emissive_intensity": 20000.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.4
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "981a86d2-f3b2-5808-806b-bd115d0b9f34",
+      "name": "LampExitLeftLight",
+      "parent": "2913f595-7886-4f29-b88b-cea2f7365496",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "PointLight": {
+          "cast_shadows": false,
+          "color": [
+            1.0,
+            0.7,
+            0.4
+          ],
+          "intensity": 80.0,
+          "range": 6.0
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "25dffc6e-4785-4486-be93-e608121bb083",
+      "name": "LampExitRight",
+      "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "transform": {
+        "position": [
+          1.7,
+          2.45,
+          -5.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "c6518b08-1e23-569b-85cb-bef5f95d31bf",
+      "name": "LampExitRightModel",
+      "parent": "25dffc6e-4785-4486-be93-e608121bb083",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "23befae0-ceeb-5a95-8bbe-59075a4e9341",
+      "name": "LampExitRightBulb",
+      "parent": "25dffc6e-4785-4486-be93-e608121bb083",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.07
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.06,
+          0.08,
+          0.06
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Sphere": {
+                "subdivisions": 3
+              }
+            }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            1.0,
+            0.7,
+            0.4,
+            1.0
+          ],
+          "emissive": [
+            1.0,
+            0.7,
+            0.4
+          ],
+          "emissive_intensity": 20000.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.4
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0ec02d3b-f22c-593f-a38a-fd5f69ef8f08",
+      "name": "LampExitRightLight",
+      "parent": "25dffc6e-4785-4486-be93-e608121bb083",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "PointLight": {
+          "cast_shadows": false,
+          "color": [
+            1.0,
+            0.7,
+            0.4
+          ],
+          "intensity": 80.0,
+          "range": 6.0
+        }
+      },
+      "enabled": true
+    },
+    {
       "id": "3f72b777-9288-55bb-a59d-485b04912b44",
       "name": "Floor",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "843ca030-978a-54c3-84cd-acdceeb963d5",
+      "name": "Floorboards",
+      "parent": "3f72b777-9288-55bb-a59d-485b04912b44",
       "transform": {
         "position": [
           0.0,
@@ -19,12 +724,44 @@
           1.0
         ],
         "scale": [
-          10.0,
+          11.0,
           1.0,
-          10.0
+          11.0
         ]
       },
       "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/wood_floor_worn/wood_floor_worn_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/wood_floor_worn/wood_floor_worn_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/wood_floor_worn/wood_floor_worn_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/wood_floor_worn/wood_floor_worn_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        },
         "Collider": {
           "shape": {
             "Box": {
@@ -36,13 +773,280 @@
             }
           }
         },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "26b6b58f-a9e0-5546-8232-3995e6afe71b",
+      "name": "Street",
+      "parent": "3f72b777-9288-55bb-a59d-485b04912b44",
+      "transform": {
+        "position": [
+          17.75,
+          -1.4,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          24.5,
+          0.4,
+          40.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "ao_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
           "base_color": [
             1.0,
             1.0,
             1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/cobblestone_pavement/cobblestone_pavement_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4,
+            0.4
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "f2a1b6c7-637a-5ca5-a463-d74871264f10",
+      "name": "HouseOpposite",
+      "parent": "3f72b777-9288-55bb-a59d-485b04912b44",
+      "transform": {
+        "position": [
+          18.0,
+          3.9,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          2.0,
+          10.2,
+          40.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_arm_1k.jpg",
+          "base_color": [
+            0.95,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "14264254-bac2-56d6-9f00-791338713176",
+      "name": "Walls",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "64cd7e9c-d133-5c65-b50a-2233101043ef",
+      "name": "Back",
+      "parent": "14264254-bac2-56d6-9f00-791338713176",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "40d92925-03aa-5638-84a5-1718973940a3",
+      "name": "WallBack",
+      "parent": "64cd7e9c-d133-5c65-b50a-2233101043ef",
+      "transform": {
+        "position": [
+          0.0,
+          1.5,
+          5.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          12.0,
+          5.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        },
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "5c96c40b-1d5f-5cf9-b5d2-05deb67c33a5",
+      "name": "SkirtingBack",
+      "parent": "64cd7e9c-d133-5c65-b50a-2233101043ef",
+      "transform": {
+        "position": [
+          0.0,
+          0.08,
+          4.995
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.16,
+          0.05
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.55,
+            0.45,
+            0.38,
             1.0
           ],
           "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
@@ -59,164 +1063,21 @@
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
-            0.5,
-            0.5
+            0.55556,
+            0.55556
           ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
-        "RigidBody": "Static"
+        }
       },
       "enabled": true
     },
     {
-      "id": "40d92925-03aa-5638-84a5-1718973940a3",
-      "name": "WallBack",
+      "id": "07a2112c-3517-51ee-8ff5-fa758bec5804",
+      "name": "Left",
+      "parent": "14264254-bac2-56d6-9f00-791338713176",
       "transform": {
         "position": [
           0.0,
-          2.0,
-          5.25
-        ],
-        "rotation": [
           0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          10.0,
-          4.0,
-          0.5
-        ]
-      },
-      "components": {
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
-          }
-        },
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
-        "RigidBody": "Static"
-      },
-      "enabled": true
-    },
-    {
-      "id": "53a90327-4734-5933-b557-0a2b0a0dc08b",
-      "name": "WallFront",
-      "transform": {
-        "position": [
-          0.0,
-          2.0,
-          -5.25
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          10.0,
-          4.0,
-          0.5
-        ]
-      },
-      "components": {
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
-          }
-        },
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
-        "RigidBody": "Static"
-      },
-      "enabled": true
-    },
-    {
-      "id": "3cb653b6-610d-5eb9-98a5-71db3bd163c7",
-      "name": "WallLeft",
-      "transform": {
-        "position": [
-          -5.25,
-          2.0,
           0.0
         ],
         "rotation": [
@@ -226,12 +1087,69 @@
           1.0
         ],
         "scale": [
-          0.5,
-          4.0,
-          11.0
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "3cb653b6-610d-5eb9-98a5-71db3bd163c7",
+      "name": "WallLeft",
+      "parent": "07a2112c-3517-51ee-8ff5-fa758bec5804",
+      "transform": {
+        "position": [
+          -5.5,
+          1.5,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          5.0,
+          12.0
         ]
       },
       "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        },
         "Collider": {
           "shape": {
             "Box": {
@@ -243,16 +1161,48 @@
             }
           }
         },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "f781806b-a3d3-5de9-a25b-205e64e8b062",
+      "name": "SkirtingLeft",
+      "parent": "07a2112c-3517-51ee-8ff5-fa758bec5804",
+      "transform": {
+        "position": [
+          -4.995,
+          0.08,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.05,
+          0.16,
+          10.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "base_color": [
-            1.0,
-            1.0,
-            1.0,
+            0.55,
+            0.45,
+            0.38,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -260,28 +1210,48 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
+            0.55556,
+            0.55556
           ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
-        "RigidBody": "Static"
+        }
       },
+      "enabled": true
+    },
+    {
+      "id": "07d66c76-1727-5b3f-bda5-44686d083345",
+      "name": "Right",
+      "parent": "14264254-bac2-56d6-9f00-791338713176",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
       "enabled": true
     },
     {
       "id": "a8da7014-7451-5137-b4a5-5fb1e04df82d",
       "name": "WallRight",
+      "parent": "07d66c76-1727-5b3f-bda5-44686d083345",
       "transform": {
         "position": [
           5.25,
@@ -312,16 +1282,48 @@
             }
           }
         },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "e8205b66-9e32-59c4-aae7-4709984f1e24",
+      "name": "WallRightBelow",
+      "parent": "07d66c76-1727-5b3f-bda5-44686d083345",
+      "transform": {
+        "position": [
+          5.5,
+          -0.075,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.85,
+          12.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
         "Material": {
           "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
           "base_color": [
-            1.0,
-            1.0,
-            1.0,
+            0.93,
+            0.88,
+            0.8,
             1.0
           ],
-          "base_color_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_diff_1k.jpg",
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
           "emissive": [
             0.0,
             0.0,
@@ -329,19 +1331,681 @@
           ],
           "emissive_intensity": 1.0,
           "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_arm_1k.jpg",
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
           "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/cracked_concrete_wall/cracked_concrete_wall_nor_gl_1k.jpg",
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
           "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
+            0.5,
+            0.5
           ]
-        },
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "976552fd-304c-5791-91a0-1447c7dd86a7",
+      "name": "WallRightAbove",
+      "parent": "07d66c76-1727-5b3f-bda5-44686d083345",
+      "transform": {
+        "position": [
+          5.5,
+          3.375,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.25,
+          12.0
+        ]
+      },
+      "components": {
         "Mesh": {
           "source": {
             "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "dfde121d-d051-550e-8358-f849c8f2e7e7",
+      "name": "WallRightBack",
+      "parent": "07d66c76-1727-5b3f-bda5-44686d083345",
+      "transform": {
+        "position": [
+          5.5,
+          1.8,
+          3.15
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.9,
+          5.7
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "99baeed2-030f-56be-9fde-ebcc0452af94",
+      "name": "WallRightFront",
+      "parent": "07d66c76-1727-5b3f-bda5-44686d083345",
+      "transform": {
+        "position": [
+          5.5,
+          1.8,
+          -4.15
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.9,
+          3.7
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "ead0c49e-b10c-5ce3-898c-636738a942ce",
+      "name": "SkirtingRight",
+      "parent": "07d66c76-1727-5b3f-bda5-44686d083345",
+      "transform": {
+        "position": [
+          4.995,
+          0.08,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.05,
+          0.16,
+          10.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.55,
+            0.45,
+            0.38,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5ee9dcd3-1a28-5ec1-b1b2-922415d78272",
+      "name": "Window",
+      "parent": "07d66c76-1727-5b3f-bda5-44686d083345",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "5f58df5b-57f5-5d7e-9272-6bab71fe952b",
+      "name": "WindowSill",
+      "parent": "5ee9dcd3-1a28-5ec1-b1b2-922415d78272",
+      "transform": {
+        "position": [
+          5.45,
+          0.835,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.1,
+          0.07,
+          2.76
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.42,
+            0.36,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "2039c28a-6999-54df-877a-57a426c0e6c3",
+      "name": "WindowHead",
+      "parent": "5ee9dcd3-1a28-5ec1-b1b2-922415d78272",
+      "transform": {
+        "position": [
+          5.15,
+          2.72,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.4,
+          0.06,
+          2.6
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.42,
+            0.36,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "68183a69-33c5-59aa-8cea-e08c2a0e075c",
+      "name": "WindowJambFront",
+      "parent": "5ee9dcd3-1a28-5ec1-b1b2-922415d78272",
+      "transform": {
+        "position": [
+          5.15,
+          1.8,
+          -2.27
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.4,
+          1.9,
+          0.06
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.42,
+            0.36,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "84365d74-3b70-5443-8d0e-89eec69ba73e",
+      "name": "WindowJambBack",
+      "parent": "5ee9dcd3-1a28-5ec1-b1b2-922415d78272",
+      "transform": {
+        "position": [
+          5.15,
+          1.8,
+          0.27
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.4,
+          1.9,
+          0.06
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.42,
+            0.36,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "c6e1e3a0-746f-5fa0-9ba6-ea0116fc662f",
+      "name": "WindowMullion",
+      "parent": "5ee9dcd3-1a28-5ec1-b1b2-922415d78272",
+      "transform": {
+        "position": [
+          5.24,
+          1.8,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.08,
+          1.9,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.42,
+            0.36,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "00ed7218-4365-5ba8-b360-0c98f1f70bef",
+      "name": "WindowTransom",
+      "parent": "5ee9dcd3-1a28-5ec1-b1b2-922415d78272",
+      "transform": {
+        "position": [
+          5.24,
+          2.185,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.08,
+          0.07,
+          2.6
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.42,
+            0.36,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "name": "Front",
+      "parent": "14264254-bac2-56d6-9f00-791338713176",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "53a90327-4734-5933-b557-0a2b0a0dc08b",
+      "name": "WallFront",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          0.0,
+          2.0,
+          -5.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          4.0,
+          0.5
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "RigidBody": "Static"
@@ -349,8 +2013,1073 @@
       "enabled": true
     },
     {
+      "id": "174fb50c-531c-5944-96b5-35015ad08bb4",
+      "name": "WallFrontLeft",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          -3.525,
+          1.5,
+          -5.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          4.95,
+          5.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5735256a-2db1-5eab-8fd4-dff048df4fbf",
+      "name": "WallFrontRight",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          3.485,
+          1.5,
+          -5.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          5.03,
+          5.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8a0a5e3b-5d2b-5b28-a12c-739cb29e08a3",
+      "name": "WallFrontAbove",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          -0.04,
+          3.475,
+          -5.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          2.02,
+          1.05,
+          0.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "20888543-8d52-514d-896f-0fbbb9616ce7",
+      "name": "SkirtingFrontLeft",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          -3.1,
+          0.08,
+          -4.995
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          3.8,
+          0.16,
+          0.05
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.55,
+            0.45,
+            0.38,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "a5389abd-54d8-5815-ba0d-809ba2079741",
+      "name": "SkirtingFrontRight",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          3.06,
+          0.08,
+          -4.995
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          3.88,
+          0.16,
+          0.05
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.55,
+            0.45,
+            0.38,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e1124dd5-84f8-5bed-b408-0b91f5310324",
+      "name": "ExitDoor",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          -5.3
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "154a4f8f-10a7-5436-992b-70aaad2621df",
+      "name": "ExitDoorModel",
+      "parent": "e1124dd5-84f8-5bed-b408-0b91f5310324",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/large_castle_door/large_castle_door_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "b588fa5c-16d7-5d6b-8e9b-4e3ca4b2bca3",
+      "name": "ExitDoorDark",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          0.0,
+          1.75,
+          -6.15
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          3.0,
+          3.5,
+          0.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.02,
+            0.018,
+            0.016,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "9dcc4cf3-b744-5453-beb7-14df52f5896f",
+      "name": "ExitDoorDarkLeft",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          -1.275,
+          1.75,
+          -5.75
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.45,
+          3.5,
+          0.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.02,
+            0.018,
+            0.016,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "ed97976d-ea70-57ef-ad4a-91e36ecd4163",
+      "name": "ExitDoorDarkRight",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          1.235,
+          1.75,
+          -5.75
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.53,
+          3.5,
+          0.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.02,
+            0.018,
+            0.016,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.9
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "name": "Ceiling",
+      "parent": "14264254-bac2-56d6-9f00-791338713176",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "97f59483-10cf-51a2-bfe6-bcae809613ea",
+      "name": "CeilingBoards",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          0.0,
+          3.6,
+          -0.65
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.2,
+          11.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.97,
+            0.95,
+            0.9,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "4f180c7a-bc05-5c1f-afee-0ac33c7b56a7",
+      "name": "CorniceBack",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          0.0,
+          3.43,
+          4.94
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.14,
+          0.12
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.98,
+            0.96,
+            0.92,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "38add9a9-902a-5c77-95d7-6a1a35ead504",
+      "name": "CorniceFront",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          0.0,
+          3.43,
+          -4.94
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.14,
+          0.12
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.98,
+            0.96,
+            0.92,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "fcb259bc-881d-5186-a8a6-37b420ffb7f4",
+      "name": "CorniceLeft",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          -4.94,
+          3.43,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.12,
+          0.14,
+          10.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.98,
+            0.96,
+            0.92,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "fe6f2c7b-d705-546c-a7d1-1f1c2582ac2e",
+      "name": "CorniceRight",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          4.94,
+          3.43,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.12,
+          0.14,
+          10.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.98,
+            0.96,
+            0.92,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "4e5d891c-1ff1-4349-94d2-9ea40ee12f89",
+      "name": "Beam1",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          0.0,
+          3.36,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.28,
+          0.24
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.55,
+            0.45,
+            0.38,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "f8147f2d-5d09-4e1e-8a0e-1a75c5f58caf",
+      "name": "Beam2",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          0.0,
+          3.36,
+          -1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.28,
+          0.24
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.55,
+            0.45,
+            0.38,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "bd70906e-a18b-448c-b67d-b2d2d524c036",
+      "name": "Beam3",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          0.0,
+          3.36,
+          1.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.28,
+          0.24
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.55,
+            0.45,
+            0.38,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "96dfa8fb-6ce8-4782-83d2-0da5531d2b6f",
+      "name": "Beam4",
+      "parent": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
+      "transform": {
+        "position": [
+          0.0,
+          3.36,
+          3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          10.0,
+          0.28,
+          0.24
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.55,
+            0.45,
+            0.38,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "03d20d7b-7afd-5e4d-beae-560a38b730f0",
+      "name": "Gameplay",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
       "id": "9c5265ac-163f-507b-b0e7-861fab4c23ef",
       "name": "Player",
+      "parent": "03d20d7b-7afd-5e4d-beae-560a38b730f0",
       "transform": {
         "position": [
           0.0,
@@ -385,48 +3114,9 @@
       "enabled": true
     },
     {
-      "id": "541f1fb4-1fe8-5f46-9ae4-2f04488ce14d",
-      "name": "Camera",
-      "parent": "9c5265ac-163f-507b-b0e7-861fab4c23ef",
-      "transform": {
-        "position": [
-          0.0,
-          0.7,
-          0.0
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          1.0,
-          1.0,
-          1.0
-        ]
-      },
-      "components": {
-        "Camera": {
-          "is_active": true,
-          "projection": {
-            "Perspective": {
-              "aspect": 1.7777777910232544,
-              "far": 500.0,
-              "fov": 70.0,
-              "near": 0.1
-            }
-          }
-        },
-        "CameraExposure": {
-          "ev100": 14.6
-        }
-      },
-      "enabled": true
-    },
-    {
       "id": "e03a44da-5b98-5b07-b2a8-7870c8352512",
       "name": "Exit",
+      "parent": "03d20d7b-7afd-5e4d-beae-560a38b730f0",
       "transform": {
         "position": [
           0.0,
@@ -465,69 +3155,13 @@
       "enabled": true
     },
     {
-      "id": "6b3dd657-82a2-569d-9fe9-ebd640bf7dec",
-      "name": "ExitMark",
+      "id": "541f1fb4-1fe8-5f46-9ae4-2f04488ce14d",
+      "name": "Camera",
+      "parent": "9c5265ac-163f-507b-b0e7-861fab4c23ef",
       "transform": {
         "position": [
           0.0,
-          0.01,
-          -4.0
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          3.0,
-          0.02,
-          1.5
-        ]
-      },
-      "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/metal_plate/metal_plate_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/metal_plate/metal_plate_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 2.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/metal_plate/metal_plate_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/metal_plate/metal_plate_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.8333333134651184,
-            0.8333333134651184
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "8e481216-f08c-5564-89c6-013bc3c8a755",
-      "name": "Sun",
-      "transform": {
-        "position": [
-          0.0,
-          10.0,
+          0.7,
           0.0
         ],
         "rotation": [
@@ -543,29 +3177,26 @@
         ]
       },
       "components": {
-        "DirectionalLight": {
-          "cast_shadows": true,
-          "color": [
-            1.0,
-            0.95,
-            0.88
-          ],
-          "direction": [
-            -0.536,
-            -0.742,
-            -0.402
-          ],
-          "intensity": 100000.0,
-          "shadow_bias": 0.002,
-          "shadow_distance": 40.0,
-          "shadow_resolution": 2048
+        "Camera": {
+          "is_active": true,
+          "projection": {
+            "Perspective": {
+              "aspect": 1.7777777910232544,
+              "far": 500.0,
+              "fov": 70.0,
+              "near": 0.1
+            }
+          }
+        },
+        "CameraExposure": {
+          "ev100": 7.2
         }
       },
       "enabled": true
     },
     {
-      "id": "bf927a8e-fbde-56be-b6bf-ca032bc4b488",
-      "name": "Sky",
+      "id": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
+      "name": "Props",
       "transform": {
         "position": [
           0.0,
@@ -584,137 +3215,48 @@
           1.0
         ]
       },
-      "components": {
-        "Skybox": {
-          "intensity": 1.0,
-          "picture": "Content/Fetched/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
-          "rotation": -92.69999694824219,
-          "illuminance": 20000.0
-        }
-      },
+      "components": {},
       "enabled": true
     },
     {
-      "id": "c438576d-488d-4fc2-af79-d174937247ca",
-      "name": "WallBackCap",
+      "id": "4080f95d-f44a-5543-a8d9-801ad29ac9fa",
+      "name": "Sofa",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
       "transform": {
         "position": [
+          -4.45,
           0.0,
-          4.08,
-          5.25
+          0.9
         ],
         "rotation": [
           0.0,
+          0.70711,
           0.0,
-          0.0,
-          1.0
+          0.70711
         ],
         "scale": [
-          10.16,
-          0.16,
-          0.65999997
+          1.0,
+          1.0,
+          1.0
         ]
       },
       "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
         "Mesh": {
           "source": {
-            "Primitive": "Cube"
+            "Asset": "Content/Fetched/Models/sofa_03/sofa_03_1k.gltf"
           }
         }
       },
       "enabled": true
     },
     {
-      "id": "ca3577e8-9555-412f-8658-384a1a7c5d03",
-      "name": "WallFrontCap",
+      "id": "47ee4db6-9cdf-588c-a3c0-f94adc9c84d7",
+      "name": "SofaCollider",
+      "parent": "4080f95d-f44a-5543-a8d9-801ad29ac9fa",
       "transform": {
         "position": [
           0.0,
-          4.08,
-          -5.25
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          10.16,
-          0.16,
-          0.65999997
-        ]
-      },
-      "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "7a50da4d-68aa-4d43-a024-1fe794379879",
-      "name": "WallLeftCap",
-      "transform": {
-        "position": [
-          -5.25,
-          4.08,
+          0.45,
           0.0
         ],
         "rotation": [
@@ -724,171 +3266,21 @@
           1.0
         ],
         "scale": [
-          0.65999997,
-          0.16,
-          11.16
-        ]
-      },
-      "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "6287b17e-4010-40d1-9a81-0af4af76d602",
-      "name": "WallRightCap",
-      "transform": {
-        "position": [
-          5.25,
-          4.08,
-          0.0
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
+          1.0,
+          1.0,
           1.0
-        ],
-        "scale": [
-          0.65999997,
-          0.16,
-          11.16
-        ]
-      },
-      "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "9e4c6cfc-64cf-4f63-a364-10985ccab63d",
-      "name": "CurbBack",
-      "transform": {
-        "position": [
-          0.0,
-          0.06,
-          4.825
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          10.0,
-          0.12,
-          0.35
         ]
       },
       "components": {
         "Collider": {
-          "density": 1.0,
-          "friction": 0.5,
-          "restitution": 0.0,
-          "sensor": false,
           "shape": {
             "Box": {
               "half_extents": [
-                0.5,
-                0.5,
-                0.5
+                1.36,
+                0.45,
+                0.45
               ]
             }
-          }
-        },
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -896,13 +3288,45 @@
       "enabled": true
     },
     {
-      "id": "fc0f447f-6a04-4731-82ac-499017759ca7",
-      "name": "CurbFront",
+      "id": "91e1c8e6-01d6-5596-bdd3-0e5060899c79",
+      "name": "LowTable",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
+      "transform": {
+        "position": [
+          -2.9,
+          0.0,
+          0.9
+        ],
+        "rotation": [
+          0.0,
+          0.70711,
+          0.0,
+          0.70711
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/WoodenTable_01/WoodenTable_01_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "c65c8fab-71ed-5de4-b548-2acee9aba043",
+      "name": "LowTableCollider",
+      "parent": "91e1c8e6-01d6-5596-bdd3-0e5060899c79",
       "transform": {
         "position": [
           0.0,
-          0.06,
-          -4.825
+          0.27,
+          0.0
         ],
         "rotation": [
           0.0,
@@ -911,57 +3335,21 @@
           1.0
         ],
         "scale": [
-          10.0,
-          0.12,
-          0.35
+          1.0,
+          1.0,
+          1.0
         ]
       },
       "components": {
         "Collider": {
-          "density": 1.0,
-          "friction": 0.5,
-          "restitution": 0.0,
-          "sensor": false,
           "shape": {
             "Box": {
               "half_extents": [
-                0.5,
-                0.5,
-                0.5
+                0.9,
+                0.27,
+                0.33
               ]
             }
-          }
-        },
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -969,12 +3357,44 @@
       "enabled": true
     },
     {
-      "id": "5e7c077b-ef29-424c-a0f0-afe23a93196a",
-      "name": "CurbLeft",
+      "id": "c91985c6-62c1-5bb7-a9b9-2939353a7490",
+      "name": "Armchair",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
       "transform": {
         "position": [
-          -4.825,
-          0.06,
+          -2.75,
+          0.0,
+          -0.8
+        ],
+        "rotation": [
+          0.0,
+          0.21644,
+          0.0,
+          0.9763
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/ArmChair_01/ArmChair_01_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "399165a2-c172-5331-b16b-b49b122c7ada",
+      "name": "ArmchairCollider",
+      "parent": "c91985c6-62c1-5bb7-a9b9-2939353a7490",
+      "transform": {
+        "position": [
+          0.0,
+          0.5,
           0.0
         ],
         "rotation": [
@@ -984,57 +3404,21 @@
           1.0
         ],
         "scale": [
-          0.35,
-          0.12,
-          9.3
+          1.0,
+          1.0,
+          1.0
         ]
       },
       "components": {
         "Collider": {
-          "density": 1.0,
-          "friction": 0.5,
-          "restitution": 0.0,
-          "sensor": false,
           "shape": {
             "Box": {
               "half_extents": [
+                0.42,
                 0.5,
-                0.5,
-                0.5
+                0.4
               ]
             }
-          }
-        },
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1042,12 +3426,44 @@
       "enabled": true
     },
     {
-      "id": "b6095b59-2154-4f2a-ba87-8517c28f5607",
-      "name": "CurbRight",
+      "id": "8f040a1f-9d13-5cea-b247-465e5f680267",
+      "name": "Shelves",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
       "transform": {
         "position": [
-          4.825,
-          0.06,
+          -4.68,
+          0.0,
+          -2.6
+        ],
+        "rotation": [
+          0.0,
+          0.70711,
+          0.0,
+          0.70711
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/wooden_bookshelf_worn/wooden_bookshelf_worn_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "ef4e7182-743a-53a4-94f1-c079a118f1d6",
+      "name": "ShelvesCollider",
+      "parent": "8f040a1f-9d13-5cea-b247-465e5f680267",
+      "transform": {
+        "position": [
+          0.0,
+          1.03,
           0.0
         ],
         "rotation": [
@@ -1057,57 +3473,21 @@
           1.0
         ],
         "scale": [
-          0.35,
-          0.12,
-          9.3
+          1.0,
+          1.0,
+          1.0
         ]
       },
       "components": {
         "Collider": {
-          "density": 1.0,
-          "friction": 0.5,
-          "restitution": 0.0,
-          "sensor": false,
           "shape": {
             "Box": {
               "half_extents": [
-                0.5,
-                0.5,
-                0.5
+                0.69,
+                1.03,
+                0.29
               ]
             }
-          }
-        },
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.4000000059604645,
-            0.4000000059604645
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1115,247 +3495,51 @@
       "enabled": true
     },
     {
-      "id": "4e5d891c-1ff1-4349-94d2-9ea40ee12f89",
-      "name": "Beam1",
+      "id": "25a7719b-3ec3-5d0d-9e29-571f0ddf1af3",
+      "name": "Cabinet",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
       "transform": {
         "position": [
+          -2.4,
           0.0,
-          4.25,
-          -3.0
+          4.65
         ],
         "rotation": [
           0.0,
+          1.0,
           0.0,
-          0.0,
-          1.0
+          0.0
         ],
         "scale": [
-          11.0,
-          0.3,
-          0.24
+          1.0,
+          1.0,
+          1.0
         ]
       },
       "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.5,
-            0.5
-          ]
-        },
         "Mesh": {
           "source": {
-            "Primitive": "Cube"
+            "Asset": "Content/Fetched/Models/painted_wooden_cabinet/painted_wooden_cabinet_1k.gltf"
           }
         }
       },
       "enabled": true
     },
     {
-      "id": "f8147f2d-5d09-4e1e-8a0e-1a75c5f58caf",
-      "name": "Beam2",
+      "id": "cd81ad7d-808c-5fb1-9e97-84e77623d314",
+      "name": "CabinetCollider",
+      "parent": "25a7719b-3ec3-5d0d-9e29-571f0ddf1af3",
       "transform": {
         "position": [
           0.0,
-          4.25,
-          -1.0
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          11.0,
-          0.3,
-          0.24
-        ]
-      },
-      "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.5,
-            0.5
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "bd70906e-a18b-448c-b67d-b2d2d524c036",
-      "name": "Beam3",
-      "transform": {
-        "position": [
-          0.0,
-          4.25,
-          1.0
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          11.0,
-          0.3,
-          0.24
-        ]
-      },
-      "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.5,
-            0.5
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "96dfa8fb-6ce8-4782-83d2-0da5531d2b6f",
-      "name": "Beam4",
-      "transform": {
-        "position": [
-          0.0,
-          4.25,
-          3.0
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          11.0,
-          0.3,
-          0.24
-        ]
-      },
-      "components": {
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
-          "base_color": [
-            1.0,
-            1.0,
-            1.0,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.5,
-            0.5
-          ]
-        },
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "586613ec-e395-4280-9a12-be27b83d0477",
-      "name": "LampLeft",
-      "transform": {
-        "position": [
-          -5.0,
-          2.6,
+          0.59,
           0.0
         ],
         "rotation": [
           0.0,
-          0.70710677,
           0.0,
-          0.70710677
+          0.0,
+          1.0
         ],
         "scale": [
           1.0,
@@ -1364,82 +3548,61 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.6,
+                0.59,
+                0.3
+              ]
+            }
           }
-        }
+        },
+        "RigidBody": "Static"
       },
       "enabled": true
     },
     {
-      "id": "0a6a0c3b-f3bd-43ec-8a68-75394b37672e",
-      "name": "LampRight",
+      "id": "32964e7e-8ba0-58f5-86db-6c5625fb8714",
+      "name": "Picture",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
       "transform": {
         "position": [
-          5.0,
-          2.6,
-          0.0
+          -4.99,
+          1.85,
+          0.9
         ],
         "rotation": [
           0.0,
-          -0.70710677,
+          0.70711,
           0.0,
-          0.70710677
+          0.70711
         ],
         "scale": [
-          1.0,
-          1.0,
-          1.0
+          1.7,
+          1.7,
+          1.7
         ]
       },
       "components": {
         "Mesh": {
           "source": {
-            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
+            "Asset": "Content/Fetched/Models/fancy_picture_frame_01/fancy_picture_frame_01_1k.gltf"
           }
         }
       },
       "enabled": true
     },
     {
-      "id": "2913f595-7886-4f29-b88b-cea2f7365496",
-      "name": "LampExitLeft",
+      "id": "f4ecb37b-9845-546e-bfef-3f3ef37fa712",
+      "name": "PictureFront",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
       "transform": {
         "position": [
-          -2.2,
-          2.6,
-          -5.0
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "scale": [
-          1.0,
-          1.0,
-          1.0
-        ]
-      },
-      "components": {
-        "Mesh": {
-          "source": {
-            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "25dffc6e-4785-4486-be93-e608121bb083",
-      "name": "LampExitRight",
-      "transform": {
-        "position": [
-          2.2,
-          2.6,
-          -5.0
+          -3.1,
+          1.75,
+          -4.99
         ],
         "rotation": [
           0.0,
@@ -1448,34 +3611,66 @@
           1.0
         ],
         "scale": [
-          1.0,
-          1.0,
-          1.0
-        ]
-      },
-      "components": {
-        "Mesh": {
-          "source": {
-            "Asset": "Content/Fetched/Models/industrial_wall_lamp/industrial_wall_lamp_1k.gltf"
-          }
-        }
-      },
-      "enabled": true
-    },
-    {
-      "id": "05702631-45ab-4b86-a2a7-08b6132a82ae",
-      "name": "PowerBox",
-      "transform": {
-        "position": [
-          -4.95,
           1.4,
-          3.0
+          1.4,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/fancy_picture_frame_01/fancy_picture_frame_01_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "6ee95d49-20e2-5b0d-b04e-e314f6c9bcd6",
+      "name": "PlantWindow",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
+      "transform": {
+        "position": [
+          4.35,
+          0.0,
+          1.5
         ],
         "rotation": [
           0.0,
-          0.70710677,
+          0.93969,
           0.0,
-          0.70710677
+          0.34202
+        ],
+        "scale": [
+          1.3,
+          1.3,
+          1.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/potted_plant_02/potted_plant_02_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "14f65e98-f13d-587a-9924-fcff5fe228a2",
+      "name": "PlantWindowCollider",
+      "parent": "6ee95d49-20e2-5b0d-b04e-e314f6c9bcd6",
+      "transform": {
+        "position": [
+          0.0,
+          0.5,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
         ],
         "scale": [
           1.0,
@@ -1484,28 +3679,105 @@
         ]
       },
       "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.38,
+                0.5,
+                0.38
+              ]
+            }
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "8a1a484e-dcb7-52bc-872f-c92cf0106f2c",
+      "name": "PlantShelves",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
+      "transform": {
+        "position": [
+          -4.3,
+          0.0,
+          -4.3
+        ],
+        "rotation": [
+          0.0,
+          0.17365,
+          0.0,
+          0.98481
+        ],
+        "scale": [
+          1.1,
+          1.1,
+          1.1
+        ]
+      },
+      "components": {
         "Mesh": {
           "source": {
-            "Asset": "Content/Fetched/Models/power_box_01/power_box_01_1k.gltf"
+            "Asset": "Content/Fetched/Models/potted_plant_02/potted_plant_02_1k.gltf"
           }
         }
+      },
+      "enabled": true
+    },
+    {
+      "id": "4f6a9f3b-824b-5bb6-a744-caccdc05414d",
+      "name": "PlantShelvesCollider",
+      "parent": "8a1a484e-dcb7-52bc-872f-c92cf0106f2c",
+      "transform": {
+        "position": [
+          0.0,
+          0.45,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.35,
+                0.45,
+                0.35
+              ]
+            }
+          }
+        },
+        "RigidBody": "Static"
       },
       "enabled": true
     },
     {
       "id": "e07e8fd8-781a-4ef7-a2f2-d09b66d12464",
       "name": "CrateCorner",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
       "transform": {
         "position": [
-          3.9,
+          4.0,
           0.0,
-          3.9
+          4.1
         ],
         "rotation": [
           0.0,
-          0.17364818,
+          0.17365,
           0.0,
-          0.9848077
+          0.98481
         ],
         "scale": [
           1.0,
@@ -1525,6 +3797,175 @@
           }
         },
         "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "acf520ce-e2f8-53ed-87c6-eea1517349ac",
+      "name": "CrateLong",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
+      "transform": {
+        "position": [
+          3.2,
+          0.0,
+          4.5
+        ],
+        "rotation": [
+          0.0,
+          0.70711,
+          0.0,
+          0.70711
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/wooden_crate_02/wooden_crate_02_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "557772a0-b4d6-52e5-86ba-d02145c9ac74",
+      "name": "CrateLongCollider",
+      "parent": "acf520ce-e2f8-53ed-87c6-eea1517349ac",
+      "transform": {
+        "position": [
+          0.0,
+          0.23,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.27,
+                0.23,
+                0.58
+              ]
+            }
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "081de78d-af3b-5de3-90fc-2946396e789e",
+      "name": "Barrel",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
+      "transform": {
+        "position": [
+          4.4,
+          0.0,
+          -4.3
+        ],
+        "rotation": [
+          0.0,
+          0.25882,
+          0.0,
+          0.96593
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/wine_barrel_01/wine_barrel_01_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "aefcab8f-526d-57d2-8b2f-276c15d64a4b",
+      "name": "BarrelCollider",
+      "parent": "081de78d-af3b-5de3-90fc-2946396e789e",
+      "transform": {
+        "position": [
+          0.0,
+          0.44,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.37,
+                0.44,
+                0.37
+              ]
+            }
+          }
+        },
+        "RigidBody": "Static"
+      },
+      "enabled": true
+    },
+    {
+      "id": "05702631-45ab-4b86-a2a7-08b6132a82ae",
+      "name": "PowerBox",
+      "parent": "166da5d0-52f4-57f3-bac1-f377dd06e1fb",
+      "transform": {
+        "position": [
+          -4.95,
+          1.4,
+          3.7
+        ],
+        "rotation": [
+          0.0,
+          0.70711,
+          0.0,
+          0.70711
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/power_box_01/power_box_01_1k.gltf"
+          }
+        }
       },
       "enabled": true
     }

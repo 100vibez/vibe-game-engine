@@ -73,6 +73,7 @@ mod local_shadow_pass;
 mod motion_vectors_pass;
 mod opaque_pass;
 mod overdraw_debug_pass;
+mod reflection_probe_pass;
 mod scale_pass;
 mod shadow_debug_pass;
 mod shadow_pass;
@@ -92,6 +93,7 @@ pub use frame_buffers::{SceneBuffers, ViewBuffers};
 pub use frame_settings::FrameSettings;
 pub use node::{LightBuffers, Node, NodeContext, NodeError, NodeId, PassResources};
 pub use outputs::PassOutputs;
+pub(crate) use surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 pub use targets::TargetViews;
 
 // Re-export pass implementations
@@ -108,6 +110,7 @@ pub use local_shadow_pass::LocalShadowPass;
 pub use motion_vectors_pass::{MotionVectorsPass, MotionVectorsUniform, MOTION_VECTORS_FORMAT};
 pub use opaque_pass::{OpaquePass, HDR_FORMAT};
 pub use overdraw_debug_pass::OverdrawDebugPass;
+pub use reflection_probe_pass::ReflectionProbePass;
 pub use scale_pass::{Framed, ScalePass};
 pub use shadow_debug_pass::ShadowDebugPass;
 pub use shadow_pass::ShadowPass;

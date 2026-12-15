@@ -6,6 +6,7 @@
 use super::SurfaceShader;
 use crate::gi::ProbeResources;
 use crate::pass::{KeptBindGroups, LightBuffers};
+use crate::reflection_probes::Reflections;
 use crate::work::CountedDevice;
 use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Sampler, TextureView};
 
@@ -364,6 +365,8 @@ pub(crate) struct FrameEffects<'a> {
     pub probes: Option<(&'a ProbeResources, &'a Sampler)>,
     /// The volume of the air between the camera and the surfaces, and its sampler.
     pub air: Option<(&'a TextureView, &'a Sampler)>,
+    /// The reflection probes: their boxes, their cubes and the sampler of the cubes.
+    pub reflections: Option<&'a Reflections>,
 }
 
 /// The bind group of a pass for group 6.
@@ -396,6 +399,13 @@ pub(crate) fn fog_bind_group(
     }
     if let Some((volume, sampler)) = effects.air {
         resources.extend([(10, TextureView(volume)), (11, Sampler(sampler))]);
+    }
+    if let Some(reflections) = effects.reflections {
+        resources.extend([
+            (12, reflections.boxes.as_entire_binding()),
+            (13, TextureView(&reflections.maps)),
+            (14, Sampler(&reflections.sampler)),
+        ]);
     }
     let entries: Vec<_> = resources
         .into_iter()

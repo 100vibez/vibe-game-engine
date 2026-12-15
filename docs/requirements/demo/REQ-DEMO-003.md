@@ -1,0 +1,38 @@
+# REQ-DEMO-003: The levels of the demo are grouped, keep simple pieces and show their materials at their size
+
+| Field | Value |
+|---|---|
+| ID | REQ-DEMO-003 |
+| Area | Demo |
+| Priority | Medium |
+| Status | Verified |
+| Source | Issue #795; ADR-0041 |
+| Crates | `vibe-demo` |
+
+## Requirement
+
+Each level of the demo SHALL group its entities under the parents `Walls`, `Floor`, `Lighting`, `Props` and `Gameplay`, SHALL give the pieces of its puzzles colliders of primitive shapes, and SHALL place each fetched material that it maps by the box at the size of its pictures in metres.
+
+## Rationale
+
+A review of the demo found its levels read as a blockout: 55 boxes on a grid, one plaster at too large a scale on every wall, and a flat Hierarchy of 55 entities in the editor. The levels were made again with more CC0 content (issue #795). The Hierarchy is how a person finds a thing in a level, so it has a fixed set of parents. The playthrough tests (`demo/game/tests/playthrough.rs`, `pieces.rs`) depend on the colliders of the pieces, which must not change with the content. A material placed at another size than its pictures show makes stones, planks and tiles too large or too small (ADR-0041, REQ-RND-046).
+
+## Acceptance criteria
+
+1. The entities without a parent of `Courtyard.vscene` and `Room.vscene` are exactly `Floor`, `Gameplay`, `Lighting`, `Props` and `Walls`, and none of them has a component.
+2. The player, the box, the plate, the gate, the exit and the ledge of the courtyard, and the player and the exit of the room, are under `Gameplay`, and each has a collider of a box, capsule, sphere or cylinder.
+3. `scripts/fetch_demo_content.json` gives each material the size of its pictures (`metres`), and each material of a level with the mapping `Box` and a fetched picture repeats once in that many metres.
+
+## Verification
+
+Tests in `demo/game/tests/levels.rs`, which read the scenes and the manifest and need no fetched content:
+
+| Criterion | Test |
+|---|---|
+| 1 | `req_demo_003_the_entities_of_a_level_are_grouped_under_parents` |
+| 2 | `req_demo_003_the_pieces_of_the_puzzles_have_colliders_of_primitives` |
+| 3 | `req_demo_003_a_material_of_a_level_shows_its_pictures_at_their_size` |
+
+## Notes
+
+The sizes come from the pages of the materials on Poly Haven. A material may tint its pictures (`base_color`) for variation; the size stays.

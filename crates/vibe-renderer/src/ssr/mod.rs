@@ -27,11 +27,13 @@
 mod pipeline;
 mod resolve;
 mod settings;
+mod surroundings;
 mod uniforms;
 
 pub use pipeline::SsrPipeline;
 pub use resolve::{SsrResolveParams, SsrResolvePipeline};
 pub use settings::SsrSettings;
+pub(crate) use surroundings::Surroundings;
 pub use uniforms::{SsrCameraParams, SsrParams};
 
 /// Default maximum ray distance in world units.

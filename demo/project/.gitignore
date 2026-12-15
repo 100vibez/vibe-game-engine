@@ -6,3 +6,9 @@ Content/Fetched/
 
 # The build that the editor makes: File > Build (ADR-0034).
 Build/
+
+# The metadata that the editor writes beside each asset when it opens the project
+# (`.vmeta`, ADR-0017, REQ-ASSET-016): a GUID, which nothing reads yet (REQ-ASSET-014), and
+# the path of the file on the machine that wrote it. None of the assets of the demo has an
+# import setting (ADR-0026); one that gets a setting is added with `git add -f`.
+*.vmeta

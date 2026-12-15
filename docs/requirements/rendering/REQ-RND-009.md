@@ -41,4 +41,4 @@ How a scene chooses between the two materials is decided in `docs/decisions/ADR-
 
 Textures are covered by REQ-RND-010, transparency by REQ-RND-011 and double-sided surfaces by REQ-RND-012.
 
-Not covered: changing the material of a single part, vertex colours, and material extensions of glTF such as clear coat or emissive strength.
+Not covered: changing the material of a single part, vertex colours, and material extensions of glTF such as clear coat. The emissive strength of a file is covered by REQ-RND-059.

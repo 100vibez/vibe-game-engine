@@ -8,9 +8,9 @@ use image::RgbaImage;
 use tempfile::TempDir;
 use vibe_editor::shell::EditorShell;
 use vibe_editor::viewport::AxisView;
-use vibe_scene::SceneDocument;
+use vibe_scene::{SceneBuilderExt, SceneDocument};
 
-use super::shell;
+use super::{matte, shell};
 use crate::support::viewport::{save, Viewport, SIZE};
 
 /// The pitch of the view that the editor starts with (REQ-EDITOR-170): the horizon a
@@ -272,4 +272,92 @@ fn req_editor_180_a_view_from_the_front_has_the_grid_facing_it() {
     assert!(y_axis[1] > y_axis[0] + 40, "{y_axis:?}");
     let line = near(&added, &shell, Vec3::new(1.0, 1.5, 0.0));
     assert!(line > 40.0, "a line of a metre: {line}");
+}
+
+/// The two orthographic views of the tests of the grid's depth, each with the axis of the
+/// world that points from the grid's plane to the camera.
+const FACING: [(AxisView, Vec3); 2] = [(AxisView::Top, Vec3::Y), (AxisView::Front, Vec3::Z)];
+
+/// The point in the plane of the grid that `up` crosses, below `point`.
+fn in_plane(point: Vec3, up: Vec3) -> Vec3 {
+    point - up * point.dot(up)
+}
+
+/// A box `size` metres wide, `thickness` thick across the plane of the grid that `up`
+/// crosses, whose face towards the camera lies `height` metres above that plane.
+fn slab(scene: &mut SceneDocument, up: Vec3, size: f32, thickness: f32, height: f32) {
+    let centre = up * (height - thickness / 2.0);
+    let scale = Vec3::splat(size) - up * (size - thickness);
+    let cube = scene.spawn_cube().position(centre.x, centre.y, centre.z);
+    let cube = cube.scale(scale.x, scale.y, scale.z);
+    cube.material(matte(0.8, 0.4, 0.2)).build();
+}
+
+/// REQ-EDITOR-180, criterion 7: in the Top and Front views a box whose top is a centimetre
+/// above the plane of the grid hides the grid, as a box above the ground does in
+/// perspective (REQ-EDITOR-071). Before, the grid counted 20 centimetres nearer than it is
+/// in orthographic projection, and was drawn over such a box.
+#[test]
+fn req_editor_180_a_box_above_the_plane_hides_the_grid_in_orthographic_views() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut viewport = Viewport::new();
+    for (view, up) in FACING {
+        let mut shell = orthographic(&dir, view, 10.0);
+        let document = shell.session.active_document_mut().expect("scene");
+        slab(document, up, 4.0, 0.01, 0.01);
+        shell.session.show_grid = false;
+        let plain = viewport.render(&mut shell);
+        let added = Added::measure(&mut viewport, &mut shell, &format!("grid_box_{view:?}"));
+
+        let document = shell.session.active_document_mut().expect("scene");
+        document.entities.clear();
+        shell.session.show_grid = false;
+        let empty = viewport.render(&mut shell);
+        let mut of_box = 0;
+        for (x, y, pixel) in plain.enumerate_pixels() {
+            if pixel != empty.get_pixel(x, y) {
+                of_box += 1;
+                let index = (y * added.width + x) as usize;
+                assert_eq!(added.values[index], 0.0, "{view:?}: the grid at ({x}, {y})");
+            }
+        }
+        assert!(of_box > 10_000, "{view:?}: the box has {of_box} pixels");
+        // Beside the box, on the line of X = 3 metres, the grid is there.
+        let beside = in_plane(Vec3::new(3.0, 0.5, 0.5), up);
+        let line = near(&added, &shell, beside);
+        assert!(line > 40.0, "{view:?}: a line beside the box: {line}");
+    }
+}
+
+/// REQ-EDITOR-180, criterion 7: where a floor's face lies in the plane of the grid, every
+/// part of the lines is drawn over it, with no gaps where the two depths would fight, in
+/// orthographic projection from close and from far and in perspective.
+#[test]
+fn req_editor_180_a_floor_in_the_plane_shows_the_whole_grid() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut viewport = Viewport::new();
+    // The name, the shell, the axis towards the camera and the spacing of the lines drawn.
+    let mut views: Vec<(String, EditorShell, Vec3, f32)> = Vec::new();
+    for (view, up) in FACING {
+        for (distance, spacing) in [(10.0, 1.0), (65.0, 10.0)] {
+            let shell = orthographic(&dir, view, distance);
+            views.push((format!("{view:?}_{distance}"), shell, up, spacing));
+        }
+    }
+    views.push(("perspective".into(), start_view(&dir), Vec3::Y, 1.0));
+    for (name, mut shell, up, spacing) in views {
+        let document = shell.session.active_document_mut().expect("scene");
+        slab(document, up, 400.0, 1.0, 0.0);
+        let added = Added::measure(&mut viewport, &mut shell, &format!("grid_floor_{name}"));
+        // The axes of the plane: X, and the other one.
+        let (u, v) = (Vec3::X, Vec3::ONE - Vec3::X - up);
+        // Along a line of each direction, every few pixels.
+        for step in 0..=40 {
+            let along = spacing * (-2.0 + 0.1 * step as f32);
+            for point in [u * spacing + v * along, u * along + v * spacing] {
+                let line = near(&added, &shell, point);
+                assert!(line > 10.0, "{name}: the line at {point}: {line}");
+            }
+        }
+    }
 }

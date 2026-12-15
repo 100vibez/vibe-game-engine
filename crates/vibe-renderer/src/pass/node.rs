@@ -15,6 +15,7 @@ use super::kept_bind_groups::KeptBindGroups;
 use super::outputs::PassOutputs;
 use super::targets::TargetViews;
 use crate::objects::{CameraLists, ObjectTable};
+use crate::reflection_probes::ProbeScene;
 use crate::sky::AirSource;
 use crate::sprite::SpriteFrame;
 use crate::text::WorldTextFrame;
@@ -119,6 +120,8 @@ pub struct PassResources {
     pub camera_lists: Arc<CameraLists>,
     /// Another number whenever a light or the sky changes.
     pub light_version: u64,
+    /// The reflection probes of the scene (ADR-0095).
+    pub reflection_probes: ProbeScene,
     /// Camera view matrix for effects that need camera-space transforms.
     pub camera_view: glam::Mat4,
     /// Camera projection matrix for depth conversions.
@@ -179,6 +182,7 @@ impl Default for PassResources {
             world_text: None,
             camera_lists: Arc::default(),
             light_version: 0,
+            reflection_probes: ProbeScene::default(),
             camera_view: glam::Mat4::IDENTITY,
             camera_projection: glam::Mat4::IDENTITY,
             camera_projection_unjittered: glam::Mat4::IDENTITY,

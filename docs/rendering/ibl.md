@@ -37,6 +37,33 @@ The engine then places a grid of probes in the scene. Each measures with rays ho
 - Walls need a thickness. Light can pass through single sheets and through walls that are much thinner than the distance between probes.
 - `AmbientLight` is added on top. Set its intensity to 0 when rooms should be dark.
 
+## Reflection probes
+
+Smooth surfaces mirror the sky, also indoors, where the light probes only make it darker. A `ReflectionProbe` makes the smooth surfaces in its box mirror what is seen from the middle of the box instead: the walls, the furniture and the lamps of a room.
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::ReflectionProbe;
+
+let mut scene = SceneDocument::new("Room");
+// A room of 10 × 3.5 × 10 m, with its floor at y = 0.
+let room = ReflectionProbe::new(10.0, 3.5, 10.0).with_border(0.5);
+scene
+    .spawn("Room Reflections")
+    .position(0.0, 1.75, 0.0)
+    .component("ReflectionProbe", &room)
+    .build();
+```
+
+- **Make the box the inside of the room.** Its middle is the entity's position; the entity's scale multiplies its size, its rotation is not used. A reflection is placed as if what it shows stood on the faces of the box (Lagarde and Zanuttini 2012), so walls, floor and ceiling are mirrored where they are, and things in the middle of the room are mirrored as if they stood on a wall.
+- **The border** is the width around the box over which its reflections fade into the next box or the sky. Where boxes overlap, the smaller one counts first.
+- **When it is drawn.** A probe is drawn from its middle, side by side over six frames, and read in the seventh. It is drawn again when still objects, the colour of a surface, a light or the sky change, and with light probes on once more two seconds later, when their light has settled. While nothing changes it costs one more texture read for each lit pixel. A new probe is drawn twice, so that mirrors in it show the room.
+- **What it shows:** still objects that are solid or have holes, lit as the picture is, and the sky behind them. Moving and transparent objects are not in it.
+- **Size.** 128 × 128 texels per side, with five levels for the roughness of the mirror: 1 MB for each probe, and 1.1 MB for drawing them. At most 16 are read at once, those nearest the camera.
+- **Reflections on the screen** replace the probe where their rays hit something in the picture.
+
+A scene without a probe is drawn exactly as before ([ADR-0095](../decisions/ADR-0095-reflection-probes.md)).
+
 ## The sky
 
 Without a `Skybox`, or with one without a picture, the sky is that of a clear day, lit by the sun of the scene: the first directional light ([Light Units and Exposure](light-units.md#the-sky)). An HDR picture of all directions (equirectangular, `.hdr`) gives a real one, and lights the scene with it:
@@ -61,3 +88,5 @@ The path is read against the [asset root](basics.md#where-files-are-read-from). 
 - The frame waits while the picture is loaded.
 - A sun in the picture lights surfaces, but casts no shadow. Add a `DirectionalLight` in the same direction if it should, and use a picture without its sun.
 - Only `.hdr` files are tested. Cube maps in six files cannot be used.
+- A reflection probe's box is aligned with the axes of the world. A box that reaches through a wall shows the next room. The editor does not draw the boxes yet.
+- A reflection probe far from the camera gets no shadows of the sun: they are drawn around the camera.

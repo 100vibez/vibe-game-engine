@@ -78,8 +78,8 @@ impl ComponentRegistry {
     /// Describes the built-in components of [`ComponentRegistry::register_builtins`].
     pub(super) fn describe_builtins(&mut self) {
         use vibe_renderer::{
-            Camera, CameraExposure, DirectionalLight, Mesh, PixelArtView, PointLight, Skybox,
-            SpotLight, Sprite, TextInWorld, TextOnScreen,
+            Camera, CameraExposure, DirectionalLight, Mesh, PixelArtView, PointLight,
+            ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
         };
         let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
         let aimed = |kind: ComponentType| light(kind).field("direction", FieldKind::Vector);
@@ -98,6 +98,13 @@ impl ComponentRegistry {
         );
         self.describe(material());
         self.describe(ComponentType::of::<Mesh>("Mesh"));
+        let probe = ComponentType::of::<ReflectionProbe>("ReflectionProbe");
+        self.describe(
+            probe
+                .field("half_size", FieldKind::Vector)
+                .unit("half_size", METRES)
+                .unit("border", METRES),
+        );
         let sky = ComponentType::of::<Skybox>("Skybox");
         self.describe(
             sky.field("picture", FieldKind::asset(&["hdr"]))

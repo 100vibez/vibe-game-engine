@@ -8,6 +8,7 @@ use wgpu::{
     TextureView,
 };
 
+use super::surroundings::{self, NoProbes, Surroundings};
 use crate::pass::KeptBindGroups;
 use crate::shader;
 use crate::sky::MIRRORED_LEVELS;
@@ -81,8 +82,10 @@ pub struct SsrResolvePipeline {
     pub scene_layout: BindGroupLayout,
     /// Bind group layout for GBuffer.
     pub gbuffer_layout: BindGroupLayout,
-    /// Bind group layout for IBL.
+    /// Bind group layout for IBL, the reflection probes and the depth.
     pub ibl_layout: BindGroupLayout,
+    /// Stands in for the reflection probes in a frame without them.
+    no_probes: NoProbes,
 
     /// Uniform buffer for resolve parameters.
     pub params_buffer: Buffer,
@@ -200,29 +203,7 @@ impl SsrResolvePipeline {
             ],
         });
 
-        let ibl_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("SSR Resolve IBL Layout"),
-            entries: &[
-                // Pre-filtered environment map (cube)
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::Cube,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                // IBL sampler
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
+        let ibl_layout = surroundings::layout(device);
 
         // Create pipeline layout
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -238,7 +219,8 @@ impl SsrResolvePipeline {
         });
 
         // Create shader module
-        let shader = shader::create_shader_module(device, SSR_RESOLVE_SHADER, "SSR Resolve Shader");
+        let source = [SSR_RESOLVE_SHADER, crate::pbr::REFLECTION_PROBES].concat();
+        let shader = shader::create_shader_module(device, &source, "SSR Resolve Shader");
 
         // Create render pipeline
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -292,6 +274,7 @@ impl SsrResolvePipeline {
             scene_layout,
             gbuffer_layout,
             ibl_layout,
+            no_probes: NoProbes::new(device),
             params_buffer,
         }
     }
@@ -387,27 +370,14 @@ impl SsrResolvePipeline {
         })
     }
 
-    /// The IBL bind group of a pass.
+    /// The group of what the surfaces mirrored where no ray hits: the sky, the reflection
+    /// probes and the depth.
     pub(crate) fn ibl_bind_group(
         &self,
         groups: &mut KeptBindGroups,
-        prefilter_view: &TextureView,
-        sampler: &Sampler,
+        surroundings: &Surroundings<'_>,
     ) -> BindGroup {
-        groups.get(&wgpu::BindGroupDescriptor {
-            label: Some("SSR Resolve IBL Bind Group"),
-            layout: &self.ibl_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(prefilter_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
-        })
+        surroundings::bind_group(groups, &self.ibl_layout, surroundings, &self.no_probes)
     }
 
     /// Renders the SSR resolve pass.

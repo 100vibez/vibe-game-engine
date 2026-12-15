@@ -47,7 +47,8 @@ impl Pipelines {
         let source = concat!(
             include_str!("../../shaders/atmosphere.wgsl"),
             include_str!("../../shaders/sky_table.wgsl"),
-            include_str!("../../shaders/sky_maps.wgsl")
+            include_str!("../../shaders/sky_maps.wgsl"),
+            include_str!("../../shaders/cube_filter.wgsl")
         );
         let module = shader::create_shader_module(device, source, "Sky Maps");
         let pipeline = |entry_point| {
@@ -143,26 +144,38 @@ impl Pipelines {
         group: &BindGroup,
         instances: Range<u32>,
     ) {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Sky Maps"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-                depth_slice: None,
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, group, &[]);
-        pass.draw_counted(0..3, instances);
+        draw_into(encoder, pipeline, view, group, instances);
     }
+}
+
+/// Draws the triangle of `vs_main` of `cube_filter.wgsl` into one view with the bindings of
+/// group 0, as the instances `instances`: the shader reads each as a face and a level.
+pub(crate) fn draw_into(
+    encoder: &mut CommandEncoder,
+    pipeline: &RenderPipeline,
+    view: &TextureView,
+    group: &BindGroup,
+    instances: Range<u32>,
+) {
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("Sky Maps"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                store: wgpu::StoreOp::Store,
+            },
+            depth_slice: None,
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, group, &[]);
+    pass.draw_counted(0..3, instances);
 }
 
 fn create_layout(device: &Device) -> BindGroupLayout {
