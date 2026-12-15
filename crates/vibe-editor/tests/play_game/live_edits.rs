@@ -272,7 +272,9 @@ fn req_editor_266_redo_after_a_creation_reaches_the_game_for_the_same_id() {
         assert!(session.redo());
     }
 
-    let got = wait_for_edits(&mut session, 3);
+    // The creation, the move, the move's undo, the creation's undo, its redo and the move's
+    // redo: since #962 the game gets the adds and removes too (REQ-EDITOR-264).
+    let got = wait_for_edits(&mut session, 6);
     let moved = got.iter().filter(|edit| !edit.changed.is_empty());
     let ids: Vec<Uuid> = moved.map(|edit| edit.changed[0].id).collect();
     assert_eq!(
@@ -280,6 +282,13 @@ fn req_editor_266_redo_after_a_creation_reaches_the_game_for_the_same_id() {
         [new, new, new],
         "the move, its undo and its redo: {got:?}"
     );
+    let added: Vec<Uuid> = got
+        .iter()
+        .flat_map(|e| e.added.iter().map(|a| a.id))
+        .collect();
+    assert_eq!(added, [new, new], "the creation and its redo: {got:?}");
+    let removed: Vec<Uuid> = got.iter().flat_map(|e| e.removed.iter().copied()).collect();
+    assert_eq!(removed, [new], "the creation's undo: {got:?}");
     let document = session.active_document().expect("a scene");
     assert!(
         document.get_entity(new).is_some(),
