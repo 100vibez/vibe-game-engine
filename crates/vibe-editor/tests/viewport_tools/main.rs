@@ -13,6 +13,7 @@ mod no_gizmo;
 mod overlays;
 mod snapping;
 mod two_d;
+mod two_d_sprites;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, SnapshotOptions};

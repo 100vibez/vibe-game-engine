@@ -29,7 +29,7 @@ A 2D game uses the same world, transform and frame as a 3D game (ADR-0014): spri
 
 ## Verification
 
-Interaction tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/two_d.rs`, which need no GPU and run with each pull request; GPU tests in `crates/vibe-editor/tests/viewport_renderer/two_d.rs`, which run every two hours on `develop`; unit tests in `crates/vibe-editor/src/viewport/two_d.rs`, `src/session/two_d.rs` and `src/shapes/sprite.rs`. All are named `req_editor_148_*`.
+Interaction tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/two_d.rs` and `two_d_sprites.rs`, which need no GPU and run with each pull request; GPU tests in `crates/vibe-editor/tests/viewport_renderer/two_d.rs`, which run every two hours on `develop`; unit tests in `crates/vibe-editor/src/viewport/two_d.rs`, `src/session/two_d.rs` and `src/shapes/sprite.rs`. All are named `req_editor_148_*`.
 
 | Criterion | Tests |
 |---|---|
