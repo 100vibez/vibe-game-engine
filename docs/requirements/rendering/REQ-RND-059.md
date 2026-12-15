@@ -27,6 +27,7 @@ What a value of 1 means depends on the program that wrote the file. The specific
 4. The import settings of the file (`emissive_luminance` in its `.vmeta`) give the luminance of an emissive value of 1 in place of criteria 2 and 3. A value that is negative or not a number is not used, and an error is logged.
 5. A part of a model looks exactly as it does with a `Material` whose `emissive` is the colour of the file and whose `emissive_intensity` is the strength times the luminance of a value of 1.
 6. Inspection: the bulb of `industrial_wall_lamp` of Poly Haven, seen through clear glass, is the brightest part of a picture at dusk (EV100 8.5).
+7. The indirect light that a glowing part gives the scene is its glow times the average of its emissive texture: a part whose emissive texture is black gives none.
 
 ## Verification
 
@@ -37,6 +38,7 @@ What a value of 1 means depends on the program that wrote the file. The specific
 | 4 | `req_rnd_059_the_import_settings_give_the_luminance` in `render_features/models/glow.rs`; `only_a_luminance_is_taken_from_the_settings` in `crates/vibe-engine/src/asset_loader.rs` |
 | 5 | `the_glow_is_the_colour_times_the_strength_times_the_luminance_of_the_file` in `crates/vibe-engine/src/render/model/tests.rs`, and every test of `render_features/models/glow.rs` |
 | 6 | The pictures before and after in the pull request of #819 |
+| 7 | `req_rnd_059_only_the_glowing_texels_give_indirect_light` in `render_features/models/glow.rs` |
 
 ## Notes
 

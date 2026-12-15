@@ -6,10 +6,10 @@ use std::path::Path;
 use serde_json::{json, Value};
 use vibe_engine::assets::{vmeta_path_for, AssetTypeId, VMeta};
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::{Material, RenderConfig};
+use vibe_engine::renderer::{IndirectLight, Material, RenderConfig};
 use vibe_engine::scene::SceneBuilderExt;
 
-use super::{dull, write_file, write_gltf, LEFT};
+use super::{dull, in_folder, write_file, write_gltf, write_image, LEFT};
 use crate::common::*;
 
 /// The emissive colour of the lamps in the files.
@@ -105,4 +105,45 @@ fn req_rnd_059_the_import_settings_give_the_luminance() {
         intensity,
         EV100_OF_683
     ));
+}
+
+/// The light under a glowing panel, by indirect light only, after the rays are prepared.
+fn light_under_panel(name: &str, texture: Option<String>, intensity: f32) -> Option<f32> {
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 4.0, 6.0), Vec3::ZERO);
+    scene.sun(sun_light().with_intensity(0.0));
+    let panel = Material {
+        emissive_texture: texture,
+        ..glowing(Vec3::ONE, intensity)
+    };
+    scene.cube(Vec3::Y * 1.5, Vec3::new(3.0, 0.2, 3.0), panel);
+    let mut config = RenderConfig::default();
+    config.indirect_light = IndirectLight::Probes;
+    config.debug.uniform_sky = Some(0.0);
+    let mut renderer = scene.renderer(&config)?;
+    let place = Vec3::new(0.0, 0.0, 0.5);
+    let mut light = 0.0;
+    // The textures are loaded and the scene of the rays is prepared in the background.
+    for _ in 0..20 {
+        light = scene.shoot_with(&mut renderer, name, 4).luma(place);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    Some(light)
+}
+
+/// Criterion 7: a lamp gives the indirect light of its glowing texels, not of its whole
+/// material. A panel whose emissive texture is black lights the floor as one that is off.
+#[test]
+fn req_rnd_059_only_the_glowing_texels_give_indirect_light() {
+    let off = require_gpu!(light_under_panel("panel_off", None, 0.0));
+    let lit = light_under_panel("panel_glows", None, 5.0).expect("there is a GPU");
+    let black = write_image("no_glow", [0, 0, 0, 255], [0, 0, 0, 255]);
+    let dark = light_under_panel("panel_black", in_folder(&black), 5.0).expect("a GPU");
+    assert!(
+        lit > off + 0.1,
+        "the panel does not light the floor: {lit}, off {off}"
+    );
+    assert!(
+        dark < off + 0.02,
+        "a black texture lights the floor: {dark}, off {off}"
+    );
 }
