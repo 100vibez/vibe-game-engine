@@ -89,10 +89,10 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
         let Some(state) = world.get_resource::<RenderState>() else {
             return;
         };
-        match &pipeline_config {
-            Some(config) => view_size(&config.0, state.dimensions()),
-            None => state.view_size(),
-        }
+        let config = pipeline_config
+            .as_ref()
+            .map_or(&state.pipeline_config, |c| &c.0);
+        view_size(config, state.dimensions())
     };
 
     let window = world.get_resource::<WindowHandle>().cloned();

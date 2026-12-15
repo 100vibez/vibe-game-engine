@@ -45,39 +45,9 @@ impl ScalePass {
             "Scale to Display",
         );
         let layout = create_layout(device);
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Scale to Display"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let target = wgpu::ColorTargetState {
-            format: HDR_FORMAT,
-            blend: None,
-            write_mask: wgpu::ColorWrites::ALL,
-        };
         let nearest = framed.is_some_and(|framed| framed.nearest);
         let fragment = if nearest { "fs_nearest" } else { "fs_main" };
-        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Scale to Display"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some(fragment),
-                targets: &[Some(target)],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = create_pipeline(device, &module, &layout, fragment);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Scale to Display"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -91,6 +61,46 @@ impl ScalePass {
             framed,
         }
     }
+}
+
+/// The pipeline that draws with the fragment shader `fragment`.
+fn create_pipeline(
+    device: &Device,
+    module: &wgpu::ShaderModule,
+    layout: &BindGroupLayout,
+    fragment: &str,
+) -> RenderPipeline {
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("Scale to Display"),
+        bind_group_layouts: &[Some(layout)],
+        immediate_size: 0,
+    });
+    let target = wgpu::ColorTargetState {
+        format: HDR_FORMAT,
+        blend: None,
+        write_mask: wgpu::ColorWrites::ALL,
+    };
+    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Scale to Display"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(fragment),
+            targets: &[Some(target)],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 fn create_layout(device: &Device) -> BindGroupLayout {

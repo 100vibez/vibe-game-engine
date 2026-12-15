@@ -19,6 +19,7 @@ use vibe_scene::{
     SpawnWarning,
 };
 
+use super::camera_view::view_size;
 use super::extraction::{camera_data, collect_camera_data, extract_from, ExtractedSceneData};
 use super::state::RenderState;
 use super::{ScreenSize, TextureSettings};
@@ -213,9 +214,10 @@ impl SceneRenderer {
         compute_global_transforms(&mut self.world);
         self.named.extend(show_first_frames(&mut self.world));
         let aspect = self.state.aspect_ratio();
+        let size = view_size(&self.state.pipeline_config, self.state.dimensions());
         let camera = match &self.view {
             Some((place, camera)) => camera_data(&mut self.world, *place, camera, aspect),
-            None => collect_camera_data(&mut self.world, self.state.view_size()),
+            None => collect_camera_data(&mut self.world, size),
         };
         let scene_data = extract_from(&mut self.world, camera);
         asset_loading::load(&mut self.world, &scene_data.named);

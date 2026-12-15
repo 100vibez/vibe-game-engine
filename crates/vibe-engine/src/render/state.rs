@@ -252,15 +252,9 @@ impl RenderState {
         )
     }
 
-    /// The size of the view that the camera draws: that of a fixed view, or of the window.
-    /// The view of a scaled output is fitted to the window (ADR-0043).
-    pub(crate) fn view_size(&self) -> (u32, u32) {
-        view_size(&self.pipeline_config, self.dimensions())
-    }
-
-    /// The width of the view divided by its height.
+    /// The width of the view that the camera draws divided by its height.
     pub fn aspect_ratio(&self) -> f32 {
-        let (width, height) = self.view_size();
+        let (width, height) = view_size(&self.pipeline_config, self.dimensions());
         width as f32 / height as f32
     }
 
