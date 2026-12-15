@@ -1,7 +1,7 @@
 //! Physics simulation for the Vibe game engine, with [Rapier](https://rapier.rs/).
 //!
 //! The source of this crate is built as two crates, each for one number of dimensions
-//! (decision record ADR-0076 of the repository):
+//! (decision record ADR-0079 of the repository):
 //!
 //! - `vibe-physics`: 3D, with `rapier3d`. `vibe-engine` and its `Game` use it.
 //! - `vibe-physics-2d`: 2D, with `rapier2d`. Its components have 2D values, and it writes

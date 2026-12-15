@@ -3,7 +3,7 @@
 Rigid bodies and colliders in 2D for the Vibe game engine, simulated by [Rapier](https://rapier.rs/).
 
 It is the source of [`vibe-physics`](../vibe-physics/README.md), built for two dimensions with
-`rapier2d` ([ADR-0076](../../docs/decisions/ADR-0076-physics-in-2d-beside-3d.md)). The types have
+`rapier2d` ([ADR-0079](../../docs/decisions/ADR-0079-physics-in-2d-beside-3d.md)). The types have
 the names of the 3D crate, with 2D values: `Collider::circle`, `Velocity { linear: Vec2,
 angular: f32 }`, `LockedAxes { translation_x, translation_y, rotation }`, a `Vec2` of gravity in
 `PhysicsConfig`. There are no characters and no shapes from models.

@@ -5,7 +5,7 @@ edition = "2021"
 license = "MIT"
 description = "Physics simulation in 2D for the Vibe game engine, with Rapier"
 
-# The source is that of `vibe-physics`, built for two dimensions by `build.rs` (ADR-0076).
+# The source is that of `vibe-physics`, built for two dimensions by `build.rs` (ADR-0079).
 # Its code samples are for 3D and are compiled by `vibe-physics`.
 [lib]
 path = "../vibe-physics/src/lib.rs"

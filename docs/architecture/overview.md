@@ -13,7 +13,7 @@ This page describes what the code does today.
 | `vibe-input` | `Keyboard`, `Mouse`, `Touches`, `InputActions`, and `InputPlugin`, which writes them | `vibe-core` |
 | `vibe-renderer` | Camera, mesh, material and light components, shaders and render passes, drawing of text | `vibe-core`, `vibe-text` |
 | `vibe-physics` | Rigid body and collider components on top of Rapier, in 3D | `vibe-core` |
-| `vibe-physics-2d` | The same in 2D, built from the source of `vibe-physics` ([ADR-0076](../decisions/ADR-0076-physics-in-2d-beside-3d.md)). A game adds it beside the engine | `vibe-core` |
+| `vibe-physics-2d` | The same in 2D, built from the source of `vibe-physics` ([ADR-0079](../decisions/ADR-0079-physics-in-2d-beside-3d.md)). A game adds it beside the engine | `vibe-core` |
 | `vibe-assets` | Loaders for glTF models, textures and HDR images, asset identifiers and pack files | `vibe-core` |
 | `vibe-audio` | `AudioSource` and `AudioListener` components, `AudioVolumes`, and `AudioPlugin`, which plays them through rodio | `vibe-core`, `vibe-assets` |
 | `vibe-text` | `Fonts`, `Text` and the layout of text, without the GPU | None |

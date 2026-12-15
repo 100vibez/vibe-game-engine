@@ -406,7 +406,7 @@ The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`, 
 
 ## Physics in 2D
 
-`vibe-physics-2d` is the same source as `vibe-physics`, built for two dimensions with `rapier2d` ([ADR-0076](../decisions/ADR-0076-physics-in-2d-beside-3d.md)). The two crates have no features: every build of the workspace builds and tests both, and a game can have both.
+`vibe-physics-2d` is the same source as `vibe-physics`, built for two dimensions with `rapier2d` ([ADR-0079](../decisions/ADR-0079-physics-in-2d-beside-3d.md)). The two crates have no features: every build of the workspace builds and tests both, and a game can have both.
 
 Its types have the names of the 3D ones and are told apart by the crate: `vibe_physics_2d::Collider` is a component of its own, and a body is simulated by the crate whose `RigidBodyType` it has. What differs:
 

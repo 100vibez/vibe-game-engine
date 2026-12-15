@@ -65,8 +65,8 @@ struct Step {
 /// the rate of the display. What is drawn is up to one step behind the simulation.
 ///
 /// The simulation fills it in each step. `PhysicsPlugin` does, of 3D or of 2D, and puts the
-/// resource into the world: an app without physics has none. A system that follows a body with a camera reads
-/// with [`StepPoses::drawn`] where the body is drawn:
+/// resource into the world: an app without physics has none. A system that follows a body
+/// with a camera reads with [`StepPoses::drawn`] where the body is drawn:
 ///
 /// ```
 /// use vibe_core::ecs::*;

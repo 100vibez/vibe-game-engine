@@ -65,7 +65,7 @@ assert!((place.position.y - 0.5).abs() < 0.01);
 
 ## Source shared with 2D
 
-The source in `src/` is built twice: as this crate, for 3D with `rapier3d`, and as `vibe-physics-2d`, for 2D with `rapier2d` ([ADR-0076](../../docs/decisions/ADR-0076-physics-in-2d-beside-3d.md)). The build script of each crate sets `cfg(dim3)` or `cfg(dim2)`; the crates have no features. A change here is built and tested for both. The tests of 2D are in `crates/vibe-physics-2d/src/tests/`.
+The source in `src/` is built twice: as this crate, for 3D with `rapier3d`, and as `vibe-physics-2d`, for 2D with `rapier2d` ([ADR-0079](../../docs/decisions/ADR-0079-physics-in-2d-beside-3d.md)). The build script of each crate sets `cfg(dim3)` or `cfg(dim2)`; the crates have no features. A change here is built and tested for both. The tests of 2D are in `crates/vibe-physics-2d/src/tests/`.
 
 ## Not there yet
 

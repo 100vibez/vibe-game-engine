@@ -15,7 +15,7 @@ The 2D physics backend SHALL be built and tested in every CI run, and an app SHA
 
 ## Rationale
 
-Until issue #633 the backends were two features of `vibe-physics` that excluded each other: the 2D code was behind `cfg(all(feature = "2d", not(feature = "3d")))`, CI built with `--all-features`, where 3D won, and no game could have both. ADR-0014 rules such features out (decision 6) and has an example of a game that mixes 2D and 3D (example 6). [ADR-0076](../../decisions/ADR-0076-physics-in-2d-beside-3d.md) makes 2D the crate `vibe-physics-2d`, built from the source of `vibe-physics`.
+Until issue #633 the backends were two features of `vibe-physics` that excluded each other: the 2D code was behind `cfg(all(feature = "2d", not(feature = "3d")))`, CI built with `--all-features`, where 3D won, and no game could have both. ADR-0014 rules such features out (decision 6) and has an example of a game that mixes 2D and 3D (example 6). [ADR-0079](../../decisions/ADR-0079-physics-in-2d-beside-3d.md) makes 2D the crate `vibe-physics-2d`, built from the source of `vibe-physics`.
 
 ## Acceptance criteria
 
