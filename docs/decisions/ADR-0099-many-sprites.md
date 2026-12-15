@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-15 |
-| Serves | REQ-RND-066, REQ-RND-045. Issue #632, step 6 of [ADR-0014](ADR-0014-2d-games.md) |
+| Serves | REQ-RND-067, REQ-RND-045. Issue #632, step 6 of [ADR-0014](ADR-0014-2d-games.md) |
 
 ## Context
 

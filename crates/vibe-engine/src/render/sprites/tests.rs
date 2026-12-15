@@ -40,9 +40,9 @@ fn req_rnd_045_sprites_are_sorted_from_far_to_near_and_then_by_entity() {
     assert_eq!(order_of(&sprites, &behind), [0, 2, 1, 3]);
 }
 
-// REQ-RND-045, criterion 3; REQ-RND-066, criterion 2
+// REQ-RND-045, criterion 3; REQ-RND-067, criterion 2
 #[test]
-fn req_rnd_066_neighbours_with_up_to_eight_pictures_are_one_draw_call() {
+fn req_rnd_067_neighbours_with_up_to_eight_pictures_are_one_draw_call() {
     let pictures: Vec<u32> = (0..10).collect();
     let picture = |at: usize| &pictures[at];
     // Eight pictures that alternate, then a ninth: two calls.

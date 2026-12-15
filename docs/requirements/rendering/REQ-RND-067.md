@@ -1,8 +1,8 @@
-# REQ-RND-066: Tens of thousands of moving sprites are drawn with few draw calls, and only what changed is sent
+# REQ-RND-067: Tens of thousands of moving sprites are drawn with few draw calls, and only what changed is sent
 
 | Field | Value |
 |---|---|
-| ID | REQ-RND-066 |
+| ID | REQ-RND-067 |
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
@@ -40,9 +40,9 @@ Unit tests are in `crates/vibe-engine/src/render/sprites/tests.rs` and `crates/v
 
 | Criterion | Test |
 |---|---|
-| 1 | `req_rnd_066_neighbours_with_up_to_eight_pictures_are_one_draw_call`, `req_rnd_066_ten_thousand_bullets_of_eight_pictures_are_one_call_and_send_what_moved`, `req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice` |
-| 2 | `req_rnd_066_pictures_that_alternate_in_depth_are_drawn_in_order_in_one_call`, `req_rnd_066_a_sprite_looks_the_same_with_other_pictures_in_its_call` |
-| 3 | `req_rnd_066_ten_thousand_bullets_of_eight_pictures_are_one_call_and_send_what_moved`, `req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice`, `only_the_rows_that_changed_are_sent_and_near_ones_together`, `a_sample_tells_when_most_rows_changed` |
+| 1 | `req_rnd_067_neighbours_with_up_to_eight_pictures_are_one_draw_call`, `req_rnd_067_ten_thousand_bullets_of_eight_pictures_are_one_call_and_send_what_moved`, `req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice` |
+| 2 | `req_rnd_067_pictures_that_alternate_in_depth_are_drawn_in_order_in_one_call`, `req_rnd_067_a_sprite_looks_the_same_with_other_pictures_in_its_call` |
+| 3 | `req_rnd_067_ten_thousand_bullets_of_eight_pictures_are_one_call_and_send_what_moved`, `req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice`, `only_the_rows_that_changed_are_sent_and_near_ones_together`, `a_sample_tells_when_most_rows_changed` |
 | 4 | `req_rnd_044_without_its_picture_a_sprite_shows_its_colour`, the tests in `crates/vibe-engine/src/render/state/sprites/tests.rs`, `req_rnd_065_a_picture_that_failed_shows_white_and_a_missing_map_shows_nothing`, `req_rnd_065_layers_and_sprites_are_drawn_in_the_order_of_their_depth` |
 | 5 | `time_of_many_bullets` (ignored; a measurement): `CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo test --release -p vibe-engine --all-features --test render_features -- --ignored --nocapture many_bullets` |
 | 6 | `vibe-benchmark counts --check tools/benchmark/counts.json` |

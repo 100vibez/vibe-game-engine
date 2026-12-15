@@ -61,7 +61,7 @@ Tens of thousands of sprites can move in every frame, as the bullets of a shoote
 - More pictures that alternate at one depth cost a draw call for every eight sprites. Put the frames of a character or of the bullets on one sheet, and choose them with `rect`.
 - A sprite that is not `visible` costs nothing on the GPU.
 
-What a frame takes on one development machine (Intel Core i7-9700K, GeForce RTX 2080 SUPER, Linux; release build, 480 × 270 pixels, bullets of 8 × 8 pixels that all move; [REQ-RND-066](../requirements/rendering/REQ-RND-066.md)):
+What a frame takes on one development machine (Intel Core i7-9700K, GeForce RTX 2080 SUPER, Linux; release build, 480 × 270 pixels, bullets of 8 × 8 pixels that all move; [REQ-RND-067](../requirements/rendering/REQ-RND-067.md)):
 
 | Bullets | One picture | Eight pictures |
 |---|---|---|

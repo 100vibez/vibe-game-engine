@@ -64,7 +64,7 @@ fn change<T: vibe_engine::ecs::Component>(
     counts(&mut stage.renderer)
 }
 
-// REQ-RND-045, criteria 3 and 5; REQ-RND-066, criteria 2 and 3
+// REQ-RND-045, criteria 3 and 5; REQ-RND-067, criteria 2 and 3
 #[test]
 fn req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice() {
     let mut stage = require_gpu!(stage(Smoothing::None));

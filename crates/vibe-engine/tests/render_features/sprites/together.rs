@@ -1,4 +1,4 @@
-//! Sprites with different pictures in one draw call (REQ-RND-066, criteria 2 and 4).
+//! Sprites with different pictures in one draw call (REQ-RND-067, criteria 2 and 4).
 
 use super::stage::*;
 use crate::common::*;
@@ -31,7 +31,7 @@ fn files() -> Vec<(&'static str, Vec<u8>)> {
 /// where two overlap has half of the nearer one and a quarter of the farther one: drawn in the
 /// other order, it would be the other way round.
 #[test]
-fn req_rnd_066_pictures_that_alternate_in_depth_are_drawn_in_order_in_one_call() {
+fn req_rnd_067_pictures_that_alternate_in_depth_are_drawn_in_order_in_one_call() {
     for smoothing in [Smoothing::None, Smoothing::Temporal] {
         let config = RenderConfig {
             smoothing,
@@ -76,7 +76,7 @@ fn req_rnd_066_pictures_that_alternate_in_depth_are_drawn_in_order_in_one_call()
 /// A picture whose colours are mixed and one that is read pixel by pixel, both with smaller
 /// versions and drawn smaller, look the same in one draw call as each alone.
 #[test]
-fn req_rnd_066_a_sprite_looks_the_same_with_other_pictures_in_its_call() {
+fn req_rnd_067_a_sprite_looks_the_same_with_other_pictures_in_its_call() {
     let stripes = |x: u32, _| {
         let on = (x / 3).is_multiple_of(2);
         if on {

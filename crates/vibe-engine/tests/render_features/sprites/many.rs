@@ -1,4 +1,4 @@
-//! What many moving sprites cost: a shooter with thousands of bullets (REQ-RND-066).
+//! What many moving sprites cost: a shooter with thousands of bullets (REQ-RND-067).
 
 use std::time::Instant;
 
@@ -160,9 +160,9 @@ fn counts(stage: &mut Stage) -> FrameCounts {
     stage.renderer.frame_counts()
 }
 
-// REQ-RND-066, criteria 1 and 3
+// REQ-RND-067, criteria 1 and 3
 #[test]
-fn req_rnd_066_ten_thousand_bullets_of_eight_pictures_are_one_call_and_send_what_moved() {
+fn req_rnd_067_ten_thousand_bullets_of_eight_pictures_are_one_call_and_send_what_moved() {
     let (mut empty, _) = require_gpu!(shoot(0, 1));
     let without = counts(&mut empty);
     let (mut stage, bullets) = require_gpu!(shoot(10_000, 8));
