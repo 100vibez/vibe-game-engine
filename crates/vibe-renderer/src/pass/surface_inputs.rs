@@ -36,6 +36,7 @@ struct Delivered {
     lamp_maps: Option<Arc<TextureView>>,
     lamp_matrices: Option<Arc<Buffer>>,
     occlusion: Option<Arc<TextureView>>,
+    volume_light: Option<Arc<Buffer>>,
     probes: Option<ProbeResources>,
     air: Option<(Arc<TextureView>, Arc<Sampler>)>,
     reflections: Option<Reflections>,
@@ -78,6 +79,7 @@ impl Delivered {
             lamp_maps: outputs.lamp_shadow_maps.clone(),
             lamp_matrices: outputs.lamp_shadows.clone(),
             occlusion: occlusion(resources, shader.occlusion)?,
+            volume_light: outputs.volume_light.clone(),
             probes: outputs.probes.clone(),
             air: outputs.air.clone(),
             reflections: outputs.reflections.clone(),
@@ -128,7 +130,12 @@ pub(crate) fn surface_groups(
             .map(|(maps, matrices)| (maps, matrices, samplers.shadow)),
         probes: chosen(shader.probes, made.probes.as_ref(), "probes")?
             .map(|probes| (probes, samplers.probes)),
-        probe_volumes: shader.probe_volumes,
+        probe_volumes: shader.probe_volumes && !shader.volume_light,
+        volume_light: chosen(
+            shader.probes && shader.volume_light,
+            made.volume_light.as_deref(),
+            "volume light",
+        )?,
         air: chosen(shader.air, made.air.as_ref(), "air volume")?
             .map(|(volume, sampler)| (&**volume, &**sampler)),
         reflections: chosen(

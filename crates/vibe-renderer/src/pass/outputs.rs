@@ -25,6 +25,9 @@ pub struct PassOutputs {
     pub lamp_shadows: Option<Arc<Buffer>>,
     /// The probes with the indirect light. Made by the pass of indirect light.
     pub probes: Option<ProbeResources>,
+    /// The light of the probes at each pixel, for the deferred lighting of a scene with
+    /// volumes of probes (ADR-0119). Made by the pass `volume_light`.
+    pub volume_light: Option<Arc<Buffer>>,
     /// What the reflection probes show, once one can be read. Made by the pass of the
     /// reflection probes.
     pub reflections: Option<Reflections>,

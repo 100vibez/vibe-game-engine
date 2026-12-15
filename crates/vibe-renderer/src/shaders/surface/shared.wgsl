@@ -218,6 +218,8 @@ struct SurfaceEnergy {
 var<private> energy: SurfaceEnergy;
 // Normal of the surface itself, without its normal map.
 var<private> flat_normal: vec3<f32>;
+// The pixel of the surface, for what passes before have found for each pixel.
+var<private> surface_pixel: vec2<i32>;
 
 fn surface_energy(NdotV: f32, roughness: f32, F0: vec3<f32>) -> SurfaceEnergy {
     let table = sample_brdf_lut(NdotV, roughness);
@@ -534,6 +536,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let roughness = clamp(surface.roughness, MIN_ROUGHNESS, 1.0);
     let F0 = mix(vec3<f32>(DIELECTRIC_F0), albedo, metallic);
     flat_normal = surface.flat_normal;
+    surface_pixel = surface.pixel;
     energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
 
     // Light from the sun and from lamps

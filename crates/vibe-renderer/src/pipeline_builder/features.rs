@@ -16,6 +16,7 @@ use super::scene::{
 };
 use super::sprites::SpritesInWorld;
 use super::text::WorldTexts;
+use super::volume_light::VolumeLight;
 use crate::feature::{Reads, RenderFeature};
 use crate::game_feature::{Added, GameFeature, Point};
 use crate::pbr::SurfaceShader;
@@ -40,6 +41,9 @@ pub struct FrameFeatures {
     draws_reflection_probes: bool,
     /// Whether surfaces read volumes of probes, from [`Self::read_probe_volumes`] on.
     reads_probe_volumes: bool,
+    /// The light of the probes at each pixel, which the deferred lighting reads when surfaces
+    /// read volumes.
+    volume_light: Option<VolumeLight>,
     /// The air between the camera and the surfaces, when a lit surface reads it.
     air: Option<AirVolume>,
     /// In the place of the surface, when no solid objects are drawn.
@@ -196,9 +200,19 @@ impl FrameFeatures {
             (sun.is_some() && contact).then_some(()),
         );
         let shader = self.update_reflection_probes(config, deferred.is_some());
+        // Deferred lighting reads the light of the volumes from a pass before it (ADR-0119).
+        let screen = deferred == Some(true) && shader.probe_volumes;
+        set(&mut self.volume_light, screen.then_some(()));
+        let solid = SurfaceShader {
+            volume_light: screen,
+            ..shader
+        };
         set(
             &mut self.surface_light,
-            deferred.map(|deferred| SurfaceSettings { deferred, shader }),
+            deferred.map(|deferred| SurfaceSettings {
+                deferred,
+                shader: solid,
+            }),
         );
         set(&mut self.reflections, config.ssr_settings());
         let transparent = config.transparent == Transparent::SortedBlended;
@@ -254,6 +268,7 @@ impl FrameFeatures {
             chosen(&mut self.occlusion),
             chosen(&mut self.game_occlusion),
             chosen(&mut self.contact_shadows),
+            chosen(&mut self.volume_light),
             chosen(&mut self.surface_light),
         ]
         .into_iter()
@@ -361,6 +376,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         occlusion: config.occlusion != Occlusion::None,
         probes: config.indirect_light == IndirectLight::Probes,
         probe_volumes: false,
+        volume_light: false,
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
         reflection_probes: false,
     }

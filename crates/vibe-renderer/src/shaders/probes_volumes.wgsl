@@ -2,6 +2,36 @@
 // `light_from_probes`; `probes_grid.wgsl` is the other. Joined with probes.wgsl and
 // probe_common.wgsl.
 
+/// The first two volumes that cover a place, densest first, and their weights. A volume
+/// that is not there has the number of volumes, and the weight 1: then the grid is read.
+struct CoveringVolumes {
+    chosen: vec2<u32>,
+    weights: vec2<f32>,
+}
+
+fn covering_volumes(position: vec3<f32>) -> CoveringVolumes {
+    let count = min(probe_grid.volume_count, MAX_PROBE_VOLUMES);
+    var covering = CoveringVolumes(vec2<u32>(count), vec2<f32>(1.0));
+    for (var v = 0u; v < count; v = v + 1u) {
+        let weight = probe_volume_weight(probe_volumes[v], position);
+        if weight <= 0.0 {
+            continue;
+        }
+        if covering.chosen.x == count {
+            covering.chosen.x = v;
+            covering.weights.x = weight;
+            if weight >= 1.0 {
+                break;
+            }
+        } else {
+            covering.chosen.y = v;
+            covering.weights.y = weight;
+            break;
+        }
+    }
+    return covering;
+}
+
 /// Light that arrives at a surface from around two directions.
 ///
 /// The volumes count first, densest first, each as far as it covers the place and as far as
@@ -17,35 +47,27 @@ fn light_from_probes(
     let first_place = oct_encode(first);
     let second_place = oct_encode(second);
     let both = any(first != second);
-    // The first two volumes that cover the place. Only their weights are computed here, so
-    // that the probes are read outside of the loop.
     let count = min(probe_grid.volume_count, MAX_PROBE_VOLUMES);
-    var chosen = vec2<u32>(count);
-    var weights = vec2<f32>(1.0);
-    for (var v = 0u; v < count; v = v + 1u) {
-        let weight = probe_volume_weight(probe_volumes[v], position);
-        if weight <= 0.0 {
-            continue;
-        }
-        if chosen.x == count {
-            chosen.x = v;
-            weights.x = weight;
-            if weight >= 1.0 {
-                break;
-            }
-        } else {
-            chosen.y = v;
-            weights.y = weight;
-            break;
-        }
+    let covering = covering_volumes(position);
+    let chosen = covering.chosen;
+    let weights = covering.weights;
+    // Each read has a cage made where it is read, so that the compiler can fold what it knows
+    // of it: a read with a cage chosen at run time costs a third more (ADR-0119).
+    if chosen.x == count {
+        return light_in_cage(grid_cage(), position, normal, to_viewer, first_place, second_place, both);
     }
-    let near = light_in_cage(cage_of(chosen.x), position, normal, to_viewer, first_place, second_place, both);
+    let near = light_in_cage(volume_cage(probe_volumes[chosen.x]), position, normal, to_viewer, first_place, second_place, both);
     let share = weights.x * near.trust;
-    if chosen.x == count || share >= 1.0 {
+    if share >= 1.0 {
         return near;
     }
     // At the border: the next volume, or the grid.
-    let next = light_in_cage(cage_of(chosen.y), position, normal, to_viewer, first_place, second_place, both);
+    var next: ProbeLight;
+    if chosen.y < count {
+        next = light_in_cage(volume_cage(probe_volumes[chosen.y]), position, normal, to_viewer, first_place, second_place, both);
+    } else {
+        next = light_in_cage(grid_cage(), position, normal, to_viewer, first_place, second_place, both);
+    }
     let next_share = (1.0 - share) * weights.y * next.trust;
     let trust = share + next_share;
     if trust <= 0.0 {
@@ -54,12 +76,4 @@ fn light_from_probes(
     let first_light = (share * near.first + next_share * next.first) / trust;
     let second_light = (share * near.second + next_share * next.second) / trust;
     return ProbeLight(first_light, second_light, trust);
-}
-
-/// The probes of volume `v`, or of the grid when there is no such volume.
-fn cage_of(v: u32) -> ProbeCage {
-    if v < min(probe_grid.volume_count, MAX_PROBE_VOLUMES) {
-        return volume_cage(probe_volumes[v]);
-    }
-    return grid_cage();
 }

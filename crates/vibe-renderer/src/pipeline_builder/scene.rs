@@ -321,7 +321,9 @@ impl RenderFeature for SurfaceLight {
         let (hdr, depth) = (t.hdr, t.depth);
         let gbuffer = [t.normals, t.roughness, t.base_color, t.emissive];
         let gbuffer = gbuffer.map(|texture| texture.filter(|_| deferred));
-        let read = lights(t).into_iter().chain([t.occlusion, t.hiz_pyramid]);
+        let read = lights(t)
+            .into_iter()
+            .chain([t.occlusion, t.hiz_pyramid, t.volume_light]);
         let pass = RenderPassBuilder::new("opaque")
             .add_color_attachment(hdr, None)
             .set_depth_attachment_desc(DepthAttachmentDesc::load(depth))
