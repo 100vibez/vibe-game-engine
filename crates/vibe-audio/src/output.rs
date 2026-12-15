@@ -339,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn the_device_buffer_of_the_settings_reaches_the_stream() {
+    fn req_audio_008_the_device_buffer_of_the_settings_reaches_the_stream() {
         let frames = |frames| AudioSettings {
             device_buffer: DeviceBuffer::Frames(frames),
             ..AudioSettings::default()
