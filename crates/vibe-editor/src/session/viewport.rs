@@ -199,15 +199,22 @@ impl EditorSession {
         };
         let fit = radius / (self.camera.fov / 2.0).sin();
         let (nearest, farthest) = CAMERA_DISTANCE_RANGE;
+        // The camera of the 2D mode keeps its focus on the plane Z = 0 (REQ-EDITOR-148).
+        let depth = self.camera.target.z;
         self.camera.focus_on(centre);
+        if self.camera.two_d {
+            self.camera.target.z = depth;
+        }
         self.camera.distance = (fit * FOCUS_MARGIN).clamp(nearest, farthest);
         true
     }
 
     /// Puts the camera where the active camera of the active scene stands, looking where it
-    /// looks (REQ-EDITOR-170). Returns `false`, and leaves the camera, when the scene has no
-    /// enabled entity with an active `Camera`.
+    /// looks (REQ-EDITOR-170); in the 2D mode, over its place in the plane (REQ-EDITOR-148).
+    /// Returns `false`, and leaves the camera, when the scene has no enabled entity with an
+    /// active `Camera`.
     pub(super) fn look_from_scene_camera(&mut self) -> bool {
+        self.follow_view_mode();
         let Some(document) = self.active_document() else {
             return false;
         };
@@ -215,6 +222,11 @@ impl EditorSession {
         let Some(matrix) = camera.and_then(|e| world_matrix(document, e.id)) else {
             return false;
         };
+        if self.is_2d() {
+            let lens = camera.and_then(|e| e.components.get("Camera")?.to_value().ok());
+            self.look_in_plane_from(matrix.transform_point3(Vec3::ZERO), lens);
+            return true;
+        }
         let forward = matrix.transform_vector3(Vec3::NEG_Z);
         if forward.length_squared() == 0.0 {
             return false;

@@ -7,6 +7,7 @@ use crate::air_volume::AirVolumeSettings;
 use crate::bloom::BloomSettings;
 use crate::contact_shadows::ContactShadowSettings;
 use crate::csm::CsmConfig;
+use crate::fixed_view::FixedView;
 use crate::fxaa::FxaaSettings;
 use crate::game_feature::GameFeature;
 use crate::pipeline_config::{AutoExposure, QualityTier};
@@ -156,6 +157,9 @@ pub enum Smoothing {
     /// Not at all.
     #[default]
     None,
+    /// The picture is drawn at a fixed size and shown by a whole factor, with borders around
+    /// it. Each of its pixels is a square of the same size on the screen.
+    FixedView(FixedView),
 }
 
 /// How bright the picture is made.

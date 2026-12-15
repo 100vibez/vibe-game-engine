@@ -45,7 +45,7 @@ fn show_score(score: Res<Score>, mut texts: Query<&mut TextOnScreen, With<ScoreT
 | `look.font` | The path of a font file against the [asset root](../rendering/basics.md#where-files-are-read-from) | The built-in font |
 | `look.size` | The size of the font | 20 |
 | `look.color` | Linear RGBA, as the colours of materials | White |
-| `look.align` | `Left`, `Center`, `Right` or `Justified`, inside the width of the text | `Left` |
+| `look.align` | `Left`, `Center`, `Right` or `Justified`, inside the width of the text: `look.width`, or that of the longest line without one | `Left` |
 | `look.width` | The width at which lines break | None: lines break only at `\n` |
 | `look.outline` | A line around the glyphs: `width` and `color` | None |
 | `look.shadow` | A copy of the text behind it, moved by `width` to the right and down, in `color` | None |

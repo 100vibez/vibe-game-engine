@@ -6,5 +6,6 @@
 mod cascade;
 mod uniforms;
 
+pub(crate) use cascade::cascade_center;
 pub use cascade::{Cascade, CsmConfig, MAX_CASCADES};
 pub use uniforms::{CsmCascadeUniform, CsmUniform};

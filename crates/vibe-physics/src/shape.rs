@@ -2,13 +2,10 @@
 
 use glam::Vec3;
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d::prelude::*;
-#[cfg(feature = "3d")]
-use rapier3d::prelude::*;
+use crate::rapier::prelude::*;
 
 use crate::components::ColliderShape;
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 use crate::components::ModelShapeState;
 
 /// In how many parts a round shape is cut when a scale that is not the same on every axis
@@ -16,7 +13,7 @@ use crate::components::ModelShapeState;
 const PARTS_OF_A_ROUND_SHAPE: u32 = 16;
 
 /// The name of the variant, for the log.
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 pub(crate) fn name(shape: &ColliderShape) -> &'static str {
     match shape {
         ColliderShape::Box { .. } => "Box",
@@ -32,7 +29,7 @@ pub(crate) fn name(shape: &ColliderShape) -> &'static str {
 }
 
 /// The name of the variant, for the log.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 pub(crate) fn name(shape: &ColliderShape) -> &'static str {
     match shape {
         ColliderShape::Box { .. } => "Box",
@@ -52,13 +49,13 @@ pub(crate) fn build(shape: &ColliderShape, scale: Vec3) -> Option<SharedShape> {
     if scale.abs_diff_eq(Vec3::ONE, 1e-6) {
         return Some(shape);
     }
-    #[cfg(all(feature = "2d", not(feature = "3d")))]
+    #[cfg(dim2)]
     let scale = scale.truncate();
     let scaled = shape.scale_dyn(scale, PARTS_OF_A_ROUND_SHAPE)?;
     Some(SharedShape(scaled.into()))
 }
 
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
     let built = match shape {
         ColliderShape::Box { half_extents } => {
@@ -99,7 +96,7 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
     Some(built)
 }
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
     let built = match shape {
         ColliderShape::Box { half_extents } => SharedShape::cuboid(half_extents.x, half_extents.y),
@@ -108,6 +105,8 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
             half_height,
             radius,
         } => SharedShape::capsule_y(*half_height, *radius),
+        // The library panics on fewer than two points, and a polygon needs three.
+        ColliderShape::ConvexPolygon { points } if points.len() < 3 => return None,
         ColliderShape::ConvexPolygon { points } => SharedShape::convex_hull(points)?,
         ColliderShape::Segment { a, b } => SharedShape::segment(*a, *b),
         ColliderShape::Triangle { a, b, c } => SharedShape::triangle(*a, *b, *c),

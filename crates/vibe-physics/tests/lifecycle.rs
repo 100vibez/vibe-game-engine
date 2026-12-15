@@ -1,5 +1,4 @@
 //! Bodies and colliders follow the components of their entity (REQ-PHYS-011).
-#![cfg(feature = "3d")]
 
 mod common;
 

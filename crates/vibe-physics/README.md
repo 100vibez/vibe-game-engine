@@ -1,6 +1,7 @@
 # vibe-physics
 
-Rigid bodies and colliders for the Vibe game engine, simulated by [Rapier](https://rapier.rs/).
+Rigid bodies and colliders in 3D for the Vibe game engine, simulated by [Rapier](https://rapier.rs/).
+The same source is built for 2D as [`vibe-physics-2d`](../vibe-physics-2d/README.md).
 
 ## What it offers
 
@@ -62,12 +63,9 @@ let place = app.world().get::<Transform>(ball).expect("the ball is there");
 assert!((place.position.y - 0.5).abs() < 0.01);
 ```
 
-## Features
+## Source shared with 2D
 
-| Feature | Backend |
-|---|---|
-| `3d` (default) | `rapier3d` |
-| `2d` | `rapier2d`. Used only when `3d` is off. It is not built or tested by CI |
+The source in `src/` is built twice: as this crate, for 3D with `rapier3d`, and as `vibe-physics-2d`, for 2D with `rapier2d` ([ADR-0079](../../docs/decisions/ADR-0079-physics-in-2d-beside-3d.md)). The build script of each crate sets `cfg(dim3)` or `cfg(dim2)`; the crates have no features. A change here is built and tested for both. The tests of 2D are in `crates/vibe-physics-2d/src/tests/`.
 
 ## Not there yet
 
