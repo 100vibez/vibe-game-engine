@@ -7,6 +7,7 @@
 use vibe_engine::prelude::*;
 use vibe_engine::TileColliders;
 
+use crate::mode::Mode;
 use crate::player;
 
 /// The width and the height of the level, in tiles and in units of the world. The files in
@@ -19,14 +20,16 @@ pub const CLOUDS: f32 = 0.5;
 
 /// Lets the character in once the tiles of every layer with colliders are loaded. The engine
 /// made their colliders in the frame in which they were loaded, so the character does not
-/// fall through a ground that is not there yet.
+/// fall through a ground that is not there yet. Only while the level is played: on the
+/// title screen there is no character.
 pub(crate) fn let_player_in(
     mut commands: Commands,
+    mode: Res<Mode>,
     grids: Res<Assets<TileGrid>>,
     ground: Query<&TileLayerAssets, With<TileColliders>>,
     players: Query<&player::Player>,
 ) {
-    if !players.is_empty() {
+    if *mode != Mode::Playing || !players.is_empty() {
         return;
     }
     let loaded = |files: &TileLayerAssets| files.map().is_some_and(|map| grids.contains(&map));
