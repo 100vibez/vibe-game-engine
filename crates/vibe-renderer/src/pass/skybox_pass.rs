@@ -1,4 +1,4 @@
-//! Draws the sky behind everything, through the fog of the scene (ADR-0128).
+//! Draws the sky behind everything, through the fog of the scene (ADR-0129).
 
 use std::sync::OnceLock;
 

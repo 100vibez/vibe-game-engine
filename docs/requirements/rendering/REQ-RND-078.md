@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #995, found in #970 (pull request #994); `docs/decisions/ADR-0128-fog-lit-by-the-sun-and-the-sky.md` |
+| Source | Issue #995, found in #970 (pull request #994); `docs/decisions/ADR-0129-fog-lit-by-the-sun-and-the-sky.md` |
 | Crates | `vibe-renderer` |
 
 ## Requirement

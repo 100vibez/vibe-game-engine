@@ -1,4 +1,4 @@
-//! The fog of the scene, lit by the sun and the sky, and the sky seen through it (ADR-0128,
+//! The fog of the scene, lit by the sun and the sky, and the sky seen through it (ADR-0129,
 //! REQ-RND-077, REQ-RND-078).
 
 use crate::common::*;

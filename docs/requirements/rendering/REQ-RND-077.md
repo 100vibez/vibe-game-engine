@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #995, found in #970 (pull request #994); `docs/decisions/ADR-0128-fog-lit-by-the-sun-and-the-sky.md` |
+| Source | Issue #995, found in #970 (pull request #994); `docs/decisions/ADR-0129-fog-lit-by-the-sun-and-the-sky.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
@@ -38,4 +38,4 @@ The fog was a flat colour mixed over the light of each place, in the units of th
 
 ## Notes
 
-The fog is not shadowed: inside a building the sun still lights it. Light shafts and shadowed fog are issue #762. The light of the sky in the fog is the mean of the sky's irradiance map up and down, the radiance of a sky that is the same in all directions (ADR-0128).
+The fog is not shadowed: inside a building the sun still lights it. Light shafts and shadowed fog are issue #762. The light of the sky in the fog is the mean of the sky's irradiance map up and down, the radiance of a sky that is the same in all directions (ADR-0129).

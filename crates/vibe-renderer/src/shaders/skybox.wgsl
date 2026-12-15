@@ -1,4 +1,4 @@
-// Draws the sky behind everything, seen through the fog of the scene (ADR-0128).
+// Draws the sky behind everything, seen through the fog of the scene (ADR-0129).
 // `sky_table.wgsl` and `fog.wgsl` are put before this file.
 
 struct SkyboxUniform {

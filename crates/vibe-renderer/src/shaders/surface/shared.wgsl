@@ -98,7 +98,7 @@ struct LightingUniform {
 
 /// The average light of the sky around the fog: the mean of the light on a matt surface that
 /// faces up and one that faces down, which is the radiance of a sky that is the same in all
-/// directions (ADR-0128).
+/// directions (ADR-0129).
 fn fog_sky_light() -> vec3<f32> {
     let up = textureSampleLevel(irradiance_map, ibl_sampler, vec3<f32>(0.0, 1.0, 0.0), 0.0).rgb;
     let down = textureSampleLevel(irradiance_map, ibl_sampler, vec3<f32>(0.0, -1.0, 0.0), 0.0).rgb;

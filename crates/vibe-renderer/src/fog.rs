@@ -8,7 +8,7 @@
 //!
 //! Fog is applied in the fragment shader after lighting calculations but before
 //! tonemapping. By default it is lit by the scene's sun and sky, and its colour is its
-//! albedo (ADR-0128); the sky is seen through it too.
+//! albedo (ADR-0129); the sky is seen through it too.
 //!
 //! # Example
 //!
@@ -70,7 +70,7 @@ pub enum FogMode {
 /// # Fog Modes
 ///
 /// The modes apply to the way through the fog, `s`: the distance, or with a height falloff the
-/// distance in fog as thick as at the base height that the way is worth (ADR-0128).
+/// distance in fog as thick as at the base height that the way is worth (ADR-0129).
 ///
 /// - **Linear**: part that the fog hides = (s - start) / (end - start)
 /// - **Exponential**: part that is seen through it = exp(-density * s)
@@ -137,7 +137,7 @@ pub struct FogSettings {
 vibe_core::resource!(FogSettings);
 
 /// The default `anisotropy`: a glow around the sun about 65 times as bright as the sun's part
-/// of the fog away from it (ADR-0128).
+/// of the fog away from it (ADR-0129).
 pub const DEFAULT_ANISOTROPY: f32 = 0.6;
 /// The largest `anisotropy` that the shader uses, either way.
 const MAX_ANISOTROPY: f32 = 0.9;

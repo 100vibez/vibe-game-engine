@@ -1,4 +1,4 @@
-// Fog, for every shader that draws into the light of the scene (ADR-0128). The shader declares
+// Fog, for every shader that draws into the light of the scene (ADR-0129). The shader declares
 // `var<uniform> fog: FogParams` at a binding of its own, and `fog_sky_light()`: the average
 // light of the sky around the fog, after the exposure.
 
