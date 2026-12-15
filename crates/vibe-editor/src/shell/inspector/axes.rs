@@ -71,6 +71,11 @@ pub(super) fn vector(
     let gap = tokens::SPACE_2 + 1.0;
     let width = ((ui.available_width() - gap * (count - 1.0)) / count).floor();
     let mut change = None;
+    // One count of decimals for the whole row (REQ-EDITOR-216).
+    let spec = match spec.decimals {
+        Some(_) => spec.clone(),
+        None => spec.clone().decimals_for(values),
+    };
     ui.spacing_mut().item_spacing.x = 0.0;
     // In a narrow pane the numbers take a smaller type, so that they stay in their fields.
     if width - STRIP_WIDTH < NARROW_NUMBER {
@@ -155,7 +160,10 @@ pub(super) fn colour(
     }
     let any_mixed = mixed.iter().any(|mixed| *mixed);
     let mut change = swatch(fields, ui, name, items, swatch_width, any_mixed);
-    let spec = NumberSpec::new(0.01).range(0.0..=1.0).width(part_width);
+    let spec = NumberSpec::new(0.01)
+        .range(0.0..=1.0)
+        .width(part_width)
+        .decimals_for(items);
     for (index, item) in items.iter().enumerate() {
         let mut part = *item;
         let is_mixed = mixed.get(index).copied().unwrap_or(false);

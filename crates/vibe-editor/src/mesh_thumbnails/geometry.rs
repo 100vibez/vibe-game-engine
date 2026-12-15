@@ -2,8 +2,8 @@
 
 use glam::camera::rh::proj::directx;
 use glam::camera::rh::view::look_at_mat4;
-use glam::{Mat4, Vec3};
-use vibe_assets::gltf_loader::{GltfPrimitive, GltfScene};
+use glam::{Mat4, Vec2, Vec3};
+use vibe_assets::gltf_loader::{GltfAlphaMode, GltfPrimitive, GltfScene};
 use vibe_renderer::mesh::MeshData;
 use vibe_renderer::vertex::Vertex;
 
@@ -11,7 +11,29 @@ use super::MeshThumbnailRenderer;
 
 /// The half size of the picture, as a share of the half size of the model's bounds seen from
 /// the camera: a margin around the model.
+/// How much room the picture leaves around the model: 1/1.06 of it is the model.
 const MARGIN: f32 = 1.06;
+
+/// The direction from the model to the camera: from the front, the right and above.
+pub(super) const CAMERA_DIRECTION: Vec3 = Vec3::new(0.7, 0.5, 0.7);
+
+/// The lamps of the studio light, each the direction towards it and its strength, given
+/// against the camera: the key light above, at the left of the camera; the fill light low at
+/// its right, weaker so that the shade keeps its shape; and a light from behind and above,
+/// which draws the outline.
+pub(super) fn studio_lamps() -> [[f32; 4]; 3] {
+    let back = CAMERA_DIRECTION.normalize();
+    let right = Vec3::Y.cross(back).normalize();
+    let lamp = |(r, b, up): (f32, f32, f32), strength: f32| {
+        let towards = (right * r + back * b + Vec3::Y * up).normalize();
+        towards.extend(strength).to_array()
+    };
+    [
+        lamp((-0.6, 0.6, 0.8), 0.85),
+        lamp((0.8, 0.6, 0.1), 0.30),
+        lamp((0.3, -0.9, 0.5), 0.35),
+    ]
+}
 
 /// The vertices of a mesh that can be drawn, and where each old vertex went.
 struct FilteredVertices {
@@ -154,38 +176,36 @@ impl MeshThumbnailRenderer {
 
     /// The view and projection that show the box from `min` to `max` from the front right and
     /// a little from above, filling the picture with a margin.
-    pub(super) fn camera_for_bounds(min: Vec3, max: Vec3) -> Mat4 {
+    /// The view and projection that frame `points`: seen from [`CAMERA_DIRECTION`], the
+    /// smallest square around them, with a margin, centred on them. None without a point.
+    pub(super) fn camera_for_points(points: &[Vec3]) -> Option<Mat4> {
+        let (min, max) = points.iter().fold(
+            (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            |(min, max), point| (min.min(*point), max.max(*point)),
+        );
+        if min.x > max.x {
+            return None;
+        }
         let center = (min + max) * 0.5;
         let radius = ((max - min).length() * 0.5).max(0.05);
-
-        // A glTF file is Y-up, with the front of the model towards +Z: the model is seen
-        // from the front right, a little from above.
         let distance = radius * 2.5;
-        let camera_dir = Vec3::new(0.7, 0.5, 0.7).normalize();
-        let eye = center + camera_dir * distance;
+        let eye = center + CAMERA_DIRECTION.normalize() * distance;
         let view = look_at_mat4(eye, center, Vec3::Y);
-
-        // The box's corners as the camera sees them: the picture is as large as they need.
-        let corners = (0..8).map(|i| {
-            let pick = |bit: usize, lo: f32, hi: f32| if i & bit == 0 { lo } else { hi };
-            Vec3::new(
-                pick(1, min.x, max.x),
-                pick(2, min.y, max.y),
-                pick(4, min.z, max.z),
-            )
-        });
-        let extent = corners
-            .map(|corner| view.transform_point3(corner))
-            .fold(0.0_f32, |extent, p| extent.max(p.x.abs()).max(p.y.abs()));
-        let half = extent.max(0.01) * MARGIN;
-
-        // Orthographic projection for clean look
-        let proj = directx::orthographic(-half, half, -half, half, 0.01, distance * 3.0);
-
-        proj * view
+        let (low, high) = points.iter().fold(
+            (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
+            |(low, high), point| {
+                let seen = view.transform_point3(*point).truncate();
+                (low.min(seen), high.max(seen))
+            },
+        );
+        let middle = (low + high) * 0.5;
+        let half = ((high - low).max_element() * 0.5).max(0.01) * MARGIN;
+        let (left, right) = (middle.x - half, middle.x + half);
+        let (bottom, top) = (middle.y - half, middle.y + half);
+        let proj = directx::orthographic(left, right, bottom, top, 0.01, distance * 3.0);
+        Some(proj * view)
     }
 
-    /// Converts a GLTF primitive to `MeshData`.
     pub(super) fn primitive_to_mesh_data(primitive: &GltfPrimitive) -> MeshData {
         let num_vertices = primitive.positions.len();
 
@@ -221,16 +241,33 @@ impl MeshThumbnailRenderer {
     }
 
     /// Gets the material color and texture index for a primitive.
-    pub(super) fn get_material_color_and_texture(
-        scene: &GltfScene,
-        material_index: Option<usize>,
-    ) -> ([f32; 4], Option<usize>) {
-        if let Some(idx) = material_index {
-            if let Some(material) = scene.materials.get(idx) {
-                return (material.base_color, material.base_color_texture_index);
-            }
+    pub(super) fn material_of(scene: &GltfScene, material_index: Option<usize>) -> Look {
+        let material = material_index.and_then(|index| scene.materials.get(index));
+        let Some(material) = material else {
+            return Look {
+                base_color: [1.0; 4],
+                texture: None,
+                alpha_cutoff: 0.0,
+            };
+        };
+        let alpha_cutoff = match material.alpha_mode {
+            GltfAlphaMode::Mask { cutoff } => cutoff,
+            GltfAlphaMode::Opaque | GltfAlphaMode::Blend => 0.0,
+        };
+        Look {
+            base_color: material.base_color,
+            texture: material.base_color_texture_index,
+            alpha_cutoff,
         }
-        // Default white color (so texture shows through properly), no texture
-        ([1.0, 1.0, 1.0, 1.0], None)
     }
+}
+
+/// What the material of a primitive gives its picture.
+pub(super) struct Look {
+    /// The base colour factor, linear RGBA.
+    pub base_color: [f32; 4],
+    /// The index of the base colour texture in the file.
+    pub texture: Option<usize>,
+    /// The alpha below which the surface has a hole; 0 for none.
+    pub alpha_cutoff: f32,
 }

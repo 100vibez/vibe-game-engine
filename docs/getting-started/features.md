@@ -23,6 +23,7 @@ See [Architecture Overview](../architecture/overview.md) and [Scene Format](../s
 | Materials | Five texture types, transparency, alpha cutoff |
 | [Sprites](../rendering/sprites.md) | Pictures and parts of pictures in the world, with their own colours, sorted by depth. A camera that keeps pixel art sharp at every size of the window |
 | [Sheets and frame lists](../rendering/sheets.md) | Cells and named parts of a picture in a text file, and lists of frames with times that sprites play |
+| [Tile maps](../rendering/tile-maps.md) | Layers of tiles from a text file, each one entity, drawn in blocks; a game changes single tiles |
 | Effects | SSAO, screen-space reflections, bloom, fog |
 | Final image | ACES, AgX, Filmic or Reinhard tone mapping; exposure; FXAA or TAA |
 

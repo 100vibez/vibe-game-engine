@@ -1,10 +1,11 @@
 //! The kind of an entity, taken from its components, and the icon and colour of the kind
-//! (REQ-EDITOR-110).
+//! (REQ-EDITOR-110), the kinds that a game names for its components among them
+//! (REQ-EDITOR-220, ADR-0094).
 
 use std::sync::OnceLock;
 
 use egui::Color32;
-use vibe_scene::{ComponentTypes, EntityData};
+use vibe_scene::{ComponentKind, ComponentTypes, EntityData};
 
 use super::super::icons;
 use super::super::theme::tokens;
@@ -15,6 +16,22 @@ const LIGHTS: [(&str, Kind); 4] = [
     ("PointLight", Kind::Lamp),
     ("SpotLight", Kind::Spot),
     ("AmbientLight", Kind::Ambient),
+];
+
+/// The colours of the kinds, by the names that a game gives them: the names of their tokens
+/// without `kind.`.
+const COLOURS: [(&str, Color32); 11] = [
+    ("mesh", tokens::KIND_MESH),
+    ("light", tokens::KIND_LIGHT),
+    ("camera", tokens::KIND_CAMERA),
+    ("sky", tokens::KIND_SKY),
+    ("character", tokens::KIND_CHARACTER),
+    ("material", tokens::KIND_MATERIAL),
+    ("sound", tokens::KIND_SOUND),
+    ("scene", tokens::KIND_SCENE),
+    ("gameplay", tokens::KIND_GAMEPLAY),
+    ("physics", tokens::KIND_PHYSICS),
+    ("other", tokens::KIND_OTHER),
 ];
 
 /// What an entity is, as its icon in the Hierarchy says.
@@ -32,18 +49,29 @@ pub(crate) enum Kind {
     /// An instance of another scene.
     Scene,
     Mesh,
-    /// An entity with a component of the game and nothing that is drawn.
-    Logic,
+    /// An entity whose kind comes from a component of the game: the icon and the colour
+    /// that the game names for it, or [`Kind::GAME`].
+    Game {
+        icon: char,
+        colour: Color32,
+    },
     /// An entity with a collider and nothing that is drawn.
     Collider,
     Empty,
 }
 
 impl Kind {
-    /// The kind of `entity`: the first that applies of camera, light, sky, character,
-    /// trigger, instance of a scene, mesh, component of the game, collider, empty.
-    /// `engine` has the component types of the engine; another type is the game's.
-    pub(crate) fn of(entity: &EntityData, engine: &ComponentTypes) -> Self {
+    /// The kind of an entity with a component of the game that names no kind.
+    pub(crate) const GAME: Self = Self::Game {
+        icon: icons::GAME_COMPONENT,
+        colour: tokens::KIND_GAMEPLAY,
+    };
+
+    /// The kind of `entity`: the first that applies of camera, light, sky, character, the
+    /// kind that a component of the game names, trigger, instance of a scene, mesh,
+    /// component of the game, collider, empty. `types` are the component types that the
+    /// editor knows; a type that is not one of the engine's is the game's.
+    pub(crate) fn of(entity: &EntityData, types: &ComponentTypes) -> Self {
         let has = |name: &str| entity.components.contains_key(name);
         if has("Camera") {
             return Self::Camera;
@@ -51,13 +79,20 @@ impl Kind {
         if let Some((_, light)) = LIGHTS.iter().find(|(name, _)| has(name)) {
             return *light;
         }
+        if has("Skybox") {
+            return Self::Sky;
+        }
+        if has("CharacterController") {
+            return Self::Character;
+        }
+        if let Some(named) = named_by_the_game(entity, types) {
+            return Self::named(named);
+        }
         let ordered = [
-            (has("Skybox"), Self::Sky),
-            (has("CharacterController"), Self::Character),
             (is_sensor(entity), Self::Trigger),
             (entity.instance.is_some(), Self::Scene),
             (has("Mesh"), Self::Mesh),
-            (has_game_component(entity, engine), Self::Logic),
+            (game_components(entity).next().is_some(), Self::GAME),
             (has("Collider"), Self::Collider),
         ];
         ordered
@@ -66,9 +101,18 @@ impl Kind {
             .unwrap_or(Self::Empty)
     }
 
-    /// The kind of `entity`, with the component types of the engine.
-    pub(crate) fn of_entity(entity: &EntityData) -> Self {
-        Self::of(entity, engine_types())
+    /// The kind that a game names: its icon and its colour, each by name, or those of
+    /// [`Kind::GAME`] for a name that the editor does not know.
+    pub(crate) fn named(kind: &ComponentKind) -> Self {
+        let icon = icons::ALL
+            .iter()
+            .find(|(_, name, _)| *name == kind.icon)
+            .map_or(icons::GAME_COMPONENT, |(_, _, icon)| *icon);
+        let colour = COLOURS
+            .iter()
+            .find(|(name, _)| *name == kind.color)
+            .map_or(tokens::KIND_GAMEPLAY, |(_, colour)| *colour);
+        Self::Game { icon, colour }
     }
 
     /// The icon of the kind.
@@ -84,13 +128,13 @@ impl Kind {
             Self::Trigger => icons::DOOR,
             Self::Scene => icons::SCENE,
             Self::Mesh => icons::MESH,
-            Self::Logic => icons::SCRIPT,
+            Self::Game { icon, .. } => icon,
             Self::Collider => icons::COLLIDER,
             Self::Empty => icons::EMPTY,
         }
     }
 
-    /// The colour of the icon: that of the kind, or a grey for kinds that have none.
+    /// The colour of the icon: that of the kind.
     pub(crate) fn colour(self) -> Color32 {
         match self {
             Self::Camera => tokens::KIND_CAMERA,
@@ -99,7 +143,9 @@ impl Kind {
             Self::Character => tokens::KIND_CHARACTER,
             Self::Scene => tokens::KIND_SCENE,
             Self::Mesh => tokens::KIND_MESH,
-            Self::Trigger | Self::Logic | Self::Collider => tokens::TEXT_SECONDARY,
+            Self::Trigger => tokens::KIND_GAMEPLAY,
+            Self::Game { colour, .. } => colour,
+            Self::Collider => tokens::KIND_PHYSICS,
             Self::Empty => tokens::KIND_OTHER,
         }
     }
@@ -118,18 +164,29 @@ fn is_sensor(entity: &EntityData) -> bool {
     sensor.and_then(serde_json::Value::as_bool).unwrap_or(false)
 }
 
-/// Whether `entity` has a component that is not one of the engine's.
-fn has_game_component(entity: &EntityData, engine: &ComponentTypes) -> bool {
+/// The names of the components of `entity` that are not the engine's, in the order of
+/// their names.
+fn game_components(entity: &EntityData) -> impl Iterator<Item = &str> {
+    let engine = engine_types();
     entity
         .components
         .keys()
-        .any(|name| engine.get(name).is_none())
+        .map(String::as_str)
+        .filter(|name| engine.get(name).is_none())
+}
+
+/// The kind that the first component of the game of `entity` that names one names.
+fn named_by_the_game<'a>(
+    entity: &EntityData,
+    types: &'a ComponentTypes,
+) -> Option<&'a ComponentKind> {
+    game_components(entity).find_map(|name| types.get(name)?.kind.as_ref())
 }
 
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use vibe_scene::ComponentData;
+    use vibe_scene::{ComponentData, ComponentType};
 
     use super::*;
 
@@ -141,7 +198,23 @@ mod tests {
     }
 
     fn kind(components: &[(&str, serde_json::Value)]) -> Kind {
-        Kind::of_entity(&entity(components))
+        Kind::of(&entity(components), engine_types())
+    }
+
+    /// The types of the engine and those of a game that names the kind of `Door` and of
+    /// `Exit`, and describes `Pickup` without a kind.
+    fn with_game_kinds() -> ComponentTypes {
+        let game = ComponentTypes::new([
+            ComponentType::new("Door", json!({})).shown_as("door-open", "gameplay"),
+            ComponentType::new("Exit", json!({})).shown_as("flag-checkered", "sky"),
+            ComponentType::new("Odd", json!({})).shown_as("no-such-icon", "no-such-colour"),
+            ComponentType::new("Pickup", json!({})),
+        ]);
+        engine_types().clone().and_missing_from(&game)
+    }
+
+    fn kind_in_game(components: &[(&str, serde_json::Value)]) -> Kind {
+        Kind::of(&entity(components), &with_game_kinds())
     }
 
     #[test]
@@ -170,7 +243,7 @@ mod tests {
         ];
         assert_eq!(kind(&exit), Kind::Trigger);
         let pickup = [("Collider", json!({})), ("Pickup", json!({}))];
-        assert_eq!(kind(&pickup), Kind::Logic);
+        assert_eq!(kind(&pickup), Kind::GAME);
         let wall = [("Collider", json!({})), ("Mesh", json!({}))];
         assert_eq!(kind(&wall), Kind::Mesh, "what is drawn comes first");
     }
@@ -188,12 +261,76 @@ mod tests {
             Kind::Trigger,
             Kind::Scene,
             Kind::Mesh,
-            Kind::Logic,
+            Kind::GAME,
             Kind::Collider,
             Kind::Empty,
         ];
         for kind in all {
             assert!(icons::ALL.iter().any(|(_, _, icon)| *icon == kind.icon()));
+        }
+    }
+
+    #[test]
+    fn req_editor_110_only_an_empty_entity_is_grey() {
+        assert_eq!(Kind::Trigger.colour(), tokens::KIND_GAMEPLAY);
+        assert_eq!(Kind::GAME.colour(), tokens::KIND_GAMEPLAY);
+        assert_eq!(Kind::GAME.icon(), icons::GAME_COMPONENT);
+        assert_eq!(Kind::Collider.colour(), tokens::KIND_PHYSICS);
+        assert_eq!(Kind::Empty.colour(), tokens::KIND_OTHER);
+    }
+
+    #[test]
+    fn req_editor_220_a_game_names_the_icon_and_the_colour_of_its_component() {
+        let door = [
+            ("Collider", json!({})),
+            ("Door", json!({})),
+            ("RigidBody", json!("KinematicPositionBased")),
+        ];
+        let named = Kind::Game {
+            icon: icons::DOOR_OPEN,
+            colour: tokens::KIND_GAMEPLAY,
+        };
+        assert_eq!(kind_in_game(&door), named);
+        assert_eq!(kind_in_game(&door).icon(), icons::DOOR_OPEN);
+        let exit = [("Collider", json!({ "sensor": true })), ("Exit", json!({}))];
+        let flag = Kind::Game {
+            icon: icons::FINISH,
+            colour: tokens::KIND_SKY,
+        };
+        assert_eq!(kind_in_game(&exit), flag, "before the trigger");
+        let pickup = [("Collider", json!({})), ("Pickup", json!({}))];
+        assert_eq!(kind_in_game(&pickup), Kind::GAME, "no kind named");
+        assert_eq!(
+            kind_in_game(&[("Odd", json!({}))]),
+            Kind::GAME,
+            "unknown names"
+        );
+    }
+
+    #[test]
+    fn req_editor_220_the_named_kind_comes_after_the_character_and_before_the_mesh() {
+        let player = [("CharacterController", json!({})), ("Door", json!({}))];
+        assert_eq!(kind_in_game(&player), Kind::Character);
+        let lamp = [("PointLight", json!({})), ("Door", json!({}))];
+        assert_eq!(kind_in_game(&lamp), Kind::Lamp);
+        let drawn = [("Mesh", json!({})), ("Door", json!({}))];
+        assert_eq!(kind_in_game(&drawn).icon(), icons::DOOR_OPEN);
+        let drawn_plain = [("Mesh", json!({})), ("Pickup", json!({}))];
+        assert_eq!(kind_in_game(&drawn_plain), Kind::Mesh);
+        // Of two that name a kind, the first by name decides.
+        let both = [("Exit", json!({})), ("Door", json!({}))];
+        assert_eq!(kind_in_game(&both).icon(), icons::DOOR_OPEN);
+    }
+
+    #[test]
+    fn req_editor_220_every_colour_that_a_game_names_is_a_colour_of_a_kind() {
+        for (name, colour) in COLOURS {
+            let kind = ComponentKind {
+                icon: "key".to_owned(),
+                color: name.to_owned(),
+            };
+            assert_eq!(Kind::named(&kind).colour(), colour, "{name}");
+            assert_eq!(Kind::named(&kind).icon(), icons::KEY);
         }
     }
 }

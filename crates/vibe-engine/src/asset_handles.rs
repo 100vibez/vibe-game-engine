@@ -1,18 +1,20 @@
 //! The handles of the assets that an entity names (REQ-ASSET-003).
 //!
 //! A game writes the path of a model, a texture, a sky picture, a font or a sound as text, in
-//! `Mesh`, `Material`, `Sprite`, `SpriteAnimation`, `Skybox`, `TextOnScreen`, `TextInWorld`,
+//! `Mesh`, `Material`, `Sprite`, `SpriteAnimation`, `TileLayer`, `Skybox`, `TextOnScreen`, `TextInWorld`,
 //! `Menu` and `AudioSource`. For each of them the engine keeps a second component on the same entity, with
 //! the handles of the assets that the text names. A game reads it and never writes it. The
 //! pattern is that of `Transform` and `GlobalTransform`.
 
 mod sound;
 mod sprite;
+mod tiles;
 
 pub use sound::AudioSourceAssets;
 pub use sprite::{SpriteAnimationAssets, SpriteAssets};
+pub use tiles::TileLayerAssets;
 
-use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage, Sheet};
+use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage, Sheet, TileGrid};
 use vibe_audio::{AudioSource, AudioSystems, Sound, StreamedSound};
 use vibe_core::ecs::SystemOrder;
 use vibe_core::ecs::{
@@ -35,6 +37,7 @@ use crate::asset_queue::AssetQueue;
 use crate::asset_uses::{remove_unused, AssetUses};
 use crate::model_colliders::{make_model_colliders, note_model_colliders, ModelColliders};
 use crate::sprite_animation::{play_sprites, SpriteAnimation, SpriteAnimationEnded};
+use crate::tile_layer::TileLayer;
 
 /// The handle of the model that the `Mesh` of an entity names.
 ///
@@ -376,6 +379,7 @@ fn insert_resources(app: &mut App) {
     app.insert_resource(Assets::<Sound>::default());
     app.insert_resource(Assets::<StreamedSound>::default());
     app.insert_resource(Assets::<Sheet>::default());
+    app.insert_resource(Assets::<TileGrid>::default());
     app.insert_resource(ModelImages::default());
     app.insert_resource(AssetWork::default());
     app.insert_resource(AssetQueue::default());
@@ -394,7 +398,7 @@ fn insert_resources(app: &mut App) {
 /// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for
 /// the pictures of materials and sprites, `Assets<HdrImage>` for sky pictures,
 /// `Assets<FontFile>` for fonts, `Assets<Sound>` and `Assets<StreamedSound>` for sounds, and
-/// `Assets<Sheet>` for sheets.
+/// `Assets<Sheet>` for sheets, and `Assets<TileGrid>` for the tiles of tile maps.
 /// Each answers for a handle with the state of the asset, and with its data when it is
 /// loaded.
 ///
@@ -428,6 +432,7 @@ impl Plugin for AssetPlugin {
                     derive_handles::<Mesh>,
                     derive_handles::<Material>,
                     derive_handles::<Sprite>,
+                    derive_handles::<TileLayer>,
                     derive_handles::<Skybox>,
                     derive_handles::<TextOnScreen>,
                     derive_handles::<TextInWorld>,
@@ -441,6 +446,7 @@ impl Plugin for AssetPlugin {
                     note_changed::<MaterialAssets>,
                     note_changed::<SpriteAssets>,
                     note_changed::<SpriteAnimationAssets>,
+                    note_changed::<TileLayerAssets>,
                     note_changed::<SkyboxAssets>,
                     note_changed::<TextOnScreenAssets>,
                     note_changed::<TextInWorldAssets>,

@@ -387,7 +387,7 @@ fn req_editor_034_opening_a_project_asks_first_and_cancel_returns_to_the_browser
     assert_eq!(session.scenes.len(), 1);
     let document = session.active_document().expect("a new scene");
     let names: Vec<&str> = document.entities.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["Sun", "Sky", "Camera"], "REQ-EDITOR-097");
+    assert_eq!(names, ["Sun", "Sky", "Camera", "Floor"], "REQ-EDITOR-097");
 }
 
 #[test]

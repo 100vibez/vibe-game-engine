@@ -15,7 +15,7 @@ use super::{EditorSession, NoticeLevel};
 pub enum ProjectTemplate {
     /// No entities, as File > New Empty Scene makes a scene (REQ-EDITOR-098).
     Empty,
-    /// A sun, a sky and a camera, as File > New Scene makes a scene (REQ-EDITOR-097).
+    /// A sun, a sky, a camera and a floor, as File > New Scene makes a scene (REQ-EDITOR-097).
     #[default]
     SunAndSky,
 }

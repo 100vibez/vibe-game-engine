@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Proposed |
-| Source | Issue #759; `devlog/research/study-normal-spread.md`; `docs/decisions/ADR-0075-highlights-of-two-parts-for-normal-maps.md` |
+| Source | Issue #759; `devlog/research/study-normal-spread.md`; `docs/decisions/ADR-0098-highlights-of-normal-maps-as-commercial-renderers-do.md` |
 | Crates | `vibe-assets`, `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
@@ -27,7 +27,7 @@ Measured with `vibe-reference -- highlights` on the engine, against the referenc
 4. The flicker of each panel is at most 1.25 times that of the reference.
 5. Close by, at 0.25 texels per pixel, FLIP against today's picture is at most 0.01 on each of the four surfaces.
 6. The base scene of Sponza at 1920 × 1080 on an RTX 2080 Super takes at most 0.1 ms longer for a frame than today.
-7. A surface without a normal map gives the same picture as today, bit for bit.
+7. A flat surface without a normal map gives the same picture as today, bit for bit.
 8. Deferred and forward drawing give the same roughness, within one step of 8 bits.
 9. REQ-RND-025 stays met.
 
@@ -37,10 +37,12 @@ To be written with the implementation. The panels of criteria 1 to 5 are drawn b
 
 ## Notes
 
-The way that is built is candidate 5 of the study, chosen by the maintainer after the second round (#797): two parts, one with the tail of the material and one without (ADR-0075). It was chosen knowing that it misses two criteria. In the model of the study, which draws the engine within 2.4%:
+The way that is built is that of the large commercial renderers (ADR-0098): the spread of the normal map is added to the roughness texture as it is built, and the curvature of the geometry widens the highlight from one pixel to the next. The maintainer chose it after candidate 5 of the study could not be stored within REQ-RND-025 (ADR-0075, superseded). It was chosen knowing that it misses criteria. Criterion 7 says "flat" because the curvature changes curved surfaces on purpose; the plan of the study said the same ("without a normal map and without curvature").
 
-- Criterion 1 is missed on 5 panels, by up to 1.18.
-- Criterion 3 is missed on 9 panels, all at 4 to 16 texels. The exact shape of the widened highlight misses it on the same 9 panels: no single number for the spread meets it.
-- Criteria 2 and 4 are missed at 1 texel per pixel only, on the smoothest surfaces. There the full map is read and nothing is added, so they are as today.
+The panels are flat, so they show the texture side alone, which is candidate 1 of the study. In its model, which draws the engine within 2.4%:
+
+- Criterion 1 is missed on 2 panels, criterion 2 on 1 and criterion 4 on 2. The misses of 2 and 4 are at 1 texel per pixel, where the full map is read and nothing is added.
+- Criterion 3 is missed on 13 panels. On smooth surfaces the highlight gets a haze, and FLIP is worse than today's on 8 of the 20 panels.
+- Criterion 5 is met.
 
 So this requirement is not expected to reach `Verified` with this way. It stays open, with what is missed, until the maintainer decides otherwise.

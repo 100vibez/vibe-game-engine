@@ -35,14 +35,15 @@ impl RenderState {
         }
     }
 
-    /// Puts the sprites of this frame on the GPU. With the first one, the frame is put
-    /// together again with the pass that draws them.
+    /// Puts the sprites and the layers of tile maps of this frame on the GPU. With the first
+    /// one, the frame is put together again with the pass that draws them.
     pub(super) fn sprites(
         &mut self,
         data: &ExtractedSceneData,
         stores: Stores<'_>,
     ) -> Option<SpriteFrame> {
-        if !data.sprites.sprites.is_empty() && self.features.draw_sprites() {
+        let has_any = !data.sprites.sprites.is_empty() || !data.sprites.layers.is_empty();
+        if has_any && self.features.draw_sprites() {
             self.rebuild_pipeline();
         }
         let textures = &self.textures;

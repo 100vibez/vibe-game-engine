@@ -19,8 +19,8 @@ Every new project opened with the untitled scene of File > New Scene. A user who
 
 ## Acceptance criteria
 
-1. The page shows the two templates as cards side by side, each with an icon, its name and what it gives: Empty ("A scene with nothing in it") and Sun and Sky ("A scene with a sun, a sky and a camera"). Sun and Sky is chosen when the page opens; a click, or Space or Enter on a card with the focus, chooses one. The chosen card has an outline of `accent` and a tick.
-2. Create writes the scene `Content/Scenes/Main.vscene`: without entities for Empty, as File > New Empty Scene makes a scene (REQ-EDITOR-098); with a sun, a sky and a camera for Sun and Sky, as File > New Scene makes one (REQ-EDITOR-097).
+1. The page shows the two templates as cards side by side, each with an icon, its name and what it gives: Empty ("A scene with nothing in it") and Sun and Sky ("A sun, a sky, a camera and a floor"). Sun and Sky is chosen when the page opens; a click, or Space or Enter on a card with the focus, chooses one. The chosen card has an outline of `accent` and a tick.
+2. Create writes the scene `Content/Scenes/Main.vscene`: without entities for Empty, as File > New Empty Scene makes a scene (REQ-EDITOR-098); with a sun, a sky, a camera and a floor for Sun and Sky, as File > New Scene makes one (REQ-EDITOR-097).
 3. The project file names it as the start scene (`startup.default_scene = "Scenes/Main.vscene"`, REQ-ASSET-020), so that Play and a build find it without the user saving anything.
 4. The project opens with that scene as its only open scene, saved and unchanged; reopened later, the project opens it again.
 5. Under the fields the page says which folder Create makes ("Creates <folder>"), cut in its middle when it is too long; Create is the primary button.

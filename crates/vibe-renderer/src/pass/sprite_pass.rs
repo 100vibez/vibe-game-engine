@@ -3,7 +3,7 @@
 //! After transparent objects and before the texts in the world, from back to front. Sprites
 //! that follow each other with the same picture are one draw call.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, Device, RenderPipeline, ShaderStages};
@@ -13,7 +13,7 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use super::MOTION_VECTORS_FORMAT;
 use crate::shader;
-use crate::sprite::{picture_layout, SpriteFrame, PLACE_LAYOUT, ROW_LAYOUT};
+use crate::sprite::{picture_layout, SpriteFrame, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT, ROW_LAYOUT};
 use crate::work::{CountedDevice, CountedPass};
 
 const SHADER: &str = concat!(
@@ -64,6 +64,9 @@ pub struct SpritePass {
     settings: SpriteSettings,
     frame_layout: BindGroupLayout,
     pipeline: RenderPipeline,
+    /// For blocks of rows that stand still, in a frame with motion vectors. Made with the
+    /// first of them.
+    block_pipeline: OnceLock<RenderPipeline>,
     views: Mutex<KeptUniform>,
 }
 
@@ -75,7 +78,8 @@ impl SpritePass {
         let views = KeptUniform::new(device, "Sprite Views", std::mem::size_of::<Views>());
         Self {
             settings,
-            pipeline: pipeline(device, settings, &frame_layout),
+            pipeline: pipeline(device, settings, &frame_layout, PLACE_LAYOUT),
+            block_pipeline: OnceLock::new(),
             frame_layout,
             views: Mutex::new(views),
         }
@@ -129,10 +133,13 @@ fn frame_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
+/// The pipeline, which reads the places of the frame before from `before` if the frame has
+/// motion vectors.
 fn pipeline(
     device: &Device,
     settings: SpriteSettings,
     frame_layout: &BindGroupLayout,
+    before: wgpu::VertexBufferLayout<'static>,
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("Sprites"),
@@ -157,7 +164,7 @@ fn pipeline(
         vertex: wgpu::VertexState {
             module: &module,
             entry_point: Some(vertex),
-            buffers: &[Some(ROW_LAYOUT), Some(PLACE_LAYOUT)][..written],
+            buffers: &[Some(ROW_LAYOUT), Some(before)][..written],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: Some(wgpu::FragmentState {
@@ -198,14 +205,54 @@ fn missing(name: &str) -> NodeError {
     NodeError::MissingResource(name.into())
 }
 
-/// Draws each run with one call.
-fn draw(pass: &mut wgpu::RenderPass<'_>, sprites: &SpriteFrame) {
-    for run in sprites.runs.iter() {
+/// Where the rows of the runs are, and the pipelines for them.
+struct Sources<'a> {
+    frame: &'a SpriteFrame,
+    pipeline: &'a RenderPipeline,
+    /// For blocks, if the frame has motion vectors and blocks.
+    block_pipeline: Option<&'a RenderPipeline>,
+    /// Whether the frame has motion vectors.
+    moves: bool,
+    group: &'a wgpu::BindGroup,
+}
+
+/// Draws each run with one call. The rows of the frame and those of each block are bound when
+/// a run needs them.
+fn draw(pass: &mut wgpu::RenderPass<'_>, sources: &Sources<'_>) -> Result<(), NodeError> {
+    let mut bound: Option<&wgpu::Buffer> = None;
+    let mut pipeline: Option<&RenderPipeline> = None;
+    for run in sources.frame.runs.iter() {
+        let (rows, before, wanted) = match &run.block {
+            Some(block) => {
+                let wanted = sources.block_pipeline.unwrap_or(sources.pipeline);
+                (&block.buffer, &block.buffer, wanted)
+            }
+            None => {
+                let rows = sources.frame.rows.as_ref();
+                let rows = rows.ok_or_else(|| missing("the rows of the sprites"))?;
+                let before = sources.frame.before.as_ref().unwrap_or(rows);
+                (rows, before, sources.pipeline)
+            }
+        };
+        if pipeline.is_none_or(|known| !std::ptr::eq(known, wanted)) {
+            pass.set_pipeline(wanted);
+            pass.set_bind_group(0, sources.group, &[]);
+            pipeline = Some(wanted);
+            bound = None;
+        }
+        if bound.is_none_or(|known| known != rows) {
+            pass.set_vertex_buffer(0, rows.slice(..));
+            if sources.moves {
+                pass.set_vertex_buffer(1, before.slice(..));
+            }
+            bound = Some(rows);
+        }
         pass.set_bind_group(1, &run.picture.group, &[]);
         // The shader reads a picture pixel by pixel from the seventh vertex on.
         let first = if run.picture.nearest { 6 } else { 0 };
         pass.draw_counted(first..first + 6, run.rows.clone());
     }
+    Ok(())
 }
 
 impl Node for SpritePass {
@@ -224,8 +271,19 @@ impl Node for SpritePass {
         if sprites.runs.is_empty() {
             return Ok(());
         }
+        let moves = self.settings.draws_motion;
+        if moves && sprites.before.is_none() && sprites.rows.is_some() {
+            return Err(missing("the places of the sprites before"));
+        }
+        let has_blocks = sprites.runs.iter().any(|run| run.block.is_some());
+        let block_pipeline = (moves && has_blocks).then(|| {
+            let (device, settings) = (ctx.device, self.settings);
+            let layout = &self.frame_layout;
+            let made = || pipeline(device, settings, layout, BLOCK_PLACE_LAYOUT);
+            self.block_pipeline.get_or_init(made)
+        });
         let mut attachments = vec![over(hdr)];
-        if self.settings.draws_motion {
+        if moves {
             let motion = targets.motion_vectors.as_ref();
             attachments.push(over(motion.ok_or_else(|| missing("motion_vectors"))?));
         }
@@ -241,15 +299,14 @@ impl Node for SpritePass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &group, &[]);
-        pass.set_vertex_buffer(0, sprites.rows.slice(..));
-        if self.settings.draws_motion {
-            let before = sprites.before.as_ref();
-            let before = before.ok_or_else(|| missing("the places of the sprites before"))?;
-            pass.set_vertex_buffer(1, before.slice(..));
-        }
-        draw(&mut pass, sprites);
+        let sources = Sources {
+            frame: sprites,
+            pipeline: &self.pipeline,
+            block_pipeline,
+            moves,
+            group: &group,
+        };
+        draw(&mut pass, &sources)?;
         Ok(())
     }
 }

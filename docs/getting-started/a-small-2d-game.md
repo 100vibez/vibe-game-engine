@@ -12,7 +12,8 @@ Walk with the arrow keys or W, A, S and D. When every star is found, Enter start
 |---|---|---|
 | The pictures and their sheets | `assets/sprites/` | [Sheets and Frame Lists](../rendering/sheets.md) |
 | The camera, the character and the texts | The scene `assets/meadow.vscene` | [Scene Format](../scenes/scene-format.md) |
-| The grass, the trees and the stars | The map in `src/field.rs` | [Sprites](../rendering/sprites.md) |
+| The grass | A layer of a tile map: `assets/meadow.vtiles`, named in the scene | [Tile Maps](../rendering/tile-maps.md) |
+| The trees and the stars | The map in `src/field.rs` | [Sprites](../rendering/sprites.md) |
 | What moves and what counts | Systems in `src/hero.rs`, `src/stars.rs` and `src/camera.rs` | [Entity Component System](../architecture/ecs.md) |
 
 ## The frame
@@ -78,7 +79,15 @@ The character has a component of the game, `Hero`, beside those of the engine. T
 
 The anchor `[0.5, 1.0]` is the middle of the lower edge. So the place of the character is the place of its feet.
 
-The field is a map of letters in the code. A system that runs once, at the start, makes a sprite for each letter. In the scene, its 960 squares would be 960 entities to write by hand:
+The grass under everything is one entity of the scene, with a layer of a [tile map](../rendering/tile-maps.md). Its file has one number for each of the 960 squares, a cell of the sheet of the meadow:
+
+```json
+"TileLayer": { "map": "meadow.vtiles", "sheet": "sprites/meadow.vsheet" }
+```
+
+The entity is at the upper left corner of the field, (0, 24), and at Z = -2, behind all that stands on the grass. A tile is one unit, the size of a square.
+
+What stands on the grass is a map of letters in the code. A system that runs once, at the start, makes a sprite for each letter. In the scene, each tree would be an entity to write by hand:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -113,7 +122,7 @@ fn depth(y: f32) -> f32 {
 
 ## Behind a tree and in front of it
 
-Sprites are drawn from far to near by their Z. Seen from above, a thing that is lower on the screen is nearer. `depth` makes a Z of the height, for the trees once and for the character whenever it walks. So the character disappears behind a tree when its feet are higher than the foot of the tree, and covers it when they are lower. The grass has a Z behind all of them.
+Sprites are drawn from far to near by their Z. Seen from above, a thing that is lower on the screen is nearer. `depth` makes a Z of the height, for the trees once and for the character whenever it walks. So the character disappears behind a tree when its feet are higher than the foot of the tree, and covers it when they are lower. The layer of the grass has a Z behind all of them.
 
 ## Walking
 

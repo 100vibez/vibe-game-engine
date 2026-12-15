@@ -129,3 +129,98 @@ fn req_editor_014_other_values_are_shown_as_text_that_cannot_be_changed() {
     assert_eq!(entity(&harness, "Crate").components, before);
     assert_eq!(undo_count(&harness), steps);
 }
+
+/// The source of the mesh of "Crate".
+fn mesh_source(harness: &Shell) -> serde_json::Value {
+    entity(harness, "Crate").components["Mesh"].0["source"].clone()
+}
+
+/// A shell with a "Crate" whose mesh has the source `source`.
+fn mesh_shell(dir: &TempDir, source: serde_json::Value) -> Shell {
+    let mut harness = shell(dir, &["Crate"]);
+    let crate_id = super::id(&harness.state().session, "Crate");
+    let data = ComponentData(json!({ "source": source }));
+    let session = &mut harness.state_mut().session;
+    assert!(session.add_component(crate_id, vibe_editor::session::NewComponent::Mesh));
+    session.set_component(crate_id, "Mesh", data, None);
+    harness.run();
+    harness
+}
+
+/// Scrolls the pane to the number field `label`, then types `text` into it.
+fn type_number_seen(harness: &mut Shell, label: &str, text: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run();
+    type_into_number(harness, label, text, egui::Key::Enter);
+}
+
+/// Opens the list `name` and clicks `item`.
+fn choose(harness: &mut Shell, name: &str, item: &str) {
+    harness.get_by_label(name).click();
+    harness.run();
+    harness.get_by_label(item).click();
+    harness.run();
+}
+
+#[test]
+fn req_editor_215_the_source_of_a_mesh_is_chosen() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = mesh_shell(&dir, json!({ "Primitive": "Cube" }));
+    assert_eq!(value(&harness, "Mesh Shape"), "Cube");
+    assert!(harness.query_by_label("Source").is_none());
+
+    let steps = undo_count(&harness);
+    choose(&mut harness, "Mesh Shape", "Model");
+    assert_eq!(mesh_source(&harness), json!({ "Asset": "" }));
+    assert_eq!(value(&harness, "Mesh Model"), "None");
+    assert_eq!(undo_count(&harness), steps + 1);
+
+    let path = "Content/Fetched/Models/large_iron_gate/large_iron_gate_1k.gltf";
+    let dir = TempDir::new().expect("temp dir");
+    let harness = mesh_shell(&dir, json!({ "Asset": path }));
+    assert_eq!(value(&harness, "Mesh Shape"), "Model");
+    // The name of the file is shown; the path is in its tooltip.
+    assert_eq!(value(&harness, "Mesh Model"), "large_iron_gate_1k.gltf");
+}
+
+#[test]
+fn req_editor_215_the_sizes_of_a_shape_are_numbers() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = mesh_shell(&dir, json!({ "Primitive": "Cube" }));
+    choose(&mut harness, "Mesh Shape", "Capsule");
+    let capsule = json!({ "Primitive": { "Capsule": { "radius": 0.5, "height": 1.0 } } });
+    assert_eq!(mesh_source(&harness), capsule);
+    type_number_seen(&mut harness, "Mesh Height", "2.5");
+    assert_eq!(
+        mesh_source(&harness)["Primitive"]["Capsule"]["height"],
+        json!(2.5)
+    );
+
+    // A cylinder keeps the sizes of the capsule.
+    choose(&mut harness, "Mesh Shape", "Cylinder");
+    let cylinder = json!({ "Primitive": { "Cylinder": { "radius": 0.5, "height": 2.5 } } });
+    assert_eq!(mesh_source(&harness), cylinder);
+
+    choose(&mut harness, "Mesh Shape", "Sphere");
+    type_number_seen(&mut harness, "Mesh Subdivisions", "24");
+    let sphere = json!({ "Primitive": { "Sphere": { "subdivisions": 24 } } });
+    assert_eq!(mesh_source(&harness), sphere);
+    let read: vibe_renderer::Mesh =
+        serde_json::from_value(json!({ "source": sphere })).expect("a game reads it");
+    assert!(matches!(
+        read.source,
+        vibe_renderer::MeshSource::Primitive(vibe_renderer::PrimitiveType::Sphere {
+            subdivisions: 24
+        })
+    ));
+}
+
+#[test]
+fn req_editor_215_an_unknown_source_is_kept() {
+    let dir = TempDir::new().expect("temp dir");
+    let odd = json!({ "Procedural": "Torus" });
+    let harness = mesh_shell(&dir, odd.clone());
+    assert_eq!(value(&harness, "Mesh Shape"), "Unknown");
+    harness.get_by_label(&odd.to_string());
+    assert_eq!(mesh_source(&harness), odd);
+}

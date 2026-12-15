@@ -14,7 +14,7 @@ use vibe_scene::{ComponentData, ComponentType};
 use super::section::{section, Choice, Header, Menu};
 use super::several::View;
 use super::words::words;
-use super::{physics, values, Action, Fields};
+use super::{mesh, physics, values, Action, Fields};
 use crate::shell::icons;
 use crate::shell::theme::tokens;
 
@@ -144,6 +144,10 @@ impl Component<'_> {
             physics::collider(self, fields, ui, values);
             return;
         }
+        if self.name == mesh::MESH {
+            mesh::show(self, fields, ui, values);
+            return;
+        }
         for key in self.keys(values) {
             let value = self.value_of(values, &key);
             self.row(fields, ui, &key, &value);
@@ -255,6 +259,15 @@ impl Component<'_> {
         let path: Vec<String> = path.iter().map(|key| (*key).to_owned()).collect();
         super::patch::set_at(&mut data, default, &path, value);
         self.replace(fields, data, drag);
+    }
+
+    /// The field `key` of the component of each entity shown, or `None` where the data
+    /// leaves it out.
+    pub(super) fn each<'b>(&'b self, key: &'b str) -> impl Iterator<Item = Option<&'b Value>> {
+        self.view.entities.iter().map(move |entity| {
+            let data = entity.components.get(self.name).map(ComponentData::as_json);
+            data.and_then(|data| data.get(key))
+        })
     }
 
     /// Whether the selected entities differ in the field at `path`.
