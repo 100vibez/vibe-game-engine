@@ -152,3 +152,33 @@ fn req_rnd_042_a_picture_without_a_size_gives_finite_numbers() {
         }
     }
 }
+
+// REQ-RND-057, criterion 6
+#[test]
+fn req_rnd_057_a_picture_shown_by_a_factor_maps_points_of_the_window() {
+    let picture = Vec2::new(320.0, 180.0);
+    for (name, camera) in cameras() {
+        let alone = CameraView::new(&camera, turned(), picture);
+        for (corner, factor) in [(Vec2::new(43.0, 24.0), 4.0), (Vec2::new(61.0, 0.0), 0.55)] {
+            let shown = alone.shown_at(corner, factor);
+            assert_eq!(shown.corner(), corner, "{name}");
+            assert_eq!(shown.size(), picture * factor, "{name}");
+            for point in [Vec2::ZERO, picture / 2.0, picture, Vec2::new(-20.0, 200.0)] {
+                let on_window = corner + point * factor;
+                let (expected, found) = (alone.ray(point), shown.ray(on_window));
+                assert!(found.origin.abs_diff_eq(expected.origin, 1e-3), "{name}");
+                assert!(found.direction.abs_diff_eq(expected.direction, 1e-5));
+                let world = expected.point_at(5.0);
+                let back = shown.point_of(world).expect("in front of the camera");
+                assert!(back.abs_diff_eq(on_window, 1e-2), "{name}: {back}");
+            }
+        }
+        for factor in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(
+                alone.shown_at(Vec2::ZERO, factor),
+                alone,
+                "{name}, {factor}"
+            );
+        }
+    }
+}

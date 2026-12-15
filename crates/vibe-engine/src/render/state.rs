@@ -33,7 +33,8 @@ mod sprites;
 mod targets;
 mod world_text;
 
-use self::targets::{scaled_dimensions, Targets};
+use self::targets::Targets;
+use super::camera_view::view_size;
 
 #[allow(dead_code)]
 struct GraphPipelineState {
@@ -251,9 +252,16 @@ impl RenderState {
         )
     }
 
-    /// Returns the aspect ratio.
+    /// The size of the view that the camera draws: that of a fixed view, or of the window.
+    /// The view of a scaled output is fitted to the window (ADR-0043).
+    pub(crate) fn view_size(&self) -> (u32, u32) {
+        view_size(&self.pipeline_config, self.dimensions())
+    }
+
+    /// The width of the view divided by its height.
     pub fn aspect_ratio(&self) -> f32 {
-        self.context.surface_config.width as f32 / self.context.surface_config.height as f32
+        let (width, height) = self.view_size();
+        width as f32 / height as f32
     }
 
     /// Returns how much memory of the GPU the textures of materials need, in bytes.
@@ -327,12 +335,7 @@ impl RenderState {
         use std::sync::Arc;
         use vibe_renderer::{apply_jitter_to_projection, get_jitter_offset};
 
-        let (surface_width, surface_height) = self.dimensions();
-        let (width, height) = scaled_dimensions(
-            surface_width,
-            surface_height,
-            self.pipeline_config.output.scale,
-        );
+        let (width, height) = self.pipeline_config.render_size(self.dimensions());
 
         let mut pass_resources = PassResources {
             target_size: (width, height),

@@ -3,6 +3,7 @@
 //! This module provides `setup_renderer` which integrates the vibe-renderer
 //! render graph executor with vibe-engine's game loop.
 
+use super::camera_view::view_size;
 use super::capture::{capture_surface_texture, RenderCaptureRequest};
 use super::{DisplayScale, RenderConfigResource, ScreenSize, TextureSettings};
 use vibe_core::ecs::{Mut, World};
@@ -82,14 +83,17 @@ pub fn setup_renderer(app: &mut crate::core::App) {
 
 /// Renders a frame using the render graph pipeline.
 fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
+    let pipeline_config = world.get_resource::<RenderConfigResource>().cloned();
+    // The view that the camera draws in this frame, with the configuration of this frame.
     let size = {
         let Some(state) = world.get_resource::<RenderState>() else {
             return;
         };
-        state.dimensions()
+        match &pipeline_config {
+            Some(config) => view_size(&config.0, state.dimensions()),
+            None => state.view_size(),
+        }
     };
-
-    let pipeline_config = world.get_resource::<RenderConfigResource>().cloned();
 
     let window = world.get_resource::<WindowHandle>().cloned();
     note_display(world, window.as_ref());

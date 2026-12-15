@@ -77,7 +77,7 @@ fn clear(
 }
 
 /// The light of a value that is stored with the curve of sRGB.
-fn stored_to_light(stored: u8) -> f64 {
+pub(super) fn stored_to_light(stored: u8) -> f64 {
     let value = f64::from(stored) / 255.0;
     if value <= 0.04045 {
         value / 12.92

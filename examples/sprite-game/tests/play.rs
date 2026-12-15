@@ -179,6 +179,20 @@ fn the_camera_stops_at_the_edges_and_the_character_before_them() {
 }
 
 #[test]
+fn the_view_is_the_same_in_every_window() {
+    let mut app = loaded();
+    for (width, height) in [(1000, 700), (333, 999), (2561, 1080), (200, 100)] {
+        let world = app.world_mut();
+        world.insert_resource(ScreenSize { width, height });
+        put_hero(&mut app, Vec2::new(3.0, 2.0));
+        hold(&mut app, &[], 2);
+        // The camera stops where the view of 20 by 11.25 units meets the corner of the field.
+        let corner = camera(&mut app) - Vec2::new(10.0, 5.625);
+        assert!(corner.length() < 1e-3, "{width} x {height}: {corner}");
+    }
+}
+
+#[test]
 fn the_game_ends_with_the_last_star_and_starts_again() {
     let mut app = loaded();
     let all = field::stars().count();

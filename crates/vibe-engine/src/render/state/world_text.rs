@@ -14,9 +14,10 @@ impl RenderState {
         data: &ExtractedSceneData,
         stores: Stores<'_>,
     ) -> Option<WorldTextFrame> {
-        let display_height = self.dimensions().1;
+        // The texts are drawn into the view, which a fixed view shows larger.
+        let view_height = self.view_size().1;
         let gpu = (&self.context.device, &self.context.queue);
-        let frame = self.text.place_in_world(gpu, data, display_height, stores);
+        let frame = self.text.place_in_world(gpu, data, view_height, stores);
         if frame.is_some() && self.features.draw_world_text() {
             self.rebuild_pipeline();
         }

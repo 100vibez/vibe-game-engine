@@ -15,7 +15,7 @@ pub(super) struct Targets {
 impl Targets {
     /// For a display of the given size.
     pub fn new(device: &wgpu::Device, config: &RenderConfig, width: u32, height: u32) -> Self {
-        let (render_width, render_height) = scaled_dimensions(width, height, config.output.scale);
+        let (render_width, render_height) = config.render_size((width, height));
         let (depth_texture, depth_view) = create_depth_texture(
             device,
             render_width,
@@ -30,20 +30,6 @@ impl Targets {
             display_hdr: scales.then(|| HdrRenderTarget::new(device, width, height)),
         }
     }
-}
-
-/// The size that is drawn for a display of a size.
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss
-)]
-pub(super) fn scaled_dimensions(surface_width: u32, surface_height: u32, scale: f32) -> (u32, u32) {
-    let clamped = scale.max(0.0);
-    (
-        ((surface_width as f32) * clamped).round().max(1.0) as u32,
-        ((surface_height as f32) * clamped).round().max(1.0) as u32,
-    )
 }
 
 /// Creates a depth texture and view for the given dimensions.

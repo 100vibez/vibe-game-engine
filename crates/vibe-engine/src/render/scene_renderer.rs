@@ -215,7 +215,7 @@ impl SceneRenderer {
         let aspect = self.state.aspect_ratio();
         let camera = match &self.view {
             Some((place, camera)) => camera_data(&mut self.world, *place, camera, aspect),
-            None => collect_camera_data(&mut self.world, self.state.dimensions()),
+            None => collect_camera_data(&mut self.world, self.state.view_size()),
         };
         let scene_data = extract_from(&mut self.world, camera);
         asset_loading::load(&mut self.world, &scene_data.named);

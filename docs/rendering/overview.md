@@ -132,7 +132,7 @@ Game::new().title("A 2D game").render_pipeline_config(config).run();
 
 [A Small 2D Game](../getting-started/a-small-2d-game.md) shows how a whole game is made with it.
 
-In this frame a colour reaches the screen with the bytes that it has in its picture. Whatever changes colours ends that: a curve in `tonemapping`, an `exposure`, bloom, smoothing, or an `output.scale` other than 1.
+In this frame a colour reaches the screen with the bytes that it has in its picture. Whatever changes colours ends that: a curve in `tonemapping`, an `exposure`, bloom, smoothing, or an `output.scale` other than 1. A [view of a fixed size](sprites.md#a-view-of-a-fixed-size) keeps the bytes: it makes each pixel larger by a whole factor.
 
 What holds when `surface` is `None`, whatever the rest of the configuration is:
 
@@ -173,13 +173,15 @@ Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the pas
 9. SSR
 10. Transparent objects, from back to front. After them the [sprites](sprites.md) and then the texts in the world, each from the first one on
 11. TAA
-12. Scaling to the size of the window, if `output.scale` is not 1
+12. Scaling to the size of the window, if the render size is another
 13. Automatic exposure: the brightness of the picture is measured
 14. Bloom
 15. Tone mapping
 16. FXAA
 
 Passes 7 to 11 draw at the render size, which is the size of the window times `output.scale`. Passes 13 to 16 work at the size of the window. When `scale` is 1, both sizes are the same and pass 12 is left out.
+
+With `Smoothing::FixedView` the render size is that of the view, such as 320 × 180, in every window, and pass 12 shows it as large as whole pixels allow, with the nearest pixel and a border around it ([A view of a fixed size](sprites.md#a-view-of-a-fixed-size)). `output.scale` has to be 1 then.
 
 Passes 7 to 14 work on an HDR image in `Rgba16Float`. TAA keeps its history in `Rgba32Float`. Tone mapping converts the image for the display.
 

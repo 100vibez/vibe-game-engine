@@ -19,12 +19,26 @@ pub struct ScalePass {
     pipeline: RenderPipeline,
     layout: BindGroupLayout,
     sampler: Sampler,
+    framed: Option<Framed>,
+}
+
+/// Where the picture goes in the display when it does not fill it: a fixed view
+/// ([`Smoothing::FixedView`](crate::Smoothing::FixedView)).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Framed {
+    /// The left, the top, the width and the height of the picture, in pixels of the display.
+    pub rect: [f32; 4],
+    /// The light around the picture, linear red, green and blue.
+    pub border: [f64; 3],
+    /// Whether each pixel of the display shows the nearest pixel of the picture. Otherwise the
+    /// four nearest are mixed.
+    pub nearest: bool,
 }
 
 impl ScalePass {
-    /// Creates the pass.
+    /// Creates the pass. Without `framed` the picture fills the display, with a linear filter.
     #[must_use]
-    pub fn new(device: &Device) -> Self {
+    pub fn new(device: &Device, framed: Option<Framed>) -> Self {
         let module = shader::create_shader_module(
             device,
             include_str!("../shaders/scale.wgsl"),
@@ -41,6 +55,8 @@ impl ScalePass {
             blend: None,
             write_mask: wgpu::ColorWrites::ALL,
         };
+        let nearest = framed.is_some_and(|framed| framed.nearest);
+        let fragment = if nearest { "fs_nearest" } else { "fs_main" };
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Scale to Display"),
             layout: Some(&pipeline_layout),
@@ -52,7 +68,7 @@ impl ScalePass {
             },
             fragment: Some(wgpu::FragmentState {
                 module: &module,
-                entry_point: Some("fs_main"),
+                entry_point: Some(fragment),
                 targets: &[Some(target)],
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             }),
@@ -72,6 +88,7 @@ impl ScalePass {
             pipeline,
             layout,
             sampler,
+            framed,
         }
     }
 }
@@ -134,7 +151,7 @@ impl Node for ScalePass {
                 resolve_target: None,
                 depth_slice: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    load: wgpu::LoadOp::Clear(self.clear()),
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -143,9 +160,24 @@ impl Node for ScalePass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        if let Some(Framed {
+            rect: [x, y, width, height],
+            ..
+        }) = self.framed
+        {
+            pass.set_viewport(x, y, width, height, 0.0, 1.0);
+        }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &group, &[]);
         pass.draw_counted(0..3, 0..1);
         Ok(())
+    }
+}
+
+impl ScalePass {
+    /// What the display holds where the picture is not.
+    fn clear(&self) -> wgpu::Color {
+        let [r, g, b] = self.framed.map_or([0.0; 3], |framed| framed.border);
+        wgpu::Color { r, g, b, a: 1.0 }
     }
 }
