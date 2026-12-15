@@ -378,7 +378,7 @@ fn req_phys_007_add_component_offers_the_components_of_the_physics_in_2d() {
     assert_eq!(collider["shape"], json!({ "Circle": { "radius": 0.5 } }));
     assert_eq!(
         component(&harness, "TileColliders"),
-        json!({ "friction": 0.5 })
+        json!({ "friction": 0.5, "one_way": false })
     );
     let mut registry = vibe_engine::component_registry();
     vibe_engine::register_physics_2d(&mut registry);
