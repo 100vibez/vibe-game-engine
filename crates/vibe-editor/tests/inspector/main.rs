@@ -4,6 +4,7 @@
 //! the component and of the field in words, and the letter of an axis.
 
 mod components;
+mod drag_speed;
 mod grid;
 mod several;
 mod transform;
@@ -346,9 +347,10 @@ fn req_editor_013_one_drag_is_one_undo_step() {
     let mut harness = shell(&dir, &["Crate"]);
     let steps = undo_count(&harness);
 
+    // 40 points from the origin: a hundredth of a metre per point (REQ-EDITOR-272).
     drag_sideways(&mut harness, "Position X", 40.0);
     let first = entity(&harness, "Crate").transform.position.x;
-    assert!(first > 0.5, "the drag moved the entity: {first}");
+    assert!(first > 0.3, "the drag moved the entity: {first}");
     assert_eq!(undo_count(&harness), steps + 1);
 
     drag_sideways(&mut harness, "Position X", 40.0);

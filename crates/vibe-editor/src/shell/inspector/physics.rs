@@ -13,6 +13,7 @@ use uuid::Uuid;
 use vibe_physics::{Collider, ColliderShape, ModelShape, RigidBodyType};
 
 use super::components::Component;
+use super::drag::Rate;
 use super::fields::{NumberSpec, MIXED};
 use super::kinds::list as choice;
 use super::values::{same, vector};
@@ -24,19 +25,16 @@ pub(super) const RIGID_BODY: &str = "RigidBody";
 /// The name of the component with the shape of a body in a scene.
 pub(super) const COLLIDER: &str = "Collider";
 
-/// How much a size, the friction or the restitution changes per point of drag.
-const FINE_SPEED: f64 = 0.01;
-/// How much the density changes per point of drag.
-const DENSITY_SPEED: f64 = 0.1;
 /// The sizes that can be set. A shape with no size touches nothing.
 const SIZES: RangeInclusive<f64> = 0.001..=f64::MAX;
 
-/// The fields of a collider that are numbers: the name, the speed of a drag and the values
-/// that can be set.
-const SURFACE: [(&str, f64, RangeInclusive<f64>); 3] = [
-    ("friction", FINE_SPEED, 0.0..=f64::MAX),
-    ("restitution", FINE_SPEED, 0.0..=1.0),
-    ("density", DENSITY_SPEED, 0.0..=f64::MAX),
+/// The fields of a collider that are numbers: the name and the values that can be set. A
+/// drag changes each by its size, the restitution by a hundredth of its range
+/// (REQ-EDITOR-272).
+const SURFACE: [(&str, RangeInclusive<f64>); 3] = [
+    ("friction", 0.0..=f64::MAX),
+    ("restitution", 0.0..=1.0),
+    ("density", 0.0..=f64::MAX),
 ];
 
 /// A new value, and the drag that it belongs to.
@@ -90,8 +88,8 @@ pub(super) fn collider(
         component.set(fields, "shape", shape, drag);
     }
     component.row(fields, ui, "sensor", value_of("sensor"));
-    for (key, speed, range) in SURFACE {
-        surface_row(component, fields, ui, (key, value_of(key)), speed, range);
+    for (key, range) in SURFACE {
+        surface_row(component, fields, ui, (key, value_of(key)), range);
     }
     // What the type does not have is shown like the values of any other component.
     for (key, value) in values.iter().filter(|(key, _)| defaults.get(key).is_none()) {
@@ -106,7 +104,6 @@ fn surface_row(
     fields: &mut Fields<'_>,
     ui: &mut egui::Ui,
     (key, value): (&str, &Value),
-    speed: f64,
     range: RangeInclusive<f64>,
 ) {
     if !value.is_number() {
@@ -115,7 +112,13 @@ fn surface_row(
     }
     let label = super::words::words(key);
     let name = format!("Collider {label}");
-    let spec = NumberSpec::new(speed)
+    // A range with an end is dragged across; one without by the size of the value.
+    let rate = if *range.end() < f64::MAX {
+        Rate::across(&range)
+    } else {
+        component.rate(&[key], false)
+    };
+    let spec = NumberSpec::new(rate)
         .range(range)
         .mixed(component.mixed(&[key]));
     let changed = component.is_changed(key);
@@ -274,7 +277,7 @@ fn size_rows(
         let label = super::words::words(key);
         let name = format!("Collider {label}");
         let path = ["shape", shape, key.as_str()];
-        let spec = NumberSpec::new(FINE_SPEED).range(SIZES);
+        let spec = NumberSpec::new(Rate::REAL).range(SIZES);
         let new = fields.row(ui, &label, false, |fields, ui| match size.as_array() {
             Some(items) => {
                 let numbers: Vec<f64> = items.iter().filter_map(Value::as_f64).collect();

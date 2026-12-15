@@ -13,6 +13,7 @@ mod add;
 mod apply;
 mod axes;
 mod components;
+mod drag;
 mod empty;
 mod fields;
 mod header;

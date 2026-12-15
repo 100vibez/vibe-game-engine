@@ -8,6 +8,7 @@
 use egui::{Color32, Sense};
 use uuid::Uuid;
 
+use super::drag::Rate;
 use super::fields::{NumberSpec, MIXED};
 use super::{numbers, Fields, NumberChange};
 use crate::shell::theme::{self, tokens};
@@ -98,8 +99,9 @@ pub(super) fn vector(
     change
 }
 
-/// `spec` with one count of decimals for the row of `values` in fields of `width` points:
-/// the numbers of a row line up (REQ-EDITOR-216).
+/// `spec` with one count of decimals for the row of `values` in fields of `width` points, so
+/// that the numbers of a row line up (REQ-EDITOR-216), and one size for their drags: the
+/// largest of them (REQ-EDITOR-272).
 fn row_spec(
     ui: &egui::Ui,
     spec: &NumberSpec,
@@ -116,7 +118,16 @@ fn row_spec(
     let most = spec.decimals.unwrap_or(numbers::REAL_DECIMALS);
     let mut spec = spec.clone();
     spec.decimals = Some(numbers::row_decimals(ui, &shown, most, width));
+    spec.size = Some(row_size(&shown));
     spec
+}
+
+/// The size of a row of `values` for a drag: the largest of them, zero for none.
+pub(super) fn row_size(values: &[f64]) -> f64 {
+    values
+        .iter()
+        .filter(|value| value.is_finite())
+        .fold(0.0, |largest: f64, value| largest.max(value.abs()))
 }
 
 /// The strip with the letter of an axis, at the left of its number field.
@@ -177,7 +188,10 @@ pub(super) fn colour(
     }
     let any_mixed = mixed.iter().any(|mixed| *mixed);
     let mut change = swatch(fields, ui, name, items, swatch_width, any_mixed);
-    let spec = NumberSpec::new(0.01).range(0.0..=1.0).width(part_width);
+    let parts = 0.0..=1.0;
+    let spec = NumberSpec::new(Rate::across(&parts))
+        .range(parts)
+        .width(part_width);
     let spec = row_spec(ui, &spec, items, mixed, part_width);
     for (index, item) in items.iter().enumerate() {
         let mut part = *item;
