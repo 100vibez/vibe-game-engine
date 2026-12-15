@@ -1,6 +1,6 @@
 //! Where the grid of a scene that is too large for one grid lies: around the camera, or
 //! where the view comes down into the scene, and always over as much of the scene as it can
-//! cover (ADR-0098).
+//! cover (ADR-0100).
 
 use glam::{IVec3, Vec3};
 

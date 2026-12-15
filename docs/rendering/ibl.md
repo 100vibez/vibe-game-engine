@@ -39,7 +39,7 @@ A surface takes its light from the eight probes around it, each as far as it is 
 - Walls need a thickness. Light can pass through single sheets and through walls that are much thinner than the distance between probes.
 - `AmbientLight` is added on top. Set its intensity to 0 when rooms should be dark.
 
-A scene that needs more than 4096 probes 2.5 m apart gets a grid of 22 × 8 × 22 probes, 52.5 m wide and 17.5 m high, that moves with the view ([ADR-0098](../decisions/ADR-0098-a-probe-grid-follows-the-view-into-the-scene.md)):
+A scene that needs more than 4096 probes 2.5 m apart gets a grid of 22 × 8 × 22 probes, 52.5 m wide and 17.5 m high, that moves with the view ([ADR-0100](../decisions/ADR-0100-a-probe-grid-follows-the-view-into-the-scene.md)):
 
 - While the camera is in the scene, the grid stays around it, whichever way it looks, as in DDGI (Majercik et al. 2021).
 - A camera high above the scene, or an orthographic camera, which can stand far behind what it shows, gets the grid where its view comes down into the scene. Orbiting around a point keeps the grid still.
