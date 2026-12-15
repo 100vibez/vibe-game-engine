@@ -7,31 +7,26 @@
 
 use vibe_core::ecs::Entity;
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d as rapier;
-#[cfg(feature = "3d")]
-use rapier3d as rapier;
-
-use rapier::geometry::{Collider as LibraryCollider, ColliderHandle, Ray, Shape};
-use rapier::math::Pose;
-use rapier::parry::query::ShapeCastOptions;
-use rapier::pipeline::{QueryFilter as LibraryFilter, QueryFilterFlags, QueryPipeline};
+use crate::rapier::geometry::{Collider as LibraryCollider, ColliderHandle, Ray, Shape};
+use crate::rapier::math::Pose;
+use crate::rapier::parry::query::ShapeCastOptions;
+use crate::rapier::pipeline::{QueryFilter as LibraryFilter, QueryFilterFlags, QueryPipeline};
 
 use crate::components::ColliderShape;
 use crate::world::PhysicsWorld;
 
 /// A point or a direction in the world.
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 type Vector = glam::Vec3;
 /// A point or a direction in the world.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 type Vector = glam::Vec2;
 
 /// The rotation of a shape that is cast: a quaternion in 3D, an angle in radians in 2D.
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 type Rotation = glam::Quat;
 /// The rotation of a shape that is cast: a quaternion in 3D, an angle in radians in 2D.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 type Rotation = f32;
 
 /// The test that the library calls for each collider that a query reaches.
@@ -322,17 +317,17 @@ fn library_filter<'a>(filter: &QueryFilter, admits: &'a Admits<'a>) -> LibraryFi
 }
 
 /// Position and rotation of a shape that is cast, as the library wants them.
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 fn pose(position: Vector, rotation: Rotation) -> Pose {
     // The library wants a rotation of length one.
     Pose::from_parts(position, rotation.normalize())
 }
 
 /// Position and rotation of a shape that is cast, as the library wants them.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 fn pose(position: Vector, rotation: Rotation) -> Pose {
     Pose::new(position, rotation)
 }
 
-#[cfg(all(test, feature = "3d"))]
+#[cfg(all(test, dim3))]
 mod cost;

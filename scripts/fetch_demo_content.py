@@ -9,7 +9,7 @@
 
 What is fetched is listed in `fetch_demo_content.json`, next to this script: for each file its
 URL, size, SHA-256 and path under the folder, and for each item its author, licence and the
-page it comes from. Every item is CC0. About 32 MB are downloaded.
+page it comes from. Every item is CC0. About 71 MB are downloaded.
 
 A file that is in place with the right size and SHA-256 is not downloaded again. A download is
 refused when it is larger than the manifest says, and kept only when its SHA-256 matches. An

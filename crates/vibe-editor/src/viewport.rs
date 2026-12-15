@@ -1,5 +1,8 @@
 //! The camera of the viewport: it orbits a focus point, flies, and draws in perspective or
-//! orthographic projection (REQ-EDITOR-004, REQ-EDITOR-142, REQ-EDITOR-144).
+//! orthographic projection (REQ-EDITOR-004, REQ-EDITOR-142, REQ-EDITOR-144). In the 2D mode
+//! it looks along -Z and moves in the plane of X and Y (REQ-EDITOR-148).
+
+mod two_d;
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
@@ -9,8 +12,8 @@ use vibe_renderer::{Camera, CameraView, Projection};
 /// How far behind its distance an orthographic camera stands, so that what is between it and
 /// the focus point is not cut off by the near plane (REQ-EDITOR-144, criterion 4).
 ///
-/// It is not larger because the cascades of the sun's shadows are spheres around the camera's
-/// position: a camera far behind what it shows would show it without shadows (issue #706).
+/// It is not larger because fog and air are measured from the camera's position: a camera far
+/// behind what it shows would show it paler (issue #791).
 pub const ORTHOGRAPHIC_SETBACK: f32 = 20.0;
 /// The slowest and fastest the camera flies, in metres per second.
 pub const SPEED_RANGE: (f32, f32) = (0.1, 100.0);
@@ -115,6 +118,8 @@ pub struct OrbitCamera {
     pub orthographic: bool,
     /// How fast the camera flies, in metres per second.
     pub speed: f32,
+    /// Whether it is the camera of the 2D mode, which does not turn (REQ-EDITOR-148).
+    pub two_d: bool,
 }
 
 /// The pitch at which a perspective camera with the vertical field of view `fov` sees the
@@ -139,6 +144,7 @@ impl Default for OrbitCamera {
             far: 1000.0,
             orthographic: false,
             speed: 4.0,
+            two_d: false,
         }
     }
 }
@@ -315,11 +321,17 @@ impl OrbitCamera {
         self.target = position;
     }
 
-    /// Puts the camera back where it starts. The speed stays as the user chose it.
+    /// Puts the camera back where it starts, the camera of the 2D mode where that starts. The
+    /// speed stays as the user chose it.
     pub fn reset(&mut self) {
+        let start = if self.two_d {
+            Self::two_d_start()
+        } else {
+            Self::default()
+        };
         *self = Self {
             speed: self.speed,
-            ..Self::default()
+            ..start
         };
     }
 }

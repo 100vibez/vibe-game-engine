@@ -96,6 +96,36 @@ struct LightingUniform {
 @group(6) @binding(0) var<uniform> fog: FogParams;
 
 // ============================================================================
+// The Camera
+// ============================================================================
+
+/// Whether the camera draws in orthographic projection: its rays are parallel.
+fn is_orthographic() -> bool {
+    return camera.projection[3].w != 0.0;
+}
+
+/// Where the ray of the camera that sees a place starts: the camera's position in
+/// perspective, and the point of the plane of an orthographic camera behind the place. The
+/// air and the fog between the two are those that the place is seen through.
+fn eye_of(position: vec3<f32>) -> vec3<f32> {
+    if is_orthographic() {
+        let depth = -(camera.view * vec4<f32>(position, 1.0)).z;
+        return position + toward_viewer(position) * depth;
+    }
+    return camera.camera_position.xyz;
+}
+
+/// The direction from a place towards the camera that sees it: towards the camera's position
+/// in perspective, and against the view of an orthographic camera, whose rays are parallel
+/// and do not depend on how far back it stands (REQ-RND-058).
+fn toward_viewer(position: vec3<f32>) -> vec3<f32> {
+    if is_orthographic() {
+        return normalize(vec3<f32>(camera.view[0].z, camera.view[1].z, camera.view[2].z));
+    }
+    return normalize(camera.camera_position.xyz - position);
+}
+
+// ============================================================================
 // PBR Helper Functions
 // ============================================================================
 
@@ -518,7 +548,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     // The air and fog are light, too, so they come before tone mapping. The fog of the
     // scene is nearer to the camera than the air of the sky, which reaches far.
     // The glow arrives with the exposure of the camera, as the lights have it.
-    let eye = camera.camera_position.xyz;
+    let eye = eye_of(surface.position);
     let glow = surface.emissive;
     let air = air_between(surface.position);
     let foggy = apply_fog(through_air(light + glow, air), surface.position, eye);

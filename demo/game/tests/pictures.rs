@@ -55,14 +55,14 @@ struct View {
     target: Vec3,
 }
 
-/// The views of the levels: the courtyard from its corner by the start, with the ledge, the
-/// plate and the gate, and the room towards its exit.
+/// The views of the levels: the courtyard from beside the arcade, by the start, with the
+/// ledge, the well, the plate and the gate, and the room towards its exit.
 const VIEWS: [View; 2] = [
     View {
         name: "courtyard",
         scene: "Content/Scenes/Courtyard.vscene",
-        eye: Vec3::new(6.5, 2.2, 4.5),
-        target: Vec3::new(-2.0, 0.6, -12.0),
+        eye: Vec3::new(4.3, 1.9, 4.8),
+        target: Vec3::new(-1.5, 1.0, -12.0),
     },
     View {
         name: "room",

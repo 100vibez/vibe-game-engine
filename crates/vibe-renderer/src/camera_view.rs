@@ -43,8 +43,10 @@ impl Ray {
 
 /// How a camera maps the world to a picture of a certain size, and back.
 ///
-/// Points of the picture are in pixels from its top left corner, to the right and down, as the
-/// positions of the mouse and of touches are.
+/// Points are in pixels of the window from its top left corner, to the right and down, as the
+/// positions of the mouse and of touches are. The picture fills the window, unless it is shown
+/// smaller or larger at a place of its own ([`CameraView::shown_at`]), as a
+/// [`FixedView`](crate::FixedView) is.
 ///
 /// In a game, `vibe-engine` keeps the one of the last picture as a resource. Any other is made
 /// with [`CameraView::new`].
@@ -58,6 +60,10 @@ pub struct CameraView {
     perspective: bool,
     near: f32,
     size: Vec2,
+    /// Where the top left corner of the picture is in the window.
+    corner: Vec2,
+    /// Pixels of the window for one of the picture.
+    factor: f32,
 }
 vibe_core::resource!(CameraView);
 
@@ -82,22 +88,49 @@ impl CameraView {
             perspective,
             near,
             size,
+            corner: Vec2::ZERO,
+            factor: 1.0,
         }
     }
 
-    /// The size of the picture in pixels.
+    /// The same view, with the picture shown in the window with its top left corner at
+    /// `corner`, and each of its pixels `factor` pixels of the window wide and high. A factor
+    /// that is not a finite number above 0 counts as 1.
     #[must_use]
-    pub fn size(&self) -> Vec2 {
-        self.size
+    pub fn shown_at(self, corner: Vec2, factor: f32) -> Self {
+        let factor = if factor > 0.0 && factor.is_finite() {
+            factor
+        } else {
+            1.0
+        };
+        Self {
+            corner,
+            factor,
+            ..self
+        }
     }
 
-    /// The ray of everything that is seen at a point of the picture, such as
+    /// The size of the picture in pixels of the window.
+    #[must_use]
+    pub fn size(&self) -> Vec2 {
+        self.size * self.factor
+    }
+
+    /// Where the top left corner of the picture is in the window: (0, 0) unless the picture is
+    /// shown at a place of its own. The picture covers the window from here to here plus
+    /// [`CameraView::size`].
+    #[must_use]
+    pub fn corner(&self) -> Vec2 {
+        self.corner
+    }
+
+    /// The ray of everything that is seen at a point of the window, such as
     /// `mouse.position()`. It starts where the view starts: at the near plane of the camera.
     ///
     /// A point outside the picture gives the ray that a larger picture would have there.
     #[must_use]
     pub fn ray(&self, point: impl Into<Vec2>) -> Ray {
-        let part = point.into() / self.size;
+        let part = (point.into() - self.corner) / self.size();
         let from_middle = Vec2::new(2.0 * part.x - 1.0, 1.0 - 2.0 * part.y) / self.scale;
         let (origin, direction) = if self.perspective {
             let direction = from_middle.extend(-1.0);
@@ -111,11 +144,12 @@ impl CameraView {
         )
     }
 
-    /// Where a point of the world is in the picture. `None` when it is nearer than the near
+    /// Where a point of the world is in the window. `None` when it is nearer than the near
     /// plane of the camera, as everything behind the camera is.
     ///
-    /// The result can be outside the picture: compare it with [`CameraView::size`]. A point
-    /// farther away than the camera draws has a place too, and one that something hides.
+    /// The result can be outside the picture: compare it with [`CameraView::corner`] and
+    /// [`CameraView::size`]. A point farther away than the camera draws has a place too, and one
+    /// that something hides.
     #[must_use]
     pub fn point_of(&self, world: Vec3) -> Option<Vec2> {
         let seen = self.rotation.inverse() * (world - self.position);
@@ -125,7 +159,7 @@ impl CameraView {
         }
         let divisor = if self.perspective { depth } else { 1.0 };
         let place = seen.truncate() * self.scale / divisor;
-        Some(Vec2::new(0.5 + place.x * 0.5, 0.5 - place.y * 0.5) * self.size)
+        Some(self.corner + Vec2::new(0.5 + place.x * 0.5, 0.5 - place.y * 0.5) * self.size())
     }
 }
 

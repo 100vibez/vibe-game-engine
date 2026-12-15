@@ -5,12 +5,14 @@ use vibe_renderer::Ray;
 
 use super::{GizmoAxis, GizmoMode};
 
-/// Picks an axis from a ray. Returns the axis and the world point on that axis.
+/// Picks one of the handles of `axes` from a ray. Returns the axis and the world point on
+/// that axis.
 pub fn pick_axis(
     ray: &Ray,
     mode: GizmoMode,
     gizmo_position: Vec3,
     camera_distance: f32,
+    axes: &[GizmoAxis],
 ) -> (GizmoAxis, Option<Vec3>) {
     // Scale gizmo size based on camera distance for constant screen size
     let gizmo_scale = camera_distance * 0.15;
@@ -19,10 +21,14 @@ pub fn pick_axis(
     match mode {
         GizmoMode::Select => (GizmoAxis::None, None), // Select mode doesn't have gizmo axes
         GizmoMode::Translate => {
-            pick_translate_axis(ray, gizmo_position, gizmo_scale, pick_threshold)
+            pick_translate_axis(ray, gizmo_position, (gizmo_scale, pick_threshold), axes)
         }
-        GizmoMode::Rotate => pick_rotate_axis(ray, gizmo_position, gizmo_scale, pick_threshold),
-        GizmoMode::Scale => pick_scale_axis(ray, gizmo_position, gizmo_scale, pick_threshold),
+        GizmoMode::Rotate => {
+            pick_rotate_axis(ray, gizmo_position, (gizmo_scale, pick_threshold), axes)
+        }
+        GizmoMode::Scale => {
+            pick_scale_axis(ray, gizmo_position, (gizmo_scale, pick_threshold), axes)
+        }
     }
 }
 
@@ -30,15 +36,15 @@ pub fn pick_axis(
 fn pick_translate_axis(
     ray: &Ray,
     gizmo_position: Vec3,
-    gizmo_scale: f32,
-    threshold: f32,
+    (gizmo_scale, threshold): (f32, f32),
+    axes: &[GizmoAxis],
 ) -> (GizmoAxis, Option<Vec3>) {
     let arrow_length = gizmo_scale;
     let mut best_axis = GizmoAxis::None;
     let mut best_distance = f32::MAX;
     let mut best_point = None;
 
-    for axis in [GizmoAxis::X, GizmoAxis::Y, GizmoAxis::Z] {
+    for &axis in axes {
         let axis_dir = axis.direction();
         let axis_start = gizmo_position;
         let axis_end = gizmo_position + axis_dir * arrow_length;
@@ -59,15 +65,15 @@ fn pick_translate_axis(
 fn pick_rotate_axis(
     ray: &Ray,
     gizmo_position: Vec3,
-    gizmo_scale: f32,
-    threshold: f32,
+    (gizmo_scale, threshold): (f32, f32),
+    axes: &[GizmoAxis],
 ) -> (GizmoAxis, Option<Vec3>) {
     let ring_radius = gizmo_scale * 0.8;
     let mut best_axis = GizmoAxis::None;
     let mut best_distance = f32::MAX;
     let mut best_point = None;
 
-    for axis in [GizmoAxis::X, GizmoAxis::Y, GizmoAxis::Z] {
+    for &axis in axes {
         let normal = axis.direction();
 
         if let Some((t, point)) =
@@ -88,8 +94,8 @@ fn pick_rotate_axis(
 fn pick_scale_axis(
     ray: &Ray,
     gizmo_position: Vec3,
-    gizmo_scale: f32,
-    threshold: f32,
+    (gizmo_scale, threshold): (f32, f32),
+    axes: &[GizmoAxis],
 ) -> (GizmoAxis, Option<Vec3>) {
     let axis_length = gizmo_scale;
     let box_size = gizmo_scale * 0.15;
@@ -97,7 +103,7 @@ fn pick_scale_axis(
     let mut best_distance = f32::MAX;
     let mut best_point = None;
 
-    for axis in [GizmoAxis::X, GizmoAxis::Y, GizmoAxis::Z] {
+    for &axis in axes {
         let axis_dir = axis.direction();
         let box_center = gizmo_position + axis_dir * axis_length;
 

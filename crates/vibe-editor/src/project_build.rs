@@ -3,7 +3,9 @@
 //! that Cargo says it built, and the work on the files of the build (the module `files`).
 //!
 //! The session runs the programs: `cargo build --release`, and then the program of the game,
-//! which writes the packs with its own component types (`vibe_engine::BUILD_PACKS`).
+//! which writes the packs with its own component types (`vibe_engine::BUILD_PACKS`). Play
+//! builds with the same command in the `dev` profile, and starts the program that Cargo says
+//! it built (ADR-0033).
 
 mod files;
 
@@ -12,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::cargo_output::show_cargo_progress;
+use crate::game_process::{GameLine, GameStream};
 
 pub use files::{
     copy_program, is_inside, prepare_staging, staging_folder, swap_in, write_build_project,
@@ -26,9 +29,18 @@ pub fn build_folder(root: &Path) -> PathBuf {
     root.join(BUILD_FOLDER)
 }
 
-/// The command that builds the program of a Cargo package for a build:
-/// `cargo build --release --package <package>`, with `--bin` and `--manifest-path` when they
-/// are given, and `--message-format=json-render-diagnostics`, so that Cargo writes its
+/// The profile in which Cargo builds the program of a game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Profile {
+    /// `dev`, for Play: the build of the workspace's own work.
+    Dev,
+    /// `release`, for a build of the project.
+    Release,
+}
+
+/// The command that builds the program of a Cargo package:
+/// `cargo build --package <package>`, with `--release` for [`Profile::Release`], with `--bin`
+/// and `--manifest-path` when they are given, and `--message-format=json-render-diagnostics`, so that Cargo writes its
 /// errors as it always does on the error output and says on the standard output which
 /// programs it built. It runs in the folder of the project. `cargo` is the program that the
 /// environment variable `CARGO` names, or else `cargo` on the path, as for Play, and it
@@ -39,10 +51,15 @@ pub fn cargo_build_command(
     package: &str,
     bin: Option<&str>,
     manifest: Option<&Path>,
+    profile: Profile,
 ) -> Command {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let mut command = Command::new(cargo);
-    command.args(["build", "--release", "--package", package]);
+    command.arg("build");
+    if profile == Profile::Release {
+        command.arg("--release");
+    }
+    command.args(["--package", package]);
     if let Some(bin) = bin {
         command.args(["--bin", bin]);
     }
@@ -82,6 +99,20 @@ pub fn built_program(line: &str) -> Option<BuiltProgram> {
         name: target.get("name")?.as_str()?.to_owned(),
         file: PathBuf::from(message.get("executable")?.as_str()?),
     })
+}
+
+/// Takes Cargo's messages out of `lines`, the lines of its standard output that start with
+/// `{`, adds the programs that they say were built to `built`, and gives the other lines.
+pub fn take_cargo_messages(built: &mut Vec<BuiltProgram>, lines: Vec<GameLine>) -> Vec<GameLine> {
+    let mut shown = Vec::with_capacity(lines.len());
+    for line in lines {
+        if line.stream == GameStream::Output && line.text.starts_with('{') {
+            built.extend(built_program(&line.text));
+        } else {
+            shown.push(line);
+        }
+    }
+    shown
 }
 
 /// The program of the game among those that Cargo built for `package`: the one named `bin`
@@ -128,7 +159,8 @@ mod tests {
     fn req_editor_082_a_package_is_built_by_cargo_in_release() {
         let root = Path::new("/games/one");
         let manifest = root.join("../Cargo.toml");
-        let command = cargo_build_command(root, "one", Some("play"), Some(&manifest));
+        let command =
+            cargo_build_command(root, "one", Some("play"), Some(&manifest), Profile::Release);
         let expected = [
             "build",
             "--release",
@@ -144,10 +176,53 @@ mod tests {
         assert_eq!(command.get_current_dir(), Some(root));
         let when = crate::cargo_output::tests::env_of(&command, "CARGO_TERM_PROGRESS_WHEN");
         assert_eq!(when.as_deref(), Some("always"), "REQ-EDITOR-085");
-        let plain = cargo_build_command(root, "one", None, None);
+        let plain = cargo_build_command(root, "one", None, None, Profile::Release);
         assert_eq!(
             arguments(&plain)[..4],
             ["build", "--release", "--package", "one"]
+        );
+    }
+
+    #[test]
+    fn req_editor_078_play_builds_a_package_in_the_dev_profile() {
+        let root = Path::new("/games/one");
+        let manifest = root.join("../Cargo.toml");
+        let command = cargo_build_command(root, "one", Some("play"), Some(&manifest), Profile::Dev);
+        let expected = [
+            "build",
+            "--package",
+            "one",
+            "--bin",
+            "play",
+            "--manifest-path",
+            &manifest.to_string_lossy(),
+            "--message-format=json-render-diagnostics",
+        ];
+        assert_eq!(arguments(&command), expected);
+        assert_eq!(command.get_current_dir(), Some(root));
+        let when = crate::cargo_output::tests::env_of(&command, "CARGO_TERM_PROGRESS_WHEN");
+        assert_eq!(when.as_deref(), Some("always"), "REQ-EDITOR-085");
+    }
+
+    #[test]
+    fn req_editor_078_cargo_messages_are_taken_out_of_the_output() {
+        let bin = r#"{"reason":"compiler-artifact","target":{"kind":["bin"],"name":"one"},"executable":"/t/debug/one","fresh":true}"#;
+        let lines = vec![
+            GameLine::new(GameStream::Output, bin),
+            GameLine::new(
+                GameStream::Output,
+                r#"{"reason":"build-finished","success":true}"#,
+            ),
+            GameLine::new(GameStream::Output, "hello"),
+            GameLine::new(GameStream::Error, "   Compiling one v0.1.0"),
+        ];
+        let mut built = Vec::new();
+        let shown = take_cargo_messages(&mut built, lines);
+        let texts: Vec<&str> = shown.iter().map(|line| line.text.as_str()).collect();
+        assert_eq!(texts, ["hello", "   Compiling one v0.1.0"]);
+        assert_eq!(
+            program_of(&built, "one", None),
+            Ok(PathBuf::from("/t/debug/one"))
         );
     }
 

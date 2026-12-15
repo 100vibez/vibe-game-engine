@@ -18,7 +18,8 @@ Games depend on `vibe-engine`, which re-exports the others.
 | `vibe-core` | `App`, plugins, `Time`, transforms and hierarchy, the window | `vibe_engine::core` |
 | `vibe-renderer` | Renderer, lights, materials, meshes, render settings | `vibe_engine::renderer` |
 | `vibe-input` | `Keyboard`, `Mouse`, `Touches`, input actions, recorded input | `vibe_engine::input` |
-| `vibe-physics` | Rigid body and collider components, the Rapier world | `vibe_engine::physics` |
+| `vibe-physics` | Rigid body and collider components, the Rapier world, in 3D | `vibe_engine::physics` |
+| `vibe-physics-2d` | The same in 2D ([Physics in 2D](../systems/physics.md#physics-in-2d)) | not re-exported: a game that wants it depends on it |
 | `vibe-scene` | `SceneDocument`, the entity builder, the spawner | `vibe_engine::scene` |
 | `vibe-assets` | Texture and glTF loading, asset identifiers, the asset pack format | `vibe_engine::assets` |
 | `vibe-audio` | `AudioSource`, `AudioListener`, `AudioVolumes`, `AudioPlugin`, `AudioOutput` | `vibe_engine::audio` |

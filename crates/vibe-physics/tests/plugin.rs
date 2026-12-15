@@ -1,5 +1,4 @@
 //! The plugin runs the simulation in the fixed step (REQ-PHYS-001, 002, 003, 013, 015).
-#![cfg(feature = "3d")]
 
 use glam::Vec3;
 use std::time::Duration;

@@ -197,7 +197,7 @@ Automated checks:
 | No AI attribution in commit messages | Enforced in CI |
 | Description references a requirement or states an exemption | Enforced in CI |
 | Description references an issue | Enforced in CI |
-| 2D physics backend builds and tests (REQ-PHYS-007) | **To add** |
+| 2D physics backend builds and tests (REQ-PHYS-007) | Enforced in CI: `vibe-physics-2d` is a crate of the workspace, built by clippy and tested by the basic tests |
 
 Manual checks:
 
@@ -336,7 +336,7 @@ In order of value for effort. Each item is small enough for one pull request.
 | 5 | Pull request metadata check | G5 | **Done.** Title format; a `REQ-…` identifier or an explicit exemption in the description; no AI attribution in commit messages. |
 | 6 | Doctest job | G5 | **Done.** `cargo test --doc --all-features`. |
 | 7 | AI review on pull requests | G5 | A workflow reviews each pull request on open and on every push, and posts its findings as comments on the changed lines. |
-| 8 | 2D physics job | G5 | Implements REQ-PHYS-007. |
+| 8 | 2D physics job | G5 | **Not needed** (#633). The 2D backend is the crate `vibe-physics-2d`, which the jobs of the workspace build and test (REQ-PHYS-007, ADR-0079). |
 | 9 | Requirement status checks | G6 | Script mode that fails when a requirement is `Verified` but no test names its identifier. |
 | 10 | Issue sync | G1 | Create or update one issue per requirement from the requirement files. |
 | 11 | Code standards ratchet | G5 | **Done** (#196). Enforces the `CONTRIBUTING.md` limits against a baseline; see section 8. |

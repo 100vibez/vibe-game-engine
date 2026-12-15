@@ -1,5 +1,6 @@
 //! Saving a scene by its tab (REQ-EDITOR-034), switching and creating projects
-//! (REQ-EDITOR-031, REQ-EDITOR-032), and the project file (REQ-ASSET-015).
+//! (REQ-EDITOR-031, REQ-EDITOR-032), their recent projects and templates (REQ-EDITOR-202,
+//! REQ-EDITOR-203), and the project file (REQ-ASSET-015).
 
 use std::path::Path;
 use std::time::Instant;
@@ -7,7 +8,10 @@ use std::time::Instant;
 use tempfile::TempDir;
 use vibe_assets::project::ProjectDescriptor;
 use vibe_editor::project::{ProjectError, ProjectState};
-use vibe_editor::session::{open_scenes_file, EditorSession, NoticeLevel, SaveOutcome};
+use vibe_editor::session::{
+    open_scenes_file, EditorSession, NoticeLevel, ProjectTemplate, SaveOutcome,
+    NEW_PROJECT_START_SCENE,
+};
 
 use super::{entity_names, session};
 
@@ -258,7 +262,7 @@ fn req_asset_015_a_folder_with_two_project_files_is_not_opened() {
 
 /// Criterion 6: the list of recent projects keeps a folder that has a project file,
 /// whatever the name of the file, and opens the project by that file. A folder with only
-/// the old file is taken off the list.
+/// the old file stays on the list, as missing (REQ-EDITOR-202), and does not open.
 #[test]
 fn req_asset_015_the_recent_projects_open_a_project_by_its_project_file() {
     let dir = TempDir::new().expect("temp dir");
@@ -276,7 +280,8 @@ fn req_asset_015_the_recent_projects_open_a_project_by_its_project_file() {
         .iter()
         .map(|project| project.path.as_path())
         .collect();
-    assert_eq!(recent, [game.as_path()]);
+    assert_eq!(recent, [game.as_path(), old.as_path()]);
+    assert!(later.open_project(&old).is_err(), "no project file");
     later.open_project(&game).expect("the project opens");
     let open = later.project.as_ref().expect("the project is open");
     assert_eq!((open.name(), &open.file), ("Game", &renamed));
@@ -353,4 +358,96 @@ fn req_editor_031_a_scene_file_that_is_gone_is_left_out() {
     session.switch_project(&root).expect("opens");
     let (names, _) = open_scene_names(&session);
     assert_eq!(names, ["Untitled Scene"], "nothing left: a new empty scene");
+}
+
+#[test]
+fn req_editor_202_a_missing_project_stays_in_the_list() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut earlier = session(&dir);
+    let gone = earlier.create_project(dir.path(), "Gone").expect("created");
+    let kept = earlier.create_project(dir.path(), "Kept").expect("created");
+    std::fs::remove_dir_all(&gone).expect("removed");
+
+    let mut later = session(&dir);
+    let recent: Vec<&Path> = later
+        .recent_projects
+        .iter()
+        .map(|p| p.path.as_path())
+        .collect();
+    assert_eq!(
+        recent,
+        [kept.as_path(), gone.as_path()],
+        "not pruned at start"
+    );
+
+    later.forget_recent_project(&gone);
+    let again = session(&dir);
+    let recent: Vec<&Path> = again
+        .recent_projects
+        .iter()
+        .map(|p| p.path.as_path())
+        .collect();
+    assert_eq!(recent, [kept.as_path()], "the list is saved at once");
+    assert!(kept.is_dir(), "no folder is touched");
+}
+
+#[test]
+fn req_editor_203_a_project_starts_with_the_saved_scene_of_its_template() {
+    let dir = TempDir::new().expect("temp dir");
+    starts_with_its_template(&dir, ProjectTemplate::Empty, "Bare", &[]);
+    let daylight = ["Sun", "Sky", "Camera", "Floor"];
+    starts_with_its_template(&dir, ProjectTemplate::SunAndSky, "Lit", &daylight);
+}
+
+/// Creates the project `folder` from `template`, checks that it opens with its start scene
+/// saved, with `entities`, and that it does so again when it is reopened.
+fn starts_with_its_template(
+    dir: &TempDir,
+    template: ProjectTemplate,
+    folder: &str,
+    entities: &[&str],
+) {
+    let mut session = session(dir);
+    let root = session
+        .create_project_from(dir.path(), folder, template)
+        .expect("created");
+    let scene = root.join("Content").join(NEW_PROJECT_START_SCENE);
+    assert!(scene.is_file(), "{folder}: the scene is written");
+    assert_eq!(session.scenes.len(), 1);
+    let active = session.scenes.active_scene().expect("a scene is open");
+    assert_eq!(
+        active.path(),
+        Some(scene.as_path()),
+        "{folder}: opened from its file"
+    );
+    assert!(
+        session.unsaved_scenes().is_empty(),
+        "{folder}: nothing to save"
+    );
+    assert_eq!(entity_names(&session), entities, "{folder}");
+    let project = session.project.as_ref().expect("open");
+    assert_eq!(
+        project.default_scene_path(),
+        Some(scene.clone()),
+        "{folder}"
+    );
+    drop(session);
+
+    let file = ProjectDescriptor::load(&root.join(format!("{folder}.vproject")))
+        .expect("the project file reads");
+    let start = file.startup.default_scene.as_deref();
+    assert_eq!(
+        start,
+        Some(NEW_PROJECT_START_SCENE),
+        "{folder}: the start scene"
+    );
+    let mut later = self::session(dir);
+    later.switch_project(&root).expect("reopens");
+    let active = later.scenes.active_scene().expect("a scene is open");
+    assert_eq!(
+        active.path(),
+        Some(scene.as_path()),
+        "{folder}: it opens again"
+    );
+    assert_eq!(entity_names(&later), entities, "{folder}");
 }

@@ -87,13 +87,16 @@ pub enum GizmoAxis {
     Y,
     /// Z axis (blue).
     Z,
+    /// X and Y at once: the handle in the middle of the gizmo of the 2D mode, which moves in
+    /// the plane or scales both (REQ-EDITOR-148).
+    Plane,
 }
 
 impl GizmoAxis {
-    /// Returns the unit vector for this axis.
+    /// Returns the unit vector for this axis; none for [`GizmoAxis::Plane`].
     pub fn direction(&self) -> Vec3 {
         match self {
-            GizmoAxis::None => Vec3::ZERO,
+            GizmoAxis::None | GizmoAxis::Plane => Vec3::ZERO,
             GizmoAxis::X => Vec3::X,
             GizmoAxis::Y => Vec3::Y,
             GizmoAxis::Z => Vec3::Z,
@@ -105,6 +108,7 @@ impl GizmoAxis {
         let intensity = if highlighted { 1.0 } else { 0.8 };
         match self {
             GizmoAxis::None => [0.5, 0.5, 0.5, 1.0],
+            GizmoAxis::Plane => [intensity, intensity, 0.2 * intensity, 1.0],
             GizmoAxis::X => [intensity, 0.2 * intensity, 0.2 * intensity, 1.0],
             GizmoAxis::Y => [0.2 * intensity, intensity, 0.2 * intensity, 1.0],
             GizmoAxis::Z => [0.2 * intensity, 0.2 * intensity, intensity, 1.0],

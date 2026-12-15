@@ -1,13 +1,19 @@
 //! The projection (REQ-EDITOR-144), the view mode (REQ-EDITOR-145) and the counts of the
 //! picture (REQ-EDITOR-146).
 
+use glam::Vec3;
+use image::RgbaImage;
 use tempfile::TempDir;
+use vibe_editor::scene::starter::SUN_DIRECTION;
 use vibe_editor::session::ViewMode;
+use vibe_editor::shell::EditorShell;
 use vibe_editor::viewport::AxisView;
+use vibe_engine::renderer::Material;
+use vibe_scene::SceneBuilderExt;
 
 use super::{assert_same_picture, follow_camera, game_of};
 use crate::support::demo;
-use crate::support::viewport::{differing, shell_with, Viewport};
+use crate::support::viewport::{differing, save, shell_with, Viewport, SIZE};
 
 /// The viewport and the game go on drawing while the camera changes, as a game does whose
 /// camera changes: each settles once, in perspective, and then needs only the pictures of
@@ -71,4 +77,116 @@ fn req_editor_146_the_counts_are_those_of_the_last_picture() {
     document.entities.retain(|entity| entity.name != "Panel");
     viewport.render(&mut shell);
     assert!(shell.viewport.stats.triangles < stats.triangles);
+}
+
+/// A new scene of a new project, with its floor and a box 6 m high at the origin.
+fn daylight_floor(dir: &TempDir) -> EditorShell {
+    let root = crate::support::project(dir, "game", "Game");
+    let mut session = crate::support::session(dir);
+    session.open_project(&root).expect("the project opens");
+    session.new_daylight_scene();
+    session.show_grid = false;
+    let scene = session.active_document_mut().expect("a scene");
+    let matt = |albedo| Material {
+        roughness: 1.0,
+        ..demo::matte(albedo, albedo, albedo)
+    };
+    let pillar = scene
+        .spawn_cube()
+        .position(0.0, 3.0, 0.0)
+        .scale(4.0, 6.0, 4.0);
+    pillar.material(matt(0.6)).build();
+    let mut shell = EditorShell::new(session);
+    shell.viewport.size_px = SIZE;
+    shell
+}
+
+/// The luminance of the picture around the pixel that shows `point`: the mean of 5 by 5
+/// pixels, in linear light.
+fn luminance_at(picture: &RgbaImage, shell: &EditorShell, point: Vec3) -> f64 {
+    let [width, height] = SIZE.map(|size| size as f32);
+    let ndc = shell
+        .session
+        .camera
+        .view_projection_matrix(width / height)
+        .project_point3(point);
+    let x = ((ndc.x * 0.5 + 0.5) * width) as u32;
+    let y = ((0.5 - ndc.y * 0.5) * height) as u32;
+    let linear = |c: u8| {
+        let c = f64::from(c) / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let mut sum = 0.0;
+    for py in y - 2..=y + 2 {
+        for px in x - 2..=x + 2 {
+            let [r, g, b, _] = picture.get_pixel(px, py).0;
+            sum += 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+        }
+    }
+    sum / 25.0
+}
+
+/// The light of the floor in the sun and in the shadow of the box, seen from above from
+/// `distance`, in perspective or not.
+fn top_light(
+    viewport: &mut Viewport,
+    shell: &mut EditorShell,
+    orthographic: bool,
+    distance: f32,
+) -> [f64; 2] {
+    // The shadow of a place inside the box, beside the box in every view, and a place in the
+    // sun on the other side.
+    let shade = Vec3::new(-1.0, 5.0, 1.0) + SUN_DIRECTION * (5.0 / -SUN_DIRECTION.y);
+    let sunny = Vec3::new(4.0, 0.0, -3.0);
+    let camera = &mut shell.session.camera;
+    (camera.target, camera.distance) = (Vec3::ZERO, distance);
+    camera.orthographic = orthographic;
+    camera.look_along(AxisView::Top);
+    let (picture, _) = viewport.settle(shell);
+    let air = shell.session.render_choices().aerial_perspective;
+    save(&format!("top_{orthographic}_{distance}_{air}"), &picture);
+    [sunny, shade].map(|point| luminance_at(&picture, shell, point))
+}
+
+/// Fails unless `top` is the light of `perspective` within 2 % in the sun and 5 % in the shade.
+fn assert_same_light(top: [f64; 2], perspective: [f64; 2], what: &str) {
+    let [sun, shadow] = perspective;
+    let [top_sun, top_shadow] = top;
+    let seen = format!("{what}: {top_sun:.4} and {top_shadow:.4}, not {sun:.4} and {shadow:.4}");
+    assert!((top_sun / sun - 1.0).abs() < 0.02, "in the sun, {seen}");
+    assert!(
+        (top_shadow / shadow - 1.0).abs() < 0.05,
+        "in the shade, {seen}"
+    );
+}
+
+/// REQ-EDITOR-144, criterion 6: the Top view of a floor in the sun has the light of the same
+/// floor seen straight down in perspective from the same distance, in the sun and in the
+/// shadow of a box. Without the air of the sky, which lies between the floor and the plane of
+/// the camera (REQ-RND-055), it has that light from any distance (issue #791).
+#[test]
+fn req_editor_144_an_orthographic_view_has_the_light_of_perspective() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut shell = daylight_floor(&dir);
+    let mut viewport = Viewport::new();
+    let perspective = top_light(&mut viewport, &mut shell, false, 15.0);
+    assert!(
+        perspective[1] < 0.5 * perspective[0],
+        "no shadow: {perspective:?}"
+    );
+    let top = top_light(&mut viewport, &mut shell, true, 15.0);
+    assert_same_light(top, perspective, "15 m");
+
+    let mut choices = shell.session.render_choices().clone();
+    choices.aerial_perspective = false;
+    assert!(shell.session.set_render_choices(choices));
+    let perspective = top_light(&mut viewport, &mut shell, false, 15.0);
+    for distance in [15.0, 150.0] {
+        let top = top_light(&mut viewport, &mut shell, true, distance);
+        assert_same_light(top, perspective, &format!("{distance} m without the air"));
+    }
 }

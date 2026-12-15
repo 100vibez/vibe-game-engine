@@ -115,7 +115,7 @@ impl FrameFeatures {
             &mut self.fast_smoothing,
             match config.smoothing {
                 Smoothing::Fast(settings) => Some(settings),
-                Smoothing::Temporal | Smoothing::None => None,
+                Smoothing::Temporal | Smoothing::None | Smoothing::FixedView(_) => None,
             },
         );
         let to_display = self.fast_smoothing.is_none();

@@ -3,13 +3,15 @@
 use std::collections::{HashMap, HashSet};
 
 use glam::Mat4;
-use vibe_assets::{AssetId, AssetNames, AssetRoot};
+use vibe_assets::{AssetId, AssetNames, AssetRoot, Sheet};
 use vibe_core::ecs::{Entity, World};
 use vibe_core::GlobalTransform;
 use vibe_renderer::{Sprite, SpriteRow};
 
 use super::super::asset_paths;
 use super::{between_steps, with_names, DrawnPlaces};
+use crate::asset_loading::{Named, Stores};
+use crate::sprite_animation::SpriteAnimation;
 
 /// The visible sprites of a frame, in no order.
 #[derive(Clone, Debug, Default)]
@@ -155,9 +157,31 @@ impl Reader<'_> {
     }
 }
 
-/// Reads the visible sprites.
+/// Whether a sprite gets its picture from a sheet that is not loaded yet. It is not drawn
+/// until then, as one whose picture is not loaded.
+fn waits_for_sheet(
+    sprite: &Sprite,
+    animation: Option<&SpriteAnimation>,
+    (names, stores): (&mut AssetNames, Stores<'_>),
+) -> bool {
+    let Some(animation) = animation.filter(|_| sprite.picture.is_none()) else {
+        return false;
+    };
+    let sheet = animation.sheet.as_str();
+    !sheet.trim().is_empty() && stores.is_waiting(Named::Sheet(names.handle::<Sheet>(sheet).id()))
+}
+
+/// A sprite as it is read from the world.
+type SpriteInWorld<'a> = (
+    Entity,
+    &'a Sprite,
+    Option<&'a GlobalTransform>,
+    Option<&'a SpriteAnimation>,
+);
+
+/// Reads the visible sprites that do not wait for their sheet.
 pub(crate) fn collect_sprites(world: &mut World) -> ExtractedSprites {
-    let mut query = world.query::<(Entity, &Sprite, Option<&GlobalTransform>)>();
+    let mut query = world.query::<SpriteInWorld<'static>>();
     if query.iter(world).next().is_none() {
         world.remove_resource::<KnownSprites>();
         return ExtractedSprites::default();
@@ -172,8 +196,12 @@ pub(crate) fn collect_sprites(world: &mut World) -> ExtractedSprites {
             wrong: HashSet::new(),
         };
         let moved = DrawnPlaces::of(world);
-        let visible = query.iter(world).filter(|(_, sprite, _)| sprite.visible);
-        for (entity, sprite, global) in visible {
+        let stores = Stores::of(world);
+        let visible = query.iter(world).filter(|(_, sprite, ..)| sprite.visible);
+        for (entity, sprite, global, animation) in visible {
+            if waits_for_sheet(sprite, animation, (&mut *reader.pictures.names, stores)) {
+                continue;
+            }
             let place = between_steps::place_of(moved, entity, global);
             reader.add(entity, sprite, &place);
         }

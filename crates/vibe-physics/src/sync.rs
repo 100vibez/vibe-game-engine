@@ -4,19 +4,14 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d as rapier;
-#[cfg(feature = "3d")]
-use rapier3d as rapier;
-
-use rapier::dynamics::{RigidBodyBuilder, RigidBodyType as LibraryBodyType};
-use rapier::geometry::{ColliderBuilder, SharedShape};
-use rapier::math::Pose;
-use rapier::pipeline::ActiveEvents;
+use crate::rapier::dynamics::{RigidBodyBuilder, RigidBodyType as LibraryBodyType};
+use crate::rapier::geometry::{ColliderBuilder, SharedShape};
+use crate::rapier::math::Pose;
+use crate::rapier::pipeline::ActiveEvents;
 use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, ResMut};
 
 use crate::changes::{with_velocity, Seen};
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 use crate::components::ModelShapeState;
 use crate::components::{Collider, CollisionGroups, RigidBodyType, Velocity};
 use crate::modifiers::{apply_all, interaction_groups, Modifiers};
@@ -155,7 +150,7 @@ pub(crate) fn bring_collider_in_line(
 
 /// For a shape made from a model that is not cooked: whether it waits (`true`) or failed
 /// (`false`). `None` for any other collider (REQ-PHYS-027).
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 fn model_shape_not_cooked(collider: &Collider) -> Option<bool> {
     match collider.shape.model_state()? {
         ModelShapeState::Waiting => Some(true),
@@ -164,7 +159,7 @@ fn model_shape_not_cooked(collider: &Collider) -> Option<bool> {
     }
 }
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 fn model_shape_not_cooked(_: &Collider) -> Option<bool> {
     None
 }
@@ -213,14 +208,14 @@ fn create(
 }
 
 /// Position and rotation of a place, as the library wants them.
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 pub(crate) fn pose(place: &Place) -> Pose {
     // The library wants a rotation of length one.
     Pose::from_parts(place.position, place.rotation.normalize())
 }
 
 /// Position and rotation of a place, as the library wants them.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 pub(crate) fn pose(place: &Place) -> Pose {
     let angle = place.rotation.to_euler(glam::EulerRot::ZYX).0;
     Pose::new(place.position.truncate(), angle)

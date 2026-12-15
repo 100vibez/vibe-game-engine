@@ -17,5 +17,6 @@ not (package(=vibe-editor) & binary(=editor) & (
   | test(=new_scene::req_editor_097_a_new_scene_is_lit_by_a_clear_day)
   | test(=new_scene::req_editor_097_the_viewport_draws_a_new_scene_exposed_for_its_sun)
   | test(=new_scene::req_editor_170_the_viewport_shows_the_sky_of_a_new_scene)
+  | test(=new_scene::req_editor_095_a_new_scene_settles_while_the_probes_measured)
 ))
 '''

@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance. Amended on 2026-12-15 (issue #809): Play builds with `cargo build` and starts the built program, and skips the run of the types when the program did not change; see the amendment below |
 | Date | 2026-12-13 |
-| Serves | REQ-ASSET-022, REQ-ASSET-023, REQ-EDITOR-078 to REQ-EDITOR-081. Issue #608, line G8 of the plan of the demo game (`devlog/roadmap/demo-game.md`, tracker #558) |
+| Serves | REQ-ASSET-022, REQ-ASSET-023, REQ-EDITOR-078 to REQ-EDITOR-081, REQ-EDITOR-230. Issue #608, line G8 of the plan of the demo game (`devlog/roadmap/demo-game.md`, tracker #558) |
 
 ## Context
 
@@ -71,7 +71,7 @@ Option 1 for the section, option 1 for the scene, option 1 for the process, and 
   package = "vibe-demo"
   ```
 
-- **The command.** For a package: `cargo run --package <package> [--bin <bin>] [--manifest-path <manifest>] -- <project folder> <arguments>`; `cargo` is the program that the variable `CARGO` names, as when the editor itself was started by Cargo, or else `cargo` on the path. For a built program: `<program> <project folder> <arguments>`. The folder of the project is the first argument, as ADR-0023 has a game take it, and the working folder is the folder of the project. The folder, and the files that the variables below name, are made absolute first, because the game runs in another working folder than the editor.
+- **The command** (changed by the amendment below). For a package: `cargo run --package <package> [--bin <bin>] [--manifest-path <manifest>] -- <project folder> <arguments>`; `cargo` is the program that the variable `CARGO` names, as when the editor itself was started by Cargo, or else `cargo` on the path. For a built program: `<program> <project folder> <arguments>`. The folder of the project is the first argument, as ADR-0023 has a game take it, and the working folder is the folder of the project. The folder, and the files that the variables below name, are made absolute first, because the game runs in another working folder than the editor.
 - **The start scene.** `Game` opens the scene file that `VIBE_START_SCENE` names in place of its initial scene, from `Game::project` or `Game::scene` (`vibe_engine::START_SCENE`). The game is the same otherwise: its project, its asset root and its systems. The file is read from the disk when the app is made, also by a game that reads its scenes from a pack, where a path would otherwise be looked up in the pack. Every game made with `Game` honours the variable, in every build, as it does `VIBE_WRITE_COMPONENT_TYPES`: a shipped game is not started with it, and the variable can only open a scene file that the player has. A program that the game starts inherits the variable; a game that starts another game removes it from that program's environment.
 - **Play.** The editor writes the active scene, as it is, into `.vibe/Play/<name of its file>`, or `.vibe/Play/Untitled.vscene` for a scene not yet saved, and enters play mode. It runs the program with `VIBE_WRITE_COMPONENT_TYPES` set to `Components.vtypes` of the project, reads the types again when it ends well, and then runs the program with `VIBE_START_SCENE` set to the scene that it wrote at Play, also when the scene was saved under another name in between. A project without the section, or no project, enters play mode as before, with a warning that the game is not run.
 - **Stop** ends the program, and play mode as before. A program that ends by itself, well or not, ends play mode too. Pause is not offered while the program runs: the editor cannot pause another program. Stop is enabled whenever a program of the game runs, so that a run that writes the types and does not end, as a long build or a program that ignores the variable, can be cancelled.
@@ -82,9 +82,38 @@ Option 1 for the section, option 1 for the scene, option 1 for the process, and 
 
 The public names are for the maintainer to choose: `GameConfig` with `cargo`, `built` and `program_in`; `GameProgram`; `GameConfigError`; `ProjectDescriptor::game`; `START_SCENE`; in the editor `GameProcess`, `GameLine`, `EditorSession::write_component_types`, `update_game`, `game_running`, `play_scene_file` and `PLAY_FOLDER`.
 
+### Amendment of 2026-12-15: Cargo builds once, the editor starts the built program, and the types are written when the program changed
+
+Issue #809, step 1 of the study of issue #796. What it changes is the command and when the types are written; the game is still a program of its own that the editor starts (ADR-0028).
+
+**Why.** Measured on the M5 with nothing to build (issue #809, from the study of issue #796): Cargo's check that nothing has to be built costs 0.2 to 0.9 seconds before each `cargo run`, and Play ran two of them; the run that writes the types took 0.67 to 1.33 seconds through `cargo run` and 11 to 31 ms when the built program was started directly. `cargo run` adds nothing that Play needs: the program is the one that `cargo build` makes, and on Unix `cargo run` replaces itself with it.
+
+**The command.** For a package, Play and File > Write Component Types run Cargo once:
+
+```
+cargo build --package <package> [--bin <bin>] [--manifest-path <manifest>] --message-format=json-render-diagnostics
+```
+
+in the `dev` profile, in the folder of the project, with Cargo's progress line (ADR-0042). Cargo writes its errors as it always does on the error output, and its messages on the standard output, which the Console does not show. The program is the `executable` of a `compiler-artifact` message whose target is of the kind `bin`: the one named `bin`, or else the only one, or else the one with the name of the package, as a build of the project finds it (ADR-0034). The editor then starts it, for the types and for the game, as it starts a built program: `<program> <project folder> <arguments>`, in the folder of the project. A Cargo that fails ends Play with the reason "The game did not compile" and the first error (ADR-0042); the program is not started.
+
+**When the types are written.** Option 1 of question 4 becomes: before a Play whose types are not up to date, and whenever the user asks. After a run that wrote `Components.vtypes`, the editor keeps in `.vibe/ComponentTypesProgram.json` the path of the program, its size and the time of its last change, and the size and the time of `Components.vtypes`. Play skips the run when all of them are as recorded, and the Console says that the types are up to date. File > Write Component Types runs the program in any case.
+
+Other ways that were weighed:
+
+- **A hash of the program** in place of its size and time. A new build always writes the program, which changes its time. The program of the demo in the `dev` profile is 46 MB; SHA-256 of it takes 0.18 s on the M5, at each Play, where the size and the time take a call to the system.
+- **Keep `cargo run` for the game and start only the types directly.** It keeps one check of Cargo per Play, and the program would have to be found anyway.
+- **The proposal of ADR-0076**, which is not decided yet, has the same two steps (its options 4.1 and 4.2); this amendment is that part of it, and changes nothing else that ADR-0076 proposes.
+
+Consequences of the amendment:
+
+- Play with nothing to build costs one check of Cargo and one start of the game; after a change of the game's code, one build and two starts.
+- The game no longer gets the environment that `cargo run` gives a program: `CARGO_MANIFEST_DIR`, `CARGO_PKG_*` and the search path for the dynamic libraries of the build. A game that reads them at run time has to take them at build time (`env!`), as the demo does; a game that links a dynamic library of its build gets it from the system's search path.
+- On Windows the game is a child of the editor and not of Cargo; Stop ends it, but not the programs that it started.
+- A program that is changed to the same size and time, or types that depend on more than the program, are not seen by Play; File > Write Component Types writes them.
+
 ## Consequences
 
-- Play of a project whose game is a Cargo package costs a build when the game has changed, and two starts of the program.
+- Play of a project whose game is a Cargo package costs a build when the game has changed, and two starts of the program (since the amendment above: one start when the types are up to date).
 - Play writes `Components.vtypes` into the project, a file kept in git. A game that changed its types shows the change in the diff after a Play.
 - The editor needs Cargo on the path, or in `CARGO`, to play a game that names a package. A game named by `program` needs none.
 - A game that does not take the folder of the project as its first argument gets it anyway. A game made with the demo's rule takes it; another can ignore it.

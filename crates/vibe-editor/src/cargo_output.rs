@@ -70,13 +70,6 @@ pub fn waits_for_lock(text: &str) -> bool {
         .starts_with("Blocking waiting for file lock")
 }
 
-/// Whether a status line of Cargo says that the build is done and the program starts:
-/// `Running `target/debug/game ...``.
-#[must_use]
-pub fn runs_program(text: &str) -> bool {
-    text.trim_start().starts_with("Running `")
-}
-
 /// The first error that a build or a game wrote: the line that says it, and where it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FirstError {
@@ -216,10 +209,6 @@ pub(crate) mod tests {
         assert!(waits_for_lock(
             "    Blocking waiting for file lock on build directory"
         ));
-        assert!(runs_program(
-            "     Running `target/debug/vibe-demo /games/demo`"
-        ));
-        assert!(!runs_program("running 3 tests"));
     }
 
     #[test]

@@ -15,7 +15,8 @@ use crate::{AssetReader, NormalGreen, PictureCompression, TextureEdges, TextureF
 ///
 /// When a game loads a picture or a model, the engine reads [`Self::normal_green`],
 /// [`Self::filter`], [`Self::edges`], [`Self::generate_mips`] and [`Self::compression`]. Those
-/// of a model are for the pictures inside its file. The other settings have no effect there.
+/// of a model are for the pictures inside its file. Of a model, it also reads
+/// [`Self::emissive_luminance`]. The other settings have no effect there.
 ///
 /// # Examples
 ///
@@ -86,6 +87,11 @@ pub struct ImportSettings {
     /// Whether to import embedded materials from mesh files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub import_materials: Option<bool>,
+
+    /// The luminance in cd/m² of an emissive value of 1 in a model file. Without it, the value
+    /// of the program that wrote the file (REQ-RND-059).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_luminance: Option<f32>,
 
     // Audio settings
     /// Whether to stream audio from disk rather than loading fully.

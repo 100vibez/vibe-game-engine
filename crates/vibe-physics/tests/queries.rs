@@ -1,5 +1,4 @@
 //! Ray casts with a normal and a filter, and shape casts (REQ-PHYS-016 to REQ-PHYS-019).
-#![cfg(feature = "3d")]
 
 mod common;
 

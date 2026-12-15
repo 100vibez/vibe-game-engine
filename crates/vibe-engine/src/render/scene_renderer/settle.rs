@@ -71,7 +71,7 @@ impl SceneRenderer {
         let config = &self.state.pipeline_config;
         let pictures = match config.smoothing {
             Smoothing::Temporal => TEMPORAL_PICTURES,
-            Smoothing::Fast(_) | Smoothing::None => 1,
+            Smoothing::Fast(_) | Smoothing::None | Smoothing::FixedView(_) => 1,
         };
         let seconds = match config.exposure {
             Exposure::Adapting(adapting) => {

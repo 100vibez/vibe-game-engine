@@ -1,5 +1,6 @@
-//! Tests of the project dialogs with no window (REQ-EDITOR-031, REQ-EDITOR-032,
-//! REQ-EDITOR-035 and REQ-EDITOR-192).
+//! Tests of the project dialogs with no window (REQ-EDITOR-031, REQ-EDITOR-032 and
+//! REQ-EDITOR-192). The welcome window and the look and keys of the browser are in
+//! `project_browser.rs`.
 //!
 //! The native file dialogs are replaced by a [`Picker`] that answers with prepared paths and
 //! records what it was asked. Projects are created in temporary directories.
@@ -37,9 +38,12 @@ fn req_editor_031_the_browser_lists_recent_projects_and_opens_the_selected_one()
     shell.show_project_browser();
     let mut harness = harness_of(shell);
 
-    harness.get_by_label("Open Project");
+    harness.get_by_label("Recent Projects");
     harness.get_by_label("Beta");
-    assert!(is_disabled(&harness, "Open"), "nothing is selected yet");
+    assert!(
+        !is_disabled(&harness, "Open"),
+        "the first is selected (REQ-EDITOR-201)"
+    );
 
     click(&mut harness, "Alpha");
     assert!(!is_disabled(&harness, "Open"));
@@ -48,7 +52,10 @@ fn req_editor_031_the_browser_lists_recent_projects_and_opens_the_selected_one()
     assert_eq!(project_name(&harness).as_deref(), Some("Alpha"));
     let session = &harness.state().session;
     assert_eq!(session.preferences.project.last_project_path, Some(alpha));
-    assert!(harness.query_by_label("Open Project").is_none(), "closed");
+    assert!(
+        harness.query_by_label("Recent Projects").is_none(),
+        "closed"
+    );
     assert!(harness.query_by_label(NO_PROJECT).is_none());
 }
 
@@ -60,16 +67,16 @@ fn req_editor_031_each_recent_project_shows_its_folder_and_when_it_was_opened() 
     shell.show_project_browser();
     let harness = harness_of(shell);
 
-    let below = |name: &str, text: &str| {
+    let inside = |name: &str, text: &str| {
         let row = harness.get_by_label(name).rect();
         let line = harness.get_by_label(text).rect();
-        line.top() >= row.bottom() - 0.5 && line.top() < row.bottom() + 20.0
+        row.contains_rect(line)
     };
     for (name, folder) in [("Alpha", &alpha), ("Beta", &beta)] {
-        assert!(below(name, &folder.display().to_string()), "{name}");
+        assert!(inside(name, &folder.display().to_string()), "{name}");
     }
     // Both were opened a moment ago.
-    assert_eq!(harness.query_all_by_label("· Just now").count(), 2);
+    assert_eq!(harness.query_all_by_label("Just now").count(), 2);
 }
 
 #[test]
@@ -93,7 +100,7 @@ fn req_editor_031_a_double_click_opens_a_project() {
     harness.run();
 
     assert_eq!(project_name(&harness).as_deref(), Some("Beta"));
-    assert!(harness.query_by_label("Open Project").is_none());
+    assert!(harness.query_by_label("Recent Projects").is_none());
 }
 
 #[test]
@@ -109,7 +116,7 @@ fn req_editor_031_a_project_that_cannot_open_is_reported_in_the_browser() {
     click(&mut harness, "Open");
 
     assert_eq!(project_name(&harness), None);
-    harness.get_by_label("Open Project");
+    harness.get_by_label("Recent Projects");
     harness.get_by_label_contains("Could not open");
     click(&mut harness, "Cancel");
     assert!(console_has(&mut harness, "[ERROR] Failed to open project"));
@@ -130,7 +137,7 @@ fn req_editor_031_open_other_opens_the_folder_chosen_in_a_file_dialog() {
         None,
         "the file dialog was cancelled"
     );
-    harness.get_by_label("Open Project");
+    harness.get_by_label("Recent Projects");
 
     picker.answer(Some(&gamma));
     click(&mut harness, "Open Other...");
@@ -190,12 +197,12 @@ fn req_editor_031_cancel_and_escape_close_the_browser() {
     let (mut harness, _) = shell_with_picker(session(&dir));
     click_menu(&mut harness, "File", "Open Project...");
     click(&mut harness, "Cancel");
-    assert!(harness.query_by_label("Open Project").is_none());
+    assert!(harness.query_by_label("Recent Projects").is_none());
 
     click_menu(&mut harness, "File", "Open Project...");
     harness.key_press(egui::Key::Escape);
     harness.run();
-    assert!(harness.query_by_label("Open Project").is_none());
+    assert!(harness.query_by_label("Recent Projects").is_none());
 }
 
 // REQ-EDITOR-032: the New Project dialog.
@@ -301,9 +308,11 @@ fn req_editor_032_browse_sets_the_location_and_the_browser_leads_here() {
     let (session, _, _) = session_with_recent_projects(&dir);
     let (mut harness, picker) = shell_with_picker(session);
     click_menu(&mut harness, "File", "Open Project...");
-    click(&mut harness, "New Project...");
-    assert!(harness.query_by_label("Open Project").is_none());
-    harness.get_by_label("New Project");
+    click(&mut harness, "New Project");
+    assert!(
+        is_selected(&harness, "New Project"),
+        "the page of a new project"
+    );
     let location = harness.get_by_label("Project location").value();
     let parent_of_last_project = dir.path().display().to_string();
     assert_eq!(location.as_deref(), Some(parent_of_last_project.as_str()));
@@ -321,53 +330,6 @@ fn req_editor_032_browse_sets_the_location_and_the_browser_leads_here() {
         picker.requests()[0],
         FileRequest::ProjectLocation { .. }
     ));
-}
-
-// REQ-EDITOR-035: what the editor shows at start.
-
-#[test]
-fn req_editor_035_start_shows_a_new_scene_and_the_project_browser() {
-    let dir = TempDir::new().expect("temp dir");
-    let mut shell = EditorShell::new(session(&dir));
-    shell.start();
-    let harness = harness_of(shell);
-
-    harness.get_by_label("Open Project");
-    assert!(harness.query_by_label_contains("Could not open").is_none());
-    let session = &harness.state().session;
-    assert_eq!(session.scenes.len(), 1);
-    let document = session.active_document().expect("a scene");
-    let names: Vec<&str> = document.entities.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["Sun", "Sky", "Camera", "Floor"], "REQ-EDITOR-097");
-    assert!(
-        session.unsaved_scenes().is_empty(),
-        "the scene is as it was made"
-    );
-}
-
-#[test]
-fn req_editor_035_start_reopens_the_last_project_when_the_preferences_ask() {
-    let dir = TempDir::new().expect("temp dir");
-    let zeta = project(&dir, "zeta", "Zeta");
-    let mut earlier = session(&dir);
-    earlier.open_project(&zeta).expect("Zeta opens");
-    earlier.preferences.project.auto_load_last_project = true;
-    earlier.save_preferences().expect("preferences are saved");
-
-    let mut shell = EditorShell::new(session(&dir));
-    shell.start();
-    let harness = harness_of(shell);
-    assert_eq!(project_name(&harness).as_deref(), Some("Zeta"));
-    assert!(harness.query_by_label("Open Project").is_none());
-    assert_eq!(harness.state().session.scenes.len(), 1);
-
-    std::fs::remove_dir_all(&zeta).expect("project is removed");
-    let mut shell = EditorShell::new(session(&dir));
-    shell.start();
-    let harness = harness_of(shell);
-    assert_eq!(project_name(&harness), None);
-    harness.get_by_label("Open Project");
-    harness.get_by_label_contains("Could not open");
 }
 
 // REQ-EDITOR-192: the opening of a project as a task, and its failure as a toast.

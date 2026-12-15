@@ -124,6 +124,9 @@ impl Default for QualityTier {
 /// Output settings for the renderer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutputSettings {
+    /// The size that is drawn, as a part of the size of the window: below 1 the picture is
+    /// drawn smaller and scaled up with a linear filter. It has to be 1 with
+    /// [`Smoothing::FixedView`], which has a size of its own.
     pub scale: f32,
     pub depth_format: wgpu::TextureFormat,
     /// Exposure in stops. Each step doubles the brightness. With [`Exposure::Adapting`], it is
@@ -266,6 +269,12 @@ impl Default for DebugSettings {
 pub enum ConfigError {
     #[error("output scale must be > 0")]
     InvalidOutputScale,
+    /// A fixed view without a width or a height.
+    #[error("`Smoothing::FixedView` needs a width and a height of at least 1 pixel")]
+    EmptyFixedView,
+    /// An output scale beside a fixed view, which has a size of its own.
+    #[error("`output.scale` has to be 1 with `Smoothing::FixedView`, which has a size of its own")]
+    ScaleWithFixedView,
     /// A setting whose job is done on the surfaces of solid objects, in a frame without them.
     #[error(
         "`{setting}` needs the surfaces of solid objects, and `surface` is `Surface::None`: \
@@ -322,14 +331,51 @@ impl RenderConfig {
         match self.smoothing {
             Smoothing::Temporal => AntiAliasingMode::TAA,
             Smoothing::Fast(_) => AntiAliasingMode::FXAA,
-            Smoothing::None => AntiAliasingMode::Off,
+            Smoothing::None | Smoothing::FixedView(_) => AntiAliasingMode::Off,
         }
+    }
+
+    /// The size in pixels at which the picture is drawn for a window of `window` pixels: that
+    /// of [`Smoothing::FixedView`], or the window's scaled by [`OutputSettings::scale`]. At
+    /// least one pixel in each direction.
+    ///
+    /// ```
+    /// use vibe_renderer::{FixedView, RenderConfig, Smoothing};
+    ///
+    /// let mut config = RenderConfig::for_2d();
+    /// config.output.scale = 0.5;
+    /// assert_eq!(config.render_size((1280, 720)), (640, 360));
+    /// config.output.scale = 1.0;
+    /// config.smoothing = Smoothing::FixedView(FixedView::new(320, 180));
+    /// assert_eq!(config.render_size((1280, 720)), (320, 180));
+    /// ```
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        clippy::cast_sign_loss
+    )]
+    pub fn render_size(&self, (width, height): (u32, u32)) -> (u32, u32) {
+        if let Smoothing::FixedView(view) = self.smoothing {
+            return (view.width.max(1), view.height.max(1));
+        }
+        let scale = self.output.scale.max(0.0);
+        let scaled = |side: u32| ((side as f32) * scale).round().max(1.0) as u32;
+        (scaled(width), scaled(height))
     }
 
     /// Validates the configuration for internal consistency.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.output.scale <= 0.0 {
             return Err(ConfigError::InvalidOutputScale);
+        }
+        if let Smoothing::FixedView(view) = self.smoothing {
+            if view.width == 0 || view.height == 0 {
+                return Err(ConfigError::EmptyFixedView);
+            }
+            if self.output.scale != 1.0 {
+                return Err(ConfigError::ScaleWithFixedView);
+            }
         }
         if self.surface == Surface::None {
             self.validate_without_surface()?;
@@ -371,6 +417,28 @@ mod tests {
         config.output.scale = 0.0;
 
         assert_eq!(config.validate(), Err(ConfigError::InvalidOutputScale));
+    }
+
+    // REQ-RND-064, criterion 1
+    #[test]
+    fn req_rnd_064_a_fixed_view_is_drawn_at_its_own_size_and_needs_one() {
+        let fixed = |width, height| RenderConfig {
+            smoothing: Smoothing::FixedView(crate::FixedView::new(width, height)),
+            ..RenderConfig::for_2d()
+        };
+        for window in [(1, 1), (319, 179), (1920, 1080), (5000, 300)] {
+            assert_eq!(fixed(320, 180).render_size(window), (320, 180));
+            assert_eq!(RenderConfig::for_2d().render_size(window), window);
+        }
+        assert_eq!(fixed(320, 180).validate(), Ok(()));
+        for (width, height) in [(0, 180), (320, 0)] {
+            let error = fixed(width, height).validate();
+            assert_eq!(error, Err(ConfigError::EmptyFixedView));
+        }
+        let mut scaled = fixed(320, 180);
+        scaled.output.scale = 0.5;
+        assert_eq!(scaled.validate(), Err(ConfigError::ScaleWithFixedView));
+        assert_eq!(fixed(320, 180).anti_aliasing(), AntiAliasingMode::Off);
     }
 
     #[test]

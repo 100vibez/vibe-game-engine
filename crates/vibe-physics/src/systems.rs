@@ -5,14 +5,9 @@
 
 use vibe_core::ecs::{Entity, Query, RemovedComponents, ResMut};
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use glam::Vec2;
 use glam::{Mat4, Quat, Vec3};
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d::dynamics::RigidBody;
-#[cfg(feature = "3d")]
-use rapier3d::dynamics::RigidBody;
 
+use crate::rapier::dynamics::RigidBody;
 use vibe_core::components::{Parent, Transform};
 
 use crate::changes::{velocity_of, Seen};
@@ -29,117 +24,39 @@ pub fn apply_forces(
 ) {
     // A body that lost its force stops being pushed.
     for entity in without_force.read() {
-        let handle = world.entity_to_body.get(&entity).copied();
-        if let Some(body) = handle.and_then(|handle| world.bodies.get_mut(handle)) {
+        if let Some(body) = world.body_mut(entity) {
             body.reset_forces(false);
             body.reset_torques(false);
         }
     }
-
-    // Collect force data first to avoid borrow conflicts
-    let forces: Vec<_> = force_query
-        .iter()
-        .map(|(e, f)| {
-            (
-                e,
-                #[cfg(all(feature = "2d", not(feature = "3d")))]
-                (f.force, f.torque),
-                #[cfg(feature = "3d")]
-                (f.force, f.torque),
-            )
-        })
-        .collect();
-
-    // Apply persistent forces
-    for (entity, force_data) in forces {
-        if let Some(handle) = world.entity_to_body.get(&entity).copied() {
-            if let Some(body) = world.bodies.get_mut(handle) {
-                #[cfg(all(feature = "2d", not(feature = "3d")))]
-                {
-                    let (force, torque) = force_data;
-                    // The library keeps a force until it is reset, so the force of the step
-                    // before is taken away first (REQ-PHYS-002).
-                    body.reset_forces(false);
-                    body.reset_torques(false);
-                    if force != Vec2::ZERO || torque != 0.0 {
-                        body.add_force(force, true);
-                        body.add_torque(torque, true);
-                    }
-                }
-                #[cfg(feature = "3d")]
-                {
-                    let (force, torque) = force_data;
-                    // The library keeps a force until it is reset, so the force of the step
-                    // before is taken away first (REQ-PHYS-002).
-                    body.reset_forces(false);
-                    body.reset_torques(false);
-                    if force != Vec3::ZERO || torque != Vec3::ZERO {
-                        body.add_force(force, true);
-                        body.add_torque(torque, true);
-                    }
-                }
-            }
+    for (entity, force) in force_query.iter() {
+        if let Some(body) = world.body_mut(entity) {
+            push(body, force);
         }
     }
-
-    // Collect impulse data
-    let impulses: Vec<_> = impulse_query
-        .iter()
-        .map(|(e, i)| {
-            (
-                e,
-                #[cfg(all(feature = "2d", not(feature = "3d")))]
-                (i.impulse, i.torque_impulse),
-                #[cfg(feature = "3d")]
-                (i.impulse, i.torque_impulse),
-            )
-        })
-        .collect();
-
-    // Apply one-shot impulses
-    for (entity, impulse_data) in &impulses {
-        #[cfg(all(feature = "2d", not(feature = "3d")))]
-        let has_impulse = impulse_data.0 != Vec2::ZERO || impulse_data.1 != 0.0;
-        #[cfg(feature = "3d")]
-        let has_impulse = impulse_data.0 != Vec3::ZERO || impulse_data.1 != Vec3::ZERO;
-
-        if !has_impulse {
+    // An impulse acts once: it is applied, then set to zero.
+    for (entity, mut impulse) in &mut impulse_query {
+        let (linear, angular) = (impulse.impulse, impulse.torque_impulse);
+        if linear == Default::default() && angular == Default::default() {
             continue;
         }
-
-        if let Some(handle) = world.entity_to_body.get(entity).copied() {
-            if let Some(body) = world.bodies.get_mut(handle) {
-                #[cfg(all(feature = "2d", not(feature = "3d")))]
-                {
-                    let (impulse, torque_impulse) = *impulse_data;
-                    body.apply_impulse(impulse, true);
-                    body.apply_torque_impulse(torque_impulse, true);
-                }
-                #[cfg(feature = "3d")]
-                {
-                    let (impulse, torque_impulse) = *impulse_data;
-                    body.apply_impulse(impulse, true);
-                    body.apply_torque_impulse(torque_impulse, true);
-                }
-            }
+        if let Some(body) = world.body_mut(entity) {
+            body.apply_impulse(linear, true);
+            body.apply_torque_impulse(angular, true);
         }
+        *impulse = ExternalImpulse::default();
     }
+}
 
-    // Clear impulses after application
-    for (entity, mut impulse) in &mut impulse_query {
-        // Check if this entity was in our impulses list
-        if impulses.iter().any(|(e, _)| *e == entity) {
-            #[cfg(all(feature = "2d", not(feature = "3d")))]
-            {
-                impulse.impulse = Vec2::ZERO;
-                impulse.torque_impulse = 0.0;
-            }
-            #[cfg(feature = "3d")]
-            {
-                impulse.impulse = Vec3::ZERO;
-                impulse.torque_impulse = Vec3::ZERO;
-            }
-        }
+/// Gives a body the force of its component for the next step.
+fn push(body: &mut RigidBody, force: &ExternalForce) {
+    // The library keeps a force until it is reset, so the force of the step before is taken
+    // away first (REQ-PHYS-002).
+    body.reset_forces(false);
+    body.reset_torques(false);
+    if force.force != Default::default() || force.torque != Default::default() {
+        body.add_force(force.force, true);
+        body.add_torque(force.torque, true);
     }
 }
 
@@ -232,9 +149,9 @@ fn simulated_pose(
 /// The position and the rotation of a body in the world.
 pub(crate) fn pose_of(body: &RigidBody) -> (Vec3, Quat) {
     let pose = body.position();
-    #[cfg(feature = "3d")]
+    #[cfg(dim3)]
     let pose = (pose.translation, pose.rotation);
-    #[cfg(all(feature = "2d", not(feature = "3d")))]
+    #[cfg(dim2)]
     let pose = (
         pose.translation.extend(0.0),
         Quat::from_rotation_z(pose.rotation.angle()),
@@ -242,14 +159,14 @@ pub(crate) fn pose_of(body: &RigidBody) -> (Vec3, Quat) {
     pose
 }
 
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 fn write_pose(transform: &mut Transform, position: Vec3, rotation: Quat) {
     transform.position = position;
     transform.rotation = rotation;
 }
 
 /// The simulation has two dimensions, so the depth of the entity is kept.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 fn write_pose(transform: &mut Transform, position: Vec3, rotation: Quat) {
     transform.position.x = position.x;
     transform.position.y = position.y;

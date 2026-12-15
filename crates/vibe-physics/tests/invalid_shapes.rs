@@ -1,5 +1,4 @@
 //! A shape that cannot be built creates no collider and is reported (REQ-PHYS-012).
-#![cfg(feature = "3d")]
 
 mod common;
 

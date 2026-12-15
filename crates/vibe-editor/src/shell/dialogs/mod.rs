@@ -1,34 +1,32 @@
-//! The dialogs of the shell: the project browser, New Project, the question asked before
+//! The dialogs of the shell: the project browser with its page of a new project, the question asked before
 //! scenes with unsaved changes are closed, and the one about an autosaved copy. File and folder choices go through a
 //! [`FilePicker`].
 //!
 //! One dialog is drawn at a time. The question about unsaved changes hides the dialog that
 //! led to it; that dialog shows again when the question is cancelled or its action fails.
 
+mod browser;
 mod confirm;
-mod create_project;
 mod files;
-mod project_browser;
 mod recover;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use crate::session::{EditorSession, RecoverableScene, SaveOutcome};
+use crate::session::{EditorSession, ProjectTemplate, RecoverableScene, SaveOutcome};
 
 use super::EditorShell;
+use browser::{BrowserAction, BrowserState, Page};
 use confirm::{Answer, Confirm};
-use create_project::{CreateAction, CreateForm};
-use project_browser::{BrowserAction, BrowserState};
 
 pub use files::{FilePicker, FileRequest};
 
 /// The dialogs that are open, and the picker for file dialogs.
 pub(super) struct DialogsState {
     picker: Box<dyn FilePicker>,
+    /// The project browser, as the welcome window or as a dialog.
     browser: Option<BrowserState>,
-    create: Option<CreateForm>,
     confirm: Option<Confirm>,
     /// The opened scene whose autosaved copy is asked about.
     recover: Option<RecoverableScene>,
@@ -39,7 +37,6 @@ impl Default for DialogsState {
         Self {
             picker: files::no_file_picker(),
             browser: None,
-            create: None,
             confirm: None,
             recover: None,
         }
@@ -52,7 +49,11 @@ enum Pending {
     /// Open the project in this folder in place of the open scenes.
     OpenProject(PathBuf),
     /// Create a project and open it in place of the open scenes.
-    CreateProject { location: PathBuf, name: String },
+    CreateProject {
+        location: PathBuf,
+        name: String,
+        template: ProjectTemplate,
+    },
     /// Close the editor.
     Exit,
     /// Close the scene with this tab id. Only that scene is asked about.
@@ -62,10 +63,12 @@ enum Pending {
 impl DialogsState {
     /// Whether a dialog is shown.
     pub(super) fn is_open(&self) -> bool {
-        self.browser.is_some()
-            || self.create.is_some()
-            || self.confirm.is_some()
-            || self.recover.is_some()
+        self.browser.is_some() || self.confirm.is_some() || self.recover.is_some()
+    }
+
+    /// Whether the welcome window fills the editor's window (REQ-EDITOR-200).
+    pub(super) fn welcome_shown(&self) -> bool {
+        self.browser.as_ref().is_some_and(|browser| browser.welcome)
     }
 }
 
@@ -76,8 +79,8 @@ impl EditorShell {
     }
 
     /// What the editor does when it starts. If the preferences ask to open the last project
-    /// at start and it opens, the editor shows it. Otherwise it shows an empty scene and the
-    /// project browser, which says why the last project did not open.
+    /// at start and it opens, the editor shows it. Otherwise it shows the welcome window,
+    /// which says why the last project did not open (REQ-EDITOR-200).
     pub fn start(&mut self) {
         let preferences = &self.session.preferences.project;
         let last_project = preferences
@@ -91,45 +94,62 @@ impl EditorShell {
                 Err(e) => error = Some(could_not_open(&path, &e)),
             }
         }
-        if self.session.scenes.is_empty() {
-            self.session.new_daylight_scene();
-        }
-        self.show_project_browser();
-        if let Some(browser) = &mut self.dialogs.browser {
-            browser.error = error;
-        }
+        let mut welcome = BrowserState::new(true, Page::Projects, &self.new_project_location());
+        welcome.error = error;
+        self.dialogs.browser = Some(welcome);
     }
 
     /// Shows the project browser with the reason why the project in `path`, which opened in
-    /// the background, did not open. Without a scene, an empty one is made, as at start.
+    /// the background, did not open: as the welcome window while the editor has neither a
+    /// project nor a scene, and otherwise as a dialog.
     pub(super) fn show_failed_open(&mut self, path: &Path, error: &crate::project::ProjectError) {
-        if self.session.scenes.is_empty() {
-            self.session.new_daylight_scene();
-        }
-        self.show_project_browser();
-        if let Some(browser) = &mut self.dialogs.browser {
-            browser.error = Some(could_not_open(path, error));
-        }
+        let welcome = self.session.project.is_none() && self.session.scenes.is_empty();
+        let location = self.new_project_location();
+        let browser = self
+            .dialogs
+            .browser
+            .get_or_insert_with(|| BrowserState::new(welcome, Page::Projects, &location));
+        browser.show_page(Page::Projects);
+        browser.opening = None;
+        browser.error = Some(could_not_open(path, error));
     }
 
-    /// Shows the project browser.
+    /// Shows the project browser at its recent projects.
     pub fn show_project_browser(&mut self) {
-        self.dialogs.create = None;
-        self.dialogs.browser = Some(BrowserState::default());
+        self.show_browser_page(Page::Projects);
     }
 
-    /// Shows the New Project dialog. Its location is the folder of the last project, or the
-    /// user's documents or home folder.
+    /// Shows the project browser at its page of a new project, with a name suggested and, as
+    /// the location, the folder of the last project, or else the user's documents or home
+    /// folder.
     pub fn show_create_project(&mut self) {
+        self.show_browser_page(Page::Create);
+        let location = self.new_project_location();
+        if let Some(browser) = &mut self.dialogs.browser {
+            browser.form = browser::CreateForm::new(&location);
+        }
+    }
+
+    /// Shows the browser at `page`: the open one, or a new dialog.
+    fn show_browser_page(&mut self, page: Page) {
+        let location = self.new_project_location();
+        let browser = self
+            .dialogs
+            .browser
+            .get_or_insert_with(|| BrowserState::new(false, page, &location));
+        browser.show_page(page);
+    }
+
+    /// Where a new project is made: the folder of the last project, or the user's documents
+    /// or home folder.
+    fn new_project_location(&self) -> PathBuf {
         let last_project = self.session.preferences.project.last_project_path.as_ref();
-        let location = last_project
+        last_project
             .and_then(|path| path.parent())
             .map(Path::to_path_buf)
             .or_else(dirs_next::document_dir)
             .or_else(dirs_next::home_dir)
-            .unwrap_or_default();
-        self.dialogs.browser = None;
-        self.dialogs.create = Some(CreateForm::new(&location));
+            .unwrap_or_default()
     }
 
     /// Asks to close the editor. [`EditorShell::exit_requested`] becomes true at once when
@@ -146,6 +166,7 @@ impl EditorShell {
 
     /// Draws the open dialog, if any, and carries out what the user chose in it.
     pub(super) fn dialogs_ui(&mut self, ctx: &egui::Context) {
+        self.close_browser_when_opened();
         if self.dialogs.recover.is_none() {
             self.dialogs.recover = self.session.recoverable_scene();
         }
@@ -162,15 +183,52 @@ impl EditorShell {
                     recover::Answer::Discard => self.session.discard_autosave(tab_id),
                 };
             }
-        } else if let Some(form) = &mut self.dialogs.create {
-            if let Some(action) = create_project::show(ctx, form) {
-                self.create_action(action);
-            }
         } else if let Some(browser) = &mut self.dialogs.browser {
+            if browser.welcome {
+                return;
+            }
             let projects = self.session.recent_projects.projects();
-            if let Some(action) = project_browser::show(ctx, browser, projects) {
+            if let Some(action) = browser::show_dialog(ctx, browser, projects) {
                 self.browser_action(action);
             }
+        }
+    }
+
+    /// Draws the welcome window over the whole of `ui`, and the toasts over it.
+    pub(super) fn welcome_ui(&mut self, ui: &mut egui::Ui) {
+        self.close_browser_when_opened();
+        let projects = self.session.recent_projects.projects();
+        let Some(browser) = &mut self.dialogs.browser else {
+            return;
+        };
+        let frame = egui::Frame::new().fill(super::theme::tokens::BG_BASE);
+        let action = egui::CentralPanel::default()
+            .frame(frame)
+            .show(ui, |ui| browser::show_welcome(ui, browser, projects))
+            .inner;
+        if let Some(action) = action {
+            self.browser_action(action);
+        }
+        let ctx = ui.ctx().clone();
+        let bottom = ctx.content_rect().bottom();
+        self.toasts_ui(&ctx, bottom);
+    }
+
+    /// Closes the browser once the project it waited for has opened in the background. The
+    /// welcome window stays while no project is open, for example when the opening was
+    /// cancelled.
+    fn close_browser_when_opened(&mut self) {
+        let opening = self.session.opening_project();
+        let has_project = self.session.project.is_some();
+        let Some(browser) = &mut self.dialogs.browser else {
+            return;
+        };
+        if browser.opening.is_none() || opening {
+            return;
+        }
+        browser.opening = None;
+        if has_project || !browser.welcome {
+            self.close_project_dialogs();
         }
     }
 
@@ -184,35 +242,41 @@ impl EditorShell {
                     self.request(Pending::OpenProject(path));
                 }
             }
-            BrowserAction::NewProject => self.show_create_project(),
+            BrowserAction::Forget(path) => self.session.forget_recent_project(&path),
+            BrowserAction::Create => self.create_from_form(),
+            BrowserAction::Browse => {
+                let Some(browser) = &self.dialogs.browser else {
+                    return;
+                };
+                let start = Some(browser.form.location_path()).filter(|path| path.is_dir());
+                let picked = self.pick(&FileRequest::ProjectLocation { start });
+                if let (Some(path), Some(browser)) = (picked, &mut self.dialogs.browser) {
+                    browser.form.location = path.display().to_string();
+                }
+            }
             BrowserAction::Close => self.dialogs.browser = None,
         }
     }
 
-    fn create_action(&mut self, action: CreateAction) {
-        let Some(form) = &mut self.dialogs.create else {
+    /// Creates the project of the browser's form, or says in the form why it cannot.
+    fn create_from_form(&mut self) {
+        let Some(browser) = &mut self.dialogs.browser else {
             return;
         };
-        match action {
-            CreateAction::Create => {
-                let location = form.location_path();
-                let name = form.name.trim().to_string();
-                match EditorSession::new_project_folder(&location, &name) {
-                    Ok(_) => {
-                        form.error = None;
-                        self.request(Pending::CreateProject { location, name });
-                    }
-                    Err(reason) => form.error = Some(reason),
-                }
+        let form = &mut browser.form;
+        let location = form.location_path();
+        let name = form.name.trim().to_string();
+        match EditorSession::new_project_folder(&location, &name) {
+            Ok(_) => {
+                form.error = None;
+                let template = form.template;
+                self.request(Pending::CreateProject {
+                    location,
+                    name,
+                    template,
+                });
             }
-            CreateAction::Browse => {
-                let start = Some(form.location_path()).filter(|path| path.is_dir());
-                let picked = self.pick(&FileRequest::ProjectLocation { start });
-                if let (Some(path), Some(form)) = (picked, &mut self.dialogs.create) {
-                    form.location = path.display().to_string();
-                }
-            }
-            CreateAction::Cancel => self.dialogs.create = None,
+            Err(reason) => form.error = Some(reason),
         }
     }
 
@@ -319,19 +383,30 @@ impl EditorShell {
                 self.session.close_scene(tab_id);
             }
             Pending::OpenProject(path) => match self.session.switch_project(&path) {
-                Ok(()) => self.close_project_dialogs(),
-                Err(e) => {
-                    let browser = self.dialogs.browser.get_or_insert_with(Default::default);
-                    browser.error = Some(could_not_open(&path, &e));
+                Ok(()) if self.session.opening_project() => {
+                    let location = self.new_project_location();
+                    let browser = self
+                        .dialogs
+                        .browser
+                        .get_or_insert_with(|| BrowserState::new(false, Page::Projects, &location));
+                    browser.error = None;
+                    browser.opening = Some(path);
                 }
+                Ok(()) => self.close_project_dialogs(),
+                Err(e) => self.show_failed_open(&path, &e),
             },
-            Pending::CreateProject { location, name } => {
-                let Err(e) = self.session.create_project(&location, &name) else {
+            Pending::CreateProject {
+                location,
+                name,
+                template,
+            } => {
+                let created = self.session.create_project_from(&location, &name, template);
+                let Err(e) = created else {
                     self.close_project_dialogs();
                     return;
                 };
-                if let Some(form) = &mut self.dialogs.create {
-                    form.error = Some(e.to_string());
+                if let Some(browser) = &mut self.dialogs.browser {
+                    browser.form.error = Some(e.to_string());
                 }
             }
         }
@@ -339,7 +414,6 @@ impl EditorShell {
 
     fn close_project_dialogs(&mut self) {
         self.dialogs.browser = None;
-        self.dialogs.create = None;
     }
 }
 

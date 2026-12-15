@@ -8,10 +8,7 @@ use std::sync::Mutex;
 use vibe_core::ecs::{EventWriter, Res, ResMut};
 use vibe_core::Time;
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d::prelude::*;
-#[cfg(feature = "3d")]
-use rapier3d::prelude::*;
+use crate::rapier::prelude::*;
 
 use crate::config::PhysicsConfig;
 use crate::events::{CollisionStarted, CollisionStopped};
