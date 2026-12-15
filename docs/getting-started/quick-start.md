@@ -26,6 +26,7 @@ Each directory under `examples/` is a package you can run the same way:
 | `simple-scene` | A scene built in code |
 | `game-from-scene` | A scene loaded from a JSON file |
 | `sprite-game` | A small 2D game in pixel art, explained in [A Small 2D Game](a-small-2d-game.md) |
+| `platformer` | A platformer in pixel art: tiles, physics in 2D and a camera that follows the character |
 | `lighting-demo`, `multi-light-demo` | Directional, point and spot lights |
 | `shadow-demo`, `csm-demo`, `contact-shadows-demo` | Shadows |
 | `material-showcase`, `normal-mapping-demo`, `emissive-demo` | Materials and textures |

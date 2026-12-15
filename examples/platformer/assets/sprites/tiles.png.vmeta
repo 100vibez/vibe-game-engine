@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "guid": "bd5065f0-b347-493a-bff0-368edbca3874",
+  "source_path": "sprites/tiles.png",
+  "type": "texture2d",
+  "import": {
+    "filter": "nearest",
+    "generate_mips": false,
+    "compression": "none"
+  }
+}
