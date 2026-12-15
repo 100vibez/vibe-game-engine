@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. For the maintainer to decide; nothing is built yet |
+| Status | Accepted by the maintainer on 2026-12-15, with the recommendations below. Step 1 is built (#815); steps 2 to 5 are #859 to #862 |
 | Date | 2026-12-15 |
 | Serves | Issue #796 (study). Changes ADR-0028, decision 4 ("The game shows itself in a window of its own at first"), and ADR-0033, "The command" |
 
@@ -111,12 +111,13 @@ The editor would load the game as a dynamic library and run it in a world of its
 
 ## Decision
 
-Proposed, for the maintainer: option 1 for the picture, with option 2 behind the same interface; option 1 for input; option 1 for how the game knows; options 1, 2 and 3 for the start.
+Option 1 for the picture, with option 2 behind the same interface; option 1 for input; option 1 for how the game knows; options 1, 2 and 3 for the start. The maintainer accepted these on 2026-12-15 and asked for the points below on input going back to the editor, on the build time and on measuring again.
 
 - **The picture.** The game renders into a ring of three textures that the editor shows in the Viewport, at the Viewport's size and pixel ratio. On macOS they are IOSurfaces, passed by Mach port (the editor registers a name with the system's bootstrap server for the game to look up, or an XPC connection); on Windows shared NT handles of DirectX 12; on Linux file descriptors of Vulkan memory. The same interface has frames through shared memory, the default where the shared texture cannot be made: another GPU, a software driver as in CI, a backend without the import. "Play in a window" stays as a setting of the editor, for a game that needs its own window, such as fullscreen.
 - **Synchronising.** The game says on the channel which texture is done once its GPU work for it is done, and the editor says which texture it no longer reads; the game never draws into a texture that the editor may still read. The editor's frame paces the game: the game draws a new frame when the editor has taken the last one, so that no frame is made for nothing.
 - **Input and size** go from the editor to the game on the same channel, as decision 2.1. A change of the Viewport's size makes the game make new textures and say so.
-- **The start.** Cargo builds with its progress and the editor starts the built program (4.1); the types run is skipped when the program did not change (4.2); and the editor builds in the background when a source of the game changes (4.3), with a setting to turn it off. The goal: the first picture in the Viewport within one second of Play when nothing has to be built, measured on the M5 with the demo, as ADR-0042's line marks it.
+- **Input goes back to the editor.** The user can always take the pointer and the keys back from the game: a key that the game cannot take, Shift+F1 by default and set in the preferences; a click outside the Viewport; the editor losing the focus. A click into the Viewport gives them to the game again, and the Viewport shows which of the two has the input.
+- **The start.** Cargo builds with its progress and the editor starts the built program (4.1); the types run is skipped when the program did not change (4.2); and the editor builds in the background when a source of the game changes (4.3), on by default, with a setting to turn it off. The goal: the first picture in the Viewport within one second of Play when nothing has to be built, measured on the M5 with the demo, as ADR-0042's line marks it.
 - **Not the game in the editor's process.** The risks of option 1.4 hold for every game that a user writes, and the shared texture gives the same picture without them.
 
 The work in steps, each its own issue and pull request:
@@ -127,7 +128,12 @@ The work in steps, each its own issue and pull request:
 4. DirectX 12 on Windows and Vulkan on Linux.
 5. The build in the background (4.3).
 
-The public names are for the maintainer to choose, as are the environment variable of decision 3 and the form of the messages of the channel.
+The public names, the environment variable of decision 3 and the form of the messages of the channel are chosen in step 2's pull request; the maintainer left them to the recommendation.
+
+Also asked by the maintainer:
+
+- The measurements are taken again on a quiet machine, with step 2 and step 3: the 22 to 35 s first pictures above were measured while other sessions ran up to ten copies of the demo. Those first pictures are their own issue (#863).
+- The build time is a problem in general. After steps 2 to 5, a study looks at how a change to a scene in the editor reaches the running game at once, without building the project (#864).
 
 ## Consequences
 
