@@ -3,5 +3,6 @@
 mod maps;
 mod skybox;
 
+pub(crate) use maps::{draw_into, Params as MapParams, FORMAT as MAP_FORMAT};
 pub use maps::{AirSource, PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, MIRRORED_LEVELS};
 pub use skybox::{Skybox, SkyboxUniform};

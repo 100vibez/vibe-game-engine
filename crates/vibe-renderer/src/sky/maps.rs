@@ -20,6 +20,7 @@ mod tables;
 use cube_map::CubeMap;
 use groups::Groups;
 pub use picture_light::PictureLight;
+pub(crate) use pipelines::draw_into;
 use pipelines::Pipelines;
 use tables::AirTables;
 
@@ -33,7 +34,7 @@ const MAX_SIZE: u32 = 1024;
 /// Texels of the table of the sky seen from the ground, as the code published with Hillaire
 /// (2020) has it (ADR-0074); `TABLE_SIZE` in `sky_table.wgsl` is the same.
 const TABLE_SIZE: [u32; 2] = [192, 108];
-const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
+pub(crate) const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// The largest number that the format can hold.
 const MAX_LIGHT: f32 = 65504.0;
 
@@ -160,7 +161,7 @@ pub enum SkySource<'a> {
 /// from the instance of the draw.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Params {
+pub(crate) struct Params {
     unused: u32,
     kind: u32,
     intensity: f32,
@@ -173,6 +174,25 @@ struct Params {
     _padding: f32,
     /// Direction towards the sun, and its illuminance; 0 without a sun.
     sun: [f32; 4],
+}
+
+impl Params {
+    /// The numbers with which `fs_half` and `fs_mirrored` of `cube_filter.wgsl` filter a cube
+    /// map of `size` texels per side for the levels of the mirrored sky: the maps of the
+    /// reflection probes (ADR-0095).
+    pub(crate) fn filter(size: u32) -> Self {
+        Self {
+            unused: 0,
+            kind: 0,
+            intensity: 1.0,
+            rotation: 0.0,
+            roughness_step: 1.0 / (MIRRORED_LEVELS - 1) as f32,
+            size: size as f32,
+            sun_limit: 0.0,
+            _padding: 0.0,
+            sun: [0.0; 4],
+        }
+    }
 }
 
 /// The sky and the light that comes from it.
