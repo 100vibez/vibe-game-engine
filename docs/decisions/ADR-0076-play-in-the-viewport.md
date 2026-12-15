@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted by the maintainer on 2026-12-15, with the recommendations below. Step 1 is built (#815); steps 2 to 5 are #859 to #862 |
+| Status | Accepted by the maintainer on 2026-12-15, with the recommendations below. Step 1 is built (#815); steps 2 to 5 are #859 to #862. Step 3 is [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md) |
 | Date | 2026-12-15 |
 | Serves | Issue #796 (study). Changes ADR-0028, decision 4 ("The game shows itself in a window of its own at first"), and ADR-0033, "The command" |
 

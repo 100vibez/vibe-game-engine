@@ -7,7 +7,7 @@ use std::process::Command;
 
 use vibe_core::WindowReport;
 use vibe_engine::editor_channel::{
-    open_receiver, FrameReceiver, FrameStore, GameListener, Link, Received, ToEditor, ToGame,
+    FrameGpu, FrameReceiver, FrameSet, FrameStore, GameListener, Link, Received, ToEditor, ToGame,
 };
 use vibe_engine::EDITOR_CHANNEL;
 
@@ -35,11 +35,14 @@ pub(super) struct ViewportGame {
     view: Option<([u32; 2], f32)>,
     /// The size that the game is to be told.
     wanted_view: Option<([u32; 2], f32)>,
+    /// The GPU that shows the frames, for frames that the game shares with it (ADR-0112).
+    gpu: Option<FrameGpu>,
 }
 
 impl ViewportGame {
-    /// Listens for the game, and sets the variable of the channel on `command`.
-    fn start(command: &mut Command) -> std::io::Result<Self> {
+    /// Listens for the game, and sets the variable of the channel on `command`. Frames shared
+    /// with the game are offered for `gpu`.
+    fn start(command: &mut Command, gpu: Option<FrameGpu>) -> std::io::Result<Self> {
         let listener = GameListener::open()?;
         command.env(EDITOR_CHANNEL, listener.variable()?);
         Ok(Self {
@@ -53,6 +56,7 @@ impl ViewportGame {
             holds_pointer: false,
             view: None,
             wanted_view: None,
+            gpu,
         })
     }
 
@@ -81,8 +85,20 @@ impl ViewportGame {
                 notices.push((NoticeLevel::Error, problem));
             }
         }
+        self.return_frames();
         self.tell_view();
         notices
+    }
+
+    /// Returns to the game the frames that the editor no longer reads.
+    fn return_frames(&mut self) {
+        let Some(receiver) = self.receiver.as_mut() else {
+            return;
+        };
+        let set = receiver.set().set;
+        for slot in receiver.returned() {
+            self.send(&ToGame::Taken { set, slot });
+        }
     }
 
     /// The next message of the game, if one came.
@@ -102,21 +118,14 @@ impl ViewportGame {
                 return Err(problem);
             }
             self.greeted = true;
+            let stores = self.listener.stores(self.gpu);
+            self.send(&ToGame::Stores(stores));
             let focus = WindowReport::Focused(self.has_input);
             self.send(&ToGame::Input(focus));
             return Ok(());
         }
         match message {
-            ToEditor::Frames(frames) => {
-                // The frames of the set before are not shown: the game gets their slots back.
-                for (set, slot) in std::mem::take(&mut self.waiting) {
-                    self.send(&ToGame::Taken { set, slot });
-                }
-                self.receiver = None;
-                let receiver = open_receiver(&frames);
-                let receiver = receiver.map_err(|e| format!("Cannot show the game: {e}"))?;
-                self.receiver = Some(receiver);
-            }
+            ToEditor::Frames(frames) => self.open_frames(&frames)?,
             ToEditor::Frame { set, slot, .. } => {
                 // Shown in turn, one on each frame of the editor (ADR-0103, "The pacing").
                 self.waiting.push_back((set, slot));
@@ -125,6 +134,34 @@ impl ViewportGame {
             ToEditor::Hello { .. } => {}
         }
         Ok(())
+    }
+
+    /// Opens a new set of frames of the game in place of the set before, whose frames the game
+    /// gets back. Frames that are not in a file and cannot be opened are refused: the game
+    /// makes its next ones in a file.
+    fn open_frames(&mut self, frames: &FrameSet) -> Result<(), String> {
+        for (set, slot) in std::mem::take(&mut self.waiting) {
+            self.send(&ToGame::Taken { set, slot });
+        }
+        if let Some(mut before) = self.receiver.take() {
+            let set = before.set().set;
+            for slot in before.close() {
+                self.send(&ToGame::Taken { set, slot });
+            }
+        }
+        match self.listener.open_receiver(frames) {
+            Ok(receiver) => {
+                log::info!("The game's frames come {}", store_name(&frames.store));
+                self.receiver = Some(receiver);
+                Ok(())
+            }
+            Err(error) if !matches!(frames.store, FrameStore::File { .. }) => {
+                log::warn!("The game's frames will come through a file: {error}");
+                self.send(&ToGame::Refused { set: frames.set });
+                Ok(())
+            }
+            Err(error) => Err(format!("Cannot show the game: {error}")),
+        }
     }
 
     /// Tells the game the size of the Viewport, when it changed.
@@ -163,14 +200,30 @@ impl ViewportGame {
         show: impl FnOnce(&mut dyn FrameReceiver, u32) -> Result<T, String>,
     ) -> Option<Result<T, String>> {
         let (set, slot) = self.waiting.pop_front()?;
-        // Taken also when the frames could not be opened, which was told once, so that the
-        // game goes on.
-        let shown = self
-            .receiver
-            .as_mut()
-            .map(|receiver| show(receiver.as_mut(), slot));
-        self.send(&ToGame::Taken { set, slot });
-        let shown = shown?;
+        let Some(receiver) = self.receiver.as_mut() else {
+            // Taken also when the frames could not be opened, which was told once, so that
+            // the game goes on.
+            self.send(&ToGame::Taken { set, slot });
+            return None;
+        };
+        let shown = show(receiver.as_mut(), slot);
+        let returned = receiver.returned();
+        let in_file = matches!(receiver.set().store, FrameStore::File { .. });
+        match &shown {
+            Ok(_) if !returned.contains(&slot) => self.send(&ToGame::Shown { set, slot }),
+            Ok(_) => {}
+            Err(_) => {
+                self.send(&ToGame::Taken { set, slot });
+                if !in_file {
+                    // The frames that cannot be shown are refused, as when they cannot be opened.
+                    self.send(&ToGame::Refused { set });
+                    self.receiver = None;
+                }
+            }
+        }
+        for slot in returned {
+            self.send(&ToGame::Taken { set, slot });
+        }
         if shown.is_ok() {
             self.shown += 1;
         }
@@ -209,6 +262,18 @@ impl EditorSession {
         self.viewport_game
             .as_ref()
             .is_some_and(|game| game.shown > 0)
+    }
+
+    /// Whether the frames of the game in the Viewport are textures that the game shares with
+    /// the editor's GPU, shown in place without a copy (ADR-0112), and not copies through a
+    /// file.
+    #[must_use]
+    pub fn game_frames_shared(&self) -> bool {
+        let receiver = self
+            .viewport_game
+            .as_ref()
+            .and_then(|game| game.receiver.as_ref());
+        receiver.is_some_and(|receiver| !matches!(receiver.set().store, FrameStore::File { .. }))
     }
 
     /// Gives the pointer and the keys to the game in the Viewport, or back to the editor
@@ -261,10 +326,21 @@ impl EditorSession {
         }
     }
 
+    /// Sets the GPU that shows the frames of a game in the Viewport. On macOS with Metal the
+    /// game then draws into textures that it shares with this GPU (ADR-0112); without it, or
+    /// elsewhere, its frames come through a file.
+    pub fn set_game_gpu(&mut self, gpu: FrameGpu) {
+        self.game_gpu = Some(gpu);
+        // A game that has not said hello yet is offered them too.
+        if let Some(game) = self.viewport_game.as_mut() {
+            game.gpu = Some(gpu);
+        }
+    }
+
     /// Starts listening for a game that Play shows in the Viewport, and gives `command` the
     /// channel. Returns `false`, with a notice, when no channel can be had.
     pub(super) fn listen_for_viewport_game(&mut self, command: &mut Command) -> bool {
-        match ViewportGame::start(command) {
+        match ViewportGame::start(command, self.game_gpu) {
             Ok(game) => {
                 self.viewport_game = Some(game);
                 true
@@ -302,5 +378,13 @@ impl EditorSession {
         if let Some(FrameStore::File { path, .. }) = frames {
             let _ = std::fs::remove_file(path);
         }
+    }
+}
+
+/// How the frames of a store come, for the log.
+fn store_name(store: &FrameStore) -> &'static str {
+    match store {
+        FrameStore::File { .. } => "through a file",
+        FrameStore::Surface { .. } => "as IOSurfaces shared with the editor",
     }
 }

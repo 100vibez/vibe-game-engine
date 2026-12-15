@@ -14,28 +14,33 @@
 //!
 //! 1. The game connects to the address of [`EDITOR_CHANNEL`] and says [`ToEditor::Hello`],
 //!    with the key of the variable.
-//! 2. The editor says [`ToGame::Size`], the size of its Viewport. The game draws nothing
-//!    before it knows the size.
-//! 3. The game makes its frames, says [`ToEditor::Frames`], draws, and says
-//!    [`ToEditor::Frame`] for each frame that is ready.
+//! 2. The editor says which kinds of frames it can open, [`ToGame::Stores`], and the size of
+//!    its Viewport, [`ToGame::Size`]. The game draws nothing before it knows the size.
+//! 3. The game makes its frames of a kind that the editor can open, says [`ToEditor::Frames`],
+//!    draws, and says [`ToEditor::Frame`] for each frame that is ready. When the editor cannot
+//!    open them it says [`ToGame::Refused`], and the game makes its next frames in a file.
 //! 4. The editor shows one frame on each of its frames, the oldest that waits, and returns it
-//!    with [`ToGame::Taken`]. The game draws into a slot that the editor does not have, while
-//!    at most two of its finished frames wait for the editor: the editor's frames pace the
-//!    game, as a display paces a game in its own window.
+//!    with [`ToGame::Taken`] once it no longer reads it; a frame that it reads in place, as an
+//!    IOSurface, it marks [`ToGame::Shown`] until then. The game draws into a slot that the
+//!    editor does not have, while at most three of its frames are not yet shown: the editor's
+//!    frames pace the game, as a display paces a game in its own window.
 //! 5. The editor sends the input of the Viewport as [`ToGame::Input`] while the game has the
 //!    input, among it the focus; the game says [`ToEditor::Cursor`] when it holds the pointer
 //!    or gives it back.
 //! 6. The game ends when the editor closes the channel, or the editor ends the game.
 
+mod chosen;
 mod file_frames;
 mod frames;
 mod in_editor;
 mod link;
 mod play;
+#[cfg(target_os = "macos")]
+mod surface_frames;
 
 pub use file_frames::FileFrameReceiver;
 pub(crate) use file_frames::FileFrameSender;
-pub use frames::{open_receiver, FrameReceiver, FrameSet, FrameStore, FRAME_FORMAT};
+pub use frames::{FrameGpu, FrameReceiver, FrameSet, FrameStore, StoreKind, FRAME_FORMAT};
 pub(crate) use in_editor::PlayInEditor;
 pub use link::{GameListener, Link, Received};
 pub(crate) use play::run_app;
@@ -54,7 +59,10 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 
 /// The version of the messages of the channel. The game says it in [`ToEditor::Hello`]; the
 /// editor ends a game that speaks another version, built with another version of the engine.
-pub const CHANNEL_VERSION: u32 = 1;
+///
+/// Version 2 added [`ToGame::Stores`], [`ToGame::Shown`], [`ToGame::Refused`] and
+/// [`FrameStore::Surface`] (ADR-0112).
+pub const CHANNEL_VERSION: u32 = 2;
 
 /// A message from the editor to the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,6 +87,24 @@ pub enum ToGame {
         set: u32,
         /// The frame of the set.
         slot: u32,
+    },
+    /// The kinds of frames that the editor can open, said once, before the first size. The
+    /// game makes frames of the first kind that it can make; without this message, in a file.
+    Stores(Vec<StoreKind>),
+    /// The editor shows the frame in `slot` of the set `set` in place and reads it until it
+    /// returns it with [`ToGame::Taken`]. The frame counts as shown for the pacing, and its
+    /// slot stays the editor's.
+    Shown {
+        /// The number of the set of frames.
+        set: u32,
+        /// The frame of the set.
+        slot: u32,
+    },
+    /// The editor cannot open the frames of the set `set`, which are not in a file; the game
+    /// makes its next frames in a file.
+    Refused {
+        /// The number of the set of frames.
+        set: u32,
     },
 }
 
@@ -113,5 +139,7 @@ pub enum ToEditor {
     },
 }
 
+#[cfg(all(test, target_os = "macos"))]
+mod surface_tests;
 #[cfg(test)]
 mod tests;
