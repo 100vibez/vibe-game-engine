@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #838, found in #835 (pull request #837); REQ-RND-020; `docs/decisions/ADR-0098-a-probe-grid-follows-the-view-into-the-scene.md` |
+| Source | Issue #838, found in #835 (pull request #837); REQ-RND-020; `docs/decisions/ADR-0100-a-probe-grid-follows-the-view-into-the-scene.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
@@ -41,4 +41,4 @@ Before the change, the picture test fails on an Apple M5: from 15 m above, the s
 
 ## Notes
 
-The grid is 52.5 m wide. An overview from high up at a slant shows more ground than that; the ground outside the grid has the light of the sky alone. Cascades of coarser grids would cover it (ADR-0098, option 4).
+The grid is 52.5 m wide. An overview from high up at a slant shows more ground than that; the ground outside the grid has the light of the sky alone. Cascades of coarser grids would cover it (ADR-0100, option 4).

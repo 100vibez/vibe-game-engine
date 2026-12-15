@@ -250,3 +250,47 @@ fn req_editor_071_the_overlays_put_nothing_into_the_scene() {
     *shell.session.active_document_mut().expect("scene") = saved;
     assert_same_picture(&picture_of_a_game(&shell.session, 1), &game);
 }
+
+/// A lamp behind a wall, a lamp in front of it and a lamp beside it: the depth of the picture
+/// says that the scene hides the first marker, and none of the others (REQ-EDITOR-157).
+#[test]
+fn req_editor_157_the_marker_behind_a_wall_is_found_hidden() {
+    use vibe_editor::shell::{install_theme, EditorShell};
+    use vibe_renderer::PointLight;
+
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = SceneDocument::new("Wall");
+    let wall = scene
+        .spawn_cube()
+        .position(0.0, 1.0, 0.0)
+        .scale(3.0, 3.0, 0.2);
+    wall.material(matte(0.7, 0.7, 0.7)).build();
+    let mut lamp = |name: &str, at: Vec3| {
+        let lamp = scene.spawn(name).position_vec(at);
+        lamp.component("PointLight", &PointLight::default()).build()
+    };
+    let behind = lamp("Behind", Vec3::new(0.0, 1.0, -2.0));
+    let before = lamp("Before", Vec3::new(0.3, 1.2, 2.0));
+    let beside = lamp("Beside", Vec3::new(3.5, 1.0, -2.0));
+    let mut session = super::session(&dir);
+    session.show_grid = false;
+    let mut shell = shell_with(session, scene);
+    let camera = &mut shell.session.camera;
+    camera.look_from(Vec3::new(0.0, 1.0, 7.0), Vec3::NEG_Z);
+
+    // The pane draws the markers and lays itself out; then the window draws the picture.
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(1280.0, 720.0))
+        .with_context_setup(install_theme)
+        .build_ui_state(|ui, shell: &mut EditorShell| shell.ui(ui), shell);
+    harness.run();
+    let mut shell = harness.into_state();
+    assert_eq!(shell.viewport.markers.drawn.len(), 3, "three markers");
+    let mut viewport = Viewport::new();
+    viewport.settle(&mut shell);
+
+    let markers = &shell.viewport.markers;
+    assert!(markers.hidden(behind) > 0.99, "{:?}", markers.hidden);
+    assert_eq!(markers.hidden(before), 0.0, "in front of the wall");
+    assert_eq!(markers.hidden(beside), 0.0, "beside the wall");
+}

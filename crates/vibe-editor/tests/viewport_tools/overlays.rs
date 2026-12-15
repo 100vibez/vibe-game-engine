@@ -103,13 +103,13 @@ fn req_editor_071_an_entity_without_a_mesh_has_a_marker() {
     assert!(pixels_of(&picture, centres[0], SELECTED).is_empty());
     assert!(pixels_of(&picture, centres[2], SELECTED).is_empty());
 
-    // The size does not follow the distance.
+    // A far marker is smaller (REQ-EDITOR-157).
     harness.state_mut().session.camera.distance = 30.0;
     harness.run();
     let far = harness.render().expect("a picture");
     let centre = screen(&harness, entities[0].0);
     let (near, far) = (discs[0].len(), pixels_of(&far, centre, LIGHT).len());
-    assert!(near.abs_diff(far) * 4 < near, "{near} and {far} pixels");
+    assert!(far * 4 < near * 3 && far > 0, "{near} and {far} pixels");
 }
 
 /// The disc of a marker has an icon on it in the dark colour of text on a kind, and a ring of
@@ -213,7 +213,8 @@ fn req_editor_071_a_click_follows_the_triangles_of_a_mesh() {
     click_selects(&mut harness, Vec3::new(1.2, 0.0, 1.2), &[plane], "plane");
     let beside = Vec3::new(2.5, 0.4, -1.3);
     click_selects(&mut harness, beside, &[], "above the plane is nothing");
-    click_selects(&mut harness, Vec3::new(0.0, 3.5, 0.0), &[sphere], "sphere");
+    // Not at its top, which is under the controls of the pane.
+    click_selects(&mut harness, Vec3::new(0.0, 3.2, 0.0), &[sphere], "sphere");
     // The corner of the box around the ball, at the edge that the camera sees.
     let corner = Vec3::new(0.95, 3.95, -0.95);
     click_selects(&mut harness, corner, &[], "the box of a ball is empty");

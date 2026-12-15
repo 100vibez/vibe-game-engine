@@ -146,7 +146,7 @@ For the upgrade: all five releases in one pull request, or one release in each. 
 
 - The workspace has one more member. The root `Cargo.toml` and `Cargo.lock` change.
 - `vibe-ecs` depends on `vibe-core` for its tests only, so that the examples in its documentation are written as a game writes them.
-- The nightly Miri job runs the tests of `vibe-core`. The 14 examples and 2 tests of the module are now tests of `vibe-ecs` and are not run by it; the tests of `vibe-core` that go through the border are. Adding the crate to the job is a change of `.github/`, with its own issue.
+- The nightly Miri job ran the tests of `vibe-core` only. The 14 examples and 2 tests of the module became tests of `vibe-ecs` and were not run by it, until the job was given the crate too (#739, #833).
 - The rule of decision 17 uses a function that the library hides from its documentation and that its own derive macro uses. An upgrade reads it again.
 - Two tests of `vibe-core` wrote a list of children by hand. They get the list from `vibe_ecs::engine::children_by_hand`.
 - Measured with the two speed programs of `vibe-core`, release builds, three runs each on `develop` and on the branch, on one machine. A query over a million rows: 0.818 ms before and after, and 0.850 ms with the entity before and after. The system of the transforms over 100,000 entities: all moved 1.57 ms before and 1.51 ms after; 100 moved 56 µs and 60 µs; none moved 51 µs and 55 µs. The 4 µs were not explained. Marking the small functions of the crate for inlining did not change them, and was not kept.
@@ -214,4 +214,4 @@ Each step of decision 19 is written here by its pull request.
 - *What a game sees.* Nothing.
 - *Measured* with the programs of the step to 0.19 and of this step, run in turn five times, while other work was loading the machine. The numbers are higher than those of the other steps for that reason, and are compared with each other only. A query over a million rows: 1.121 ms and 1.121 ms; with the entity 1.233 ms and 1.243 ms. The system of the transforms: all moved 1.76 ms and 1.59 ms, 100 moved 54 µs and 54 µs, none moved 47 µs and 47 µs. On a quiet machine this step was not measured.
 - *Tests.* One test of the renderer failed in the run of the whole workspace, with "out of memory" of the graphics card, while another program held the card. The file of that test was run again alone: 281 passed, none failed.
-- *Not run:* Miri.
+- *Miri* was not run for the step. The nightly workflow ran it afterwards, on the branch of #833: it reports no undefined behaviour in the 24 tests and examples of `vibe-ecs` and the 170 of `vibe-core`. The undefined behaviour that stopped the job at 0.15 is gone.

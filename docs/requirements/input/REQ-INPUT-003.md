@@ -37,4 +37,4 @@ The manual check needs a person, and a game that grabs the cursor. Since #564 a 
 
 ## Notes
 
-**As built.** Raw motion reaches the input systems as `WindowReport::RawMotion`, like the other input ([ADR-0012](../../decisions/ADR-0012-ecs-border.md), [REQ-CORE-013](../core/REQ-CORE-013.md)). `Mouse::raw_delta` has the unit of the device, which the window library does not specify.
+**As built.** Raw motion reaches the input systems as `WindowReport::RawMotion`, like the other input ([ADR-0012](../../decisions/ADR-0012-ecs-border.md), [REQ-CORE-013](../core/REQ-CORE-013.md)). `Mouse::raw_delta` has the unit of the device, which the window library does not specify. Since #851 the motion is handed over only while the window has the focus and holds the cursor ([REQ-INPUT-018](REQ-INPUT-018.md)): the system reports it also while the cursor is over another window.

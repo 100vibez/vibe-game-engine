@@ -122,7 +122,7 @@ pub mod prelude {
     // ===== CORE =====
     pub use crate::core::{
         App, Children, CorePlugin, FixedTime, GlobalTransform, Name, Parent, Phase, Plugin, Time,
-        Transform, WindowConfig,
+        Transform, WindowConfig, WindowTheme,
     };
 
     // ===== RENDERER (High-level) =====

@@ -1,10 +1,13 @@
 //! Draws the picture of the Viewport pane: the scene with the engine's renderer, and the grid
-//! and the outline of the selection over it.
+//! and the outline of the selection over it. It also measures how much of each marker of the
+//! pane the scene hides (REQ-EDITOR-157).
 
 use crate::grid::GridRenderer;
+use crate::session::EditorSession;
 use crate::shell::EditorShell;
 
 use super::egui_painter::EguiPainter;
+use super::marker_depth::MarkerDepth;
 use super::outline::{OutlineRenderer, OutlineTargets};
 use super::scene_picture::{GpuHandles, ScenePicture};
 
@@ -22,6 +25,8 @@ pub struct ViewportTarget {
     outline: OutlineRenderer,
     /// What the outline was last worked out for (REQ-EDITOR-240, criterion 6).
     outlined: Option<OutlineKey>,
+    /// How much of each marker the scene hides (REQ-EDITOR-157).
+    marker_depth: MarkerDepth,
     size: [u32; 2],
     textures: Textures,
     texture_id: egui::TextureId,
@@ -46,7 +51,7 @@ struct Textures {
     color_view: wgpu::TextureView,
     /// The colour texture as egui reads it.
     shown: wgpu::TextureView,
-    /// The depth of the scene.
+    /// The depth of the scene, which the markers are measured in too.
     depth: wgpu::TextureView,
     /// The depth of the selected meshes alone: the shape of the selection.
     shape: wgpu::TextureView,
@@ -76,6 +81,7 @@ impl ViewportTarget {
             grid: GridRenderer::new(&device, COLOR_FORMAT),
             outline: OutlineRenderer::new(&device, COLOR_FORMAT),
             outlined: None,
+            marker_depth: MarkerDepth::new(&device),
             device,
             queue,
             size,
@@ -99,6 +105,9 @@ impl ViewportTarget {
         self.follow_size(painter, shell.viewport.size_px);
         let first = shell.viewport.texture.replace(self.texture_id).is_none();
 
+        let markers = self
+            .marker_depth
+            .collect(&self.device, &mut shell.viewport.markers);
         let target = &self.textures.color_view;
         let news = match self.scene.draw(&shell.session, target, self.size) {
             Ok(report) => {
@@ -107,8 +116,8 @@ impl ViewportTarget {
                 let counts = self.scene.renderer().frame_counts();
                 (stats.draw_calls, stats.triangles) = (counts.draw_calls, counts.triangles);
                 stats.adapter.clone_from(&self.adapter);
-                self.draw_over(shell);
-                shell.session.report_picture(report)
+                let measuring = self.draw_over(shell);
+                shell.session.report_picture(report) || measuring
             }
             Err(error) => {
                 log::error!("The viewport cannot be drawn: {error}");
@@ -116,8 +125,9 @@ impl ViewportTarget {
             }
         };
         // Effects that go on over several pictures, such as temporal smoothing and the
-        // probes of bounced light, are drawn until they are done (REQ-EDITOR-095).
-        first || news || !self.scene.is_settled()
+        // probes of bounced light, are drawn until they are done (REQ-EDITOR-095). The
+        // markers are drawn again when what hides them is known.
+        first || news || markers || !self.scene.is_settled()
     }
 
     /// Takes textures of another size when the pane has another one. A pane with no area
@@ -136,14 +146,18 @@ impl ViewportTarget {
         );
     }
 
-    /// Draws the grid and the outline of the selection over the picture of the scene.
+    /// Draws the grid and the outline of the selection over the picture of the scene, and
+    /// measures the markers of the pane in its depth when they or the picture changed.
+    /// Returns whether a measurement started.
     ///
     /// The outline is worked out again only when what it depends on may have changed: when
     /// the camera, the scene, the size and the configuration are as they were for the last
     /// picture, and the same entities are outlined at the same pixels to a point and the
     /// picture draws as much, the last line is drawn again.
-    fn draw_over(&mut self, shell: &EditorShell) {
+    fn draw_over(&mut self, shell: &EditorShell) -> bool {
         let session = &shell.session;
+        let stats = &shell.viewport.stats;
+        let counts = (stats.draw_calls, stats.triangles);
         // The outline goes around the selection and what is under it (REQ-EDITOR-221).
         let outlined = session.outlined_entities();
         let scale = pixels_per_point(shell.viewport.rect, self.size);
@@ -151,21 +165,40 @@ impl ViewportTarget {
             entities: outlined,
             size: self.size,
             scale: scale.to_bits(),
-            counts: (
-                shell.viewport.stats.draw_calls,
-                shell.viewport.stats.triangles,
-            ),
+            counts,
         });
         let unchanged = self.scene.renderer().pictures_since_change() > 1;
         let still = key.is_some() && unchanged && self.outlined == key;
-        if !session.show_grid && key.is_none() {
+        let markers = &shell.viewport.markers;
+        let measure = self
+            .marker_depth
+            .wanted(markers, self.size, counts, !unchanged);
+        if !session.show_grid && key.is_none() && !measure {
             self.outlined = None;
-            return;
+            return false;
         }
         // The grid is hidden by the scene, and the outline is fainter where it is.
-        if session.show_grid || !still {
+        if session.show_grid || !still || measure {
             self.scene.renderer().draw_depth(&self.textures.depth);
         }
+        if measure {
+            let gpu = (&self.device, &self.queue);
+            let depth = (&self.textures.depth, self.size, scale);
+            let what = (markers, &session.camera, counts);
+            self.marker_depth.measure(gpu, depth, what);
+        }
+        self.draw_grid_and_outline(session, (key, still), scale);
+        measure
+    }
+
+    /// Draws the grid, when it is on, and the outline of `key`, worked out again unless it is
+    /// `still`.
+    fn draw_grid_and_outline(
+        &mut self,
+        session: &EditorSession,
+        (key, still): (Option<OutlineKey>, bool),
+        scale: f32,
+    ) {
         let mut encoder = self.encoder();
         if session.show_grid {
             self.grid

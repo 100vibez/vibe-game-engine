@@ -1,4 +1,4 @@
-# ADR-0098: The probe grid of a large scene stays around the camera while the camera is in the scene, and otherwise lies where the view comes down into it
+# ADR-0100: The probe grid of a large scene stays around the camera while the camera is in the scene, and otherwise lies where the view comes down into it
 
 | Field | Value |
 |---|---|

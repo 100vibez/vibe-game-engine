@@ -31,6 +31,7 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 |---|---|
 | `title(text)` | Window title. Default `"Vibe Game"` |
 | `window_size(width, height)` | Window size. Default 1280 × 720 |
+| `window_theme(theme)` | The colours of the window's title bar and borders: `WindowTheme::System` (default), `Light` or `Dark`. A game with a dark picture asks for `Dark` ([REQ-CORE-018](../requirements/core/REQ-CORE-018.md)) |
 | `scene(path)` | Load the scene from a file when the game starts |
 | `scene_embedded(json)` | Parse the scene from a `&'static str`, for example from `include_str!` |
 | `scene_document(document)` | Use a `SceneDocument` built in code |

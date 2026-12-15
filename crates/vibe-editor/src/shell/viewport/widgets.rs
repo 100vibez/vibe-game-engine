@@ -1,5 +1,5 @@
 //! The widgets of the controls that float over the picture of the viewport (REQ-EDITOR-140):
-//! rounded groups, square icon buttons and pills with a menu.
+//! rounded groups, square icon buttons, pills with a menu and icons with a menu.
 
 use egui::{Color32, Response, Role, Sense, Ui, WidgetInfo};
 
@@ -24,6 +24,10 @@ const GROUP_OPACITY: f32 = 0.92;
 const PRESSED_LIGHTEN: f32 = 0.3;
 /// The size of the caret of a pill.
 const CARET_SIZE: f32 = 10.0;
+/// The size of the caret of a button of an icon that opens a menu.
+const SMALL_CARET_SIZE: f32 = 8.0;
+/// How much wider than a square button such a button is, for its caret.
+const MENU_CARET_ROOM: f32 = 6.0;
 
 /// The fill of a group over the picture: `bg.raised` at 92%.
 pub(super) fn group_fill() -> Color32 {
@@ -155,6 +159,41 @@ pub(super) fn pill_in(
     painter.galley(egui::pos2(x, top), text, colour);
     let caret = egui::pos2(rect.right() - 8.0, rect.center().y);
     let font = icon_font(CARET_SIZE, false);
+    painter.text(
+        caret,
+        egui::Align2::RIGHT_CENTER,
+        icons::COLLAPSE,
+        font,
+        TEXT_SECONDARY,
+    );
+    response.on_hover_text(named.tooltip)
+}
+
+/// A button of an icon and a small caret, in a group, which opens a menu. It is a few points
+/// wider than a square button, so that the right side of the controls stays in one row in a
+/// window of 1280 points. The icon has the colour `colour`: `text.secondary` when what the
+/// menu chooses shows nothing.
+pub(super) fn icon_menu_button(
+    ui: &mut Ui,
+    (icon, colour): (char, Color32),
+    named: Named<'_>,
+) -> Response {
+    let size = egui::vec2(BUTTON + MENU_CARET_ROOM, BUTTON);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, named.name));
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&response));
+    let state_fill = if open {
+        BG_ACTIVE
+    } else {
+        fill(&response, false)
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, RADIUS_FIELD, state_fill);
+    let at = egui::pos2(rect.left() + 4.0, rect.center().y);
+    let font = icon_font(ICON_SIZE, false);
+    painter.text(at, egui::Align2::LEFT_CENTER, icon, font, colour);
+    let caret = egui::pos2(rect.right() - 3.0, rect.center().y);
+    let font = icon_font(SMALL_CARET_SIZE, false);
     painter.text(
         caret,
         egui::Align2::RIGHT_CENTER,
