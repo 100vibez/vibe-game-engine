@@ -13,7 +13,7 @@ env:
 jobs:
   # One job for each crate, so that a test that fails or does not end in one crate does not
   # hide the tests of the others. `--no-fail-fast` does the same for the test programs of a
-  # crate. Each job has a time limit of about twice the time it takes.
+  # crate. Each job has a time limit well above the time it takes.
   miri:
     name: Miri (${{ matrix.crate }})
     runs-on: ubuntu-latest
