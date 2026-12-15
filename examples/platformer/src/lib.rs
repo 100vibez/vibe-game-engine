@@ -27,8 +27,9 @@ pub const RUN: &str = "Run";
 /// The name of the action that jumps.
 pub const JUMP: &str = "Jump";
 
-/// The size of the picture that the game draws, in pixels of its pictures: 20 × 11.25 tiles.
-pub const VIEW: (u32, u32) = (320, 180);
+/// The size of the picture that the game draws, in pixels of its pictures: 30 × 16.875 tiles.
+/// A window of 1920 × 1080 shows each of its pixels as a square of 4 × 4 pixels.
+pub const VIEW: (u32, u32) = (480, 270);
 
 /// Pixels of the pictures in a unit of the world. A tile is one unit.
 pub const PIXELS_PER_UNIT: f32 = 16.0;

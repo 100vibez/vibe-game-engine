@@ -66,7 +66,7 @@ mod tests {
 
     #[test]
     fn the_camera_is_over_the_character_until_an_edge() {
-        let shown = Vec2::new(20.0, 11.25);
+        let shown = Vec2::new(30.0, 16.875);
         let middle = level::SIZE / 2.0;
         assert_eq!(camera_place(middle, shown), middle);
         assert_eq!(camera_place(Vec2::new(3.5, 3.4), shown), shown / 2.0);
@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn a_view_larger_than_the_level_shows_its_middle() {
-        let place = camera_place(Vec2::new(2.0, 3.0), Vec2::new(60.0, 10.0));
+        let place = camera_place(Vec2::new(2.0, 3.0), Vec2::new(120.0, 10.0));
         assert_eq!(place, Vec2::new(level::SIZE.x / 2.0, 5.0));
     }
 }

@@ -15,7 +15,7 @@ pub const SHEET: &str = "sprites/hero.vsheet";
 
 /// Where the character comes into the level, and comes back after a fall: in the air over
 /// the ground at the left.
-pub const START: Vec2 = Vec2::new(3.5, 6.0);
+pub const START: Vec2 = Vec2::new(3.5, 7.0);
 
 /// Half the width and half the height of the body: 10 × 14 pixels of the pictures.
 pub const HALF_SIZE: Vec2 = Vec2::new(5.0 / 16.0, 7.0 / 16.0);
