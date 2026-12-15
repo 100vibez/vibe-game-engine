@@ -445,6 +445,8 @@ world.spawn((
 
 Each crate has its own `PhysicsWorld` and its own collision events, and each records its bodies in `StepPoses`. A body of one crate does not touch a body of the other.
 
+The systems of each crate are in a group of `vibe_core::PhysicsSystems`: `Dim3` for `vibe-physics`, `Dim2` for `vibe-physics-2d`. Both write `Transform` and `StepPoses`, so the systems of 2D run after those of 3D in each fixed step, whichever plugin is added first. A system of `FixedStep` that reads what a step gave states `.after(PhysicsSystems::Dim3)` or `.after(PhysicsSystems::Dim2)` ([ADR-0105](../decisions/ADR-0105-the-order-of-physics-in-2d-and-3d.md)).
+
 `vibe-engine` does not re-export the 2D crate, so a game that does not use it does not build `rapier2d`. A game that wants it depends on `vibe-physics-2d`. The tests are in `crates/vibe-physics-2d/src/tests/` ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 
 The example `examples/platformer` is a small game with it: a character that runs and jumps on the colliders of a tile map.

@@ -6,8 +6,8 @@
 | Area | Physics |
 | Priority | Low |
 | Status | Verified |
-| Source | Finding #15, `devlog/research/engine-review-2026-12-02.md`; decision 6 of ADR-0014; issue #633 |
-| Crates | `vibe-physics`, `vibe-physics-2d` |
+| Source | Finding #15, `devlog/research/engine-review-2026-12-02.md`; decision 6 of ADR-0014; issues #633 and #847 |
+| Crates | `vibe-physics`, `vibe-physics-2d`, `vibe-core` |
 
 ## Requirement
 
@@ -24,6 +24,7 @@ Until issue #633 the backends were two features of `vibe-physics` that excluded 
 3. The 2D crate has no feature, and its tests are tests of its library, so that `cargo clippy --all-targets --all-features` and the test job of a pull request (`cargo nextest run --all-features --lib`) build and run them with the rest of the workspace.
 4. Criteria 1 to 6 and 8 to 10 of [REQ-PHYS-008](REQ-PHYS-008.md) hold with the 2D components: gravity scale, damping, CCD, and `LockedAxes` with `translation_x`, `translation_y` and `rotation`.
 5. Criteria 1, 5, 6, 7 and 8 of [REQ-PHYS-012](REQ-PHYS-012.md) hold for `ColliderShape::ConvexPolygon` with no points.
+6. In an app with the plugins of both crates, added in either order, every system of 2D in `FixedStep` runs after every system of 3D, and `App::unordered_systems` reports nothing with `App::check_order(true)`. An app with one of the two crates reports nothing either.
 
 ## Verification
 
@@ -34,6 +35,7 @@ Tests named `req_phys_007_*` in `crates/vibe-physics-2d/src/tests/`, which `crat
 - Criterion 3: the manifest `crates/vibe-physics-2d/Cargo.toml` has no `[features]`, and the tests of criteria 1, 2, 4 and 5 are in the library, so the test job of CI runs them. Checked by inspection and by the run of the job.
 - Criterion 4: the tests in `modifiers.rs`. Criteria 1 to 6 of REQ-PHYS-008 have a test each (2 and 3 share one); 8 has one; 10 is checked in the test of a body made after its components, and 9 in the test of removed components.
 - Criterion 5: the tests in `invalid_shapes.rs`. They also try a polygon of two points and one of three points on a line.
+- Criterion 6: `req_phys_007_the_systems_of_2d_run_after_those_of_3d` in `falling.rs`. It fails without the groups of [ADR-0105](../../decisions/ADR-0105-the-order-of-physics-in-2d-and-3d.md), with the 12 pairs of issue #847. `it_runs_and_jumps_onto_a_platform` in `examples/platformer/tests/play/moves.rs` asserts the same for a game with both crates.
 
 ## Notes
 
@@ -44,3 +46,5 @@ Criterion 7 of REQ-PHYS-008 (a fast body with CCD stops at a thin wall) is not p
 **As built (issue #633).** The first test of criterion 5 found that the library panics for a polygon of fewer than two points: the 2D code checks for three before it asks the library. Each simulation now forgets in `StepPoses` only what it recorded in the step before (`StepPoses::forget`), which criterion 2 needs. The 2D tests are in the folder of the 2D crate and are compiled as part of its library, because the CI job of a pull request runs only the tests of libraries.
 
 **In a game (issue #802).** `examples/platformer` runs on the 2D crate beside the 3D one that `Game` adds: a dynamic character on static boxes that the game makes from a tile map. Its tests in `examples/platformer/tests/play/moves.rs` show the character falling onto the ground and jumping onto a platform. The engine has no colliders from tile maps and no character controller in 2D yet; the example makes both in its own code.
+
+**The order (issue #847).** The two crates share one source, and neither depends on the other, so the order is stated through a group of `vibe-core` that both can name, `PhysicsSystems`, with a value for each dimension ([ADR-0105](../../decisions/ADR-0105-the-order-of-physics-in-2d-and-3d.md)). Before, the 12 pairs of systems with no order between them did not change the results, as each simulation has its own bodies, but an app that checks its order could not pass.
