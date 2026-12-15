@@ -324,7 +324,7 @@ fn ssr_toggle_system(world: &mut World) {
         let (next, next_label) = match config.smoothing {
             Smoothing::Temporal => (Smoothing::Fast(FxaaSettings::default()), "FXAA"),
             Smoothing::Fast(_) => (Smoothing::None, "Off"),
-            Smoothing::None => (Smoothing::Temporal, "TAA"),
+            Smoothing::None | Smoothing::FixedView(_) => (Smoothing::Temporal, "TAA"),
         };
         config.smoothing = next;
         rebuild = true;
@@ -376,7 +376,7 @@ fn update_overlay_system(world: &mut World) {
         let aa_mode = match config.smoothing {
             Smoothing::Temporal => "TAA",
             Smoothing::Fast(_) => "FXAA",
-            Smoothing::None => "Off",
+            Smoothing::None | Smoothing::FixedView(_) => "Off",
         };
         (
             aa_mode,
