@@ -48,6 +48,22 @@ pub struct EntityData {
     pub tags: Vec<String>,
 }
 
+/// Two entities are equal when every field is, the transform part by part.
+impl PartialEq for EntityData {
+    fn eq(&self, other: &Self) -> bool {
+        let (a, b) = (&self.transform, &other.transform);
+        let same_place = (a.position, a.rotation, a.scale) == (b.position, b.rotation, b.scale);
+        self.id == other.id
+            && self.name == other.name
+            && self.parent == other.parent
+            && self.instance == other.instance
+            && same_place
+            && self.components == other.components
+            && self.enabled == other.enabled
+            && self.tags == other.tags
+    }
+}
+
 /// The scene that an instance names.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InstanceData {

@@ -9,6 +9,7 @@
 mod apply;
 mod between;
 mod merge_patch;
+mod structure;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -17,23 +18,36 @@ use glam::{Quat, Vec3};
 use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
-pub use between::SceneChanges;
 pub use merge_patch::{apply_merge_patch, merge_patch};
 
-use crate::SpawnProblem;
+use crate::{EntityData, SpawnProblem};
 
 /// The changes of the entities of one scene, made by one change in the editor: an undo step,
 /// an undo or a redo, or one frame of a drag.
 ///
-/// Written as JSON, as the editor's channel carries it:
+/// The game puts them on its world in the order of the fields: it removes the entities of
+/// `removed`, adds those of `added`, and changes those of `changed`
+/// ([`SceneSpawner::apply_edit`](crate::SceneSpawner::apply_edit)). Written as JSON, as the
+/// editor's channel carries it:
 ///
 /// ```json
-/// {"scene":"…","changed":[{"id":"…","position":[1.0,0.0,2.0],"set":{"PointLight":{"intensity":8.0}}}]}
+/// {"scene":"…","removed":["…"],"added":[{"id":"…","name":"Crate"}],"changed":[{"id":"…","position":[1.0,0.0,2.0]}]}
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SceneEdit {
     /// The id of the scene document.
     pub scene: Uuid,
+    /// The ids of the entities that the running game no longer has: deleted, disabled, or
+    /// under an entity that is; an entity of an instance among them. The game removes each
+    /// with every entity under it that is not an entity of a scene (REQ-SCENE-048).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub removed: Vec<Uuid>,
+    /// The entities that the running game gets: new, enabled, or under an entity that is
+    /// enabled; each with its parent, a parent before the entities under it. An instance
+    /// comes with the entities that it puts in, by their derived ids
+    /// ([`derived_id`](crate::derived_id)), and without the field `instance`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub added: Vec<EntityData>,
     /// The entities that changed, each with the parts that changed, in the order of the
     /// document.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -44,7 +58,13 @@ impl SceneEdit {
     /// Whether the edit changes nothing.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.changed.is_empty()
+        self.removed.is_empty() && self.added.is_empty() && self.changed.is_empty()
+    }
+
+    /// Whether the edit adds or removes entities.
+    #[must_use]
+    pub fn adds_or_removes(&self) -> bool {
+        !self.removed.is_empty() || !self.added.is_empty()
     }
 }
 
@@ -170,6 +190,14 @@ pub enum EditProblem {
     /// The component type was registered with a spawner of its own, so its data cannot be
     /// read back from the world, merged with the change, or removed by name.
     NotWritable(String),
+    /// An added entity has an id that an entity of the world has: it is not added again.
+    InWorld,
+    /// The parent of an added entity is not in the world, nor added with it: the entity is
+    /// not added, nor any entity under it.
+    ParentNotInWorld(Uuid),
+    /// The spawn of the scene of the edit is not in the world (the game removed the scene):
+    /// the entity is not added.
+    SceneNotInWorld,
 }
 
 impl fmt::Display for EditWarning {
@@ -184,24 +212,7 @@ impl fmt::Display for EditWarning {
             EditProblem::Parent(why) => {
                 write!(f, "entity {entity}: the parent is not changed: {why}")
             }
-            EditProblem::Component { name, problem } => match problem {
-                SpawnProblem::UnknownComponent => write!(
-                    f,
-                    "entity {entity}: the game has no component type {name}; its change is \
-                     left out"
-                ),
-                SpawnProblem::UnknownField(field) => write!(
-                    f,
-                    "entity {entity}: the component {name} has no field '{field}'; it is not \
-                     read"
-                ),
-                SpawnProblem::InvalidData(why) => write!(
-                    f,
-                    "entity {entity}: the changed data of {name} cannot be read ({why}); the \
-                     component is left as it was"
-                ),
-                other => write!(f, "entity {entity}: {name}: {other:?}"),
-            },
+            EditProblem::Component { name, problem } => component_problem(f, entity, name, problem),
             EditProblem::Setting(name) => write!(
                 f,
                 "entity {entity}: {name} is a setting of the scene; a change of it reaches the \
@@ -212,9 +223,50 @@ impl fmt::Display for EditWarning {
                 "entity {entity}: the component {name} has a spawner of its own and cannot be \
                  changed in the running game; it is left as it was"
             ),
+            EditProblem::InWorld => write!(
+                f,
+                "the entity {entity} is in the running game already; it is not added again"
+            ),
+            EditProblem::ParentNotInWorld(parent) => write!(
+                f,
+                "the entity {entity} is not added: its parent {parent} is not in the running \
+                 game"
+            ),
+            EditProblem::SceneNotInWorld => write!(
+                f,
+                "the entity {entity} is not added: the scene of Play is not in the running \
+                 game (the game removed it)"
+            ),
         }
     }
 }
 
+/// Writes the warning of a component of an edit that could not be set.
+fn component_problem(
+    f: &mut fmt::Formatter<'_>,
+    entity: Uuid,
+    name: &str,
+    problem: &SpawnProblem,
+) -> fmt::Result {
+    match problem {
+        SpawnProblem::UnknownComponent => write!(
+            f,
+            "entity {entity}: the game has no component type {name}; its change is left out"
+        ),
+        SpawnProblem::UnknownField(field) => write!(
+            f,
+            "entity {entity}: the component {name} has no field '{field}'; it is not read"
+        ),
+        SpawnProblem::InvalidData(why) => write!(
+            f,
+            "entity {entity}: the changed data of {name} cannot be read ({why}); the \
+             component is left as it was"
+        ),
+        other => write!(f, "entity {entity}: {name}: {other:?}"),
+    }
+}
+
+#[cfg(test)]
+mod structure_tests;
 #[cfg(test)]
 mod tests;

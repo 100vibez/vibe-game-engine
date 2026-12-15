@@ -6,12 +6,12 @@
 | Area | Scene |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #920; ADR-0115, step 1; ADR-0120 |
+| Source | Issue #920, issue #921; ADR-0115, steps 1 and 2; ADR-0120 |
 | Crates | `vibe-scene`, `vibe-engine` |
 
 ## Requirement
 
-`SceneChanges::between` SHALL compare two versions of a scene by the ids of the entities that the spawner spawns of each, and SHALL give for each entity spawned in both an `EntityEdit` with exactly the parts that differ (name, parent, tags, each of position, rotation and scale, each component set as a JSON merge patch of RFC 7386, each component removed), and the entities spawned only after or only before as added or removed.
+`SceneEdit::between` SHALL compare two versions of a scene by the ids of the entities that the spawner spawns of each, and SHALL give for each entity spawned in both an `EntityEdit` with exactly the parts that differ (name, parent, tags, each of position, rotation and scale, each component set as a JSON merge patch of RFC 7386, each component removed), the entities spawned only after as added, with their data, and the ids of those spawned only before as removed.
 
 ## Rationale
 
@@ -21,7 +21,7 @@ A change of the scene in the editor reaches a running game as the values that ch
 
 1. A changed field of a component gives a merge patch with that field only; a new component comes whole; a component that is gone is in `remove`.
 2. Each part of the transform is given only when it changed; the name, the parent (`null` for none) and the tags likewise; an entity whose parts are all the same gives no edit, and the same scene gives no change.
-3. An entity that is enabled, or put under an enabled parent, is added; one that is disabled, with its descendants, is removed; an instance of another scene file is removed and added.
+3. An entity that is enabled, or put under an enabled parent, is added; one that is disabled, with its descendants, is removed; an instance of another scene file is removed and added. The added entities come with their data, a parent before the entities under it (REQ-SCENE-048).
 4. The edit is written as JSON in the form of ADR-0120, and a part that is left out is read as not changed.
 5. `merge_patch` and `apply_merge_patch` follow the examples of RFC 7386.
 

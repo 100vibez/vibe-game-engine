@@ -11,7 +11,7 @@
 
 ## Requirement
 
-`SceneSpawner::apply_edit` SHALL find each entity of a `SceneEdit` by its id in the world's `EntityIdMap`, an entity of an instance by its derived id, SHALL set exactly the parts that the edit names, merging a component's patch into the component's data in the world, and SHALL keep every other value; each part that it cannot use SHALL be a warning, and the rest of the edit SHALL apply.
+`SceneSpawner::apply_edit` SHALL find each changed entity of a `SceneEdit` by its id in the world's `EntityIdMap`, an entity of an instance by its derived id, SHALL set exactly the parts that the edit names, merging a component's patch into the component's data in the world, and SHALL keep every other value; each part that it cannot use SHALL be a warning, and the rest of the edit SHALL apply.
 
 ## Rationale
 
@@ -29,5 +29,8 @@ ADR-0115 decided that an edit wins for the values that it changes and the game k
 Unit tests `req_scene_047_*` in `crates/vibe-scene/src/edits/tests.rs`.
 
 ## Notes
+
+The entities that an edit removes and adds are REQ-SCENE-048; they are removed and added before the changed entities are changed.
+
 
 A field that is `null` after a change is removed by the merge patch (RFC 7386); the type reads it as left out. A type registered with `register_spawner` cannot be read back, so a change of it is a warning (ADR-0120).

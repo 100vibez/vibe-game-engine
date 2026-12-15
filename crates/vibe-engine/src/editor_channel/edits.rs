@@ -1,11 +1,13 @@
 //! The edits of the scene that the editor sends while the game plays in its Viewport
-//! (REQ-CORE-021, ADR-0115, ADR-0120).
+//! (REQ-CORE-021, REQ-CORE-022, ADR-0115, ADR-0120).
 
 use std::collections::HashSet;
 
 use uuid::Uuid;
 use vibe_core::ecs::World;
-use vibe_scene::{EditProblem, SceneEdit, SceneSpawner};
+use vibe_scene::{EditProblem, SceneEdit, SceneHandle, SceneSpawner};
+
+use crate::scenes::{SceneState, Scenes};
 
 /// What the loop keeps of the edits: those that came before the game's scene was there, and
 /// the entities whose absence was told.
@@ -44,12 +46,14 @@ impl Edits {
             .collect()
     }
 
-    /// Puts `edit` on the world, and writes what it could not put there to the log as a
-    /// warning, which the editor shows in its Console. An entity that the world does not
-    /// have is told once. Gives the warnings.
+    /// Puts `edit` on the world, the entities that it adds into the spawn of the scene of
+    /// Play, and writes what it could not put there to the log as a warning, which the
+    /// editor shows in its Console. An entity that the world does not have is told once.
+    /// Gives the warnings.
     fn apply(&mut self, world: &mut World, edit: &SceneEdit) -> Vec<String> {
         let mut told = Vec::new();
-        for warning in SceneSpawner::apply_edit(world, edit) {
+        let into = spawn_of_play(world);
+        for warning in SceneSpawner::apply_edit(world, edit, into) {
             let missing = warning.problem == EditProblem::NotInWorld;
             if missing && !self.missing.insert(warning.entity) {
                 continue;
@@ -59,5 +63,14 @@ impl Edits {
             told.push(line);
         }
         told
+    }
+}
+
+/// The spawn of the scene of Play: the scene that was given to the game, while it is loaded.
+fn spawn_of_play(world: &World) -> Option<SceneHandle> {
+    let scenes = world.get_resource::<Scenes>()?;
+    match scenes.state(scenes.initial()?) {
+        SceneState::Loaded(handle) => Some(handle),
+        _ => None,
     }
 }

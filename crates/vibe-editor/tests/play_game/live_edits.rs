@@ -20,7 +20,7 @@ use super::{has, root_of, session_playing_with, wait_until, PATIENCE};
 use crate::support::{click_menu, harness_of, is_disabled};
 
 /// The game that writes the edits.
-const GAME: &str = "viewport::program_for_the_viewport";
+pub(super) const GAME: &str = "viewport::program_for_the_viewport";
 
 /// The light of the lamp before Play.
 fn light(intensity: f64) -> Value {
@@ -28,7 +28,7 @@ fn light(intensity: f64) -> Value {
 }
 
 /// A session with the game, whose entity "Cube" is a lamp; the id of the lamp.
-fn session_with_lamp(dir: &TempDir) -> (EditorSession, Uuid) {
+pub(super) fn session_with_lamp(dir: &TempDir) -> (EditorSession, Uuid) {
     let mut session = session_playing_with(dir, Some(GAME));
     let document = session.active_document_mut().expect("a scene");
     let lamp = &mut document.entities[0];
@@ -52,7 +52,7 @@ fn intensity(session: &EditorSession, lamp: Uuid) -> Option<f64> {
 }
 
 /// The edits that the game got.
-fn edits(session: &EditorSession) -> Vec<SceneEdit> {
+pub(super) fn edits(session: &EditorSession) -> Vec<SceneEdit> {
     let file = root_of(session).join(EDITS);
     let text = std::fs::read_to_string(file).unwrap_or_default();
     let lines = text.lines();
@@ -62,7 +62,7 @@ fn edits(session: &EditorSession) -> Vec<SceneEdit> {
 }
 
 /// Waits until the game got `count` edits, and gives them.
-fn wait_for_edits(session: &mut EditorSession, count: usize) -> Vec<SceneEdit> {
+pub(super) fn wait_for_edits(session: &mut EditorSession, count: usize) -> Vec<SceneEdit> {
     let start = Instant::now();
     loop {
         session.update_game();
@@ -142,25 +142,6 @@ fn req_editor_261_a_change_before_the_game_starts_is_in_the_scene_it_starts_with
     let light = played.get_entity(lamp).expect("the lamp").components["PointLight"].clone();
     assert_eq!(light.get("intensity").and_then(Value::as_f64), Some(6.0));
     assert!(session.stop());
-}
-
-#[test]
-fn req_editor_261_entities_added_during_play_reach_the_game_at_the_next_play() {
-    let dir = TempDir::new().expect("temp dir");
-    let (session, _) = session_with_lamp(&dir);
-    let mut session = play_in_viewport(session);
-
-    assert!(session.create_entity("New"));
-    let notices = session.take_notices();
-    let next_play = notices.iter().any(|notice| {
-        notice.level == NoticeLevel::Warn && notice.message.contains("from the next Play")
-    });
-    assert!(next_play, "{notices:#?}");
-    std::thread::sleep(Duration::from_millis(200));
-    session.update_game();
-    assert_eq!(edits(&session), [], "nothing is sent");
-    assert!(session.stop());
-    assert_eq!(session.active_document().map(|d| d.entities.len()), Some(2));
 }
 
 #[test]
