@@ -25,7 +25,7 @@ What exists, checked on `develop` at e3c8e6e9:
 
 ### Measurements of the build
 
-On the M5 (10 cores: 4 performance and 6 efficiency, 32 GB), in a worktree of this branch with its own `target`, `cargo build -p vibe-demo` in the `dev` profile, as Play and the build in the background run it. The machine was shared with other sessions that built and ran the engine; the load average is given with each number. A change is one function added to the end of a file (`pub fn vibe_probe_N() -> u64 { N }`, a new `N` each run), as ADR-0076 measured, or a comment added to the end of a shader. The scripts and every run are in [the note of the study](../../devlog/research/study-build-time.md); the files were put back afterwards.
+On the M5 (10 cores: 4 performance and 6 efficiency, 32 GB), in a worktree of this branch with its own `target`, `cargo build -p vibe-demo` in the `dev` profile, as Play and the build in the background run it. The machine was shared with other sessions that built and ran the engine; the load average is given with each number. A change is one function added to the end of a file (`pub fn vibe_probe_N() -> u64 { N }`, a new `N` each run), as ADR-0076 measured, or a comment added to the end of a shader. The scripts and every run are in the note of the study, `devlog/research/study-build-time.md`; the files were put back afterwards.
 
 **Today's profile.**
 
