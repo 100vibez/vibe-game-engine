@@ -3,9 +3,9 @@
 // Implements a high-quality bloom effect using:
 // - 13-tap downsampling with Karis average (anti-firefly)
 // - 9-tap tent filter upsampling
-// - Soft threshold with knee parameter
+// - No threshold by default; a soft threshold with a knee when one is set
 //
-// Based on Call of Duty: Advanced Warfare bloom presentation
+// After Jimenez (2014), SIGGRAPH course Advances in Real-Time Rendering in Games
 
 // Bind group 0: Source texture and parameters
 @group(0) @binding(0) var source_texture: texture_2d<f32>;
@@ -49,10 +49,17 @@ fn luminance(color: vec3<f32>) -> f32 {
 }
 
 // Soft threshold function
-// Creates a smooth transition around the threshold value
-// When knee=0, this becomes a hard threshold (only pixels above threshold contribute)
-fn soft_threshold(color: vec3<f32>, threshold: f32, knee: f32) -> vec3<f32> {
+// Creates a smooth transition around the threshold value. A threshold of 0 or less lets all
+// light glow, as the published method of a physically based bloom does: the glow is then a
+// small part of all light, and only light far brighter than its surroundings shows it. The
+// knee softens the threshold and is at most as wide as it, so that light below the threshold
+// does not get stronger.
+fn soft_threshold(color: vec3<f32>, threshold: f32, knee_wanted: f32) -> vec3<f32> {
+    if threshold <= 0.0 {
+        return color;
+    }
     let brightness = max(max(color.r, color.g), color.b);
+    let knee = min(knee_wanted, threshold);
 
     // Hard threshold case (knee = 0)
     if knee < 0.0001 {

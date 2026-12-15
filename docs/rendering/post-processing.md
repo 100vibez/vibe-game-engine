@@ -46,13 +46,13 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 ## Bloom
 
-Parts of the image brighter than a threshold spread a soft glow over their surroundings. With automatic exposure, they are compared after it. Raise a material's `emissive_intensity` to make it glow.
+A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0124](../decisions/ADR-0124-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
 
 | Field of `BloomSettings`, in `Bloom::Glow` | Default | Meaning |
 |---|---|---|
-| `threshold` | `1.0` | Brightness above which a pixel glows |
-| `knee` | `0.0` | Width of a soft start below the threshold. `0.0` is a hard edge |
-| `intensity` | `0.04` | How much of the glow is added to the picture |
+| `threshold` | `0.0` | Brightness after the exposure below which a pixel does not glow. `0.0` lets all light glow |
+| `knee` | `0.0` | Width of a soft start below the threshold, at most as wide as it. `0.0` is a hard edge |
+| `intensity` | `0.04` | The part of the light that each level spreads. With 5 levels, a fifth of the light |
 | `mip_levels` | `5` | Number of blur levels, each half the size of the one before. More levels give a wider glow |
 
 ## Tone mapping and exposure

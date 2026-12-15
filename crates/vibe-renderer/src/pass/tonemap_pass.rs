@@ -62,8 +62,10 @@ pub struct TonemapPass {
     exposure: f32,
     /// Current gamma value.
     gamma: f32,
-    /// Current bloom intensity.
+    /// Current bloom intensity: the part of the light that each level spreads.
     bloom_intensity: f32,
+    /// The levels of bloom that its texture adds up.
+    bloom_levels: u32,
     /// Output texture format.
     output_format: TextureFormat,
     /// Leaves the light as it is, for when there is no automatic exposure.
@@ -106,6 +108,7 @@ impl TonemapPass {
             exposure: 1.0,
             gamma: 2.2,
             bloom_intensity: 1.0,
+            bloom_levels: 1,
             output_format,
             no_exposure: create_exposure_buffer(device),
             fallback_bloom_view: Some(Arc::new(fallback_bloom_view)),
@@ -222,14 +225,29 @@ impl TonemapPass {
         self.uniform.set_gamma(gamma);
     }
 
-    /// Sets the bloom intensity.
+    /// Sets the part of the light that each level of bloom spreads (ADR-0124).
     ///
     /// # Arguments
     ///
-    /// * `intensity` - Bloom effect multiplier (0.0 to 2.0)
+    /// * `intensity` - The part of each level, 0.04 by default
     pub fn set_bloom_intensity(&mut self, intensity: f32) {
         self.bloom_intensity = intensity;
-        self.uniform.set_bloom_intensity(intensity);
+        self.write_bloom();
+    }
+
+    /// Sets the number of levels of bloom that its texture adds up.
+    pub fn set_bloom_levels(&mut self, levels: u32) {
+        self.bloom_levels = levels.max(1);
+        self.write_bloom();
+    }
+
+    /// The tone mapping mixes the average of the levels into the picture, with the weight of
+    /// all of them, so that the glow takes its light from the picture and adds none.
+    fn write_bloom(&mut self) {
+        let levels = self.bloom_levels as f32;
+        let weight = (self.bloom_intensity * levels).clamp(0.0, 1.0);
+        self.uniform.set_bloom_intensity(weight);
+        self.uniform.bloom_scale = 1.0 / levels;
     }
 
     /// Returns the current exposure value.

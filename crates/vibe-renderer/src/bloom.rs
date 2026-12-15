@@ -2,20 +2,20 @@
 //!
 //! This module provides a physically-based bloom effect that creates a glowing
 //! halo around bright areas in the scene. The implementation uses a multi-pass
-//! progressive downsample/upsample approach based on the Call of Duty: Advanced
-//! Warfare presentation.
+//! progressive downsample/upsample approach after Jimenez (2014, SIGGRAPH course
+//! Advances in Real-Time Rendering in Games), with no threshold by default (ADR-0124).
 //!
 //! # Algorithm
 //!
-//! 1. **Downsample Pass**: Extract pixels above the brightness threshold and
-//!    progressively downsample using a 13-tap filter with Karis average to
-//!    prevent fireflies from very bright pixels.
+//! 1. **Downsample Pass**: Progressively downsample all light (or, with a threshold, the
+//!    light above it) using a 13-tap filter with Karis average to prevent fireflies from
+//!    very bright pixels.
 //!
 //! 2. **Upsample Pass**: Starting from the smallest mip level, upsample with
 //!    a 9-tap tent filter and additively blend with the next larger mip level.
 //!
-//! 3. **Composite**: The resulting bloom texture is added to the HDR scene
-//!    before tonemapping.
+//! 3. **Composite**: Before exposure and the tone curve, the tone mapping takes
+//!    `mix(scene, average of the levels, intensity · levels)`, so the glow adds no light.
 //!
 //! # Example
 //!
@@ -64,31 +64,32 @@ pub const DEFAULT_BLOOM_MIP_LEVELS: u32 = 5;
 ///
 /// // Create custom bloom settings
 /// let settings = BloomSettings {
-///     threshold: 0.8,      // Lower threshold = more bloom
-///     intensity: 1.5,      // Higher intensity = stronger glow
+///     threshold: 0.8,      // Only light above it glows
+///     intensity: 0.1,      // Higher intensity = stronger glow
 ///     knee: 0.2,           // Softer threshold transition
 ///     mip_levels: 6,       // More blur iterations
 /// };
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BloomSettings {
-    /// Brightness threshold for bloom extraction.
+    /// Brightness threshold for bloom extraction, in the light after the exposure.
     ///
     /// Pixels with brightness below this value won't contribute to bloom.
-    /// Lower values create more bloom, higher values are more selective.
+    /// 0 lets all light glow, so that the glow is a fixed part of the light.
     ///
-    /// Default: 1.0
+    /// Default: 0.0
     pub threshold: f32,
 
-    /// How much of the glow is added to the picture, when it is tone mapped.
+    /// The part of the light that each level of the glow spreads around a pixel, as the
+    /// published method weighs the sum of its levels; with 5 levels a fifth of the light.
     ///
-    /// Default: 0.04, so that the glow does not cover the scene.
+    /// Default: 0.04: only light far brighter than its surroundings shows a glow.
     pub intensity: f32,
 
     /// Soft threshold knee.
     ///
     /// Controls the smoothness of the threshold transition. Higher values
-    /// create a softer, more gradual transition near the threshold.
+    /// create a softer, more gradual transition near the threshold, at most as wide as it.
     ///
     /// Default: 0.0
     pub knee: f32,
@@ -105,9 +106,8 @@ pub struct BloomSettings {
 impl Default for BloomSettings {
     fn default() -> Self {
         Self {
-            // Only light above white glows, with no soft start below it, and the glow is
-            // weak, so that it does not cover the scene.
-            threshold: 1.0,
+            // All light glows by a small part, as in a camera (ADR-0124).
+            threshold: 0.0,
             intensity: 0.04,
             knee: 0.0,
             mip_levels: DEFAULT_BLOOM_MIP_LEVELS,
