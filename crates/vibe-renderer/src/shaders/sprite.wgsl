@@ -59,7 +59,16 @@ struct Shift {
 // The brightest light that the HDR picture can hold.
 const MAX_LIGHT: f32 = 65504.0;
 // How far a quad reaches out of its sprite for the motion around it, in pixels.
-const MARGIN: f32 = 2.0;
+const MARGIN: f32 = 3.0;
+// The pixels up to two away, the nearest first: where the motion is drawn around the sprite.
+const AROUND: array<vec2<f32>, 24> = array<vec2<f32>, 24>(
+    vec2<f32>(-1.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, -1.0), vec2<f32>(0.0, 1.0),
+    vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(-1.0, 1.0), vec2<f32>(1.0, 1.0),
+    vec2<f32>(-2.0, 0.0), vec2<f32>(2.0, 0.0), vec2<f32>(0.0, -2.0), vec2<f32>(0.0, 2.0),
+    vec2<f32>(-2.0, -1.0), vec2<f32>(2.0, -1.0), vec2<f32>(-2.0, 1.0), vec2<f32>(2.0, 1.0),
+    vec2<f32>(-1.0, -2.0), vec2<f32>(1.0, -2.0), vec2<f32>(-1.0, 2.0), vec2<f32>(1.0, 2.0),
+    vec2<f32>(-2.0, -2.0), vec2<f32>(2.0, -2.0), vec2<f32>(-2.0, 2.0), vec2<f32>(2.0, 2.0),
+);
 // A part of a smaller version below this is rounding.
 const ROUNDING: f32 = 1.0 / 256.0;
 // Where a sprite is turned to. NOTE: The numbers must match SpriteFacing in sprite/facing.rs!
@@ -345,9 +354,11 @@ fn is_inside(corner: vec2<f32>) -> bool {
     return all(corner >= vec2<f32>(0.0)) && all(corner <= vec2<f32>(1.0));
 }
 
-/// The motion is also drawn one pixel around what is seen of the sprite, since temporal
-/// anti-aliasing takes the motion of one of the pixels around each. Where the picture is
-/// transparent, what is behind the sprite keeps its own motion.
+/// The motion is also drawn two pixels around what is seen of the sprite. Temporal
+/// anti-aliasing takes the motion of one of the 3 × 3 pixels around each, and a pixel at the
+/// edge of the sprite that it leaves uncovered in a frame keeps the light of the frames before
+/// only with the sprite's motion (#898). Where the picture is transparent farther away, what is
+/// behind the sprite keeps its own motion.
 @fragment
 fn fs_moving(in: MovingVertex) -> MovingPixel {
     let right = dpdx(in.texel);
@@ -360,8 +371,9 @@ fn fs_moving(in: MovingVertex) -> MovingPixel {
         stored = color_at(in.picture, version, in.texel, in.part);
     }
     var seen = stored.a * in.color.a > 0.0;
-    for (var i = 0; i < 9 && !seen; i++) {
-        let step = vec2<f32>(f32(i % 3 - 1), f32(i / 3 - 1));
+    var around = AROUND;
+    for (var i = 0; i < 24 && !seen; i++) {
+        let step = around[i];
         if is_inside(in.corner + corner_right * step.x + corner_down * step.y) {
             let place = in.texel + right * step.x + down * step.y;
             let near = color_at(in.picture, version, place, in.part);
