@@ -33,7 +33,7 @@ jobs:
       # Limited to the crates whose tests are pure logic. The rest touch the
       # file system or the GPU, which Miri cannot run.
       - name: cargo miri test
-        run: cargo +nightly miri test -p vibe-core -p vibe-input -p vibe-scene -p vibe-physics
+        run: cargo +nightly miri test -p vibe-ecs -p vibe-core -p vibe-input -p vibe-scene -p vibe-physics
 
   udeps:
     name: Unused deps (cargo-udeps)
