@@ -103,6 +103,40 @@
       "enabled": true
     },
     {
+      "id": "ef198ea3-81f9-575a-830b-6c4a78d99231",
+      "name": "RoomReflections",
+      "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "transform": {
+        "position": [
+          0.0,
+          1.75,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "ReflectionProbe": {
+          "border": 0.25,
+          "half_size": [
+            5.0,
+            1.75,
+            5.0
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
       "id": "e7127c50-38ea-5d02-a83c-58dfd8a5e8d6",
       "name": "CeilingLamp",
       "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
@@ -881,7 +915,7 @@
           "emissive_intensity": 1.0,
           "metallic": 1.0,
           "metallic_roughness_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_arm_1k.jpg",
-          "normal_scale": 1.0,
+          "normal_scale": 0.4,
           "normal_texture": "Content/Fetched/Materials/patterned_clay_plaster/patterned_clay_plaster_nor_gl_1k.jpg",
           "roughness": 1.0,
           "texture_mapping": "Box",
@@ -2506,6 +2540,180 @@
       "enabled": true
     },
     {
+      "id": "ca4b8a8e-3de2-5755-a9ff-3dbef22bcb7e",
+      "name": "ExitDoorInfillLeft",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          -0.725,
+          2.475,
+          -5.45
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.65,
+          0.95,
+          0.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "fdbdfc7f-a48b-5bcc-a739-684e930fa5a0",
+      "name": "ExitDoorInfillRight",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          0.645,
+          2.475,
+          -5.45
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.65,
+          0.95,
+          0.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "a2e1b7bd-b996-5732-a0cc-66cc991e6c09",
+      "name": "ExitDoorThreshold",
+      "parent": "43e8aa5a-6520-524e-b974-a65911a505ce",
+      "transform": {
+        "position": [
+          -0.04,
+          -0.5,
+          -5.9
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          2.02,
+          1.0,
+          0.8
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/wood_floor_worn/wood_floor_worn_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/wood_floor_worn/wood_floor_worn_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/wood_floor_worn/wood_floor_worn_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/wood_floor_worn/wood_floor_worn_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
       "id": "5e3d14b7-9b8c-5110-82a3-da3f9fed5441",
       "name": "Ceiling",
       "parent": "14264254-bac2-56d6-9f00-791338713176",
@@ -3047,6 +3255,636 @@
           "uv_scale": [
             0.55556,
             0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0e3c87ce-bbd9-5ed0-91f4-d9606beeff50",
+      "name": "Attic",
+      "parent": "14264254-bac2-56d6-9f00-791338713176",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "e88d5b58-8df3-5239-9eb8-a070a8c74d12",
+      "name": "AtticBack",
+      "parent": "0e3c87ce-bbd9-5ed0-91f4-d9606beeff50",
+      "transform": {
+        "position": [
+          0.0,
+          5.25,
+          5.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          12.0,
+          2.5,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "99ba8c7c-17c3-57a9-baae-c6cfa475bf26",
+      "name": "AtticFront",
+      "parent": "0e3c87ce-bbd9-5ed0-91f4-d9606beeff50",
+      "transform": {
+        "position": [
+          0.0,
+          5.25,
+          -5.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          12.0,
+          2.5,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "938d1906-04f4-5222-ab39-c199c9496d10",
+      "name": "AtticLeft",
+      "parent": "0e3c87ce-bbd9-5ed0-91f4-d9606beeff50",
+      "transform": {
+        "position": [
+          -5.5,
+          5.25,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          2.5,
+          12.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "a76f118f-440f-509c-8d4b-a2fa2a6a624d",
+      "name": "AtticRight",
+      "parent": "0e3c87ce-bbd9-5ed0-91f4-d9606beeff50",
+      "transform": {
+        "position": [
+          5.5,
+          5.25,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          2.5,
+          12.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "b736083c-f019-5219-942b-40bc63dd37f0",
+      "name": "Roof",
+      "parent": "0e3c87ce-bbd9-5ed0-91f4-d9606beeff50",
+      "transform": {
+        "position": [
+          0.0,
+          6.65,
+          -0.15
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          12.0,
+          0.3,
+          12.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4,
+            0.4
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "b2292c1b-258d-5fbc-88f4-1dc7a7ceaeec",
+      "name": "Hall",
+      "parent": "14264254-bac2-56d6-9f00-791338713176",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "342b2723-04f4-558e-ac6b-15878578d7b0",
+      "name": "HallFloor",
+      "parent": "b2292c1b-258d-5fbc-88f4-1dc7a7ceaeec",
+      "transform": {
+        "position": [
+          0.0,
+          -0.5,
+          -8.3
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          12.0,
+          1.0,
+          4.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "271bbb8e-661b-5599-9532-d2a8618265ba",
+      "name": "HallBack",
+      "parent": "b2292c1b-258d-5fbc-88f4-1dc7a7ceaeec",
+      "transform": {
+        "position": [
+          0.0,
+          2.9,
+          -10.8
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          14.0,
+          7.8,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "4a88522a-7635-564e-b5c8-c12475ac7692",
+      "name": "HallLeft",
+      "parent": "b2292c1b-258d-5fbc-88f4-1dc7a7ceaeec",
+      "transform": {
+        "position": [
+          -6.5,
+          2.9,
+          -8.15
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          7.8,
+          4.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "325570a2-f357-5222-a104-6c1ed94755fa",
+      "name": "HallRight",
+      "parent": "b2292c1b-258d-5fbc-88f4-1dc7a7ceaeec",
+      "transform": {
+        "position": [
+          6.5,
+          2.9,
+          -8.15
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          7.8,
+          4.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.93,
+            0.88,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "b9fd3afd-c885-5bb5-9675-f7124e9f378d",
+      "name": "HallRoof",
+      "parent": "b2292c1b-258d-5fbc-88f4-1dc7a7ceaeec",
+      "transform": {
+        "position": [
+          0.0,
+          6.65,
+          -8.15
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          14.0,
+          0.3,
+          4.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4,
+            0.4
           ]
         }
       },

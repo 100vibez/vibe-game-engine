@@ -1,9 +1,10 @@
 //! A small platformer in pixel art: a character runs and jumps over a level of tiles, with
 //! physics in 2D.
 //!
-//! - [`level`] puts the three layers of the tile map into the world: the clouds, the ground
-//!   and the plants, from the files in `assets/level/`. The ground has `TileColliders`, so
-//!   the engine makes its colliders; when its file is loaded, the character comes in.
+//! - The scene, `assets/level.vscene`, has the three layers of the tile map: the clouds, the
+//!   ground and the plants, from the files in `assets/level/`. The ground has
+//!   `TileColliders`, so the engine makes its colliders.
+//! - [`level`] lets the character in when the tiles of the ground are loaded.
 //! - [`player`] is the character: a body of `vibe-physics-2d` that runs and jumps, and a
 //!   sprite that plays the list of frames of what it does.
 //! - [`camera`] follows the character, and stops at the edges of the level.
@@ -19,7 +20,7 @@ pub mod camera;
 pub mod level;
 pub mod player;
 
-/// The folder of the sheets, the pictures and the tiles, where the crate was built.
+/// The folder of the scene, the sheets, the pictures and the tiles, where the crate was built.
 pub const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
 
 /// The name of the action that runs: -1 to the left, 1 to the right.
@@ -49,6 +50,8 @@ pub fn game() -> Game {
     Game::new()
         .title("Platformer")
         .resource(AssetRoot::new(ASSETS))
+        .register_physics_2d()
+        .scene(format!("{ASSETS}/level.vscene"))
         .render_pipeline_config(render_config())
         .plugin(physics::PhysicsPluginWithConfig::new(gravity))
         .plugin(TileCollidersPlugin)
@@ -74,7 +77,6 @@ pub struct GamePlugin;
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
         app.add_startup_system(bind_keys);
-        app.add_startup_system(level::spawn_layers);
         app.add_startup_system(camera::spawn_camera);
         app.add_system(
             (

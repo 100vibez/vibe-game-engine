@@ -451,6 +451,13 @@ The systems of each crate are in a group of `vibe_core::PhysicsSystems`: `Dim3` 
 
 The example `examples/platformer` is a small game with it: a character that runs and jumps on the colliders of a tile map.
 
+**In a scene file and the editor.** A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register_physics_2d()` reads the 2D components from its scenes, each under the name of its 3D form with `2d` at the end: `RigidBody2d`, `Collider2d`, `Velocity2d`, `GravityScale2d`, `Damping2d`, `LockedAxes2d`, `Ccd2d`, `CollisionGroups2d` and `ExternalForce2d`, and `TileColliders` below ([ADR-0112](../decisions/ADR-0112-physics-in-2d-in-scene-files.md)). The editor offers them in Add Component, as "Collider 2D" and so on. The registry of a 3D game stays without them. A 2D body of a scene has the transform of any entity, turned about z only ([Scene Format](../scenes/scene-format.md#transform)). [Scene Format](../scenes/scene-format.md#physics-in-2d) has the data of each.
+
+```json
+"RigidBody2d": "Dynamic",
+"Collider2d": { "shape": { "Circle": { "radius": 0.25 } } }
+```
+
 ### Colliders from tile maps
 
 `TileColliders` makes every tile of the [tile layer](../rendering/tile-maps.md) of its entity solid ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), [ADR-0108](../decisions/ADR-0108-colliders-from-tiles.md)). It is in `vibe-engine` behind the feature `physics-2d`, so that a game without it does not build `rapier2d`:
@@ -500,6 +507,8 @@ The colliders are the outline of the solid tiles, in straight pieces as long as 
 | The file of the tiles, `tile_size`, `friction` or the `Transform` of the layer change | All colliders again |
 | The layer loses `TileColliders`, or is removed | None: its colliders are removed |
 
+A scene file gives a layer the component as `"TileColliders": { "friction": 0.0 }`, as the ground of `examples/platformer/assets/level.vscene` has it, when the game calls `Game::register_physics_2d()`; the game adds the plugins in code.
+
 All tiles of a layer are solid. A level whose solid tiles and other tiles mix is two layers, one with `TileColliders` and one without, as the ground and the plants of `examples/platformer` are. The colliders are segments, so a body that is put inside the solid tiles is not pushed out of them; one that is partly inside is pushed out to the nearer side.
 
 On one development machine, in a test build, a map of 256 × 256 tiles takes 2 to 4 ms in the frame in which its colliders are made and up to 10 ms in the next, in which the physics takes them; a frame in which one tile changes, with its step, about 0.2 ms ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), ADR-0108).
@@ -510,7 +519,6 @@ On one development machine, in a test build, a map of 256 × 256 tiles takes 2 t
 
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
-- **The scene registry has no 2D components**, so a scene file cannot give an entity 2D physics yet.
 - **No character controller in 2D.** `examples/platformer` moves its character in its own code.
 - **There are no joints.**
 - **`point_intersections` takes no filter**, and there is no query for every collider on a ray or in a shape.

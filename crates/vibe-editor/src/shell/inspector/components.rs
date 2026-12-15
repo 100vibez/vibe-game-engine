@@ -45,8 +45,8 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
     match name {
         "Mesh" => (icons::MESH, tokens::KIND_MESH),
         "Material" => (icons::MATERIAL, tokens::KIND_MATERIAL),
-        "Collider" => (icons::COLLIDER, tokens::STATE_SUCCESS),
-        "RigidBody" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
+        "Collider" | "Collider2d" | "TileColliders" => (icons::COLLIDER, tokens::STATE_SUCCESS),
+        "RigidBody" | "RigidBody2d" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
         "Camera" | "CameraExposure" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
         "DirectionalLight" => (icons::DIRECTIONAL_LIGHT, tokens::KIND_LIGHT),
         "PointLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),

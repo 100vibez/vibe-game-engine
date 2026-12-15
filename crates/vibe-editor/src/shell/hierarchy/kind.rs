@@ -168,7 +168,7 @@ impl Kind {
 /// The component types of the engine, made once.
 fn engine_types() -> &'static ComponentTypes {
     static TYPES: OnceLock<ComponentTypes> = OnceLock::new();
-    TYPES.get_or_init(|| vibe_engine::component_registry().component_types())
+    TYPES.get_or_init(|| crate::session::engine_registry().component_types())
 }
 
 /// The names of the components that the engine registers, made once: also those whose
@@ -176,7 +176,7 @@ fn engine_types() -> &'static ComponentTypes {
 fn engine_names() -> &'static HashSet<String> {
     static NAMES: OnceLock<HashSet<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
-        let registry = vibe_engine::component_registry();
+        let registry = crate::session::engine_registry();
         registry.registered_names().map(str::to_owned).collect()
     })
 }

@@ -19,7 +19,7 @@ const CARD_ICON_SIZE: f32 = 28.0;
 /// The width of the column of the fields' names, in points.
 const LABEL_WIDTH: f32 = 72.0;
 /// The width of the Browse button, in points.
-const BROWSE_WIDTH: f32 = 84.0;
+const BROWSE_WIDTH: f32 = 92.0;
 
 /// The templates, each with its icon, the colour of the icon, its name and what it gives.
 const TEMPLATES: [(ProjectTemplate, char, egui::Color32, &str, &str); 2] = [
@@ -203,8 +203,8 @@ fn fields(ui: &mut Ui, form: &mut CreateForm) -> Option<CreateAction> {
             .width(width)
             .cut(theme::Cut::Middle);
         let field = field.show(ui).accessible_name("Project location");
-        let browse = egui::Button::new("Browse...").min_size(vec2(BROWSE_WIDTH, 0.0));
-        if ui.add(browse).clicked() {
+        let least = vec2(BROWSE_WIDTH, tokens::FIELD_HEIGHT);
+        if theme::field_button(ui, "Browse...", least).clicked() {
             action = Some(CreateAction::Browse);
         }
         field
