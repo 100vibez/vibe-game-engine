@@ -39,11 +39,20 @@ Option 1, with the order of DDGI:
 - `light_from_probes` reads the eight probes of the cell. `probe_visibility` gives each one its weight from the backface test and the Chebyshev test, bound to at least 10⁻⁶, and makes weights below 0.2 smaller (by their cube over 0.04).
 - Then the trilinear weight of the corner multiplies it, bound to at least 0.001 on each axis. Closeness no longer enters the step that makes small weights smaller, so a close probe that does not see the place cannot outweigh a farther one that does.
 - The offset of the point (0.2 of the normal and 0.8 towards the viewer, times 0.225 of the spacing), the backface test, the Chebyshev test, the probes' relocation and classification are unchanged.
-- For speed, a probe that is not used gets the weight 0 in place of a branch around it, so that the reads of the eight probes can wait for memory together; and the cell of each corner is wrapped into the grid from the first corner, in place of two integer divisions on each axis for each probe. Both give the same result. On an Apple M5 the first version of the eight probes cost 2.0 ms more than the four at 2560 × 1440 in the demo's room; the branch and the divisions were three quarters of that.
+- For speed, a probe that is not used gets the weight 0 in place of a branch around it, so that the reads of the eight probes can wait for memory together; and the cell of each corner is wrapped into the grid from the first corner, in place of two integer divisions on each axis for each probe. Both give the same result. On an Apple M5 at 2560 × 1440 in the demo's room, a first version of the eight probes with the branch and the divisions cost 2.0 ms more than the four; this one costs 0.85 ms more.
 
 ## Consequences
 
 - The line along the foot of the wall is gone in the demo's room, with the sky on, the floor slab 1 m thick and the probes 2.18 m apart. The straight steps of brightness that the edges of the tetrahedra drew across the floor are gone too: the light of the probes is continuous over the cell.
-- Each lit pixel reads eight probes in place of four: eight states, eight depths and eight or sixteen lights. Measured on an Apple M5 at 2560 × 1440, two renderers frame by frame in turn: COST.
+- Each lit pixel reads eight probes in place of four: eight states, eight depths and eight or sixteen lights. Measured on an Apple M5 at 2560 × 1440, whole frames by the clock, with two renderers of the same scene drawing frame by frame in turn, one with four probes and one with eight, at rest; the median of 600 frames each, eight rounds:
+
+  | Scene | Four probes | Eight probes | Difference |
+  |---|---|---|---|
+  | The demo's room (#827), its settings, the view of issue #832 | 17.9 to 19.2 ms | 18.7 to 20.0 ms | 0.82 to 0.87 ms (median 0.85) |
+  | Intel Sponza, the viewer's settings, a still camera | 20.0 to 22.1 ms | 20.7 to 22.9 ms | 0.75 to 0.82 ms (median 0.76) |
+
+  One round of the room, in which every frame took twice as long from other work on the machine, measured 1.32 ms and is left out of the ranges, not of the median.
+
+- Against the path tracer (`vibe-reference -- sponza-full`), Intel Sponza with sun, sky and light that bounces: brightness 108.2 % of the reference (106.8 % with four probes), mean difference 18.2 % (18.6 %), FLIP 0.281 (0.288). REQ-RND-020 allows 10 % in brightness.
 - The rays of the probes read the probes too, for the light that bounces more than once; that costs only while probes are measured, not when they rest.
 - Where none of the eight probes sees a place, the light of those that do not see it still comes through, as in DDGI. A wall or floor that is much thinner than the spacing and has no probe of its cell on its inside still lets light through, as `docs/rendering/ibl.md` says.
