@@ -94,6 +94,8 @@ CARGO_PROFILE_DEV_DEBUG=true cargo test -p vibe-editor --config 'profile.dev.pac
 
 This rebuilds what it changes and adds to `target`; `cargo clean` afterwards gives the space back. The profiles are defined in the root `Cargo.toml` only.
 
+Development builds are optimised, the workspace's own code at `opt-level = 1` and dependencies at `opt-level = 2`, without link-time optimisation (`lto = "off"`): rustc otherwise runs ThinLTO over the codegen units of each optimised crate, and that was most of the time of a rebuild after a change of an engine crate (1.35 s instead of 2.9 s for `vibe-engine`). Dependencies are compiled in one codegen unit each instead, so that they run as fast as they did with ThinLTO. Measured in ADR-0115, step 6.
+
 Build output that no build uses any more stays on disk: the `target` directory of a worktree whose directory was left behind after git stopped listing it, and output of a toolchain that was updated or removed. `python3 scripts/stale_build_output.py` lists both with their sizes and changes nothing; with `--remove` it removes what it listed. It looks only at the default `target` directory of each worktree, and removes nothing a build of an installed toolchain could still use.
 
 Release builds (`--release`) are optimised for speed and keep their symbols, so that times measured with them are the times of the engine and a profiler can name the functions. A wasm build that is to be small uses `--profile wasm-release`.
