@@ -23,7 +23,10 @@ impl SkyboxPass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = include_str!("../shaders/skybox.wgsl");
+        let source = concat!(
+            include_str!("../shaders/sky_table.wgsl"),
+            include_str!("../shaders/skybox.wgsl")
+        );
         let module = shader::create_shader_module(device, source, "Skybox");
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Skybox"),
@@ -69,6 +72,11 @@ fn create_layout(device: &Device) -> BindGroupLayout {
             multisampled: false,
         },
         wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+        wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: TextureViewDimension::D2,
+            multisampled: false,
+        },
     ];
     let entries: Vec<_> = (0..)
         .zip(types)
@@ -101,6 +109,7 @@ impl Node for SkyboxPass {
         let depth = depth.ok_or_else(|| missing("depth_view"))?;
         let camera = &res.view()?.sky;
         let sky = res.sky_view.as_ref().ok_or_else(|| missing("sky_view"))?;
+        let table = res.sky_table.as_ref().ok_or_else(|| missing("sky_table"))?;
         let sampler = res.ibl_prefilter_sampler.as_ref();
         let sampler = sampler.ok_or_else(|| missing("ibl_prefilter_sampler"))?;
 
@@ -119,6 +128,10 @@ impl Node for SkyboxPass {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::Sampler(sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(table),
                 },
             ],
         });
