@@ -3,24 +3,57 @@
 use std::time::Duration;
 
 use platformer::game;
+use platformer::mode::Mode;
 use platformer::player::Player;
-use vibe_engine::core::Clock;
+use platformer::sound::{Effect, Music, MusicPlaying, Playing};
+use vibe_engine::audio::AudioOutputKind;
+use vibe_engine::core::{Clock, WindowReport};
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
 use vibe_physics_2d as physics;
 
-/// The game as it is after its files are loaded and the character is in the level, with a
-/// window of 1280 by 720 pixels. Its clock stands still until a recording plays, so the
-/// character is still at the start.
-pub fn loaded() -> App {
+/// The window of the tests.
+pub const SCREEN: ScreenSize = ScreenSize {
+    width: 1280,
+    height: 720,
+};
+
+/// The game in a mode, with a window of [`SCREEN`] and no sound output. Its clock stands
+/// still until a recording plays.
+fn game_in(mode: Mode) -> App {
+    let silent = AudioSettings {
+        output: AudioOutputKind::Off,
+    };
     let mut app = game()
         .resource(Clock::with_frames_of(Duration::ZERO))
-        .resource(ScreenSize {
-            width: 1280,
-            height: 720,
-        })
+        .resource(SCREEN)
+        .resource(silent)
+        .resource(mode)
         .into_app();
     app.check_order(true);
+    app
+}
+
+/// The game on its title screen, once the files of the level are loaded.
+pub fn on_title() -> App {
+    let mut app = game_in(Mode::Title);
+    for _ in 0..5000 {
+        app.update();
+        if app.world().resource::<AssetQueue>().is_idle()
+            && app.world().resource::<Time>().frame_count() > 2
+        {
+            app.update();
+            return app;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    panic!("the files of the game did not finish loading");
+}
+
+/// The game as it is after its files are loaded and the character is in the level: it
+/// starts in the level, without the title screen. The character is still at the start.
+pub fn loaded() -> App {
+    let mut app = game_in(Mode::Playing);
     for _ in 0..5000 {
         app.update();
         let idle = app.world().resource::<AssetQueue>().is_idle();
@@ -116,4 +149,70 @@ pub fn camera(app: &mut App) -> Vec2 {
     let mut cameras = world.query_filtered::<&Transform, With<Camera>>();
     let camera = cameras.iter(world).next();
     camera.expect("the game has a camera").position.truncate()
+}
+
+/// Sends what the window reported, and runs a frame.
+pub fn report(app: &mut App, reports: &[WindowReport]) {
+    for report in reports {
+        app.world_mut().send_event(*report);
+    }
+    app.update();
+}
+
+/// Presses a key and lets it go, in two frames.
+pub fn tap(app: &mut App, key: KeyCode) {
+    report(app, &[WindowReport::Key { key, pressed: true }]);
+    report(
+        app,
+        &[WindowReport::Key {
+            key,
+            pressed: false,
+        }],
+    );
+}
+
+/// What the game does.
+pub fn mode(app: &App) -> Mode {
+    *app.world().resource::<Mode>()
+}
+
+/// The effects whose sources are in the world, oldest first.
+pub fn effects(app: &mut App) -> Vec<Effect> {
+    let world = app.world_mut();
+    let mut found = world.query::<(Entity, &Playing, &AudioSource)>();
+    let mut found: Vec<(Entity, Effect, String)> = found
+        .iter(world)
+        .map(|(entity, playing, source)| (entity, playing.effect, source.sound.clone()))
+        .collect();
+    found.sort_by_key(|(entity, ..)| *entity);
+    for (_, effect, file) in &found {
+        assert_eq!(effect.file(), file);
+    }
+    found.into_iter().map(|(_, effect, _)| effect).collect()
+}
+
+/// The music that plays, with its volume.
+pub fn music(app: &mut App) -> Vec<(Music, f32, AudioGroup)> {
+    let world = app.world_mut();
+    let mut found = world.query::<(&MusicPlaying, &AudioSource)>();
+    found
+        .iter(world)
+        .map(|(piece, source)| {
+            assert_eq!(source.sound, piece.0.file());
+            assert!(source.looped && source.streamed && !source.spatial);
+            (piece.0, source.volume, source.group)
+        })
+        .collect()
+}
+
+/// Despawns the sources of the effects, so that a test hears only what comes after.
+pub fn forget_effects(app: &mut App) {
+    let world = app.world_mut();
+    let found: Vec<Entity> = world
+        .query_filtered::<Entity, With<Playing>>()
+        .iter(world)
+        .collect();
+    for entity in found {
+        world.despawn(entity);
+    }
 }
