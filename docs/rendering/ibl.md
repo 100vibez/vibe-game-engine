@@ -32,6 +32,8 @@ config.indirect_light = IndirectLight::Probes;
 
 The engine then places a grid of probes in the scene. Each measures with rays how much light arrives at its place: from the sky, and from surfaces that lamps or the sun light. Closed rooms are dark without lamps, light comes in through windows, and a red wall colours the floor next to it.
 
+A surface takes its light from the eight probes around it, each as far as it is close and sees the surface (DDGI, Majercik et al. 2019; [ADR-0097](../decisions/ADR-0097-every-probe-of-the-cell-counts.md)). A probe that sees the surface outweighs every one that does not, so the light from the far side of a wall or a floor does not come through where a probe on this side sees the surface.
+
 - When a lamp changes, most of the indirect light follows within a few frames, and the rest within a few seconds. When nothing changes, the probes rest and cost almost nothing.
 - Objects that move receive this light, but do not block or reflect it.
 - Walls need a thickness. Light can pass through single sheets and through walls that are much thinner than the distance between probes.
