@@ -238,9 +238,14 @@ impl EditorSession {
 
     /// Runs `program` with [`START_SCENE`] set to `scene`, which Play wrote: for the
     /// Viewport, with the channel of [`EDITOR_CHANNEL`], or in a window of its own when the
-    /// preferences say so (REQ-EDITOR-250). A game whose renderer Cargo built from `shaders`
-    /// for development reads its shaders from there (REQ-EDITOR-263).
+    /// preferences said so when Play started (REQ-EDITOR-250). A scene that was changed
+    /// since Play started, while the game was built, is written again first, so that the game
+    /// starts with the changes (REQ-EDITOR-261). A game whose renderer Cargo built from
+    /// `shaders` for development reads its shaders from there (REQ-EDITOR-263).
     fn start_play_run(&mut self, program: &Path, scene: &Path, shaders: Option<&Path>) -> bool {
+        if self.changed_since_play() && self.write_play_scene().is_none() {
+            return false;
+        }
         let Some(mut command) = self.program_command(program) else {
             return false;
         };
@@ -248,7 +253,7 @@ impl EditorSession {
         give_shader_sources(&mut command, shaders);
         command.env_remove(WRITE_COMPONENT_TYPES);
         command.env_remove(BUILD_PACKS);
-        if self.preferences.play.in_window {
+        if !self.play_for_viewport() {
             command.env(REPORT_SHOWN, "1");
             command.env_remove(EDITOR_CHANNEL);
         } else {

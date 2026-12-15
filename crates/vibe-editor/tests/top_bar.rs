@@ -316,6 +316,24 @@ fn req_editor_250_settings_chooses_play_in_a_window() {
 }
 
 #[test]
+fn req_editor_262_settings_turns_keep_edits_made_during_play_off() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness_of(EditorShell::new(session_with_scene(&dir)));
+    assert!(
+        harness.state().session.preferences.play.keep_edits,
+        "on by default"
+    );
+    click(&mut harness, "Settings");
+    click(&mut harness, "Keep Edits Made During Play");
+    let session = &harness.state().session;
+    assert!(!session.preferences.play.keep_edits);
+    let saved = vibe_editor::preferences::EditorPreferences::load_from(
+        &session.preferences_path().to_path_buf(),
+    );
+    assert!(!saved.play.keep_edits, "the choice is saved");
+}
+
+#[test]
 fn req_editor_260_settings_turns_the_build_in_the_background_off() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = harness_of(EditorShell::new(session_with_scene(&dir)));

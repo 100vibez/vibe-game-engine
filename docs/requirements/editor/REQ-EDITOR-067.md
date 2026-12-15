@@ -24,7 +24,7 @@ The Inspector changes the values of components that exist (REQ-EDITOR-014), but 
 3. A game that spawns the scene gives the entity each added component and reports no field that it does not know.
 4. Each component section has Remove Component in its menu (REQ-EDITOR-122), whose button has the accessible name of the section and "menu". A click on the item removes the component. A component that the editor cannot add can be removed too.
 5. Adding and removing are one undo step each and mark the scene as changed. Undo of a removal brings the component back with its values.
-6. In play mode the menu and the buttons are disabled, and the session adds and removes nothing.
+6. In play mode, while the scene cannot be changed (REQ-EDITOR-261), the menu and the buttons are disabled, and the session adds and removes nothing.
 
 ## Verification
 

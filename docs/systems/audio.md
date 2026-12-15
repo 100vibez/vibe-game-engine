@@ -173,6 +173,7 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 ## Not working yet
 
 - Only WAV and Ogg Vorbis files are read: no MP3, FLAC or Opus.
+- No sounds or music computed by the engine from a description (a wave, a pitch, an envelope, notes in patterns): every sound is a file. A proposed design is in [ADR-0118](../decisions/ADR-0118-sounds-computed-from-a-description.md).
 - A streamed sound is read whole into memory, not in parts from the disk.
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only, and no limit on the number of sounds that play.

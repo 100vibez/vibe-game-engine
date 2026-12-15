@@ -352,7 +352,7 @@ fn req_core_020_the_channel_names_the_iosurfaces_by_their_gpu() {
         serde_json::to_string(&store).expect("written"),
         r#"{"Surface":{"gpu":7}}"#
     );
-    assert_eq!(CHANNEL_VERSION, 2);
+    const { assert!(CHANNEL_VERSION >= 2, "version 2 added these messages") };
 }
 
 #[test]

@@ -158,7 +158,7 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 
 - A header with a search field (icon inside, placeholder "Search entities") and an Add button that opens the Create menu. Search filters rows and keeps their parents, dimmed.
 - Rows of 24 points over the full width, with a faint stripe on every second row. From the left: the caret of the children, the icon of the entity's kind, its name. At the right, on hover, on the selected row, or always when not default: the eye (visible, hidden) and the lock (selectable, locked).
-- The kind is taken from the components: camera, light, sky, character, door or trigger, mesh, collider only, empty. An entity that is disabled shows its name in `text.disabled` and its icon at 45%.
+- The kind is taken from the components: camera, light, sky, character, door or trigger, mesh, sprite, tile layer, collider only, empty. An entity that is disabled shows its name in `text.disabled` and its icon at 45%.
 - Selection: `selection` with a 2 point bar of `accent` at the left; `selection.inactive` when another pane has focus.
 - Drag to reparent: a line between rows to put the entity there, a frame on a row to make it a child.
 - Double click or F2 renames in place.

@@ -21,6 +21,7 @@ mod game_notices;
 mod game_start;
 mod import;
 mod jobs;
+mod live_edits;
 mod open_scenes;
 mod opening;
 mod outline;
@@ -66,6 +67,7 @@ pub use components::NewComponent;
 pub use entities::NewEntity;
 pub use game::PLAY_FOLDER;
 pub use import::Imported;
+pub use live_edits::UNDO_PLAY_CHANGES;
 pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
 pub(crate) use picture::{Lineage, Look, Visible};
 pub use picture::{PictureReport, UnreadableFile};
@@ -143,6 +145,8 @@ pub struct EditorSession {
     component_types: ComponentTypes,
     play_state: PlayState,
     saved_play_state: Option<SavedPlayState>,
+    /// The edits of the scene during a Play in the Viewport, and those that Stop kept.
+    live_edits: live_edits::LiveEdits,
     /// The program of the game that runs, for Play or for the component types.
     game: Option<game::GameRun>,
     /// The game that Play shows in the Viewport (ADR-0076).
@@ -218,6 +222,7 @@ impl EditorSession {
             component_types: component_types::engine_types(),
             play_state: PlayState::default(),
             saved_play_state: None,
+            live_edits: live_edits::LiveEdits::default(),
             game: None,
             viewport_game: None,
             background_build: background_build::BackgroundBuild::default(),

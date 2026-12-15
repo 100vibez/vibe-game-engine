@@ -198,6 +198,20 @@ impl CommandHistory {
         self.limit
     }
 
+    /// Puts the steps of `later`, a history of changes made after the last step of this one,
+    /// on top of this history: Undo undoes them first. When `later` has steps, the steps
+    /// that this history could redo are dropped, as after a new step, and `later`'s take
+    /// their place.
+    pub fn append(&mut self, later: CommandHistory) {
+        if later.undo_stack.is_empty() && later.redo_stack.is_empty() {
+            return;
+        }
+        self.undo_stack.extend(later.undo_stack);
+        let over = self.undo_stack.len().saturating_sub(self.limit);
+        self.undo_stack.drain(..over);
+        self.redo_stack = later.redo_stack;
+    }
+
     /// Begins a batch operation.
     ///
     /// During a batch, merging is temporarily enabled to combine

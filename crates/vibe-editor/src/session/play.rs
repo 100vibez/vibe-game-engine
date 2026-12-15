@@ -1,5 +1,7 @@
-//! Play mode: enter, pause, resume and stop, restoring the scene on stop. Play starts the
-//! program of the game on the scene, and Stop ends it (`game.rs`, ADR-0033).
+//! Play mode: enter, pause, resume and stop. Play starts the program of the game on the
+//! scene, and Stop ends it (`game.rs`, ADR-0033). Stop puts the scene back as it was before
+//! Play, but after a Play in the Viewport, whose changes it keeps (`live_edits.rs`,
+//! ADR-0115).
 
 use uuid::Uuid;
 use vibe_scene::SceneDocument;
@@ -102,11 +104,14 @@ impl EditorSession {
             scene_index,
             dirty: scene.is_dirty(),
         };
+        self.begin_live_edits();
         if !self.start_game_for_play() {
+            self.live_edits = super::live_edits::LiveEdits::default();
             return false;
         }
         self.saved_play_state = Some(saved);
         self.play_state = PlayState::Playing;
+        self.start_live_history();
         log::info!("Entered play mode");
         true
     }
@@ -152,6 +157,12 @@ impl EditorSession {
     /// scene, the selection and the camera saved by [`EditorSession::play`]. The scene has
     /// unsaved changes afterwards exactly when it had them before.
     ///
+    /// After a Play that showed the game in the Viewport, the changes of the scene made
+    /// during Play stay, as undo steps after those of before Play, and Edit > Undo Changes
+    /// Made During Play takes them all back ([`EditorSession::undo_play_changes`]); with the
+    /// preference `play.keep_edits` off the scene and its history are put back as above
+    /// (REQ-EDITOR-262).
+    ///
     /// Outside play mode it ends a program of the game that writes the component types
     /// ([`EditorSession::write_component_types`]), so that a run that does not end can be
     /// cancelled.
@@ -166,12 +177,19 @@ impl EditorSession {
             log::warn!("Cannot stop: not in play mode");
             return false;
         }
+        self.end_transform_drag();
         self.stop_game();
         self.end_viewport_game();
-        self.play_state = PlayState::Editing;
         let Some(saved) = self.saved_play_state.take() else {
+            self.play_state = PlayState::Editing;
             log::error!("No saved state to restore!");
             return false;
+        };
+        let saved = self.end_live_edits(saved);
+        self.play_state = PlayState::Editing;
+        let Some(saved) = saved else {
+            log::info!("Exited play mode, the changes of the scene kept");
+            return true;
         };
         if let Some(scene) = self.scenes.active_scene_mut() {
             *scene.document_mut() = saved.scene;

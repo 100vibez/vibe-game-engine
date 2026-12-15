@@ -1,0 +1,242 @@
+//! Edits of the scene during Play: they reach the game that plays in the Viewport, value by
+//! value (REQ-EDITOR-261, ADR-0115, ADR-0120), and Stop keeps them, or puts the scene back
+//! when the preferences say so (REQ-EDITOR-262).
+
+use vibe_scene::{EntityEdit, SceneChanges, SceneDocument, SceneEdit};
+
+use super::play::SavedPlayState;
+use super::{EditorSession, NoticeLevel};
+use crate::commands::{CommandHistory, ReplaceSceneCommand};
+
+/// The name of the step that takes back the changes made during Play.
+pub const UNDO_PLAY_CHANGES: &str = "Undo Changes Made During Play";
+
+/// Where Play shows the game, as decided when Play started.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum PlayView {
+    /// The project names no program: Play runs no game.
+    #[default]
+    NoGame,
+    /// The game plays in the Viewport: the scene stays editable and its changes reach it.
+    Viewport,
+    /// The game plays in a window of its own: the scene cannot be changed until Stop.
+    Window,
+}
+
+/// What the session keeps of the edits of a Play.
+#[derive(Default)]
+pub(super) struct LiveEdits {
+    /// Where the game of the Play plays.
+    view: PlayView,
+    /// The revision of the scene when Play started.
+    revision_at_play: u64,
+    /// The undo history of the scene from before Play. During Play the scene has a history of
+    /// the steps of the Play, so that Stop can put the one of before back.
+    history_before: Option<CommandHistory>,
+    /// After a Stop that kept the changes: what Undo Changes Made During Play puts back.
+    kept: Option<KeptChanges>,
+}
+
+/// The scene from before a Play whose changes Stop kept.
+struct KeptChanges {
+    /// The tab of the scene.
+    tab: u64,
+    /// The scene as it was before Play.
+    before: SceneDocument,
+    /// The revision of the scene at Stop: a later change ends the offer.
+    revision: u64,
+}
+
+impl EditorSession {
+    /// Whether the scene can be changed now: while editing, and while Play shows the game in
+    /// the Viewport, whose changes reach the game (REQ-EDITOR-261). The scene tabs stay with
+    /// the scene of Play all the same (REQ-EDITOR-044).
+    #[must_use]
+    pub fn scene_editable(&self) -> bool {
+        self.play_state().is_editing() || self.edits_reach_game()
+    }
+
+    /// Whether a change of the scene reaches the running game: in play mode, when Play shows
+    /// the game in the Viewport.
+    #[must_use]
+    pub fn edits_reach_game(&self) -> bool {
+        self.play_state().is_play_mode() && self.live_edits.view == PlayView::Viewport
+    }
+
+    /// Whether the game of the Play runs, or will run, in a window of its own, where changes
+    /// of the scene do not reach it.
+    #[must_use]
+    pub fn plays_in_window(&self) -> bool {
+        self.play_state().is_play_mode() && self.live_edits.view == PlayView::Window
+    }
+
+    /// Whether the game is to be started for the Viewport, with the channel.
+    pub(super) fn play_for_viewport(&self) -> bool {
+        self.live_edits.view == PlayView::Viewport
+    }
+
+    /// Decides, as Play starts, where the game plays: in the Viewport unless the preferences
+    /// say "Play in a Window", and nowhere when the project names no program.
+    pub(super) fn begin_live_edits(&mut self) {
+        let names_program = self.project.as_ref();
+        let names_program = names_program.is_some_and(|p| p.descriptor.game.is_some());
+        let view = match (names_program, self.preferences.play.in_window) {
+            (false, _) => PlayView::NoGame,
+            (true, false) => PlayView::Viewport,
+            (true, true) => PlayView::Window,
+        };
+        let revision = self
+            .scenes
+            .active_scene()
+            .map_or(0, |scene| scene.revision());
+        self.live_edits = LiveEdits {
+            view,
+            revision_at_play: revision,
+            ..LiveEdits::default()
+        };
+    }
+
+    /// Once play mode started: a game in the Viewport gets a history of the steps of the
+    /// Play, so that Stop can put the one of before back.
+    pub(super) fn start_live_history(&mut self) {
+        if self.live_edits.view != PlayView::Viewport {
+            return;
+        }
+        let Some(scene) = self.scenes.active_scene_mut() else {
+            return;
+        };
+        let history = scene.command_history_mut();
+        let during = CommandHistory::new(history.limit());
+        self.live_edits.history_before = Some(std::mem::replace(history, during));
+    }
+
+    /// Whether the scene changed since Play started, so that a game that starts now is to
+    /// get it written again.
+    pub(super) fn changed_since_play(&self) -> bool {
+        let revision = self.scenes.active_scene().map(|scene| scene.revision());
+        revision.is_some_and(|revision| revision != self.live_edits.revision_at_play)
+    }
+
+    /// Sends what a change of the scene changed to the game in the Viewport. Entities that
+    /// came or went are not sent: the game keeps those it has until the next Play.
+    pub(super) fn send_scene_changes(&mut self, changes: SceneChanges) {
+        // Step 2 of ADR-0115 (#921) sends `added` and `removed` to the game.
+        if !changes.added.is_empty() || !changes.removed.is_empty() {
+            let message = "Entities added, removed, enabled or disabled during Play are in the \
+                           scene; the running game shows them from the next Play";
+            self.notify(NoticeLevel::Warn, message);
+        }
+        if let Some(game) = self
+            .viewport_game
+            .as_mut()
+            .filter(|_| !changes.edit.is_empty())
+        {
+            game.send_edit(changes.edit);
+        }
+    }
+
+    /// Sends the moves of a frame of a gizmo drag to the game in the Viewport: for each
+    /// dragged entity, its transform before the frame and after it.
+    pub(super) fn send_drag(&mut self, moves: &[(uuid::Uuid, vibe_core::Transform)]) {
+        if !self.edits_reach_game() {
+            return;
+        }
+        let Some(document) = self.active_document() else {
+            return;
+        };
+        let moved = moves.iter().filter_map(|(id, before)| {
+            let after = document.get_entity(*id)?.transform;
+            EntityEdit::of_transform(*id, before, &after)
+        });
+        let edit = SceneEdit {
+            scene: document.id,
+            changed: moved.collect(),
+        };
+        if let Some(game) = self.viewport_game.as_mut().filter(|_| !edit.is_empty()) {
+            game.send_edit(edit);
+        }
+    }
+
+    /// Ends the edits of a Play at Stop, after a Play whose game was in the Viewport: keeps
+    /// the changes, with the step that takes them back, or, when the preferences say so,
+    /// puts the scene and its history back as they were before Play. Gives `saved` back when
+    /// the scene is to be put back.
+    pub(super) fn end_live_edits(&mut self, saved: SavedPlayState) -> Option<SavedPlayState> {
+        let live = std::mem::take(&mut self.live_edits);
+        if live.view != PlayView::Viewport {
+            return Some(saved);
+        }
+        let keep = self.preferences.play.keep_edits;
+        let scene = self.scenes.active_scene_mut()?;
+        if let Some(mut before) = live.history_before {
+            let history = scene.command_history_mut();
+            let during = std::mem::replace(history, CommandHistory::new(history.limit()));
+            if keep {
+                before.append(during);
+            }
+            *scene.command_history_mut() = before;
+        }
+        if !keep {
+            return Some(saved);
+        }
+        if same_scene(scene.document(), &saved.scene) {
+            if !saved.dirty {
+                scene.mark_clean();
+            }
+        } else {
+            self.live_edits.kept = Some(KeptChanges {
+                tab: scene.tab_id(),
+                before: saved.scene,
+                revision: scene.revision(),
+            });
+            let message = format!(
+                "Kept the changes made during Play; Edit > {UNDO_PLAY_CHANGES} takes them back"
+            );
+            self.notify(NoticeLevel::Info, message);
+        }
+        self.camera = saved.camera;
+        None
+    }
+
+    /// Whether Edit > Undo Changes Made During Play can act: after a Stop that kept changes,
+    /// on their scene, while it has not changed since.
+    #[must_use]
+    pub fn can_undo_play_changes(&self) -> bool {
+        let Some(kept) = &self.live_edits.kept else {
+            return false;
+        };
+        let scene = self.scenes.active_scene();
+        let same = scene.is_some_and(|s| s.tab_id() == kept.tab && s.revision() == kept.revision);
+        self.play_state().is_editing() && same
+    }
+
+    /// Takes back every change made during the last Play, as one undo step that Undo takes
+    /// back in turn (REQ-EDITOR-262). Returns `true` when it did.
+    pub fn undo_play_changes(&mut self) -> bool {
+        if !self.can_undo_play_changes() {
+            return false;
+        }
+        let Some(kept) = self.live_edits.kept.take() else {
+            return false;
+        };
+        let command = ReplaceSceneCommand::new(UNDO_PLAY_CHANGES, kept.before);
+        self.execute_command(Box::new(command))
+    }
+
+    /// Makes Stop keep the changes of the scene made during Play (`true`) or put the scene
+    /// back, from the next Stop on, and saves the preferences (REQ-EDITOR-262).
+    pub fn set_keep_play_edits(&mut self, keep: bool) {
+        self.preferences.play.keep_edits = keep;
+        if let Err(error) = self.save_preferences() {
+            log::warn!("The preferences are not saved: {error}");
+        }
+    }
+}
+
+/// Whether two versions of a scene hold the same.
+fn same_scene(a: &SceneDocument, b: &SceneDocument) -> bool {
+    match (serde_json::to_value(a), serde_json::to_value(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}

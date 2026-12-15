@@ -21,7 +21,7 @@ The demo's Gate, a collider with a `Door` of the game, was "Collider" under its 
 
 1. An entity with a camera, a light, a sky or a character controller keeps that kind, also with components of the game.
 2. Otherwise, an entity with a component that the engine does not describe is of the kind of that component, in words ("Door"); with several, of the first by name.
-3. An entity with neither keeps the kind of REQ-EDITOR-125 (mesh, sprite, collider, empty, entity).
+3. An entity with neither keeps the kind of REQ-EDITOR-125 (mesh, sprite, tile layer, collider, empty, entity).
 
 ## Verification
 

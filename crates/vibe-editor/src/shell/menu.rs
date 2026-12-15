@@ -7,6 +7,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use crate::session::UNDO_PLAY_CHANGES;
+
 use super::actions::Action;
 use super::layout::LayoutPreset;
 use super::{layout, EditorShell, Pane};
@@ -27,6 +29,7 @@ impl EditorShell {
             ui.menu_button("Edit", |ui| {
                 self.item(ui, Action::Undo, "Undo");
                 self.item(ui, Action::Redo, "Redo");
+                self.item(ui, Action::UndoPlayChanges, UNDO_PLAY_CHANGES);
                 ui.separator();
                 self.item(ui, Action::Copy, "Copy");
                 self.item(ui, Action::Paste, "Paste");
@@ -59,7 +62,23 @@ impl EditorShell {
         self.autosave_interval_menu(ui);
         ui.separator();
         self.play_in_window_item(ui);
+        self.keep_edits_item(ui);
         self.build_in_background_item(ui);
+    }
+
+    /// Settings > Keep Edits Made During Play: shown selected while Stop keeps the changes of
+    /// the scene made while the game played in the Viewport (REQ-EDITOR-262).
+    fn keep_edits_item(&mut self, ui: &mut egui::Ui) {
+        let on = self.session.preferences.play.keep_edits;
+        let item = ui.add(egui::Button::selectable(on, "Keep Edits Made During Play"));
+        let item = item.on_hover_text(
+            "Stop keeps the changes of the scene made while the game played in the Viewport; \
+             Edit > Undo Changes Made During Play takes them back. Off, Stop puts the scene \
+             back as it was before Play",
+        );
+        if item.clicked() {
+            self.session.set_keep_play_edits(!on);
+        }
     }
 
     /// Settings > Play in a Window: shown selected while Play shows the game in a window of

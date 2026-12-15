@@ -59,6 +59,7 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
             (icons::CHARACTER, tokens::KIND_CHARACTER)
         }
         "Sprite" | "SpriteAnimation" => (icons::TEXTURE, tokens::KIND_TEXTURE),
+        "TileLayer" => (icons::TILE_LAYER, tokens::KIND_TEXTURE),
         _ => (icons::SCRIPT, tokens::TEXT_SECONDARY),
     }
 }
