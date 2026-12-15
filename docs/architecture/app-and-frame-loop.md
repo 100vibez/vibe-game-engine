@@ -8,7 +8,7 @@ The order of systems inside a phase, events and the fixed step are described in 
 
 `App::new()` gives an app with an empty world and these parts of the engine, and nothing else:
 
-- the resources `Time`, `Clock`, `FixedTime`, `CursorGrab` and `InputSource`;
+- the resources `Time`, `Clock`, `FixedTime`, `CursorGrab`, `InputSource` and `EndRequest`;
 - the event type `WindowReport`, which carries what the window reported;
 - three systems in the phase `Input`: the one that writes `Time`, the one that drops the events that every reader has had, and the one that turns a new size of the window into the resource `PendingResize`.
 
@@ -25,7 +25,9 @@ An app made this way has no input state and draws nothing. Plugins add the rest.
 | `insert_resource(value)` | Puts a resource into the world, in place of one of the same type |
 | `world()`, `world_mut()` | The world |
 | `update()` | Runs one frame, without a window |
-| `run()` | Opens the window and runs frames until it is closed |
+| `run()` | Opens the window and runs frames until it is closed or a system asks to end ([Ending the app](#ending-the-app)) |
+| `run_without_window()` | Runs frames without a window until a system asks to end |
+| `end_asked()` | Whether a system asked to end |
 | `systems()` | The phases, each with the names of its systems in the order in which they run |
 | `check_order(true)`, `unordered_systems()` | Look for systems of one phase that change the same data with no order between them |
 
@@ -91,11 +93,36 @@ The loop then handles what the window reports ([REQ-CORE-013](../requirements/co
 | The window reports | The loop |
 |---|---|
 | That it is to be closed | Ends the loop |
-| That it is to be redrawn | Runs one frame with `App::update`, then asks for the next redraw |
+| That it is to be redrawn | Runs one frame with `App::update`, then asks for the next redraw. After a frame in which a system asked to end, it ends the loop instead |
 | A key, a move of the pointer, that it entered or left the window, a motion of the mouse itself, a mouse button, the wheel, a touch, a new size, a change of focus | Sends it into the world as a `WindowReport` event. While a recording of input plays (`InputSource::Recording`), only a new size |
 | Anything else | Nothing |
 
 The loop changes nothing else in the world; it reads only `InputSource`. Time, input and the new size are written by systems of the frame, so a test that calls `App::update` and sends `WindowReport` events by hand gets the same state as a game with a window.
+
+## Ending the app
+
+A system asks the app to end with the resource `EndRequest` ([REQ-CORE-024](../requirements/core/REQ-CORE-024.md)):
+
+```rust
+use vibe_engine::core::EndRequest;
+use vibe_engine::prelude::*;
+
+fn quit_on_escape(keyboard: Res<Keyboard>, mut end: ResMut<EndRequest>) {
+    if keyboard.just_pressed(KeyCode::Escape) {
+        end.ask();
+    }
+}
+```
+
+The frame in which it asks runs to its end: every phase, the systems that run after the one that asked, and the picture. A system with work to do before the end, such as saving, reads `EndRequest::is_asked` in that frame. Then no frame follows:
+
+| Where the game runs | What happens |
+|---|---|
+| In its window, `App::run` | The loop ends, the window closes, the world is dropped and `run` returns. A sound that plays stops when the world is dropped |
+| Without a window, `App::run_without_window` | It returns. The app and its world are kept |
+| In the editor's Viewport | The program of the game ends, and the editor leaves Play as Stop does, with the notice "The game ended" |
+
+`App::update` does not read the request: a test that calls it runs as many frames as it calls, and reads `App::end_asked`. Nothing takes the request back. A plugin has no step of its own at the end; what it keeps in the world is dropped with the world.
 
 ## One frame
 
@@ -153,11 +180,10 @@ While the phase `FixedStep` runs, `Time::delta` is the length of one step, `Fixe
 
 ## Without a window
 
-`App::update` runs a frame without a window, for tests and tools. The drawing system of `setup_renderer` waits for a `WindowHandle`, so it draws nothing then. `Game::into_app` gives the app of a game without opening a window; its first update loads the scene and runs the startup systems.
+`App::update` runs a frame without a window, for tests and tools. `App::run_without_window` runs frames until a system asks to end. The drawing system of `setup_renderer` waits for a `WindowHandle`, so it draws nothing then. `Game::into_app` gives the app of a game without opening a window; its first update loads the scene and runs the startup systems.
 
 ## Known limitations
 
-- A system cannot end the loop. Only closing the window does.
 - `WindowConfig` is read once, when the window is created, and its `vsync` once, when the renderer is created. Changing the resource later has no effect.
 - There is no full screen mode in `WindowConfig`.
 - A game cannot add a phase.

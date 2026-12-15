@@ -1,5 +1,6 @@
 //! The loop of a game that the editor plays in its Viewport: it runs the frames of the app
-//! without a window, as the editor's messages allow (REQ-CORE-019, REQ-INPUT-019).
+//! without a window, as the editor's messages allow (REQ-CORE-019, REQ-INPUT-019), until the
+//! editor closes the channel or the game asks to end (REQ-CORE-024).
 
 use std::time::Duration;
 
@@ -35,8 +36,8 @@ pub(crate) fn run_app(app: App) {
 }
 
 /// Runs `app` for the editor at the other end of `variable`, the value of
-/// [`EDITOR_CHANNEL`], without a window, until the editor closes the channel. A game that
-/// cannot reach the editor ends the process with the exit code 1.
+/// [`EDITOR_CHANNEL`], without a window, until the editor closes the channel or the game asks
+/// to end. A game that cannot reach the editor ends the process with the exit code 1.
 fn run(app: App, variable: &str) {
     let link = match Link::connect(variable) {
         Ok(link) => link,
@@ -50,7 +51,9 @@ fn run(app: App, variable: &str) {
     run_with(app, link, Box::new(ChosenSender::new(key)));
 }
 
-/// Runs `app` over `link`, with frames of `sender`, until the channel closes.
+/// Runs `app` over `link`, with frames of `sender`, until the channel closes or a system of
+/// the game asks to end (REQ-CORE-024). The game then ends, and the editor leaves Play, as
+/// it does when a game in a window of its own ends.
 pub(super) fn run_with(
     mut app: App,
     mut link: Link<ToEditor, ToGame>,
@@ -59,7 +62,11 @@ pub(super) fn run_with(
     app.insert_resource(PlayInEditor::new(sender));
     let mut player = Player::default();
     while player.step(&mut app, &mut link) {}
-    log::info!("The editor closed the channel");
+    if app.end_asked() {
+        log::info!("The game asked to end");
+    } else {
+        log::info!("The editor closed the channel");
+    }
 }
 
 /// What the loop keeps from one frame to the next.
@@ -77,7 +84,8 @@ pub(super) struct Player {
 
 impl Player {
     /// Hands the frames that are in place to the editor, takes the messages that came, and
-    /// runs a frame when the game may start one. Returns `false` once the channel is closed.
+    /// runs a frame when the game may start one. Returns `false` once the channel is closed,
+    /// or after the frame in which a system asked to end.
     ///
     /// The GPU reads a frame back while the game runs its next frame. While the game may not
     /// start a frame, the loop waits for the GPU and for the editor in turns.
@@ -111,7 +119,7 @@ impl Player {
         let started = play(app.world()).started;
         self.update(app);
         self.idle = play(app.world()).started == started;
-        self.send_news(app.world_mut(), link)
+        self.send_news(app.world_mut(), link) && !app.end_asked()
     }
 
     /// Runs a frame of the app. The first spawns the scene of Play, and then the edits that
