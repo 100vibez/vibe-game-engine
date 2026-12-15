@@ -191,7 +191,8 @@ fn assert_same_light(top: [f64; 2], perspective: [f64; 2], what: &str) {
 /// REQ-EDITOR-144, criterion 6: the Top view of a floor in the sun has the light of the same
 /// floor seen straight down in perspective from the same distance, in the sun and in the
 /// shadow of a box. Without the air of the sky, which lies between the floor and the plane of
-/// the camera (REQ-RND-055), it has that light from any distance (issue #791).
+/// the camera (REQ-RND-055), and without bloom, which works on the screen, it has that light
+/// from any distance (issue #791).
 #[test]
 fn req_editor_144_an_orthographic_view_has_the_light_of_perspective() {
     let dir = TempDir::new().expect("temp dir");
@@ -205,8 +206,11 @@ fn req_editor_144_an_orthographic_view_has_the_light_of_perspective() {
     let top = top_light(&mut viewport, &mut shell, true, 15.0);
     assert_same_light(top, perspective, "15 m");
 
+    // Bloom spreads a part of the light over a distance on the screen (ADR-0126): from
+    // 150 m the shade is a tenth of its size from 15 m, and the sun around it fills more of it.
     let mut choices = shell.session.render_choices().clone();
     choices.aerial_perspective = false;
+    choices.bloom = false;
     assert!(shell.session.set_render_choices(choices));
     let perspective = top_light(&mut viewport, &mut shell, false, 15.0);
     for distance in [15.0, 150.0] {

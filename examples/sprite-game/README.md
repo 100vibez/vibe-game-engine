@@ -56,7 +56,8 @@ the pictures. The colours are those of the pictures: the plum of the character's
 outline, the greens of the meadow, the gold of a star for the button with the focus. Every
 panel is opaque, so nothing of the meadow crosses a button or a letter; behind the pause menu
 a dark layer, a menu with an empty label and a panel larger than the screen, covers the picture
-by half.
+by half. Quit asks the engine to end with `EndRequest`: the frame ends, the window closes and
+`run` returns.
 
 **Pause.** `SpriteAnimation::paused` stops the frames of the character and the stars. The
 systems of the game return early unless the meadow is played; the camera and the time stand.
@@ -66,11 +67,10 @@ back, set the score and the time to zero, and put the character at the start, lo
 
 ## What the engine does not do yet
 
-The game works around four gaps of the engine. When they are closed, the workarounds go.
+The game works around three gaps of the engine. When they are closed, the workarounds go.
 
 | Issue | Gap | What the game does |
 |---|---|---|
-| #945 | A game cannot ask to end | Quit sets `QuitAsked`; `EndOnQuit`, which only `main` adds, calls `std::process::exit` |
 | #946 | Menus are drawn in units of the window, not in the pixels of a view of a fixed size | `src/pixel_look.rs` sets every length to whole pixels of the picture, with a pixel font of its own |
 | #947 | No event when the focus of a menu moves, and no group of systems for a game's menu input | `hear_the_focus` watches `MenuState`; the menus are not modal, and W and S move the focus in `Update` |
 | #948 | The entity of a sound that has ended is not despawned | Each effect is despawned after 2 s, longer than the longest |

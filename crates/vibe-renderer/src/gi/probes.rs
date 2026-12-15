@@ -11,6 +11,7 @@ use wgpu::{
 use crate::shader;
 
 use super::grid::{ProbeGridUniform, MAX_PROBES, PROBES_PER_FRAME, RAYS_PER_PROBE};
+use super::volumes::{ProbeVolumeUniform, VolumeLayout, MAX_VOLUMES};
 use super::Bvh;
 use crate::work::{CountedDevice, CountedQueue};
 
@@ -20,6 +21,8 @@ const LIGHT_PIXELS: u32 = 8;
 const DEPTH_PIXELS: u32 = 16;
 /// Size of a `ProbeState` of the shader.
 const STATE_SIZE: u64 = 32;
+/// The buffers grow for the probes of volumes by this many probes at a time.
+const VOLUME_STEP: u32 = 1024;
 
 /// What surfaces read. It is the same from frame to frame.
 #[derive(Clone)]
@@ -28,10 +31,14 @@ pub struct ProbeResources {
     pub states: Arc<Buffer>,
     pub light: Arc<TextureView>,
     pub depth: Arc<TextureView>,
+    /// The volumes, in the order in which they are read (`ProbeVolumeUniform`, ADR-0119).
+    pub volumes: Arc<Buffer>,
+    /// Probes that they hold.
+    capacity: u32,
 }
 
 impl ProbeResources {
-    fn new(device: &Device, probes: u32, grid: &ProbeGridUniform) -> Self {
+    fn new(device: &Device, probes: u32) -> Self {
         let picture = |label, pixels: u32| {
             let texture = device.make_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
@@ -50,16 +57,26 @@ impl ProbeResources {
             });
             Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()))
         };
+        let empty: ProbeGridUniform = bytemuck::Zeroable::zeroed();
         let grid = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Probe Grid"),
-            contents: bytemuck::bytes_of(grid),
+            contents: bytemuck::bytes_of(&empty),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        // Zeros, as every new buffer, until volumes are set.
+        let volumes = device.make_buffer(&wgpu::BufferDescriptor {
+            label: Some("Probe Volumes"),
+            size: (MAX_VOLUMES * size_of::<ProbeVolumeUniform>()) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
         Self {
             grid: Arc::new(grid),
             states: Arc::new(storage(device, "Probe States", probes, STATE_SIZE)),
             light: picture("Probe Light", LIGHT_PIXELS),
             depth: picture("Probe Depth", DEPTH_PIXELS),
+            volumes: Arc::new(volumes),
+            capacity: probes,
         }
     }
 }
@@ -72,7 +89,7 @@ pub struct LightSources<'a> {
     pub sky_sampler: &'a Sampler,
 }
 
-/// Measures the light at the probes of a grid.
+/// Measures the light at the probes of a grid and of its volumes.
 pub struct Probes {
     resources: ProbeResources,
     sampler: Sampler,
@@ -83,6 +100,7 @@ pub struct Probes {
     update_light: ComputePipeline,
     update_depth: ComputePipeline,
     update_state: ComputePipeline,
+    update_layout: BindGroupLayout,
     update_group: BindGroup,
     /// Boxes and triangles of the scene.
     scene: Option<(Buffer, Buffer)>,
@@ -92,8 +110,7 @@ impl Probes {
     /// Creates the probes and their pipelines.
     #[must_use]
     pub fn new(device: &Device) -> Self {
-        let empty = bytemuck::Zeroable::zeroed();
-        let resources = ProbeResources::new(device, MAX_PROBES, &empty);
+        let resources = ProbeResources::new(device, MAX_PROBES);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Probe Sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -104,6 +121,7 @@ impl Probes {
 
         let trace = [
             shader_file!("probe_trace.wgsl"),
+            shader_file!("probes_volumes.wgsl"),
             shader_file!("probes.wgsl"),
             shader_file!("probe_common.wgsl"),
             shader_file!("octahedral.wgsl"),
@@ -120,14 +138,20 @@ impl Probes {
         let update_module = shader::create_shader_module(device, &update, "Probe Update");
         let update_layout = update_layout(device);
         let update = |entry| compute_with(device, &update_module, entry, Some(&update_layout));
+        let (update_light, update_depth, update_state) = (
+            update("update_light"),
+            update("update_depth"),
+            update("update_state"),
+        );
         Self {
             read_group: create_read_group(device, &trace, &resources, &sampler),
             sources_layout: trace.get_bind_group_layout(1),
             update_group: create_update_group(device, &update_layout, &resources, &rays),
+            update_layout,
             trace,
-            update_light: update("update_light"),
-            update_depth: update("update_depth"),
-            update_state: update("update_state"),
+            update_light,
+            update_depth,
+            update_state,
             resources,
             sampler,
             rays,
@@ -162,6 +186,21 @@ impl Probes {
             create("Trace Boxes", bytemuck::cast_slice(&bvh.nodes)),
             create("Trace Triangles", bytemuck::cast_slice(&bvh.triangles)),
         ));
+    }
+
+    /// Makes room for the probes of `volumes` and hands them to the shaders. When the
+    /// buffers grow, every probe begins anew in them; they do not shrink.
+    pub fn set_volumes(&mut self, device: &Device, queue: &Queue, volumes: &VolumeLayout) {
+        let needed = MAX_PROBES + volumes.probes().next_multiple_of(VOLUME_STEP);
+        if needed > self.resources.capacity {
+            self.resources = ProbeResources::new(device, needed);
+            self.read_group =
+                create_read_group(device, &self.trace, &self.resources, &self.sampler);
+            self.update_group =
+                create_update_group(device, &self.update_layout, &self.resources, &self.rays);
+        }
+        let uniform = volumes.uniform();
+        queue.upload_buffer(&self.resources.volumes, 0, bytemuck::cast_slice(&uniform));
     }
 
     /// Switches the probes off for surfaces.
@@ -293,6 +332,7 @@ fn create_read_group(
         wgpu::BindingResource::TextureView(&resources.light),
         wgpu::BindingResource::TextureView(&resources.depth),
         wgpu::BindingResource::Sampler(sampler),
+        resources.volumes.as_entire_binding(),
     ];
     group(device, &trace.get_bind_group_layout(0), bindings)
 }
@@ -318,6 +358,7 @@ fn update_layout(device: &Device) -> BindGroupLayout {
         writable(),
         picture(),
         picture(),
+        buffer(wgpu::BufferBindingType::Storage { read_only: true }),
     ];
     let entries: Vec<_> = (0..)
         .zip(types)
@@ -343,13 +384,13 @@ fn create_update_group(
     let light = storage(
         device,
         "Probe Light Memory",
-        MAX_PROBES * LIGHT_PIXELS.pow(2),
+        resources.capacity * LIGHT_PIXELS.pow(2),
         16,
     );
     let depth = storage(
         device,
         "Probe Depth Memory",
-        MAX_PROBES * DEPTH_PIXELS.pow(2),
+        resources.capacity * DEPTH_PIXELS.pow(2),
         8,
     );
     let bindings = [
@@ -360,6 +401,7 @@ fn create_update_group(
         depth.as_entire_binding(),
         wgpu::BindingResource::TextureView(&resources.light),
         wgpu::BindingResource::TextureView(&resources.depth),
+        resources.volumes.as_entire_binding(),
     ];
     group(device, layout, bindings)
 }

@@ -29,11 +29,12 @@ struct ToneMappingUniform {
     gamma: f32,
     /// White point for extended Reinhard operator.
     white_point: f32,
-    /// Bloom intensity multiplier.
+    /// The weight of bloom when it is mixed into the picture.
     bloom_intensity: f32,
     /// 1.0 if the shader must encode to sRGB, 0.0 if the target does.
     encode_srgb: f32,
-    _padding1: f32,
+    /// From the bloom texture, a sum of its levels, to their average.
+    bloom_scale: f32,
     _padding2: f32,
 }
 
@@ -247,8 +248,9 @@ fn glowing(in: VertexOutput) -> vec3<f32> {
     // The picture has the size of the target. Its pixel is read as it is, because a filter may
     // add a little of the pixels beside it, which shows next to a hard edge.
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
-    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
-    return scene + bloom * params.bloom_intensity;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb * params.bloom_scale;
+    // The glow is a part of the light that is spread around, so it adds none (ADR-0126).
+    return mix(scene, bloom, params.bloom_intensity);
 }
 
 /// Converts exposed light to displayable colours.

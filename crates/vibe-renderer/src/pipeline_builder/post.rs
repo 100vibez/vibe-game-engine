@@ -182,8 +182,10 @@ fn read_exposure(pass: RenderPassBuilder, targets: &FrameTargets) -> RenderPassB
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ToneSettings {
     pub curve: Tonemapping,
-    /// How strongly bloom is added, when there is bloom.
+    /// The weight of bloom in the picture, when there is bloom.
     pub bloom_intensity: f32,
+    /// The levels of bloom that its texture adds up.
+    pub bloom_levels: u32,
     /// The exposure in stops of the output.
     pub exposure: f32,
     /// How bright regions get an exposure of their own, when they do.
@@ -194,6 +196,7 @@ impl ToneSettings {
     fn apply(self, pass: &mut TonemapPass) {
         pass.set_mode(self.curve);
         pass.set_bloom_intensity(self.bloom_intensity);
+        pass.set_bloom_levels(self.bloom_levels);
         pass.set_exposure(2.0_f32.powf(self.exposure));
         if let Some(local) = self.local {
             pass.set_local_exposure(local);

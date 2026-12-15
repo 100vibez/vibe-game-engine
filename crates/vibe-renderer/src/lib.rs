@@ -85,6 +85,7 @@ pub use error::{RenderError, SurfaceError};
 pub use feature::{Reads, RenderFeature};
 pub use fixed_view::FixedView;
 pub use game_feature::{Added, GameFeature, Point};
+pub use gi::{ProbeVolume, VolumePlace};
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{

@@ -65,7 +65,6 @@ impl Plugin for GamePlugin {
         app.insert_resource(mode::Round::default());
         app.insert_resource(camera::Drift::default());
         app.insert_resource(pixel_look::PixelSize::default());
-        app.insert_resource(menus::QuitAsked::default());
         app.add_startup_system(bind_keys);
         app.add_startup_system(field::grow_field);
         app.add_startup_system(stars::drop_stars);
@@ -95,25 +94,6 @@ impl Plugin for GamePlugin {
             sound::end_effects,
         );
         app.add_system((menus.chain(), meadow.chain(), after.chain()).chain());
-    }
-}
-
-/// Ends the program when the player pressed Quit on the title screen. `main` adds it; the
-/// tests leave it out, and read [`menus::QuitAsked`].
-///
-/// The engine has no way yet for a game to close its window (issue #945), so this ends the
-/// process.
-pub struct EndOnQuit;
-
-impl Plugin for EndOnQuit {
-    fn build(&self, app: &mut App) {
-        app.add_system(end_on_quit.after(sound::end_effects));
-    }
-}
-
-fn end_on_quit(quit: Res<menus::QuitAsked>) {
-    if quit.0 {
-        std::process::exit(0);
     }
 }
 

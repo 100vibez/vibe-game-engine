@@ -28,6 +28,7 @@ mod buffers;
 mod parallax;
 mod pixel_art;
 mod reflection_probes;
+mod sky;
 mod sprites;
 mod texts;
 mod tiles;
@@ -386,17 +387,6 @@ fn copy_of_material(
     }
 }
 
-/// The sky of the scene, if it has one, and the handle of its picture.
-fn get_skybox(world: &mut World) -> Option<(Skybox, Option<AssetId>)> {
-    let root = asset_paths::root_of(world);
-    with_names(world, |world, names| {
-        let mut query = world.query::<&Skybox>();
-        let sky = query.iter(world).next()?;
-        let picture = asset_paths::picture_id(names, sky);
-        Some((asset_paths::skybox(&root, sky), picture))
-    })
-}
-
 /// Aggregated scene data extracted from ECS, ready for GPU upload.
 ///
 /// This struct holds all the data needed to render a frame, collected from
@@ -418,6 +408,8 @@ pub(crate) struct ExtractedSceneData {
     pub sky_picture: Option<AssetId>,
     /// The reflection probes, in their places.
     pub reflection_probes: Vec<vibe_renderer::ProbePlace>,
+    /// The volumes of light probes, in their places.
+    pub probe_volumes: Vec<vibe_renderer::VolumePlace>,
     /// The assets that the copies name which were made in this frame. A world without the
     /// systems of the assets loads them from this list.
     pub named: Vec<Named>,
@@ -452,7 +444,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     let lights = collect_lights(world);
     let lighting = build_lighting(&lights);
     let entities = collect_renderable_entities(world);
-    let (skybox, sky_picture) = get_skybox(world).unzip();
+    let (skybox, sky_picture) = sky::get_skybox(world).unzip();
     let mut named = match world.get_resource_mut::<ExtractionCache>() {
         Some(mut cache) => std::mem::take(&mut cache.named),
         None => Vec::new(),
@@ -485,6 +477,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         skybox,
         sky_picture: sky_picture.flatten(),
         reflection_probes: reflection_probes::collect_reflection_probes(world),
+        probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,
         fog,
         texts,

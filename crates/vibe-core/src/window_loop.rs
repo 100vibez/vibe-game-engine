@@ -1,5 +1,6 @@
 //! The loop of the window: it hands over what the window reported and runs the frames
-//! (REQ-CORE-013). It changes nothing else in the world.
+//! (REQ-CORE-013), until the window is closed or a system asks to end (REQ-CORE-024). It
+//! changes nothing else in the world.
 
 use crate::ecs::{Commands, EventReader};
 use crate::input_gate::InputGate;
@@ -15,7 +16,8 @@ use winit::{
     window::{Window, WindowId},
 };
 
-/// Opens the window and runs the app until the window is closed.
+/// Opens the window and runs the app until the window is closed or a system asks to end.
+/// On return the app is dropped: the window closes, and so does every resource of the world.
 pub(crate) fn run(app: App) {
     let event_loop = EventLoop::new().expect("Failed to create event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
@@ -202,9 +204,16 @@ impl ApplicationHandler for AppRunner {
                 event_loop.exit();
             }
             WindowEvent::RedrawRequested => {
-                // One frame: every phase, from the clock to the picture.
+                // One frame: every phase, from the clock to the picture. None follows the
+                // frame in which a system asked to end (REQ-CORE-024).
+                if self.app.end_asked() {
+                    return;
+                }
                 self.app.update();
-                if let Some(window) = &self.window {
+                if self.app.end_asked() {
+                    log::info!("The game asked to end, exiting application");
+                    event_loop.exit();
+                } else if let Some(window) = &self.window {
                     window.request_redraw();
                 }
             }
@@ -246,7 +255,10 @@ impl ApplicationHandler for AppRunner {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
-        // Request a redraw to keep the loop running
+        // Request a redraw to keep the loop running, until a system asked to end
+        if self.app.end_asked() {
+            return;
+        }
         if let Some(window) = &self.window {
             window.request_redraw();
         }
