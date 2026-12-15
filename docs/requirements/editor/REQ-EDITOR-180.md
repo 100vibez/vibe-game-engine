@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | Medium |
 | Status | Implemented |
-| Source | Issue #747; REQ-EDITOR-170; `docs/decisions/ADR-0071-the-grid-worked-out-for-each-pixel.md` |
+| Source | Issues #747 and #817; REQ-EDITOR-170; `docs/decisions/ADR-0071-the-grid-worked-out-for-each-pixel.md` |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -33,6 +33,7 @@ Lines of the GPU (the old way) cannot be narrowed below a pixel or faded by thei
 4. The line of the X axis is red and that of the Z axis blue, in the colours of the axes of the theme; in a view of X and Y, the line of the Y axis is green.
 5. In perspective the grid lies in the plane Y = 0. An orthographic view lays it across the axis the camera looks along most: Top and Bottom on Y = 0, Front and Back on Z = 0, Right and Left on X = 0.
 6. Lines are at least one pixel wide, and as wide in points at 2 pixels to a point as at 1.
+7. The grid is hidden by what stands above its plane and seen on what lies in it, in both projections. In orthographic projection it counts 2 millimetres nearer than it is: in the Top and Front views a box whose face is 1 centimetre above the plane hides the grid. Where a floor's face lies in the plane, the lines are drawn over it with no gaps, in perspective and in orthographic projection from 10 and 65 metres.
 
 ## Verification
 
@@ -46,9 +47,12 @@ GPU tests with no window in `crates/vibe-editor/tests/viewport_renderer/grid.rs`
 | 4 | `req_editor_180_the_axes_have_their_colours`, `req_editor_180_a_view_from_the_front_has_the_grid_facing_it`, and `req_editor_071_the_grid_has_the_same_colour_in_any_light` |
 | 5 | `req_editor_180_the_plane_faces_an_orthographic_view`, `req_editor_180_a_view_from_the_front_has_the_grid_facing_it` |
 | 6 | `req_editor_180_no_line_is_finer_than_a_pixel` |
+| 7 | `req_editor_180_a_box_above_the_plane_hides_the_grid_in_orthographic_views`, `req_editor_180_a_floor_in_the_plane_shows_the_whole_grid`, and the unit test `req_editor_180_the_grid_is_lifted_by_millimetres_in_orthographic_projection` |
 
 Inspection: screenshots of the real editor at 1x and 2x, from the start view of a new scene and of the demo project, and in the orthographic views.
 
 ## Notes
 
 The grid is drawn by the editor into the engine's finished picture, as before (REQ-EDITOR-071). It writes the depth of the point it shows, so that a mesh in front of it hides it, and lies in front of the sky beyond the camera's far plane.
+
+The depth is taken a little nearer, so that a floor in the plane does not hide the grid where the two depths round differently. In perspective the margin is 0.2 % of the distance, because the precision of the depth falls with the square of the distance. In orthographic projection the depth is linear in the distance and as precise near as far, and the margin is 2 millimetres. It was the same share of the depth's range as in perspective, which an orthographic view spreads over the 1,020 metres between its near and far planes: 20 centimetres, so that a manhole cover and the curbs of the demo's courtyard showed the grid across them in the Top view (issue #817). The rays of an orthographic view were already parallel to the view.
