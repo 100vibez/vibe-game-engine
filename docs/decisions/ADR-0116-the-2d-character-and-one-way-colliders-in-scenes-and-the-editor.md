@@ -1,4 +1,4 @@
-# ADR-0115: The 2D character and one-way colliders are written in scene files, and the editor shows 2D colliders and characters as those of 3D
+# ADR-0116: The 2D character and one-way colliders are written in scene files, and the editor shows 2D colliders and characters as those of 3D
 
 | Field | Value |
 |---|---|

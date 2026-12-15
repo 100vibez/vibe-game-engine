@@ -541,7 +541,7 @@ A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register
 | `PassOneWay` | `{}`: no `OneWay` collider holds the body or the character of the entity |
 | `TileColliders` | Optionally `friction`, and `one_way` (`true` for platforms solid from above only): the [tile layer](#tilelayer) of the entity is solid ([Colliders from tile maps](../systems/physics.md#colliders-from-tile-maps)) |
 
-A field that is left out takes the default of the `vibe-physics-2d` type, or of `TileColliders`. `OneWay`, `PassOneWay` and `TileColliders` have no 3D form, so their names have no `2d` ([ADR-0115](../decisions/ADR-0115-the-2d-character-and-one-way-colliders-in-scenes-and-the-editor.md)). `ExternalImpulse2d` is not in a scene, as `ExternalImpulse` is not; nor are `CharacterMotion` and `CharacterState`, which the game sets and reads while it runs.
+A field that is left out takes the default of the `vibe-physics-2d` type, or of `TileColliders`. `OneWay`, `PassOneWay` and `TileColliders` have no 3D form, so their names have no `2d` ([ADR-0116](../decisions/ADR-0116-the-2d-character-and-one-way-colliders-in-scenes-and-the-editor.md)). `ExternalImpulse2d` is not in a scene, as `ExternalImpulse` is not; nor are `CharacterMotion` and `CharacterState`, which the game sets and reads while it runs.
 
 | Shape | Data |
 |---|---|

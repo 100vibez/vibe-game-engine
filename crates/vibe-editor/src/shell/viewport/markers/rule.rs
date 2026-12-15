@@ -12,7 +12,7 @@ use crate::session::Lineage;
 use crate::shell::hierarchy::{is_sensor, Kind, COLLIDERS};
 
 /// The components that give an entity no more than a part in physics: a shape that collides,
-/// and how it moves, in 3D and in 2D (ADR-0115).
+/// and how it moves, in 3D and in 2D (ADR-0116).
 const PHYSICS: [&str; 20] = [
     "Collider",
     "RigidBody",

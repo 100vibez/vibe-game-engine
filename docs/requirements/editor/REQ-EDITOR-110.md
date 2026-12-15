@@ -32,4 +32,4 @@ Unit tests `req_editor_110_*` and `req_editor_220_*` in `crates/vibe-editor/src/
 
 The kind "door or trigger" of the design page is a sensor collider: whether a component of the game is a door is not known to the engine.
 
-**Physics in 2D (issue #902).** An entity whose only collider or character is of the 2D crate had no kind of its own: the editor registers the 2D components as the engine's, and the kinds looked for the 3D names. A 2D collider and a 2D character now have the kinds of 3D, as does the header of the Inspector ([ADR-0115](../../decisions/ADR-0115-the-2d-character-and-one-way-colliders-in-scenes-and-the-editor.md)).
+**Physics in 2D (issue #902).** An entity whose only collider or character is of the 2D crate had no kind of its own: the editor registers the 2D components as the engine's, and the kinds looked for the 3D names. A 2D collider and a 2D character now have the kinds of 3D, as does the header of the Inspector ([ADR-0116](../../decisions/ADR-0116-the-2d-character-and-one-way-colliders-in-scenes-and-the-editor.md)).

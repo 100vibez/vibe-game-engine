@@ -35,4 +35,4 @@ Unit tests `req_editor_149_*` in `crates/vibe-editor/src/shell/viewport/markers/
 
 The kinds of the Hierarchy gained a reflection probe and a sound (REQ-EDITOR-110), so that their markers have icons of their own. A rigid body, which the engine registers without describing its fields, made the Hierarchy and the markers take a collider for a component of the game; the kind now counts every component that the engine registers as the engine's.
 
-**Physics in 2D (issue #902).** The 2D shape of something that draws had a marker, because the rule looked for `Collider` only ([ADR-0115](../../decisions/ADR-0115-the-2d-character-and-one-way-colliders-in-scenes-and-the-editor.md)).
+**Physics in 2D (issue #902).** The 2D shape of something that draws had a marker, because the rule looked for `Collider` only ([ADR-0116](../../decisions/ADR-0116-the-2d-character-and-one-way-colliders-in-scenes-and-the-editor.md)).

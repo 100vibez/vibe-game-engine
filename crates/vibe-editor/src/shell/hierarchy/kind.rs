@@ -11,10 +11,10 @@ use vibe_scene::{ComponentKind, ComponentTypes, EntityData};
 use super::super::icons;
 use super::super::theme::tokens;
 
-/// The components that make an entity a character, in 3D and in 2D (ADR-0115).
+/// The components that make an entity a character, in 3D and in 2D (ADR-0116).
 pub(crate) const CHARACTERS: [&str; 2] = ["CharacterController", "CharacterController2d"];
 
-/// The components that give an entity a collider, in 3D and in 2D (ADR-0115).
+/// The components that give an entity a collider, in 3D and in 2D (ADR-0116).
 pub(crate) const COLLIDERS: [&str; 2] = ["Collider", "Collider2d"];
 
 /// The names of the light components, with the kind of each.
