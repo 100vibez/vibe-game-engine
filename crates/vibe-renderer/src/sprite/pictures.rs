@@ -1,4 +1,4 @@
-//! The pictures of a draw call of sprites, bound together (ADR-0099).
+//! The pictures of a draw call of sprites, bound together (ADR-0102).
 
 use std::collections::HashMap;
 

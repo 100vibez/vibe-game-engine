@@ -1,5 +1,5 @@
 //! The draw calls of the sprites: neighbours in the order that show no more than
-//! [`PICTURES_PER_DRAW`] pictures together are one (ADR-0099).
+//! [`PICTURES_PER_DRAW`] pictures together are one (ADR-0102).
 
 use std::ops::Range;
 

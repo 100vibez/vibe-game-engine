@@ -41,6 +41,6 @@ Tests of pictures are in `crates/vibe-engine/tests/render_features/sprites/`.
 
 ## Notes
 
-Since issue #632 (ADR-0099), only the rows that changed are sent, and a row has 72 bytes: the place of its picture among the pictures of its draw call was added.
+Since issue #632 (ADR-0102), only the rows that changed are sent, and a row has 72 bytes: the place of its picture among the pictures of its draw call was added.
 
 The time to read and sort 10,000 sprites that all move is measured by `time_of_ten_thousand_moving_sprites` in `cost.rs`. It sets no limit; REQ-RND-067 does, with `time_of_many_bullets` in `many.rs`.

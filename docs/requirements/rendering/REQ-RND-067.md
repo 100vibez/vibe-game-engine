@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
-| Source | ADR-0014, step 6 and example 4; issue #632; ADR-0099 |
+| Source | ADR-0014, step 6 and example 4; issue #632; ADR-0102 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
@@ -31,7 +31,7 @@ A shooter has thousands of bullets that move in every frame, from a few sheets (
    | 10,000 | 1.13 ms | 1.28 ms | 0.047 ms |
    | 50,000 | 4.70 ms | 5.32 ms | 0.22 ms |
 
-   When 250 of 50,000 bullets move, a frame sends 18 KB and takes 4.38 ms with one picture and 4.95 ms with eight. ADR-0099 has the steps and the numbers before the change.
+   When 250 of 50,000 bullets move, a frame sends 18 KB and takes 4.38 ms with one picture and 4.95 ms with eight. ADR-0102 has the steps and the numbers before the change.
 6. The counts of the 3D scenes in `tools/benchmark/counts.json` do not change.
 
 ## Verification

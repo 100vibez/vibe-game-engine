@@ -1,4 +1,4 @@
-# ADR-0099: A draw call of sprites binds up to eight pictures, and only the rows that changed are sent
+# ADR-0102: A draw call of sprites binds up to eight pictures, and only the rows that changed are sent
 
 | Field | Value |
 |---|---|
