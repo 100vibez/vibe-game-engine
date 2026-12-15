@@ -150,6 +150,10 @@ fn req_input_013_start_again_starts_anew_and_stop_alone_gives_no_frames() {
 }
 
 #[test]
+#[cfg_attr(
+    miri,
+    ignore = "measures the time of 600 frames, which Miri runs far slower"
+)]
 fn req_input_013_without_a_window_a_recorded_frame_does_not_wait() {
     let mut app = app();
     recorder(&mut app).start();
