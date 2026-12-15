@@ -29,6 +29,7 @@ mod notifications;
 #[path = "play_game/main.rs"]
 mod play_game;
 mod play_mode;
+mod project_browser;
 mod project_settings;
 mod save_dialogs;
 mod save_failures;

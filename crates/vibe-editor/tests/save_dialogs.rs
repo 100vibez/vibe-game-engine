@@ -372,12 +372,12 @@ fn req_editor_034_opening_a_project_asks_first_and_cancel_returns_to_the_browser
     click(&mut harness, "Open Other...");
     harness.get_by_label("Do you want to save the changes to 'Untitled Scene'?");
     assert!(
-        harness.query_by_label("Open Project").is_none(),
+        harness.query_by_label("Recent Projects").is_none(),
         "hidden meanwhile"
     );
     click(&mut harness, "Cancel");
     assert_eq!(project_name(&harness), None);
-    harness.get_by_label("Open Project");
+    harness.get_by_label("Recent Projects");
 
     picker.answer(Some(&epsilon));
     click(&mut harness, "Open Other...");

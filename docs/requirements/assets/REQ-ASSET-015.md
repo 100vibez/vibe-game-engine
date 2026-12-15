@@ -51,7 +51,7 @@ All seven criteria are built, so the status is `Verified`.
 
 **The editor.** A new project is refused in a folder that has a project file already, also when it has several. A folder with several is not opened, and the message names the files.
 
-**Recent projects (criterion 6).** The list keeps the folder of each project, as before, and not the path of the file. An entry stays on the list while its folder has a project file, and the project is opened by that file. A folder that has only `vibe.project.toml` is taken off the list when the editor starts.
+**Recent projects (criterion 6).** The list keeps the folder of each project, as before, and not the path of the file. An entry stays on the list while its folder has a project file, and the project is opened by that file. A folder that has only `vibe.project.toml` stays on the list, shown as missing by the project browser, from which the user removes it (REQ-EDITOR-202); until #792 it was taken off the list when the editor started.
 
 **Criterion 7** was checked with a search of `crates/`: the old name is only in the tests of criterion 3, which need it.
 

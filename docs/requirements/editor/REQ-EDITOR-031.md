@@ -19,14 +19,14 @@ The Assets pane shows the open project's content folder, and nothing in the egui
 
 ## Acceptance criteria
 
-1. File > Open Project... shows the project browser. It lists the recent projects by name, each with its folder and when it was last opened, or says "No recent projects".
-2. A click selects a project; Open opens the selected one, and is disabled while none is selected. A double click opens a project.
+1. File > Open Project... shows the project browser at its page Recent Projects. It lists the recent projects by name, each with its folder and when it was last opened (REQ-EDITOR-201), or says "No recent projects".
+2. A click selects a project; Open opens the selected one, and is disabled while none is selected. A double click opens a project. The first project is selected when the browser opens, and the keyboard chooses and opens one (REQ-EDITOR-201).
 3. Open Other... asks for a folder in a file dialog and opens the project in it; cancelling the file dialog changes nothing.
 4. Opening a project closes every open scene, after the question of REQ-EDITOR-034, then opens the scene files that were open in that project last, in the same order, and makes the one that was active the active one. A file that no longer exists is left out. When none opens, it opens the project's default scene, or, when it has none, a new scene as File > New Scene makes it (REQ-EDITOR-097). The browser closes.
 5. The opened project becomes the first recent project and the last project in the preferences; both are saved at once.
-6. When the project cannot be opened, the browser stays open and says why, the Console has an error, and the open scenes and project are unchanged.
-7. New Project... closes the browser and shows the New Project dialog (REQ-EDITOR-032).
-8. Cancel and Escape close the browser.
+6. When the project cannot be opened, the browser stays open and says why in its footer, the Console has an error, and the open scenes and project are unchanged.
+7. New Project in the side of the browser shows its page of a new project (REQ-EDITOR-032).
+8. Cancel, Escape and a click beside the browser close it; the welcome window (REQ-EDITOR-200) has no Cancel.
 9. The editor keeps the scene files open in the project, and which one is active, in `.vibe/Saved/open_scenes.json` in the project folder, with paths relative to it. It writes the file in the frame in which they change, before the scenes of the project are closed, and when the project is saved; untitled scenes, which have no file, are not kept.
 
 ## Verification
@@ -35,4 +35,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_edi
 
 ## Notes
 
-The rule is the session operation `EditorSession::switch_project`; `open_project`, which leaves the open scenes open, was the operation of the old interface. The shell asks for files and folders through the `FilePicker` trait; the window installs one that shows the native dialogs of `rfd`. Recent projects whose folder no longer exists are removed from the list when the editor starts. Before #546, a project opened only its default scene, which the editor never sets, so a project always opened with a new empty scene. The `.vibe` folder is generated and is not kept in version control, so the list of open scenes belongs to one user.
+The rule is the session operation `EditorSession::switch_project`; `open_project`, which leaves the open scenes open, was the operation of the old interface. The shell asks for files and folders through the `FilePicker` trait; the window installs one that shows the native dialogs of `rfd`. Recent projects whose folder no longer exists stay in the list, shown as missing (REQ-EDITOR-202); until #792 they were removed from it when the editor started. Before #546, a project opened only its default scene, which the editor never sets, so a project always opened with a new empty scene. The `.vibe` folder is generated and is not kept in version control, so the list of open scenes belongs to one user.
