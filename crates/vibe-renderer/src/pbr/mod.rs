@@ -29,8 +29,9 @@
 //!     &device,
 //!     surface_format,
 //!     Some(wgpu::TextureFormat::Depth32Float),
-//!     true,
+//!     SurfaceShader::default(),
 //! );
+//! let solid = pbr_pipeline.variant(&device, true, false);
 //! ```
 
 mod bindings;
