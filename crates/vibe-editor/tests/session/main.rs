@@ -6,6 +6,7 @@
 mod copy_subtree;
 mod inspector;
 mod projects;
+mod redo_ids;
 mod start_scene;
 mod viewport;
 
