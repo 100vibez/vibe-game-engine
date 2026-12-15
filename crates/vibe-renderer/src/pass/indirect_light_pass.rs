@@ -8,7 +8,9 @@ use wgpu::Device;
 use glam::Vec3;
 
 use crate::csm::cascade_center;
-use crate::gi::{scene_triangles, Bvh, LightSources, ProbeGrid, Probes, Schedule, ViewLine};
+use crate::gi::{
+    scene_triangles, Bvh, LightSources, ProbeGrid, Probes, Schedule, ViewLine, VolumeLayout,
+};
 use crate::objects::ObjectTable;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
@@ -16,6 +18,8 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 struct State {
     probes: Probes,
     grid: Option<ProbeGrid>,
+    /// The volumes of probes that are read, and where their probes are (ADR-0119).
+    volumes: VolumeLayout,
     schedule: Schedule,
     /// Lamps and sky of the last frame.
     light: u64,
@@ -40,6 +44,7 @@ impl IndirectLightPass {
             state: Mutex::new(State {
                 probes: Probes::new(device),
                 grid: None,
+                volumes: VolumeLayout::default(),
                 schedule: Schedule::default(),
                 light: 0,
                 built: false,
@@ -100,6 +105,29 @@ impl State {
         );
         true
     }
+
+    /// Brings the volumes of probes up to date with the scene's. Returns whether they
+    /// changed.
+    fn update_volumes(
+        &mut self,
+        device: &Device,
+        queue: &wgpu::Queue,
+        resources: &PassResources,
+        eye: Vec3,
+    ) -> bool {
+        let volumes = VolumeLayout::lay_out(&resources.probe_volumes, eye, &self.volumes);
+        if volumes == self.volumes {
+            return false;
+        }
+        self.probes.set_volumes(device, queue, &volumes);
+        log::debug!(
+            "Indirect light: {} volumes, {} probes",
+            volumes.volumes().len(),
+            volumes.probes()
+        );
+        self.volumes = volumes;
+        true
+    }
 }
 
 /// The line along which the camera looks, from the camera, or for an orthographic camera
@@ -141,19 +169,23 @@ impl Node for IndirectLightPass {
 
         let view = view_line(resources, &table);
         let scene_changed = state.update_scene(ctx.device, &table, view);
+        let volumes_changed = state.update_volumes(ctx.device, ctx.queue, resources, view.from);
         let light_changed = state.light != resources.light_version;
         state.light = resources.light_version;
         if let Some(mut grid) = state.grid {
             let moved = grid.follow(view);
             state.grid = Some(grid);
-            if scene_changed {
-                state.schedule.begin_anew(grid.probes());
+            let volumes = state.volumes.probes();
+            let probes = grid.probes() + volumes;
+            if scene_changed || volumes_changed {
+                state.schedule.begin_anew(probes, volumes > 0);
             } else if light_changed {
-                state.schedule.restart(grid.probes());
+                state.schedule.restart(probes);
             } else if moved {
-                state.schedule.resume(grid.probes());
+                state.schedule.resume(probes);
             }
-            let frame = state.schedule.next_frame(&grid);
+            let state = &mut *state;
+            let frame = state.schedule.next_frame(&grid, &state.volumes);
             let sources = LightSources {
                 light: &light,
                 sky,

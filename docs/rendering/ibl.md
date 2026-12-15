@@ -49,6 +49,31 @@ A scene that needs more than 4096 probes 2.5 m apart gets a grid of 22 × 8 × 2
 - The grid always covers as much of the scene as it can: all of its height when the scene is flatter than the grid, as the floor of a new scene of the editor is, so the ground keeps its light from the probes from any height.
 - The grid moves in whole cells, once the view is more than a cell away. Only the probes of the cells that come in are measured anew; the others keep what they measured.
 
+### Volumes of probes
+
+The grid of a scene has at most 4096 probes. A room in a large scene gets the spacing of the whole scene: in a scene 40 m long, about 2 m. Light through a window then fills about one cell instead of falling off from the window, and a ceiling thinner than the spacing lets some of the sky above it through along its edges. A `ProbeVolume` gives the room probes of its own, closer together:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::ProbeVolume;
+
+let mut scene = SceneDocument::new("Room");
+// A room of 10 × 3.5 × 10 m, with its floor at y = 0, and a probe every 0.75 m.
+let room = ProbeVolume::new(10.0, 3.5, 10.0).with_spacing(0.75);
+scene
+    .spawn("Room Probes")
+    .position(0.0, 1.75, 0.0)
+    .component("ProbeVolume", &room)
+    .build();
+```
+
+- **Make the box the inside of the room.** Its middle is the entity's position. The entity's scale multiplies its size; its rotation is not used. Inside the box, the volume's light counts fully, also on the floor, the walls and the ceiling, which lie on its faces. Outside, it fades into the grid's light over one spacing ([ADR-0119](../decisions/ADR-0119-volumes-of-probes.md)).
+- **Where volumes overlap**, the densest counts first, then the smallest, and the grid takes what they leave (Majercik et al. 2021).
+- **Spacing** from 0.25 m to 2.5 m. A volume has one layer of probes more than its box on each side: 10 × 3.5 × 10 m at 0.75 m takes 17 × 8 × 17 = 2312 probes. One that would need more than 4096 gets a larger spacing.
+- **Cost.** A probe takes 5.6 KB: the Room's volume takes 17 MB, in steps of 1024 probes. A pixel inside a volume reads eight probes, as with the grid alone; one in the band at its border reads sixteen. In the demo's Room at 2560 × 1440 on an Apple M5, a frame at rest takes 1.7 to 2.7 ms longer with the volume; a scene without a volume costs nothing more. Measuring takes 1024 probes in a frame, those of the volumes first, nearest the camera first, then those of the grid. A scene with volumes therefore rests later: the Room after 600 frames, not 400.
+- **At most 8 volumes and 4096 of their probes** are read: the volumes nearest the camera. A change of a volume makes every probe begin anew.
+- **Walls still need a thickness**, now relative to the volume's spacing. A box that reaches through a thin wall into the next room brings that room's light into the band at its border.
+
 ## Reflection probes
 
 Smooth surfaces mirror the sky, also indoors, where the light probes only make it darker. A `ReflectionProbe` makes the smooth surfaces in its box mirror what is seen from the middle of the box instead: the walls, the furniture and the lamps of a room.
@@ -102,4 +127,5 @@ The path is read against the [asset root](basics.md#where-files-are-read-from). 
 - Only `.hdr` files are tested. Cube maps in six files cannot be used.
 - A reflection probe's box is aligned with the axes of the world. A box that reaches through a wall shows the next room. The editor does not draw the boxes yet.
 - A reflection probe far from the camera gets no shadows of the sun: they are drawn around the camera.
+- A volume of probes is aligned with the axes of the world, and the editor does not draw its box yet.
 - The grid of probes of a large scene is 52.5 m wide. A view from high up at a slant shows more ground than that; the ground outside the grid gets the light of the sky alone, without the shade of objects near it or light that bounces from them.

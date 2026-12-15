@@ -1,7 +1,7 @@
-//! The reflection probes of the world (ADR-0095).
+//! The reflection probes (ADR-0095) and the volumes of light probes of the world.
 
 use vibe_core::ecs::{Entity, World};
-use vibe_renderer::{ProbePlace, ReflectionProbe};
+use vibe_renderer::{ProbePlace, ProbeVolume, ReflectionProbe, VolumePlace};
 
 use super::world_transform;
 
@@ -15,5 +15,18 @@ pub(super) fn collect_reflection_probes(world: &mut World) -> Vec<ProbePlace> {
     probes
         .iter()
         .map(|(entity, probe)| ProbePlace::of(probe, &world_transform(world, *entity)))
+        .collect()
+}
+
+/// Every volume of light probes of the world, in its place (ADR-0119).
+pub(super) fn collect_probe_volumes(world: &mut World) -> Vec<VolumePlace> {
+    let mut query = world.query::<(Entity, &ProbeVolume)>();
+    let volumes: Vec<(Entity, ProbeVolume)> = query
+        .iter(world)
+        .map(|(entity, volume)| (entity, volume.clone()))
+        .collect();
+    volumes
+        .iter()
+        .map(|(entity, volume)| VolumePlace::of(volume, &world_transform(world, *entity)))
         .collect()
 }

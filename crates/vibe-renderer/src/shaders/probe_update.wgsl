@@ -15,11 +15,11 @@ const MAX_OFFSET: f32 = 0.45;
 @group(0) @binding(4) var<storage, read_write> depth_memory: array<vec2<f32>>;
 @group(0) @binding(5) var light_picture: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(6) var depth_picture: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(7) var<storage, read> probe_volumes: array<ProbeVolume>;
 
 
 fn probe_in_slot(slot: u32) -> u32 {
-    let count = probe_grid.count;
-    return (probe_grid.first_probe + slot) % u32(count.x * count.y * count.z);
+    return probe_in_order((probe_grid.first_probe + slot) % measured_probes());
 }
 
 /// Part that the new measurement has. Later ones count more than early ones, which did not
@@ -79,7 +79,7 @@ fn update_depth(
     let turn = ray_turn(measurement(index));
     let direction = pixel_direction(pixel.xy, DEPTH_PIXELS);
     // Larger distances than that between probes in opposite corners are never asked for.
-    let limit = 2.0 * probe_grid.spacing;
+    let limit = 2.0 * probe_place(index).spacing;
     var sum = vec2<f32>(0.0);
     var weights = 0.0;
     for (var ray = 0u; ray < probe_grid.rays; ray = ray + 1u) {
@@ -111,7 +111,9 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     let index = probe_in_slot(id.x);
-    let cell = cell_of_probe(index);
+    let place = probe_place(index);
+    let cell = place.cell;
+    let spacing = place.spacing;
     var state = probe_states[index];
     let samples = valid_samples(state, index);
     let turn = ray_turn(measurement(index));
@@ -163,10 +165,10 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
             // then the middle of them, the normal of the face (ADR-0107).
             let on_face = length(touching) > 1.0;
             let through = select(back_direction, normalize(touching), on_face);
-            step = through * (closest_back / probe_grid.spacing + 0.1);
-        } else if closest_front < 0.2 * probe_grid.spacing && dot(front_direction, free_direction) < 0.5 {
+            step = through * (closest_back / spacing + 0.1);
+        } else if closest_front < 0.2 * spacing && dot(front_direction, free_direction) < 0.5 {
             // Away from a wall that is too close.
-            let room = min(farthest_front / probe_grid.spacing, 1.0);
+            let room = min(farthest_front / spacing, 1.0);
             step = free_direction * min(0.2, 0.5 * room);
         }
         let offset = state.offset + step;
