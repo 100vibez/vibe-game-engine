@@ -132,7 +132,7 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 - Only four point lights or 24 spot lights cast shadows.
 - The comparison with the path tracer has no reflections in screen space, no TAA and no bloom. A mistake in how they work together with the light was found only by looking at pictures.
 - Flicker has no measurement against a reference. Trails are measured in part: `vibe-reference motion` compares frames of a moving camera with the same view held still (#288). Otherwise only single cases are tested.
-- A scene that is too large for the grid of probes gets one that follows the camera, with a probe every 2.5 m.
+- A scene that is too large for the grid of probes gets one 52.5 m wide, with a probe every 2.5 m, that stays around a camera in the scene and lies where the view comes down into the scene otherwise (ADR-0100). A view from high up at a slant shows more ground than it covers; cascades of coarser grids would cover the rest.
 
 **Settings without effect**
 

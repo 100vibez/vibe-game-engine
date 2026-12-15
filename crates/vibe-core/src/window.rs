@@ -2,6 +2,32 @@
 //!
 //! Provides the `WindowConfig` resource for configuring application windows.
 
+use winit::window::{Theme, Window, WindowAttributes};
+
+/// The colours of the frame that the system draws around the window: its title bar and its
+/// borders (REQ-CORE-018). The picture of the game inside is not changed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WindowTheme {
+    /// As the system is set: light in the light mode, dark in the dark mode.
+    #[default]
+    System,
+    /// Light, whatever the system is set to.
+    Light,
+    /// Dark, whatever the system is set to: for a game whose picture is dark.
+    Dark,
+}
+
+impl WindowTheme {
+    /// The theme that the window library is asked for; `None` follows the system.
+    fn of_window(self) -> Option<Theme> {
+        match self {
+            Self::System => None,
+            Self::Light => Some(Theme::Light),
+            Self::Dark => Some(Theme::Dark),
+        }
+    }
+}
+
 /// Configuration for the application window.
 ///
 /// This resource can be inserted into the app before running to customize
@@ -10,7 +36,7 @@
 /// # Example
 ///
 /// ```
-/// use vibe_core::{App, WindowConfig};
+/// use vibe_core::{App, WindowConfig, WindowTheme};
 ///
 /// let mut app = App::new();
 /// app.insert_resource(WindowConfig {
@@ -19,6 +45,7 @@
 ///     height: 1080,
 ///     resizable: true,
 ///     vsync: true,
+///     theme: WindowTheme::Dark,
 /// });
 /// ```
 #[derive(Clone, Debug)]
@@ -33,6 +60,9 @@ pub struct WindowConfig {
     pub resizable: bool,
     /// Whether to enable vertical sync (limits frame rate to display refresh rate).
     pub vsync: bool,
+    /// The colours of the title bar and the borders that the system draws. The system's
+    /// own by default.
+    pub theme: WindowTheme,
 }
 crate::resource!(WindowConfig);
 
@@ -44,6 +74,7 @@ impl Default for WindowConfig {
             height: 720,
             resizable: true,
             vsync: true,
+            theme: WindowTheme::System,
         }
     }
 }
@@ -89,6 +120,22 @@ impl WindowConfig {
         self.vsync = vsync;
         self
     }
+
+    /// Sets the colours of the title bar and the borders of the window.
+    #[must_use]
+    pub fn with_theme(mut self, theme: WindowTheme) -> Self {
+        self.theme = theme;
+        self
+    }
+
+    /// What the window library is asked for when it opens the window.
+    pub(crate) fn attributes(&self) -> WindowAttributes {
+        Window::default_attributes()
+            .with_title(self.title.clone())
+            .with_inner_size(winit::dpi::LogicalSize::new(self.width, self.height))
+            .with_resizable(self.resizable)
+            .with_theme(self.theme.of_window())
+    }
 }
 
 #[cfg(test)]
@@ -103,6 +150,7 @@ mod tests {
         assert_eq!(config.height, 720);
         assert!(config.resizable);
         assert!(config.vsync);
+        assert_eq!(config.theme, WindowTheme::System);
     }
 
     #[test]
@@ -126,5 +174,26 @@ mod tests {
         assert_eq!(config.height, 600);
         assert!(!config.resizable);
         assert!(!config.vsync);
+    }
+
+    #[test]
+    fn req_core_018_the_window_is_asked_for_the_theme_of_the_config() {
+        let config = WindowConfig::new("Dark", 800, 600).with_resizable(false);
+        let attributes = config.attributes();
+        assert_eq!(attributes.preferred_theme, None, "the system's by default");
+        assert_eq!(attributes.title, "Dark");
+        assert!(!attributes.resizable);
+        let size = winit::dpi::Size::Logical(winit::dpi::LogicalSize::new(800.0, 600.0));
+        assert_eq!(attributes.inner_size, Some(size));
+
+        let themes = [
+            (WindowTheme::System, None),
+            (WindowTheme::Light, Some(Theme::Light)),
+            (WindowTheme::Dark, Some(Theme::Dark)),
+        ];
+        for (theme, asked) in themes {
+            let attributes = config.clone().with_theme(theme).attributes();
+            assert_eq!(attributes.preferred_theme, asked, "{theme:?}");
+        }
     }
 }

@@ -5,10 +5,12 @@ use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
 use super::footer::{self, Footer, FooterClick};
 use super::{BrowserAction, BrowserState, Page};
 use crate::shell::icons;
-use crate::shell::theme::{self, tokens};
+use crate::shell::theme::{self, tokens, ButtonKind};
 
 /// The radius of the circle behind the icon, in points.
 const CIRCLE_RADIUS: f32 = 28.0;
+/// About the width of Open Other... and of New Project..., to centre the two.
+const BUTTON_WIDTH: f32 = 108.0;
 
 /// An icon in a circle, what to do, and the two ways to a project.
 pub(super) fn show(
@@ -56,16 +58,14 @@ pub(super) fn show(
 /// Open Other... and New Project..., centred.
 fn buttons(ui: &mut Ui, state: &mut BrowserState) -> Option<BrowserAction> {
     let mut action = None;
-    let width = 2.0 * footer::BUTTON_SIZE.x + 40.0 + tokens::SPACE_8;
-    ui.allocate_ui(vec2(width, footer::BUTTON_SIZE.y), |ui| {
+    let width = 2.0 * BUTTON_WIDTH + tokens::SPACE_8;
+    ui.allocate_ui(vec2(width, theme::DIALOG_BUTTON_HEIGHT), |ui| {
         ui.horizontal(|ui| {
-            let size = footer::BUTTON_SIZE + vec2(20.0, 0.0);
-            let other = egui::Button::new("Open Other...").min_size(size);
-            if ui.add(other).clicked() {
+            ui.spacing_mut().item_spacing.x = tokens::SPACE_8;
+            if theme::button(ui, "Open Other...", ButtonKind::Secondary).clicked() {
                 action = Some(BrowserAction::OpenOther);
             }
-            let new = egui::Button::new("New Project...").min_size(size);
-            if theme::primary_button(ui, new).clicked() {
+            if theme::button(ui, "New Project...", ButtonKind::Primary).clicked() {
                 state.show_page(Page::Create);
             }
         });

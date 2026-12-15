@@ -39,6 +39,7 @@ mod pass_times;
 mod pipeline;
 mod pixel_art;
 mod post_processing;
+mod probe_grid;
 mod read_once;
 mod reference;
 mod reflection_probes;

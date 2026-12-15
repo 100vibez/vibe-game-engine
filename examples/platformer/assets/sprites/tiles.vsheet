@@ -1,0 +1,8 @@
+# The tiles of the level, the plants and the clouds. The files under level/ name the cells by
+# their number, counted from 0 at the upper left, row by row.
+picture = "sprites/tiles.png"
+
+[grid]
+cell = [16, 16]
+columns = 4
+rows = 4

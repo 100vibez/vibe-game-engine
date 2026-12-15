@@ -3,6 +3,8 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{IVec3, Mat4, Vec3};
 
+use super::follow::{first_cell, ViewLine};
+
 /// Probes that are measured in one frame.
 pub const PROBES_PER_FRAME: u32 = 1024;
 /// Rays of a probe in one frame.
@@ -11,8 +13,8 @@ pub const RAYS_PER_PROBE: u32 = 96;
 pub const MAX_PROBES: u32 = 4096;
 /// How often each probe is measured before the grid rests.
 const ROUNDS: u32 = 100;
-/// Largest distance between probes. Scenes that would need a larger one get a grid around
-/// the camera.
+/// Largest distance between probes. Scenes that would need a larger one get a grid that
+/// follows the view.
 const MAX_SPACING: f32 = 2.5;
 const MIN_SPACING: f32 = 0.5;
 
@@ -37,14 +39,15 @@ pub struct ProbeGrid {
     pub first_cell: IVec3,
     pub count: IVec3,
     pub spacing: f32,
-    /// Whether the grid moves with the camera, because the scene is too large.
-    follows: bool,
+    /// The corners of the scene, when the grid follows the view because the scene is too
+    /// large.
+    follows: Option<(Vec3, Vec3)>,
 }
 
 impl ProbeGrid {
-    /// A grid for a scene between two corners.
+    /// A grid for a scene between two corners, seen along `view`.
     #[must_use]
-    pub fn for_scene(min: Vec3, max: Vec3, eye: Vec3) -> Self {
+    pub fn for_scene(min: Vec3, max: Vec3, view: ViewLine) -> Self {
         let size = (max - min).max(Vec3::splat(0.1));
         let mut spacing = (size.element_product() / MAX_PROBES as f32).cbrt();
         // One more probe than cells, and one on each side outside of the scene.
@@ -67,28 +70,35 @@ impl ProbeGrid {
                 first_cell,
                 count,
                 spacing,
-                follows: false,
+                follows: None,
             };
         }
-        let mut grid = Self {
-            first_cell: IVec3::ZERO,
-            count: IVec3::new(22, 8, 22),
+        let count = IVec3::new(22, 8, 22);
+        Self {
+            first_cell: first_cell((min, max), (count, spacing), view, None),
+            count,
             spacing,
-            follows: true,
-        };
-        grid.follow(eye);
-        grid
+            follows: Some((min, max)),
+        }
     }
 
-    /// Moves the grid to the camera. Returns whether it changed.
-    pub fn follow(&mut self, eye: Vec3) -> bool {
-        if !self.follows {
+    /// Moves the grid with the view, when it follows the view (ADR-0100). Returns whether it
+    /// moved.
+    pub fn follow(&mut self, view: ViewLine) -> bool {
+        let Some(scene) = self.follows else {
             return false;
-        }
-        let first = (eye / self.spacing).round().as_ivec3() - self.count / 2;
+        };
+        let grid = (self.count, self.spacing);
+        let first = first_cell(scene, grid, view, Some(self.first_cell));
         let changed = first != self.first_cell;
         self.first_cell = first;
         changed
+    }
+
+    /// Whether the grid follows the view, because the scene is too large for one grid.
+    #[must_use]
+    pub fn follows(&self) -> bool {
+        self.follows.is_some()
     }
 
     #[must_use]
@@ -111,6 +121,13 @@ impl Schedule {
     /// Measures everything again, because the light or the scene changed.
     pub fn restart(&mut self, probes: u32) {
         self.epoch = self.epoch.wrapping_add(1);
+        self.resume(probes);
+    }
+
+    /// Measures again after the grid moved. The probes of the cells that came into the grid
+    /// begin anew, because their places in the buffers belonged to other cells; the others
+    /// keep what they measured, since their light did not change.
+    pub fn resume(&mut self, probes: u32) {
         self.left = ROUNDS * probes.div_ceil(PROBES_PER_FRAME);
     }
 
@@ -182,7 +199,7 @@ mod tests {
             Vec3::new(30.0, 0.1, 30.0),
         ] {
             let min = Vec3::new(-3.0, 1.0, 7.0);
-            let grid = ProbeGrid::for_scene(min, min + size, Vec3::ZERO);
+            let grid = ProbeGrid::for_scene(min, min + size, ViewLine::at(Vec3::ZERO));
             assert!(grid.probes() <= MAX_PROBES, "{grid:?}");
             assert!(covers(&grid, min) && covers(&grid, min + size), "{grid:?}");
         }
@@ -192,17 +209,21 @@ mod tests {
     fn the_grid_of_a_large_scene_follows_the_camera() {
         let eye = Vec3::new(300.0, 2.0, 0.0);
         let far = Vec3::splat(1000.0);
-        let mut grid = ProbeGrid::for_scene(-far, far, eye);
+        let mut grid = ProbeGrid::for_scene(-far, far, ViewLine::at(eye));
         assert!(grid.probes() <= MAX_PROBES);
         assert!(covers(&grid, eye) && !covers(&grid, Vec3::ZERO));
-        assert!(!grid.follow(eye + Vec3::X * 0.1));
-        assert!(grid.follow(Vec3::ZERO));
+        assert!(!grid.follow(ViewLine::at(eye + Vec3::X * 0.1)));
+        assert!(grid.follow(ViewLine::at(Vec3::ZERO)));
         assert!(covers(&grid, Vec3::ZERO) && !covers(&grid, eye));
     }
 
     #[test]
     fn every_probe_is_measured_and_then_the_grid_rests() {
-        let grid = ProbeGrid::for_scene(Vec3::ZERO, Vec3::new(36.0, 16.0, 22.0), Vec3::ZERO);
+        let grid = ProbeGrid::for_scene(
+            Vec3::ZERO,
+            Vec3::new(36.0, 16.0, 22.0),
+            ViewLine::at(Vec3::ZERO),
+        );
         let mut schedule = Schedule::default();
         assert!(schedule.rests());
         schedule.restart(grid.probes());
@@ -215,6 +236,24 @@ mod tests {
         }
         assert!(measured.iter().all(|count| *count >= ROUNDS - 1));
         assert_eq!(schedule.next_frame(&grid).update_count, 0);
+    }
+
+    // REQ-RND-066, criterion 4
+    #[test]
+    fn after_a_move_only_the_new_cells_begin_anew() {
+        let far = Vec3::splat(1000.0);
+        let mut grid = ProbeGrid::for_scene(-far, far, ViewLine::at(Vec3::ZERO));
+        let mut schedule = Schedule::default();
+        schedule.restart(grid.probes());
+        let before = schedule.next_frame(&grid).epoch;
+        while !schedule.rests() {
+            schedule.next_frame(&grid);
+        }
+        assert!(grid.follow(ViewLine::at(Vec3::X * 10.0)));
+        schedule.resume(grid.probes());
+        assert!(!schedule.rests());
+        // The probes keep what they measured: the epoch is the same.
+        assert_eq!(schedule.next_frame(&grid).epoch, before);
     }
 
     #[test]
@@ -230,8 +269,8 @@ mod tests {
             Vec3::splat(3_300.0),
             Vec3::splat(1e9),
         ] {
-            let grid = ProbeGrid::for_scene(-size * 0.5, size * 0.5, Vec3::ZERO);
-            assert!(grid.follows, "{size}: {grid:?}");
+            let grid = ProbeGrid::for_scene(-size * 0.5, size * 0.5, ViewLine::at(Vec3::ZERO));
+            assert!(grid.follows(), "{size}: {grid:?}");
             assert!(grid.count.element_product() <= MAX_PROBES as i32);
         }
     }

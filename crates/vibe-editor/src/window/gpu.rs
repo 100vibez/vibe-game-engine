@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
-use winit::window::Window;
+use winit::window::{Theme, Window, WindowAttributes};
 
 use vibe_engine::renderer::RenderContext;
 
@@ -31,6 +31,16 @@ pub(super) struct Gpu {
 /// The title of the window until the first frame names the project and the scene.
 const INITIAL_TITLE: &str = "Vibe Editor";
 
+/// What the window library is asked for when it opens the window of the logical size
+/// `size`. The title bar is dark, as the editor is, also in the light mode of the system
+/// (REQ-EDITOR-245).
+fn window_attributes(size: [u32; 2]) -> WindowAttributes {
+    Window::default_attributes()
+        .with_title(INITIAL_TITLE)
+        .with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]))
+        .with_theme(Some(Theme::Dark))
+}
+
 impl Gpu {
     /// Opens the window with the logical size `size` and prepares the GPU to draw into it.
     pub fn new(
@@ -38,10 +48,7 @@ impl Gpu {
         ctx: &egui::Context,
         size: [u32; 2],
     ) -> Result<Self, WindowError> {
-        let attributes = Window::default_attributes()
-            .with_title(INITIAL_TITLE)
-            .with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]));
-        let window = Arc::new(event_loop.create_window(attributes)?);
+        let window = Arc::new(event_loop.create_window(window_attributes(size))?);
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let surface = instance.create_surface(window.clone())?;
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -223,5 +230,19 @@ impl Gpu {
             self.painter.paint(&mut pass, jobs, screen);
         }
         self.queue.submit(std::iter::once(encoder.finish()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn req_editor_245_the_window_asks_for_a_dark_title_bar() {
+        let attributes = window_attributes([1600, 1000]);
+        assert_eq!(attributes.preferred_theme, Some(Theme::Dark));
+        assert_eq!(attributes.title, INITIAL_TITLE);
+        let size = winit::dpi::LogicalSize::new(1600.0, 1000.0);
+        assert_eq!(attributes.inner_size, Some(size.into()));
     }
 }

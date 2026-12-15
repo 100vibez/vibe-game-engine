@@ -39,6 +39,13 @@ A surface takes its light from the eight probes around it, each as far as it is 
 - Walls need a thickness. Light can pass through single sheets and through walls that are much thinner than the distance between probes.
 - `AmbientLight` is added on top. Set its intensity to 0 when rooms should be dark.
 
+A scene that needs more than 4096 probes 2.5 m apart gets a grid of 22 × 8 × 22 probes, 52.5 m wide and 17.5 m high, that moves with the view ([ADR-0100](../decisions/ADR-0100-a-probe-grid-follows-the-view-into-the-scene.md)):
+
+- While the camera is in the scene, the grid stays around it, whichever way it looks, as in DDGI (Majercik et al. 2021).
+- A camera high above the scene, or an orthographic camera, which can stand far behind what it shows, gets the grid where its view comes down into the scene. Orbiting around a point keeps the grid still.
+- The grid always covers as much of the scene as it can: all of its height when the scene is flatter than the grid, as the floor of a new scene of the editor is, so the ground keeps its light from the probes from any height.
+- The grid moves in whole cells, once the view is more than a cell away. Only the probes of the cells that come in are measured anew; the others keep what they measured.
+
 ## Reflection probes
 
 Smooth surfaces mirror the sky, also indoors, where the light probes only make it darker. A `ReflectionProbe` makes the smooth surfaces in its box mirror what is seen from the middle of the box instead: the walls, the furniture and the lamps of a room.
@@ -92,3 +99,4 @@ The path is read against the [asset root](basics.md#where-files-are-read-from). 
 - Only `.hdr` files are tested. Cube maps in six files cannot be used.
 - A reflection probe's box is aligned with the axes of the world. A box that reaches through a wall shows the next room. The editor does not draw the boxes yet.
 - A reflection probe far from the camera gets no shadows of the sun: they are drawn around the camera.
+- The grid of probes of a large scene is 52.5 m wide. A view from high up at a slant shows more ground than that; the ground outside the grid gets the light of the sky alone, without the shade of objects near it or light that bounces from them.
