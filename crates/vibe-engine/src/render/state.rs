@@ -459,7 +459,7 @@ impl RenderState {
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
         pass_resources.light_version = light_version(&lighting, self.sky.version);
-        pass_resources.sprites = self.sprites(scene_data);
+        pass_resources.sprites = self.sprites(scene_data, stores);
 
         // Store current frame's camera matrices for next frame's motion vectors
         // This needs to be the unjittered view-projection
