@@ -322,3 +322,63 @@ fn req_rnd_041_textures_of_different_settings_are_kept_apart() {
     assert_eq!(encoder.calls.load(Ordering::Relaxed), 2);
     assert_eq!(files(folder.path()), 2);
 }
+
+/// A normal map whose texels lean to the left and to the right by turns.
+fn bumpy_png(side: u32) -> Vec<u8> {
+    let image = image::RgbaImage::from_fn(side, side, |x, _| {
+        let x = if x % 2 == 0 { 80 } else { 175 };
+        image::Rgba([x, 128, 240, 255])
+    });
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .expect("a picture can be encoded");
+    bytes.into_inner()
+}
+
+// REQ-RND-057
+#[test]
+fn a_roughness_texture_gets_the_spread_of_its_normal_map_in_smaller_sizes() {
+    let importer = TextureImporter::new(None, None);
+    let source = png(16, 16, 0);
+    let roughness = (source.as_slice(), PictureSettings::default());
+    let plain = importer.import_roughness("test", roughness, &png(16, 16, 128));
+    let widened = importer.import_roughness("test", roughness, &bumpy_png(16));
+    let (plain, widened) = (plain.expect("a png"), widened.expect("a png"));
+    // Green of the picture is the roughness, 50.
+    assert_eq!(plain.levels[1][0], 50);
+    assert_eq!(widened.levels[0], plain.levels[0]);
+    assert!(widened.levels[1][0] > 100, "{}", widened.levels[1][0]);
+}
+
+// REQ-RND-057
+#[test]
+fn a_roughness_texture_is_kept_for_each_normal_map() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let encoder = Arc::new(Counting::default());
+    let importer = TextureImporter::new(Some(encoder.clone()), Some(folder.path().into()));
+    let roughness = (png(256, 256, 0), PictureSettings::default());
+    let import = |normals: &[u8]| {
+        let roughness = (roughness.0.as_slice(), roughness.1);
+        importer
+            .import_roughness("test", roughness, normals)
+            .expect("a png")
+    };
+    import(&bumpy_png(256));
+    import(&bumpy_png(256));
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 1);
+    import(&png(256, 256, 128));
+    assert_eq!(encoder.calls.load(Ordering::Relaxed), 2);
+    assert_eq!(files(folder.path()), 2);
+}
+
+// REQ-RND-057
+#[test]
+fn a_normal_map_of_another_size_leaves_the_roughness_as_it_is() {
+    let importer = TextureImporter::new(None, None);
+    let source = png(16, 16, 0);
+    let roughness = (source.as_slice(), PictureSettings::default());
+    let widened = importer.import_roughness("test", roughness, &bumpy_png(8));
+    let plain = importer.import("test", &source, &[TextureContent::MetallicRoughness]);
+    assert_eq!(widened.expect("a png"), plain.expect("a png")[0]);
+}

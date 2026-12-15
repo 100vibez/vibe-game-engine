@@ -226,6 +226,7 @@ impl ModelUniformPbr {
         uniform.set_normal_scale(material.normal_scale);
         uniform.set_ao_strength(material.ao_strength);
         uniform.texture_params[2] = material.alpha_cutoff.unwrap_or(0.0);
+        uniform.texture_params[3] = material.curvature_strength();
         let mode = match material.texture_mapping {
             TextureMapping::Mesh => 0.0,
             TextureMapping::Box => 1.0,

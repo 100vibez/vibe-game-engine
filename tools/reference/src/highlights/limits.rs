@@ -76,6 +76,42 @@ pub fn run() -> Result<(), String> {
     Ok(())
 }
 
+/// Draws all panels with the engine, with the roughness of the material as before and with a
+/// roughness texture, and prints the limits of REQ-RND-057 that the texture misses.
+pub fn run_engine() -> Result<(), String> {
+    std::fs::create_dir_all(super::FOLDER).map_err(|err| err.to_string())?;
+    println!("| Roughness | Slope | Texels | Brightness | Brightest | Difference | FLIP | Flicker / reference | FLIP against today | FLIP today | Misses |");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|");
+    let mut misses = String::new();
+    for_each_panel(|(roughness, slope, distance), panel, reference| {
+        let Reference { frames, .. } = reference;
+        let today = panel.drawn()?;
+        let drawn = panel.drawn_with_roughness_texture()?;
+        let seen_today = compared(frames, &today).seen;
+        let found = found(frames, &today, &drawn);
+        let letters = missed_limits(&found, seen_today, distance);
+        println!(
+            "| {roughness} | {slope} | {} | {} | {:.2} | {:.4} | {seen_today:.4} | {letters} |",
+            2.0_f32.powi(distance),
+            found.row.text(),
+            found.flicker,
+            found.changed,
+        );
+        if roughness != NOT_COUNTED {
+            misses.push_str(&letters);
+        }
+        let pictures = [frames[0].clone(), today[0].clone(), drawn[0].clone()];
+        let file = format!("engine-roughness-{roughness}-slope-{slope}-distance-{distance}.png");
+        side_by_side(&pictures)
+            .save(Path::new(super::FOLDER).join(file))
+            .map_err(|err| err.to_string())
+    })?;
+    let count = |letter| misses.matches(letter).count();
+    let counts = ['A', 'B', 'C', 'D', 'E'].map(|l| format!("{l} {}", count(l)));
+    println!("\nThe roughness texture misses: {}", counts.join(", "));
+    Ok(())
+}
+
 /// The reference, the engine and all ways from left to right. The mean light of the reference
 /// is a quarter of white.
 fn side_by_side(pictures: &[Rgba32FImage]) -> RgbImage {

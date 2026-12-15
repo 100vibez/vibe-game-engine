@@ -116,6 +116,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     let normal_sample = textureSampleBias(normal_texture, normal_sampler, in.uv, camera.camera_position.w).xy;
     let emissive_sample = textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w).rgb;
     let occlusion_sample = textureSampleBias(occlusion_texture, occlusion_sampler, in.uv, camera.camera_position.w).r;
+    let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
     var base_color = model.base_color;
     if (flags & HAS_BASE_COLOR_TEXTURE) != 0u {
@@ -132,6 +133,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
         roughness = roughness * surface_sample.r;
         metallic = metallic * surface_sample.g;
     }
+    roughness = widened_roughness(roughness, curvature);
 
     let flat_normal = normalize(in.world_normal);
     var normal = flat_normal;

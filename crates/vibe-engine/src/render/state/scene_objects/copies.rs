@@ -8,7 +8,7 @@ use crate::asset_loading::{Named, Stores};
 use crate::render::copies::{Made, TakeCopies};
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::Model;
-use crate::render::textures::TextureId;
+use crate::render::textures::{of_files, TextureId};
 use vibe_assets::AssetId;
 use vibe_renderer::MeshSource;
 
@@ -78,7 +78,7 @@ impl RenderState {
                 if let Some((id, file)) = model {
                     self.model(id, file, stores);
                 }
-                let textures = entity.textures.map(|id| id.map(TextureId::File));
+                let textures = of_files(entity.textures);
                 self.make_textures(material, textures, stores);
             }
             (None, Some((id, file))) => {
@@ -98,7 +98,9 @@ impl RenderState {
         };
         match id {
             TextureId::File(asset) => self.copies.undecoded.push((asset, name, reason)),
-            TextureId::InModel(..) => log::warn!("Failed to load texture '{name}': {reason}"),
+            TextureId::InModel(..) | TextureId::Spread(..) => {
+                log::warn!("Failed to load texture '{name}': {reason}");
+            }
         }
     }
 

@@ -24,6 +24,8 @@ pub const STEPS: u32 = 4;
 
 const PICTURE: &str = "bumps.png";
 const PICTURE_SETTINGS: &str = "bumps.png.vmeta";
+const ROUGHNESS: &str = "roughness.png";
+const ROUGHNESS_SETTINGS: &str = "roughness.png.vmeta";
 
 /// Pixels along each side of the picture.
 pub const SIZE: u32 = 128;
@@ -66,9 +68,21 @@ impl Panel {
         pixels * 2.0_f32.powi(self.distance) / bumps::SIDE as f32
     }
 
-    /// The frames as a game draws them, with one sample for each pixel.
+    /// The frames as a game draws them, with one sample for each pixel. The roughness is that
+    /// of the material.
     pub fn drawn(&self) -> Result<Vec<Rgba32FImage>, String> {
-        let mut renderer = self.renderer(1)?;
+        self.drawn_with(false)
+    }
+
+    /// The same with the roughness in a texture, which gets the spread of the normal map in its
+    /// smaller sizes (ADR-0098). The texture holds the roughness in 8 bits, and the material
+    /// scales it to that of the panel.
+    pub fn drawn_with_roughness_texture(&self) -> Result<Vec<Rgba32FImage>, String> {
+        self.drawn_with(true)
+    }
+
+    fn drawn_with(&self, roughness_texture: bool) -> Result<Vec<Rgba32FImage>, String> {
+        let mut renderer = self.renderer(1, roughness_texture)?;
         (0..STEPS)
             .map(|step| light(&mut renderer, 1, moved(step)))
             .collect()
@@ -79,7 +93,7 @@ impl Panel {
         let texels = 2.0_f32.powi(self.distance).ceil() as u32;
         // Pictures along each side, whose samples lie between those of the others.
         let side = (texels * SAMPLES_OF_A_TEXEL).div_ceil(SCALE).max(2);
-        let mut renderer = self.renderer(SCALE)?;
+        let mut renderer = self.renderer(SCALE, false)?;
         let (mut frames, mut noise) = (Vec::new(), 0.0);
         for step in 0..STEPS {
             // Like the two colours of a chess board.
@@ -102,11 +116,12 @@ impl Panel {
     }
 
     /// Draws the panel `scale` times larger. Larger than 1, it reads the full normal map only.
-    fn renderer(&self, scale: u32) -> Result<HeadlessRenderer, String> {
+    fn renderer(&self, scale: u32, roughness_texture: bool) -> Result<HeadlessRenderer, String> {
         let side = SIZE * scale;
         let mut config = RenderConfig::default();
         config.debug.uniform_sky = Some(0.0);
-        let mut renderer = HeadlessRenderer::new(self.document(), config, side, side)?;
+        let document = self.document(roughness_texture);
+        let mut renderer = HeadlessRenderer::new(document, config, side, side)?;
         let world = renderer.world_mut();
         world.insert_resource(self.reader(scale == 1)?);
         world.insert_resource(AmbientLight {
@@ -118,14 +133,17 @@ impl Panel {
         Ok(renderer)
     }
 
-    /// Gives the engine the normal map, without compression.
+    /// Gives the engine the normal map and the texture of the roughness, without
+    /// compression.
     fn reader(&self, smaller_sizes: bool) -> Result<AssetReader, String> {
         let image = image::RgbaImage::from_raw(bumps::SIDE, bumps::SIDE, self.pixels.clone());
-        let image = image.ok_or("the normal map has the wrong size")?;
-        let mut png = Cursor::new(Vec::new());
-        image
-            .write_to(&mut png, image::ImageFormat::Png)
-            .map_err(|err| err.to_string())?;
+        let normals = png(image.ok_or("the normal map has the wrong size")?)?;
+        let stored = image::Rgba([0, self.stored_roughness(), 0, 255]);
+        let roughness = png(image::RgbaImage::from_pixel(
+            bumps::SIDE,
+            bumps::SIDE,
+            stored,
+        ))?;
         let mut settings = VMeta::generate("file", AssetTypeId::Texture2D);
         settings.import = ImportSettings {
             generate_mips: Some(smaller_sizes),
@@ -133,15 +151,21 @@ impl Panel {
             ..Default::default()
         };
         let settings = settings.to_json().map_err(|err| err.to_string())?;
-        let (png, settings) = (png.into_inner(), settings.into_bytes());
+        let settings = settings.into_bytes();
         Ok(AssetReader::new(move |file: &Path| match file.to_str() {
-            Some(PICTURE) => Ok(png.clone()),
-            Some(PICTURE_SETTINGS) => Ok(settings.clone()),
+            Some(PICTURE) => Ok(normals.clone()),
+            Some(ROUGHNESS) => Ok(roughness.clone()),
+            Some(PICTURE_SETTINGS | ROUGHNESS_SETTINGS) => Ok(settings.clone()),
             _ => Err(io::ErrorKind::NotFound.into()),
         }))
     }
 
-    fn document(&self) -> SceneDocument {
+    /// The roughness in the 8 bits of a texture.
+    fn stored_roughness(&self) -> u8 {
+        (self.roughness * 255.0).round() as u8
+    }
+
+    fn document(&self, roughness_texture: bool) -> SceneDocument {
         let mut doc = SceneDocument::new("Panel");
         let _ = doc
             .spawn("Camera")
@@ -158,6 +182,16 @@ impl Panel {
             texture_mapping: TextureMapping::Box,
             uv_scale: Vec2::splat(self.repeats()),
             ..Material::from_rgb(0.0, 0.0, 0.0)
+        };
+        let material = if roughness_texture {
+            let scale = self.roughness * 255.0 / f32::from(self.stored_roughness());
+            let material = Material {
+                roughness: scale,
+                ..material
+            };
+            material.with_metallic_roughness_texture(ROUGHNESS)
+        } else {
+            material
         };
         // The front of the cube is at z = 0, and larger than the view.
         let side = 2.0 * VIEW;
@@ -195,6 +229,15 @@ fn light(
         let [r, g, b] = light.pixels[(y * SIZE + x) as usize];
         image::Rgba([r, g, b, 1.0])
     }))
+}
+
+/// The bytes of a PNG file.
+fn png(image: image::RgbaImage) -> Result<Vec<u8>, String> {
+    let mut png = Cursor::new(Vec::new());
+    image
+        .write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|err| err.to_string())?;
+    Ok(png.into_inner())
 }
 
 fn empty() -> Rgba32FImage {

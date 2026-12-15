@@ -14,6 +14,7 @@ A `Material` describes how a surface reacts to light. It follows the glTF metall
 | `normal_scale` | `1.0` | Strength of the normal map. `0` makes it flat |
 | `ao_strength` | `1.0` | Strength of the occlusion map |
 | `alpha_cutoff` | None | Cuts holes where alpha is below this value |
+| `curvature_widens_highlights` | `false` | Widens the highlight where the surface bends fast from one pixel to the next, so that small or far curved objects do not sparkle. Smooth curved surfaces get a little blurrier |
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -45,6 +46,8 @@ An emissive surface lights other objects only with `indirect_light`, and only so
 | `ao_texture` | Occlusion in red. Dims indirect light only | Linear |
 
 Each texture is multiplied by the matching value, so set `metallic` and `roughness` to `1.0` to use a metallic-roughness texture as it is.
+
+A material with a normal map and a metallic-roughness texture gets a rougher metallic-roughness texture in its smaller sizes: as much rougher as the directions of the normal map differ under each of its texels. Seen from afar, the surface then keeps the brightness of its bumps and does not sparkle. This needs the normal map to be at least as large as the metallic-roughness texture, with the same texture coordinates, and is exact when `roughness` and `normal_scale` are `1.0`. Otherwise the texture stays as it is, and the log says why.
 
 ```rust,no_run
 use vibe_engine::prelude::*;

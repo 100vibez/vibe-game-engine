@@ -13,7 +13,7 @@ mod candidates;
 mod limits;
 mod panel;
 
-pub use limits::run as compare_candidates;
+pub use limits::{run as compare_candidates, run_engine as check_engine};
 
 use std::path::Path;
 
@@ -44,27 +44,32 @@ struct Row {
     seen: f32,
 }
 
-/// Draws all panels, and prints how far the engine is from the reference.
+/// Draws all panels, and prints how far the engine is from the reference: with the roughness
+/// of the material, and with a roughness texture that gets the spread of the normal map
+/// (ADR-0098, REQ-RND-057).
 pub fn run() -> Result<(), String> {
-    println!("| Roughness | Slope | Texels | Brightness | Brightest | Difference | FLIP | Flicker | Flicker of the reference | Noise of the reference |");
-    println!("|---|---|---|---|---|---|---|---|---|---|");
+    println!("| Roughness | Slope | Texels | Roughness from | Brightness | Brightest | Difference | FLIP | Flicker | Flicker of the reference | Noise of the reference |");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|");
     let folder = Path::new(FOLDER);
     std::fs::create_dir_all(folder).map_err(|err| err.to_string())?;
     for_each_panel(|(roughness, slope, distance), panel, reference| {
         let Reference { frames, noise } = reference;
-        let drawn = panel.drawn()?;
-        let file = format!("roughness-{roughness}-slope-{slope}-distance-{distance}.png");
-        compare::picture(&frames[0], &drawn[0])
-            .save(folder.join(file))
-            .map_err(|err| err.to_string())?;
-        let row = compared(frames, &drawn);
-        println!(
-            "| {roughness} | {slope} | {} | {} | {:.3} | {:.3} | {noise:.3} |",
-            2.0_f32.powi(distance),
-            row.text(),
-            flicker(&drawn) / mean(frames),
-            flicker(frames) / mean(frames),
-        );
+        let drawn = [panel.drawn()?, panel.drawn_with_roughness_texture()?];
+        for (drawn, from) in drawn.iter().zip(["material", "texture"]) {
+            let file =
+                format!("{from}-roughness-{roughness}-slope-{slope}-distance-{distance}.png");
+            compare::picture(&frames[0], &drawn[0])
+                .save(folder.join(file))
+                .map_err(|err| err.to_string())?;
+            let row = compared(frames, drawn);
+            println!(
+                "| {roughness} | {slope} | {} | {from} | {} | {:.3} | {:.3} | {noise:.3} |",
+                2.0_f32.powi(distance),
+                row.text(),
+                flicker(drawn) / mean(frames),
+                flicker(frames) / mean(frames),
+            );
+        }
         Ok(())
     })
 }

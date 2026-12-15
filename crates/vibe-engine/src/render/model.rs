@@ -171,32 +171,67 @@ impl Model {
         let materials: Vec<_> = self.sources.iter().collect();
         let mut waits = false;
         for (index, image) in used_images(scene, &materials) {
-            let place = texture_id(stores, self.id, image.texture, index);
-            let source = match stores.image_of(self.id, image.texture) {
-                None => PictureSource::InModel(Arc::clone(scene), image.texture),
-                Some(file) => match stores.image(file) {
-                    Found::Loaded(picture) => PictureSource::File(picture.clone()),
-                    // The store has reported why.
-                    Found::Failed => continue,
-                    Found::Waiting => {
-                        copies.waits.for_asset(Named::Image(file));
-                        waits = true;
-                        continue;
-                    }
-                },
+            let Some(source) = self.source(stores, scene, image.texture, copies, &mut waits) else {
+                continue;
             };
+            let place = texture_id(stores, self.id, image.texture, index);
             let contents: Vec<_> = image.contents.iter().copied().collect();
             let name = texture_name(&self.file, index);
             textures.request(&mut copies.makers, (place, &name), &contents, source);
-            if contents
-                .iter()
-                .any(|content| textures.is_making(place, *content))
-            {
-                copies.waits.for_copy();
-                waits = true;
-            }
+            waits |= waits_for(textures, copies, place, &contents);
+        }
+        for pair in spread_pairs(&materials) {
+            waits |= self.ask_for_spread(stores, scene, pair, textures, copies);
         }
         waits
+    }
+
+    /// Where the bytes of a texture of the file are. `None` while its picture is loaded,
+    /// which sets `waits`, and when it could not be loaded, which the store has reported.
+    fn source(
+        &self,
+        stores: Stores<'_>,
+        scene: &Arc<GltfScene>,
+        texture: usize,
+        copies: &mut Copies,
+        waits: &mut bool,
+    ) -> Option<PictureSource> {
+        let Some(file) = stores.image_of(self.id, texture) else {
+            return Some(PictureSource::InModel(Arc::clone(scene), texture));
+        };
+        match stores.image(file) {
+            Found::Loaded(picture) => Some(PictureSource::File(picture.clone())),
+            Found::Failed => None,
+            Found::Waiting => {
+                copies.waits.for_asset(Named::Image(file));
+                *waits = true;
+                None
+            }
+        }
+    }
+
+    /// Asks the threads for the roughness of a material with the spread of its normal map
+    /// (ADR-0098). `pair` holds the textures of both. Returns whether the model waits for it.
+    fn ask_for_spread(
+        &self,
+        stores: Stores<'_>,
+        scene: &Arc<GltfScene>,
+        (roughness, normals): (usize, usize),
+        textures: &mut Textures,
+        copies: &mut Copies,
+    ) -> bool {
+        let Some((image, id)) = spread_id(stores, self.id, scene, (roughness, normals)) else {
+            return false;
+        };
+        let mut waits = false;
+        let roughness = self.source(stores, scene, roughness, copies, &mut waits);
+        let normals = self.source(stores, scene, normals, copies, &mut waits);
+        let (Some(roughness), Some(normals)) = (roughness, normals) else {
+            return waits;
+        };
+        let name = texture_name(&self.file, image);
+        textures.request_spread(&mut copies.makers, (id, &name), roughness, normals);
+        waits_for(textures, copies, id, &[TextureContent::MetallicRoughness])
     }
 
     /// Makes the parts from the meshes and the textures that could be made.
@@ -206,9 +241,14 @@ impl Model {
         scene: &GltfScene,
         textures: &Textures,
     ) -> Arc<[ModelPart]> {
-        let texture = |texture: usize, content| {
-            let image = scene.textures.get(texture)?.image_index;
-            let id = texture_id(stores, self.id, texture, image);
+        let texture = |texture: usize, content, normals: Option<usize>| {
+            let (image, id) = match normals {
+                Some(normals) => spread_id(stores, self.id, scene, (texture, normals))?,
+                None => {
+                    let image = scene.textures.get(texture)?.image_index;
+                    (image, texture_id(stores, self.id, texture, image))
+                }
+            };
             let view = textures.view(id, content);
             view.map(|_| (texture_name(&self.file, image), id))
         };
@@ -226,6 +266,49 @@ impl Model {
         self.parts = Some(Arc::clone(&parts));
         parts
     }
+}
+
+/// Whether a thread makes one of the textures, so that the frame waits for it.
+fn waits_for(
+    textures: &Textures,
+    copies: &mut Copies,
+    id: TextureId,
+    contents: &[TextureContent],
+) -> bool {
+    let is_making = contents
+        .iter()
+        .any(|content| textures.is_making(id, *content));
+    if is_making {
+        copies.waits.for_copy();
+    }
+    is_making
+}
+
+/// The roughness texture and the normal map of each material that has both, once each.
+fn spread_pairs(materials: &[&GltfMaterial]) -> BTreeSet<(usize, usize)> {
+    let pair = |material: &&GltfMaterial| {
+        Some((
+            material.metallic_roughness_texture_index?,
+            material.normal_texture_index?,
+        ))
+    };
+    materials.iter().filter_map(pair).collect()
+}
+
+/// The image of a roughness texture, and the texture of its roughness with the spread of a
+/// normal map. `pair` holds the textures of both.
+fn spread_id(
+    stores: Stores<'_>,
+    model: AssetId,
+    scene: &GltfScene,
+    (roughness, normals): (usize, usize),
+) -> Option<(usize, TextureId)> {
+    let picture = |texture: usize| {
+        let image = scene.textures.get(texture)?.image_index;
+        Some((image, texture_id(stores, model, texture, image)))
+    };
+    let ((image, roughness), (_, normals)) = (picture(roughness)?, picture(normals)?);
+    Some((image, TextureId::spread(roughness, normals)?))
 }
 
 /// The picture of a texture of a model. A picture in a file of its own is the asset of that
@@ -270,10 +353,13 @@ fn material_textures(material: &GltfMaterial) -> [(Option<usize>, TextureContent
 fn to_material(
     source: &GltfMaterial,
     luminance: f32,
-    texture: impl Fn(usize, TextureContent) -> Option<(String, TextureId)>,
+    texture: impl Fn(usize, TextureContent, Option<usize>) -> Option<(String, TextureId)>,
 ) -> (Material, MaterialTextures) {
-    let found = material_textures(source)
-        .map(|(index, content)| index.and_then(|index| texture(index, content)));
+    let found = material_textures(source).map(|(index, content)| {
+        let is_roughness = content == TextureContent::MetallicRoughness;
+        let normals = source.normal_texture_index.filter(|_| is_roughness);
+        index.and_then(|index| texture(index, content, normals))
+    });
     let ids = found
         .each_ref()
         .map(|found| found.as_ref().map(|(_, id)| *id));
@@ -312,7 +398,16 @@ struct ImageUse {
 /// Collects the images that materials use, by their index in the file.
 fn used_images(scene: &GltfScene, materials: &[&GltfMaterial]) -> BTreeMap<usize, ImageUse> {
     let mut images = BTreeMap::new();
-    for (index, content) in materials.iter().flat_map(|m| material_textures(m)) {
+    // The roughness of a material with a normal map is made with it, see `spread_pairs`.
+    let plain = |material: &&&GltfMaterial| {
+        let has_normals = material.normal_texture_index.is_some();
+        material_textures(material)
+            .into_iter()
+            .filter(move |(_, content)| {
+                !has_normals || *content != TextureContent::MetallicRoughness
+            })
+    };
+    for (index, content) in materials.iter().flat_map(|m| plain(&m)) {
         let Some((index, texture)) = index.and_then(|i| Some((i, scene.textures.get(i)?))) else {
             continue;
         };

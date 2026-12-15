@@ -5,7 +5,7 @@
 | ID | REQ-RND-057 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #759; `devlog/research/study-normal-spread.md`; `docs/decisions/ADR-0098-highlights-of-normal-maps-as-commercial-renderers-do.md` |
 | Crates | `vibe-assets`, `vibe-renderer`, `vibe-engine` |
 
@@ -33,11 +33,16 @@ Measured with `vibe-reference -- highlights` on the engine, against the referenc
 
 ## Verification
 
-To be written with the implementation. The panels of criteria 1 to 5 are drawn by `tools/reference` on the RTX 2080 Super; criteria 7 and 8 become tests in `crates/vibe-engine/tests/render_features/`; criterion 6 is measured with `vibe-benchmark`.
+- Criteria 1 to 5: `cargo run --release -p vibe-reference -- highlights limits` on the RTX 2080 Super. It draws each panel with a roughness texture, which gets the spread, and with the roughness of the material as today. Results in the last section of `devlog/research/study-normal-spread.md`. On 2026-12-15: A missed on 2 panels, B on 1, C on 13, D on 2, E on none.
+- Criterion 6: `vibe-benchmark sponza`, against the commit before, five runs of each in turn after one that does not count. On 2026-12-15 on the RTX 2080 Super: median 5.58 ms before and 5.43 ms after. Met.
+- Criterion 7: `req_rnd_057_curvature_leaves_a_flat_surface_as_it_is` in `crates/vibe-engine/tests/render_features/highlights.rs`, with deferred and forward drawing; and `scripts/same_pictures.sh`, in which only pictures with a normal map and a roughness texture change. On 2026-12-15, 29 of the 32 pictures were equal byte for byte; Sponza and the two `materials` scenes changed. Met.
+- Criterion 8: `req_rnd_057_deferred_and_forward_widen_alike` in the same file. Met.
+- Criterion 9: `vibe-reference -- textures` and `vibe-benchmark sponza --first-start`. On 2026-12-15: the textures of Sponza take 1,678 MB, as before; roughness 43.34 dB on average and 39.36 dB at worst; both pictures within 1% and FLIP 0.02. The first start on this machine took 76.9 s and 75.6 s for the textures before, and 82.0 s and 71.5 s after: within what varies from run to run. Criterion 8 of REQ-RND-025 is set on an Apple M5, which is not measured here.
+- The spread itself: the tests of `crates/vibe-assets/src/gpu_texture/spread/tests.rs` and the tests marked REQ-RND-057 in `crates/vibe-assets/src/gpu_texture/importer/tests.rs`.
 
 ## Notes
 
-The way that is built is that of the large commercial renderers (ADR-0098): the spread of the normal map is added to the roughness texture as it is built, and the curvature of the geometry widens the highlight from one pixel to the next. The maintainer chose it after candidate 5 of the study could not be stored within REQ-RND-025 (ADR-0075, superseded). It was chosen knowing that it misses criteria. Criterion 7 says "flat" because the curvature changes curved surfaces on purpose; the plan of the study said the same ("without a normal map and without curvature").
+The way that is built is that of the large commercial renderers (ADR-0098): the spread of the normal map is added to the roughness texture as it is built, and the curvature of the geometry widens the highlight from one pixel to the next where the material turns that on (`curvature_widens_highlights`, off by default, as in the commercial renderers). The maintainer chose it after candidate 5 of the study could not be stored within REQ-RND-025 (ADR-0075, superseded). It was chosen knowing that it misses criteria. Criterion 7 says "flat" because the curvature changes curved surfaces on purpose; the plan of the study said the same ("without a normal map and without curvature").
 
 The panels are flat, so they show the texture side alone, which is candidate 1 of the study. In its model, which draws the engine within 2.4%:
 

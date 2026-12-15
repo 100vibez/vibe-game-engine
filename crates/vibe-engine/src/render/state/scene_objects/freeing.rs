@@ -2,15 +2,16 @@
 
 use super::super::RenderState;
 use crate::asset_loading::{Named, Stores};
-use crate::render::textures::TextureId;
+use crate::render::textures::{Picture, TextureId};
 
-/// Whether the asset of a picture is loaded: the file of the picture, or the model that
-/// holds it.
+/// Whether the assets of the pictures of a texture are loaded: the file of each picture, or
+/// the model that holds it.
 pub(super) fn is_kept(stores: Stores<'_>, id: TextureId) -> bool {
-    match id {
-        TextureId::File(image) => stores.is_loaded(Named::Image(image)),
-        TextureId::InModel(model, _) => stores.is_loaded(Named::Model(model)),
-    }
+    let is_loaded = |picture| match picture {
+        Picture::File(image) => stores.is_loaded(Named::Image(image)),
+        Picture::InModel(model, _) => stores.is_loaded(Named::Model(model)),
+    };
+    id.pictures().into_iter().flatten().all(is_loaded)
 }
 
 impl RenderState {

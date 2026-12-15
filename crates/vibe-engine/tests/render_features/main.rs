@@ -24,6 +24,7 @@ mod fixed_view;
 mod game_features;
 #[path = "../gpu_driver/mod.rs"]
 mod gpu_driver;
+mod highlights;
 mod horizon;
 mod indirect_light;
 mod lamps;
