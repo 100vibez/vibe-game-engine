@@ -37,10 +37,12 @@ Tests of pictures are in `crates/vibe-engine/tests/render_features/sprites/`.
 | 3 | `req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice`, and `req_rnd_067_neighbours_with_up_to_eight_pictures_are_one_draw_call` in `crates/vibe-engine/src/render/sprites/tests.rs` |
 | 4 | `req_rnd_045_a_world_without_a_sprite_has_no_work_for_it`, and `vibe-benchmark counts --check tools/benchmark/counts.json` |
 | 5 | `req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice`, and `later_frames_make_no_gpu_objects` in `crates/vibe-engine/tests/frame_counts.rs` |
-| 6 | `req_rnd_045_a_sprite_that_moves_leaves_no_trail`, and `req_rnd_045_a_sprite_knows_its_place_of_the_frame_before_in_any_order` |
+| 6 | `req_rnd_045_a_sprite_that_moves_leaves_no_trail`, `req_rnd_045_a_sprite_leaves_no_more_trail_than_a_solid_surface_while_the_camera_turns` (in `motion.rs`), and `req_rnd_045_a_sprite_knows_its_place_of_the_frame_before_in_any_order` |
 
 ## Notes
 
 Since issue #632 (ADR-0102), only the rows that changed are sent, and a row has 72 bytes: the place of its picture among the pictures of its draw call was added.
+
+A trail is measured against frames drawn along the same path without the sprite (issue #880). While the camera turns, the light of a surface that depends on the view lags by a few frames in the history of temporal anti-aliasing; compared with the settled wall instead, the wall alone seemed to be a trail of 0.017 to 0.021 of the light of the sprite, and as much for a solid quad. Measured along the same path, a sprite leaves 0.00008 to 0.00012 behind, and a solid quad with the same picture 0.00012 to 0.00016.
 
 The time to read and sort 10,000 sprites that all move is measured by `time_of_ten_thousand_moving_sprites` in `cost.rs`. It sets no limit; REQ-RND-067 does, with `time_of_many_bullets` in `many.rs`.
