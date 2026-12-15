@@ -9,6 +9,7 @@
 //! do nothing. The game shows the menus of its [`Mode`], acts on the pressed buttons and plays
 //! a sound when the focus moves and when a button is pressed.
 
+use vibe_engine::core::EndRequest;
 use vibe_engine::ecs::EventReader;
 use vibe_engine::prelude::*;
 
@@ -55,12 +56,6 @@ component!(FoundMessage);
 #[derive(Debug, Default)]
 pub struct HeardFocus(Option<usize>);
 component!(HeardFocus);
-
-/// Set when the player pressed Quit on the title screen. [`crate::EndOnQuit`] ends the
-/// program then: the engine has no way yet for a game to close its window (issue #945).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct QuitAsked(pub bool);
-resource!(QuitAsked);
 
 /// The mode in which a menu is shown.
 #[derive(Clone, Copy, Debug)]
@@ -137,7 +132,7 @@ pub(crate) fn show_menus(
 /// round.
 pub(crate) fn act_on_buttons(
     mut pressed: EventReader<MenuPressed>,
-    (mut mode, mut quit, mut score): (ResMut<Mode>, ResMut<QuitAsked>, ResMut<Score>),
+    (mut mode, mut end, mut score): (ResMut<Mode>, ResMut<EndRequest>, ResMut<Score>),
     mut commands: Commands,
     mut fresh: Fresh<'_, '_>,
 ) {
@@ -151,7 +146,7 @@ pub(crate) fn act_on_buttons(
             }
             TO_TITLE => Mode::Title,
             QUIT => {
-                quit.0 = true;
+                end.ask();
                 continue;
             }
             _ => continue,

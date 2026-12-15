@@ -363,6 +363,8 @@ pub(crate) struct FrameEffects<'a> {
     pub lamp_shadows: Option<(&'a TextureView, &'a Buffer, &'a Sampler)>,
     /// The probes of indirect light, and the sampler of their pictures.
     pub probes: Option<(&'a ProbeResources, &'a Sampler)>,
+    /// Whether the shader reads the volumes of the probes (ADR-0119).
+    pub probe_volumes: bool,
     /// The volume of the air between the camera and the surfaces, and its sampler.
     pub air: Option<(&'a TextureView, &'a Sampler)>,
     /// The reflection probes: their boxes, their cubes and the sampler of the cubes.
@@ -396,6 +398,9 @@ pub(crate) fn fog_bind_group(
             (7, TextureView(&probes.depth)),
             (8, Sampler(sampler)),
         ]);
+        if effects.probe_volumes {
+            resources.push((15, probes.volumes.as_entire_binding()));
+        }
     }
     if let Some((volume, sampler)) = effects.air {
         resources.extend([(10, TextureView(volume)), (11, Sampler(sampler))]);

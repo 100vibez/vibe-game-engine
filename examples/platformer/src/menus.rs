@@ -8,6 +8,7 @@
 //! nothing. The game shows the menus of its [`Mode`], acts on the pressed buttons and plays
 //! a sound when the focus moves and when a button is pressed.
 
+use vibe_engine::core::EndRequest;
 use vibe_engine::ecs::EventReader;
 use vibe_engine::prelude::*;
 
@@ -52,12 +53,6 @@ component!(ClearedMessage);
 #[derive(Debug, Default)]
 pub struct HeardFocus(Option<usize>);
 component!(HeardFocus);
-
-/// Set when the player pressed Quit on the title screen. [`crate::EndOnQuit`] ends the
-/// program then.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct QuitAsked(pub bool);
-resource!(QuitAsked);
 
 /// The mode in which a menu is shown.
 #[derive(Clone, Copy, Debug)]
@@ -134,7 +129,7 @@ pub(crate) fn show_menus(
 pub(crate) fn act_on_buttons(
     mut pressed: EventReader<MenuPressed>,
     mut mode: ResMut<Mode>,
-    mut quit: ResMut<QuitAsked>,
+    mut end: ResMut<EndRequest>,
     mut commands: Commands,
     leaving: Leaving<'_, '_>,
 ) {
@@ -148,7 +143,7 @@ pub(crate) fn act_on_buttons(
             }
             TO_TITLE => Mode::Title,
             QUIT => {
-                quit.0 = true;
+                end.ask();
                 continue;
             }
             _ => continue,

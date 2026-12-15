@@ -98,7 +98,7 @@ impl Kind {
         if has("Skybox") {
             return Self::Sky;
         }
-        if has("ReflectionProbe") {
+        if has("ReflectionProbe") || has("ProbeVolume") {
             return Self::Probe;
         }
         if has("AudioSource") || has("AudioListener") {
@@ -268,6 +268,7 @@ mod tests {
         assert_eq!(kind(&[("SpotLight", json!({}))]), Kind::Spot);
         assert_eq!(kind(&[("Skybox", json!({}))]), Kind::Sky);
         assert_eq!(kind(&[("ReflectionProbe", json!({}))]), Kind::Probe);
+        assert_eq!(kind(&[("ProbeVolume", json!({}))]), Kind::Probe);
         assert_eq!(kind(&[("AudioSource", json!({}))]), Kind::Sound);
         assert_eq!(kind(&[("AudioListener", json!({}))]), Kind::Sound);
         assert_eq!(kind(&[("Mesh", json!({}))]), Kind::Mesh);

@@ -137,6 +137,40 @@
       "enabled": true
     },
     {
+      "id": "251f29d7-14c2-5da0-952f-a5b234570432",
+      "name": "RoomProbes",
+      "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",
+      "transform": {
+        "position": [
+          0.0,
+          1.75,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "ProbeVolume": {
+          "half_size": [
+            5.0,
+            1.75,
+            5.0
+          ],
+          "spacing": 0.75
+        }
+      },
+      "enabled": true
+    },
+    {
       "id": "e7127c50-38ea-5d02-a83c-58dfd8a5e8d6",
       "name": "CeilingLamp",
       "parent": "cd7aa943-fee4-5cc5-a955-b4f69e479ac9",

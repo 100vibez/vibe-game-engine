@@ -17,9 +17,14 @@ mod follow;
 mod grid;
 mod probes;
 mod proxy;
+mod volumes;
 
 pub use bvh::{Bvh, BvhNode, TraceTriangle};
 pub use follow::ViewLine;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
 pub use probes::{LightSources, ProbeResources, Probes};
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
+pub use volumes::{
+    LaidVolume, ProbeVolume, ProbeVolumeUniform, VolumeLayout, VolumePlace, MAX_VOLUMES,
+    MAX_VOLUME_PROBES, VOLUME_PROBES_FROM,
+};

@@ -134,6 +134,7 @@ mod tests {
             Kind::Probe,
             ALONE
         ));
+        assert!(marked(&[("ProbeVolume", json!({}))], Kind::Probe, ALONE));
         let trigger = [("Collider", json!({ "sensor": true }))];
         assert!(marked(&trigger, Kind::Trigger, IN_SOMETHING_THAT_DRAWS));
     }

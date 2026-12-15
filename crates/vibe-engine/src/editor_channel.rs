@@ -31,7 +31,9 @@
 //!    added, the values that changed, and the settings of the scene that changed, which the
 //!    game puts on its world before its next frame (ADR-0115, ADR-0120); and each change of
 //!    the project's render settings as [`ToGame::RenderChoices`].
-//! 7. The game ends when the editor closes the channel, or the editor ends the game.
+//! 7. The game ends when the editor closes the channel, or the editor ends the game. When a
+//!    system of the game asks to end ([`EndRequest`](vibe_core::EndRequest)), the game ends
+//!    after that frame; the editor sees its program end and leaves Play (REQ-CORE-024).
 
 mod chosen;
 mod edits;

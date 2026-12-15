@@ -305,6 +305,43 @@ fn req_core_019_the_game_draws_frames_without_a_window_and_the_editor_receives_t
     let _ = std::fs::remove_dir(&folder);
 }
 
+/// The frames that a game ran, counted where the test can read them after the game ended.
+struct FrameCount(std::sync::Arc<std::sync::atomic::AtomicU64>);
+vibe_core::resource!(FrameCount);
+
+/// Counts the frames and asks to end in the third.
+fn end_in_frame_three(count: Res<FrameCount>, mut end: ResMut<vibe_core::EndRequest>) {
+    let frames = count.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    if frames == 3 {
+        end.ask();
+    }
+}
+
+/// A game in the Viewport that asks to end ends after that frame, while the editor keeps the
+/// channel open; the editor sees the channel close, as when the program of a game ends.
+#[test]
+fn req_core_024_a_game_in_the_viewport_that_asks_to_end_ends() {
+    let (mut editor, link) = connected();
+    let size = ToGame::Size {
+        width: 64,
+        height: 48,
+        scale: 1.0,
+    };
+    editor.send(&size).expect("sent");
+    // The editor waits for the end of the game, and closes the channel only after it waited
+    // in vain, so that a game that does not end fails the test.
+    let editor = std::thread::spawn(move || editor.receive(PATIENCE) == Received::Closed);
+
+    let count = std::sync::Arc::default();
+    let mut app = App::new();
+    app.insert_resource(FrameCount(std::sync::Arc::clone(&count)));
+    app.add_system(end_in_frame_three);
+    run_with(app, link, Box::new(FileFrameSender::default()));
+
+    assert!(editor.join().expect("the editor's end"), "the game ended");
+    assert_eq!(count.load(std::sync::atomic::Ordering::SeqCst), 3);
+}
+
 /// An empty folder of its own for a test.
 fn tempfile_folder() -> std::path::PathBuf {
     let name = format!("vibe-frames-test-{}", uuid::Uuid::new_v4().simple());

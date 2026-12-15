@@ -17,12 +17,13 @@ The base of the Vibe game engine: the app and its frame, the entity component sy
 | `StepPoses`, `Pose` | Resource: where the last fixed step moved the bodies from and to, for drawing between two steps |
 | `WindowConfig`, `WindowHandle` | Resources: the settings of the window, and the window once it is open |
 | `WindowReport` | Event: a key, the pointer, the mouse, a touch, a new size or a change of focus, as the window reported it |
+| `EndRequest` | Resource: a system asks the app to end. The frame runs to its end, then the loop ends |
 
 `ecs` is the list of the ECS names of the engine. They come from the crate `vibe-ecs`, the only code that names the library under it, and only `vibe-core` depends on that crate. Every other crate, and a game, takes its ECS names from here.
 
 ## Example
 
-`App::update` runs one frame without a window, as a test does. `App::run` opens the window and runs frames until it is closed.
+`App::update` runs one frame without a window, as a test does. `App::run` opens the window and runs frames until it is closed or a system asks to end with `EndRequest`; `App::run_without_window` runs frames until a system asks to end.
 
 ```rust
 use std::time::Duration;
@@ -58,7 +59,6 @@ assert_eq!(place.position().x, 3.0);
 
 ## Not there yet
 
-- A system cannot end the loop. Only closing the window does.
 - `WindowConfig` has no full screen mode, and a change after the window is open has no effect.
 - A game cannot add a phase.
 
