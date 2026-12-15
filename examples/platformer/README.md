@@ -20,7 +20,7 @@ fall into a gap puts the character back at the start.
 |---|---|---|
 | The frame: 480 × 270 pixels, shown as large as whole pixels allow: 4 times in a window of 1920 × 1080, 8 times in 3840 × 2160 | `render_config` in `src/lib.rs` | [A view of a fixed size](../../docs/rendering/sprites.md#a-view-of-a-fixed-size) |
 | The level: clouds, ground and plants, three layers of a tile map | `assets/level/*.vtiles`, put into the world by `src/level.rs` | [Tile Maps](../../docs/rendering/tile-maps.md) |
-| The colliders of the ground | `blocks` in `src/level.rs` | [Physics in 2D](../../docs/systems/physics.md#physics-in-2d) |
+| The colliders of the ground | `TileColliders` of the engine, put on the ground in `src/level.rs` | [Colliders from tile maps](../../docs/systems/physics.md#colliders-from-tile-maps) |
 | The character: a dynamic body that runs and jumps, and a sprite that plays `idle`, `run`, `jump` and `fall` | `src/player.rs`, `assets/sprites/hero.vsheet` | [Sheets and Frame Lists](../../docs/rendering/sheets.md) |
 | The camera, which follows the character to the edges of the level | `src/camera.rs` | [Pixel art](../../docs/rendering/sprites.md#pixel-art) |
 | The pictures | `assets/sprites/*.png`, drawn by `draw_pictures.py` | |
@@ -36,11 +36,13 @@ speed to the left and the right from the keys in each frame, and its speed upwar
 jumps. Whether it stands is a short cast of a box under its feet (`PhysicsWorld::shape_cast`).
 Nothing rubs: the colliders have no friction, so the speed is what the keys say.
 
-**Colliders from tiles.** The engine has no colliders for a tile map yet. When the tiles of the
-ground are loaded, `make_colliders` in `src/level.rs` reads them from `Assets<TileGrid>`,
-joins the solid tiles of each row that touch into one box, lets a box grow down while the row
-below has a box of the same columns, and makes one static collider for each box. The 444 tiles
-of the ground are 21 boxes, and the character does not catch on seams between tiles.
+**Colliders from tiles.** The layer of the ground has `TileColliders`, and the game adds
+`TileCollidersPlugin` and the feature `physics-2d` of `vibe-engine`. The engine makes the
+outline of the 444 solid tiles into 68 straight pieces, as long as the outline goes straight,
+in 42 colliders: one for each line of the grid that has pieces. The character does not catch
+on seams between tiles, because a floor or a wall is one piece. `let_player_in` in
+`src/level.rs` lets the character in once the tiles of the ground are loaded, the frame after
+the engine made their colliders.
 
 **The camera.** The physics moves the body in fixed steps, and the picture shows it between
 two steps. The camera reads where the body is drawn (`StepPoses::drawn`) and goes there, so
@@ -68,7 +70,7 @@ cargo test -p platformer
 
 `tests/play/` plays the game without a window, with recorded keys: the character falls and
 lands, runs and jumps onto a platform, cannot jump in the air, and starts again after a fall;
-the ground has a collider for each box of its tiles; the camera sees 30 × 16.875 units in every
+the ground has the colliders that the engine makes from its tiles; the camera sees 30 × 16.875 units in every
 window. `picture.rs` walks through the level and draws seven moments on the GPU, at 480 × 270
 and in a window of 1920 × 1080. It checks that the window shows each pixel of the view as a
 square of 4 × 4, that the character is in view, and that the pixel under its shoes is the top
@@ -77,8 +79,8 @@ it is skipped.
 
 ## What the engine does not have yet
 
-- Colliders from the tiles of a layer, and a controller for characters in 2D (the
-  `CharacterController` of 3D has no 2D form). The example makes both in its own code.
+- A controller for characters in 2D (the `CharacterController` of 3D has no 2D form). The
+  example moves its character in its own code.
 - 2D physics components in scene files, so the game builds its world in code.
 - Platforms that are solid only from above, and layers that move slower than the level for
   depth. The example does without them.

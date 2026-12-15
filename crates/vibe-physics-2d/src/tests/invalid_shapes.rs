@@ -1,5 +1,6 @@
 //! A convex polygon without points creates no collider and is reported (REQ-PHYS-007,
-//! criterion 5: criteria 1, 5, 6, 7 and 8 of REQ-PHYS-012).
+//! criterion 5: criteria 1, 5, 6, 7 and 8 of REQ-PHYS-012), and so does a collider of no
+//! segments (REQ-PHYS-029, criterion 7).
 
 use std::sync::{Mutex, MutexGuard, Once};
 
@@ -134,4 +135,21 @@ fn req_phys_007_a_polygon_with_points_replaces_one_without() {
     assert_eq!(parent, physics.body_handle(entity));
     assert_eq!(hit_from_above(&app, PLACE), Some(entity));
     assert_eq!(warnings().len(), 1);
+}
+
+#[test]
+fn req_phys_029_no_segments_give_no_collider_and_one_warning() {
+    let _turn = turn();
+    let mut app = app();
+    let none = ColliderShape::Segments {
+        segments: Vec::new(),
+    };
+    let entity = spawn(&mut app, none);
+    steps(&mut app, 3);
+
+    assert_eq!(physics(&app).collider_handle(entity), None);
+    assert_eq!(hit_from_above(&app, PLACE), None);
+    let warnings = warnings();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("Segments"), "{warnings:?}");
 }

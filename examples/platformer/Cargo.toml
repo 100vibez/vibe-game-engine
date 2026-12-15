@@ -6,7 +6,8 @@ publish = false
 description = "A small platformer in pixel art: a character runs and jumps over a level of tiles, with physics in 2D"
 
 [dependencies]
-vibe-engine = { path = "../../crates/vibe-engine" }
+# `TileColliders`: the colliders of the ground.
+vibe-engine = { path = "../../crates/vibe-engine", features = ["physics-2d"] }
 vibe-physics-2d = { path = "../../crates/vibe-physics-2d" }
 env_logger = "0.11"
 
