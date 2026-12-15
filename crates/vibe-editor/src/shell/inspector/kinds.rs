@@ -12,6 +12,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::fields::{NumberSpec, MIXED};
+use super::words::choice_words;
 use super::Fields;
 use crate::shell::assets::DraggedAsset;
 use crate::shell::icons;
@@ -26,14 +27,13 @@ const NUMBER_SPEED: f64 = 0.1;
 const LIST_NUMBER_WIDTH: f32 = 56.0;
 /// The narrowest number field of a list of numbers.
 const MIN_LIST_NUMBER: f32 = 28.0;
-/// The size of the caret of a drop-down.
-const CARET_SIZE: f32 = 12.0;
 /// The room at the left of an asset field for the icon of the asset.
-const ICON_ROOM: f32 = 22.0;
+const ICON_ROOM: f32 = 18.0;
 /// What a list shows for no entity and no asset.
 const NONE: &str = "None";
 
-/// A list of the texts `choices`, which shows the current one, or [`MIXED`].
+/// A list of the texts `choices`, which shows the current one, or [`MIXED`]. Each choice is
+/// shown in words (REQ-EDITOR-213); the scene keeps the text of the type.
 pub(super) fn choice(
     ui: &mut egui::Ui,
     name: &str,
@@ -43,10 +43,11 @@ pub(super) fn choice(
 ) -> Option<Change> {
     let shown = match current.as_str() {
         _ if mixed => MIXED.to_owned(),
-        Some(text) => text.to_owned(),
+        Some(text) => choice_words(text),
         None => current.to_string(),
     };
-    let chosen = list(ui, name, &shown, choices)?;
+    let words: Vec<String> = choices.iter().map(|choice| choice_words(choice)).collect();
+    let chosen = list(ui, name, &shown, &words)?;
     Some((Value::from(choices[chosen].as_str()), None))
 }
 
@@ -58,51 +59,33 @@ pub(super) fn list(
     current: &str,
     items: &[String],
 ) -> Option<usize> {
-    let (chosen, _) = list_of(ui, name, (current, current), || items.to_vec());
+    let (chosen, _) = list_of(ui, (name, 0.0), (current, current), || items.to_vec());
     chosen.map(|(index, _)| index)
 }
 
 /// A [`list`] whose items are found only while it is open, which shows `shown` for the
-/// item `current`. Returns the place and the text of the item that was clicked, and the
-/// response of the drop-down.
+/// item `current` after `room` points kept for an icon. Returns the place and the text of
+/// the item that was clicked, and the response of the drop-down.
 fn list_of(
     ui: &mut egui::Ui,
-    name: &str,
+    (name, room): (&str, f32),
     (shown, current): (&str, &str),
     items: impl FnOnce() -> Vec<String>,
 ) -> (Option<(usize, String)>, egui::Response) {
-    let list = egui::ComboBox::from_id_salt(name)
-        .selected_text(shown)
-        .width(ui.available_width())
-        .wrap_mode(egui::TextWrapMode::Truncate)
-        .height(tokens::ROW_HEIGHT * 12.0)
-        .icon(caret)
-        .show_ui(ui, |ui| {
-            let items = items();
-            let chosen = clicked(ui, current, &items)?;
-            Some((chosen, items[chosen].clone()))
-        });
-    let response = list.response.accessible_name(name);
-    let chosen = list.inner.flatten().filter(|(_, item)| item != current);
+    let (chosen, response) = theme::drop_down_with_room(ui, (name, shown), None, room, |ui| {
+        let items = items();
+        let chosen = clicked(ui, current, &items)?;
+        Some((chosen, items[chosen].clone()))
+    });
+    let chosen = chosen.filter(|(_, item)| item != current);
     (chosen, response)
-}
-
-/// The caret of a drop-down: the icon `caret-down`.
-fn caret(ui: &egui::Ui, rect: egui::Rect, visuals: &egui::style::WidgetVisuals, _open: bool) {
-    ui.painter().text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        icons::COLLAPSE,
-        theme::icon_font(CARET_SIZE, false),
-        visuals.fg_stroke.color,
-    );
 }
 
 /// Draws the items of an open list and returns the place of the one that was clicked.
 fn clicked(ui: &mut egui::Ui, current: &str, items: &[String]) -> Option<usize> {
     let mut chosen = None;
     for (index, item) in items.iter().enumerate() {
-        if ui.selectable_label(item == current, item).clicked() {
+        if theme::drop_down_item(ui, item, item == current).clicked() {
             chosen = Some(index);
         }
     }
@@ -252,13 +235,8 @@ pub(super) fn asset(
     // The name of the file; the path is in the tooltip.
     let file = shown.rsplit('/').next().unwrap_or(&shown).to_owned();
     let session = fields.session;
-    let (chosen, response) = ui
-        .scope(|ui| {
-            ui.spacing_mut().button_padding.x = ICON_ROOM;
-            let items = || session.project_assets(extensions);
-            list_of(ui, name, (&file, &shown), items)
-        })
-        .inner;
+    let items = || session.project_assets(extensions);
+    let (chosen, response) = list_of(ui, (name, ICON_ROOM), (&file, &shown), items);
     paint_asset_icon(ui, &response, &shown);
     if let Some(path) = dropped_asset(fields, &response, extensions) {
         return Some((Value::from(path), None));

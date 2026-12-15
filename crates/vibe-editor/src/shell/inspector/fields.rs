@@ -48,6 +48,9 @@ pub(super) struct NumberSpec {
     /// Whether the field is joined at its left to a mark, such as the letter of an axis:
     /// its left corners are square.
     pub(super) joined: bool,
+    /// The decimals that the field shows, the same for every number of its row
+    /// (REQ-EDITOR-216); or egui's choice, for a whole number.
+    pub(super) decimals: Option<usize>,
 }
 
 impl NumberSpec {
@@ -59,6 +62,7 @@ impl NumberSpec {
             mixed: false,
             width: None,
             joined: false,
+            decimals: None,
         }
     }
 
@@ -81,6 +85,35 @@ impl NumberSpec {
         self.joined = true;
         self
     }
+
+    /// Shows the decimals that the numbers of a row of `values` need: see
+    /// [`row_decimals`].
+    pub(super) fn decimals_for(mut self, values: &[f64]) -> Self {
+        self.decimals = Some(row_decimals(values));
+        self
+    }
+}
+
+/// The fewest decimals that a real number is shown with.
+const FEWEST_DECIMALS: usize = 1;
+/// The most decimals that a number is shown with; the field has the whole value.
+const MOST_DECIMALS: usize = 3;
+
+/// The decimals of a row of numbers: as many as the number that needs the most, from 1 to
+/// 3 (REQ-EDITOR-216). They follow the values, never the width of the fields.
+pub(super) fn row_decimals(values: &[f64]) -> usize {
+    // The scales of 0, 1 and 2 decimals; a value that none of them holds takes the most.
+    const SCALES: [f64; MOST_DECIMALS] = [1.0, 10.0, 100.0];
+    let needed = |value: f64| {
+        let tolerance = value.abs().max(1.0) * 1e-6;
+        SCALES
+            .iter()
+            .position(|scale| ((value * scale).round() / scale - value).abs() <= tolerance)
+            .unwrap_or(MOST_DECIMALS)
+    };
+    let most = values.iter().map(|value| needed(*value)).max();
+    most.unwrap_or(FEWEST_DECIMALS)
+        .clamp(FEWEST_DECIMALS, MOST_DECIMALS)
 }
 
 impl<'a> Fields<'a> {
@@ -147,6 +180,8 @@ impl<'a> Fields<'a> {
             .update_while_editing(false);
         if spec.mixed {
             field = field.custom_formatter(|_, _| MIXED.to_owned());
+        } else if let Some(decimals) = spec.decimals {
+            field = field.custom_formatter(move |value, _| format!("{value:.decimals$}"));
         }
         let width = spec
             .width
@@ -302,5 +337,20 @@ pub(super) fn input_look(ui: &mut egui::Ui, joined: bool) {
             visuals.corner_radius.nw = 0;
             visuals.corner_radius.sw = 0;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::row_decimals;
+
+    #[test]
+    fn req_editor_216_decimals_of_a_row() {
+        assert_eq!(row_decimals(&[0.0, 1.5, -16.25]), 2);
+        assert_eq!(row_decimals(&[1.0, 1.0, 1.0]), 1);
+        assert_eq!(row_decimals(&[0.123_456]), 3);
+        assert_eq!(row_decimals(&[100_000.0]), 1);
+        assert_eq!(row_decimals(&[0.1 + 0.2]), 1);
+        assert_eq!(row_decimals(&[]), 1);
     }
 }

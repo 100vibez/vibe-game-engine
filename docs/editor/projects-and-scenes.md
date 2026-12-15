@@ -44,16 +44,23 @@ The dialog stays open and says why when the name is empty, contains `/` or `\`, 
 
 **Edit > Project Settings...** shows the render settings of the open project. The game and the viewport both draw with them, so what the viewport shows is what the player sees ([ADR-0045](../decisions/ADR-0045-render-settings-of-a-project.md)).
 
-| Setting | Choices |
-|---|---|
-| Surface | Deferred, Forward, None (2D, with a background colour) |
-| Sun shadows, Lamp shadows | Off, Low, Medium, High, Ultra |
-| Indirect light | Sky only, Probes (light that bounces) |
-| Ambient occlusion, Reflections | Off, Low, Medium, High, Ultra |
-| Contact shadows, Transparent objects, Bloom | On or off |
-| Smoothing | Off, Fast (FXAA), Temporal (TAA) |
-| Exposure | Fixed (that of the camera), Adapting |
-| Tone mapping | None, Reinhard, ACES, Filmic, AgX |
+The window opens in the middle of the editor and does not block it: a change shows in the viewport behind it. At its left are a search field and the categories; a click on a category scrolls to its section. The search keeps the settings whose name, description or category has every word typed. The tooltip of a setting's name says what it does.
+
+| Category | Setting | Choices |
+|---|---|---|
+| Pipeline | Surface | Deferred, Forward, None (2D, with a background colour) |
+| Pipeline | Transparent objects | On or off |
+| Shadows | Sun shadows, Lamp shadows | Off, Low, Medium, High, Ultra |
+| Shadows | Contact shadows | On or off |
+| Lighting | Indirect light | Sky only, Probes (light that bounces) |
+| Lighting | Ambient occlusion, Reflections | Off, Low, Medium, High, Ultra |
+| Lighting | Aerial perspective | On or off |
+| Post-processing | Smoothing | Off, Fast (FXAA), Temporal (TAA) |
+| Post-processing | Exposure | Fixed (that of the camera), Adapting |
+| Post-processing | Bloom | On or off |
+| Post-processing | Tone mapping | None, Reinhard, ACES, Filmic, AgX |
+
+A setting whose value differs from that of a new project has a blue dot before its name and a reset button at the end of its row; the Reset button of a section puts all of its settings back.
 
 A change is in the next picture of the viewport and is written at once to `Config/Rendering.json`. A new project starts with shadows of the high tier, probes, ambient occlusion and reflections of the medium tier, contact shadows, bloom and temporal smoothing.
 

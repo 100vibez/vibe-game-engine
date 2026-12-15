@@ -40,6 +40,7 @@ mod session;
 mod shell;
 mod status;
 mod theme;
+mod theme_widgets;
 mod top_bar;
 mod viewport;
 mod viewport_renderer;

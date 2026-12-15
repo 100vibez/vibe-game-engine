@@ -54,11 +54,11 @@ fn req_editor_124_the_shared_components_are_shown_with_mixed_values() {
         "only WallA has it"
     );
     assert_eq!(value(&harness, "Light Intensity"), "—");
-    assert_eq!(value(&harness, "Light Color X"), "1.0");
+    assert_eq!(value(&harness, "Light Color X"), "1.00");
     assert_eq!(value(&harness, "Light Color Y"), "—");
     assert_eq!(value(&harness, "Light Kind"), "point");
     assert_eq!(value(&harness, "Position X"), "—");
-    assert_eq!(value(&harness, "Position Y"), "0.00");
+    assert_eq!(value(&harness, "Position Y"), "0.0");
     assert!(harness.query_by_label("Name").is_none());
 }
 

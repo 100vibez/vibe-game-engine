@@ -8,6 +8,27 @@
 /// The words that are abbreviations, written in capitals.
 const ABBREVIATIONS: [&str; 8] = ["ao", "ev100", "fov", "hdr", "id", "rgb", "ui", "uv"];
 
+/// Choices whose words alone would not say what they are: the kinds of a rigid body and
+/// the shapes of a collider made from a model or from points.
+const CHOICES: [(&str, &str); 6] = [
+    ("KinematicPositionBased", "Kinematic (position)"),
+    ("KinematicVelocityBased", "Kinematic (velocity)"),
+    ("ModelTriMesh", "Model (triangles)"),
+    ("ModelConvexHull", "Model (convex hull)"),
+    ("TriMesh", "Triangles"),
+    ("ConvexHull", "Convex hull"),
+];
+
+/// A choice of a list as the Inspector shows it (REQ-EDITOR-213): in words, or as
+/// [`CHOICES`] names it.
+#[must_use]
+pub(super) fn choice_words(choice: &str) -> String {
+    CHOICES
+        .iter()
+        .find(|(name, _)| *name == choice)
+        .map_or_else(|| words(choice), |(_, shown)| (*shown).to_owned())
+}
+
 /// The words of an identifier in snake case or in Pascal case, each with a capital.
 #[must_use]
 pub(super) fn words(identifier: &str) -> String {
@@ -77,7 +98,24 @@ fn push_word(out: &mut String, word: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::words;
+    use super::{choice_words, words};
+
+    #[test]
+    fn req_editor_213_choices_are_words() {
+        assert_eq!(
+            choice_words("KinematicPositionBased"),
+            "Kinematic (position)"
+        );
+        assert_eq!(
+            choice_words("KinematicVelocityBased"),
+            "Kinematic (velocity)"
+        );
+        assert_eq!(choice_words("ModelTriMesh"), "Model (triangles)");
+        assert_eq!(choice_words("ModelConvexHull"), "Model (convex hull)");
+        assert_eq!(choice_words("Dynamic"), "Dynamic");
+        assert_eq!(choice_words("TopLeft"), "Top Left");
+        assert_eq!(choice_words("point"), "Point");
+    }
 
     #[test]
     fn req_editor_120_snake_case_becomes_words() {

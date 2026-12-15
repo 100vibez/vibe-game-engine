@@ -1,0 +1,286 @@
+//! The settings of a project, by category: their names, what each does, and how each is
+//! drawn, read and put back to its default.
+
+use egui::{Response, Ui};
+use vibe_engine::renderer::{
+    ExposureChoice, IndirectLight, Quality, RenderChoices, SmoothingChoice, Surface, Tonemapping,
+    Transparent,
+};
+
+use crate::shell::icons;
+use crate::shell::theme;
+
+/// The width of the control of a setting.
+pub(super) const CONTROL_WIDTH: f32 = 200.0;
+
+const QUALITIES: [(Quality, &str); 5] = [
+    (Quality::Off, "Off"),
+    (Quality::Low, "Low"),
+    (Quality::Medium, "Medium"),
+    (Quality::High, "High"),
+    (Quality::Ultra, "Ultra"),
+];
+
+const SURFACES: [(Surface, &str); 3] = [
+    (Surface::Deferred, "Deferred"),
+    (Surface::Forward, "Forward"),
+    (Surface::None, "None (2D)"),
+];
+
+const INDIRECT: [(IndirectLight, &str); 2] = [
+    (IndirectLight::SkyOnly, "Sky only"),
+    (IndirectLight::Probes, "Probes (bounced light)"),
+];
+
+const SMOOTHING: [(SmoothingChoice, &str); 3] = [
+    (SmoothingChoice::Off, "Off"),
+    (SmoothingChoice::Fast, "Fast (FXAA)"),
+    (SmoothingChoice::Temporal, "Temporal (TAA)"),
+];
+
+const EXPOSURE: [(ExposureChoice, &str); 2] = [
+    (ExposureChoice::Fixed, "Fixed (camera)"),
+    (ExposureChoice::Adapting, "Adapting"),
+];
+
+const CURVES: [(Tonemapping, &str); 5] = [
+    (Tonemapping::None, "None"),
+    (Tonemapping::Reinhard, "Reinhard"),
+    (Tonemapping::ACES, "ACES"),
+    (Tonemapping::Filmic, "Filmic"),
+    (Tonemapping::AgX, "AgX"),
+];
+
+/// One setting: its name, what it does, and how it is drawn and copied.
+pub(super) struct Setting {
+    /// The name of its row and of its control.
+    pub(super) name: &'static str,
+    /// What it does, in the tooltip of its name.
+    pub(super) hint: &'static str,
+    /// Draws its control for the choices.
+    pub(super) draw: fn(&mut Ui, &'static str, &mut RenderChoices) -> Response,
+    /// Copies its value from the first choices into the second.
+    pub(super) copy: fn(&RenderChoices, &mut RenderChoices),
+    /// Whether it is shown for the choices: the colour of the background only without a
+    /// surface.
+    pub(super) shown: fn(&RenderChoices) -> bool,
+}
+
+impl Setting {
+    /// Whether the value of the setting in `choices` differs from that in `defaults`.
+    pub(super) fn differs(&self, choices: &RenderChoices, defaults: &RenderChoices) -> bool {
+        let mut probe = choices.clone();
+        (self.copy)(defaults, &mut probe);
+        probe != *choices
+    }
+}
+
+/// A category of settings, which is a section of the page and an item of the list at the
+/// left.
+pub(super) struct Category {
+    pub(super) name: &'static str,
+    pub(super) icon: char,
+    pub(super) settings: Vec<Setting>,
+}
+
+/// The categories of the settings of a project, in their order.
+pub(super) fn categories() -> Vec<Category> {
+    vec![
+        Category {
+            name: "Pipeline",
+            icon: icons::VIEWPORT,
+            settings: vec![surface(), background(), transparent()],
+        },
+        Category {
+            name: "Shadows",
+            icon: icons::DIRECTIONAL_LIGHT,
+            settings: vec![sun_shadows(), lamp_shadows(), contact_shadows()],
+        },
+        Category {
+            name: "Lighting",
+            icon: icons::SKY,
+            settings: vec![
+                indirect_light(),
+                ambient_occlusion(),
+                reflections(),
+                aerial_perspective(),
+            ],
+        },
+        Category {
+            name: "Post-processing",
+            icon: icons::CAMERA,
+            settings: vec![smoothing(), exposure(), bloom(), tonemapping()],
+        },
+    ]
+}
+
+fn always(_: &RenderChoices) -> bool {
+    true
+}
+
+fn pick<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    name: &'static str,
+    value: &mut T,
+    options: &[(T, &str)],
+) -> Response {
+    theme::choose(ui, name, value, options, Some(CONTROL_WIDTH))
+}
+
+fn switch(ui: &mut Ui, name: &'static str, on: &mut bool) -> Response {
+    theme::check_box(ui, on, name, false)
+}
+
+fn surface() -> Setting {
+    Setting {
+        name: "Surface",
+        hint:
+            "How solid objects are drawn and lit. None draws only sprites and text, for 2D games.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.surface, &SURFACES),
+        copy: |from, to| to.surface = from.surface,
+        shown: always,
+    }
+}
+
+fn background() -> Setting {
+    Setting {
+        name: "Background",
+        hint: "The colour behind everything when there is no surface.",
+        draw: |ui, name, choices| {
+            let response = ui.color_edit_button_srgb(&mut choices.background);
+            response.accessible_name(name)
+        },
+        copy: |from, to| to.background = from.background,
+        shown: |choices| choices.surface == Surface::None,
+    }
+}
+
+fn transparent() -> Setting {
+    Setting {
+        name: "Transparent objects",
+        hint: "Objects that show what is behind them, sorted and blended.",
+        draw: |ui, name, choices| {
+            let mut on = choices.transparent == Transparent::SortedBlended;
+            let response = switch(ui, name, &mut on);
+            choices.transparent = if on {
+                Transparent::SortedBlended
+            } else {
+                Transparent::None
+            };
+            response
+        },
+        copy: |from, to| to.transparent = from.transparent,
+        shown: always,
+    }
+}
+
+fn sun_shadows() -> Setting {
+    Setting {
+        name: "Sun shadows",
+        hint: "The shadows of the sun, in cascades over the view.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.sun_shadows, &QUALITIES),
+        copy: |from, to| to.sun_shadows = from.sun_shadows,
+        shown: always,
+    }
+}
+
+fn lamp_shadows() -> Setting {
+    Setting {
+        name: "Lamp shadows",
+        hint: "The shadows of point and spot lights.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.lamp_shadows, &QUALITIES),
+        copy: |from, to| to.lamp_shadows = from.lamp_shadows,
+        shown: always,
+    }
+}
+
+fn contact_shadows() -> Setting {
+    Setting {
+        name: "Contact shadows",
+        hint: "Short shadows where objects touch, traced on the screen.",
+        draw: |ui, name, choices| switch(ui, name, &mut choices.contact_shadows),
+        copy: |from, to| to.contact_shadows = from.contact_shadows,
+        shown: always,
+    }
+}
+
+fn indirect_light() -> Setting {
+    Setting {
+        name: "Indirect light",
+        hint: "Light that arrives from around a place: from the sky only, or bounced between \
+               surfaces and kept in probes.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.indirect_light, &INDIRECT),
+        copy: |from, to| to.indirect_light = from.indirect_light,
+        shown: always,
+    }
+}
+
+fn ambient_occlusion() -> Setting {
+    Setting {
+        name: "Ambient occlusion",
+        hint: "Darkens creases and corners that light from around reaches less.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.ambient_occlusion, &QUALITIES),
+        copy: |from, to| to.ambient_occlusion = from.ambient_occlusion,
+        shown: always,
+    }
+}
+
+fn reflections() -> Setting {
+    Setting {
+        name: "Reflections",
+        hint: "Reflections traced on the screen. Off leaves the reflections of the sky.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.reflections, &QUALITIES),
+        copy: |from, to| to.reflections = from.reflections,
+        shown: always,
+    }
+}
+
+fn aerial_perspective() -> Setting {
+    Setting {
+        name: "Aerial perspective",
+        hint: "The air between the camera and far surfaces, which fades them into the sky.",
+        draw: |ui, name, choices| switch(ui, name, &mut choices.aerial_perspective),
+        copy: |from, to| to.aerial_perspective = from.aerial_perspective,
+        shown: always,
+    }
+}
+
+fn smoothing() -> Setting {
+    Setting {
+        name: "Smoothing",
+        hint: "How the edges of objects are smoothed.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.smoothing, &SMOOTHING),
+        copy: |from, to| to.smoothing = from.smoothing,
+        shown: always,
+    }
+}
+
+fn exposure() -> Setting {
+    Setting {
+        name: "Exposure",
+        hint: "How bright the picture is made: as the camera sets it, or adapting to the light.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.exposure, &EXPOSURE),
+        copy: |from, to| to.exposure = from.exposure,
+        shown: always,
+    }
+}
+
+fn bloom() -> Setting {
+    Setting {
+        name: "Bloom",
+        hint: "A glow around the bright parts of the picture.",
+        draw: |ui, name, choices| switch(ui, name, &mut choices.bloom),
+        copy: |from, to| to.bloom = from.bloom,
+        shown: always,
+    }
+}
+
+fn tonemapping() -> Setting {
+    Setting {
+        name: "Tone mapping",
+        hint: "The curve that turns the light of the picture into the colours of the display.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.tonemapping, &CURVES),
+        copy: |from, to| to.tonemapping = from.tonemapping,
+        shown: always,
+    }
+}

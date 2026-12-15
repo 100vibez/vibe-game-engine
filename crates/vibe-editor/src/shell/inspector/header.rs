@@ -3,12 +3,16 @@
 //! chips; for several, their count. Under it the search of properties, when there is more
 //! than one section (REQ-EDITOR-123).
 
+use std::collections::BTreeSet;
+use std::sync::OnceLock;
+
 use vibe_scene::EntityData;
 
-use super::check::check_box;
 use super::several::{View, ENABLED};
+use super::words::words;
 use super::{tags, Action, Fields, TextTarget};
 use crate::shell::icons;
+use crate::shell::theme::check_box;
 use crate::shell::theme::{self, tokens};
 
 /// The size of the icon of the kind of the entity.
@@ -42,7 +46,7 @@ pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, view: &View) {
 fn title_row(fields: &mut Fields<'_>, ui: &mut egui::Ui, view: &View) {
     let entity = &view.shown;
     let (icon, colour, kind) = if view.is_several() {
-        (icons::EMPTY, tokens::TEXT_SECONDARY, "Entities")
+        (icons::EMPTY, tokens::TEXT_SECONDARY, "Entities".to_owned())
     } else {
         kind_of(entity)
     };
@@ -73,20 +77,35 @@ fn title_row(fields: &mut Fields<'_>, ui: &mut egui::Ui, view: &View) {
         let shared = view.shown.components.len();
         format!("{shared} shared components")
     } else {
-        kind.to_owned()
+        kind.clone()
     };
     ui.horizontal(|ui| {
         ui.add_space(tokens::SPACE_24 + tokens::SPACE_16 - tokens::SPACE_2);
-        let detail = egui::RichText::new(detail)
-            .size(theme::SMALL_SIZE)
-            .color(tokens::TEXT_DISABLED);
-        let detail = ui.add(egui::Label::new(detail).truncate());
+        let detail_line = small_line(ui, &detail);
         // The id is in the tooltip: in the row it would make every picture of the pane
-        // differ from run to run.
+        // differ from run to run. The kind may be the name of a component, which is also
+        // the title of its section: it is named as a kind.
         if !view.is_several() {
-            detail.on_hover_text(format!("Id {}", entity.id));
+            detail_line.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Label, true, format!("Kind {kind}"))
+            });
+            detail_line.on_hover_text(format!("Id {}", entity.id));
+        } else {
+            detail_line.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &detail));
         }
     });
+}
+
+/// A line of small text in `text.disabled` over the rest of the row, cut with an ellipsis.
+fn small_line(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let font = egui::FontId::proportional(theme::SMALL_SIZE);
+    let mut job =
+        egui::text::LayoutJob::simple_singleline(text.to_owned(), font, tokens::TEXT_DISABLED);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(ui.available_width());
+    let galley = ui.painter().layout_job(job);
+    let (rect, response) = ui.allocate_exact_size(galley.size(), egui::Sense::hover());
+    ui.painter().galley(rect.min, galley, tokens::TEXT_DISABLED);
+    response
 }
 
 /// The name of the one entity, as a field over the rest of the row.
@@ -99,8 +118,26 @@ fn name_field(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityData) {
         .accessible_name("Name");
 }
 
-/// The icon of the kind of an entity, its colour and its name, from its components.
-pub(super) fn kind_of(entity: &EntityData) -> (char, egui::Color32, &'static str) {
+/// The icon of the kind of an entity, its colour and its name, from its components. A
+/// component of the game names an entity that the engine's components give no kind of its
+/// own (REQ-EDITOR-214).
+pub(super) fn kind_of(entity: &EntityData) -> (char, egui::Color32, String) {
+    let (icon, colour, kind) = engine_kind(entity);
+    if !matches!(kind, "Mesh" | "Sprite" | "Collider" | "Empty" | "Entity") {
+        return (icon, colour, kind.to_owned());
+    }
+    let mut game = entity
+        .components
+        .keys()
+        .filter(|name| is_game_component(name));
+    match game.next() {
+        Some(name) => (icon, colour, words(name)),
+        None => (icon, colour, kind.to_owned()),
+    }
+}
+
+/// The kind of an entity by the components of the engine.
+fn engine_kind(entity: &EntityData) -> (char, egui::Color32, &'static str) {
     let has = |name: &str| entity.components.contains_key(name);
     if has("Camera") {
         (icons::CAMERA, tokens::KIND_CAMERA, "Camera")
@@ -125,6 +162,16 @@ pub(super) fn kind_of(entity: &EntityData) -> (char, egui::Color32, &'static str
     } else {
         (icons::SCRIPT, tokens::TEXT_SECONDARY, "Entity")
     }
+}
+
+/// Whether the component `name` is not one that the engine registers: one of the game.
+fn is_game_component(name: &str) -> bool {
+    static ENGINE: OnceLock<BTreeSet<String>> = OnceLock::new();
+    let engine = ENGINE.get_or_init(|| {
+        let registry = vibe_engine::component_registry();
+        registry.registered_names().map(str::to_owned).collect()
+    });
+    !engine.contains(name)
 }
 
 /// The search of properties: a field with the icon of search, over the width of the pane.
