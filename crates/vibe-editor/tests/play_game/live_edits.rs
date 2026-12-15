@@ -254,3 +254,36 @@ fn req_editor_262_the_edit_menu_takes_back_the_changes_of_the_play() {
         "Cannot"
     ));
 }
+
+#[test]
+fn req_editor_266_redo_after_a_creation_reaches_the_game_for_the_same_id() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, _) = session_with_lamp(&dir);
+    let mut session = play_in_viewport(session);
+    assert!(session.create_entity("New"));
+    let document = session.active_document().expect("a scene");
+    let new = document.entities.last().expect("the new entity").id;
+    assert!(session.set_entity_transform(new, Transform::from_xyz(1.0, 2.0, 3.0), None));
+
+    for _ in 0..2 {
+        assert!(session.undo());
+    }
+    for _ in 0..2 {
+        assert!(session.redo());
+    }
+
+    let got = wait_for_edits(&mut session, 3);
+    let moved = got.iter().filter(|edit| !edit.changed.is_empty());
+    let ids: Vec<Uuid> = moved.map(|edit| edit.changed[0].id).collect();
+    assert_eq!(
+        ids,
+        [new, new, new],
+        "the move, its undo and its redo: {got:?}"
+    );
+    let document = session.active_document().expect("a scene");
+    assert!(
+        document.get_entity(new).is_some(),
+        "the same entity is back"
+    );
+    assert!(session.stop());
+}

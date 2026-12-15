@@ -54,6 +54,7 @@ fn game(files: &Files) -> Game {
         output: AudioOutputKind::Offline {
             sample_rate: 48_000,
         },
+        ..AudioSettings::default()
     };
     Game::new().resource(files.reader()).resource(output)
 }

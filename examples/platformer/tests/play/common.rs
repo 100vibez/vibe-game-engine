@@ -23,6 +23,7 @@ pub const SCREEN: ScreenSize = ScreenSize {
 fn game_in(mode: Mode) -> App {
     let silent = AudioSettings {
         output: AudioOutputKind::Off,
+        ..AudioSettings::default()
     };
     let mut app = game()
         .resource(Clock::with_frames_of(Duration::ZERO))

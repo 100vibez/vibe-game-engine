@@ -13,6 +13,7 @@ mod activity;
 mod autosave;
 mod background_build;
 mod build;
+mod clipboard;
 mod component_types;
 mod components;
 mod entities;
@@ -49,7 +50,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use vibe_assets::AssetRegistry;
-use vibe_scene::{ComponentTypes, EntityData};
+use vibe_scene::ComponentTypes;
 
 use crate::preferences::EditorPreferences;
 use crate::project::ProjectState;
@@ -178,7 +179,7 @@ pub struct EditorSession {
     /// The render settings of the open project.
     rendering: rendering::ProjectRendering,
     shapes: Shapes,
-    clipboard: Vec<EntityData>,
+    clipboard: clipboard::Clipboard,
     last_autosave: Option<Instant>,
     /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
     autosave_offers: Vec<u64>,
@@ -240,7 +241,7 @@ impl EditorSession {
             picture: picture::PictureState::default(),
             rendering: rendering::ProjectRendering::default(),
             shapes: Shapes::default(),
-            clipboard: Vec::new(),
+            clipboard: clipboard::Clipboard::default(),
             last_autosave: None,
             autosave_offers: Vec::new(),
             remembered_scenes: None,

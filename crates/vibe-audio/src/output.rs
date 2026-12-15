@@ -4,8 +4,9 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZero;
 use std::sync::{Arc, Mutex};
 
+use rodio::cpal::BufferSize;
 use rodio::mixer::{Mixer, MixerSource};
-use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player, Source};
+use rodio::{DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Player, Source};
 use vibe_core::ecs::Entity;
 
 use crate::components::AudioSource;
@@ -29,12 +30,43 @@ pub enum AudioOutputKind {
     Off,
 }
 
+/// The frames of the buffer of the sound device by default: 512 on Linux and macOS, 1024 on
+/// Windows and other systems (ADR-0122).
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub const DEFAULT_DEVICE_BUFFER: u32 = 512;
+/// The frames of the buffer of the sound device by default: 512 on Linux and macOS, 1024 on
+/// Windows and other systems (ADR-0122).
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub const DEFAULT_DEVICE_BUFFER: u32 = 1024;
+
+/// The size of the buffer that the sound device asks the engine to fill each time.
+///
+/// A sound is heard some buffers after the frame that starts it: the driver keeps about
+/// three of them queued. A smaller buffer is heard sooner, and leaves the device thread less
+/// time when the machine is busy; when it is too small, the sound has gaps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceBuffer {
+    /// This many frames, [`DEFAULT_DEVICE_BUFFER`] by default. A size that the device does
+    /// not take gives the size that the system chooses, and the log says so once.
+    Frames(u32),
+    /// The size that the system chooses for the device.
+    System,
+}
+
+impl Default for DeviceBuffer {
+    fn default() -> Self {
+        Self::Frames(DEFAULT_DEVICE_BUFFER)
+    }
+}
+
 /// The settings of the sound output. A game that wants another than the default inserts it
 /// as a resource before the first sound appears.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AudioSettings {
     /// Where the sounds go.
     pub output: AudioOutputKind,
+    /// The buffer of the sound device, for the output `Device`.
+    pub device_buffer: DeviceBuffer,
 }
 vibe_core::resource!(AudioSettings);
 
@@ -156,12 +188,12 @@ impl AudioOutput {
     }
 
     /// Opens the output of the settings, once. Says once in the log when there is none.
-    pub(crate) fn open(&mut self, kind: AudioOutputKind) {
+    pub(crate) fn open(&mut self, settings: AudioSettings) {
         if self.status != OutputStatus::NotOpen {
             return;
         }
-        let (status, mixing) = match kind {
-            AudioOutputKind::Device => open_device(),
+        let (status, mixing) = match settings.output {
+            AudioOutputKind::Device => open_device(buffer_size(settings.device_buffer)),
             AudioOutputKind::Offline { sample_rate } => offline(sample_rate),
             AudioOutputKind::Off => (OutputStatus::None, Err("the settings ask for none".into())),
         };
@@ -218,15 +250,49 @@ impl AudioOutput {
     }
 }
 
-/// Opens the default sound device.
-fn open_device() -> (OutputStatus, Result<Mixing, String>) {
-    match DeviceSinkBuilder::open_default_sink() {
+/// The buffer size that the device is asked for. A buffer of no frames is the size that the
+/// system chooses.
+fn buffer_size(buffer: DeviceBuffer) -> BufferSize {
+    match buffer {
+        DeviceBuffer::Frames(frames) if frames > 0 => BufferSize::Fixed(frames),
+        _ => BufferSize::Default,
+    }
+}
+
+/// Opens the default sound device with a buffer of `size`.
+fn open_device(size: BufferSize) -> (OutputStatus, Result<Mixing, String>) {
+    match open_sink(size) {
         Ok(mut device) => {
             device.log_on_drop(false);
             (OutputStatus::Device, Ok(Mixing::Device(device)))
         }
         Err(err) => (OutputStatus::None, Err(format!("no sound device: {err}"))),
     }
+}
+
+/// Opens the default device with a buffer of `size`. When the device does not take the size,
+/// the log says so and the device gets the size that the system chooses. When that fails too,
+/// or there is no default device, the library tries its own size and the other devices.
+fn open_sink(size: BufferSize) -> Result<MixerDeviceSink, DeviceSinkError> {
+    let Ok(builder) = DeviceSinkBuilder::from_default_device() else {
+        return DeviceSinkBuilder::open_default_sink();
+    };
+    let err = match builder.with_buffer_size(size).open_stream() {
+        Ok(sink) => return Ok(sink),
+        Err(err) => err,
+    };
+    if let BufferSize::Fixed(frames) = size {
+        log::warn!(
+            "The sound device does not take a buffer of {frames} frames ({err}); \
+             it gets the size that the system chooses"
+        );
+        let system = DeviceSinkBuilder::from_default_device()
+            .and_then(|builder| builder.with_buffer_size(BufferSize::Default).open_stream());
+        if system.is_ok() {
+            return system;
+        }
+    }
+    DeviceSinkBuilder::open_default_sink()
 }
 
 /// A stereo mixer that the program reads.
@@ -247,9 +313,13 @@ mod tests {
 
     #[test]
     fn an_output_that_cannot_open_is_said_once() {
+        let off = AudioSettings {
+            output: AudioOutputKind::Off,
+            ..AudioSettings::default()
+        };
         let mut output = AudioOutput::default();
-        output.open(AudioOutputKind::Off);
-        output.open(AudioOutputKind::Off);
+        output.open(off);
+        output.open(off);
         output.say_no_output("again");
         assert_eq!(output.status(), OutputStatus::None);
         assert!(output.said.no_output);
@@ -259,9 +329,30 @@ mod tests {
     #[test]
     fn an_offline_output_renders_silence_without_sounds() {
         let mut output = AudioOutput::default();
-        output.open(AudioOutputKind::Offline { sample_rate: 8000 });
+        output.open(AudioSettings {
+            output: AudioOutputKind::Offline { sample_rate: 8000 },
+            ..AudioSettings::default()
+        });
         let frames = output.render(64).expect("an offline output");
         assert_eq!(frames.len(), 64);
         assert!(frames.iter().all(|frame| *frame == [0.0, 0.0]));
+    }
+
+    #[test]
+    fn req_audio_008_the_device_buffer_of_the_settings_reaches_the_stream() {
+        let frames = |frames| AudioSettings {
+            device_buffer: DeviceBuffer::Frames(frames),
+            ..AudioSettings::default()
+        };
+        assert_eq!(
+            buffer_size(frames(256).device_buffer),
+            BufferSize::Fixed(256)
+        );
+        assert_eq!(buffer_size(DeviceBuffer::System), BufferSize::Default);
+        assert_eq!(buffer_size(frames(0).device_buffer), BufferSize::Default);
+        assert_eq!(
+            buffer_size(AudioSettings::default().device_buffer),
+            BufferSize::Fixed(DEFAULT_DEVICE_BUFFER)
+        );
     }
 }

@@ -2,5 +2,5 @@
 
 fn main() {
     env_logger::init();
-    sprite_game::game().run();
+    sprite_game::game().plugin(sprite_game::EndOnQuit).run();
 }

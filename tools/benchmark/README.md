@@ -65,7 +65,7 @@ The set, at 640×360, after 40 frames in which the camera moves:
 - A small scene with every feature on, with deferred and with forward lighting, and with the defaults of the engine.
 - The same with each feature off in turn, with FXAA, at half the render scale, with each curve of tone mapping and with each debug view.
 - Each scene of the benchmark with every feature on.
-- `game-2d`: the 2D game of `examples/sprite-game`, 40 frames after its start and without input. The game runs without a window, and what it then shows is drawn.
+- `game-2d`: the 2D game of `examples/sprite-game`, in its meadow without the title screen, 40 frames after its start and without input. The game runs without a window, and what it then shows is drawn.
 
 Two runs of the same code give equal pictures on one machine. Pictures of two machines or two drivers are not compared. The two steps can also be run alone:
 

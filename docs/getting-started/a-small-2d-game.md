@@ -6,7 +6,7 @@ Fallen Stars is a game of a few hundred lines: a character walks through a meado
 cargo run -p sprite-game
 ```
 
-Walk with the arrow keys or W, A, S and D. When every star is found, Enter starts again.
+The game starts on a title screen. Walk with the arrow keys or W, A, S and D; Esc pauses. When every star is found, a message shows the time, and the title screen comes back. The menus, the music and the sounds are described in `examples/sprite-game/README.md`.
 
 | Part | Where | More about it |
 |---|---|---|
@@ -15,6 +15,8 @@ Walk with the arrow keys or W, A, S and D. When every star is found, Enter start
 | The grass | A layer of a tile map: `assets/meadow.vtiles`, named in the scene | [Tile Maps](../rendering/tile-maps.md) |
 | The trees and the stars | The map in `src/field.rs` | [Sprites](../rendering/sprites.md) |
 | What moves and what counts | Systems in `src/hero.rs`, `src/stars.rs` and `src/camera.rs` | [Entity Component System](../architecture/ecs.md) |
+| The title screen, the pause and the end of a round | `src/mode.rs` and `src/menus.rs` | [Menus](../systems/ui.md) |
+| The music and the sounds | `src/sound.rs`, made by `make_sounds.py` | [Audio](../systems/audio.md) |
 
 ## The frame
 
@@ -216,7 +218,7 @@ fn shown_size(view: &CameraView) -> Vec2 {
 
 ## The order of the systems
 
-All systems run in the phase `Update`, in one row, so that each sees what the one before it did in the same frame: start again, walk, take stars, remove sparks, show the score, move the camera.
+All systems run in the phase `Update`, in one row, so that each sees what the one before it did in the same frame: first the menus and the mode of the game, then walk, take stars, remove sparks, show the score, and last move the camera, count the time and play the sounds of the menus.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
