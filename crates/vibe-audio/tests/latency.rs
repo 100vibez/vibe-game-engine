@@ -1,5 +1,5 @@
 //! The latency of the sound device for each size of its buffer, and its gaps under load
-//! (issue #940, ADR-0120). Ignored by default: it needs a sound device, takes about a minute
+//! (issue #940, ADR-0121). Ignored by default: it needs a sound device, takes about two minutes
 //! and plays silence. Run it with
 //!
 //! ```text
@@ -278,7 +278,7 @@ fn row(frames: Option<u32>) -> String {
 }
 
 #[test]
-#[ignore = "needs a sound device, takes about a minute; run with --ignored --nocapture"]
+#[ignore = "needs a sound device, takes about two minutes; run with --ignored --nocapture"]
 fn latency_of_each_device_buffer() {
     if cpal::default_host().default_output_device().is_none() {
         println!("No sound device: nothing measured.");

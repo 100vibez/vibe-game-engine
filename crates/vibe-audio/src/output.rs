@@ -31,11 +31,11 @@ pub enum AudioOutputKind {
 }
 
 /// The frames of the buffer of the sound device by default: 512 on Linux and macOS, 1024 on
-/// Windows and other systems (ADR-0120).
+/// Windows and other systems (ADR-0121).
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub const DEFAULT_DEVICE_BUFFER: u32 = 512;
 /// The frames of the buffer of the sound device by default: 512 on Linux and macOS, 1024 on
-/// Windows and other systems (ADR-0120).
+/// Windows and other systems (ADR-0121).
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub const DEFAULT_DEVICE_BUFFER: u32 = 1024;
 
