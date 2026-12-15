@@ -12,11 +12,8 @@ use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 /// The elevation of the sun, in degrees, towards +X.
 const ELEVATION: f64 = 45.0;
 /// The vertical field of view of the camera that looks at the horizon, in degrees: 0.074
-/// degrees per pixel, a sixth of a texel of the sky at the horizon.
+/// degrees per pixel.
 const NARROW: f32 = 20.0;
-/// The texels along a side of a face of the cube map of the sky without a picture
-/// (`docs/rendering/ibl.md`).
-const FACE: f64 = 256.0;
 /// Elevations of the view, in degrees, from above the horizon to below it.
 const ELEVATIONS: [f64; 10] = [3.0, 1.0, 0.5, 0.2, -0.2, -0.5, -1.0, -2.0, -5.0, -9.0];
 
@@ -42,7 +39,7 @@ fn sky_scene(target: Vec3, fov: f32) -> SceneDocument {
     doc
 }
 
-fn picture(doc: SceneDocument) -> Option<Rgba32FImage> {
+pub(crate) fn picture(doc: SceneDocument) -> Option<Rgba32FImage> {
     // The camera of the document is the one that draws; `eye` and `target` are not used.
     let scene = TestScene {
         doc,
@@ -54,7 +51,7 @@ fn picture(doc: SceneDocument) -> Option<Rgba32FImage> {
 }
 
 /// The light of a row of the picture in cd/m², the average of 8 pixels in its middle.
-fn row_light(light: &Rgba32FImage, row: u32) -> [f64; 3] {
+pub(crate) fn row_light(light: &Rgba32FImage, row: u32) -> [f64; 3] {
     let mut sum = [0.0; 3];
     for x in WIDTH / 2 - 4..WIDTH / 2 + 4 {
         let p = light.get_pixel(x, row).0;
@@ -80,17 +77,9 @@ fn towards(elevation: f64) -> [f64; 3] {
     [0.0, e.sin(), -e.cos()]
 }
 
-/// What the model gives at `elevation` degrees towards -Z, read as the renderer reads its
-/// cube map: between the middles of the two nearest rows of texels of the face -Z.
+/// What the model gives at `elevation` degrees towards -Z.
 fn drawn(air: &mut Air, elevation: f64) -> [f64; 3] {
-    let texel = (1.0 - elevation.to_radians().tan()) * FACE / 2.0 - 0.5;
-    let (k, f) = (texel.floor(), texel - texel.floor());
-    let middle = |k: f64| (1.0 - (2.0 * k + 1.0) / FACE).atan().to_degrees();
-    let (a, b) = (
-        air.radiance(towards(middle(k))),
-        air.radiance(towards(middle(k + 1.0))),
-    );
-    [0, 1, 2].map(|c| (a[c] * (1.0 - f) + b[c] * f) * f64::from(SUN))
+    air.radiance(towards(elevation)).map(|c| c * f64::from(SUN))
 }
 
 fn ratios(c: [f64; 3]) -> (f64, f64) {

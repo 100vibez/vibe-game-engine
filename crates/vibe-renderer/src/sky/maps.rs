@@ -30,6 +30,9 @@ const MATT_SIZE: u32 = 32;
 /// Pixels along a side of a face, for a sky without a picture and at most.
 const BUILT_IN_SIZE: u32 = 256;
 const MAX_SIZE: u32 = 1024;
+/// Texels of the table of the sky seen from the ground, as the code published with Hillaire
+/// (2020) has it (ADR-0074); `TABLE_SIZE` in `sky_table.wgsl` is the same.
+const TABLE_SIZE: [u32; 2] = [192, 108];
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// The largest number that the format can hold.
 const MAX_LIGHT: f32 = 65504.0;
@@ -182,6 +185,8 @@ pub struct SkyMaps {
     sky: CubeMap,
     matt: CubeMap,
     mirrored: CubeMap,
+    /// The sky without a picture by latitude and longitude, for the background (ADR-0074).
+    table: Arc<TextureView>,
     light: Arc<BindGroup>,
     air: AirTables,
     /// The numbers of every drawing, written before it.
@@ -235,6 +240,7 @@ impl SkyMaps {
         );
         let pipelines = Pipelines::new(device);
         let air = AirTables::new(device, queue, &pipelines, &matt.view);
+        let table = tables::table(device, "Sky Seen from the Ground", TABLE_SIZE);
         let params = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Sky Maps"),
             size: std::mem::size_of::<Params>() as u64,
@@ -253,6 +259,7 @@ impl SkyMaps {
             sky,
             matt,
             mirrored,
+            table: Arc::new(table.create_view(&wgpu::TextureViewDescriptor::default())),
             light: Arc::new(light),
         };
         maps.draw(device, queue, source);
@@ -273,6 +280,13 @@ impl SkyMaps {
     #[must_use]
     pub fn sky(&self) -> &Arc<TextureView> {
         &self.sky.view
+    }
+
+    /// The table of the sky seen from the ground (ADR-0074): what the background shows when
+    /// the sky is the sky without a picture and has a sun. It holds nothing otherwise.
+    #[must_use]
+    pub fn sky_table(&self) -> &Arc<TextureView> {
+        &self.table
     }
 
     /// The sky in mirrors of rising roughness, one for each level.
@@ -331,6 +345,15 @@ impl SkyMaps {
             let target = (&self.mirrored, level);
             draw(&pipelines.mirrored, target, &groups.filters, 6 * level);
         }
+        if params.kind == 0 && params.sun[3] > 0.0 {
+            pipelines.draw(
+                &mut encoder,
+                &pipelines.table,
+                &self.table,
+                &groups.sky,
+                0..1,
+            );
+        }
         queue.submit(Some(encoder.finish()));
     }
 
@@ -385,4 +408,44 @@ fn size_of(source: &SkySource<'_>) -> u32 {
 
 fn new_sky(device: &Device, size: u32) -> CubeMap {
     CubeMap::new(device, "Sky", size, size.ilog2() + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TABLE_SIZE;
+
+    const TABLE_SHADER: &str = include_str!("../shaders/sky_table.wgsl");
+    const AIR_SHADER: &str = include_str!("../shaders/atmosphere.wgsl");
+
+    /// The number that the shader `source` gives the constant `name`.
+    fn constant(source: &str, name: &str) -> f64 {
+        let start = format!("const {name}: f32 = ");
+        let line = source
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()));
+        let value = line.expect("the shader has the constant");
+        value.trim_end_matches(';').parse().expect("a number")
+    }
+
+    #[test]
+    fn the_table_of_the_sky_has_the_size_that_its_shader_reads() {
+        let [width, height] = TABLE_SIZE;
+        let size = format!("const TABLE_SIZE: vec2<f32> = vec2<f32>({width}.0, {height}.0);");
+        assert!(
+            TABLE_SHADER.contains(&size),
+            "`sky_table.wgsl` has another size"
+        );
+    }
+
+    #[test]
+    fn the_horizon_of_the_table_is_that_of_the_viewer_of_the_sky() {
+        let ground = constant(AIR_SHADER, "BOTTOM");
+        let height = constant(AIR_SHADER, "VIEWER_HEIGHT");
+        let dip = ((2.0 * ground * height + height * height).sqrt() / (ground + height)).asin();
+        let table = constant(TABLE_SHADER, "HORIZON_DIP");
+        assert!(
+            (table / dip - 1.0).abs() < 1e-4,
+            "{table} in place of {dip}"
+        );
+    }
 }
