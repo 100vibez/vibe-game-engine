@@ -5,6 +5,7 @@ use super::background::Background;
 use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
+use super::local::LocalContrast;
 use super::post::{
     AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
 };
@@ -20,8 +21,8 @@ use crate::game_feature::{Added, GameFeature, Point};
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
-    Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
+    Occlusion, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// The features of the frame, in the order in which they add their passes.
@@ -56,6 +57,7 @@ pub struct FrameFeatures {
     draws_world_text: bool,
     smoothing: Option<SmoothingAndScale>,
     exposure: Option<AdaptingExposure>,
+    local_exposure: Option<LocalContrast>,
     bloom: Option<Glow>,
     debug_views: Option<DebugViews>,
     tonemapping: Option<ToneCurve>,
@@ -110,6 +112,11 @@ impl FrameFeatures {
                 Exposure::Fixed => None,
             },
         );
+        let local = match config.local_exposure {
+            LocalExposure::BilateralGrid(settings) => Some(settings),
+            LocalExposure::None => None,
+        };
+        set(&mut self.local_exposure, local.map(|_| ()));
         let bloom = match config.bloom {
             Bloom::Glow(settings) => Some(settings),
             Bloom::None => None,
@@ -120,6 +127,7 @@ impl FrameFeatures {
             curve: config.tonemapping,
             bloom_intensity: bloom.unwrap_or_default().intensity,
             exposure: config.output.exposure,
+            local,
         };
         set(&mut self.tonemapping, Some(tone));
         set(
@@ -249,6 +257,7 @@ impl FrameFeatures {
         let post = [
             chosen(&mut self.smoothing),
             chosen(&mut self.exposure),
+            chosen(&mut self.local_exposure),
             chosen(&mut self.bloom),
             chosen(&mut self.debug_views),
             chosen(&mut self.tonemapping),

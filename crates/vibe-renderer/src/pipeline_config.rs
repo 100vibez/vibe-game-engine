@@ -9,8 +9,8 @@ use thiserror::Error;
 use crate::csm::CsmConfig;
 use crate::game_feature::Added;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
-    Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
+    Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -205,6 +205,8 @@ pub struct RenderConfig {
     pub smoothing: Smoothing,
     /// How bright the picture is made.
     pub exposure: Exposure,
+    /// An exposure of their own for parts far brighter than the rest.
+    pub local_exposure: LocalExposure,
     /// A glow around bright parts.
     pub bloom: Bloom,
     /// The curve that turns the light of the picture into colours for the display.
@@ -232,6 +234,7 @@ impl Default for RenderConfig {
             aerial_perspective: AerialPerspective::default(),
             smoothing: Smoothing::None,
             exposure: Exposure::Fixed,
+            local_exposure: LocalExposure::None,
             bloom: Bloom::None,
             tonemapping: Tonemapping::ACES,
             output: OutputSettings::default(),

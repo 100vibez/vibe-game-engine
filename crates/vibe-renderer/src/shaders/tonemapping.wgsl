@@ -242,14 +242,18 @@ fn apply_tonemapping(hdr: vec3<f32>, mode: u32, white_point: f32) -> vec3<f32> {
 // Fragment Shader
 // ============================================================================
 
-/// Adds bloom, applies exposure and converts HDR to displayable colours.
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+/// The light of a pixel with bloom, before the exposure.
+fn glowing(in: VertexOutput) -> vec3<f32> {
     // The picture has the size of the target. Its pixel is read as it is, because a filter may
     // add a little of the pixels beside it, which shows next to a hard edge.
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
     let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb;
-    let hdr = max((scene + bloom * params.bloom_intensity) * params.exposure * automatic.x, vec3(0.0));
+    return scene + bloom * params.bloom_intensity;
+}
+
+/// Converts exposed light to displayable colours.
+fn display(exposed: vec3<f32>) -> vec4<f32> {
+    let hdr = max(exposed, vec3(0.0));
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));
 
     // sRGB targets encode on write, other targets need it done here.
@@ -257,6 +261,79 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         return vec4<f32>(linear_to_srgb(color), 1.0);
     }
     return vec4<f32>(color, 1.0);
+}
+
+/// Adds bloom, applies exposure and converts HDR to displayable colours.
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    return display(glowing(in) * params.exposure * automatic.x);
+}
+
+// ============================================================================
+// Local exposure (ADR-0125)
+// ============================================================================
+
+/// How bright regions get an exposure of their own.
+struct LocalParams {
+    /// Stops above middle grey at which a region begins to be compressed.
+    highlights_from: f32,
+    /// The part of each stop above it that a region keeps.
+    contrast: f32,
+    /// The part of the base that comes from the wide blur, not from the grid.
+    wide_part: f32,
+    _padding: f32,
+}
+
+// The bilateral grid: a sum of stops above GRID_DARKEST and a sum of weights in each bin
+@group(1) @binding(0) var local_grid: texture_3d<f32>;
+// The same, summed over the bins and blurred wide
+@group(1) @binding(1) var local_wide: texture_2d<f32>;
+@group(1) @binding(2) var local_sampler: sampler;
+@group(1) @binding(3) var<uniform> local: LocalParams;
+
+// As in `local_exposure.wgsl`
+const GRID_DEPTH: f32 = 64.0;
+const GRID_DARKEST: f32 = -14.0;
+const GRID_BRIGHTEST: f32 = 14.0;
+// The width in stops over which the compression begins, so that it has no edge
+const KNEE: f32 = 1.0;
+const MIDDLE_GREY: f32 = 0.18;
+
+/// `x` stops above the start of the compression, compressed by `contrast` with a soft knee.
+fn compressed(x: f32, contrast: f32) -> f32 {
+    let half = KNEE * 0.5;
+    if x <= -half {
+        return x;
+    }
+    if x >= half {
+        return contrast * x;
+    }
+    let into = x + half;
+    return x + (contrast - 1.0) * into * into / (2.0 * KNEE);
+}
+
+/// The factor for the light of a pixel: 1 below the bright regions, less in them.
+fn local_factor(light: vec3<f32>, uv: vec2<f32>, exposure: f32) -> f32 {
+    let luma = luminance(light);
+    let stops = clamp(log2(max(luma, exp2(GRID_DARKEST))), GRID_DARKEST, GRID_BRIGHTEST);
+    let bin = (stops - GRID_DARKEST) / (GRID_BRIGHTEST - GRID_DARKEST) * (GRID_DEPTH - 1.0);
+    let place = vec3<f32>(uv, (bin + 0.5) / GRID_DEPTH);
+    let near = textureSampleLevel(local_grid, local_sampler, place, 0.0).xy;
+    let wide = textureSampleLevel(local_wide, local_sampler, uv, 0.0).xy;
+    let wide_base = select(stops, wide.x / wide.y + GRID_DARKEST, wide.y > 1e-6);
+    // A pixel whose brightness was not counted near it takes the wide base.
+    let near_base = select(wide_base, near.x / near.y + GRID_DARKEST, near.y > 1e-6);
+    let base = mix(near_base, wide_base, local.wide_part);
+    let above = base + log2(exposure / MIDDLE_GREY) - local.highlights_from;
+    return exp2(compressed(above, local.contrast) - above);
+}
+
+/// As `fs_main`, with local exposure.
+@fragment
+fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
+    let light = glowing(in);
+    let exposure = params.exposure * automatic.x;
+    return display(light * exposure * local_factor(light, in.uv, exposure));
 }
 
 // ============================================================================

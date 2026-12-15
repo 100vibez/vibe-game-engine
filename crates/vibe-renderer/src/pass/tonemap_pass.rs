@@ -29,10 +29,14 @@
 //!
 //! - Writes directly to the surface view for final display
 
+mod local;
+
 use std::sync::Arc;
 
 use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 
+use self::local::LocalToneMapping;
+use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::Tonemapping;
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
@@ -74,6 +78,8 @@ pub struct TonemapPass {
     width: u32,
     /// Current height.
     height: u32,
+    /// The pipeline with local exposure, and its settings, when the frame has it.
+    local: Option<(LocalToneMapping, LocalExposureSettings)>,
 }
 
 impl TonemapPass {
@@ -111,6 +117,7 @@ impl TonemapPass {
             fallback_bloom_view: Some(Arc::new(fallback_bloom_view)),
             width: 0,
             height: 0,
+            local: None,
         }
     }
 
@@ -232,6 +239,20 @@ impl TonemapPass {
         self.uniform.set_bloom_intensity(intensity);
     }
 
+    /// Draws with local exposure, from the grid that the pass of local exposure makes in
+    /// each frame (ADR-0125).
+    pub fn use_local_exposure(&mut self, device: &Device) {
+        let pipeline = LocalToneMapping::new(device, &self.pipeline, self.output_format);
+        self.local = Some((pipeline, LocalExposureSettings::default()));
+    }
+
+    /// Sets how local exposure treats bright regions, when the pass draws with it.
+    pub fn set_local_exposure(&mut self, settings: LocalExposureSettings) {
+        if let Some((_, kept)) = self.local.as_mut() {
+            *kept = settings;
+        }
+    }
+
     /// Returns the current exposure value.
     #[must_use]
     pub fn exposure(&self) -> f32 {
@@ -327,9 +348,19 @@ impl Node for TonemapPass {
             exposure,
         );
 
-        // Render tonemapping directly to surface
-        self.pipeline.render(ctx.encoder, &bind_group, output_view);
-
+        let Some((local, settings)) = self.local.as_ref() else {
+            // Render tonemapping directly to surface
+            self.pipeline.render(ctx.encoder, &bind_group, output_view);
+            return Ok(());
+        };
+        let grids = resources.outputs.borrow().local_exposure.clone();
+        let (grid, wide) =
+            grids.ok_or_else(|| NodeError::MissingResource("local_exposure".into()))?;
+        local.write(ctx.queue, *settings);
+        let local_group = local.bind_group(ctx.bind_groups, &grid, &wide);
+        let groups = [&bind_group, &local_group];
+        self.pipeline
+            .render_with(ctx.encoder, local.pipeline(), &groups, output_view);
         Ok(())
     }
 }

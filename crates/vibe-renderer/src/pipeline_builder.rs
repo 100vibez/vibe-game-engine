@@ -39,6 +39,7 @@ mod compute;
 mod debug;
 mod features;
 mod frame;
+mod local;
 mod node;
 mod post;
 mod scene;
@@ -122,6 +123,8 @@ pub struct FrameTargets {
     pub bloom: Option<TextureHandle>,
     /// The factor for the light, chosen from the brightness of the picture.
     pub exposure: Option<BufferHandle>,
+    /// The base brightness for local exposure, for the tone mapping.
+    pub local_exposure: Option<TextureHandle>,
 }
 
 /// Errors returned while building a render pipeline.

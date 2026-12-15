@@ -10,6 +10,7 @@ use crate::feature::{Reads, RenderFeature};
 use crate::fixed_view::shown_in;
 use crate::fxaa::FxaaSettings;
 use crate::graph::RenderPassBuilder;
+use crate::local_exposure::LocalExposureSettings;
 use crate::pass::{AAPass, BloomPass, ExposurePass, Framed, ScalePass, TemporalPass, TonemapPass};
 use crate::pipeline_config::{AntiAliasingMode, AutoExposure, Tonemapping};
 
@@ -185,6 +186,8 @@ pub(super) struct ToneSettings {
     pub bloom_intensity: f32,
     /// The exposure in stops of the output.
     pub exposure: f32,
+    /// How bright regions get an exposure of their own, when they do.
+    pub local: Option<LocalExposureSettings>,
 }
 
 impl ToneSettings {
@@ -192,13 +195,16 @@ impl ToneSettings {
         pass.set_mode(self.curve);
         pass.set_bloom_intensity(self.bloom_intensity);
         pass.set_exposure(2.0_f32.powf(self.exposure));
+        if let Some(local) = self.local {
+            pass.set_local_exposure(local);
+        }
     }
 }
 
 /// From the range of light of the scene to the range of the screen.
 pub(super) struct ToneCurve {
     settings: ToneSettings,
-    passes: KeptPass<TonemapPass>,
+    passes: KeptPass<TonemapPass, bool>,
 }
 
 impl Version for ToneCurve {
@@ -224,14 +230,19 @@ impl RenderFeature for ToneCurve {
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let target = targets.ldr_output.unwrap_or(targets.output);
         let plan = frame.plan();
-        let read = [Some(targets.display_hdr), targets.bloom];
+        let read = [
+            Some(targets.display_hdr),
+            targets.bloom,
+            targets.local_exposure,
+        ];
         let pass = RenderPassBuilder::new("tonemap")
             .add_color_attachment(target, None)
             .read_many(read.into_iter().flatten())
             .write(target);
         let pass = read_exposure(pass, targets);
         let settings = self.settings;
-        let node = self.passes.node(plan, &());
+        // With local exposure the pass draws with a pipeline of its own.
+        let node = self.passes.node(plan, &settings.local.is_some());
         if let Some(kept) = node.lock().expect("tone mapping lock poisoned").as_mut() {
             settings.apply(kept);
         }
@@ -243,6 +254,9 @@ impl RenderFeature for ToneCurve {
                 plan.display_width,
                 plan.display_height,
             );
+            if settings.local.is_some() {
+                pass.use_local_exposure(ctx.device);
+            }
             settings.apply(&mut pass);
             pass
         });

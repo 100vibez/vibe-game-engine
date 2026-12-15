@@ -96,6 +96,25 @@ config.output.exposure = 0.5; // a little brighter than what was measured
 
 The darkest and the brightest tenth of the picture do not count, so a small lamp changes nothing.
 
+## Local exposure
+
+One exposure cannot show both a room lit by lamps and the daylit street outside its window: exposed for the room, the window is 4 stops above middle grey and the tone curve turns it white. With `LocalExposure::BilateralGrid`, regions far brighter than middle grey get a lower exposure of their own, and the detail inside them keeps its contrast ([ADR-0125](../decisions/ADR-0125-local-exposure-from-a-bilateral-grid.md)). A picture without such light stays as it is. New projects have it on (`"local_exposure": true` in `Config/Rendering.json`).
+
+```rust,no_run
+use vibe_engine::prelude::*;
+use vibe_engine::renderer::{LocalExposure, LocalExposureSettings};
+
+let mut config = RenderConfig::default();
+config.local_exposure = LocalExposure::BilateralGrid(LocalExposureSettings::default());
+```
+
+| Field of `LocalExposureSettings` | Default | Meaning |
+|---|---|---|
+| `highlights_from` | `1.0` | Stops above middle grey (0.18 after the exposure) at which a region is compressed. It comes in softly over one stop around it |
+| `highlight_contrast` | `0.2` | The part of each stop above that a region keeps. `1.0` changes nothing |
+
+The regions are found in a grid of 64 × 32 cells, each with 64 bins of brightness, so that a window and the wall around it are kept apart at their edge. A small lamp keeps more of its brightness than a large window, because a part of the measure comes from a blur of its surroundings.
+
 ## Anti-aliasing
 
 | | FXAA | TAA |

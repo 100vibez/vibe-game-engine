@@ -29,6 +29,7 @@ mod horizon;
 mod indirect_light;
 mod lamps;
 mod lighting;
+mod local_exposure;
 mod materials;
 mod menus;
 mod models;

@@ -40,6 +40,9 @@ pub struct PassOutputs {
     /// The factor for the light, chosen from the brightness of the picture. Made by the
     /// automatic exposure.
     pub exposure: Option<Arc<Buffer>>,
+    /// The bilateral grid of the brightness of the picture and a wide blur of it, for the
+    /// tone mapping. Made by local exposure.
+    pub local_exposure: Option<(Arc<TextureView>, Arc<TextureView>)>,
     /// The textures that passes made and gave by their handles, with `PassResources::give`.
     pub(crate) given: HashMap<TextureHandle, Arc<TextureView>>,
 }
