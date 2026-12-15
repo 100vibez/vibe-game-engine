@@ -5,7 +5,7 @@
 | ID | REQ-RND-060 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #763; `docs/decisions/ADR-0095-reflection-probes.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -22,7 +22,7 @@ A probe that is drawn once shows a lamp that is switched off as still burning. A
 1. After the first probe appears in a scene, it is read within 7 frames.
 2. After a lamp that lights the room is switched off, the reflection of the wall that it lit loses at least 90 % of the change within 7 frames for a single probe.
 3. After the probe is read, 30 frames in which nothing changes draw no side of it (the number of draw calls of the frame is that of a frame without the capture).
-4. Along a line through the border of two overlapping boxes, in 21 steps, no step changes the light of a mirror floor by more than a third of the whole change between the two ends.
+4. In two rooms side by side with a door between them and a probe in each, along a line through the door in 21 steps of 0.1 m, no step changes the light of a metal floor with a roughness of 0.35 by more than 25 %. (Without the border, the gap between the boxes shows the sky, a step of 60 %.)
 
 ## Verification
 

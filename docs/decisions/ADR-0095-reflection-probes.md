@@ -61,8 +61,9 @@ What the studies agree on, and what we take:
 
 ### 5. How it is read
 
-1. **In `light_around`**: the boxes that contain the place, smaller boxes first, each with a weight that rises from 0 at its outer face to 1 at the border's width inside; the mirrored light is the probes' light times their weights, and the rest of the weight takes today's light (sky, dimmed by the light probes). Only the mirrored part; the matt part stays with the light probes, which measure it at many more places.
-2. **Mix the probes into one cube before the frame**, as Lagarde (2012) does for planar reflectors. Exact only for one plane.
+1. **In `light_around`**: the boxes around the place, smaller boxes first, each with a weight of 1 inside it that falls to 0 at the width of its border outside it; the mirrored light is the probes' light times their weights, and the rest of the weight takes today's light (sky, dimmed by the light probes). The box can then be the room itself, whose walls and floor lie on its faces and get all of it, and the parallax correction is right for them. Only the mirrored part; the matt part stays with the light probes, which measure it at many more places.
+2. **A weight that rises inside the box**, as Lagarde (2012) describes the inner and outer range. The floor and the walls, which lie on the faces of a box that fits the room, would get nothing; a box made larger than the room to cover them corrects the parallax for walls that are not there.
+3. **Mix the probes into one cube before the frame**, as Lagarde (2012) does for planar reflectors. Exact only for one plane.
 
 ### 6. Screen-space reflections
 
@@ -79,7 +80,8 @@ What the studies agree on, and what we take:
 Option 1 for each.
 
 - **The component** `ReflectionProbe { half_size, border }`, in `vibe-renderer`, registered and described in `vibe-scene`. The box is axis-aligned and centred on the entity's position; the entity's scale multiplies the half size, its rotation is not used. At most 16 probes are read; with more, the 16 nearest the camera.
-- **The pass** `reflection_probes`, after the light probes and before the surface. It draws each side with the forward surface shader of the frame without screen-space slots and without probes of its own, its lamps all lamps of the scene (an override constant `ALL_LAMPS` of the shared surface shader, false in the frame), only still objects that are solid or have holes. The side is drawn into a cube of 128, whose levels are then halved and filtered into the probe's layer of the array, with the code of the sky maps (`cube_filter.wgsl`, split from `sky_maps.wgsl`).
+- **The pass** `reflection_probes`, after the light probes and before the surface. It draws each side with the forward surface shader of the frame without its screen-space slots, its lamps all lamps of the scene (an override constant `ALL_LAMPS` of the shared surface shader, false in the frame), only still objects that are solid or have holes, over the sky. The side is drawn into a cube of 128, whose levels are then halved and filtered into the probe's cube of the array, with the code of the sky maps (`cube_filter.wgsl`, split from `sky_maps.wgsl`).
+- **Mirrors in the capture** read the probes as they were drawn before. A new probe is drawn twice: the first time its mirrors show the sky, the second time the first drawing. Without this, a smooth floor in the capture shows the bright sky, and its blur spreads it over the foot of the walls in the reflection: the strips that the probes are meant to remove.
 - **Reading**: `reflection_probes.wgsl` defines `light_from_reflection_probes`: for each probe that contains the place, the reflected ray is intersected with its box (Lagarde and Zanuttini 2012) and the array is read at the level of the roughness in the direction from the middle to that point. `light_around` of both versions of the indirect light adds it in front of today's mirrored light. A probe is read only after its first capture.
 - **The resolve pass of the reflections** binds the probes and the depth, and takes away the colour that the surface added.
 
@@ -88,8 +90,9 @@ Option 1 for each.
 - Inside a probe's box a smooth floor mirrors the walls of its room, in their colours and in their place for points on the box. Outside every box nothing changes.
 - A scene without a probe draws the same pictures as before: the frame gets no pass, the shader of its surfaces the version without probes.
 - The first probe of a scene puts the frame together again once, as the first sprite does.
-- Changes of light reach a probe within seven frames, more when several probes wait; the indirect light that the light probes settle into reaches it two seconds after the last change.
+- Changes of light reach a probe within seven frames, more when several probes wait; the indirect light that the light probes settle into reaches it two seconds after the last change. A new probe is read after seven frames and complete after fourteen.
 - Light that changes in every frame (a sun that moves, an exposure that adapts) captures one side in every frame, as long as it changes.
 - What a probe cannot show: moving objects, transparent objects, the shadow of the sun where the cascades around the camera do not reach, and anything outside its box in the wrong place. A box that reaches through a wall brings the next room. The editor does not show the boxes yet (a follow-up issue).
 - 16 probes cost 16.8 MB, and each lit pixel tests the 16 boxes.
-- Cost and memory are limits of REQ-RND-061, measured there.
+- Cost and memory are limits of REQ-RND-061, measured there: 1.05 MB per probe and 1.11 MB for drawing them; in Sponza at 2560 × 1440 on the M5, 0.43 ms more in a frame that draws no side (the limit of 0.3 ms is missed) and 1.1 ms more in a frame that draws one.
+- The resolve pass of the reflections on the screen reads an empty set of probes in a frame without them: one buffer and one texture more in its first frame, and the same pictures.
