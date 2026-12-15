@@ -1,5 +1,5 @@
 //! The shader files of the renderer: the copies in the program, or the files of the sources
-//! while a program built for development runs (ADR-0115, option 7.4; ADR-0120; REQ-RND-074).
+//! while a program built for development runs (ADR-0115, option 7.4; ADR-0121; REQ-RND-074).
 //!
 //! Every shader of `src/shaders/` is taken with `shader_file!`, which gives the copy that
 //! `include_str!` put into the program. A program built with debug assertions (the `dev`

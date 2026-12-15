@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Implemented |
-| Source | Issue #926; ADR-0115, option 7.4 and step 7; ADR-0120 |
+| Source | Issue #926; ADR-0115, option 7.4 and step 7; ADR-0121 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
@@ -39,4 +39,4 @@ A change of one of the renderer's shaders was a build of `vibe-renderer` and of 
 
 ## Notes
 
-The shaders of text, of the boxes of menus and of the BRDF table are not in `src/shaders/` and are not read from the sources. A file is read while a pass is made; read at any other time, it is the copy in the program, so that no pipeline is made from a file that does not compile outside of the error scopes of an attempt (ADR-0120).
+The shaders of text, of the boxes of menus and of the BRDF table are not in `src/shaders/` and are not read from the sources. A file is read while a pass is made; read at any other time, it is the copy in the program, so that no pipeline is made from a file that does not compile outside of the error scopes of an attempt (ADR-0121).
