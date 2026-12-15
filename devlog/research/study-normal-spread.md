@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | Compared in two rounds. The maintainer chose candidate 5 as a first step, with limits A and C missed: ADR-0075 and REQ-RND-057 |
+| State | Compared in two rounds. Candidate 5 was chosen (ADR-0075), but could not be stored within REQ-RND-025. The maintainer then chose the way of the large commercial renderers, which is candidate 1 with curvature on screen: ADR-0098, REQ-RND-057 |
 | Started | 2026-12-14, issue #759 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md), [ADR-0007](../../docs/decisions/ADR-0007-rendering-standards.md) |
 

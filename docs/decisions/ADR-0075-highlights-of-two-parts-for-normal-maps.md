@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Superseded by ADR-0098 on 2026-12-15. It was accepted with #806, and nothing of it was built: BC7 for the roughness texture missed criteria 5 and 8 of REQ-RND-025, see ADR-0098 |
 | Date | 2026-12-15 |
 | Serves | REQ-RND-057, REQ-RND-025. Issue #759, study `devlog/research/study-normal-spread.md` (pull requests #772, #785, #797) |
 
