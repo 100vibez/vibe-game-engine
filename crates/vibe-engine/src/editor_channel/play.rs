@@ -7,6 +7,7 @@ use vibe_core::ecs::World;
 use vibe_core::{App, CursorGrab, InputGate, WindowReport};
 
 use super::chosen::ChosenSender;
+use super::edits::Edits;
 use super::frames::FrameSender;
 use super::in_editor::PlayInEditor;
 use super::{link, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
@@ -70,6 +71,8 @@ pub(super) struct Player {
     held: bool,
     /// Whether the last frame drew nothing.
     idle: bool,
+    /// The edits of the scene that wait for the first frame, and the entities told missing.
+    edits: Edits,
 }
 
 impl Player {
@@ -106,9 +109,22 @@ impl Player {
             return true;
         }
         let started = play(app.world()).started;
-        app.update();
+        self.update(app);
         self.idle = play(app.world()).started == started;
         self.send_news(app.world_mut(), link)
+    }
+
+    /// Runs a frame of the app. The first spawns the scene of Play, and then the edits that
+    /// came before it are put on the world.
+    pub(super) fn update(&mut self, app: &mut App) {
+        app.update();
+        self.edits.frame_ran(app.world_mut());
+    }
+
+    /// The edits of the scene that the loop follows, for the tests.
+    #[cfg(test)]
+    pub(super) fn edits(&mut self) -> &mut Edits {
+        &mut self.edits
     }
 
     /// Follows one message of the editor.
@@ -130,6 +146,9 @@ impl Player {
             ToGame::Shown { set, slot } => play_mut(world).shown(set, slot),
             ToGame::Stores(kinds) => play_mut(world).offered(&kinds),
             ToGame::Refused { set } => play_mut(world).refused(set),
+            ToGame::Edit(edit) => {
+                self.edits.receive(world, edit);
+            }
         }
     }
 
