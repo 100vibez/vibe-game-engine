@@ -5,7 +5,7 @@ use crate::grid::GridRenderer;
 use crate::shell::EditorShell;
 
 use super::egui_painter::EguiPainter;
-use super::outline::OutlineRenderer;
+use super::outline::{OutlineRenderer, OutlineTargets};
 use super::scene_picture::{GpuHandles, ScenePicture};
 
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -33,8 +33,10 @@ struct Textures {
     color_view: wgpu::TextureView,
     /// The colour texture as egui reads it.
     shown: wgpu::TextureView,
-    /// The depth of the scene, or the shape of the selection.
+    /// The depth of the scene.
     depth: wgpu::TextureView,
+    /// The depth of the selected meshes alone: the shape of the selection.
+    shape: wgpu::TextureView,
 }
 
 impl ViewportTarget {
@@ -123,24 +125,34 @@ impl ViewportTarget {
     /// Draws the grid and the outline of the selection over the picture of the scene.
     fn draw_over(&mut self, shell: &EditorShell) {
         let session = &shell.session;
+        let selection = session.selection();
+        if !session.show_grid && selection.is_empty() {
+            return;
+        }
+        let scale = pixels_per_point(shell.viewport.rect, self.size);
+        // The grid is hidden by the scene, and the outline is fainter where it is.
+        self.scene.renderer().draw_depth(&self.textures.depth);
+        let mut encoder = self.encoder();
         if session.show_grid {
-            let scale = pixels_per_point(shell.viewport.rect, self.size);
             self.grid
                 .update(&self.queue, &session.camera, self.size, scale);
-            self.scene.renderer().draw_depth(&self.textures.depth);
-            let mut encoder = self.encoder();
             self.draw_grid(&mut encoder);
-            self.queue.submit([encoder.finish()]);
         }
-        if !session.selection().is_empty() {
-            let shape = &self.textures.depth;
-            let selection = session.selection();
+        if !selection.is_empty() {
+            self.queue.submit([encoder.finish()]);
+            let shape = &self.textures.shape;
             self.scene.renderer().draw_depth_of(shape, selection);
-            let mut encoder = self.encoder();
-            let color = &self.textures.color_view;
-            self.outline.draw(&self.device, &mut encoder, shape, color);
-            self.queue.submit([encoder.finish()]);
+            encoder = self.encoder();
+            let targets = OutlineTargets {
+                shape,
+                scene: &self.textures.depth,
+                color: &self.textures.color_view,
+                size: self.size,
+            };
+            let gpu = (&self.device, &self.queue);
+            self.outline.draw(gpu, &mut encoder, &targets, scale);
         }
+        self.queue.submit([encoder.finish()]);
     }
 
     fn encoder(&self) -> wgpu::CommandEncoder {
@@ -165,7 +177,8 @@ impl ViewportTarget {
                 view: &self.textures.depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Discard,
+                    // The outline reads it after.
+                    store: wgpu::StoreOp::Store,
                 }),
                 stencil_ops: None,
             }),
@@ -249,9 +262,11 @@ impl Textures {
             (COLOR_FORMAT, &[SHOWN_FORMAT][..]),
             copied,
         );
-        let depth = make(
-            "Viewport Depth",
-            (vibe_engine::renderer::OBJECT_DEPTH_FORMAT, &[][..]),
+        let depth_format = (vibe_engine::renderer::OBJECT_DEPTH_FORMAT, &[][..]);
+        let depth = make("Viewport Depth", depth_format, wgpu::TextureUsages::empty());
+        let shape = make(
+            "Selection Depth",
+            depth_format,
             wgpu::TextureUsages::empty(),
         );
         Self {
@@ -262,6 +277,7 @@ impl Textures {
                 ..Default::default()
             }),
             depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
+            shape: shape.create_view(&wgpu::TextureViewDescriptor::default()),
             color,
         }
     }

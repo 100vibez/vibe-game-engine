@@ -21,7 +21,7 @@ The editor's own renderer drew the grid and the cubes with one depth buffer, and
 
 1. The grid is drawn on the plane Y = 0 (in an orthographic view from the front or a side, across the axis of the view: REQ-EDITOR-180), and the parts of it behind an opaque mesh are hidden: with a cube above the grid between it and the camera, the pixels of the cube are those of the picture without the grid.
 2. The grid is not lit or tone-mapped by the renderer: its lines have the same colour in a scene with or without lights.
-3. A selected entity is marked by an outline along the edge of its drawn shape, in the editor's colour of the selection. The pixels inside the shape are those of the picture without a selection; the outline is visible where the shape is partly hidden by another mesh.
+3. A selected entity is marked by an outline along the edge of its drawn shape, in the editor's colour of the selection. The pixels inside the shape are those of the picture without a selection; the outline is visible, fainter, where the shape is partly hidden by another mesh. Its width, and the gaps it closes, are REQ-EDITOR-240.
 4. An enabled entity that draws nothing in the scene picture (no `Mesh`) is shown by a marker of constant size on screen at its world position (REQ-EDITOR-069), drawn over the scene. Lights, cameras and other entities have markers that can be told apart (REQ-EDITOR-147). The marker of a selected entity has a ring in the colour of the selection.
 5. The gizmo is drawn over the scene, the grid and the markers, and is never hidden by a mesh (REQ-EDITOR-025).
 6. A click selects the nearest entity whose drawn mesh, at its world transform, or whose marker is under the pointer (REQ-EDITOR-024); a click on a handle of the gizmo does not change the selection.
@@ -49,7 +49,7 @@ The snapshot `tests/snapshots/viewport_move_gizmo.png` shows the engine's pictur
 
 ## Notes
 
-The grid and the outline are drawn by the editor into the engine's finished picture, with a depth texture of the editor's own at the size of the picture. `SceneRenderer::draw_depth` fills it for the grid and `SceneRenderer::draw_depth_of` for the outline (REQ-RND-037, ADR-0020). The grid counts as a little nearer than it is, so that it is seen on a floor that lies in its plane. How the grid's lines are drawn is REQ-EDITOR-180. It is drawn over transparent things, which are not in the depth.
+The grid and the outline are drawn by the editor into the engine's finished picture, with depth textures of the editor's own at the size of the picture. `SceneRenderer::draw_depth` fills one with the scene, for the grid and for the hidden parts of the outline, and `SceneRenderer::draw_depth_of` another with the selection alone, the mask of the outline (REQ-RND-037, ADR-0020, ADR-0096). The grid counts as a little nearer than it is, so that it is seen on a floor that lies in its plane. How the grid's lines are drawn is REQ-EDITOR-180. It is drawn over transparent things, which are not in the depth.
 
 The markers and the gizmo are drawn with the egui painter, so they need no GPU device.
 

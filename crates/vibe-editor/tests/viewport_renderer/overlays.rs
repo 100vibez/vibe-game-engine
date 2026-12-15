@@ -117,6 +117,25 @@ fn req_editor_071_the_grid_has_the_same_colour_in_any_light() {
     assert!(z_axis[2] > z_axis[0] + 80, "{z_axis:?}");
 }
 
+/// The pixels that changed from `plain` to `marked`. Each one is the colour of the selection,
+/// or a mix of it with what was there: at the line's smoothed outer edge, and fainter where
+/// the selection is hidden (REQ-EDITOR-240).
+fn changed_to_the_selection(plain: &RgbaImage, marked: &RgbaImage) -> Vec<(u32, u32, Rgba<u8>)> {
+    let between = |(a, b, c): (u8, u8, u8)| {
+        a.min(c) <= b.saturating_add(1) && b <= a.max(c).saturating_add(1)
+    };
+    let mut changed = Vec::new();
+    for ((x, y, before), after) in plain.enumerate_pixels().zip(marked.pixels()) {
+        if before == after {
+            continue;
+        }
+        let mixed = (0..3).all(|i| between((before[i], after[i], SELECTED[i])));
+        assert!(mixed, "({x}, {y}): {before:?} to {after:?}");
+        changed.push((x, y, *after));
+    }
+    changed
+}
+
 #[test]
 fn req_editor_071_the_selection_has_an_outline() {
     let dir = TempDir::new().expect("temp dir");
@@ -135,15 +154,7 @@ fn req_editor_071_the_selection_has_an_outline() {
     let marked = viewport.render(&mut shell);
     save("after_outline", &marked);
 
-    // Every pixel that changed has the colour of the selection.
-    let changed: Vec<_> = plain
-        .enumerate_pixels()
-        .zip(marked.pixels())
-        .filter(|((_, _, before), after)| before != after)
-        .map(|((x, y, _), after)| (x, y, *after))
-        .collect();
-    let close = |a: Rgba<u8>| a.0.iter().zip(SELECTED.0).all(|(a, b)| a.abs_diff(b) <= 1);
-    assert!(changed.iter().all(|(_, _, pixel)| close(*pixel)));
+    let changed = changed_to_the_selection(&plain, &marked);
     // The line goes all the way around the ball: in each direction from its middle there is
     // one, at the distance of its edge. A part of it is over the wall.
     let (x, y) = pixel(&shell.session, Vec3::ZERO);
