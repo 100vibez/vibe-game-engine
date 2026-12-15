@@ -111,13 +111,23 @@ impl EditorShell {
         }
     }
 
-    /// Draws the whole editor into `ui`.
+    /// Draws the whole editor into `ui`, or only the welcome window while it is shown.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.shortcuts(&ctx);
         self.autosave(&ctx);
         self.watch_game(&ctx);
         self.watch_background_work(&ctx);
+        if self.dialogs.welcome_shown() {
+            self.collect_notices();
+            self.welcome_ui(ui);
+            return;
+        }
+        self.editor_ui(ui, &ctx);
+    }
+
+    /// Draws the editor: its bars, the panes, the toasts and the dialogs.
+    fn editor_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         egui::Panel::top("top_bar")
             .exact_size(theme::tokens::TOP_BAR_HEIGHT)
             .frame(top_bar::frame())
@@ -157,9 +167,9 @@ impl EditorShell {
         self.import_requested_assets();
         self.assets.take_imported(&mut self.session);
         self.assets.report_thumbnails(&mut self.session);
-        self.toasts_ui(&ctx, status.response.rect.top());
-        self.project_settings_ui(&ctx);
-        self.dialogs_ui(&ctx);
+        self.toasts_ui(ctx, status.response.rect.top());
+        self.project_settings_ui(ctx);
+        self.dialogs_ui(ctx);
         self.session.remember_open_scenes();
     }
 

@@ -7,11 +7,13 @@
 
 mod contrast;
 mod fonts;
+mod primary;
 mod style;
 pub mod tokens;
 
 pub use contrast::contrast_ratio;
 pub use fonts::{icons, icons_fill, medium, semibold};
+pub use primary::primary_button;
 pub use style::{section, BODY_SIZE, HEADING_SIZE, MONO_SIZE, SMALL_SIZE};
 
 /// Gives `ctx` the editor's fonts and style.

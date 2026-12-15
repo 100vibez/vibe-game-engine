@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #756; REQ-RND-054; `docs/decisions/ADR-0072-aerial-perspective.md` |
+| Source | Issue #756; REQ-RND-054; `docs/decisions/ADR-0072-aerial-perspective.md`; issue #791, `docs/decisions/ADR-0077-orthographic-cameras-see-along-their-view.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
@@ -25,6 +25,7 @@ The air of a clear day is nearly invisible at the scale of a building: over 30 m
 2. From 1.7 m above the same floor, the floor 30 m away changes by less than 0.5 % of its luminance.
 3. Under a sky with a picture, the picture of the floor is the same in every pixel with and without the air.
 4. The air is a slot of the configuration, `aerial_perspective`, on by default, and a choice of the render settings of a project that can switch it off.
+5. An orthographic camera sees each place through the air between the place and the plane of the camera, along its view (REQ-RND-058): from 1 km above the floor, looking 10 degrees down with a view 600 m high, the floor 4.6 to 7 km away along the view is seen through the air of the model from the point of the plane where its ray starts, 0.8 to 1.2 km high, within the limits of criterion 1 for the part that passes and the luminance that is added.
 
 ## Verification
 
@@ -36,6 +37,7 @@ Tests in `crates/vibe-engine/tests/render_features/aerial_perspective.rs`; the m
 | 2 | `req_rnd_055_at_the_scale_of_a_courtyard_the_air_is_nearly_invisible` |
 | 3 | `req_rnd_055_with_a_picture_of_the_sky_surfaces_are_seen_as_they_are` |
 | 4 | `req_rnd_055_the_air_is_a_choice_that_is_on_by_default` |
+| 5 | `req_rnd_055_an_orthographic_view_sees_the_air_from_its_plane` |
 
 ## Notes
 
@@ -44,3 +46,5 @@ Measured when the requirement was written: the transmittance within 0.2 % of the
 The volume costs about 0.3 ms of a frame of 22 ms on an Apple M5 at 2560 × 1440 with Intel Sponza and every effect on (ADR-0072).
 
 The air of the volume is not shadowed (ADR-0072): inside a building it is lit as if the sun reached it.
+
+Criterion 5 came from issue #791. Before it, the columns of the volume fanned out from the camera's position to the middle of the depth of the view, and every column started at the camera's height. In the test of criterion 5 the rows of the floor 1.2 km and 0.8 km from the plane had a part that passes 5 % too low and 3.5 % too high, and added light 8 % too high and 9 % too low; with parallel columns from the plane of the camera, within 0.1 % and 0.7 %.

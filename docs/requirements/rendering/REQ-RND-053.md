@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #681; ADR-0045 |
+| Source | Issue #681; ADR-0045; issue #791 |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
@@ -26,6 +26,7 @@ The editor draws a picture only when something changed (REQ-EDITOR-005). Light t
 5. With adapting exposure, it settles when the pictures since the last change cover the time that the exposure needs at the slower of its two speeds.
 6. A change of the camera, of the scene, of the size or of the configuration makes it unsettled again; a call that changes none of them does not.
 7. `SceneRenderer::configure` changes the configuration of the next pictures, and keeps the loaded models and pictures.
+8. With probes, a scene without surfaces, shown while the probes still measure the scene before it, has settled within 64 pictures, and stays settled: a scene without surfaces has no probes, so nothing is left to measure.
 
 ## Verification
 
@@ -37,9 +38,12 @@ Tests on a GPU or a software driver in `crates/vibe-engine/tests/render_features
 | 3, 7 | `req_rnd_053_temporal_smoothing_settles_after_32_pictures` |
 | 4 | `req_rnd_053_the_probes_keep_it_unsettled_while_they_measure` |
 | 5 | `req_rnd_053_adapting_exposure_settles_after_its_time` |
+| 8 | `req_rnd_053_a_scene_without_surfaces_settles_while_the_probes_measured` |
 
 Criterion 7, that the loaded models and pictures stay, is checked by inspection of `SceneRenderer::configure` in `crates/vibe-engine/src/render/scene_renderer/settle.rs`: it changes the configuration of the render state and keeps the world and its stores.
 
 ## Notes
 
 The editor's use of it is REQ-EDITOR-095.
+
+Criterion 8 came from issue #791: after File > New Scene while the probes of the scene before still measured, the probes kept the rest of that work, and a scene without surfaces has no grid of probes to measure it on, so the picture never settled and an idle editor kept the GPU busy. Measured with the editor drawn offscreen, the demo's courtyard open and File > New Scene right after: more than 3,000 pictures in 60 seconds without settling.

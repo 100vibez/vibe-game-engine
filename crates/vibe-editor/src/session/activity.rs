@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use vibe_engine::SHOWN_LINE;
 
 use crate::cargo_output::{
-    cargo_progress, compiling_package, runs_program, waits_for_lock, ErrorWatch, FirstError,
+    cargo_progress, compiling_package, waits_for_lock, ErrorWatch, FirstError,
 };
 use crate::game_process::{GameLine, GameStream, LineEnd};
 
@@ -179,8 +179,6 @@ pub(super) struct Activity {
     units: Option<Units>,
     compiling: Vec<String>,
     waiting: bool,
-    /// The stage that follows when Cargo says that it runs the program it built.
-    after_cargo: Option<Stage>,
     errors: ErrorWatch,
 }
 
@@ -194,7 +192,6 @@ impl Activity {
             units: None,
             compiling: Vec::new(),
             waiting: false,
-            after_cargo: None,
             errors: ErrorWatch::default(),
         }
     }
@@ -205,7 +202,6 @@ impl Activity {
         self.units = None;
         self.compiling.clear();
         self.waiting = false;
-        self.after_cargo = None;
     }
 
     /// Reads a line of the program that runs for the task, and says what it is.
@@ -246,10 +242,6 @@ impl Activity {
             self.waiting = false;
             if self.units.is_none() {
                 self.compiling = vec![package.to_owned()];
-            }
-        } else if runs_program(text) {
-            if let Some(next) = self.after_cargo.take() {
-                self.enter(next);
             }
         }
     }
@@ -323,20 +315,6 @@ impl EditorSession {
         }
     }
 
-    /// Goes on with `stage` in the task that runs; once Cargo says that it runs the program
-    /// that it built, the task goes on with `after_cargo`.
-    pub(super) fn enter_cargo_stage(&mut self, stage: Stage, after_cargo: Stage) {
-        if let Some(task) = self.task.as_mut() {
-            task.enter(stage);
-            task.after_cargo = Some(after_cargo);
-        }
-    }
-
-    /// The stage of the task that runs.
-    pub(super) fn task_stage(&self) -> Option<Stage> {
-        self.task.as_ref().map(|task| task.stage)
-    }
-
     /// Ends the task that runs, if one does, with `outcome`.
     pub(super) fn end_task(&mut self, outcome: Outcome) {
         if let Some(task) = self.task.take() {
@@ -392,7 +370,6 @@ mod tests {
     #[test]
     fn req_editor_085_the_units_come_from_cargo_progress_line() {
         let mut activity = Activity::new(TaskId::TEST, Task::Play, Stage::Compiling);
-        activity.after_cargo = Some(Stage::WritingTypes);
         let compiling = error_line("   Compiling vibe-core v0.1.0", LineEnd::Newline);
         assert_eq!(activity.read(&compiling), Seen::Console);
         assert_eq!(activity.compiling, ["vibe-core"]);
@@ -412,8 +389,9 @@ mod tests {
         assert!((units.fraction() - 40.0 / 392.0).abs() < 1e-6);
         assert_eq!(activity.compiling, ["vibe-core", "naga"]);
 
-        let running = error_line("     Running `target/debug/game`", LineEnd::Newline);
-        assert_eq!(activity.read(&running), Seen::Console);
+        let finished = error_line("    Finished `dev` profile", LineEnd::Newline);
+        assert_eq!(activity.read(&finished), Seen::Console);
+        activity.enter(Stage::WritingTypes);
         assert_eq!(activity.stage, Stage::WritingTypes);
         assert_eq!(
             activity.units, None,

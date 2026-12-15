@@ -40,7 +40,7 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
 
     var surface: Surface;
     surface.position = world.xyz / world.w;
-    surface.viewer = normalize(camera.camera_position.xyz - surface.position);
+    surface.viewer = toward_viewer(surface.position);
     surface.normal = to_world(oct_decode(normals.xy));
     surface.flat_normal = to_world(oct_decode(normals.zw));
     surface.albedo = base_color.rgb;

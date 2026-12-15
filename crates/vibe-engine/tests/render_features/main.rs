@@ -33,6 +33,7 @@ mod menus;
 mod models;
 mod normal_green;
 mod orthographic;
+mod orthographic_view;
 mod pass_times;
 mod pipeline;
 mod pixel_art;

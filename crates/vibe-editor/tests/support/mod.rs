@@ -120,6 +120,12 @@ pub fn is_disabled(harness: &Shell, label: &str) -> bool {
     harness.get_by_label(label).accesskit_node().is_disabled()
 }
 
+/// Whether the item `label` is selected, such as a page of the project browser or a row.
+pub fn is_selected(harness: &Shell, label: &str) -> bool {
+    let toggled = harness.get_by_label(label).accesskit_node().toggled();
+    toggled == Some(egui::accesskit::Toggled::True)
+}
+
 pub fn project_name(harness: &Shell) -> Option<String> {
     let project = harness.state().session.project.as_ref();
     project.map(|project| project.name().to_string())

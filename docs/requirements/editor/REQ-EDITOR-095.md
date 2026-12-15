@@ -33,6 +33,7 @@ The viewport drew with settings of its own: shadows, and no indirect light, ambi
 |---|---|
 | 1, 2, 3 | `req_editor_068_the_picture_is_the_one_that_a_game_draws` in `crates/vibe-editor/tests/viewport_renderer.rs`: a project made by the editor, so with the settings of a new project; the viewport draws until it asks for no frame, and its picture is compared with that of `HeadlessRenderer` after the same number of pictures |
 | 3 | `req_editor_005_idle_window_draws_no_frames` in `crates/vibe-editor/tests/window.rs` |
+| 3 | `req_editor_095_a_new_scene_settles_while_the_probes_measured` in `crates/vibe-editor/tests/new_scene.rs`: File > New Scene while the probes of the scene before still measure settles within 480 pictures, the most that the probes, temporal smoothing and the preparation of the probes' scene take, and stays settled (issue #791) |
 | 4, 5 | `req_editor_095_a_project_without_the_file_is_drawn_with_the_defaults_and_says_so` and `req_editor_095_a_frame_that_the_renderer_refuses_is_drawn_with_the_defaults` in `crates/vibe-editor/src/session/rendering.rs`; the message at the bottom of the picture by inspection of `crates/vibe-editor/src/shell/viewport/mod.rs` |
 | 6 | `req_editor_096_a_change_is_written_and_drawn` in `crates/vibe-editor/src/session/rendering.rs`; the viewport configures its renderer from the session before each picture (`crates/vibe-editor/src/window/scene_picture.rs`) |
 | 7 | `req_editor_095_without_a_project_the_editor_has_its_own_settings` |
