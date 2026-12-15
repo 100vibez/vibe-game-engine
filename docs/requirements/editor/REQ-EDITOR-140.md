@@ -21,7 +21,7 @@ The viewport had a row of text buttons above its picture (Select, Move, Rotate, 
 
 1. The picture fills the pane: the rectangle of the picture is that of the pane below its tab strip, and no row of buttons is above it. The play controls are in the top bar (REQ-EDITOR-101).
 2. Top left, 8 points from the edges: Select, Move, Rotate and Scale as one segmented group of icons, the active tool filled with `accent.fill`; beside it a group with the space of the gizmo (one button whose icon is the world or the entity), snapping (REQ-EDITOR-141) and Focus (REQ-EDITOR-028).
-3. Top right, 8 points from the edges: the view mode (REQ-EDITOR-145), the projection (REQ-EDITOR-144), the camera speed (REQ-EDITOR-142), and toggles of the grid and of the statistics (REQ-EDITOR-146); under them the axis gizmo (REQ-EDITOR-143).
+3. Top right, 8 points from the edges: the view mode (REQ-EDITOR-145), the projection (REQ-EDITOR-144), the camera speed (REQ-EDITOR-142), the Gizmos menu (REQ-EDITOR-158), and toggles of the grid and of the statistics (REQ-EDITOR-146); under them the axis gizmo (REQ-EDITOR-143).
 4. The groups are `bg.raised` at 92% with a border of `line.subtle` and corners of 6 points; a button is 26 points square with a 16 point icon, `bg.hover` under the pointer and `bg.active` while pressed; every button has a tooltip with its name and its key, and keeps an accessible name.
 5. When the left group, the right group and the margins do not fit in the width of the pane, the right group is replaced by one View button whose menu has the same choices; nothing of the two groups overlaps at any width.
 6. A click on a control does not select, and a drag that starts on a control does not move the camera or a gizmo.

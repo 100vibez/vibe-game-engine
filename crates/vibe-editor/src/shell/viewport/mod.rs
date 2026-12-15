@@ -10,6 +10,7 @@ mod camera;
 mod controls;
 mod gizmo;
 mod gizmo_2d;
+mod gizmos_menu;
 mod markers;
 mod menu;
 mod menus;
@@ -18,6 +19,7 @@ mod sprite_outline;
 mod stats;
 mod widgets;
 
+pub use markers::{DrawnMarker, MarkerLink};
 pub use stats::ViewportStats;
 
 use glam::{Vec2, Vec3};
@@ -72,16 +74,25 @@ pub(super) fn show(
         camera::input(ui, &response, &mut session.camera);
     }
     if response.clicked() && !alt && !on_handle {
-        click(ui, &response, &view, session);
+        click(ui, &response, (&view, &link.markers), session);
     }
-    state.menu.show(&response, &view, session);
+    state.menu.show(&response, (&view, &link.markers), session);
     drop_asset(&response, &view, session);
     if response.hovered() && !flying && !ui.ctx().text_edit_focused() {
         keys(ui, session);
     }
 
     let view = View::new(rect, session);
-    markers::paint(&ui.painter_at(rect), &view, session);
+    // The gizmo is drawn over the markers, and a marker on its centre is fainter
+    // (REQ-EDITOR-157).
+    let gizmo = gizmo::centre(&view, session);
+    markers::paint(
+        &ui.painter_at(rect),
+        &view,
+        session,
+        &mut link.markers,
+        gizmo,
+    );
     sprite_outline::paint(&ui.painter_at(rect), &view, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
     overlays(ui, rect, session, link, state);
@@ -138,14 +149,19 @@ fn paint_scene(ui: &egui::Ui, rect: egui::Rect, texture: Option<egui::TextureId>
 /// A click selects the entity under the pointer, or clears the selection when there is none.
 /// With Ctrl (Cmd on macOS) it adds the entity to the selection or removes it, and leaves the
 /// selection as it is when there is none.
-fn click(ui: &egui::Ui, response: &egui::Response, view: &View, session: &mut EditorSession) {
+fn click(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    (view, markers): (&View, &markers::MarkerLink),
+    session: &mut EditorSession,
+) {
     let Some(position) = response.interact_pointer_pos() else {
         return;
     };
     if session.active_document().is_none() {
         return;
     }
-    let hit = pick::entity_at(position, view, session);
+    let hit = pick::entity_at(position, view, session, markers);
     let toggle = ui.input(|input| input.modifiers.command);
     match (hit, toggle) {
         (Some(entity), true) => session.toggle_selection(entity),
