@@ -14,7 +14,7 @@ pub const SHEET: &str = "sprites/tiles.vsheet";
 
 /// The width and the height of the level, in tiles and in units of the world. The files in
 /// `assets/level/` have this many columns and rows. The level begins at 0, 0.
-pub const SIZE: Vec2 = Vec2::new(48.0, 14.0);
+pub const SIZE: Vec2 = Vec2::new(96.0, 20.0);
 
 /// The layers, from the farthest: the file of their tiles and their Z. The character is at
 /// 0, in front of all of them.
@@ -238,6 +238,6 @@ mod tests {
             }
         }
         // Some hundred solid tiles, in a few boxes.
-        assert!(found.len() < 20, "{}", found.len());
+        assert!(found.len() < 30, "{}", found.len());
     }
 }

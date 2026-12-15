@@ -208,6 +208,24 @@ def cloud_middle(x, y):
     return CLOUD[1] if y >= 12 else CLOUD[0]
 
 
+def flag_top(x, y):
+    """The top of the flag at the end of the level: a knob, the pole and the cloth."""
+    if y <= 1 and 2 <= x <= 5:
+        return FLOWER[1]
+    if 3 <= x <= 4:
+        return STONE[1]
+    if 2 <= y <= 9 and 5 <= x <= 14 - (y - 2) // 2:
+        return FLOWER[1] if (x + y) % 6 < 3 else FLOWER[0]
+    return None
+
+
+def flag_foot(x, y):
+    """The lower half of the pole, on a stone."""
+    if y >= 13 and 1 <= x <= 6:
+        return STONE[2] if y == 15 or x in (1, 6) else STONE[0]
+    return STONE[1] if 3 <= x <= 4 else None
+
+
 def nothing(_x, _y):
     return None
 
@@ -215,7 +233,7 @@ def nothing(_x, _y):
 # The cells of `tiles.vsheet`, row by row. The level names them by their number.
 TILES = [
     grass, grass_end, dirt, dirt_side,
-    bricks, crate, nothing, nothing,
+    bricks, crate, flag_top, flag_foot,
     tuft, flower, bush, sign,
     cloud_end, cloud_middle, nothing, nothing,
 ]

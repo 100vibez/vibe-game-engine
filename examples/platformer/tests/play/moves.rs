@@ -8,11 +8,11 @@ use vibe_physics_2d as physics;
 
 use crate::common::{camera, hold, loaded, put_player, seen};
 
-/// The height of the grass at the left of the level: rows 11 to 13 of the ground are solid.
-const GRASS: f32 = 3.0;
+/// The height of the grass at the left of the level: rows 16 to 19 of the ground are solid.
+const GRASS: f32 = 4.0;
 
-/// The height of the top of the first platform of bricks, in row 9, columns 7 to 10.
-const PLATFORM: f32 = 5.0;
+/// The height of the top of the first platform of bricks, in row 14, columns 7 to 10.
+const PLATFORM: f32 = 6.0;
 
 #[test]
 fn the_character_falls_and_lands_on_the_ground() {
@@ -102,9 +102,9 @@ fn it_cannot_jump_in_the_air() {
 #[test]
 fn a_fall_into_the_pit_starts_again() {
     let mut app = loaded();
-    // Over the gap in columns 20 to 22, with nothing under it.
-    put_player(&mut app, Vec2::new(21.5, 4.0));
-    hold(&mut app, &[], 35);
+    // Over the first gap, in columns 23 to 25, with nothing under it.
+    put_player(&mut app, Vec2::new(24.5, 5.0));
+    hold(&mut app, &[], 40);
     assert!(seen(&mut app).place.y < 0.0);
     hold(&mut app, &[], 25);
     let again = seen(&mut app);
@@ -139,10 +139,10 @@ fn the_ground_has_one_collider_for_each_block_of_its_tiles() {
     found.sort_by(|a, b| order(a, b).expect("numbers"));
     expected.sort_by(|a, b| order(a, b).expect("numbers"));
     assert_eq!(found, expected);
-    // The 179 solid tiles are 10 boxes, and the first platform is one of them.
-    assert_eq!(blocks.len(), 10);
+    // The 444 solid tiles are 21 boxes, and the first platform is one of them.
+    assert_eq!(blocks.len(), 21);
     assert!(blocks.contains(&Block {
-        row: 9,
+        row: 14,
         column: 7,
         columns: 4,
         rows: 1
@@ -150,19 +150,19 @@ fn the_ground_has_one_collider_for_each_block_of_its_tiles() {
 }
 
 #[test]
-fn the_view_is_320_by_180_pixels_in_every_window() {
+fn the_view_is_480_by_270_pixels_in_every_window() {
     let mut app = loaded();
     hold(&mut app, &[], 40);
     for (width, height) in [(1000, 700), (333, 999), (2561, 1080), (200, 100)] {
         app.world_mut()
             .insert_resource(ScreenSize { width, height });
         hold(&mut app, &[], 2);
-        // The camera stops where the view of 20 by 11.25 units meets the lower left corner.
-        let corner = camera(&mut app) - Vec2::new(10.0, 5.625);
+        // The camera stops where the view of 30 by 16.875 units meets the lower left corner.
+        let corner = camera(&mut app) - Vec2::new(15.0, 8.4375);
         assert!(corner.length() < 1e-4, "{width} x {height}: {corner}");
     }
     // And over the character, where no edge is near.
-    put_player(&mut app, Vec2::new(24.5, 3.5));
+    put_player(&mut app, Vec2::new(45.5, 4.5));
     hold(&mut app, &[], 1);
     let player = seen(&mut app).place;
     assert!((camera(&mut app).x - player.x).abs() < 1e-4);
