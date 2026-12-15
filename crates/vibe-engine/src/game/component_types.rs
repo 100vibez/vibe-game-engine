@@ -64,6 +64,25 @@ impl Game {
         self.component_types().write(path)
     }
 
+    /// Registers the components of the physics in 2D and `TileColliders`, so that a scene of
+    /// the game can have them: `Collider2d`, `RigidBody2d` and the others of
+    /// [`register_physics_2d`](crate::register_physics_2d). They are also written into the
+    /// component types of the game, for the editor. A game with physics in 2D adds the
+    /// plugin of `vibe-physics-2d` too.
+    ///
+    /// ```
+    /// use vibe_engine::Game;
+    ///
+    /// let game = Game::new().register_physics_2d();
+    /// assert!(game.component_types().get("RigidBody2d").is_some());
+    /// ```
+    #[cfg(feature = "physics-2d")]
+    #[must_use]
+    pub fn register_physics_2d(mut self) -> Self {
+        crate::register_physics_2d(&mut self.components);
+        self
+    }
+
     /// Writes the component types when [`WRITE_COMPONENT_TYPES`] names a file. Returns
     /// whether it was asked to.
     pub(super) fn write_component_types_if_asked(&self) -> bool {

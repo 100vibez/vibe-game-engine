@@ -196,6 +196,8 @@ A tag is compared exactly: `enemy` and `Enemy` are two tags.
 
 Each field can be left out.
 
+A 2D thing has the same transform ([ADR-0014](../decisions/ADR-0014-2d-games.md), decision 1; [ADR-0112](../decisions/ADR-0112-physics-in-2d-in-scene-files.md)): x and y of `position` place it in the plane and z is its depth, `rotation` turns it about z only, and `scale` has 1 for z. An angle `a` about z is the quaternion `[0, 0, sin(a/2), cos(a/2)]`: 30 degrees is `[0.0, 0.0, 0.258819, 0.965926]`, 90 degrees `[0.0, 0.0, 0.707107, 0.707107]`. The Inspector of the editor shows the rotation as three angles in degrees, of which a 2D thing uses the third. The physics in 2D reads x, y and the angle about z, and keeps z and the scale.
+
 ## Components
 
 The spawner finds the type of a component by its name in a `ComponentRegistry` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). It has no list of names of its own.
@@ -204,6 +206,7 @@ The spawner finds the type of a component by its name in a `ComponentRegistry` (
 |---|---|
 | `ComponentRegistry::with_builtins()`, of `vibe-scene` | The rendering components of this section |
 | `vibe_engine::component_registry()`, which a `Game` uses | Those, and the physics components of [Physics](#physics) |
+| `vibe_engine::register_physics_2d`, or `Game::register_physics_2d()`, with the feature `physics-2d` of `vibe-engine` | The components of [Physics in 2D](#physics-in-2d) |
 | A game | Its own types, with `Game::register_component::<Health>("Health")` |
 
 A type of a game derives `Serialize` and `Deserialize`. A game whose only dependency is `vibe-engine` takes them from `vibe_engine::advanced::serde`, which is the whole library, and names it with `#[serde(crate = "vibe_engine::advanced::serde")]` on the type, as the demo does in `demo/game/src/components.rs` ([REQ-SCENE-042](../requirements/scene/REQ-SCENE-042.md)).
@@ -508,6 +511,53 @@ A floor whose collider is the triangles of the model that it draws, and a rock w
 The scene builder writes the same shape with `rigid_body`, `collider_box`, `collider_sphere`, `collider_capsule` and `collider_cylinder`. It has no function for a shape made from a model.
 
 `PhysicsPlugin`, which is part of `DefaultPlugins`, creates the body and the collider from these components and moves the body ([Physics](../systems/physics.md), [REQ-PHYS-001](../requirements/physics/REQ-PHYS-001.md)).
+
+### Physics in 2D
+
+A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register_physics_2d()` reads the components of `vibe-physics-2d` from its scenes ([Physics in 2D](../systems/physics.md#physics-in-2d), [REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)). Their types have the names of the 3D types, so a scene names each with `2d` at the end, and one scene can have both ([ADR-0112](../decisions/ADR-0112-physics-in-2d-in-scene-files.md)):
+
+```json
+"RigidBody2d": "Dynamic",
+"Collider2d": {
+  "shape": { "Box": { "half_extents": [0.3125, 0.4375] } },
+  "friction": 0.0
+},
+"LockedAxes2d": { "rotation": true }
+```
+
+| Component | Data |
+|---|---|
+| `RigidBody2d` | As `RigidBody` |
+| `Collider2d` | `shape`, and optionally `sensor`, `friction`, `restitution` and `density`, as `Collider` |
+| `Velocity2d` | Optionally `linear`, two numbers, and `angular`, one number in radians a second about z |
+| `GravityScale2d` | A number, as `GravityScale` |
+| `Damping2d` | As `Damping` |
+| `LockedAxes2d` | Optionally `translation_x`, `translation_y` and `rotation`, each `true` or `false` |
+| `Ccd2d` | As `Ccd` |
+| `CollisionGroups2d` | As `CollisionGroups` |
+| `ExternalForce2d` | Optionally `force`, two numbers, and `torque`, one number |
+| `TileColliders` | Optionally `friction`: the [tile layer](#tilelayer) of the entity is solid ([Colliders from tile maps](../systems/physics.md#colliders-from-tile-maps)) |
+
+A field that is left out takes the default of the `vibe-physics-2d` type, or of `TileColliders`. `ExternalImpulse2d` is not in a scene, as `ExternalImpulse` is not.
+
+| Shape | Data |
+|---|---|
+| `Box` | `half_extents`: two numbers |
+| `Circle` | `radius` |
+| `Capsule` | `half_height`, `radius`, along the Y axis |
+| `ConvexPolygon` | `points`: a list of points of two numbers |
+| `Segment` | `a`, `b`: two points |
+| `Segments` | `segments`: a list of pairs of points, `[[[0, 0], [4, 0]], [[4, 0], [4, 2]]]` |
+| `Triangle` | `a`, `b`, `c` |
+
+The layer of the ground of `examples/platformer/assets/level.vscene`:
+
+```json
+"TileLayer": { "map": "level/ground.vtiles", "sheet": "sprites/tiles.vsheet" },
+"TileColliders": { "friction": 0.0 }
+```
+
+A game that did not register them gets a warning for each of these names, as for any name that is not registered, and a 3D game's registry stays without them. A program that spawns scenes without `Game` calls `vibe_engine::register_physics_2d` on its registry.
 
 ## Fields that are not read
 

@@ -168,7 +168,7 @@ fn engine_kind(entity: &EntityData) -> (char, egui::Color32, &'static str) {
 fn is_game_component(name: &str) -> bool {
     static ENGINE: OnceLock<BTreeSet<String>> = OnceLock::new();
     let engine = ENGINE.get_or_init(|| {
-        let registry = vibe_engine::component_registry();
+        let registry = crate::session::engine_registry();
         registry.registered_names().map(str::to_owned).collect()
     });
     !engine.contains(name)

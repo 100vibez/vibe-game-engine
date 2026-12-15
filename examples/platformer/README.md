@@ -19,16 +19,17 @@ fall into a gap puts the character back at the start.
 | Part | Where | More about it |
 |---|---|---|
 | The frame: 480 × 270 pixels, shown as large as whole pixels allow: 4 times in a window of 1920 × 1080, 8 times in 3840 × 2160 | `render_config` in `src/lib.rs` | [A view of a fixed size](../../docs/rendering/sprites.md#a-view-of-a-fixed-size) |
-| The level: clouds, ground and plants, three layers of a tile map | `assets/level/*.vtiles`, put into the world by `src/level.rs` | [Tile Maps](../../docs/rendering/tile-maps.md) |
-| The clouds, which go by at half the speed of the level, so they look far away | `Parallax` in `spawn_layers` of `src/level.rs` | [Layers that follow the camera](../../docs/rendering/sprites.md#layers-that-follow-the-camera) |
-| The colliders of the ground | `TileColliders` of the engine, put on the ground in `src/level.rs` | [Colliders from tile maps](../../docs/systems/physics.md#colliders-from-tile-maps) |
+| The level: clouds, ground and plants, three layers of a tile map | The scene `assets/level.vscene`, with the tiles in `assets/level/*.vtiles` | [Tile Maps](../../docs/rendering/tile-maps.md), [Scene Format](../../docs/scenes/scene-format.md) |
+| The clouds, which go by at half the speed of the level, so they look far away | `Parallax` on the clouds in `assets/level.vscene` | [Layers that follow the camera](../../docs/rendering/sprites.md#layers-that-follow-the-camera) |
+| The colliders of the ground | `TileColliders` of the engine, on the ground in `assets/level.vscene` | [Colliders from tile maps](../../docs/systems/physics.md#colliders-from-tile-maps) |
 | The character: a dynamic body that runs and jumps, and a sprite that plays `idle`, `run`, `jump` and `fall` | `src/player.rs`, `assets/sprites/hero.vsheet` | [Sheets and Frame Lists](../../docs/rendering/sheets.md) |
 | The camera, which follows the character to the edges of the level | `src/camera.rs` | [Pixel art](../../docs/rendering/sprites.md#pixel-art) |
 | The pictures | `assets/sprites/*.png`, drawn by `draw_pictures.py` | |
 
-There is no scene file: the game puts the camera, the layers and the character into the world
-in code. The scene format has no 2D physics components yet, and the character comes only when
-the ground has its colliders.
+The scene file has the level: the three layers, each at its depth, and the ground with
+`TileColliders` ([Physics in 2D](../../docs/scenes/scene-format.md#physics-in-2d) in the scene
+format). The game puts the camera and the character into the world in code: the character comes
+only when the ground has its colliders.
 
 **Physics.** The game depends on `vibe-physics-2d` and adds its plugin with a gravity of 30
 units a second squared, three times that of the earth, so that a jump is short. One unit is one
@@ -37,8 +38,9 @@ speed to the left and the right from the keys in each frame, and its speed upwar
 jumps. Whether it stands is a short cast of a box under its feet (`PhysicsWorld::shape_cast`).
 Nothing rubs: the colliders have no friction, so the speed is what the keys say.
 
-**Colliders from tiles.** The layer of the ground has `TileColliders`, and the game adds
-`TileCollidersPlugin` and the feature `physics-2d` of `vibe-engine`. The engine makes the
+**Colliders from tiles.** The layer of the ground has `TileColliders` in the scene. The game
+turns on the feature `physics-2d` of `vibe-engine`, calls `Game::register_physics_2d`, so that
+its scene can name the component, and adds `TileCollidersPlugin`. The engine makes the
 outline of the 444 solid tiles into 68 straight pieces, as long as the outline goes straight,
 in 42 colliders: one for each line of the grid that has pieces. The character does not catch
 on seams between tiles, because a floor or a wall is one piece. `let_player_in` in
@@ -83,5 +85,4 @@ it is skipped.
 
 - A controller for characters in 2D (the `CharacterController` of 3D has no 2D form). The
   example moves its character in its own code.
-- 2D physics components in scene files, so the game builds its world in code.
 - Platforms that are solid only from above. The example does without them.

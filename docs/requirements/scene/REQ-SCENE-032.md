@@ -57,5 +57,5 @@ All seven criteria.
 
 **For a text editor:** `docs/scenes/scene-format.md` says how `.vscene` is shown as JSON, and `.gitattributes` has the line for the web view.
 
-Tests: `req_scene_032_*` in `crates/vibe-editor/src/scene/file_name.rs` and in `crates/vibe-assets/src/path.rs`; the tests `req_editor_060_*` and `req_editor_046_*` of the editor, with the new ending; `req_scene_015_*` in `crates/vibe-scene/tests/repository_scenes.rs`, which reads the two renamed files of the repository.
+Tests: `req_scene_032_*` in `crates/vibe-editor/src/scene/file_name.rs` and in `crates/vibe-assets/src/path.rs`; the tests `req_editor_060_*` and `req_editor_046_*` of the editor, with the new ending; `req_scene_015_*` in `crates/vibe-engine/tests/repository_scenes.rs`, which reads the two renamed files of the repository.
 

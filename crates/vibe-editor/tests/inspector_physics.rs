@@ -338,3 +338,53 @@ fn req_phys_025_the_editor_offers_the_shapes_made_from_models() {
     let kept = json!({ "ModelTriMesh": { "model": "models/rock.glb", "mesh": "Rock" } });
     assert_eq!(shape, kept);
 }
+
+/// Opens Add Component and searches for `text`.
+fn search_to_add(harness: &mut Shell, text: &str) {
+    click(harness, "Add Component");
+    harness.get_by_label("Search components").focus();
+    harness.run();
+    harness.get_by_label("Search components").type_text(text);
+    harness.run();
+}
+
+/// REQ-PHYS-007, criterion 10: Add Component offers the components of the physics in 2D,
+/// and adds each with the default of its type, which a game with them reads.
+#[test]
+fn req_phys_007_add_component_offers_the_components_of_the_physics_in_2d() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell_with(&dir, "RigidBody", json!("Dynamic"));
+
+    search_to_add(&mut harness, "2d");
+    for shown in [
+        "Rigid Body 2D",
+        "Collider 2D",
+        "Velocity 2D",
+        "Gravity Scale 2D",
+        "Damping 2D",
+        "Locked Axes 2D",
+        "Ccd 2D",
+        "Collision Groups 2D",
+        "External Force 2D",
+    ] {
+        harness.get_by_label(shown);
+    }
+    click(&mut harness, "Collider 2D");
+    search_to_add(&mut harness, "tile colliders");
+    click(&mut harness, "Tile Colliders");
+
+    // A circle is a shape of 2D only.
+    let collider = component(&harness, "Collider2d");
+    assert_eq!(collider["shape"], json!({ "Circle": { "radius": 0.5 } }));
+    assert_eq!(
+        component(&harness, "TileColliders"),
+        json!({ "friction": 0.5 })
+    );
+    let mut registry = vibe_engine::component_registry();
+    vibe_engine::register_physics_2d(&mut registry);
+    let mut world = vibe_core::World::new();
+    world.insert_resource(registry);
+    let document = harness.state().session.active_document().expect("scene");
+    let (_, warnings) = SceneSpawner::spawn_reporting(&mut world, document).expect("spawned");
+    assert!(warnings.is_empty(), "{warnings:?}");
+}

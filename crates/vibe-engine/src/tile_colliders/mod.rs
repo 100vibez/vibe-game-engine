@@ -6,6 +6,7 @@ mod remake;
 #[cfg(test)]
 mod tests;
 
+use serde::{Deserialize, Serialize};
 use vibe_core::ecs::SystemOrder;
 use vibe_core::plugin::Plugin;
 use vibe_core::{App, Phase};
@@ -41,7 +42,9 @@ use vibe_core::{App, Phase};
 ///
 /// A layer whose tiles are not all solid is two layers: one for the walls, with this
 /// component, and one for what is drawn in front of them or behind them.
-#[derive(Clone, Debug, PartialEq)]
+///
+/// A scene file gives a layer the component as `"TileColliders": { "friction": 0.0 }`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TileColliders {
     /// The friction of the colliders, as `Collider::friction` of `vibe-physics-2d`.
     /// Default: 0.5, that of a `Collider`.
