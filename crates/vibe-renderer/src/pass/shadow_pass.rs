@@ -18,7 +18,7 @@ use wgpu::{
     TextureViewDescriptor, TextureViewDimension,
 };
 
-use crate::csm::{cascade_center, Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
+use crate::csm::{cascade_center, reach_scale, Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
@@ -26,13 +26,17 @@ use crate::texture_utils::DefaultTextures;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedQueue};
 
-/// Part of its reach that the camera may move away from the centre of a map before it
-/// is drawn again. What is outside of the map is covered by the next one.
+/// Part of its reach that the camera may move away from the centre of a map, or that the
+/// reach may change by while the camera comes nearer to the scene or goes away from it
+/// (`reach_scale`), before the map is drawn again. What is outside of the map is covered by
+/// the next one.
 const FREE_MOVE: f32 = 0.1;
 
 /// One map and what it shows.
 struct KeptCascade {
     cascade: Cascade,
+    /// The reach that the settings gave, before it was scaled.
+    setting: f32,
     /// Whether objects that are still by now are missing in the map of the still ones.
     lacks_settled: bool,
 }
@@ -91,29 +95,33 @@ impl ShadowPass {
         }
     }
 
-    /// Draws a map again, or only the moving objects on it, as far as needed.
+    /// Draws a map again, or only the moving objects on it, as far as needed. `setting` is
+    /// the reach that the settings give, and `scale` how much further it reaches.
     fn update(
         &self,
         ctx: &mut NodeContext<'_>,
         table: &ObjectTable,
         state: &mut State,
         layer: usize,
-        (eye, reach): (Vec3, f32),
+        (eye, setting, scale): (Vec3, f32, f32),
     ) -> Cascade {
+        let reach = setting * scale;
         let mut changed = false;
         let valid = state.kept[layer].take().and_then(|mut kept| {
             let cascade = kept.cascade;
             let sees = |places: &[Bounds]| places.iter().any(|p| cascade.sees(p.center, p.radius));
             changed = sees(table.changes());
             kept.lacks_settled |= sees(table.settled());
-            let moved = cascade.center.distance(eye) > FREE_MOVE * reach;
+            let off = cascade.center.distance(eye) + (cascade.reach - reach).abs();
+            let moved = off > FREE_MOVE * reach;
             let is_outdated = sees(table.still_changes()) || (changed && kept.lacks_settled);
-            ((cascade.reach - reach).abs() < 1e-3 && !moved && !is_outdated).then_some(kept)
+            ((kept.setting - setting).abs() < 1e-3 && !moved && !is_outdated).then_some(kept)
         });
         let redraw = valid.is_none();
         let resolution = state.config.cascade_resolution;
         let kept = valid.unwrap_or_else(|| KeptCascade {
             cascade: Cascade::new(eye, reach, state.to_light, resolution),
+            setting,
             lacks_settled: false,
         });
         let cascade = kept.cascade;
@@ -259,23 +267,14 @@ impl Node for ShadowPass {
                 state.kept = Default::default();
             }
             state.frame = table.frame();
-            let center = cascade_center(
-                resources.camera_position,
-                (
-                    &resources.camera_view,
-                    &resources.camera_projection_unjittered,
-                ),
-                (resources.camera_near, resources.camera_far),
-                table
-                    .objects()
-                    .iter()
-                    .map(|o| (o.bounds.center, o.bounds.radius)),
-            );
+            let (center, scale) = placement(resources, &table, &config);
             let cascades: Vec<_> = config
                 .reaches()
                 .into_iter()
                 .enumerate()
-                .map(|(layer, reach)| self.update(ctx, &table, &mut state, layer, (center, reach)))
+                .map(|(layer, setting)| {
+                    self.update(ctx, &table, &mut state, layer, (center, setting, scale))
+                })
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);
         }
@@ -286,6 +285,24 @@ impl Node for ShadowPass {
         outputs.cascades = Some(Arc::clone(&self.uniform));
         Ok(())
     }
+}
+
+/// The centre of the cascades of the camera, and how many times further than the settings
+/// they reach (REQ-RND-006, criterion 5; REQ-RND-072).
+fn placement(resources: &PassResources, table: &ObjectTable, config: &CsmConfig) -> (Vec3, f32) {
+    let projection = &resources.camera_projection_unjittered;
+    let center = cascade_center(
+        resources.camera_position,
+        (&resources.camera_view, projection),
+        (resources.camera_near, resources.camera_far),
+        table
+            .objects()
+            .iter()
+            .map(|o| (o.bounds.center, o.bounds.radius)),
+    );
+    let objects = table.objects().iter().map(|o| o.bounds);
+    let scale = reach_scale(config, (center, projection), resources.camera_far, objects);
+    (center, scale)
 }
 
 impl std::fmt::Debug for ShadowPass {

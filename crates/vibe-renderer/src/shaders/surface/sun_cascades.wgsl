@@ -1,8 +1,11 @@
 // Shadows of the sun: a cascade of shadow maps. One version of the slot `sun_shadows`.
 // Defines `sun_reaches`, which the shared part calls.
 
-// Texels by which the depth of a sloped surface may be wrong in a shadow map.
-const SLOPE_BIAS: f32 = 0.75;
+// Texels by which the depth of a sloped surface may be wrong in a shadow map. The comparison
+// with a linear filter reads the four texels around a place, each up to one texel away on
+// each axis, so one texel of slope covers them all (REQ-RND-072, criterion 5). With less, a
+// flat floor shadows itself in rings where a texel is large.
+const SLOPE_BIAS: f32 = 1.0;
 
 // One shadow map of the sun (matches Rust CsmCascadeUniform, 80 bytes)
 struct CsmCascade {
