@@ -58,9 +58,9 @@
             0.6
           ],
           "direction": [
-            -0.83301,
+            0.72343,
             -0.32887,
-            -0.4449
+            -0.60703
           ],
           "intensity": 40000.0,
           "shadow_bias": 0.002,
@@ -96,7 +96,7 @@
         "Skybox": {
           "intensity": 1.0,
           "picture": "Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr",
-          "rotation": -82.07,
+          "rotation": 166.05,
           "illuminance": 14000.0
         }
       },
@@ -906,11 +906,11 @@
     {
       "id": "f2a1b6c7-637a-5ca5-a463-d74871264f10",
       "name": "HouseOpposite",
-      "parent": "3f72b777-9288-55bb-a59d-485b04912b44",
+      "parent": "14264254-bac2-56d6-9f00-791338713176",
       "transform": {
         "position": [
-          18.0,
-          3.9,
+          0.0,
+          0.0,
           0.0
         ],
         "rotation": [
@@ -920,9 +920,1226 @@
           1.0
         ],
         "scale": [
-          2.0,
-          10.2,
-          40.0
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "name": "HouseLeft",
+      "parent": "f2a1b6c7-637a-5ca5-a463-d74871264f10",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "15bcdd6f-3aa5-5507-9bfb-d6059a208ce9",
+      "name": "HouseLeftBody",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          20.2,
+          2.7,
+          -16.0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          7.6,
+          7.8,
+          12.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/red_plaster_weathered/red_plaster_weathered_arm_1k.jpg",
+          "base_color": [
+            0.92,
+            0.86,
+            0.8,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/red_plaster_weathered/red_plaster_weathered_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/red_plaster_weathered/red_plaster_weathered_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/red_plaster_weathered/red_plaster_weathered_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "77e68a4f-4a09-5ea4-86bd-5f1189cda365",
+      "name": "HouseLeftPlinth",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.37,
+          -0.85,
+          -15.97
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          0.7,
+          12.06
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.74,
+            0.69,
+            0.63,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "a14766a1-225f-5973-a410-ea86b8da2961",
+      "name": "HouseLeftGroundSill",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.33,
+          0.24,
+          -12.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "f82e593b-8e88-519c-9705-1c5d5e2cc977",
+      "name": "HouseLeftGroundLintel",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.36,
+          2.21,
+          -12.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5971c2e1-33bf-5f5c-b197-20e882bd7cc1",
+      "name": "HouseLeftGroundShutterLeft",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.37,
+          1.2,
+          -12.855
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.49
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.62,
+            0.42,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "01e4875d-2d65-5752-a889-e1345c52d7bc",
+      "name": "HouseLeftGroundShutterRight",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.37,
+          1.2,
+          -12.345
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.49
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.62,
+            0.42,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "b2303fcc-9037-5acf-9f61-a7c47d5a8565",
+      "name": "HouseLeftFirst1Sill",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.33,
+          3.34,
+          -12.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "b04db91b-ddf0-5a33-b02a-43787b4d680d",
+      "name": "HouseLeftFirst1Lintel",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.36,
+          5.21,
+          -12.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "4ed0520b-0bbe-5dae-96f0-aa8a7aeb7b44",
+      "name": "HouseLeftFirst1Glass",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.39,
+          4.25,
+          -12.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.7,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "2ec9e03d-5bbc-5e36-aadc-d1859d33a1d7",
+      "name": "HouseLeftFirst1Mullion",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.36,
+          4.25,
+          -12.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.7,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "93115573-b125-55d7-ae9e-62268e5b6112",
+      "name": "HouseLeftFirst1ShutterLeft",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.375,
+          4.25,
+          -13.38
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.7,
+          0.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.62,
+            0.42,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e394b559-47af-580c-b955-d72a0603c0c4",
+      "name": "HouseLeftFirst1ShutterRight",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.375,
+          4.25,
+          -11.82
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.7,
+          0.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.62,
+            0.42,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5111af90-57d6-5f04-a750-df8659ae2dd5",
+      "name": "HouseLeftFirst2Sill",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.33,
+          3.34,
+          -16.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "76b41ce6-ab91-5b9d-a046-e15439f934b7",
+      "name": "HouseLeftFirst2Lintel",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.36,
+          5.21,
+          -16.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.3
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "7201c2aa-8425-5998-997c-036057770620",
+      "name": "HouseLeftFirst2Glass",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.39,
+          4.25,
+          -16.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.7,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "037e1534-a3d9-5bf1-9ab1-8144426546cf",
+      "name": "HouseLeftFirst2Mullion",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.36,
+          4.25,
+          -16.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.7,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "9fb5fcef-cb92-5eb9-8aa1-846506f1c327",
+      "name": "HouseLeftFirst2ShutterLeft",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.375,
+          4.25,
+          -17.18
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.7,
+          0.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.62,
+            0.42,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8402e0b9-c3a9-516b-a131-b9ec3ac3f6ef",
+      "name": "HouseLeftFirst2ShutterRight",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.375,
+          4.25,
+          -15.62
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.7,
+          0.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.62,
+            0.42,
+            0.3,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "beed0d23-4716-52fd-8a28-f41d79fd6f79",
+      "name": "HouseLeftCornice",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          16.2,
+          6.72,
+          -16.0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.4,
+          0.24,
+          12.2
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "334c50e8-5093-54df-8e4a-681c221d342e",
+      "name": "HouseLeftRoof",
+      "parent": "9e3b33b9-5091-5641-9838-d4070db10150",
+      "transform": {
+        "position": [
+          17.9,
+          8.0524,
+          -16.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.25882,
+          0.96593
+        ],
+        "scale": [
+          4.8497,
+          0.16,
+          12.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4,
+            0.4
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "name": "HouseMiddle",
+      "parent": "f2a1b6c7-637a-5ca5-a463-d74871264f10",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "3aeb8cef-1d4e-5613-a2fd-b4db7f469065",
+      "name": "HouseMiddleBody",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          20.5,
+          4.1,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          7.0,
+          10.6,
+          10.5
         ]
       },
       "components": {
@@ -935,9 +2152,9 @@
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
           "base_color": [
-            0.82,
-            0.637,
-            0.515,
+            0.78,
+            0.56,
+            0.4,
             1.0
           ],
           "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
@@ -956,6 +2173,4833 @@
           "uv_scale": [
             0.5,
             0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "7ebc26be-8fa1-5855-9c99-8268e40d4b54",
+      "name": "HouseMiddlePlinth",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.97,
+          -0.85,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          0.7,
+          10.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.74,
+            0.69,
+            0.63,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "609535ee-fc4a-592f-b606-5b6324fb4fde",
+      "name": "HouseMiddleStringCourse",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          2.9,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.2,
+          10.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "2f84bf84-3e45-542a-b193-0b2fb393f027",
+      "name": "HouseMiddleDoorFrame",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.95,
+          0.5,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.1,
+          3.4,
+          2.6
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "936ce089-8c42-5d70-8fdc-957ae944493d",
+      "name": "HouseMiddleDoor",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.88,
+          -1.2,
+          -4.75
+        ],
+        "rotation": [
+          0.0,
+          -0.70711,
+          0.0,
+          0.70711
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/large_castle_door/large_castle_door_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "20249583-80bf-532b-a16d-7eb271543879",
+      "name": "HouseMiddleLantern",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          17.0,
+          1.7,
+          -2.85
+        ],
+        "rotation": [
+          0.0,
+          -0.70711,
+          0.0,
+          0.70711
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/street_lamp_02/street_lamp_02_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "54a7d970-5ab4-532f-9737-b76048dfcfee",
+      "name": "HouseMiddleGround1Sill",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          0.14,
+          -8.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "72b3ffae-02a0-5082-b3cf-2adb517204d8",
+      "name": "HouseMiddleGround1Lintel",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          2.11,
+          -8.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e184ea96-8636-5621-8739-a5028991fdf4",
+      "name": "HouseMiddleGround1ShutterLeft",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.97,
+          1.1,
+          -8.48
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "767853d0-5eda-5e5b-9ccc-6117f0812599",
+      "name": "HouseMiddleGround1ShutterRight",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.97,
+          1.1,
+          -7.92
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "2e21c412-b00e-5a1c-a518-749d5c5e8554",
+      "name": "HouseMiddleGround2Sill",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          0.14,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "68244822-bcb6-5932-9c5a-9a886661a9c0",
+      "name": "HouseMiddleGround2Lintel",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          2.11,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "3e6fabf0-f4ab-5be4-82b2-039070441037",
+      "name": "HouseMiddleGround2ShutterLeft",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.97,
+          1.1,
+          -1.58
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "b561fe71-4044-5fb4-a78e-4cb2b481f85b",
+      "name": "HouseMiddleGround2ShutterRight",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.97,
+          1.1,
+          -1.02
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "649c8801-30f2-55ac-905e-115266bd4e4e",
+      "name": "HouseMiddleBalconyDoorSill",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          2.94,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e8b2c96a-81d4-5575-989f-eea984f39832",
+      "name": "HouseMiddleBalconyDoorLintel",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          5.81,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "4c8b0cc3-2d14-5cad-a78b-6a45c3140ea7",
+      "name": "HouseMiddleBalconyDoorGlass",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.99,
+          4.35,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          2.7,
+          1.2
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0420f800-8677-559e-9360-a52d4fea1fb3",
+      "name": "HouseMiddleBalconyDoorMullion",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          4.35,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          2.7,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "d734cb6a-1f75-5f24-a0c5-ec262e5e5ed4",
+      "name": "HouseMiddleBalconyDoorShutterLeft",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          4.35,
+          -5.68
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          2.7,
+          0.6
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "cafca2a0-4cc2-54a7-9a2f-a648516951ac",
+      "name": "HouseMiddleBalconyDoorShutterRight",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          4.35,
+          -3.82
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          2.7,
+          0.6
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "eeb8fd9a-c176-5e24-a883-5a895c122929",
+      "name": "HouseMiddleFirst1Sill",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          3.84,
+          -8.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "aa83db26-4410-55d1-a877-5ce1e91ff41d",
+      "name": "HouseMiddleFirst1Lintel",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          5.81,
+          -8.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "c2ab1e66-ba73-587f-9697-a61cb1a8f9f2",
+      "name": "HouseMiddleFirst1Glass",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.99,
+          4.8,
+          -8.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.8,
+          1.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "43e6d535-a168-5465-97f4-4175b1239e79",
+      "name": "HouseMiddleFirst1Mullion",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          4.8,
+          -8.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.8,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e191abd6-2438-531d-b8c8-22f58418a10f",
+      "name": "HouseMiddleFirst1ShutterLeft",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          4.8,
+          -9.055
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.8,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "3fea0ec4-b6f8-5bb8-ba0c-c8c2d0851d78",
+      "name": "HouseMiddleFirst1ShutterRight",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          4.8,
+          -7.345
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.8,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "9f4ae1b3-8e09-564a-8d87-5daefd716c15",
+      "name": "HouseMiddleFirst2Sill",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          3.84,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "ca022124-ac30-5596-8ff7-fcbf6c027630",
+      "name": "HouseMiddleFirst2Lintel",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          5.81,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5c847f3d-3909-59e8-a79b-7e27372c60ca",
+      "name": "HouseMiddleFirst2Glass",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.99,
+          4.8,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.8,
+          1.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "b126479d-de68-5fd5-8339-fe127a7a6a7a",
+      "name": "HouseMiddleFirst2Mullion",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          4.8,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.8,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "55a103c2-8070-50fc-8c29-c97a5ac9557f",
+      "name": "HouseMiddleFirst2ShutterLeft",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          4.8,
+          -2.155
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.8,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "ef896470-f8a4-538a-a41d-16317cfa52f6",
+      "name": "HouseMiddleFirst2ShutterRight",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          4.8,
+          -0.445
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.8,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "36a85f5f-45c7-57e5-9061-f8241c2f3d22",
+      "name": "HouseMiddleSecond1Sill",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          6.94,
+          -8.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e49dd6fa-f52c-5de5-b844-b14b1d0b47d3",
+      "name": "HouseMiddleSecond1Lintel",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          8.71,
+          -8.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8623f141-8515-592b-93f0-7f7d54de4870",
+      "name": "HouseMiddleSecond1ShutterLeft",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.97,
+          7.8,
+          -8.48
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.6,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "1d58b6f2-d85f-5ef6-9e2e-d6e427b08e9b",
+      "name": "HouseMiddleSecond1ShutterRight",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.97,
+          7.8,
+          -7.92
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.6,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "3230ffaa-ddeb-56f9-8dea-0840927fbfcb",
+      "name": "HouseMiddleSecond2Sill",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          6.94,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "2a3a32f7-78f0-5c20-817e-6732d05f19e5",
+      "name": "HouseMiddleSecond2Lintel",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          8.71,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "cc2047c5-c8e3-5b33-af30-a3a75b329215",
+      "name": "HouseMiddleSecond2Glass",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.99,
+          7.8,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.6,
+          1.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "7b9e1d34-d836-53dc-87c7-f72f344bd817",
+      "name": "HouseMiddleSecond2Mullion",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          7.8,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.6,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "60871aaa-b335-587d-9b55-136eff27b0d3",
+      "name": "HouseMiddleSecond2ShutterLeft",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          7.8,
+          -5.605
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.6,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "a238bc33-1621-50d8-9312-a0fc3e190343",
+      "name": "HouseMiddleSecond2ShutterRight",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          7.8,
+          -3.895
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.6,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "77b82f4f-e620-58b7-aa44-e6a57c6c406e",
+      "name": "HouseMiddleSecond3Sill",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.93,
+          6.94,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "316120f1-811c-5f18-92f0-8dd1e9d81b88",
+      "name": "HouseMiddleSecond3Lintel",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          8.71,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "6d64c29a-41c7-526d-8bcf-3a432e07efdc",
+      "name": "HouseMiddleSecond3Glass",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.99,
+          7.8,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.6,
+          1.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "89908482-cc23-57bf-83d3-1a5b3e4541cb",
+      "name": "HouseMiddleSecond3Mullion",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.96,
+          7.8,
+          -1.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.6,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "40afe151-6cdf-571e-aeee-f9202bf4d99c",
+      "name": "HouseMiddleSecond3ShutterLeft",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          7.8,
+          -2.155
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.6,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "f3fcad0b-5388-5d3f-a928-507619395cd9",
+      "name": "HouseMiddleSecond3ShutterRight",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.975,
+          7.8,
+          -0.445
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.6,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "733c3634-74af-573b-b2c6-0a9051ee0862",
+      "name": "HouseMiddleBalcony",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "cbc9dd03-912c-5f8c-83d0-c92283772610",
+      "name": "HouseMiddleBalconySlab",
+      "parent": "733c3634-74af-573b-b2c6-0a9051ee0862",
+      "transform": {
+        "position": [
+          16.48,
+          2.91,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.76,
+          0.18,
+          3.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "3db59bd2-6dd2-58b2-bbef-a4c30f4942b1",
+      "name": "HouseMiddleBalconyFront",
+      "parent": "733c3634-74af-573b-b2c6-0a9051ee0862",
+      "transform": {
+        "position": [
+          16.15,
+          3.475,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.1,
+          0.95,
+          3.0
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "c5d5e82c-80d5-5ca9-a1af-986bd1a77bcd",
+      "name": "HouseMiddleBalconyLeft",
+      "parent": "733c3634-74af-573b-b2c6-0a9051ee0862",
+      "transform": {
+        "position": [
+          16.6,
+          3.475,
+          -6.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.8,
+          0.95,
+          0.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "efee1370-fc28-5810-a00d-e8799c13a030",
+      "name": "HouseMiddleBalconyRight",
+      "parent": "733c3634-74af-573b-b2c6-0a9051ee0862",
+      "transform": {
+        "position": [
+          16.6,
+          3.475,
+          -3.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.8,
+          0.95,
+          0.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8c701453-548c-5cd8-af33-340ec345fea1",
+      "name": "HouseMiddleBalconyPlant",
+      "parent": "733c3634-74af-573b-b2c6-0a9051ee0862",
+      "transform": {
+        "position": [
+          16.55,
+          3.0,
+          -5.7
+        ],
+        "rotation": [
+          0,
+          0.38268,
+          0,
+          0.92388
+        ],
+        "scale": [
+          1.4,
+          1.4,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Asset": "Content/Fetched/Models/potted_plant_02/potted_plant_02_1k.gltf"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "f9b3f75e-6cdd-52c1-9a54-d3e433b8ca8a",
+      "name": "HouseMiddleCornice",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          16.8,
+          9.52,
+          -4.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.4,
+          0.24,
+          10.7
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "39bc7bf0-c6db-599f-a072-cf6b1ed02802",
+      "name": "HouseMiddleRoof",
+      "parent": "569514dc-c101-58fc-9a3b-dda34b8d54fb",
+      "transform": {
+        "position": [
+          18.7,
+          10.9679,
+          -4.75
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.25882,
+          0.96593
+        ],
+        "scale": [
+          5.3116,
+          0.16,
+          10.9
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4,
+            0.4
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "name": "HouseRight",
+      "parent": "f2a1b6c7-637a-5ca5-a463-d74871264f10",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {},
+      "enabled": true
+    },
+    {
+      "id": "bbd118ef-61dc-5a9c-b73c-08fbeded878a",
+      "name": "HouseRightBody",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          20.35,
+          4.7,
+          10.25
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          7.3,
+          11.8,
+          19.5
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.79,
+            0.66,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "10e8d0ce-bc5f-5826-a7ec-aec2c6e5351d",
+      "name": "HouseRightPlinth",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.67,
+          -0.85,
+          10.22
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          0.7,
+          19.56
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.74,
+            0.69,
+            0.63,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0bea91e8-b496-5686-9d2b-32887c667594",
+      "name": "HouseRightStringCourse",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.64,
+          2.89,
+          10.19
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.12,
+          0.18,
+          19.62
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "076dd1ef-57d9-55dc-9bca-ed177fb637a6",
+      "name": "HouseRightGroundSill",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.63,
+          0.14,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8bbff549-f1b3-5e90-b2f5-304d0ca2f75e",
+      "name": "HouseRightGroundLintel",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.66,
+          2.11,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "52390e58-475d-571c-aadf-0ee661c94053",
+      "name": "HouseRightGroundShutterLeft",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.67,
+          1.1,
+          2.12
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "56c4c03d-f875-50f2-89c7-0ed9abb82f02",
+      "name": "HouseRightGroundShutterRight",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.67,
+          1.1,
+          2.68
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "d1b8c3ab-6b0e-5746-8463-682e3322d421",
+      "name": "HouseRightFirst1Sill",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.63,
+          3.84,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e00c2cdd-f89b-5509-8bde-fb3cc6b933ff",
+      "name": "HouseRightFirst1Lintel",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.66,
+          5.81,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8e4ef889-e63b-587e-8975-1bed34b75c7b",
+      "name": "HouseRightFirst1Glass",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.69,
+          4.8,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.8,
+          1.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5034d56f-be67-535a-8cc0-874144324d5b",
+      "name": "HouseRightFirst1Mullion",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.66,
+          4.8,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.8,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "1f8d37cf-0eb7-539e-bea0-4f6acc51dc0a",
+      "name": "HouseRightFirst1ShutterLeft",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.675,
+          4.8,
+          1.545
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.8,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "fac6ec76-fbc2-591c-a5bf-2eaff06dbba3",
+      "name": "HouseRightFirst1ShutterRight",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.675,
+          4.8,
+          3.255
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.8,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "9ca68e1a-90bb-5ddf-b23c-eb9b6d625967",
+      "name": "HouseRightSecond1Sill",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.63,
+          6.94,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "e15c485b-a913-5419-ad01-b8acf65804f2",
+      "name": "HouseRightSecond1Lintel",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.66,
+          8.71,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "16243208-0813-50f2-a0bb-49fdddb18a8a",
+      "name": "HouseRightSecond1Glass",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.69,
+          7.8,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.6,
+          1.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "a3a3cb7f-aa9b-53d8-a4c6-db4ead3a19f5",
+      "name": "HouseRightSecond1Mullion",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.66,
+          7.8,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.6,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8d7e6722-da77-5eea-8cea-21693b8da507",
+      "name": "HouseRightSecond1ShutterLeft",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.675,
+          7.8,
+          1.545
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.6,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0b6cc79f-ab41-5c58-86e6-3c1988ea49b5",
+      "name": "HouseRightSecond1ShutterRight",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.675,
+          7.8,
+          3.255
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.6,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5b9cb02c-86b4-5b85-a5bf-0703613f9574",
+      "name": "HouseRightFirst2Sill",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.63,
+          3.84,
+          5.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "03faf589-fce9-57e6-9189-32a5d7cab212",
+      "name": "HouseRightFirst2Lintel",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.66,
+          5.81,
+          5.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "f30f9057-134e-5365-8b6a-bccc47aa9254",
+      "name": "HouseRightFirst2ShutterLeft",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.67,
+          4.8,
+          5.32
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "6d4f5f99-09f4-53e8-b7fd-6602de1d6682",
+      "name": "HouseRightFirst2ShutterRight",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.67,
+          4.8,
+          5.88
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.06,
+          1.8,
+          0.54
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "cab8c8ad-42d3-587e-b180-af3911f0986b",
+      "name": "HouseRightSecond2Sill",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.63,
+          6.94,
+          5.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.12,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "5aa1c6ea-8dbd-53f7-820d-00bde16f88cb",
+      "name": "HouseRightSecond2Lintel",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.66,
+          8.71,
+          5.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.08,
+          0.22,
+          1.4
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "8a91e10a-b4a6-5af5-8cfd-04f86f7e8b72",
+      "name": "HouseRightSecond2Glass",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.69,
+          7.8,
+          5.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.02,
+          1.6,
+          1.1
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "base_color": [
+            0.012,
+            0.013,
+            0.015,
+            1.0
+          ],
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "roughness": 0.25
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "7e8e6e74-498a-53d2-b6a0-0a990347d83f",
+      "name": "HouseRightSecond2Mullion",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.66,
+          7.8,
+          5.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.04,
+          1.6,
+          0.07
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.86,
+            0.83,
+            0.76,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "1d421553-cca7-5378-974f-1984e95a3802",
+      "name": "HouseRightSecond2ShutterLeft",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.675,
+          7.8,
+          4.745
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.6,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "41f87042-031b-5405-af2a-d3e8548b55d5",
+      "name": "HouseRightSecond2ShutterRight",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.675,
+          7.8,
+          6.455
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.05,
+          1.6,
+          0.55
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "base_color": [
+            0.45,
+            0.56,
+            0.5,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.55556,
+            0.55556
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0d754be5-d833-56c2-b6b1-6bcc8623f6e3",
+      "name": "HouseRightCornice",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          16.5,
+          10.72,
+          10.25
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.4,
+          0.24,
+          19.7
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "base_color": [
+            0.9,
+            0.85,
+            0.78,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.33333,
+            0.33333
+          ]
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "f097c8b4-fb39-560a-938c-4b6b64f4f3da",
+      "name": "HouseRightRoof",
+      "parent": "5a9cfb19-1124-502c-bf5f-359c25af4712",
+      "transform": {
+        "position": [
+          18.55,
+          12.2545,
+          10.25
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.25882,
+          0.96593
+        ],
+        "scale": [
+          5.658,
+          0.16,
+          19.9
+        ]
+      },
+      "components": {
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.4,
+            0.4
           ]
         }
       },
