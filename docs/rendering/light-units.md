@@ -16,6 +16,8 @@ The renderer takes light in the units of real light ([REQ-RND-047](../requiremen
 
 The Inspector of the editor shows the unit next to each of these fields.
 
+A model file gives the glow of its materials as a colour from 0 to 1 times a strength (`KHR_materials_emissive_strength`). In a glTF file, a value of 1 is 1 cd/m²; in a file written by the exporter of Blender, it is 683 cd/m², because that exporter writes the strength of emission of Blender without converting it ([REQ-RND-059](../requirements/rendering/REQ-RND-059.md), ADR-0040, section 5). The import settings of the file can give another value: `"emissive_luminance": 1.0` in its `.vmeta`.
+
 ## Values of real light
 
 | Light | Value |

@@ -259,7 +259,7 @@ impl RenderState {
                 row,
                 size: piece.mesh.radius(),
                 albedo: self.average_albedo(piece.material, piece.textures[0]),
-                emissive: piece.material.emissive * piece.material.emissive_intensity,
+                emissive: self.average_emission(piece.material, piece.textures[3]),
             });
         }
         let chunks = piece.mesh.chunks.iter();
@@ -283,6 +283,14 @@ impl RenderState {
     fn average_albedo(&self, material: &Material, texture: Option<TextureId>) -> Vec3 {
         let average = texture.and_then(|texture| self.textures.average_color(texture));
         material.base_color.truncate() * average.unwrap_or(Vec3::ONE)
+    }
+
+    /// The light that a material gives off, on average over its emissive texture, for the
+    /// rays of indirect light (REQ-RND-059). Only the glowing texels of a lamp give light,
+    /// not the whole of its material.
+    fn average_emission(&self, material: &Material, texture: Option<TextureId>) -> Vec3 {
+        let average = texture.and_then(|texture| self.textures.average_color(texture));
+        material.emissive * material.emissive_intensity * average.unwrap_or(Vec3::ONE)
     }
 
     /// The meshes that an entity with a `Material` draws. It does not show the textures of

@@ -87,6 +87,7 @@ fn test_gltf_scene_creation() {
         materials: vec![],
         textures: vec![],
         picture_settings: Default::default(),
+        emissive_luminance: 1.0,
     };
 
     assert_eq!(scene.meshes.len(), 0);
@@ -264,4 +265,44 @@ fn the_alpha_mode_is_read_with_its_defaults() {
             GltfAlphaMode::Blend,
         ]
     );
+}
+
+/// Loads a file written by `generator`, with these materials.
+fn load_written_by(generator: Option<&str>, materials: &str) -> GltfScene {
+    let folder = tempfile::tempdir().expect("create folder");
+    let path = folder.path().join("lamp.gltf");
+    let generator = generator.map_or(String::new(), |name| format!(r#","generator":"{name}""#));
+    let json = format!(
+        r#"{{"asset":{{"version":"2.0"{generator}}},
+        "extensionsUsed":["KHR_materials_emissive_strength"],"materials":{materials}}}"#
+    );
+    std::fs::write(&path, json).expect("write model");
+    GltfLoader::load_from_file(&path).expect("load model")
+}
+
+// REQ-RND-059, criterion 1
+#[test]
+fn the_emissive_strength_of_a_material_is_read() {
+    let scene = load_written_by(
+        None,
+        r#"[{"emissiveFactor":[1.0,0.5,0.25],
+            "extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":100.0}}},
+            {"emissiveFactor":[0.5,0.5,0.5]}]"#,
+    );
+    let [lamp, plain] = [&scene.materials[0], &scene.materials[1]];
+    assert_eq!(lamp.emissive, [1.0, 0.5, 0.25]);
+    assert_eq!(lamp.emissive_strength, 100.0);
+    assert_eq!(plain.emissive_strength, 1.0);
+    assert_eq!(GltfMaterial::default().emissive_strength, 1.0);
+}
+
+// REQ-RND-059, criteria 2 and 3
+#[test]
+fn the_luminance_of_an_emissive_value_depends_on_the_program_that_wrote_the_file() {
+    let written_by = |generator| load_written_by(generator, "[]").emissive_luminance;
+    assert_eq!(written_by(None), 1.0);
+    assert_eq!(written_by(Some("glTF-Transform v4.1.0")), 1.0);
+    let blender = written_by(Some("Khronos glTF Blender I/O v4.4.56"));
+    assert_eq!(blender, 683.0);
+    assert_eq!(blender, BLENDER_EMISSIVE_LUMINANCE);
 }
