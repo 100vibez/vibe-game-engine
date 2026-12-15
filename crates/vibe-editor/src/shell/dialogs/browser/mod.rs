@@ -23,7 +23,7 @@ use footer::{Footer, FooterClick};
 use projects::{ListAction, ListState};
 
 use crate::recent_projects::RecentProject;
-use crate::shell::theme::tokens;
+use crate::shell::theme::{self, tokens};
 
 /// The size of the browser as a dialog, in points.
 const DIALOG_SIZE: Vec2 = vec2(880.0, 560.0);
@@ -196,8 +196,7 @@ fn projects_page(
 ) -> Option<BrowserAction> {
     let mut action = None;
     let open_other = |ui: &mut Ui| {
-        let button = egui::Button::new("Open Other...").min_size(vec2(0.0, tokens::ROW_HEIGHT));
-        if ui.add(button).clicked() {
+        if theme::field_button(ui, "Open Other...", vec2(0.0, tokens::ROW_HEIGHT)).clicked() {
             action = Some(BrowserAction::OpenOther);
         }
     };
