@@ -102,7 +102,7 @@ impl SurfaceShader {
             parts.push(AIR_NONE);
         }
         if entry == SurfaceEntry::Forward {
-            parts.push(crate::shader::TEXTURE_MAPPING);
+            parts.extend([crate::shader::TEXTURE_MAPPING, crate::shader::CURVATURE]);
         }
         parts.push(match entry {
             SurfaceEntry::Forward => FORWARD,

@@ -29,9 +29,14 @@ pub fn create_shader_module(device: &Device, source: &str, label: &str) -> Shade
 /// shaders that read the textures of materials call (REQ-RND-046).
 pub const TEXTURE_MAPPING: &str = include_str!("shaders/texture_mapping.wgsl");
 
+/// How the curvature of a surface widens its roughness: the functions `curvature_spread` and
+/// `widened_roughness` (ADR-0098).
+pub const CURVATURE: &str = include_str!("shaders/curvature.wgsl");
+
 /// Creates a shader module that reads the textures of materials: `source` after
-/// [`TEXTURE_MAPPING`].
+/// [`TEXTURE_MAPPING`] and [`CURVATURE`].
 #[must_use]
 pub fn create_material_shader(device: &Device, source: &str, label: &str) -> ShaderModule {
-    create_shader_module(device, &format!("{TEXTURE_MAPPING}\n{source}"), label)
+    let source = format!("{TEXTURE_MAPPING}\n{CURVATURE}\n{source}");
+    create_shader_module(device, &source, label)
 }

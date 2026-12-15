@@ -37,7 +37,7 @@ To be written with the implementation. The panels of criteria 1 to 5 are drawn b
 
 ## Notes
 
-The way that is built is that of the large commercial renderers (ADR-0098): the spread of the normal map is added to the roughness texture as it is built, and the curvature of the geometry widens the highlight from one pixel to the next. The maintainer chose it after candidate 5 of the study could not be stored within REQ-RND-025 (ADR-0075, superseded). It was chosen knowing that it misses criteria. Criterion 7 says "flat" because the curvature changes curved surfaces on purpose; the plan of the study said the same ("without a normal map and without curvature").
+The way that is built is that of the large commercial renderers (ADR-0098): the spread of the normal map is added to the roughness texture as it is built, and the curvature of the geometry widens the highlight from one pixel to the next where the material turns that on (`curvature_widens_highlights`, off by default, as in the commercial renderers). The maintainer chose it after candidate 5 of the study could not be stored within REQ-RND-025 (ADR-0075, superseded). It was chosen knowing that it misses criteria. Criterion 7 says "flat" because the curvature changes curved surfaces on purpose; the plan of the study said the same ("without a normal map and without curvature").
 
 The panels are flat, so they show the texture side alone, which is candidate 1 of the study. In its model, which draws the engine within 2.4%:
 

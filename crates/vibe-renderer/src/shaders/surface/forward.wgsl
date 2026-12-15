@@ -181,6 +181,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     let flags = get_texture_flags();
     // The back of a double-sided surface has the normal turned around.
     let side = select(-1.0, 1.0, is_front);
+    let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
     var base_color = model.base_color;
     if has_texture(flags, HAS_BASE_COLOR_TEXTURE) {
@@ -215,6 +216,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
         surface.roughness *= sampled.r;
         surface.metallic *= sampled.g;
     }
+    surface.roughness = widened_roughness(surface.roughness, curvature);
     surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z * camera.exposure.x;
     if has_texture(flags, HAS_EMISSIVE_TEXTURE) {
         surface.emissive *= textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w).rgb;

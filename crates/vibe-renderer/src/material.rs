@@ -3,6 +3,17 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use wgpu::TextureView;
 
+mod texture_flags;
+mod texture_mapping;
+
+pub use texture_flags::TextureFlags;
+pub use texture_mapping::TextureMapping;
+
+/// How strongly the curvature widens the highlight when a material turns it on: sigma squared
+/// of Tokuyoshi and Kaplanyan (2019), with the value that large commercial renderers use
+/// (ADR-0098).
+const CURVATURE_STRENGTH: f32 = 0.15;
+
 /// Material component defining surface appearance using PBR (Physically Based Rendering) properties.
 ///
 /// This material supports the metallic-roughness workflow commonly used in modern game engines.
@@ -92,6 +103,11 @@ pub struct Material {
     /// [`TextureMapping::Mesh`], over one metre with [`TextureMapping::Box`]. A picture that
     /// shows 2.5 metres of a wall has 0.4 with `Box`. Default 1 and 1.
     pub uv_scale: Vec2,
+
+    /// Whether the curvature of the surface from one pixel to the next widens its highlight,
+    /// so that small or far curved objects do not sparkle (ADR-0098). It makes smooth curved
+    /// surfaces a little blurrier than they are. Default off.
+    pub curvature_widens_highlights: bool,
 
     // Backward compatibility alias
     /// Alias for `base_color` to maintain backward compatibility.
@@ -276,6 +292,16 @@ impl Material {
         self
     }
 
+    /// How strongly the curvature of the surface widens its highlight, sigma squared of
+    /// ADR-0098: 0 when it is off.
+    pub(crate) fn curvature_strength(&self) -> f32 {
+        if self.curvature_widens_highlights {
+            CURVATURE_STRENGTH
+        } else {
+            0.0
+        }
+    }
+
     /// Computes the final emissive color (emissive * intensity).
     #[must_use]
     pub fn computed_emissive(&self) -> Vec3 {
@@ -303,23 +329,10 @@ impl Default for Material {
             ao_texture: None,
             texture_mapping: TextureMapping::Mesh,
             uv_scale: Vec2::ONE,
+            curvature_widens_highlights: false,
             color: base_color,
         }
     }
-}
-
-/// How a material places its textures on a surface (REQ-RND-046, ADR-0041).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum TextureMapping {
-    /// By the texture coordinates of the mesh, as a model file gives them.
-    #[default]
-    Mesh,
-    /// At the size of the texture in metres, on each face of the object: each face shows the
-    /// textures in the plane of the two axes of the object that lie nearest to it, measured
-    /// in metres along them. A box that is scaled shows the textures at the same size on
-    /// each face, and they move with the object. For meshes with flat faces, such as boxes,
-    /// planes and walls; a face is placed by the normals of its corners.
-    Box,
 }
 
 /// Model uniform for GPU (model matrix + PBR material properties).
@@ -337,7 +350,7 @@ pub enum TextureMapping {
 /// - `base_color`: vec4 (16 bytes)
 /// - `metallic_roughness`: vec4 - x=metallic, y=roughness, `z=emissive_strength`, `w=normal_scale` (16 bytes)
 /// - `emissive_color`: vec4 - xyz=emissive color, w=padding (16 bytes)
-/// - `texture_params`: vec4 - `x=texture_flags` (as f32 bit pattern), `y=ao_strength`, z,w=padding (16 bytes)
+/// - `texture_params`: vec4 - `x=texture_flags` (as f32 bit pattern), `y=ao_strength`, `z=alpha_cutoff`, `w=curvature_strength` (16 bytes)
 ///
 /// Total: 192 bytes
 #[repr(C)]
@@ -362,7 +375,7 @@ pub struct ModelUniform {
     /// Texture parameters.
     /// x = `texture_flags` (stored as f32 bit pattern, cast from u32)
     /// y = `ao_strength`
-    /// z, w = padding
+    /// z = alpha cutoff, w = how much the curvature widens the highlight (ADR-0098)
     pub texture_params: [f32; 4],
 }
 
@@ -427,7 +440,7 @@ impl ModelUniform {
                 f32::from_bits(texture_flags),
                 material.ao_strength,
                 0.0,
-                0.0,
+                material.curvature_strength(),
             ],
         }
     }
@@ -475,38 +488,6 @@ impl Default for ModelUniform {
     fn default() -> Self {
         Self::new()
     }
-}
-
-/// Bit flags indicating which textures are present in a material.
-///
-/// These flags are used in the shader to determine which texture samples
-/// should be used vs. falling back to material uniform values.
-///
-/// # Example
-///
-/// ```
-/// use vibe_renderer::material::TextureFlags;
-///
-/// let flags = TextureFlags::HAS_BASE_COLOR | TextureFlags::HAS_NORMAL;
-/// assert!(flags & TextureFlags::HAS_BASE_COLOR != 0);
-/// assert!(flags & TextureFlags::HAS_NORMAL != 0);
-/// assert!(flags & TextureFlags::HAS_METALLIC_ROUGHNESS == 0);
-/// ```
-pub struct TextureFlags;
-
-impl TextureFlags {
-    /// No textures present.
-    pub const NONE: u32 = 0;
-    /// Base color / albedo texture is present (bit 0).
-    pub const HAS_BASE_COLOR: u32 = 1 << 0;
-    /// Metallic-roughness texture is present (bit 1).
-    pub const HAS_METALLIC_ROUGHNESS: u32 = 1 << 1;
-    /// Normal map texture is present (bit 2).
-    pub const HAS_NORMAL: u32 = 1 << 2;
-    /// Emissive texture is present (bit 3).
-    pub const HAS_EMISSIVE: u32 = 1 << 3;
-    /// Ambient occlusion texture is present (bit 4).
-    pub const HAS_OCCLUSION: u32 = 1 << 4;
 }
 
 /// GPU-side texture references for a material.

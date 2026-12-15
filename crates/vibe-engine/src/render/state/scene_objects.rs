@@ -16,7 +16,7 @@ use crate::asset_loading::{Named, Stores};
 use crate::render::asset_paths::TextureIds;
 use crate::render::extraction::RenderableEntity;
 use crate::render::model::{self, Model, ModelPart};
-use crate::render::textures::{MaterialTextures, TextureId};
+use crate::render::textures::{of_files, MaterialTextures, TextureId};
 
 /// An entity whose objects are in the table.
 pub(super) struct KnownEntity {
@@ -189,7 +189,7 @@ impl RenderState {
         let mut rows = Vec::new();
         match (&entity.material, entity.mesh.as_ref(), entity.model) {
             (Some(material), source, model) => {
-                let textures = entity.textures.map(|id| id.map(TextureId::File));
+                let textures = of_files(entity.textures);
                 for mesh in self.meshes_of(source, model, stores).iter() {
                     let piece = Piece {
                         entity: entity.entity,
