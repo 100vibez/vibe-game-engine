@@ -121,7 +121,7 @@ impl Link<ToEditor, ToGame> {
             let message = format!("{EDITOR_CHANNEL} is not `<address> <key>`: {what}");
             io::Error::new(io::ErrorKind::InvalidInput, message)
         };
-        let (address, key) = variable.trim().split_once(' ').ok_or(invalid(variable))?;
+        let (address, key) = split(variable).ok_or(invalid(variable))?;
         let address: SocketAddr = address.parse().map_err(|_| invalid(address))?;
         let stream = TcpStream::connect_timeout(&address, CONNECT_TIME)?;
         let mut link = Self::over(stream)?;
@@ -133,11 +133,19 @@ impl Link<ToEditor, ToGame> {
     }
 }
 
+/// The address and the key of a value of [`EDITOR_CHANNEL`].
+pub(super) fn split(variable: &str) -> Option<(&str, &str)> {
+    variable.trim().split_once(' ')
+}
+
 /// The editor's end before the game has connected: a listener on a free port of the loopback
 /// address, and a key that only the game that the editor starts knows.
 pub struct GameListener {
     listener: TcpListener,
-    key: String,
+    pub(super) key: String,
+    /// The service that receives IOSurfaces of the game, once they were offered.
+    #[cfg(target_os = "macos")]
+    pub(super) surfaces: Option<super::surface_frames::SurfaceService>,
 }
 
 impl GameListener {
@@ -150,7 +158,12 @@ impl GameListener {
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         listener.set_nonblocking(true)?;
         let key = uuid::Uuid::new_v4().simple().to_string();
-        Ok(Self { listener, key })
+        Ok(Self {
+            listener,
+            key,
+            #[cfg(target_os = "macos")]
+            surfaces: None,
+        })
     }
 
     /// The value of [`EDITOR_CHANNEL`] for the game.

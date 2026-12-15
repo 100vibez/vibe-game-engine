@@ -87,6 +87,8 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             ToGame::Input(report) => {
                 writeln!(inputs, "{report:?}").expect("written");
             }
+            // Its frames are in a file, which the editor copies and returns at once.
+            ToGame::Stores(_) | ToGame::Shown { .. } | ToGame::Refused { .. } => {}
         }
     }
 }

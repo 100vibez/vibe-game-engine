@@ -9,10 +9,10 @@ use super::*;
 use crate::prelude::*;
 
 /// How long a test waits for a message before it fails.
-const PATIENCE: Duration = Duration::from_secs(60);
+pub(super) const PATIENCE: Duration = Duration::from_secs(60);
 
 /// The two ends of a channel, connected and past the hello.
-fn connected() -> (Link<ToGame, ToEditor>, Link<ToEditor, ToGame>) {
+pub(super) fn connected() -> (Link<ToGame, ToEditor>, Link<ToEditor, ToGame>) {
     let listener = GameListener::open().expect("a port");
     let variable = listener.variable().expect("the address");
     let game = Link::connect(&variable).expect("the game connects");
@@ -23,7 +23,7 @@ fn connected() -> (Link<ToGame, ToEditor>, Link<ToEditor, ToGame>) {
 }
 
 /// The editor's end of the first game that connects to `listener`.
-fn accept(listener: &GameListener) -> Link<ToGame, ToEditor> {
+pub(super) fn accept(listener: &GameListener) -> Link<ToGame, ToEditor> {
     let start = Instant::now();
     loop {
         if let Some(link) = listener.accept().expect("the listener works") {
@@ -35,7 +35,7 @@ fn accept(listener: &GameListener) -> Link<ToGame, ToEditor> {
 }
 
 /// The next message that `link` receives.
-fn next<
+pub(super) fn next<
     Out: serde::Serialize,
     In: serde::de::DeserializeOwned + Send + std::fmt::Debug + 'static,
 >(
@@ -193,7 +193,7 @@ fn req_input_019_the_pointer_of_the_editor_moves_the_pointer_of_the_game() {
 }
 
 /// A camera that looks at a white cube, which fills the middle of the picture.
-fn cube_scene() -> SceneDocument {
+pub(super) fn cube_scene() -> SceneDocument {
     let mut doc = SceneDocument::new("cube");
     doc.spawn("Camera")
         .position_vec(Vec3::new(0.0, 0.0, 3.0))
@@ -274,9 +274,10 @@ fn play_as_editor(listener: &GameListener) -> std::path::PathBuf {
     };
     assert_eq!((resized.set, resized.width, resized.height), (2, 32, 16));
     assert!(matches!(next(&editor), ToEditor::Frame { set: 2, .. }));
-    match frames.store {
-        FrameStore::File { path, .. } => path,
-    }
+    let FrameStore::File { path, .. } = frames.store else {
+        panic!("frames in a file, as no others were offered");
+    };
+    path
 }
 
 #[test]
