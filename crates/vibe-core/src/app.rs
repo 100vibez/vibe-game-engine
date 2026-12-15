@@ -218,7 +218,7 @@ impl App {
     ///
     /// ```no_run
     /// use vibe_core::App;
-    /// use vibe_core::WindowConfig;
+    /// use vibe_core::{WindowConfig, WindowTheme};
     ///
     /// let mut app = App::new();
     /// app.insert_resource(WindowConfig {
@@ -227,6 +227,7 @@ impl App {
     ///     height: 720,
     ///     resizable: true,
     ///     vsync: true,
+    ///     theme: WindowTheme::System,
     /// });
     /// ```
     pub fn insert_resource<R: Resource>(&mut self, resource: R) -> &mut Self {

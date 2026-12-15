@@ -1,0 +1,18 @@
+[package]
+name = "platformer"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "A small platformer in pixel art: a character runs and jumps over a level of tiles, with physics in 2D"
+
+[dependencies]
+vibe-engine = { path = "../../crates/vibe-engine" }
+vibe-physics-2d = { path = "../../crates/vibe-physics-2d" }
+env_logger = "0.11"
+
+[dev-dependencies]
+# The picture test writes what it draws to a file.
+image.workspace = true
+
+[lints]
+workspace = true

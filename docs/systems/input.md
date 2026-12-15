@@ -65,7 +65,7 @@ A key is named by its place on the keyboard, not by what is printed on it: `KeyC
 
 The first place of the pointer after the start, and the first one after it came into the window, add nothing to `delta()`: there is no earlier place to measure the move from ([REQ-INPUT-002](../requirements/input/REQ-INPUT-002.md)).
 
-`delta()` follows the pointer, so it is zero while the pointer cannot move: at the edge of the screen, or while the window holds it in place. `raw_delta()` does not depend on the pointer and goes on there ([REQ-INPUT-003](../requirements/input/REQ-INPUT-003.md)). Use `delta()` for what follows the pointer, such as dragging, and `raw_delta()` for a camera that turns with the mouse. The unit of `raw_delta()` is that of the device, not pixels, so a game multiplies it by a sensitivity that the player can set.
+`delta()` follows the pointer, so it is zero while the pointer cannot move: at the edge of the screen, or while the window holds it in place. `raw_delta()` does not depend on the pointer and goes on there ([REQ-INPUT-003](../requirements/input/REQ-INPUT-003.md)). It is (0, 0) unless the window has the focus and holds the cursor (`CursorGrab`, below): the system reports the motion of the mouse wherever the cursor is, and a mouse moved over another window must not turn the camera of the game ([REQ-INPUT-018](../requirements/input/REQ-INPUT-018.md)). Use `delta()` for what follows the pointer, such as dragging, and `raw_delta()` for a camera that turns with the mouse. The unit of `raw_delta()` is that of the device, not pixels, so a game multiplies it by a sensitivity that the player can set.
 
 ## What is under the mouse
 
@@ -258,7 +258,7 @@ fn click_to_play(mouse: Res<Mouse>, keyboard: Res<Keyboard>, mut cursor: ResMut<
 }
 ```
 
-In the phase `Input` the resource follows the focus and the release key from what the window reported, so every later system of the frame sees the same state. In the phase `Collect`, when the state changed, the window is told: it locks the cursor in place where it can (macOS, Wayland, the web), and keeps it inside the window where it cannot (Windows, X11). While it is held, the motion of the mouse is in `Mouse::raw_delta` and in actions of the motion of the mouse; `Mouse::delta` and `Mouse::position` follow the hidden cursor, which may not move. When the window refuses to hold the cursor, the reason goes to the log and the cursor stays visible.
+In the phase `Input` the resource follows the focus and the release key from what the window reported, so every later system of the frame sees the same state. In the phase `Collect`, when the state changed, the window is told: it locks the cursor in place where it can (macOS, Wayland, the web), and keeps it inside the window where it cannot (Windows, X11). While it is held, and only then, the motion of the mouse is in `Mouse::raw_delta` and in actions of the motion of the mouse ([REQ-INPUT-018](../requirements/input/REQ-INPUT-018.md)); `Mouse::delta` and `Mouse::position` follow the hidden cursor, which may not move. When the window refuses to hold the cursor, the reason goes to the log and the cursor stays visible.
 
 ## Recording and playing input
 

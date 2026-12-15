@@ -72,6 +72,7 @@ fn req_input_014_the_file_names_each_report_and_puts_a_frame_on_a_line() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "writes and reads a file, which Miri does not allow")]
 fn req_input_014_a_recording_written_and_read_again_is_the_same() {
     let recording = recording();
     let path = temporary("same.json");
@@ -91,6 +92,7 @@ fn req_input_014_a_recording_written_and_read_again_is_the_same() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "writes and reads a file, which Miri does not allow")]
 fn req_input_014_a_missing_file_is_missing() {
     let read = InputRecording::read_file(temporary("there-is-none.json"));
     assert!(matches!(read, Err(RecordingError::Missing)), "{read:?}");
