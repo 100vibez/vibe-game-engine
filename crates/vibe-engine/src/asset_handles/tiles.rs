@@ -56,3 +56,14 @@ impl NamesAssets for TileLayer {
 fn named(path: &str) -> Option<&str> {
     Some(path).filter(|path| !path.trim().is_empty())
 }
+
+#[cfg(all(test, feature = "physics-2d"))]
+impl TileLayerAssets {
+    /// The handles of a layer whose tiles a test put into `Assets<TileGrid>` itself.
+    pub(crate) fn of_tiles(map: Handle<TileGrid>) -> Self {
+        Self {
+            map: Some(map),
+            sheet: None,
+        }
+    }
+}

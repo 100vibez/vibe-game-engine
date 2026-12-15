@@ -10,6 +10,8 @@ vibe-core = { path = "../vibe-core" }
 vibe-renderer = { path = "../vibe-renderer" }
 vibe-input = { path = "../vibe-input" }
 vibe-physics = { path = "../vibe-physics" }
+# Colliders from tile maps, with the feature `physics-2d` (ADR-0107).
+vibe-physics-2d = { path = "../vibe-physics-2d", optional = true }
 vibe-audio = { path = "../vibe-audio" }
 vibe-assets = { path = "../vibe-assets", default-features = false }
 vibe-scene = { path = "../vibe-scene" }
@@ -31,6 +33,9 @@ default = ["encoder-block-compression", "encoder-texture-compressor"]
 # The encoders for textures, see `TextureSettings`.
 encoder-block-compression = ["dep:block_compression", "vibe-assets/encoder-block-compression"]
 encoder-texture-compressor = ["vibe-assets/encoder-texture-compressor"]
+# `TileColliders`: colliders of `vibe-physics-2d` from tile maps. A game without it does not
+# build `rapier2d` (ADR-0079, ADR-0107).
+physics-2d = ["dep:vibe-physics-2d"]
 
 [lints]
 workspace = true

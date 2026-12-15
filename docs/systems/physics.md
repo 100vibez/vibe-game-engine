@@ -412,7 +412,7 @@ Its types have the names of the 3D ones and are told apart by the crate: `vibe_p
 
 | Type | In 2D |
 |---|---|
-| `Collider`, `ColliderShape` | `Box` (half extents x and y), `Circle`, `Capsule` (along y), `ConvexPolygon`, `Segment`, `Triangle`. A `ConvexPolygon` of fewer than three points, or of points on one line, gives no collider and a warning, as in [Collider](#collider) |
+| `Collider`, `ColliderShape` | `Box` (half extents x and y), `Circle`, `Capsule` (along y), `ConvexPolygon`, `Segment`, `Segments`, `Triangle`. A `ConvexPolygon` of fewer than three points, or of points on one line, gives no collider and a warning, as in [Collider](#collider) |
 | `Velocity`, `ExternalForce`, `ExternalImpulse` | A `Vec2` and an angle in radians, or radians per second, about z |
 | `LockedAxes` | `translation_x`, `translation_y`, `rotation` |
 | `PhysicsConfig` | `gravity` is a `Vec2`, (0, -9.81) by default |
@@ -449,11 +449,66 @@ Each crate has its own `PhysicsWorld` and its own collision events, and each rec
 
 The example `examples/platformer` is a small game with it: a character that runs and jumps on the colliders of a tile map.
 
+### Colliders from tile maps
+
+`TileColliders` makes every tile of the [tile layer](../rendering/tile-maps.md) of its entity solid ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), [ADR-0107](../decisions/ADR-0107-colliders-from-tiles.md)). It is in `vibe-engine` behind the feature `physics-2d`, so that a game without it does not build `rapier2d`:
+
+```toml
+[dependencies]
+vibe-engine = { path = "../../crates/vibe-engine", features = ["physics-2d"] }
+vibe-physics-2d = { path = "../../crates/vibe-physics-2d" }
+```
+
+```rust,ignore
+use vibe_engine::prelude::*;
+use vibe_engine::{TileColliders, TileCollidersPlugin};
+
+struct Level;
+
+impl Plugin for Level {
+    fn build(&self, app: &mut App) {
+        app.add_startup_system(spawn_ground);
+    }
+}
+
+fn main() {
+    Game::new()
+        .plugin(vibe_physics_2d::PhysicsPlugin)
+        .plugin(TileCollidersPlugin)
+        .plugin(Level)
+        .run();
+}
+
+fn spawn_ground(mut commands: Commands) {
+    commands.spawn((
+        Transform::from_xyz(0.0, 20.0, -2.0),
+        TileLayer::new("levels/ground.vtiles", "sprites/tiles.vsheet"),
+        // Nothing rubs: a character runs as fast as the game says.
+        TileColliders::default().with_friction(0.0),
+    ));
+}
+```
+
+The colliders are the outline of the solid tiles, in straight pieces as long as the outline goes straight: a floor of 90 tiles is one piece, the edge of a platform of 4 tiles is four. A body that slides along a floor or a wall meets no seam between two colliders, where a box for each tile stops it dead at 15 units a second and more ([ADR-0107](../decisions/ADR-0107-colliders-from-tiles.md) has the numbers). Each line of the grid that has pieces is one static collider with a `ColliderShape::Segments` of them: an entity of its own, a child of the layer, with no body. A map of 256 × 256 tiles has at most 514 of them.
+
+| When | What is made |
+|---|---|
+| The tiles of the layer are loaded | All colliders, in that frame. They are in the simulation from the next step |
+| The game makes a tile empty or solid with `set_tile` | The colliders of the four lines of the grid around the tile, in that frame, in the simulation from the next step; the others stay. A tile that changes to another cell changes nothing |
+| The file of the tiles, `tile_size`, `friction` or the `Transform` of the layer change | All colliders again |
+| The layer loses `TileColliders`, or is removed | None: its colliders are removed |
+
+All tiles of a layer are solid. A level whose solid tiles and other tiles mix is two layers, one with `TileColliders` and one without, as the ground and the plants of `examples/platformer` are. The colliders are segments, so a body that is put inside the solid tiles is not pushed out of them; one that is partly inside is pushed out to the nearer side.
+
+On one development machine, in a test build, a map of 256 × 256 tiles takes 2 to 4 ms in the frame in which its colliders are made and up to 10 ms in the next, in which the physics takes them; a frame in which one tile changes, with its step, about 0.2 ms ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), ADR-0107).
+
+`ColliderShape::Segments { segments }` can be used for other outlines too: one collider of several segments, each from one point to another. With no segments it gives no collider and a warning.
+
 ## Not working yet
 
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The scene registry has no 2D components**, so a scene file cannot give an entity 2D physics yet.
-- **No colliders from tile maps, and no character controller in 2D.** `examples/platformer` makes both in its own code.
+- **No character controller in 2D.** `examples/platformer` moves its character in its own code.
 - **There are no joints.**
 - **`point_intersections` takes no filter**, and there is no query for every collider on a ray or in a shape.
