@@ -125,7 +125,7 @@ impl SceneSprites {
 }
 
 impl OnGpu {
-    /// Keeps the pictures that are shown for the first time. Returns for each picture of the
+    /// Binds each picture that is shown for the first time alone. Returns for each picture of the
     /// frame whether its sprites have to wait for it.
     fn bind_new<'a>(
         &mut self,
