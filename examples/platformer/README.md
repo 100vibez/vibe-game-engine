@@ -20,6 +20,7 @@ fall into a gap puts the character back at the start.
 |---|---|---|
 | The frame: 480 × 270 pixels, shown as large as whole pixels allow: 4 times in a window of 1920 × 1080, 8 times in 3840 × 2160 | `render_config` in `src/lib.rs` | [A view of a fixed size](../../docs/rendering/sprites.md#a-view-of-a-fixed-size) |
 | The level: clouds, ground and plants, three layers of a tile map | `assets/level/*.vtiles`, put into the world by `src/level.rs` | [Tile Maps](../../docs/rendering/tile-maps.md) |
+| The clouds, which go by at half the speed of the level, so they look far away | `Parallax` in `spawn_layers` of `src/level.rs` | [Layers that follow the camera](../../docs/rendering/sprites.md#layers-that-follow-the-camera) |
 | The colliders of the ground | `blocks` in `src/level.rs` | [Physics in 2D](../../docs/systems/physics.md#physics-in-2d) |
 | The character: a dynamic body that runs and jumps, and a sprite that plays `idle`, `run`, `jump` and `fall` | `src/player.rs`, `assets/sprites/hero.vsheet` | [Sheets and Frame Lists](../../docs/rendering/sheets.md) |
 | The camera, which follows the character to the edges of the level | `src/camera.rs` | [Pixel art](../../docs/rendering/sprites.md#pixel-art) |
@@ -72,7 +73,8 @@ the ground has a collider for each box of its tiles; the camera sees 30 × 16.87
 window. `picture.rs` walks through the level and draws seven moments on the GPU, at 480 × 270
 and in a window of 1920 × 1080. It checks that the window shows each pixel of the view as a
 square of 4 × 4, that the character is in view, and that the pixel under its shoes is the top
-row of the grass or the bricks. It writes the pictures to `target/platformer/`; without a GPU
+row of the grass or the bricks; at the start and at the edges, it finds a cloud where it is
+drawn at half the speed of the level. It writes the pictures to `target/platformer/`; without a GPU
 it is skipped.
 
 ## What the engine does not have yet
@@ -80,5 +82,4 @@ it is skipped.
 - Colliders from the tiles of a layer, and a controller for characters in 2D (the
   `CharacterController` of 3D has no 2D form). The example makes both in its own code.
 - 2D physics components in scene files, so the game builds its world in code.
-- Platforms that are solid only from above, and layers that move slower than the level for
-  depth. The example does without them.
+- Platforms that are solid only from above. The example does without them.

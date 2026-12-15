@@ -13,7 +13,7 @@ use glam::Vec3;
 use vibe_assets::{Sheet, Tile, TileGrid};
 use vibe_core::ecs::Entity;
 use vibe_renderer::objects::BlendOrder;
-use vibe_renderer::{Frustum, SpriteBlock, SpriteRun};
+use vibe_renderer::{Frustum, SpriteBlock, SpriteRun, SpriteShift};
 
 use super::extraction::{CameraData, LayerToDraw};
 use rows::{rows_of, Axes};
@@ -59,6 +59,9 @@ struct Layer {
     across: u32,
     /// Whether a cell that the sheet does not have was reported.
     is_reported: bool,
+    /// How far it is drawn from its place, in this frame and the frame before, as it follows
+    /// the camera by a part.
+    shift: SpriteShift,
 }
 
 struct Block {
@@ -76,6 +79,8 @@ pub(super) struct BlockToDraw {
     /// The picture of its layer, in the pictures of the frame.
     pub picture: u32,
     pub rows: SpriteBlock,
+    /// How far from its place it is drawn.
+    pub shift: SpriteShift,
 }
 
 impl SceneTiles {
@@ -95,11 +100,19 @@ impl SceneTiles {
                 }
             };
             let known = self.layers.remove(&layer.entity);
-            let updated = match known {
+            // A layer that was not drawn in the frame before has not moved.
+            let before = known
+                .as_ref()
+                .map_or(layer.shift, |known| known.shift.now.into());
+            let mut updated = match known {
                 Some(known) if known.is_made_from(layer, &axes) => {
                     self.with_changes(gpu, known, layer)
                 }
                 known => self.made_new(gpu, layer, axes, known),
+            };
+            updated.shift = SpriteShift {
+                now: layer.shift.to_array(),
+                before: before.to_array(),
             };
             self.layers.insert(layer.entity, updated);
         }
@@ -125,13 +138,17 @@ impl SceneTiles {
             };
             let blocks = (0..).zip(&known.blocks);
             let blocks = blocks.filter_map(|(index, block)| Some((index, block.as_ref()?)));
-            for (index, block) in blocks.filter(|(_, block)| is_seen(&frustum, &block.corners)) {
-                let middle = (block.corners[0] + block.corners[3]) * 0.5;
+            // The blocks are seen where they are drawn.
+            let drawn = |block: &Block| block.corners.map(|corner| corner + layer.shift);
+            for (index, block) in blocks.filter(|(_, block)| is_seen(&frustum, &drawn(block))) {
+                let corners = drawn(block);
+                let middle = (corners[0] + corners[3]) * 0.5;
                 seen.push(BlockToDraw {
                     key: (order.depth(middle), layer.entity),
                     index,
                     picture: layer.picture,
                     rows: block.rows.clone(),
+                    shift: known.shift,
                 });
             }
         }
@@ -162,6 +179,7 @@ impl SceneTiles {
             blocks: Vec::with_capacity(count as usize),
             across,
             is_reported: false,
+            shift: SpriteShift::default(),
         };
         for (index, old) in (0..count).zip(old) {
             let block = made.remade(gpu, layer, index, size, old);
@@ -291,6 +309,7 @@ pub(super) fn between_sprites(
             pictures: runs[run].pictures.clone(),
             rows,
             block: None,
+            shift: SpriteShift::default(),
         }),
         Piece::Block(block) => blocks[block].take(),
     };

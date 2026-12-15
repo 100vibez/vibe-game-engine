@@ -217,6 +217,39 @@ A window that is smaller than the view shows all of it, made smaller with a line
 
 `output.scale` has to be 1 with a fixed view, and temporal or fast smoothing cannot be chosen with it: both are versions of the same setting. The render settings of a project (`Rendering.json`) have no fixed view yet, and their smoothing replaces it.
 
+## Layers that follow the camera
+
+Clouds and hills far behind a level go by slower than the level when the camera moves; things in front go by faster. `Parallax` on an entity draws its sprites and [tile layers](tile-maps.md), and those of all entities under it, as if they followed the camera by a part (`factor`) of its moves ([REQ-RND-070](../requirements/rendering/REQ-RND-070.md), [ADR-0109](../decisions/ADR-0109-layers-that-follow-the-camera.md)):
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+fn spawn_clouds(mut commands: Commands) {
+    let clouds = commands.spawn((Transform::from_xyz(0.0, 8.0, -3.0), Parallax::new([0.5, 0.5])));
+    let cloud = commands.spawn((Sprite::new("sprites/cloud.png"), Transform::from_xyz(4.0, 0.0, 0.0)));
+    commands.set_parent(cloud, clouds);
+}
+```
+
+| `factor` | What is seen when the camera moves |
+|---|---|
+| 1 | As without the component: the layer is in the world |
+| 0.5 | The layer goes by at half the speed of the world: it looks far away |
+| 0 | The layer stays at its place on the screen, as a sky |
+| 1.5 | The layer goes by faster than the world: it looks near |
+
+A layer is drawn moved by `(1 - factor)` times the place of the camera, separately along the right and the up of the camera: `[0.5, 1.0]` goes by slower from left to right and moves up and down with the world. With the camera at the origin of the world, a layer is where its transform puts it. To have it there with the camera at its start, move its transform by `-(1 - factor)` times the place where the camera starts.
+
+The move is made where the frame is drawn, from the camera of that frame, after all systems: a camera that a system moves, or one on a body of physics, never leaves the layer a frame behind. The transforms do not change, so physics, sounds and `CameraView` see the layer where its transform puts it: a game that wants the point of a layer under the mouse subtracts the move of the layer from the point of the world. A sprite that follows the camera sends its row in each frame in which the camera moves, as one that moves does; a tile layer sends nothing but its move.
+
+**Pixel art.** With a `PixelArtView` the move is rounded to whole pixels of the art, as the camera is. A layer at 0.5 goes by one pixel of the art for every two of the camera, and its pixels stay squares of the same size.
+
+**Perspective.** The move is along the right and the up of the camera also with perspective; a move of the camera along its view moves no layer. A layer at 0 then stays on the screen while the camera moves in its own plane, and the depth of the layer adds a parallax of its own.
+
+**In a scene file and in the editor.** `"Parallax": { "factor": [0.5, 0.5] }`; a field that is left out is 0.5. **Add Component** in the Inspector adds it with 0.5 and 0.5. The viewport of the editor shows a layer where its transform puts it; the game, and **Play**, draw it as it follows the camera of the scene. A factor that is not a number counts as 1, with one warning.
+
+Models, texts in the world and lights under the component do not move.
+
 ## Sheets
 
 A **sheet** is a picture with many small ones. `rect` chooses one, and a system can change it in every frame: that costs no more than moving the sprite. A [sheet file](sheets.md) gives them names and times, and `SpriteAnimation` plays them. The cells of a sheet are also the tiles of a [tile map](tile-maps.md), which draws a whole level from one entity for each layer.

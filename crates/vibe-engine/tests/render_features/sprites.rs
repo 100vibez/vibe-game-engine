@@ -6,6 +6,8 @@ mod facing_cost;
 mod many;
 mod motion;
 mod order;
+mod parallax;
+mod parallax_cost;
 mod pictures;
 mod place;
 mod sheet;

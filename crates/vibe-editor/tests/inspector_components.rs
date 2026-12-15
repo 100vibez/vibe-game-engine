@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_editor::session::{EditorSession, NewComponent};
 use vibe_editor::shell::EditorShell;
-use vibe_engine::{component_registry, SpriteAnimation, TileLayer};
+use vibe_engine::{component_registry, Parallax, SpriteAnimation, TileLayer};
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
     Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, Skybox, SpotLight, Sprite,
@@ -103,6 +103,7 @@ fn req_editor_067_every_added_component_is_read_by_a_game() {
     assert!(world.get::<DirectionalLight>(lamp).is_some());
     assert!(world.get::<Material>(lamp).is_some());
     assert!(world.get::<Mesh>(lamp).is_some());
+    assert!(world.get::<Parallax>(lamp).is_some());
     assert!(world.get::<PixelArtView>(lamp).is_some());
     assert!(world.get::<PointLight>(lamp).is_some());
     assert!(world.get::<RigidBodyType>(lamp).is_some());

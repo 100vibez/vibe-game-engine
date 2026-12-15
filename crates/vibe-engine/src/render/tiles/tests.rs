@@ -18,6 +18,7 @@ fn layer(tiles: &str, place: Mat4) -> LayerToDraw {
     LayerToDraw {
         entity: entities(1)[0],
         place,
+        shift: Vec3::ZERO,
         grid: Arc::new(TileGrid::parse(&text).expect("tiles")),
         sheet: Arc::new(Sheet::parse(sheet).expect("a sheet")),
         changes: Arc::default(),

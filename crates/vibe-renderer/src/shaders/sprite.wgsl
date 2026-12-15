@@ -27,8 +27,16 @@ struct Facing {
     level_right: vec4<f32>,
 }
 
+// How far from their places the rows of the draw call are drawn (xyz), now and in the frame
+// before. NOTE: This struct must match the shifts in pass/sprite_pass/shifts.rs!
+struct Shift {
+    now: vec4<f32>,
+    before: vec4<f32>,
+}
+
 @group(0) @binding(0) var<uniform> views: SpriteViews;
 @group(0) @binding(1) var<uniform> fog: FogParams;
+@group(0) @binding(2) var<uniform> shift: Shift;
 // The pictures of the draw call, and their samplers. A sprite names one by its place. NOTE: The
 // number must match PICTURES_PER_DRAW in sprite/pictures.rs!
 @group(1) @binding(0) var picture0: texture_2d<f32>;
@@ -210,7 +218,7 @@ fn vertex_at(index: u32, sprite: Sprite, corner: vec2<f32>) -> SpriteVertex {
     );
     let local = (corner - sprite.anchor) * size_of(sprite);
     let sides = sides_of(sprite);
-    let world = sprite.place + sides[0] * local.x + sides[1] * local.y;
+    let world = shift.now.xyz + sprite.place + sides[0] * local.x + sides[1] * local.y;
 
     var out: SpriteVertex;
     out.clip_position = views.drawn * vec4<f32>(world, 1.0);
@@ -259,7 +267,7 @@ fn vs_moving(
     let drawn = vertex_at(index, sprite, corner);
     let local = (corner - sprite.anchor) * size;
     let facing = sprite.kind.y;
-    let was = before.place + in_world(before.right, facing, 1u) * local.x
+    let was = shift.before.xyz + before.place + in_world(before.right, facing, 1u) * local.x
         + in_world(before.down, facing, 1u) * local.y;
 
     var out: MovingVertex;

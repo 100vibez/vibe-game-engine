@@ -18,6 +18,8 @@ use crate::scene_renderer::Caller;
 use crate::texture_settings::{nearest, reader, vmeta};
 use crate::without_surface::{assert_same_bytes, every_value};
 
+mod parallax;
+
 /// Pixels of the art in a unit of the world.
 const UNIT: f32 = 16.0;
 /// How many pixels of the art the camera asks for in the height of the view.

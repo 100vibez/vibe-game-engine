@@ -1,4 +1,5 @@
-//! The level: three layers of a tile map, and colliders for the tiles of the ground.
+//! The level: three layers of a tile map, and colliders for the tiles of the ground. The
+//! clouds are far away: they go by at half the speed of the level ([`CLOUDS`]).
 //!
 //! The engine has no colliders for tile maps yet, so the game makes them itself: the solid
 //! tiles that touch become a few boxes ([`blocks`]), and each box is a collider of
@@ -7,7 +8,7 @@
 use vibe_engine::prelude::*;
 use vibe_physics_2d as physics;
 
-use crate::player;
+use crate::{player, PIXELS_PER_UNIT, VIEW};
 
 /// The sheet whose cells the tiles show.
 pub const SHEET: &str = "sprites/tiles.vsheet";
@@ -23,6 +24,9 @@ const LAYERS: [(&str, f32); 3] = [
     ("level/ground.vtiles", -2.0),
     ("level/plants.vtiles", -1.0),
 ];
+
+/// How fast the clouds go by when the camera moves, as a part of how fast the level does.
+pub const CLOUDS: f32 = 0.5;
 
 /// The layer whose tiles are solid.
 pub struct Ground;
@@ -40,7 +44,21 @@ pub(crate) fn spawn_layers(mut commands: Commands) {
         if map.ends_with("ground.vtiles") {
             commands.insert(layer, Ground);
         }
+        if map.ends_with("clouds.vtiles") {
+            let far = Parallax::new([CLOUDS, CLOUDS]);
+            commands.insert(layer, (far, far_corner(corner)));
+        }
     }
+}
+
+/// The place of a layer that goes by at [`CLOUDS`], so that it is drawn at `corner` while the
+/// camera is at the lower left corner of the level, where it starts. It is a whole number of
+/// pixels of the pictures, so that the tiles are on the pixels of the view.
+fn far_corner(corner: Transform) -> Transform {
+    let start = Vec2::new(VIEW.0 as f32, VIEW.1 as f32) / 2.0 / PIXELS_PER_UNIT;
+    let pixels = ((1.0 - CLOUDS) * start * PIXELS_PER_UNIT).round();
+    let back = pixels / PIXELS_PER_UNIT;
+    corner.with_position(corner.position - back.extend(0.0))
 }
 
 /// Makes the colliders of the ground once its tiles are loaded, and then lets the character

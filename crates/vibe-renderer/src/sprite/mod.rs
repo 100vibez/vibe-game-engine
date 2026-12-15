@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) use facing::FacingAxes;
 pub use facing::SpriteFacing;
-pub use gpu::{SpriteBlock, SpriteFrame, SpriteRun, Sprites};
+pub use gpu::{SpriteBlock, SpriteFrame, SpriteRun, SpriteShift, Sprites};
 pub(crate) use gpu::{BLOCK_PLACE_LAYOUT, PLACE_LAYOUT, ROW_LAYOUT};
 pub(crate) use pictures::picture_layout;
 pub use pictures::{SpritePicture, SpritePictures, PICTURES_PER_DRAW};

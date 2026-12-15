@@ -85,6 +85,8 @@ A map of 256 × 256 tiles, of which 50 blocks are in view, takes about 0.1 ms mo
 
 A layer that moves, or whose `tile_size`, `color`, `map` or `sheet` changes, makes all its blocks again. Move the camera, not the layer. With temporal anti-aliasing, a layer that moves leaves a trail for a frame.
 
+A layer that follows the camera by a part, for clouds or hills far behind the level, is not a layer that moves: put `Parallax` on it (or on its parent), as for [sprites](sprites.md#layers-that-follow-the-camera). Its blocks are kept, and a frame in which the camera moves sends only the move of the layer, 32 bytes. The blocks that are drawn are those that the camera sees where the layer is drawn, and with a `PixelArtView` the layer stays on whole pixels of the art at any factor. A map of 256 × 256 tiles that follows the camera takes as long as one that does not ([REQ-RND-070](../requirements/rendering/REQ-RND-070.md)).
+
 ## In a scene file and in the editor
 
 ```json
