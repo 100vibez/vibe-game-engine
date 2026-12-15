@@ -35,14 +35,31 @@ pub enum ButtonKind {
 
 /// A button of a dialog with `text`.
 pub fn button(ui: &mut Ui, text: &str, kind: ButtonKind) -> Response {
+    sized_button(ui, text, kind, DIALOG_BUTTON_HEIGHT, DIALOG_BUTTON_WIDTH)
+}
+
+/// A secondary button beside a field, such as Browse...: as high as `least.y`, the field's
+/// height, and at least as wide as `least.x`.
+pub fn field_button(ui: &mut Ui, text: &str, least: egui::Vec2) -> Response {
+    sized_button(ui, text, ButtonKind::Secondary, least.y, least.x)
+}
+
+/// A button with `text` of `height` and at least `least_width`.
+fn sized_button(
+    ui: &mut Ui,
+    text: &str,
+    kind: ButtonKind,
+    height: f32,
+    least_width: f32,
+) -> Response {
     let font = egui::FontId::proportional(BODY_SIZE);
     let text_width = ui
         .painter()
         .layout_no_wrap(text.to_owned(), font, TEXT_PRIMARY)
         .size()
         .x;
-    let width = (text_width + SPACE_16 * 2.0).max(DIALOG_BUTTON_WIDTH);
-    let size = egui::vec2(width, DIALOG_BUTTON_HEIGHT);
+    let width = (text_width + SPACE_16 * 2.0).max(least_width);
+    let size = egui::vec2(width, height);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let enabled = ui.is_enabled();
     response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, enabled, text));

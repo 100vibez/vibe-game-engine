@@ -22,7 +22,7 @@ mod text_style;
 pub mod tokens;
 
 pub use button::{
-    button, button_row, dialog_frame, dialog_title, primary_pressed_fill, ButtonKind,
+    button, button_row, dialog_frame, dialog_title, field_button, primary_pressed_fill, ButtonKind,
     DIALOG_BUTTON_HEIGHT, DIALOG_WIDTH,
 };
 use check_box::paint_tick;
