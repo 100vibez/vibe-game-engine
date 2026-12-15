@@ -3,9 +3,6 @@
 const FAR: f32 = 1e20;
 const LIGHT_PIXELS: u32 = 8u;
 const DEPTH_PIXELS: u32 = 16u;
-// How often a probe counts as measured after a change. It goes on from what it knew, but
-// follows the new light quickly.
-const SAMPLES_AFTER_CHANGE: f32 = 4.0;
 // How often a probe may be moved out of a wall.
 const MAX_MOVES: u32 = 5u;
 // Part of the spacing that a probe may be moved.
@@ -23,18 +20,6 @@ const MAX_OFFSET: f32 = 0.45;
 fn probe_in_slot(slot: u32) -> u32 {
     let count = probe_grid.count;
     return (probe_grid.first_probe + slot) % u32(count.x * count.y * count.z);
-}
-
-/// How often a probe was measured, as far as that is still true.
-fn valid_samples(index: u32) -> f32 {
-    let state = probe_states[index];
-    if any(state.cell != cell_of_probe(index)) {
-        return 0.0;
-    }
-    if (state.flags >> 4u) != (probe_grid.epoch & 0xfffffffu) {
-        return min(state.samples, SAMPLES_AFTER_CHANGE);
-    }
-    return state.samples;
 }
 
 /// Part that the new measurement has. Later ones count more than early ones, which did not
@@ -67,17 +52,19 @@ fn update_light(
     @builtin(local_invocation_id) pixel: vec3<u32>,
 ) {
     let index = probe_in_slot(group.x);
+    let samples = valid_samples(probe_states[index], index);
+    let turn = ray_turn(measurement(index));
     let direction = pixel_direction(pixel.xy, LIGHT_PIXELS);
     var sum = vec3<f32>(0.0);
     var weights = 0.0;
     for (var ray = 0u; ray < probe_grid.rays; ray = ray + 1u) {
-        let weight = max(dot(direction, ray_direction(ray)), 0.0);
+        let weight = max(dot(direction, ray_direction(ray, turn)), 0.0);
         sum += weight * rays[group.x * probe_grid.rays + ray].rgb;
         weights += weight;
     }
     let place = index * LIGHT_PIXELS * LIGHT_PIXELS + pixel.y * LIGHT_PIXELS + pixel.x;
     let measured = sum / max(weights, 1e-5);
-    let value = mix(light_memory[place].rgb, measured, new_part(valid_samples(index)));
+    let value = mix(light_memory[place].rgb, measured, new_part(samples));
     light_memory[place] = vec4<f32>(value, 1.0);
     textureStore(light_picture, tile_origin(index, LIGHT_PIXELS) + pixel.xy, vec4<f32>(value, 1.0));
 }
@@ -88,13 +75,15 @@ fn update_depth(
     @builtin(local_invocation_id) pixel: vec3<u32>,
 ) {
     let index = probe_in_slot(group.x);
+    let samples = valid_samples(probe_states[index], index);
+    let turn = ray_turn(measurement(index));
     let direction = pixel_direction(pixel.xy, DEPTH_PIXELS);
     // Larger distances than that between probes in opposite corners are never asked for.
     let limit = 2.0 * probe_grid.spacing;
     var sum = vec2<f32>(0.0);
     var weights = 0.0;
     for (var ray = 0u; ray < probe_grid.rays; ray = ray + 1u) {
-        let weight = pow(max(dot(direction, ray_direction(ray)), 0.0), 50.0);
+        let weight = pow(max(dot(direction, ray_direction(ray, turn)), 0.0), 50.0);
         if weight > 0.001 {
             var distance = rays[group.x * probe_grid.rays + ray].a;
             // Seen from inside, a wall has to look close, so that no light comes through.
@@ -105,7 +94,6 @@ fn update_depth(
     }
     let place = index * DEPTH_PIXELS * DEPTH_PIXELS + pixel.y * DEPTH_PIXELS + pixel.x;
     var value = depth_memory[place];
-    let samples = valid_samples(index);
     if weights > 0.0 {
         value = mix(value, sum / weights, new_part(samples));
     } else if samples < 1.0 {
@@ -125,10 +113,12 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     let index = probe_in_slot(id.x);
     let cell = cell_of_probe(index);
     var state = probe_states[index];
-    if any(state.cell != cell) {
+    let samples = valid_samples(state, index);
+    let turn = ray_turn(measurement(index));
+    if begins_anew(state, index) {
         state = ProbeState(vec3<f32>(0.0), 0.0, cell, 0u);
     }
-    state.samples = valid_samples(index) + 1.0;
+    state.samples = samples + 1.0;
     var moves = (state.flags >> 1u) & 7u;
 
     var backs = 0.0;
@@ -142,7 +132,7 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     var touching = vec3<f32>(0.0);
     for (var ray = 0u; ray < probe_grid.rays; ray = ray + 1u) {
         let distance = rays[id.x * probe_grid.rays + ray].a;
-        let direction = ray_direction(ray);
+        let direction = ray_direction(ray, turn);
         if distance < 0.0 {
             backs += 1.0;
             if -distance <= TOUCHING {

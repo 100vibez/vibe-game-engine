@@ -146,7 +146,9 @@ impl Node for IndirectLightPass {
         if let Some(mut grid) = state.grid {
             let moved = grid.follow(view);
             state.grid = Some(grid);
-            if scene_changed || light_changed {
+            if scene_changed {
+                state.schedule.begin_anew(grid.probes());
+            } else if light_changed {
                 state.schedule.restart(grid.probes());
             } else if moved {
                 state.schedule.resume(grid.probes());
