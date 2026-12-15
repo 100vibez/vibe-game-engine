@@ -26,27 +26,33 @@ The line around the gate's gaps is the mask's own edge, whichever way the distan
 
 ## Decision
 
-**Option 3, with a closing**, in `crates/vibe-editor/src/window/outline.rs` and `outline.wgsl`:
+**Option 3, with a closing**, in `crates/vibe-editor/src/window/outline/`, with the work done only where the selection is:
 
-1. along each row, the offset to the nearest pixel of the mask (up to r);
-2. along each column, the offset to the nearest pixel of the mask: D and that pixel;
-3. along each row, the distance to the nearest pixel with D > r;
-4. the line: along the column, E; drawn where 0 < r + 1 − E ≤ width + 1 and the pixel is not in the mask, smoothed over a pixel at its outer edge, at 35 % of its opacity where the depth of the selection at the nearest pixel of the mask is behind the depth of the scene.
+1. *Tiles* (`tiles.wgsl`, compute). For each tile of 8 by 8 pixels: whether it has a pixel of the mask and whether all its pixels are. Then, one thread for each tile, whether the mask is within the radius r of it; the tiles near the mask and not wholly in it go into list A, with an atomic counter, and a pass of one thread writes the arguments of the indirect dispatches over it.
+2. Over the tiles of list A only (`dispatch_workgroups_indirect`): along each row, the offset to the nearest pixel of the mask; along each column, the offset to the nearest pixel of the mask, which gives D and that pixel. A tile with a pixel where D > r is marked as having pixels far from the mask.
+3. The tiles within r of such a tile, among those of list A, go into list B. Over them: along each row, the distance to the nearest pixel far from the mask, then along each column E, and the line's coverage: where 0 < r + 1 − E ≤ width + 1 and the pixel is not in the mask, smoothed over a pixel at its outer edge, at 35 % where the selection's depth at the nearest pixel of the mask is behind the scene's.
+4. The line is drawn with an indirect draw of one square for each tile of list B, which blends the coverage over the picture in the colour of the selection.
 
-Most of the picture is far from the selection, and there passes 1 and 2 search the whole radius and find nothing; inside a large selection, passes 3 and 4 do the same. Before passes 1 and 3, two passes over tiles of 8 by 8 pixels mark the tiles within the radius of the mask, and of the pixels far from it; the passes over pixels read one flag and stop in the other tiles. That took the cost at 2560 × 1440 from 11 to 17 ms to under 2 ms.
+A pass reads what it needs of a pixel outside its list from the tile's flags: far from the mask nothing is near, and wholly in the mask the distance is 0, so nothing is cleared or worked out there. Each workgroup takes one tile and keeps the strip of the rows or columns that its searches cross, the tile and r on each side, in its shared memory, so that a pixel is read from memory about 7 times and not 2r + 1 times. With nothing selected nothing is dispatched.
 
 The width is 2 points and the radius of the closing 12 points, at the pixels to a point of the viewport. The scene's depth, which the grid already had, is now drawn when the grid is off and something is selected.
 
 The radii are small (2 to 4 pixels of line, 12 to 24 of closing at 1 and 2 pixels to a point), where the separable passes read about as much as the jump flood and need two passes per distance instead of five or six, and they give the exact distance. The renderer's interface does not change.
 
-Measured on the Apple M5 at 2560 × 1440 (2 pixels to a point, radius 24), by the clock over 300 runs of the passes alone with nothing else of the editor queued, the least of four runs interleaved with the line before (other work shared the GPU):
+### Cost
 
-| Selection | This outline | The line of 2 pixels before |
-|---|---|---|
-| The iron gate and a lamp of the demo | 2.0 ms | 2.3 ms |
-| The floor and three walls, most of the picture | 2.1 ms | 0.7 ms |
+Measured on the Apple M5 at 2560 × 1440, by the clock: the passes alone, 10 at a time, the least of 40 such batches, runs of this outline and of the line before interleaved (other programs shared the GPU):
 
-With an earlier closing of 10 points, the gate and the lamp took 1.6 ms at 1 pixel to a point, and 1.4 ms at 2 with a closing of only 2 points: most of the cost is the passes over every pixel, which stop at once in most of them; the work near the selection's edge is the rest. The line before read 25 pixels around every pixel outside the selection, so a selection that covered the picture was cheap for it. These times leave out the two depth pictures, of the scene and of the selection, which the outline needs as before.
+| Selection | Pixels to a point (radius) | This outline | The line of 2 pixels before |
+|---|---|---|---|
+| The iron gate and a lamp of the demo | 2 (24 px) | 1.5 ms | 2.2 ms |
+| The iron gate and a lamp of the demo | 1 (12 px) | 1.25 ms | 2.2 ms |
+| The floor and three walls, most of the picture | 2 (24 px) | 0.96 ms | 0.66 ms |
+| Nothing | | nothing dispatched | nothing dispatched |
+
+The passes over the whole picture took 11 to 17 ms before the tiles; with tiles but drawn as fragments over every pixel, 1.8 to 2.1 ms; with the lists, the compute passes and shared memory, the numbers above. What is left grows with the area that the selection and its radius cover and with the radius: the gate's bars put most of its 700 by 700 pixels within the radius of the mask, about 10,000 tiles, and each of their pixels searches up to 24 pixels along a row and a column, twice. Per pass, for the gate at 2 pixels to a point: tiles 0.2 ms, rows 0.33, columns 0.53, distances to far pixels and the line 0.3.
+
+Working the closing out on cells of 2 by 2 pixels (one to a point) and only the line at the pixels was tried: 1.1 ms for the gate and 0.9 for the large selection, with the arcs across closed gaps in steps of 2 pixels and of another shape. It is not taken: it is not much cheaper, and it is less exact than the line above.
 
 ## Consequences
 
@@ -55,4 +61,4 @@ With an earlier closing of 10 points, the gate and the lamp took 1.6 ms at 1 pix
 - A hidden part of the selection has a fainter line.
 - Three textures of the picture's size (8 and 16 bits per pixel) and a second depth texture, for the shape of the selection apart from the scene's depth.
 - Wider lines or a larger closing would make the jump flood the better choice; the passes then change, and nothing else.
-- The fixed part of the cost, the passes over every pixel, can go by drawing only the tiles near the selection, from a list that a pass of the tiles writes and an indirect draw reads. It is left for when the outline's cost matters.
+- The cost is in proportion to the area within the radius of the selection: a large lacy selection seen close costs most. A smaller radius of the closing costs less in proportion, and fills fewer gaps.
