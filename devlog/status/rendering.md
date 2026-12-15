@@ -128,7 +128,6 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 
 - Objects that move do not block or reflect indirect light, and are not in reflection probes.
 - A reflection probe shows things inside its box as if they stood on its faces, and gets no sun shadows far from the camera.
-- A reflection probe makes a frame that draws none of its sides 0.43 ms longer in Sponza at 2560 × 1440 on the M5, where REQ-RND-062 allows 0.3 ms.
 - The motion of transparent objects is not known to TAA.
 - Only four point lights or 24 spot lights cast shadows.
 - The comparison with the path tracer has no reflections in screen space, no TAA and no bloom. A mistake in how they work together with the light was found only by looking at pictures.
