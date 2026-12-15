@@ -2,9 +2,10 @@
 
 use super::description::Envelope;
 
-/// The shortest attack, decay and release, in seconds. A level that jumps is a click; from
-/// silence to full in 1 ms is the steepest that a computed sound takes.
-const SHORTEST_RAMP: f32 = 0.001;
+/// The shortest attack, decay and release is one of this many parts of a second: 1 ms. A level
+/// that jumps is a click; from silence to full in 1 ms is the steepest that a computed sound
+/// takes. A division of the rate by it is exact, where a product with 0.001 is not.
+const SHORTEST_RAMPS_IN_A_SECOND: f64 = 1000.0;
 
 /// `value`, or `default` if it is not a finite number.
 pub(crate) fn finite(value: f32, default: f32) -> f32 {
@@ -52,7 +53,9 @@ impl EnvelopeLevels {
     pub fn new(envelope: &Envelope, rate: u32) -> Self {
         let rate = rate.max(1) as f32;
         let defaults = Envelope::default();
-        let ramp = (f64::from(SHORTEST_RAMP) * f64::from(rate)).ceil().max(1.0) as u64;
+        let ramp = (f64::from(rate) / SHORTEST_RAMPS_IN_A_SECOND)
+            .ceil()
+            .max(1.0) as u64;
         Self {
             attack: samples(envelope.attack, defaults.attack, rate, ramp),
             decay: samples(envelope.decay, defaults.decay, rate, ramp),
