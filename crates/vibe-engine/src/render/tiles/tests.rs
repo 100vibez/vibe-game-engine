@@ -1,4 +1,4 @@
-//! REQ-RND-058: where tiles are, which blocks change, and their order among the sprites.
+//! REQ-RND-065: where tiles are, which blocks change, and their order among the sprites.
 
 use glam::Mat4;
 use vibe_assets::{Sheet, Tile, TileGrid};
@@ -32,9 +32,9 @@ fn axes(layer: &LayerToDraw) -> Axes {
     Axes::of(&layer.place, layer.tile_size).expect("a valid layer")
 }
 
-// REQ-RND-058, criterion 1
+// REQ-RND-065, criterion 1
 #[test]
-fn req_rnd_058_a_tile_fills_its_place_below_and_right_of_the_entity() {
+fn req_rnd_065_a_tile_fills_its_place_below_and_right_of_the_entity() {
     let place = Mat4::from_translation(Vec3::new(10.0, 20.0, -3.0));
     let mut layer = layer("0 1\n2 .", place);
     layer.color = [0.5, 2.0, -1.0, 1.5];
@@ -57,9 +57,9 @@ fn req_rnd_058_a_tile_fills_its_place_below_and_right_of_the_entity() {
     assert_eq!(row.color, [0.5, 2.0, 0.0, 1.0]);
 }
 
-// REQ-RND-058, criterion 2
+// REQ-RND-065, criterion 2
 #[test]
-fn req_rnd_058_a_tile_is_mirrored_and_turned_in_its_place() {
+fn req_rnd_065_a_tile_is_mirrored_and_turned_in_its_place() {
     let layer = layer("0x 0y 0r 0xr", Mat4::IDENTITY);
     let (rows, _) = rows_of(&layer, &axes(&layer), [0, 0], 16);
     let sides = |row: &vibe_renderer::SpriteRow| (row.place.right, row.place.down);
@@ -73,7 +73,7 @@ fn req_rnd_058_a_tile_is_mirrored_and_turned_in_its_place() {
 }
 
 #[test]
-fn req_rnd_058_the_tiles_that_the_game_set_are_made_and_a_cell_outside_the_sheet_is_left_out() {
+fn req_rnd_065_the_tiles_that_the_game_set_are_made_and_a_cell_outside_the_sheet_is_left_out() {
     let mut layer = layer("0 1\n2 3", Mat4::IDENTITY);
     let mut changes = BTreeMap::new();
     changes.insert([1, 0], None);
@@ -90,7 +90,7 @@ fn req_rnd_058_the_tiles_that_the_game_set_are_made_and_a_cell_outside_the_sheet
 }
 
 #[test]
-fn req_rnd_058_a_layer_with_numbers_that_mean_nothing_is_not_drawn() {
+fn req_rnd_065_a_layer_with_numbers_that_mean_nothing_is_not_drawn() {
     let wrong = [
         [0.0, 1.0],
         [1.0, f32::NAN],
@@ -104,9 +104,9 @@ fn req_rnd_058_a_layer_with_numbers_that_mean_nothing_is_not_drawn() {
     assert!(Axes::of(&nowhere, [1.0; 2]).is_err());
 }
 
-// REQ-RND-058, criterion 4
+// REQ-RND-065, criterion 4
 #[test]
-fn req_rnd_058_only_the_places_whose_tile_changed_count() {
+fn req_rnd_065_only_the_places_whose_tile_changed_count() {
     let place = |column, row, tile: Option<u32>| ([column, row], tile.map(Tile::new));
     let before: Changes = Arc::new([place(0, 0, Some(1)), place(5, 5, None)].into());
     let now = [
@@ -122,9 +122,9 @@ fn req_rnd_058_only_the_places_whose_tile_changed_count() {
     assert_eq!(changed_places(&before, &fewer), [[0, 0]]);
 }
 
-// REQ-RND-058, criterion 5
+// REQ-RND-065, criterion 5
 #[test]
-fn req_rnd_058_a_block_outside_the_view_is_not_seen() {
+fn req_rnd_065_a_block_outside_the_view_is_not_seen() {
     let projection =
         glam::camera::rh::proj::directx::orthographic(-10.0, 10.0, -10.0, 10.0, 0.1, 100.0);
     let view = Mat4::from_translation(Vec3::new(0.0, 0.0, -10.0));
@@ -147,9 +147,9 @@ fn req_rnd_058_a_block_outside_the_view_is_not_seen() {
     assert!(!is_seen(&frustum, &square(0.0, 15.0)));
 }
 
-// REQ-RND-058, criterion 3
+// REQ-RND-065, criterion 3
 #[test]
-fn req_rnd_058_a_block_is_drawn_between_the_sprites_by_its_depth() {
+fn req_rnd_065_a_block_is_drawn_between_the_sprites_by_its_depth() {
     let [a, b, c, layer] = entities(4)[..] else {
         panic!("four entities");
     };
@@ -180,7 +180,7 @@ fn req_rnd_058_a_block_is_drawn_between_the_sprites_by_its_depth() {
 /// The rule of the sprites: nothing while the picture is read or its texture is made, white
 /// when it failed.
 #[test]
-fn req_rnd_058_a_layer_waits_for_its_picture_and_is_white_when_it_failed() {
+fn req_rnd_065_a_layer_waits_for_its_picture_and_is_white_when_it_failed() {
     assert_eq!(Shows::of(false, false), Shows::Nothing);
     assert_eq!(Shows::of(false, true), Shows::White);
     assert_eq!(Shows::of(true, false), Shows::Picture);

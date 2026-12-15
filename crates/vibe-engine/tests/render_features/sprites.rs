@@ -1,4 +1,4 @@
-//! Pictures in the world (REQ-RND-044, REQ-RND-045), and layers of tile maps (REQ-RND-058).
+//! Pictures in the world (REQ-RND-044, REQ-RND-045), and layers of tile maps (REQ-RND-065).
 
 mod cost;
 mod motion;

@@ -1,8 +1,8 @@
-# REQ-RND-058: A layer of a tile map is drawn in blocks, and a changed tile makes only its block again
+# REQ-RND-065: A layer of a tile map is drawn in blocks, and a changed tile makes only its block again
 
 | Field | Value |
 |---|---|
-| ID | REQ-RND-058 |
+| ID | REQ-RND-065 |
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
@@ -34,13 +34,13 @@ Unit tests are in `crates/vibe-engine/src/render/tiles/tests.rs` and `crates/vib
 
 | Criterion | Test |
 |---|---|
-| 1 | `req_rnd_058_a_tile_fills_its_place_below_and_right_of_the_entity`, `req_rnd_058_a_layer_shows_its_tiles_below_and_right_of_its_entity` |
-| 2 | `req_rnd_058_a_tile_is_mirrored_and_turned_in_its_place`, `req_rnd_058_a_tile_is_mirrored_and_turned` |
-| 3 | `req_rnd_058_a_block_is_drawn_between_the_sprites_by_its_depth`, `req_rnd_058_layers_and_sprites_are_drawn_in_the_order_of_their_depth` |
-| 4 | `req_rnd_058_a_tile_that_the_game_sets_is_read_in_place_of_that_of_the_file`, `req_rnd_058_a_change_shares_nothing_with_a_copy_that_was_read_before`, `req_rnd_058_only_the_places_whose_tile_changed_count`, `req_rnd_058_the_tiles_that_the_game_set_are_made_and_a_cell_outside_the_sheet_is_left_out`, `req_rnd_058_a_block_is_one_draw_call_and_a_changed_tile_sends_its_block_only` |
-| 5 | `req_rnd_058_a_block_outside_the_view_is_not_seen`, `req_rnd_058_only_the_blocks_in_the_view_are_drawn`, `req_rnd_058_a_block_is_one_draw_call_and_a_changed_tile_sends_its_block_only` |
-| 6 | `req_rnd_058_a_layer_waits_for_its_picture_and_is_white_when_it_failed`, `req_rnd_058_a_picture_that_failed_shows_white_and_a_missing_map_shows_nothing`, `req_rnd_058_a_cell_that_the_sheet_does_not_have_is_left_out`, `req_rnd_058_a_layer_with_numbers_that_mean_nothing_is_not_drawn` |
-| 7 | `req_rnd_058_a_world_without_a_layer_has_no_work_for_it`; `vibe-benchmark counts --check tools/benchmark/counts.json` |
+| 1 | `req_rnd_065_a_tile_fills_its_place_below_and_right_of_the_entity`, `req_rnd_065_a_layer_shows_its_tiles_below_and_right_of_its_entity` |
+| 2 | `req_rnd_065_a_tile_is_mirrored_and_turned_in_its_place`, `req_rnd_065_a_tile_is_mirrored_and_turned` |
+| 3 | `req_rnd_065_a_block_is_drawn_between_the_sprites_by_its_depth`, `req_rnd_065_layers_and_sprites_are_drawn_in_the_order_of_their_depth` |
+| 4 | `req_rnd_065_a_tile_that_the_game_sets_is_read_in_place_of_that_of_the_file`, `req_rnd_065_a_change_shares_nothing_with_a_copy_that_was_read_before`, `req_rnd_065_only_the_places_whose_tile_changed_count`, `req_rnd_065_the_tiles_that_the_game_set_are_made_and_a_cell_outside_the_sheet_is_left_out`, `req_rnd_065_a_block_is_one_draw_call_and_a_changed_tile_sends_its_block_only` |
+| 5 | `req_rnd_065_a_block_outside_the_view_is_not_seen`, `req_rnd_065_only_the_blocks_in_the_view_are_drawn`, `req_rnd_065_a_block_is_one_draw_call_and_a_changed_tile_sends_its_block_only` |
+| 6 | `req_rnd_065_a_layer_waits_for_its_picture_and_is_white_when_it_failed`, `req_rnd_065_a_picture_that_failed_shows_white_and_a_missing_map_shows_nothing`, `req_rnd_065_a_cell_that_the_sheet_does_not_have_is_left_out`, `req_rnd_065_a_layer_with_numbers_that_mean_nothing_is_not_drawn` |
+| 7 | `req_rnd_065_a_world_without_a_layer_has_no_work_for_it`; `vibe-benchmark counts --check tools/benchmark/counts.json` |
 | 8 | `time_of_a_large_map` (ignored; a measurement) |
 
 ## Notes

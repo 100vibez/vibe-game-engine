@@ -1,4 +1,4 @@
-//! The layers of tile maps, as they are read from the world (REQ-RND-058).
+//! The layers of tile maps, as they are read from the world (REQ-RND-065).
 //!
 //! Only what a layer is made from is read: the tiles and the sheet are shared with their
 //! stores, and nothing of the grid is copied.

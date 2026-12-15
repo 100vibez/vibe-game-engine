@@ -1,4 +1,4 @@
-//! The tiles that a game sets (REQ-RND-058, criterion 4).
+//! The tiles that a game sets (REQ-RND-065, criterion 4).
 
 use std::sync::Arc;
 
@@ -11,7 +11,7 @@ fn grid() -> TileGrid {
 }
 
 #[test]
-fn req_rnd_058_a_tile_that_the_game_sets_is_read_in_place_of_that_of_the_file() {
+fn req_rnd_065_a_tile_that_the_game_sets_is_read_in_place_of_that_of_the_file() {
     let grid = grid();
     let mut layer = TileLayer::new("a.vtiles", "a.vsheet");
     assert_eq!(layer.tile(&grid, 1, 0), Some(Tile::new(1)));
@@ -25,7 +25,7 @@ fn req_rnd_058_a_tile_that_the_game_sets_is_read_in_place_of_that_of_the_file() 
 }
 
 #[test]
-fn req_rnd_058_what_the_game_sets_is_not_in_the_data_of_the_component() {
+fn req_rnd_065_what_the_game_sets_is_not_in_the_data_of_the_component() {
     let mut layer = TileLayer::new("a.vtiles", "a.vsheet");
     layer.set_tile(0, 0, Some(Tile::new(3)));
     let json = serde_json::to_value(&layer).expect("json");
@@ -43,7 +43,7 @@ fn req_rnd_058_what_the_game_sets_is_not_in_the_data_of_the_component() {
 }
 
 #[test]
-fn req_rnd_058_a_change_shares_nothing_with_a_copy_that_was_read_before() {
+fn req_rnd_065_a_change_shares_nothing_with_a_copy_that_was_read_before() {
     let mut layer = TileLayer::new("a.vtiles", "a.vsheet");
     let before = Arc::clone(layer.changes());
     layer.set_tile(0, 0, Some(Tile::new(3)));

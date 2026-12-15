@@ -1,4 +1,4 @@
-//! Layers of tile maps, drawn by the pass of the sprites (REQ-RND-058).
+//! Layers of tile maps, drawn by the pass of the sprites (REQ-RND-065).
 
 use super::stage::*;
 use crate::common::*;
@@ -48,9 +48,9 @@ pub fn add_layer(stage: &mut Stage, layer: TileLayer, place: Transform) -> Entit
     stage.renderer.world_mut().spawn((layer, place))
 }
 
-// REQ-RND-058, criterion 1
+// REQ-RND-065, criterion 1
 #[test]
-fn req_rnd_058_a_layer_shows_its_tiles_below_and_right_of_its_entity() {
+fn req_rnd_065_a_layer_shows_its_tiles_below_and_right_of_its_entity() {
     for view in VIEWS {
         let mut stage = require_gpu!(Stage::new(view, &files("0 1\n2 .")));
         let entity = add_layer(&mut stage, layer(8.0), at(-8.0, 8.0, 0.0));
@@ -69,9 +69,9 @@ fn req_rnd_058_a_layer_shows_its_tiles_below_and_right_of_its_entity() {
     }
 }
 
-// REQ-RND-058, criterion 2
+// REQ-RND-065, criterion 2
 #[test]
-fn req_rnd_058_a_tile_is_mirrored_and_turned() {
+fn req_rnd_065_a_tile_is_mirrored_and_turned() {
     let mut stage = require_gpu!(Stage::new(View::Flat, &files("3 3x 3y 3r")));
     add_layer(&mut stage, layer(8.0), at(-16.0, 4.0, 0.0));
     let screen = stage.shoot();
@@ -92,9 +92,9 @@ fn req_rnd_058_a_tile_is_mirrored_and_turned() {
     }
 }
 
-// REQ-RND-058, criterion 3
+// REQ-RND-065, criterion 3
 #[test]
-fn req_rnd_058_layers_and_sprites_are_drawn_in_the_order_of_their_depth() {
+fn req_rnd_065_layers_and_sprites_are_drawn_in_the_order_of_their_depth() {
     let mut stage = require_gpu!(Stage::new(View::Flat, &files("0 0\n0 0")));
     // Red below, a green sprite over it, and one blue tile over the sprite.
     add_layer(&mut stage, layer(8.0), at(-8.0, 8.0, 0.0));
@@ -123,9 +123,9 @@ fn req_rnd_058_layers_and_sprites_are_drawn_in_the_order_of_their_depth() {
     stage.shoot().shows([2.0, -2.0], BLUE, "at the same depth");
 }
 
-// REQ-RND-058, criterion 6
+// REQ-RND-065, criterion 6
 #[test]
-fn req_rnd_058_a_picture_that_failed_shows_white_and_a_missing_map_shows_nothing() {
+fn req_rnd_065_a_picture_that_failed_shows_white_and_a_missing_map_shows_nothing() {
     let mut files = files("0 1");
     files.retain(|(name, _)| !name.starts_with("tiles.png"));
     let mut stage = require_gpu!(Stage::new(View::Flat, &files));
@@ -139,9 +139,9 @@ fn req_rnd_058_a_picture_that_failed_shows_white_and_a_missing_map_shows_nothing
     }
 }
 
-// REQ-RND-058, criterion 6
+// REQ-RND-065, criterion 6
 #[test]
-fn req_rnd_058_a_cell_that_the_sheet_does_not_have_is_left_out() {
+fn req_rnd_065_a_cell_that_the_sheet_does_not_have_is_left_out() {
     let mut stage = require_gpu!(Stage::new(View::Flat, &files("0 7 2")));
     add_layer(&mut stage, layer(8.0), at(-12.0, 4.0, 0.0));
     let screen = stage.shoot();

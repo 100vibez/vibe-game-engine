@@ -1,5 +1,5 @@
 //! The layers of tile maps on the GPU: each cut into blocks, whose rows are made once and
-//! again only when a tile of the block changes (REQ-RND-058,
+//! again only when a tile of the block changes (REQ-RND-065,
 //! `docs/decisions/ADR-0081-tile-maps.md`).
 
 mod rows;

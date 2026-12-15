@@ -1,6 +1,6 @@
 # Tile Maps
 
-A **tile map** draws a level from small square pictures in a grid: grass, walls, water. One layer of a map is one entity with a `TileLayer`. Its tiles are in a file of their own, and each tile is a cell of a [sheet](sheets.md). A map of 200 × 200 tiles is one entity and two small files, not 40,000 entities in the scene ([REQ-RND-058](../requirements/rendering/REQ-RND-058.md), [REQ-ASSET-028](../requirements/assets/REQ-ASSET-028.md), [ADR-0081](../decisions/ADR-0081-tile-maps.md)). The ground of [A Small 2D Game](../getting-started/a-small-2d-game.md) is one.
+A **tile map** draws a level from small square pictures in a grid: grass, walls, water. One layer of a map is one entity with a `TileLayer`. Its tiles are in a file of their own, and each tile is a cell of a [sheet](sheets.md). A map of 200 × 200 tiles is one entity and two small files, not 40,000 entities in the scene ([REQ-RND-065](../requirements/rendering/REQ-RND-065.md), [REQ-ASSET-028](../requirements/assets/REQ-ASSET-028.md), [ADR-0081](../decisions/ADR-0081-tile-maps.md)). The ground of [A Small 2D Game](../getting-started/a-small-2d-game.md) is one.
 
 ## The file of the tiles
 
@@ -81,7 +81,7 @@ fn dig(mut layers: Query<&mut TileLayer>) {
 
 The renderer cuts a layer into blocks of 16 × 16 tiles. Each block is made once, kept on the GPU and drawn with one call; blocks outside the view are not drawn. A changed tile makes its block again: 256 rows of 68 bytes, whatever the size of the map. A world without layers does no work for them.
 
-A map of 256 × 256 tiles, of which 50 blocks are in view, takes about 0.1 ms more in a frame than none on one development machine, also with a tile changed in each frame. [REQ-RND-058](../requirements/rendering/REQ-RND-058.md) has the numbers.
+A map of 256 × 256 tiles, of which 50 blocks are in view, takes about 0.1 ms more in a frame than none on one development machine, also with a tile changed in each frame. [REQ-RND-065](../requirements/rendering/REQ-RND-065.md) has the numbers.
 
 A layer that moves, or whose `tile_size`, `color`, `map` or `sheet` changes, makes all its blocks again. Move the camera, not the layer. With temporal anti-aliasing, a layer that moves leaves a trail for a frame.
 

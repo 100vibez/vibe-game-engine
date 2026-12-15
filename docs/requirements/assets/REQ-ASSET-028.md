@@ -35,8 +35,8 @@ Tests of the file are in `crates/vibe-assets/src/tile_grid/tests.rs`. Tests of t
 | 2 | `req_asset_028_what_is_wrong_is_said_with_its_line`, `req_asset_028_the_lines_count_from_the_quotes_in_a_file_with_line_breaks_of_two_bytes`, `req_asset_028_tiles_that_are_wrong_fail_once_with_the_line` |
 | 3 | `req_asset_028_an_entity_waits_for_the_tiles_the_sheet_and_its_picture`, `req_asset_028_tiles_that_are_wrong_fail_once_with_the_line` |
 | 4 | `req_asset_028_the_tiles_the_sheet_and_its_picture_go_into_the_pack_of_a_scene` |
-| 5 | `req_asset_028_a_scene_file_gives_back_the_layer_and_the_editor_offers_its_files`, `req_rnd_058_what_the_game_sets_is_not_in_the_data_of_the_component` (`crates/vibe-engine/src/tile_layer/tests.rs`), `req_editor_067_every_added_component_is_read_by_a_game` (`crates/vibe-editor/tests/inspector_components.rs`) |
+| 5 | `req_asset_028_a_scene_file_gives_back_the_layer_and_the_editor_offers_its_files`, `req_rnd_065_what_the_game_sets_is_not_in_the_data_of_the_component` (`crates/vibe-engine/src/tile_layer/tests.rs`), `req_editor_067_every_added_component_is_read_by_a_game` (`crates/vibe-editor/tests/inspector_components.rs`) |
 
 ## Notes
 
-Maps of other tools are not read (ADR-0081, "Maps of other tools"). The build step does not compare the cells of a map with its sheet: the renderer leaves out a cell that the sheet does not have (REQ-RND-058).
+Maps of other tools are not read (ADR-0081, "Maps of other tools"). The build step does not compare the cells of a map with its sheet: the renderer leaves out a cell that the sheet does not have (REQ-RND-065).

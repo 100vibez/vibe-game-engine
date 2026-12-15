@@ -1,4 +1,4 @@
-//! Tile maps: one entity for each layer, with its tiles in a file of its own (REQ-RND-058,
+//! Tile maps: one entity for each layer, with its tiles in a file of its own (REQ-RND-065,
 //! `docs/decisions/ADR-0081-tile-maps.md`).
 
 use std::collections::BTreeMap;
@@ -100,7 +100,7 @@ impl TileLayer {
     /// none. The file does not change.
     ///
     /// The renderer makes the rows of the one block of tiles with it again, and nothing else
-    /// (REQ-RND-058). A place outside the grid of the file shows nothing.
+    /// (REQ-RND-065). A place outside the grid of the file shows nothing.
     pub fn set_tile(&mut self, column: u32, row: u32, tile: Option<Tile>) {
         let changes = Arc::make_mut(&mut self.changes);
         changes.insert([column, row], tile);

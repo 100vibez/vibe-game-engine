@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-15 |
-| Serves | REQ-RND-058, REQ-ASSET-028. Issue #630, step 4 of ADR-0014 |
+| Serves | REQ-RND-065, REQ-ASSET-028. Issue #630, step 4 of ADR-0014 |
 
 ## Context
 

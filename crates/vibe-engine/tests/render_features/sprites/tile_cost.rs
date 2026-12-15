@@ -1,4 +1,4 @@
-//! What layers of tile maps cost (REQ-RND-058, criteria 4, 5, 7 and 8).
+//! What layers of tile maps cost (REQ-RND-065, criteria 4, 5, 7 and 8).
 
 use std::time::Instant;
 
@@ -47,9 +47,9 @@ fn set_tile(stage: &mut Stage, entity: Entity, [column, row]: [u32; 2], tile: Op
     layer.set_tile(column, row, tile);
 }
 
-// REQ-RND-058, criterion 7
+// REQ-RND-065, criterion 7
 #[test]
-fn req_rnd_058_a_world_without_a_layer_has_no_work_for_it() {
+fn req_rnd_065_a_world_without_a_layer_has_no_work_for_it() {
     for smoothing in [Smoothing::None, Smoothing::Temporal] {
         let mut without = require_gpu!(stage("0", smoothing));
         let mut hidden = require_gpu!(stage("0", smoothing));
@@ -65,9 +65,9 @@ fn req_rnd_058_a_world_without_a_layer_has_no_work_for_it() {
     }
 }
 
-// REQ-RND-058, criteria 4 and 5
+// REQ-RND-065, criteria 4 and 5
 #[test]
-fn req_rnd_058_a_block_is_one_draw_call_and_a_changed_tile_sends_its_block_only() {
+fn req_rnd_065_a_block_is_one_draw_call_and_a_changed_tile_sends_its_block_only() {
     for smoothing in [Smoothing::None, Smoothing::Temporal] {
         let mut stage = require_gpu!(stage(&map(48, 32), smoothing));
         stage.renderer.run(3).expect("frames should render");
@@ -103,9 +103,9 @@ fn req_rnd_058_a_block_is_one_draw_call_and_a_changed_tile_sends_its_block_only(
     }
 }
 
-// REQ-RND-058, criterion 5
+// REQ-RND-065, criterion 5
 #[test]
-fn req_rnd_058_only_the_blocks_in_the_view_are_drawn() {
+fn req_rnd_065_only_the_blocks_in_the_view_are_drawn() {
     let mut stage = require_gpu!(stage(&map(256, 256), Smoothing::None));
     stage.renderer.run(1).expect("frames should render");
     let without = counts(&mut stage.renderer);
