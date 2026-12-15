@@ -35,6 +35,7 @@ mod clock;
 mod core_plugin;
 mod cursor_grab;
 pub mod ecs;
+mod end_request;
 mod events;
 mod fixed_time;
 mod frame;
@@ -59,6 +60,7 @@ pub use components::{
 };
 pub use core_plugin::CorePlugin;
 pub use cursor_grab::CursorGrab;
+pub use end_request::EndRequest;
 pub use fixed_time::FixedTime;
 pub use frame::{Phase, PhysicsSystems, StartOfFrame, WindowInput};
 pub use input_gate::InputGate;

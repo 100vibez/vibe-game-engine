@@ -1,6 +1,6 @@
 //! The title screen and the pause menu, with the keys and with the mouse.
 
-use platformer::menus::{PauseMenu, QuitAsked, TitleScreen};
+use platformer::menus::{PauseMenu, TitleScreen};
 use platformer::mode::{Mode, Round};
 use platformer::player::{self, Player};
 use platformer::sound::{Effect, Music, PAUSED_VOLUME};
@@ -88,12 +88,24 @@ fn the_mouse_starts_the_level_and_quits() {
     let mut app = on_title();
     click::<TitleScreen>(&mut app, "start");
     assert_eq!(mode(&app), Mode::Playing);
+    assert!(!app.end_asked(), "Start does not end the game");
 
     let mut app = on_title();
     click::<TitleScreen>(&mut app, "quit");
     assert_eq!(mode(&app), Mode::Title);
-    assert_eq!(*app.world().resource::<QuitAsked>(), QuitAsked(true));
+    assert!(app.end_asked(), "Quit asks the engine to end the game");
     assert_eq!(effects(&mut app), [Effect::MenuMove, Effect::MenuSelect]);
+}
+
+#[test]
+fn req_core_024_quit_by_the_keys_asks_to_end() {
+    let mut app = on_title();
+    tap(&mut app, KeyCode::ArrowDown);
+    assert_eq!(focused::<TitleScreen>(&mut app), "quit");
+    assert!(!app.end_asked(), "the focus on Quit does not end the game");
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert!(app.end_asked(), "Quit asks the engine to end the game");
 }
 
 #[test]

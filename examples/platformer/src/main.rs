@@ -2,5 +2,5 @@
 
 fn main() {
     env_logger::init();
-    platformer::game().plugin(platformer::EndOnQuit).run();
+    platformer::game().run();
 }
