@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::rows::Row;
 use super::{Action, HierarchyState};
+use crate::shell::reveal::Reveal;
 
 /// Takes the keys meant for the pane. `body` is the pane's rect; Ctrl + F also works while
 /// the pointer is over it.
@@ -58,7 +59,7 @@ fn select(row: Option<&Row>, state: &mut HierarchyState, actions: &mut Vec<Actio
         return;
     };
     state.anchor = Some(row.id);
-    state.scroll_to = Some(row.id);
+    state.scroll_to = Some((row.id, Reveal::Near));
     actions.push(Action::Select(vec![row.id]));
 }
 

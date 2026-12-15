@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #74; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
+| Source | Issue #74; issue #855 (second review, item 5); `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -19,7 +19,7 @@ In the old interface the dialog only refuses an empty name. Any other problem, s
 
 ## Acceptance criteria
 
-1. File > New Project... and New Project in the side of the project browser show the page, with the template Sun and Sky (REQ-EDITOR-203), the name "My Project" and the location of the last project's parent folder, or else the user's documents or home folder.
+1. File > New Project... and New Project in the side of the project browser show the page, with the template Sun and Sky (REQ-EDITOR-203), the name "My Project" and, as the location, the folder of projects: the folder in which the user last created a project; else the folder that holds the last project, when that folder is a folder of projects and not part of a repository of source code (no `.git` in it or in a folder above it); or else the user's documents or home folder.
 2. Browse... asks for the location in a file dialog and puts the chosen folder in the location field.
 3. Create, or Enter in either field, creates the project in `<location>/<name>`, with spaces trimmed from both ends of the name: the project file, `Content/Scenes` with the start scene `Main.vscene`, `Config` and the generated folders. The project is then opened as in REQ-EDITOR-031, after the question of REQ-EDITOR-034, with the saved start scene of its template (REQ-EDITOR-203), and the browser closes.
 4. The page stays open and says why in its footer, and nothing is created, when the name is empty, contains `/` or `\`, or is `.` or `..`; when the location is empty or not a folder; when a file has the project folder's path; or when the project folder holds a project already.
@@ -27,7 +27,7 @@ In the old interface the dialog only refuses an empty name. Any other problem, s
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_032_create_project_checks_the_name_and_the_location` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_032_*`. The location in the user's documents or home folder (criterion 1) is checked by `req_editor_032_without_a_last_project_the_location_is_the_documents_or_home_folder`, and the `Config` folder and the generated folders (criterion 3) by `req_editor_032_enter_creates_and_opens_the_project`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, and `req_editor_032_create_project_checks_the_name_and_the_location` in `crates/vibe-editor/tests/session/projects.rs`, all named `req_editor_032_*`. The location in the user's documents or home folder (criterion 1) is checked by `req_editor_032_without_a_last_project_the_location_is_the_documents_or_home_folder`, the folder of projects by `req_editor_032_the_location_is_the_folder_of_projects` in `crates/vibe-editor/tests/dialogs.rs`, and the `Config` folder and the generated folders (criterion 3) by `req_editor_032_enter_creates_and_opens_the_project`.
 
 ## Notes
 

@@ -11,7 +11,7 @@
 
 ## Requirement
 
-From the moment Play, Build, Run Build or Write Component Types is started until the game shows its window, the work is done, it fails or it is cancelled, the editor SHALL show, without blocking the editor, what the task does now, how far it is, the time since it started, and a button that cancels it.
+From the moment Play, Build, Run Build or Update Game Components is started until the game shows its window, the work is done, it fails or it is cancelled, the editor SHALL show, without blocking the editor, what the task does now, how far it is, the time since it started, and a button that cancels it.
 
 ## Rationale
 

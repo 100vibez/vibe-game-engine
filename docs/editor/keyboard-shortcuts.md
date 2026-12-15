@@ -16,6 +16,7 @@ A shortcut does nothing while its menu item is disabled, and no shortcut works w
 | Ctrl+O | Open a scene file |
 | Ctrl+S | Save the active scene |
 | Ctrl+Shift+S | Save the active scene under a new name |
+| Ctrl+Alt+S | Save the project: every changed scene and the project file |
 | Ctrl+W | Close the active scene |
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
@@ -28,8 +29,9 @@ A shortcut does nothing while its menu item is disabled, and no shortcut works w
 | F5 | Play |
 | F6 | Pause, or resume |
 | Shift+F5 | Stop |
+| Cmd+Q (macOS only) | Quit the editor, after asking about unsaved changes |
 
-While you type in a text field, only the project and scene shortcuts (the first seven) work. The other keys go to the text field.
+While you type in a text field, only the project and scene shortcuts (the first eight) and Cmd+Q work. The other keys go to the text field.
 
 ## With the pointer over the viewport
 

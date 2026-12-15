@@ -1,18 +1,23 @@
-//! The 2D mode of the viewport (REQ-EDITOR-148, ADR-0080): a setting of each scene, kept in
-//! the metadata of its file, which a game does not read.
+//! The 2D mode of the viewport (REQ-EDITOR-148, ADR-0110): a view of each scene that the user
+//! chooses, kept with the open scene and in the project's saved state, not in the scene. A
+//! scene file may name the mode it opens in when the user chose none (ADR-0080).
 //!
 //! The viewport has one camera for the 3D scenes and one for the 2D scenes, as all scenes
 //! shared one camera before. [`EditorSession::camera`] is the one of the mode of the active
 //! scene; the other waits, as it was, until a scene of its mode is active again.
 
+use std::path::Path;
+
 use glam::Vec3;
 use vibe_renderer::{Camera, Projection};
 
+use crate::scene::OpenScene;
 use crate::viewport::OrbitCamera;
 
+use super::scene_views::SceneViews;
 use super::{EditorSession, NoticeLevel};
 
-/// The name, in the metadata of a scene, of the mode of the editor's viewport.
+/// The name, in the metadata of a scene, of the mode its file opens in.
 pub const VIEW_KEY: &str = "editor_view";
 /// The value of [`VIEW_KEY`] for the 2D mode. A scene without the key is seen in 3D.
 pub const VIEW_2D: &str = "2d";
@@ -21,17 +26,15 @@ impl EditorSession {
     /// Whether the active scene is seen in the 2D mode.
     #[must_use]
     pub fn is_2d(&self) -> bool {
-        let Some(document) = self.active_document() else {
-            return false;
-        };
-        let view = document.metadata.get(VIEW_KEY);
-        view.and_then(|value| value.as_str()) == Some(VIEW_2D)
+        self.scenes.active_scene().is_some_and(OpenScene::is_2d)
     }
 
     /// Sees the active scene in the 2D mode, or in 3D, and the camera of that mode takes over.
     ///
-    /// The mode is written into the scene, so the scene has a change to save; it is no step
-    /// of undo. Refused in play mode, with a notice. Returns whether the mode is now `on`.
+    /// The mode is a view of the user: the scene does not change, has no change to save and
+    /// gets no step of undo. A scene with a file in the project keeps the mode for the next
+    /// time it opens. Refused in play mode, with a notice. Returns whether the mode is now
+    /// `on`.
     pub fn set_2d(&mut self, on: bool) -> bool {
         if self.is_2d() == on {
             return true;
@@ -44,15 +47,46 @@ impl EditorSession {
         let Some(scene) = self.scenes.active_scene_mut() else {
             return false;
         };
-        let metadata = &mut scene.document_mut().metadata;
-        if on {
-            metadata.insert(VIEW_KEY.to_owned(), VIEW_2D.into());
-        } else {
-            metadata.remove(VIEW_KEY);
+        scene.set_2d(on);
+        if let (Some(path), Some(project)) = (scene.path(), &self.project) {
+            SceneViews::keep(project, path, on);
         }
-        scene.mark_dirty();
         self.follow_view_mode();
         true
+    }
+
+    /// Gives the scene `tab_id`, which was just opened from its file, its mode: the one kept
+    /// for it, else the one its file names, else 3D.
+    pub(super) fn open_in_its_mode(&mut self, tab_id: u64) {
+        let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
+            return;
+        };
+        let kept = match (
+            &self.project,
+            self.scenes.get(index).and_then(OpenScene::path),
+        ) {
+            (Some(project), Some(path)) => SceneViews::read(project).is_2d(project, path),
+            _ => None,
+        };
+        let Some(scene) = self.scenes.get_mut(index) else {
+            return;
+        };
+        let named = scene.document().metadata.get(VIEW_KEY);
+        let named = named.and_then(|value| value.as_str()) == Some(VIEW_2D);
+        scene.set_2d(kept.unwrap_or(named));
+    }
+
+    /// Keeps the mode of the scene `tab_id`, which was just saved to `path`, when it is 2D: an
+    /// untitled scene seen in 2D opens in 2D from its new file.
+    pub(super) fn keep_mode_of_saved(&self, tab_id: u64, path: &Path) {
+        let two_d = self
+            .scenes
+            .find_by_tab_id(tab_id)
+            .and_then(|index| self.scenes.get(index))
+            .is_some_and(OpenScene::is_2d);
+        if let (true, Some(project)) = (two_d, &self.project) {
+            SceneViews::keep(project, path, true);
+        }
     }
 
     /// Makes the camera that of the mode of the active scene, and keeps the other as it is.
@@ -112,24 +146,24 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_148_the_mode_is_kept_in_the_metadata_of_the_scene() {
+    fn req_editor_148_the_mode_is_a_view_of_the_user() {
         let mut session = session();
         assert!(!session.is_2d(), "a new scene is seen in 3D");
         let scene = session.scenes.active_scene_mut().expect("a scene");
         scene.mark_clean();
+        let before = scene.save_text().expect("text");
         assert!(session.set_2d(true));
         assert!(session.is_2d() && session.camera.two_d);
         let scene = session.scenes.active_scene().expect("a scene");
-        assert!(scene.is_dirty(), "the scene has a change to save");
-        let text = scene.save_text().expect("text");
-        assert!(text.contains(r#""editor_view": "2d""#), "{text}");
-        assert!(session.set_2d(false));
-        let document = session.active_document().expect("a scene");
-        assert!(
-            document.metadata.is_empty(),
-            "3D leaves no trace in the file"
+        assert!(!scene.is_dirty(), "the scene has no change to save");
+        assert_eq!(
+            scene.save_text().expect("text"),
+            before,
+            "nor a change in its text"
         );
-        assert!(!session.camera.two_d);
+        assert!(!session.can_undo(), "nor a step of undo");
+        assert!(session.set_2d(false));
+        assert!(!session.is_2d() && !session.camera.two_d);
     }
 
     #[test]

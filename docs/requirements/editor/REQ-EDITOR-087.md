@@ -11,7 +11,7 @@
 
 ## Requirement
 
-When Play, Build, Run Build or Write Component Types fails, the editor SHALL say so where the user looks, with the first error that the compiler, Cargo or the game wrote and where it is, and SHALL keep the whole output in the Console.
+When Play, Build, Run Build or Update Game Components fails, the editor SHALL say so where the user looks, with the first error that the compiler, Cargo or the game wrote and where it is, and SHALL keep the whole output in the Console.
 
 ## Rationale
 

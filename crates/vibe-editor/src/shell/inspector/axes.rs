@@ -9,11 +9,11 @@ use egui::{Color32, Sense};
 use uuid::Uuid;
 
 use super::fields::{NumberSpec, MIXED};
-use super::{Fields, NumberChange};
+use super::{numbers, Fields, NumberChange};
 use crate::shell::theme::{self, tokens};
 
 /// The width of the strip with the letter of an axis.
-const STRIP_WIDTH: f32 = 14.0;
+const STRIP_WIDTH: f32 = 12.0;
 /// The width of a number field of a vector under which its number takes a smaller type.
 const NARROW_NUMBER: f32 = 34.0;
 /// The size of the letter of an axis.
@@ -71,16 +71,12 @@ pub(super) fn vector(
     let gap = tokens::SPACE_2 + 1.0;
     let width = ((ui.available_width() - gap * (count - 1.0)) / count).floor();
     let mut change = None;
-    // One count of decimals for the whole row (REQ-EDITOR-216).
-    let spec = match spec.decimals {
-        Some(_) => spec.clone(),
-        None => spec.clone().decimals_for(values),
-    };
     ui.spacing_mut().item_spacing.x = 0.0;
     // In a narrow pane the numbers take a smaller type, so that they stay in their fields.
     if width - STRIP_WIDTH < NARROW_NUMBER {
         ui.style_mut().override_font_id = Some(egui::FontId::proportional(theme::SMALL_SIZE));
     }
+    let spec = row_spec(ui, spec, values, mixed, width - STRIP_WIDTH);
     for (index, value) in values.iter_mut().enumerate() {
         if index > 0 {
             ui.add_space(gap);
@@ -100,6 +96,27 @@ pub(super) fn vector(
         }
     }
     change
+}
+
+/// `spec` with one count of decimals for the row of `values` in fields of `width` points:
+/// the numbers of a row line up (REQ-EDITOR-216).
+fn row_spec(
+    ui: &egui::Ui,
+    spec: &NumberSpec,
+    values: &[f64],
+    mixed: &[bool],
+    width: f32,
+) -> NumberSpec {
+    let shown: Vec<f64> = values
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !mixed.get(*index).copied().unwrap_or(false))
+        .map(|(_, value)| *value)
+        .collect();
+    let most = spec.decimals.unwrap_or(numbers::REAL_DECIMALS);
+    let mut spec = spec.clone();
+    spec.decimals = Some(numbers::row_decimals(ui, &shown, most, width));
+    spec
 }
 
 /// The strip with the letter of an axis, at the left of its number field.
@@ -160,10 +177,8 @@ pub(super) fn colour(
     }
     let any_mixed = mixed.iter().any(|mixed| *mixed);
     let mut change = swatch(fields, ui, name, items, swatch_width, any_mixed);
-    let spec = NumberSpec::new(0.01)
-        .range(0.0..=1.0)
-        .width(part_width)
-        .decimals_for(items);
+    let spec = NumberSpec::new(0.01).range(0.0..=1.0).width(part_width);
+    let spec = row_spec(ui, &spec, items, mixed, part_width);
     for (index, item) in items.iter().enumerate() {
         let mut part = *item;
         let is_mixed = mixed.get(index).copied().unwrap_or(false);

@@ -65,6 +65,9 @@ pub struct OpenScene {
     created_as: Option<(usize, String)>,
     /// What the user hid in the viewport and what it cannot select there. Not saved.
     view_flags: ViewFlags,
+    /// Whether the viewport shows the scene in the 2D mode: a view of the user, not a change
+    /// of the scene (REQ-EDITOR-148, ADR-0110).
+    two_d: bool,
 }
 
 impl OpenScene {
@@ -102,6 +105,7 @@ impl OpenScene {
             tab_id: generate_tab_id(),
             created_as,
             view_flags: ViewFlags::default(),
+            two_d: false,
         }
     }
 
@@ -145,6 +149,7 @@ impl OpenScene {
             tab_id: generate_tab_id(),
             created_as: None,
             view_flags: ViewFlags::default(),
+            two_d: false,
         })
     }
 
@@ -274,6 +279,17 @@ impl OpenScene {
     /// The flags of the view, to change them.
     pub fn view_flags_mut(&mut self) -> &mut ViewFlags {
         &mut self.view_flags
+    }
+
+    /// Whether the viewport shows the scene in the 2D mode.
+    #[must_use]
+    pub fn is_2d(&self) -> bool {
+        self.two_d
+    }
+
+    /// Shows the scene in the 2D mode, or in 3D. The scene does not change.
+    pub fn set_2d(&mut self, on: bool) {
+        self.two_d = on;
     }
 
     // -------------------------------------------------------------------------

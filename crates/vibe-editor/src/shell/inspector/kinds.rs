@@ -93,13 +93,14 @@ fn clicked(ui: &mut egui::Ui, current: &str, items: &[String]) -> Option<usize> 
 }
 
 /// A list of numbers of any length: buttons that add a number at the end and remove the
-/// last one, and a field for each number in the rest of the row.
+/// last one, and a field for each number in the rest of the row. `whole` numbers show no
+/// decimals.
 pub(super) fn numbers(
     fields: &mut Fields<'_>,
     ui: &mut egui::Ui,
     name: &str,
     items: &[f64],
-    mixed: &[bool],
+    (mixed, whole): (&[bool], bool),
 ) -> Option<Change> {
     let mut change = None;
     let add = ui
@@ -115,7 +116,7 @@ pub(super) fn numbers(
         let shorter = items[..items.len() - 1].iter().copied();
         change = Some((numbers_value(shorter), None));
     }
-    numbers_row(fields, ui, name, items, mixed).or(change)
+    numbers_row(fields, ui, name, items, (mixed, whole)).or(change)
 }
 
 /// A number field for each of `items`, named `name` and its place from 1, in equal widths.
@@ -124,7 +125,7 @@ fn numbers_row(
     ui: &mut egui::Ui,
     name: &str,
     items: &[f64],
-    mixed: &[bool],
+    (mixed, whole): (&[bool], bool),
 ) -> Option<Change> {
     let range: RangeInclusive<f64> = f64::NEG_INFINITY..=f64::INFINITY;
     let count = items.len().max(1) as f32;
@@ -135,10 +136,13 @@ fn numbers_row(
         let mut number = *item;
         let label = format!("{name} {}", index + 1);
         let is_mixed = mixed.get(index).copied().unwrap_or(false);
-        let spec = NumberSpec::new(NUMBER_SPEED)
+        let mut spec = NumberSpec::new(NUMBER_SPEED)
             .range(range.clone())
             .width(width)
             .mixed(is_mixed);
+        if whole {
+            spec.decimals = Some(0);
+        }
         if let Some(typed) = fields.number_with(ui, &mut number, &spec, &label) {
             let mut items = items.to_vec();
             items[index] = number;
@@ -152,11 +156,16 @@ fn numbers_value(items: impl IntoIterator<Item = f64>) -> Value {
     Value::Array(items.into_iter().map(Value::from).collect())
 }
 
+/// Whether `value` is a list of whole numbers only.
+pub(super) fn is_whole(value: &Value) -> bool {
+    value
+        .as_array()
+        .is_some_and(|items| items.iter().all(|item| item.is_i64() || item.is_u64()))
+}
+
 /// A list of numbers that are all whole stays whole: a type with whole numbers reads it.
 pub(super) fn keep_whole(before: &Value, (after, drag): Change) -> Change {
-    let whole = before
-        .as_array()
-        .is_some_and(|items| items.iter().all(|item| item.is_i64() || item.is_u64()));
+    let whole = is_whole(before);
     let Value::Array(items) = after else {
         return (after, drag);
     };

@@ -1,4 +1,4 @@
-//! How Play, and Write Component Types, start the program of the game (REQ-EDITOR-078,
+//! How Play, and Update Game Components, start the program of the game (REQ-EDITOR-078,
 //! REQ-EDITOR-081, REQ-EDITOR-230, ADR-0033): Cargo builds a package once, the editor starts
 //! the program that Cargo says it built, first to write the component types when they are
 //! not up to date, and then on the scene of Play.
@@ -55,6 +55,15 @@ impl EditorSession {
         }
         self.begin_task(Task::ComponentTypes, Stage::Compiling);
         self.start_game_program(None)
+    }
+
+    /// Whether [`EditorSession::write_component_types`] can start now: while editing, when
+    /// the project names a program and no program of the game runs.
+    #[must_use]
+    pub fn can_write_component_types(&self) -> bool {
+        let named = self.project.as_ref();
+        let named = named.is_some_and(|p| p.descriptor.game.is_some());
+        named && self.play_state.is_editing() && self.game.is_none()
     }
 
     /// Starts the game for Play: writes the active scene, has Cargo build a package, writes

@@ -66,6 +66,23 @@ fn req_editor_200_start_without_a_project_shows_the_welcome_window() {
 }
 
 #[test]
+fn req_editor_200_the_window_takes_the_size_of_the_welcome_card() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, [_, _, gamma]) = session_with_three_projects(&dir);
+    let (mut harness, _) = started(session);
+    let card = egui::vec2(960.0, 620.0);
+    assert_eq!(harness.state().window_size_wanted(), Some(card));
+
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(recent_paths(&harness)[0], gamma);
+    assert_eq!(
+        harness.state().window_size_wanted(),
+        None,
+        "the editor takes its own size"
+    );
+}
+
+#[test]
 fn req_editor_200_start_reopens_the_last_project_when_the_preferences_ask() {
     let dir = TempDir::new().expect("temp dir");
     let zeta = project(&dir, "zeta", "Zeta");

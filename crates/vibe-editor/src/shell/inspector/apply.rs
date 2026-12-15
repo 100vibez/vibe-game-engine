@@ -112,6 +112,9 @@ fn apply_other(action: Action, session: &mut EditorSession) {
         Action::AddGameComponent(entity, component) => {
             session.add_game_component(entity, &component);
         }
+        Action::WriteComponentTypes => {
+            session.write_component_types();
+        }
         Action::RemoveTag(entity, tag) => {
             session.remove_entity_tag(entity, &tag);
         }

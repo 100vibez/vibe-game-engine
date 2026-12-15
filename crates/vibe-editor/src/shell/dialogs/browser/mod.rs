@@ -27,8 +27,9 @@ use crate::shell::theme::tokens;
 
 /// The size of the browser as a dialog, in points.
 const DIALOG_SIZE: Vec2 = vec2(880.0, 560.0);
-/// The size of the welcome window, in points.
-const WELCOME_SIZE: Vec2 = vec2(960.0, 620.0);
+/// The size of the welcome window, in points: the editor's window takes it while the welcome
+/// window is shown (REQ-EDITOR-200).
+pub(in crate::shell) const WELCOME_SIZE: Vec2 = vec2(960.0, 620.0);
 /// The least space kept around the browser in the editor's window, in points.
 const WINDOW_MARGIN: f32 = tokens::SPACE_16;
 /// The space around a page, in points.
@@ -108,7 +109,7 @@ pub(super) fn show_dialog(
         .frame(egui::Frame::NONE)
         .show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(DIALOG_SIZE.min(room), Sense::hover());
-            action = card(ui, rect, state, projects);
+            action = card(ui, (rect, true), state, projects);
         });
     if action.is_none() && modal.should_close() {
         action = Some(BrowserAction::Close);
@@ -116,8 +117,9 @@ pub(super) fn show_dialog(
     action
 }
 
-/// Draws the browser as the welcome window, centred in `ui`. Escape on the page of a new
-/// project goes back to the recent projects.
+/// Draws the browser as the welcome window: over the whole of `ui` when the editor's window
+/// is about its size, as the window takes it, and else as a card in its middle. Escape on the
+/// page of a new project goes back to the recent projects.
 pub(super) fn show_welcome(
     ui: &mut Ui,
     state: &mut BrowserState,
@@ -125,38 +127,49 @@ pub(super) fn show_welcome(
 ) -> Option<BrowserAction> {
     let area = ui.max_rect();
     let room = area.size() - Vec2::splat(2.0 * WINDOW_MARGIN);
-    let rect = Rect::from_center_size(area.center(), WELCOME_SIZE.min(room));
+    let fills = area.width() <= WELCOME_SIZE.x + 2.0 * WINDOW_MARGIN
+        && area.height() <= WELCOME_SIZE.y + 2.0 * WINDOW_MARGIN;
     let escape = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     if escape && state.page == Page::Create {
         state.show_page(Page::Projects);
     }
-    card(ui, rect, state, projects)
+    if fills {
+        return card(ui, (area, false), state, projects);
+    }
+    let rect = Rect::from_center_size(area.center(), WELCOME_SIZE.min(room));
+    card(ui, (rect, true), state, projects)
 }
 
-/// The browser in `rect`: its side and the page shown.
+/// The browser in `rect`: its side and the page shown. A `framed` card has the corners,
+/// outline and shadow of a window; one that fills the editor's window has the window's own.
 fn card(
     ui: &mut Ui,
-    rect: Rect,
+    (rect, framed): (Rect, bool),
     state: &mut BrowserState,
     projects: &[RecentProject],
 ) -> Option<BrowserAction> {
     let painter = ui.painter();
-    painter.add(tokens::SHADOW.as_shape(rect, tokens::RADIUS_WINDOW));
-    let outline = if state.welcome {
-        tokens::LINE_SUBTLE
+    let radius = if framed { tokens::RADIUS_WINDOW } else { 0 };
+    if framed {
+        painter.add(tokens::SHADOW.as_shape(rect, tokens::RADIUS_WINDOW));
+        let outline = if state.welcome {
+            tokens::LINE_SUBTLE
+        } else {
+            tokens::LINE_STRONG
+        };
+        painter.rect(
+            rect,
+            radius,
+            tokens::BG_PANEL,
+            Stroke::new(1.0, outline),
+            egui::StrokeKind::Outside,
+        );
     } else {
-        tokens::LINE_STRONG
-    };
-    painter.rect(
-        rect,
-        tokens::RADIUS_WINDOW,
-        tokens::BG_PANEL,
-        Stroke::new(1.0, outline),
-        egui::StrokeKind::Outside,
-    );
+        painter.rect_filled(rect, radius, tokens::BG_PANEL);
+    }
     let side = rect.with_max_x(rect.left() + sidebar::WIDTH);
     let mut page = state.page;
-    sidebar::show(ui, side, tokens::RADIUS_WINDOW, &mut page);
+    sidebar::show(ui, side, radius, &mut page);
     state.show_page(page);
     let footer = Rect::from_min_max(pos2(side.right(), rect.bottom() - footer::HEIGHT), rect.max);
     let body = Rect::from_min_max(

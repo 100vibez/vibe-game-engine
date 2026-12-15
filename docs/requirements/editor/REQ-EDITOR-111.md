@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | Medium |
 | Status | Implemented |
-| Source | Issue #665; `docs/editor/design.md`, "Hierarchy" |
+| Source | Issue #665; issue #855 (second review, item 2); `docs/editor/design.md`, "Hierarchy" |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -23,7 +23,7 @@ The rows were egui's selectable labels as wide as their text, with no stripe and
 2. A row under the pointer is `bg.hover`.
 3. A selected row is `selection` with a bar of 2 points of `accent` at its left while the pane has the focus, and `selection.inactive` with a bar of `line.strong` while it does not. The pane has the focus from a click in it until a click elsewhere.
 4. A child is indented by 14 points a level; its depth is given to assistive technology as the level of the row.
-5. When another pane selects an entity, the Hierarchy expands its ancestors and scrolls to its row.
+5. When another pane selects an entity, the Hierarchy expands its ancestors and, when its row is not in view with a row of room above and below it, scrolls the row to the middle of the pane, so that the rows around it show. A row chosen with the keyboard scrolls into view with a row of room on the side it moves to.
 6. Only the rows in view are laid out, so that the cost of a frame does not grow with the size of the scene.
 
 ## Verification

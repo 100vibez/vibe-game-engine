@@ -196,6 +196,11 @@ pub struct ProjectPreferences {
 
     /// Path to store recent projects list.
     pub recent_projects_path: PathBuf,
+
+    /// The folder in which the user last created a project: where a new project is made
+    /// (REQ-EDITOR-032).
+    #[serde(default)]
+    pub projects_folder: Option<PathBuf>,
 }
 
 impl Default for ProjectPreferences {
@@ -204,6 +209,7 @@ impl Default for ProjectPreferences {
             last_project_path: None,
             auto_load_last_project: false,
             recent_projects_path: PathBuf::from("recent_projects.json"),
+            projects_folder: None,
         }
     }
 }

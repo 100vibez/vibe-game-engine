@@ -5,7 +5,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT, Queryable};
 use tempfile::TempDir;
 
-use super::{count, has_tile, is_shown_selected, shell, tile, tree_row, Shell};
+use super::{count, has_tile, is_shown_selected, shell, tile, toolbar_button, tree_row, Shell};
 
 /// The height of a row of the list, of the tree and of a breadcrumb's line, in points.
 const ROW_HEIGHT: f32 = 24.0;
@@ -132,4 +132,35 @@ fn req_editor_134_the_crumb_of_the_content_folder_ends_a_search() {
 
     tile(&harness, "notes.txt");
     assert!(!has_tile(&harness, "brick.png"));
+}
+
+#[test]
+fn req_editor_134_the_tree_reveals_the_folder_shown() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, content) = super::session(&dir);
+    // "Aisle" open in the tree pushes the row of "Bay" far down; both are tiles of the grid.
+    for index in 0..40 {
+        let folder = content.join(format!("Aisle/Shelf {index:02}"));
+        std::fs::create_dir_all(folder).expect("folder");
+    }
+    std::fs::create_dir_all(content.join("Bay")).expect("folder");
+    let mut harness = super::harness_for(session, 0.05);
+    toolbar_button(&harness, "Refresh").click();
+    harness.run();
+    harness.get_by_label("Expand Aisle").click();
+    harness.run();
+    let bottom = super::SIZE.y;
+    assert!(
+        tree_row(&harness, "Bay").rect().bottom() > bottom,
+        "the row starts out of view"
+    );
+
+    // Opened from the grid: the tree scrolls to its row.
+    super::double_click(&mut harness, "Bay");
+    harness.get_by_label("Content / Bay");
+    let row = tree_row(&harness, "Bay").rect();
+    assert!(
+        row.bottom() < bottom - ROW_HEIGHT,
+        "{row:?} in a window {bottom} high"
+    );
 }

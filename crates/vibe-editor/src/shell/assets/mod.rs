@@ -142,6 +142,8 @@ struct Content {
     current: PathBuf,
     /// The folders whose subfolders the tree shows.
     expanded: HashSet<PathBuf>,
+    /// Whether the tree scrolls the row of `current` into view in the next frame.
+    reveal: bool,
     thumbnails: Thumbnails,
 }
 
@@ -151,6 +153,7 @@ impl Content {
             tree: scan::scan(root),
             current: root.to_path_buf(),
             expanded: HashSet::from([root.to_path_buf()]),
+            reveal: false,
             thumbnails: Thumbnails::new(cache_dir),
         }
     }
@@ -164,7 +167,8 @@ impl Content {
         self.thumbnails.clear();
     }
 
-    /// Shows `folder` in the grid and expands the tree down to it.
+    /// Shows `folder` in the grid, expands the tree down to it and scrolls its row into
+    /// view (REQ-EDITOR-134).
     fn navigate(&mut self, folder: PathBuf) {
         let root = self.tree.entry.path.clone();
         for ancestor in folder.ancestors().skip(1) {
@@ -174,6 +178,7 @@ impl Content {
             self.expanded.insert(ancestor.to_path_buf());
         }
         self.current = folder;
+        self.reveal = true;
     }
 }
 

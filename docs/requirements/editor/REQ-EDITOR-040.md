@@ -19,7 +19,7 @@ A menu item that does nothing when clicked gives no feedback. In the old interfa
 
 ## Acceptance criteria
 
-1. File has: New Project, Open Project, Save Project, Write Component Types (REQ-EDITOR-081), New Scene, New Empty Scene (REQ-EDITOR-098), Open Scene, Open Recent Scene, Save Scene, Save Scene As, Close Scene and Exit.
+1. File has: New Project, Open Project, Open Recent Project, Save Project, Build, Run Build, New Scene, New Empty Scene (REQ-EDITOR-098), Open Scene, Open Recent Scene, Save Scene, Save Scene As, Close Scene, and Quit Vibe Editor on macOS or Exit elsewhere (REQ-EDITOR-255).
 2. Edit has: Undo, Redo, Copy, Paste, Duplicate, Delete and Select All. Entity has Create Empty. Help has About Vibe Editor.
 3. Undo and Redo are disabled when there is nothing to undo or redo. Copy, Duplicate and Delete are disabled when no entity is selected. Paste is disabled when nothing is copied.
 4. Save Project is disabled when no project is open. Save Scene, Save Scene As, Close Scene, Select All and Create Empty are disabled when no scene is open.

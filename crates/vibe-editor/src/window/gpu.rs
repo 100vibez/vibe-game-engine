@@ -105,6 +105,29 @@ impl Gpu {
         }
     }
 
+    /// Gives the window's content the logical size `size` and puts the window in the middle
+    /// of its screen: the welcome window takes the size of its card, and the editor its own
+    /// when the welcome window closes (REQ-EDITOR-200).
+    pub fn resize_centred(&self, size: [u32; 2]) {
+        let logical = winit::dpi::LogicalSize::new(size[0], size[1]);
+        let _ = self.window.request_inner_size(logical);
+        let Some(monitor) = self.window.current_monitor() else {
+            return;
+        };
+        let scale = self.window.scale_factor();
+        let screen = monitor.size().to_logical::<f64>(scale);
+        let origin = monitor.position().to_logical::<f64>(scale);
+        let outer = self.window.outer_size().to_logical::<f64>(scale);
+        let inner = self.window.inner_size().to_logical::<f64>(scale);
+        // The frame around the content (the title bar) stays as it is.
+        let width = f64::from(size[0]) + (outer.width - inner.width);
+        let height = f64::from(size[1]) + (outer.height - inner.height);
+        let x = origin.x + ((screen.width - width) / 2.0).max(0.0);
+        let y = origin.y + ((screen.height - height) / 2.0).max(0.0);
+        self.window
+            .set_outer_position(winit::dpi::LogicalPosition::new(x, y));
+    }
+
     /// Minimises the window.
     pub fn minimise(&self) {
         self.window.set_minimized(true);

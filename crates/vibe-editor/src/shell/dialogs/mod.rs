@@ -114,6 +114,22 @@ impl EditorShell {
         browser.error = Some(could_not_open(path, error));
     }
 
+    /// The size, in points, that the window of the editor takes while the welcome window is
+    /// shown: that of its card (REQ-EDITOR-200). `None` while the editor is shown, whose
+    /// window has the size the user gave it.
+    #[must_use]
+    pub fn window_size_wanted(&self) -> Option<egui::Vec2> {
+        self.dialogs
+            .welcome_shown()
+            .then_some(browser::WELCOME_SIZE)
+    }
+
+    /// Opens the project in `path`, after the question about unsaved changes, as the project
+    /// browser opens a recent project (File > Open Recent Project).
+    pub(in crate::shell) fn open_recent_project(&mut self, path: PathBuf) {
+        self.request(Pending::OpenProject(path));
+    }
+
     /// Shows the project browser at its recent projects.
     pub fn show_project_browser(&mut self) {
         self.show_browser_page(Page::Projects);
@@ -140,13 +156,19 @@ impl EditorShell {
         browser.show_page(page);
     }
 
-    /// Where a new project is made: the folder of the last project, or the user's documents
-    /// or home folder.
+    /// Where a new project is made (REQ-EDITOR-032): the folder in which the user last created
+    /// one; else the folder that holds the last project, when it is a folder of projects; or
+    /// else the user's documents or home folder.
     fn new_project_location(&self) -> PathBuf {
-        let last_project = self.session.preferences.project.last_project_path.as_ref();
-        last_project
-            .and_then(|path| path.parent())
-            .map(Path::to_path_buf)
+        let preferences = &self.session.preferences.project;
+        let created_in = preferences.projects_folder.clone().filter(|f| f.is_dir());
+        let last_project = preferences.last_project_path.as_deref();
+        let beside_last = last_project
+            .and_then(Path::parent)
+            .filter(|folder| is_folder_of_projects(folder))
+            .map(Path::to_path_buf);
+        created_in
+            .or(beside_last)
             .or_else(dirs_next::document_dir)
             .or_else(dirs_next::home_dir)
             .unwrap_or_default()
@@ -415,6 +437,12 @@ impl EditorShell {
     fn close_project_dialogs(&mut self) {
         self.dialogs.browser = None;
     }
+}
+
+/// Whether `folder` is a folder that holds projects: a folder that is not part of a
+/// repository of source code, such as the demo project inside the engine's repository.
+fn is_folder_of_projects(folder: &Path) -> bool {
+    folder.is_dir() && !folder.ancestors().any(|above| above.join(".git").exists())
 }
 
 /// The text shown when the project at `path` cannot be opened.

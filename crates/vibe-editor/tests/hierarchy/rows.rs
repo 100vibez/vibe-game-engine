@@ -97,3 +97,40 @@ fn req_editor_111_a_selection_made_elsewhere_is_shown() {
     harness.get_by_label("Wheel");
     harness.get_by_label("Collapse Cube");
 }
+
+#[test]
+fn req_editor_111_a_row_chosen_elsewhere_shows_with_room_around_it() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
+    session.new_scene();
+    for index in 0..60 {
+        session.create_entity(&format!("Entity {index:02}"));
+    }
+    session.create_entity("Its child");
+    let (parent, child) = (id(&session, "Entity 50"), id(&session, "Its child"));
+    session.reparent(&[child], Some(parent));
+    session.clear_selection();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 720.0))
+        .with_context_setup(install_theme)
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(session),
+        );
+    harness.run();
+    assert!(harness.query_by_label("Entity 50").is_none(), "out of view");
+
+    click_viewport(&mut harness);
+    harness.state_mut().session.set_selection(vec![parent]);
+    harness.run();
+    harness.run();
+
+    // The row is in the middle of the pane, its child and the row above it show too.
+    let row = harness.get_by_label("Entity 50").rect();
+    assert!(
+        row.center().y > 720.0 * 0.3 && row.center().y < 720.0 * 0.7,
+        "{row:?}"
+    );
+    harness.get_by_label("Its child");
+    harness.get_by_label("Entity 49");
+}

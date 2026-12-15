@@ -4,7 +4,7 @@
 //! [`EditorShell::is_enabled`], shows its shortcut, and is carried out by
 //! [`EditorShell::perform`].
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::actions::Action;
@@ -13,6 +13,8 @@ use super::{layout, EditorShell, Pane};
 
 /// How many recent scenes the File menu lists.
 const RECENT_SCENES_SHOWN: usize = 10;
+/// How many recent projects the File menu lists.
+const RECENT_PROJECTS_SHOWN: usize = 10;
 
 /// The intervals of autosave that the Edit menu offers, in minutes.
 const AUTOSAVE_MINUTES: [u32; 4] = [1, 5, 10, 30];
@@ -57,12 +59,12 @@ impl EditorShell {
         self.autosave_interval_menu(ui);
     }
 
-    /// The File menu: projects, the build, scenes and Exit.
+    /// The File menu: projects, the build, scenes and Quit (REQ-EDITOR-255).
     fn file_menu(&mut self, ui: &mut egui::Ui) {
         self.item(ui, Action::NewProject, "New Project...");
         self.item(ui, Action::OpenProject, "Open Project...");
+        self.recent_projects_menu(ui);
         self.item(ui, Action::SaveProject, "Save Project");
-        self.item(ui, Action::WriteComponentTypes, "Write Component Types");
         ui.separator();
         self.item(ui, Action::Build, "Build");
         self.item(ui, Action::RunBuild, "Run Build");
@@ -75,7 +77,27 @@ impl EditorShell {
         self.item(ui, Action::SaveSceneAs, "Save Scene As...");
         self.item(ui, Action::CloseScene, "Close Scene");
         ui.separator();
-        self.item(ui, Action::Exit, "Exit");
+        self.item(ui, Action::Exit, Action::exit_label(ui.ctx()));
+    }
+
+    /// The projects opened last, newest first, by name with the folder in the tooltip. A
+    /// click opens the project as the project browser does; a project whose folder is gone
+    /// is disabled.
+    fn recent_projects_menu(&mut self, ui: &mut egui::Ui) {
+        let recent: Vec<(String, PathBuf)> = self
+            .session
+            .recent_projects
+            .projects()
+            .iter()
+            .take(RECENT_PROJECTS_SHOWN)
+            .map(|project| (project.name.clone(), project.path.clone()))
+            .collect();
+        let enabled = !recent.is_empty() && self.is_enabled(Action::OpenProject);
+        ui.add_enabled_ui(enabled, |ui| {
+            ui.menu_button("Open Recent Project", |ui| {
+                self.recent_project_items(ui, recent);
+            });
+        });
     }
 
     /// The scene files opened or saved last, newest first. An item shows the file name, and
@@ -88,6 +110,15 @@ impl EditorShell {
                 self.recent_scene_items(ui, &recent);
             });
         });
+    }
+
+    /// One item for each of `recent`, a name and a folder. A click opens the project.
+    fn recent_project_items(&mut self, ui: &mut egui::Ui, recent: Vec<(String, PathBuf)>) {
+        // Every item is drawn: `filter` runs for all of them before the last is taken.
+        let clicked = |(name, path): &(String, PathBuf)| recent_project_item(ui, name, path);
+        if let Some((_, path)) = recent.into_iter().filter(clicked).last() {
+            self.open_recent_project(path);
+        }
     }
 
     /// One item for each of the first scenes of `recent`. A click opens the scene.
@@ -157,7 +188,10 @@ impl EditorShell {
     /// One menu item: disabled when the action cannot be carried out, with its shortcut.
     fn item(&mut self, ui: &mut egui::Ui, action: Action, label: &str) {
         let mut button = egui::Button::new(label);
-        if let Some(shortcut) = action.shortcut() {
+        let shortcut = action
+            .shortcut()
+            .filter(|_| action.is_of_this_system(ui.ctx()));
+        if let Some(shortcut) = shortcut {
             button = button.shortcut_text(ui.ctx().format_shortcut(&shortcut));
         }
         let item = ui.add_enabled(self.is_enabled(action), button);
@@ -166,6 +200,17 @@ impl EditorShell {
             self.perform(ui.ctx(), action);
         }
     }
+}
+
+/// The item of the recent project `name` in `path`, disabled when its folder is gone.
+/// Returns whether it was clicked.
+fn recent_project_item(ui: &mut egui::Ui, name: &str, path: &Path) -> bool {
+    let folder = path.display().to_string();
+    let item = ui.add_enabled(path.is_dir(), egui::Button::new(name));
+    let item = item
+        .on_hover_text(&folder)
+        .on_disabled_hover_text(format!("Missing: {folder}"));
+    item.clicked()
 }
 
 /// The item of an autosave interval of `minutes`, shown selected when it equals `interval`.

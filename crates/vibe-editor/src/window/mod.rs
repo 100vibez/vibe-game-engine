@@ -130,6 +130,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         deadline: options.exit_after.map(|limit| Instant::now() + limit),
         next_redraw: Some(Instant::now()),
         window_title: None,
+        welcome_size: false,
         error: None,
     };
     let event_loop = EventLoop::new()?;
@@ -168,6 +169,8 @@ struct App {
     next_redraw: Option<Instant>,
     /// The title of the window when the run ended.
     window_title: Option<String>,
+    /// Whether the window has the size of the welcome window, not the editor's own.
+    welcome_size: bool,
     error: Option<WindowError>,
 }
 
@@ -178,11 +181,14 @@ impl App {
         self.shell.store_layout();
         if let Some(gpu) = &self.gpu {
             self.window_title = Some(gpu.window_title());
-            let size = gpu.logical_size();
-            self.shell
-                .session
-                .preferences
-                .update_window_size(size.width, size.height);
+            // The size of the welcome window is not the editor's.
+            if !self.welcome_size {
+                let size = gpu.logical_size();
+                self.shell
+                    .session
+                    .preferences
+                    .update_window_size(size.width, size.height);
+            }
         }
         if let Err(e) = self.shell.session.save_preferences() {
             log::error!("Failed to save preferences: {e}");
@@ -224,6 +230,7 @@ impl App {
             }
         };
         gpu.set_title(&self.shell.window_title());
+        self.follow_window_size();
         let frames_done = self
             .exit_after_frames
             .is_some_and(|limit| self.frames_presented >= limit);
@@ -233,15 +240,54 @@ impl App {
     }
 }
 
+impl App {
+    /// The logical size that the window takes now: the welcome window's while it is shown,
+    /// and else the editor's from the preferences.
+    fn wanted_size(&self) -> [u32; 2] {
+        if let Some(size) = self.shell.window_size_wanted() {
+            // A size of a few hundred points, never negative.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            return [size.x.round() as u32, size.y.round() as u32];
+        }
+        let preferences = &self.shell.session.preferences;
+        [preferences.window_width, preferences.window_height]
+    }
+
+    /// Gives the window the size of the welcome window when it opens, and the editor's own
+    /// when it closes (REQ-EDITOR-200).
+    fn follow_window_size(&mut self) {
+        let welcome = self.shell.window_size_wanted().is_some();
+        if welcome == self.welcome_size {
+            return;
+        }
+        self.welcome_size = welcome;
+        let Some(gpu) = &self.gpu else {
+            return;
+        };
+        if welcome {
+            // The editor's size, to come back to when a project opens.
+            let size = gpu.logical_size();
+            let preferences = &mut self.shell.session.preferences;
+            preferences.update_window_size(size.width, size.height);
+        }
+        gpu.resize_centred(self.wanted_size());
+    }
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.gpu.is_some() {
             return;
         }
-        let preferences = &self.shell.session.preferences;
-        let size = [preferences.window_width, preferences.window_height];
+        let size = self.wanted_size();
+        self.welcome_size = self.shell.window_size_wanted().is_some();
         match Gpu::new(event_loop, &self.ctx, size) {
-            Ok(gpu) => self.gpu = Some(gpu),
+            Ok(gpu) => {
+                if self.welcome_size {
+                    gpu.resize_centred(size);
+                }
+                self.gpu = Some(gpu);
+            }
             Err(error) => {
                 self.error = Some(error);
                 event_loop.exit();

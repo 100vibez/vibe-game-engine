@@ -144,6 +144,8 @@ impl EditorSession {
             NoticeLevel::Info,
             format!("Created project '{}' at {}", project.name(), root.display()),
         );
+        // Where the next project is made; saved with the preferences as the project opens.
+        self.preferences.project.projects_folder = Some(location.to_path_buf());
         self.replace_scenes_with(LoadedProject::scan(project), &root);
         Ok(root)
     }
