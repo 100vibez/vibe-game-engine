@@ -141,6 +141,9 @@ pub struct PassResources {
     /// Cube map of the sky. This and the two fields below are `None` in a frame in which
     /// nothing shows the sky or is lit by it.
     pub sky_view: Option<Arc<TextureView>>,
+    /// The table of the sky seen from the ground, which the background shows for the sky
+    /// without a picture (ADR-0074). `None` when `sky_view` is.
+    pub sky_table: Option<Arc<TextureView>>,
     /// Prefilter cubemap view for SSR resolve.
     pub ibl_prefilter_view: Option<Arc<TextureView>>,
     /// Prefilter sampler for SSR resolve.
@@ -186,6 +189,7 @@ impl Default for PassResources {
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
             sky_view: None,
+            sky_table: None,
             ibl_prefilter_view: None,
             ibl_prefilter_sampler: None,
             air: None,

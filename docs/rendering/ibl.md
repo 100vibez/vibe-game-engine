@@ -8,7 +8,8 @@ The GPU draws the sky into cube maps when the game starts, and again when the sk
 
 | Texture | Size | Used for |
 |---|---|---|
-| Sky | 256 × 256 per face, or up to 1024 × 1024 for a picture | The background |
+| Sky | 256 × 256 per face, or up to 1024 × 1024 for a picture | The background of a picture, and the maps below |
+| Sky seen from the ground | 192 × 108, by latitude and longitude, more rows near the horizon | The background of the sky without a picture ([ADR-0074](../decisions/ADR-0074-a-table-of-the-sky-seen-from-the-ground.md)) |
 | Light on matt surfaces | 32 × 32 per face | Diffuse light from all directions |
 | Mirrored sky | 256 × 256 per face, 5 levels | Reflections. Higher levels are blurrier, for rougher surfaces |
 | BRDF lookup table | 256 × 256 | How much of the reflection reaches the camera |

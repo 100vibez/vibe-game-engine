@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #746; REQ-RND-048; `docs/decisions/ADR-0040-light-in-physical-units.md` |
+| Source | Issue #746; REQ-RND-048; `docs/decisions/ADR-0040-light-in-physical-units.md`; issue #769 |
 | Crates | `vibe-renderer` |
 
 ## Requirement
@@ -32,7 +32,7 @@ The colour was not what the model gives. The ground was lit by the sun only, as 
 
 ## Acceptance criteria
 
-1. With the sun at 45 degrees and a view along the horizon 90 degrees from the sun, at each of 3, 1, 0.5 and 0.2 degrees above the horizontal and 0.2, 0.5, 1, 2, 5 and 9 degrees below it, the luminance of the sky is within 5 % of what the model gives, and its ratios of red to green and of blue to green are within 0.03 of the model's. The model is that of Hillaire (2020) with the ground of Bruneton and Neyret (2008), computed without tables, and read as the renderer reads its cube map of 256 texels per side.
+1. With the sun at 45 degrees and a view along the horizon 90 degrees from the sun, at each of 3, 1, 0.5 and 0.2 degrees above the horizontal and 0.2, 0.5, 1, 2, 5 and 9 degrees below it, the luminance of the sky is within 5 % of what the model gives, and its ratios of red to green and of blue to green are within 0.03 of the model's. The model is that of Hillaire (2020) with the ground of Bruneton and Neyret (2008), computed without tables for the direction of the middle of each row.
 2. Under the same sun and sky, the ground of the sky 27 degrees below the horizon has the luminance of the diffuse part of a matt floor of albedo 0.2 within 5 %: the luminance of the floor less that of a black floor of the same roughness, which is what the floor mirrors.
 
 ## Verification
@@ -48,6 +48,6 @@ Tests in `crates/vibe-engine/tests/render_features/horizon.rs`; the model is in 
 
 The height of the viewer is fixed at 10 m, because the cube map of the sky is drawn once for all places of the camera. From 2 m the horizon would lie 0.05 degrees below the horizontal in place of 0.1, and the change below it would be narrower still.
 
-The cube map has 0.45 degrees per texel at the horizon, as much as the change below it, so the picture shows that change over about one texel. A table of the sky with more texels near the horizon (Hillaire 2020, section 5.3) would draw it sharper.
+The cube map of the sky has 0.45 degrees per texel at the horizon, as much as the change below it. Until issue #769 the background showed the sky from it, and criterion 1 compared the picture with the model read as the cube map is read. The background now reads a table of the sky with more rows near the horizon (REQ-RND-056, ADR-0074), and criterion 1 compares it with the model for the direction of each row: within 0.4 %.
 
-The tests measure the sky within 0.5 % of the model, and the ground of the sky at 1.01 of the diffuse part of the floor. Before the ground was lit by the sky, they measured the ground 17 % darker than the model and 0.84 of the floor.
+The tests measured the sky within 0.5 % of the model as the cube map was read, and the ground of the sky at 1.01 of the diffuse part of the floor. Before the ground was lit by the sky, they measured the ground 17 % darker than the model and 0.84 of the floor.
