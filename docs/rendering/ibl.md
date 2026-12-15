@@ -37,6 +37,8 @@ A surface takes its light from the eight probes around it, each as far as it is 
 - When a lamp changes, most of the indirect light follows within a few frames, and the rest within a few seconds. When nothing changes, the probes rest and cost almost nothing.
 - Objects that move receive this light, but do not block or reflect it.
 - Walls need a thickness. Light can pass through single sheets and through walls that are much thinner than the distance between probes.
+- A probe inside a wall is moved out through the nearest face it sees from inside, as in DDGI (Majercik et al. 2021), or not used when that is too far. Layers of probes lie at whole multiples of their distance, so one lies at height 0, where most floors have their top: a probe that lies on a face is moved out along its normal, to the side the face shows ([ADR-0107](../decisions/ADR-0107-a-probe-on-a-face-is-moved-out-through-it.md)). The thin floor of a new scene of the editor, with nothing under it, is therefore as even as under the sky alone.
+- A floor much thinner than the distance between probes, with open space under it, whose top lies between two layers, lets a little of the dark below through at the foot of walls: with its top 0.3 m above a layer, the foot of a wall gets about 14 % less light than under the sky alone, 1.25 m above a layer about 4 %. Make such floors thicker.
 - `AmbientLight` is added on top. Set its intensity to 0 when rooms should be dark.
 
 A scene that needs more than 4096 probes 2.5 m apart gets a grid of 22 × 8 × 22 probes, 52.5 m wide and 17.5 m high, that moves with the view ([ADR-0100](../decisions/ADR-0100-a-probe-grid-follows-the-view-into-the-scene.md)):

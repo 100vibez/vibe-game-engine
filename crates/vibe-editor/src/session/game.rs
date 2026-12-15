@@ -80,6 +80,7 @@ impl EditorSession {
     /// reports how and goes on: after the component types, it reads them and starts the
     /// game for Play; after the game, it leaves play mode. Never waits for the program.
     pub fn update_game(&mut self) {
+        self.update_viewport_game();
         let Some(mut run) = self.game.take() else {
             return;
         };

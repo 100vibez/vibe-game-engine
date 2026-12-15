@@ -4,6 +4,7 @@
 //! [`Sprite`] is the component. [`SpriteRow`] is what the GPU gets for one, and [`Sprites`]
 //! holds the rows of a frame, which [`SpritePass`](crate::pass::SpritePass) draws.
 
+mod facing;
 mod gpu;
 mod pictures;
 mod row;
@@ -11,6 +12,8 @@ mod row;
 use glam::Vec4;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use facing::FacingAxes;
+pub use facing::SpriteFacing;
 pub use gpu::{SpriteBlock, SpriteFrame, SpriteRun, Sprites};
 pub(crate) use gpu::{BLOCK_PLACE_LAYOUT, PLACE_LAYOUT, ROW_LAYOUT};
 pub(crate) use pictures::picture_layout;
@@ -21,7 +24,8 @@ pub use row::{SpritePlace, SpriteRow};
 ///
 /// It is flat, and follows the position, the rotation and the scale of the entity and its
 /// parents. Without a rotation it lies in the plane of X and Y and is seen from +Z: to the
-/// right is +X, and up is +Y. From behind it is seen mirrored.
+/// right is +X, and up is +Y. From behind it is seen mirrored. With [`Self::facing`] it turns
+/// to the camera instead.
 ///
 /// No light of the scene changes it. Its colours are those of the picture, until exposure and
 /// the tone curve of the frame change them as they change everything in the world, and fog.
@@ -31,7 +35,7 @@ pub use row::{SpritePlace, SpriteRow};
 /// the same depth, that of the later entity is in front.
 ///
 /// ```
-/// use vibe_renderer::{PictureRect, Sprite};
+/// use vibe_renderer::{PictureRect, Sprite, SpriteFacing};
 ///
 /// // The whole picture. 100 of its pixels are one unit of the world.
 /// let card = Sprite::new("cards/queen.png");
@@ -41,6 +45,11 @@ pub use row::{SpritePlace, SpriteRow};
 ///     .with_rect(PictureRect::new(32, 0, 16, 24))
 ///     .with_pixels_per_unit(16.0)
 ///     .with_anchor([0.5, 1.0]);
+///
+/// // A tree in a 3D forest, that stands on its entity and turns to the camera.
+/// let tree = Sprite::new("trees/pine.png")
+///     .with_anchor([0.5, 1.0])
+///     .with_facing(SpriteFacing::CameraUpright);
 /// ```
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -73,6 +82,8 @@ pub struct Sprite {
     pub mirror_x: bool,
     /// Whether top and bottom change places, around the anchor.
     pub mirror_y: bool,
+    /// Where it is turned to: where its entity is turned to, or to the camera.
+    pub facing: SpriteFacing,
     /// Whether the sprite is drawn.
     pub visible: bool,
 }
@@ -132,6 +143,7 @@ impl Default for Sprite {
             color: [1.0; 4],
             mirror_x: false,
             mirror_y: false,
+            facing: SpriteFacing::Entity,
             visible: true,
         }
     }
@@ -172,6 +184,13 @@ impl Sprite {
     #[must_use]
     pub fn with_color(mut self, color: impl Into<Vec4>) -> Self {
         self.color = color.into().to_array();
+        self
+    }
+
+    /// Sets where the sprite is turned to.
+    #[must_use]
+    pub fn with_facing(mut self, facing: SpriteFacing) -> Self {
+        self.facing = facing;
         self
     }
 }

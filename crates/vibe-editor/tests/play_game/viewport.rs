@@ -1,0 +1,336 @@
+//! Play shows the game in the Viewport: the editor starts the game with its channel, shows
+//! the game's frames, sends the input to the game while it has the input and takes it back
+//! (REQ-EDITOR-250 to REQ-EDITOR-253, ADR-0076, ADR-0103).
+//!
+//! The games are this test program, started again with one of the tests `program_*` below.
+//! They speak the channel as a game made with `Game` does, but make their frames on the CPU,
+//! and write each report of input that they get into `inputs.txt` in the project.
+
+use std::io::Write;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use egui_kittest::kittest::Queryable;
+use tempfile::TempDir;
+use vibe_editor::session::{EditorSession, NoticeLevel, PlayState};
+use vibe_editor::shell::EditorShell;
+use vibe_engine::editor_channel::{FrameSet, FrameStore, Link, Received, ToEditor, ToGame};
+use vibe_engine::EDITOR_CHANNEL;
+
+use super::{
+    editing, has, root_of, session_playing_with, step_until, wait_until, write_types_if_asked,
+    PATIENCE,
+};
+use crate::support::harness_of;
+
+/// The colour of the frames of the games.
+const COLOUR: [u8; 4] = [200, 40, 30, 255];
+
+/// The file into which the games write the input, in their working folder: the project.
+const INPUTS: &str = "inputs.txt";
+
+// The programs of the game. Run as tests of their own, they do nothing.
+
+/// Plays for the Viewport until the editor closes the channel.
+#[test]
+fn program_for_the_viewport() {
+    if write_types_if_asked() {
+        return;
+    }
+    if let Some(mut link) = connect() {
+        play(&mut link, false);
+    }
+}
+
+/// Plays for the Viewport, and crashes after its first frame.
+#[test]
+fn program_that_crashes_in_the_viewport() {
+    if write_types_if_asked() {
+        return;
+    }
+    if let Some(mut link) = connect() {
+        play(&mut link, true);
+    }
+}
+
+/// The game's end of the channel, when the editor started it with one.
+fn connect() -> Option<Link<ToEditor, ToGame>> {
+    let variable = std::env::var(EDITOR_CHANNEL).ok()?;
+    Some(Link::connect(&variable).expect("the game reaches the editor"))
+}
+
+/// Answers the editor as a game does: frames of [`COLOUR`] at each size, a new frame each
+/// time the last was taken; each report of input on a line of [`INPUTS`].
+fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
+    let mut inputs = std::fs::File::create(INPUTS).expect("the file of the inputs");
+    let mut frames = None;
+    loop {
+        let message = match link.receive(PATIENCE) {
+            Received::Message(message) => message,
+            Received::Nothing | Received::Closed => return,
+        };
+        match message {
+            ToGame::Size { width, height, .. } => {
+                let set = frames
+                    .as_ref()
+                    .map_or(1, |(set, _): &(FrameSet, _)| set.set + 1);
+                let made = make_frames(set, width, height);
+                link.send(&ToEditor::Frames(made.0.clone())).expect("sent");
+                frames = Some(made);
+                hand_over(link, frames.as_ref(), 0);
+                if crash {
+                    eprintln!("error: the game broke in the Viewport");
+                    std::process::exit(3);
+                }
+            }
+            ToGame::Taken { slot, .. } => hand_over(link, frames.as_ref(), 1 - slot),
+            ToGame::Input(report) => {
+                writeln!(inputs, "{report:?}").expect("written");
+            }
+        }
+    }
+}
+
+/// A file of two frames of [`COLOUR`] at the size, as `FrameStore::File` describes it.
+fn make_frames(set: u32, width: u32, height: u32) -> (FrameSet, PathBuf) {
+    let row_bytes = (width * 4).next_multiple_of(256);
+    let name = format!("vibe-test-frames-{}-{set}.rgba", std::process::id());
+    let path = std::env::temp_dir().join(name);
+    let mut row = COLOUR.repeat(width as usize);
+    row.resize(row_bytes as usize, 0);
+    let bytes = row.repeat(height as usize * 2);
+    std::fs::write(&path, bytes).expect("the frames are written");
+    let frames = FrameSet {
+        set,
+        width,
+        height,
+        slots: 2,
+        store: FrameStore::File {
+            path: path.clone(),
+            row_bytes,
+        },
+    };
+    (frames, path)
+}
+
+fn hand_over(link: &mut Link<ToEditor, ToGame>, frames: Option<&(FrameSet, PathBuf)>, slot: u32) {
+    let Some((frames, _)) = frames else {
+        return;
+    };
+    let frame = ToEditor::Frame {
+        set: frames.set,
+        slot,
+        number: 0,
+    };
+    link.send(&frame).expect("sent");
+}
+
+// The tests.
+
+/// The reports of input that the game got, one on a line.
+fn inputs(session: &EditorSession) -> Vec<String> {
+    let file = root_of(session).join(INPUTS);
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    text.lines().map(str::to_owned).collect()
+}
+
+/// Waits until the game got a report of input that contains `text`.
+fn wait_for_input(session: &EditorSession, text: &str) {
+    let start = Instant::now();
+    while !inputs(session).iter().any(|line| line.contains(text)) {
+        assert!(
+            start.elapsed() < PATIENCE,
+            "no {text:?} in {:?}",
+            inputs(session)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// A session that plays `program` in the Viewport, told a size, up to the game's first
+/// report of input: the focus.
+fn playing(dir: &TempDir, program: &str) -> EditorSession {
+    let mut session = session_playing_with(dir, Some(program));
+    assert!(session.play());
+    wait_until(&mut session, |s, _| s.game_in_viewport());
+    session.set_game_view([64, 32], 2.0);
+    // The size is told once the game said hello.
+    wait_until(&mut session, |s, _| !inputs(s).is_empty());
+    session
+}
+
+#[test]
+fn req_editor_250_play_starts_the_game_for_the_viewport_with_the_channel() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = playing(&dir, "viewport::program_for_the_viewport");
+    assert_eq!(session.play_state(), PlayState::Playing);
+    assert!(session.game_in_viewport());
+    assert!(session.game_has_input(), "Play gives the game the input");
+    assert_eq!(inputs(&session), ["Focused(true)"]);
+    assert!(session.game_starting(), "until the Viewport shows a frame");
+
+    assert!(session.stop());
+    assert!(!session.game_in_viewport());
+    assert!(!session.game_running());
+}
+
+#[test]
+fn req_editor_250_play_in_a_window_starts_the_game_without_the_channel() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session_playing_with(&dir, Some("viewport::program_for_the_viewport"));
+    session.preferences.play.in_window = true;
+    assert!(session.play());
+    wait_until(&mut session, |s, n| {
+        has(n, NoticeLevel::Info, "Starting the game") || !s.game_running()
+    });
+    assert!(!session.game_in_viewport());
+    // Without the channel the program has nothing to do, and ends.
+    wait_until(&mut session, editing);
+}
+
+#[test]
+fn req_editor_250_a_game_that_crashes_in_the_viewport_ends_play_with_a_message() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session =
+        session_playing_with(&dir, Some("viewport::program_that_crashes_in_the_viewport"));
+    assert!(session.play());
+    wait_until(&mut session, |s, _| s.game_in_viewport());
+    session.set_game_view([64, 32], 2.0);
+    let notices = wait_until(&mut session, editing);
+    assert!(
+        has(&notices, NoticeLevel::Error, "The game ended with"),
+        "{notices:#?}"
+    );
+    assert!(has(
+        &notices,
+        NoticeLevel::Error,
+        "the game broke in the Viewport"
+    ));
+    assert!(!session.game_in_viewport());
+    assert!(!session.game_running());
+}
+
+#[test]
+fn req_editor_250_the_viewport_shows_the_frames_of_the_game() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = playing(&dir, "viewport::program_for_the_viewport");
+    let (_, _, device, queue) = crate::support::viewport::gpu();
+    let mut shown = 0;
+    let start = Instant::now();
+    let mut texture = None;
+    while shown < 3 {
+        assert!(start.elapsed() < PATIENCE, "{shown} frames shown");
+        session.update_game();
+        let frame = session.show_game_frame(|frames, slot| frames.show(&device, &queue, slot));
+        if let Some(frame) = frame {
+            shown += 1;
+            texture = Some(frame);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let texture = texture.expect("a frame");
+    assert_eq!((texture.width(), texture.height()), (64, 32));
+    assert_eq!(read_pixel(&device, &queue, &texture), COLOUR);
+    assert!(session.game_frame_shown());
+    assert!(
+        !session.game_starting(),
+        "the first frame ends the start of Play"
+    );
+    let notices = session.take_notices();
+    let plays = notices
+        .iter()
+        .any(|n| n.message.starts_with("The game plays in the Viewport"));
+    assert!(plays, "{notices:#?}");
+    session.stop();
+}
+
+/// The first pixel of `texture`.
+fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> [u8; 4] {
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: 256,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout::default(),
+        },
+        wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+    queue.submit([encoder.finish()]);
+    buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("the copy is done");
+    let bytes = buffer.slice(..).get_mapped_range().expect("mapped");
+    [bytes[0], bytes[1], bytes[2], bytes[3]]
+}
+
+/// The centre of the Viewport pane, as the shell laid it out.
+fn viewport_centre(shell: &EditorShell) -> egui::Pos2 {
+    shell.viewport.rect.center()
+}
+
+#[test]
+fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys() {
+    let dir = TempDir::new().expect("temp dir");
+    let session = playing(&dir, "viewport::program_for_the_viewport");
+    let mut harness = harness_of(EditorShell::new(session));
+    harness.run();
+    assert!(harness.query_by_label("The game has the input").is_some());
+    assert!(harness.query_by_label("Shift+F1").is_some());
+    // No GPU shows a frame here: Play is still starting (REQ-EDITOR-102).
+    assert!(harness.query_all_by_label("Starting the game").count() > 0);
+
+    harness.key_press(egui::Key::W);
+    harness.run();
+    wait_for_input(&harness.state().session, "Key { key: W, pressed: true }");
+
+    // The release keys: the game is told that it lost the focus.
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F1);
+    harness.run();
+    assert!(!harness.state().session.game_has_input());
+    assert!(harness.query_by_label("The editor has the input").is_some());
+    wait_for_input(&harness.state().session, "Focused(false)");
+    let before = inputs(&harness.state().session).len();
+    harness.key_press(egui::Key::A);
+    harness.run();
+    std::thread::sleep(Duration::from_millis(200));
+    let after = inputs(&harness.state().session);
+    assert_eq!(after.len(), before, "no key goes to the game: {after:?}");
+    assert!(!after.iter().any(|line| line.contains("F1")), "{after:?}");
+
+    // A click into the Viewport gives the input to the game, with the click.
+    let centre = viewport_centre(harness.state());
+    harness.hover_at(centre);
+    harness.event(egui::Event::PointerButton {
+        pos: centre,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run();
+    assert!(harness.state().session.game_has_input());
+    assert!(harness.query_by_label("The game has the input").is_some());
+    wait_for_input(
+        &harness.state().session,
+        "MouseButton { button: Left, pressed: true }",
+    );
+
+    // A click outside the Viewport gives it back; the editor gets the click.
+    harness.get_by_label("Hierarchy").click();
+    harness.run();
+    assert!(!harness.state().session.game_has_input());
+    step_until(&mut harness, |shell| shell.session.game_running());
+    harness.get_by_label("Stop").click();
+    harness.run();
+    assert_eq!(harness.state().session.play_state(), PlayState::Editing);
+}

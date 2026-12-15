@@ -111,6 +111,15 @@ impl EditorSession {
         true
     }
 
+    /// Makes Play show the game in a window of its own (`true`) or in the Viewport, from the
+    /// next Play on, and saves the preferences (REQ-EDITOR-250).
+    pub fn set_play_in_window(&mut self, in_window: bool) {
+        self.preferences.play.in_window = in_window;
+        if let Err(error) = self.save_preferences() {
+            log::warn!("The preferences are not saved: {error}");
+        }
+    }
+
     /// Pauses a playing scene. Returns `true` when the state changed. A program of the
     /// game that runs cannot be paused from the editor.
     pub fn pause(&mut self) -> bool {
@@ -158,6 +167,7 @@ impl EditorSession {
             return false;
         }
         self.stop_game();
+        self.end_viewport_game();
         self.play_state = PlayState::Editing;
         let Some(saved) = self.saved_play_state.take() else {
             log::error!("No saved state to restore!");

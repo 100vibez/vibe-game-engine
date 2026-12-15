@@ -13,7 +13,9 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
 use super::MOTION_VECTORS_FORMAT;
 use crate::shader;
-use crate::sprite::{picture_layout, SpriteFrame, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT, ROW_LAYOUT};
+use crate::sprite::{
+    picture_layout, FacingAxes, SpriteFrame, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT, ROW_LAYOUT,
+};
 use crate::work::{CountedDevice, CountedPass};
 
 const SHADER: &str = concat!(
@@ -40,6 +42,16 @@ struct Views {
     camera_position: [f32; 4],
     target_size: [f32; 4],
     toward_viewer: [f32; 4],
+    /// The axes of the sprites that face the camera, now and in the frame before.
+    facing: [[[f32; 4]; 3]; 2],
+}
+
+/// The right and the up of the sprites that face the camera, and the level right of those that
+/// stand upright (their up is +Y), as the shader reads them.
+fn facing_of(view: &glam::Mat4) -> [[f32; 4]; 3] {
+    let axes = FacingAxes::of(view);
+    let [right, up] = axes.camera;
+    [right, up, axes.upright[0]].map(|axis| axis.extend(0.0).to_array())
 }
 
 impl Views {
@@ -56,6 +68,7 @@ impl Views {
                 .row(2)
                 .with_w(resources.camera_projection.w_axis.w)
                 .to_array(),
+            facing: [facing_of(&view), facing_of(&resources.prev_view)],
         }
     }
 }

@@ -66,7 +66,7 @@ fn req_rnd_067_neighbours_with_up_to_eight_pictures_are_one_draw_call() {
         (calls.len(), calls[0].rows.clone(), places),
         (1, 0..5, [0; 5])
     );
-    let calls = draw_calls(&mut [] as &mut [u32], |place| place, |_| picture(3));
+    let calls = draw_calls(&mut [] as &mut [u16], |place| place, |_| picture(3));
     assert!(calls.is_empty());
 }
 

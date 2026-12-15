@@ -30,6 +30,8 @@ pub(super) fn text(session: &EditorSession) -> Option<&'static str> {
         "Starting the game"
     } else if state.is_paused() {
         "Paused"
+    } else if session.game_in_viewport() {
+        "Playing"
     } else if session.game_running() {
         "Playing in the game's window"
     } else {

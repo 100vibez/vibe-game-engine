@@ -376,6 +376,7 @@
           1.0,
           1.0
         ],
+        "facing": "Entity",
         "mirror_x": false,
         "mirror_y": false,
         "picture": null,
@@ -386,6 +387,14 @@
       "fields": {
         "color": {
           "kind": "colour"
+        },
+        "facing": {
+          "kind": "choice",
+          "choices": [
+            "Entity",
+            "Camera",
+            "CameraUpright"
+          ]
         },
         "picture": {
           "kind": "asset",

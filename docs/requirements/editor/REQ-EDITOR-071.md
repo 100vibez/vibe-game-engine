@@ -49,7 +49,7 @@ The snapshot `tests/snapshots/viewport_move_gizmo.png` shows the engine's pictur
 
 ## Notes
 
-The grid and the outline are drawn by the editor into the engine's finished picture, with depth textures of the editor's own at the size of the picture. `SceneRenderer::draw_depth` fills one with the scene, for the grid and for the hidden parts of the outline, and `SceneRenderer::draw_depth_of` another with the selection alone, the mask of the outline (REQ-RND-037, ADR-0020, ADR-0096). The grid counts as a little nearer than it is, so that it is seen on a floor that lies in its plane. How the grid's lines are drawn is REQ-EDITOR-180. It is drawn over transparent things, which are not in the depth.
+The grid and the outline are drawn by the editor into the engine's finished picture, with depth textures of the editor's own at the size of the picture. `SceneRenderer::draw_depth` fills one with the scene, for the grid and for the hidden parts of the outline, and `SceneRenderer::draw_depth_of` another with the selection alone, the mask of the outline (REQ-RND-037, ADR-0020, ADR-0096). The grid counts as a little nearer than it is, so that it is seen on a floor that lies in its plane, and there its lines keep to the floor's brightness (REQ-EDITOR-180, criterion 8). How the grid's lines are drawn is REQ-EDITOR-180. It is drawn over transparent things, which are not in the depth.
 
 The markers and the gizmo are drawn with the egui painter, so they need no GPU device.
 

@@ -190,6 +190,13 @@ impl Shot {
         )
     }
 
+    /// The pixel of a world position, if it lies in the picture, away from its border.
+    pub fn pixel_inside(&self, world: Vec3) -> Option<(u32, u32)> {
+        let ndc = self.view_proj.project_point3(world);
+        let inside = ndc.x.abs() < 0.98 && ndc.y.abs() < 0.98 && ndc.z > 0.0 && ndc.z < 1.0;
+        inside.then(|| self.pixel(world))
+    }
+
     /// Average colour (0..1) of a 5x5 block around a pixel.
     pub fn color_at(&self, x: u32, y: u32) -> Vec3 {
         let mut sum = Vec3::ZERO;

@@ -187,7 +187,8 @@ impl EditorSession {
     }
 
     /// The rectangle in which the engine draws the sprite of an entity, if it draws one
-    /// (REQ-EDITOR-148).
+    /// (REQ-EDITOR-148), seen by the camera of the viewport: a sprite that faces the camera
+    /// is turned to it (REQ-RND-068).
     pub(crate) fn sprite_rect(&mut self, entity: &Visible) -> Option<SpriteRect> {
         let Look::Sprite(sprite) = &entity.look else {
             return None;
@@ -197,7 +198,8 @@ impl EditorSession {
             (None, Some(name)) => self.shapes.picture_size(name, &folder),
             _ => None,
         };
-        SpriteRect::new(sprite, &entity.place, picture)
+        let view = self.camera.view_matrix();
+        SpriteRect::new(sprite, (&entity.place, &view), picture)
     }
 
     /// The ball around each selected entity, as its centre and its radius in the world:

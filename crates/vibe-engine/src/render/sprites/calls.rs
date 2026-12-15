@@ -20,7 +20,7 @@ pub(super) struct DrawCall<'a, T> {
 /// in every frame, whatever order the sprites have.
 pub(super) fn draw_calls<'a, T: Ord, R>(
     rows: &mut [R],
-    place: impl Fn(&mut R) -> &mut u32,
+    place: impl Fn(&mut R) -> &mut u16,
     picture_of: impl Fn(usize) -> &'a T,
 ) -> Vec<DrawCall<'a, T>> {
     let mut calls = Vec::new();
@@ -48,7 +48,7 @@ pub(super) fn draw_calls<'a, T: Ord, R>(
         if last == pictures.len() {
             pictures.push(picture);
         }
-        *place(&mut rows[index]) = last as u32;
+        *place(&mut rows[index]) = last as u16;
     }
     if start < rows.len() {
         let call = close(&mut pictures, &mut rows[start..], &place);
@@ -62,13 +62,13 @@ pub(super) fn draw_calls<'a, T: Ord, R>(
 fn close<'a, T: Ord, R>(
     pictures: &mut Vec<&'a T>,
     rows: &mut [R],
-    place: impl Fn(&mut R) -> &mut u32,
+    place: impl Fn(&mut R) -> &mut u16,
 ) -> DrawCall<'a, T> {
     let mut sorted: Vec<usize> = (0..pictures.len()).collect();
     sorted.sort_by_key(|at| pictures[*at]);
-    let mut after = [0; PICTURES_PER_DRAW];
+    let mut after = [0u16; PICTURES_PER_DRAW];
     for (now, before) in sorted.iter().enumerate() {
-        after[*before] = now as u32;
+        after[*before] = now as u16;
     }
     let is_moved = sorted
         .iter()

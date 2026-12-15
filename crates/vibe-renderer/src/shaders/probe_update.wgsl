@@ -138,11 +138,16 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     var back_direction = vec3<f32>(0.0);
     var front_direction = vec3<f32>(0.0);
     var free_direction = vec3<f32>(0.0);
+    // Directions in which the probe sees the back of a face that it lies on.
+    var touching = vec3<f32>(0.0);
     for (var ray = 0u; ray < probe_grid.rays; ray = ray + 1u) {
         let distance = rays[id.x * probe_grid.rays + ray].a;
         let direction = ray_direction(ray);
         if distance < 0.0 {
             backs += 1.0;
+            if -distance <= TOUCHING {
+                touching += direction;
+            }
             if -distance < closest_back {
                 closest_back = -distance;
                 back_direction = direction;
@@ -163,8 +168,12 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     if moves < MAX_MOVES {
         var step = vec3<f32>(0.0);
         if inside {
-            // Through the closest wall, and a little further.
-            step = back_direction * (closest_back / probe_grid.spacing + 0.1);
+            // Through the closest wall, and a little further. A probe that lies on a face sees
+            // its back at distance 0 in half of all directions; the shortest way through it is
+            // then the middle of them, the normal of the face (ADR-0107).
+            let on_face = length(touching) > 1.0;
+            let through = select(back_direction, normalize(touching), on_face);
+            step = through * (closest_back / probe_grid.spacing + 0.1);
         } else if closest_front < 0.2 * probe_grid.spacing && dot(front_direction, free_direction) < 0.5 {
             // Away from a wall that is too close.
             let room = min(farthest_front / probe_grid.spacing, 1.0);

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use vibe_assets::project::{GameConfig, GameProgram};
-use vibe_engine::{BUILD_PACKS, REPORT_SHOWN, START_SCENE, WRITE_COMPONENT_TYPES};
+use vibe_engine::{BUILD_PACKS, EDITOR_CHANNEL, REPORT_SHOWN, START_SCENE, WRITE_COMPONENT_TYPES};
 use vibe_scene::COMPONENT_TYPES_FILE;
 
 use crate::game_process::program_command;
@@ -199,17 +199,31 @@ impl EditorSession {
         self.start_run(command, purpose, "Writing the component types")
     }
 
-    /// Runs `program` with [`START_SCENE`] set to `scene`, which Play wrote.
+    /// Runs `program` with [`START_SCENE`] set to `scene`, which Play wrote: for the
+    /// Viewport, with the channel of [`EDITOR_CHANNEL`], or in a window of its own when the
+    /// preferences say so (REQ-EDITOR-250).
     fn start_play_run(&mut self, program: &Path, scene: &Path) -> bool {
         let Some(mut command) = self.program_command(program) else {
             return false;
         };
         command.env(START_SCENE, scene);
-        command.env(REPORT_SHOWN, "1");
         command.env_remove(WRITE_COMPONENT_TYPES);
         command.env_remove(BUILD_PACKS);
+        if self.preferences.play.in_window {
+            command.env(REPORT_SHOWN, "1");
+            command.env_remove(EDITOR_CHANNEL);
+        } else {
+            command.env_remove(REPORT_SHOWN);
+            if !self.listen_for_viewport_game(&mut command) {
+                return false;
+            }
+        }
         self.enter_stage(Stage::Starting);
-        self.start_run(command, Purpose::Play, "Starting the game")
+        let started = self.start_run(command, Purpose::Play, "Starting the game");
+        if !started {
+            self.end_viewport_game();
+        }
+        started
     }
 
     /// The command that runs `program` for the open project, with the arguments of its

@@ -19,7 +19,7 @@ use crate::daylight::{config, sun, SUNNY};
 use crate::indirect_light::SETTLED;
 
 /// The direction in which the sun of a new scene of the editor shines.
-const SUN_DIRECTION: Vec3 = Vec3::new(-0.536, -0.742, 0.402);
+pub(crate) const SUN_DIRECTION: Vec3 = Vec3::new(-0.536, -0.742, 0.402);
 /// The side of the square of floor whose light is measured, in metres, as in the test of
 /// REQ-EDITOR-144: every view measures the same square, whatever the size of a pixel.
 const PATCH: f32 = 1.0;

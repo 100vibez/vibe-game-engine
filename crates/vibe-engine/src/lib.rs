@@ -89,6 +89,8 @@ mod scene_pack;
 mod scene_settings;
 mod scenes;
 mod sprite_animation;
+#[cfg(feature = "physics-2d")]
+mod tile_colliders;
 mod tile_layer;
 mod world_boxes;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
@@ -98,6 +100,8 @@ pub use scene_pack::{
     PackedWorld, ScenePack, ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
 };
 pub use sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
+#[cfg(feature = "physics-2d")]
+pub use tile_colliders::{TileColliders, TileCollidersPlugin};
 pub use tile_layer::TileLayer;
 pub use world_boxes::model_boxes;
 
@@ -143,7 +147,7 @@ pub mod prelude {
     // ===== SPRITES =====
     pub use crate::assets::Sheet;
     pub use crate::assets::{Tile, TileGrid};
-    pub use crate::renderer::{PictureRect, PixelArtView, Sprite};
+    pub use crate::renderer::{PictureRect, PixelArtView, Sprite, SpriteFacing};
     pub use crate::sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
     pub use crate::tile_layer::TileLayer;
 

@@ -1,6 +1,6 @@
 //! The character falls, lands, runs and jumps, and the camera follows it.
 
-use platformer::level::{self, Block};
+use platformer::level;
 use platformer::player::{self, RUN_SPEED};
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
@@ -13,6 +13,11 @@ const GRASS: f32 = 4.0;
 
 /// The height of the top of the first platform of bricks, in row 14, columns 7 to 10.
 const PLATFORM: f32 = 6.0;
+
+/// The colliders of the ground: one for each line of the grid with a piece of the outline of
+/// its tiles, and those pieces.
+const COLLIDERS: usize = 42;
+const PIECES: usize = 68;
 
 #[test]
 fn the_character_falls_and_lands_on_the_ground() {
@@ -81,13 +86,9 @@ fn it_runs_and_jumps_onto_a_platform() {
     let turned = seen(&mut app);
     assert!(turned.sprite.mirror_x);
     assert_eq!(turned.list, "run");
-    // The systems of the game have their order. Those of the physics in 2D are not ordered
-    // against those of the physics in 3D, which `Game` adds too: each simulation has its own
-    // bodies, so their order does not change what happens.
-    let unordered = app.unordered_systems();
-    assert!(unordered
-        .iter()
-        .all(|(phase, _)| *phase == Phase::FixedStep));
+    // The systems of the game have their order, also those of the physics in 2D against
+    // those of the physics in 3D, which `Game` adds too.
+    assert_eq!(app.unordered_systems(), []);
 }
 
 #[test]
@@ -113,40 +114,27 @@ fn a_fall_into_the_pit_starts_again() {
 }
 
 #[test]
-fn the_ground_has_one_collider_for_each_block_of_its_tiles() {
+fn the_ground_has_the_colliders_that_the_engine_makes_from_its_tiles() {
     let mut app = loaded();
-    let path = format!("{}/level/ground.vtiles", platformer::ASSETS);
-    let text = std::fs::read_to_string(path).expect("the tiles of the ground");
-    let ground = TileGrid::parse(&text).expect("tiles");
-    let solid = |column, row| ground.tile(column, row).is_some();
-    let blocks = level::blocks(solid, ground.columns(), ground.rows());
-
     let world = app.world_mut();
-    let mut colliders = world.query::<(&Transform, &physics::Collider, &physics::RigidBodyType)>();
-    let mut found: Vec<(Vec2, Vec2)> = colliders
+    let mut grounds = world.query_filtered::<Entity, With<level::Ground>>();
+    let ground = grounds.iter(world).next().expect("the ground");
+    let mut colliders = world.query::<(&Parent, &physics::Collider)>();
+    let segments: Vec<Vec<[Vec2; 2]>> = colliders
         .iter(world)
-        .filter(|(_, _, body)| **body == physics::RigidBodyType::Static)
-        .map(|(place, collider, _)| match &collider.shape {
-            physics::ColliderShape::Box { half_extents } => {
-                (place.position.truncate(), *half_extents)
-            }
-            other => panic!("a collider of the ground is a box, not {other:?}"),
+        .filter(|(parent, _)| parent.get() == ground)
+        .map(|(_, collider)| match &collider.shape {
+            physics::ColliderShape::Segments { segments } => segments.clone(),
+            other => panic!("a collider of the ground has segments, not {other:?}"),
         })
         .collect();
-    let corner = Vec2::new(0.0, level::SIZE.y);
-    let mut expected: Vec<(Vec2, Vec2)> = blocks.iter().map(|b| b.in_world(corner)).collect();
-    let order = |a: &(Vec2, Vec2), b: &(Vec2, Vec2)| a.0.to_array().partial_cmp(&b.0.to_array());
-    found.sort_by(|a, b| order(a, b).expect("numbers"));
-    expected.sort_by(|a, b| order(a, b).expect("numbers"));
-    assert_eq!(found, expected);
-    // The 444 solid tiles are 21 boxes, and the first platform is one of them.
-    assert_eq!(blocks.len(), 21);
-    assert!(blocks.contains(&Block {
-        row: 14,
-        column: 7,
-        columns: 4,
-        rows: 1
-    }));
+    // The outline of the 444 solid tiles: one collider for each line of the grid that has a
+    // piece of it, and a piece for each straight stretch of it.
+    assert_eq!(segments.len(), COLLIDERS);
+    assert_eq!(segments.iter().map(Vec::len).sum::<usize>(), PIECES);
+    // The top of the first platform, in the plane of the layer, whose corner is at 0, 20.
+    let platform = [Vec2::new(7.0, -14.0), Vec2::new(11.0, -14.0)];
+    assert!(segments.iter().flatten().any(|piece| *piece == platform));
 }
 
 #[test]

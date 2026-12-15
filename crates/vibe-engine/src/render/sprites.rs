@@ -14,7 +14,7 @@ use vibe_renderer::{
 
 use calls::draw_calls;
 
-use super::extraction::{ArtGrid, CameraData, ExtractedSprites, SpriteToDraw};
+use super::extraction::{CameraData, ExtractedSprites, SpriteToDraw};
 use super::tiles::{between_sprites, BlockToDraw, SceneTiles, Shows};
 
 /// What the sprites are drawn with, and those of the frame before.
@@ -102,7 +102,7 @@ impl SceneSprites {
                 picture.is_none_or(|at| !waits[at as usize])
             });
         }
-        let mut rows = on_gpu.rows(data, &order, camera.art_grid.as_ref());
+        let mut rows = on_gpu.rows(data, &order, camera);
         let mut runs = on_gpu.runs(gpu.0, data, &order, &mut rows);
         self.tiles.update(gpu, &data.layers);
         if !data.layers.is_empty() {
@@ -157,14 +157,9 @@ impl OnGpu {
     }
 
     /// The rows of the sprites in their order, on the grid of the camera if it has one.
-    fn rows(
-        &self,
-        data: &ExtractedSprites,
-        order: &[u32],
-        grid: Option<&ArtGrid>,
-    ) -> Vec<SpriteRow> {
+    fn rows(&self, data: &ExtractedSprites, order: &[u32], camera: &CameraData) -> Vec<SpriteRow> {
         let sorted = order.iter().map(|index| &data.sprites[*index as usize]);
-        let Some(grid) = grid else {
+        let Some(grid) = camera.art_grid.as_ref() else {
             return sorted.map(|sprite| sprite.row).collect();
         };
         // Without its picture a sprite is one pixel large.
@@ -177,8 +172,15 @@ impl OnGpu {
                 [_, _, 0, _] => sprite.picture.map_or(NO_PICTURE, |at| sizes[at as usize]),
                 [_, _, width, height] => [width, height],
             };
+            // One that faces the camera is put on the grid as the shader turns it, and keeps
+            // its sides in the plane it faces.
+            let seen = row.place_seen_from(&camera.view);
+            let anchor = grid.place(&seen, row.anchor, size).anchor;
             SpriteRow {
-                place: grid.place(&row.place, row.anchor, size),
+                place: SpritePlace {
+                    anchor,
+                    ..row.place
+                },
                 ..row
             }
         };

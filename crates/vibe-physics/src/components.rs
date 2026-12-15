@@ -47,6 +47,10 @@ mod dim2 {
         ConvexPolygon { points: Vec<Vec2> },
         /// Line segment.
         Segment { a: Vec2, b: Vec2 },
+        /// Several line segments, each from one point to another, as one collider: an
+        /// outline, such as that of the tiles of a map (REQ-PHYS-029). With no segments it
+        /// gives no collider.
+        Segments { segments: Vec<[Vec2; 2]> },
         /// Triangle.
         Triangle { a: Vec2, b: Vec2, c: Vec2 },
     }

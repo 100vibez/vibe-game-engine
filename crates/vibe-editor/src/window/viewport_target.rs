@@ -32,6 +32,14 @@ pub struct ViewportTarget {
     texture_id: egui::TextureId,
     /// The GPU and the backend, for the statistics (REQ-EDITOR-146).
     adapter: String,
+    /// The texture of the newest frame of a game in the Viewport, as egui shows it.
+    game: Option<GameFrame>,
+}
+
+/// The newest frame of a game in the Viewport, registered with egui (REQ-EDITOR-250).
+struct GameFrame {
+    texture: wgpu::Texture,
+    id: egui::TextureId,
 }
 
 /// What an outline was worked out for: the entities, the size of the picture, the pixels to
@@ -76,9 +84,11 @@ impl ViewportTarget {
         let textures = Textures::new(&device, size);
         let texture_id =
             painter.register_native_texture(&device, &textures.shown, wgpu::FilterMode::Linear);
+        let mut grid = GridRenderer::new(&device, COLOR_FORMAT);
+        grid.set_depth(&device, &textures.depth);
         Ok(Self {
             scene: ScenePicture::new(gpu, COLOR_FORMAT)?,
-            grid: GridRenderer::new(&device, COLOR_FORMAT),
+            grid,
             outline: OutlineRenderer::new(&device, COLOR_FORMAT),
             outlined: None,
             marker_depth: MarkerDepth::new(&device),
@@ -88,6 +98,7 @@ impl ViewportTarget {
             textures,
             texture_id,
             adapter,
+            game: None,
         })
     }
 
@@ -102,6 +113,10 @@ impl ViewportTarget {
     /// Returns whether the interface has to be drawn once more, because the picture has
     /// something to say that the interface did not show yet, or has not settled.
     pub fn render(&mut self, painter: &mut EguiPainter, shell: &mut EditorShell) -> bool {
+        if shell.session.game_in_viewport() {
+            self.show_game(painter, shell);
+            return false;
+        }
         self.follow_size(painter, shell.viewport.size_px);
         let first = shell.viewport.texture.replace(self.texture_id).is_none();
 
@@ -130,6 +145,43 @@ impl ViewportTarget {
         first || news || markers || !self.scene.is_settled()
     }
 
+    /// Shows the newest frame of the game in the Viewport, when one came: the game draws
+    /// there, and the scene is not drawn.
+    fn show_game(&mut self, painter: &mut EguiPainter, shell: &mut EditorShell) {
+        let (device, queue) = (&self.device, &self.queue);
+        let shown = shell
+            .session
+            .show_game_frame(|frames, slot| frames.show(device, queue, slot));
+        let Some(texture) = shown else {
+            return;
+        };
+        shell
+            .viewport
+            .game_stats
+            .frame_presented(std::time::Instant::now());
+        if self
+            .game
+            .as_ref()
+            .is_some_and(|game| game.texture == texture)
+        {
+            return;
+        }
+        let view = texture.create_view(&wgpu::TextureViewDescriptor {
+            format: Some(SHOWN_FORMAT),
+            ..Default::default()
+        });
+        let filter = wgpu::FilterMode::Linear;
+        let id = match self.game.take() {
+            Some(game) => {
+                painter.update_native_texture(&self.device, &view, filter, game.id);
+                game.id
+            }
+            None => painter.register_native_texture(&self.device, &view, filter),
+        };
+        shell.viewport.game_texture = Some(id);
+        self.game = Some(GameFrame { texture, id });
+    }
+
     /// Takes textures of another size when the pane has another one. A pane with no area
     /// keeps the last size.
     fn follow_size(&mut self, painter: &mut EguiPainter, wanted: [u32; 2]) {
@@ -138,6 +190,7 @@ impl ViewportTarget {
         }
         self.size = wanted;
         self.textures = Textures::new(&self.device, wanted);
+        self.grid.set_depth(&self.device, &self.textures.depth);
         painter.update_native_texture(
             &self.device,
             &self.textures.shown,
@@ -255,13 +308,11 @@ impl ViewportTarget {
                 },
                 depth_slice: None,
             })],
+            // Read-only: the grid reads the depth in its shader too, and the outline and the markers
+            // read it after.
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &self.textures.depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    // The outline reads it after.
-                    store: wgpu::StoreOp::Store,
-                }),
+                depth_ops: None,
                 stencil_ops: None,
             }),
             ..Default::default()

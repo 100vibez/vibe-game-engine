@@ -10,11 +10,13 @@
 //! directory cannot be determined.
 
 mod markers;
+mod play;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub use markers::{IconSize, MarkerGroup, MarkerPreferences};
+pub use play::{PlayPreferences, DEFAULT_RELEASE_KEYS};
 
 /// Maximum number of recent files to track.
 const MAX_RECENT_FILES: usize = 10;
@@ -251,6 +253,11 @@ pub struct EditorPreferences {
     /// Which markers the viewport shows, and how large (REQ-EDITOR-158).
     #[serde(default)]
     pub markers: MarkerPreferences,
+
+    /// How Play shows the game, and the keys that take the input back from it
+    /// (REQ-EDITOR-250, REQ-EDITOR-252).
+    #[serde(default)]
+    pub play: PlayPreferences,
 }
 
 impl Default for EditorPreferences {
@@ -265,6 +272,7 @@ impl Default for EditorPreferences {
             project: ProjectPreferences::default(),
             pane_layout: None,
             markers: MarkerPreferences::default(),
+            play: PlayPreferences::default(),
         }
     }
 }

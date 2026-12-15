@@ -1,8 +1,8 @@
 //! A body falls onto a box in the plane, and bodies of 2D and of 3D share an app
-//! (REQ-PHYS-007, criteria 1 to 3).
+//! (REQ-PHYS-007, criteria 1 to 3 and 6).
 
 use glam::{Quat, Vec2, Vec3};
-use vibe_core::{App, CorePlugin, StepPoses, Transform};
+use vibe_core::{App, CorePlugin, Phase, StepPoses, Transform};
 
 use super::{app, app_without_gravity, physics, steps};
 use crate::{Collider, PhysicsPlugin, RigidBodyType, Velocity};
@@ -125,4 +125,45 @@ fn req_phys_007_bodies_of_2d_and_3d_fall_in_one_app() {
     assert_eq!(round_world.body_handle(flat), None);
     assert_eq!(flat_world.bodies().len(), 2);
     assert_eq!(round_world.bodies().len(), 2);
+}
+
+/// An app with the plugins of physics: `true` for that of 2D, `false` for that of 3D, in
+/// the order given. It reports systems with no order between them.
+fn app_with_plugins(two_d: &[bool]) -> App {
+    let mut app = App::new();
+    app.add_plugin(CorePlugin);
+    for &two_d in two_d {
+        if two_d {
+            app.add_plugin(PhysicsPlugin);
+        } else {
+            app.add_plugin(vibe_physics::PhysicsPlugin);
+        }
+    }
+    app.check_order(true);
+    app
+}
+
+#[test]
+fn req_phys_007_the_systems_of_2d_run_after_those_of_3d() {
+    // The order in which the plugins are added does not matter.
+    for plugins in [[false, true], [true, false]] {
+        let mut app = app_with_plugins(&plugins);
+
+        assert_eq!(app.unordered_systems(), []);
+        let systems = app.systems();
+        let (_, fixed) = systems
+            .iter()
+            .find(|(phase, _)| *phase == Phase::FixedStep)
+            .expect("the phase has systems");
+        let of_2d = |name: &String| name.contains("vibe_physics_2d::");
+        let first_2d = fixed.iter().position(of_2d).expect("2D has systems");
+        assert!(first_2d > 0, "{fixed:?}");
+        assert!(fixed[first_2d..].iter().all(of_2d), "{fixed:?}");
+    }
+    // With one of the two, the order is that of one crate.
+    for plugins in [[true], [false]] {
+        let mut app = app_with_plugins(&plugins);
+        assert_eq!(app.unordered_systems(), []);
+        app.update();
+    }
 }

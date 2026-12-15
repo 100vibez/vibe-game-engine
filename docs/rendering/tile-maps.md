@@ -77,6 +77,10 @@ fn dig(mut layers: Query<&mut TileLayer>) {
 
 `layer.tile(&grid, column, row)` reads the tile that is drawn there, with the changes of the game. The grid is that of the file, in `Assets<TileGrid>`, and its handle is in `TileLayerAssets`. The changes are not written into scene files.
 
+## Solid tiles
+
+With the feature `physics-2d` of `vibe-engine`, the component `TileColliders` makes every tile of a layer solid for the physics in 2D, and makes its colliders again around a tile that `set_tile` makes empty or solid. See [Colliders from tile maps](../systems/physics.md#colliders-from-tile-maps).
+
 ## What it costs
 
 The renderer cuts a layer into blocks of 16 × 16 tiles. Each block is made once, kept on the GPU and drawn with one call; blocks outside the view are not drawn. A changed tile makes its block again: 256 rows of 72 bytes, whatever the size of the map. A world without layers does no work for them.

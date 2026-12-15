@@ -15,6 +15,16 @@ struct SpriteViews {
     target_size: vec4<f32>,
     // Towards the camera along its view (xyz), and 1 for an orthographic camera (w)
     toward_viewer: vec4<f32>,
+    // For sprites that face the camera: its right and its up, and a level right for those that
+    // stand upright. Now (0) and in the frame before (1)
+    facing: array<Facing, 2>,
+}
+
+// NOTE: This struct must match facing_of in pass/sprite_pass.rs exactly!
+struct Facing {
+    right: vec4<f32>,
+    up: vec4<f32>,
+    level_right: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> views: SpriteViews;
@@ -44,6 +54,9 @@ const MAX_LIGHT: f32 = 65504.0;
 const MARGIN: f32 = 2.0;
 // A part of a smaller version below this is rounding.
 const ROUNDING: f32 = 1.0 / 256.0;
+// Where a sprite is turned to. NOTE: The numbers must match SpriteFacing in sprite/facing.rs!
+const FACING_CAMERA: u32 = 1u;
+const FACING_CAMERA_UPRIGHT: u32 = 2u;
 
 // NOTE: This struct must match SpriteRow in sprite/row.rs exactly!
 struct Sprite {
@@ -56,8 +69,8 @@ struct Sprite {
     // Left, top, width and height in the picture. A width of 0 is the whole picture
     @location(4) rect: vec4<u32>,
     @location(5) color: vec4<f32>,
-    // Which picture of the draw call it shows
-    @location(6) picture: u32,
+    // Which picture of the draw call it shows (x), and where it is turned to (y)
+    @location(6) kind: vec2<u32>,
 }
 
 // Where the sprite was in the frame before. NOTE: It must match SpritePlace in sprite/row.rs!
@@ -143,7 +156,26 @@ fn picture_read(picture: u32, place: vec2<f32>, version: f32) -> vec4<f32> {
 }
 
 fn size_of(sprite: Sprite) -> vec2<f32> {
-    return vec2<f32>(select(sprite.rect.zw, picture_size(sprite.picture, 0u), sprite.rect.z == 0u));
+    return vec2<f32>(select(sprite.rect.zw, picture_size(sprite.kind.x, 0u), sprite.rect.z == 0u));
+}
+
+/// A side of a pixel of a sprite in the world, in the frame `when` (0 now, 1 before). That of a
+/// sprite that faces the camera is in the plane that it faces: x to the right and y up.
+fn in_world(side: vec3<f32>, facing: u32, when: u32) -> vec3<f32> {
+    let axes = views.facing[when];
+    switch facing {
+        case FACING_CAMERA: { return axes.right.xyz * side.x + axes.up.xyz * side.y; }
+        case FACING_CAMERA_UPRIGHT: {
+            return axes.level_right.xyz * side.x + vec3<f32>(0.0, side.y, 0.0);
+        }
+        default: { return side; }
+    }
+}
+
+/// The sides of a pixel of a sprite in the world now: to the right, and down.
+fn sides_of(sprite: Sprite) -> array<vec3<f32>, 2> {
+    let facing = sprite.kind.y;
+    return array<vec3<f32>, 2>(in_world(sprite.right, facing, 0u), in_world(sprite.down, facing, 0u));
 }
 
 /// The smallest version of the picture in which no pixel holds something of both sides of an
@@ -165,7 +197,8 @@ fn corner_of(index: u32) -> vec2<f32> {
 }
 
 fn vertex_at(index: u32, sprite: Sprite, corner: vec2<f32>) -> SpriteVertex {
-    let size = picture_size(sprite.picture, 0u);
+    let picture = sprite.kind.x;
+    let size = picture_size(picture, 0u);
     let whole = sprite.rect.z == 0u;
     let first = select(sprite.rect.xy, vec2<u32>(0u), whole);
     // Outside the picture, the pixels at its edge go on.
@@ -173,10 +206,11 @@ fn vertex_at(index: u32, sprite: Sprite, corner: vec2<f32>) -> SpriteVertex {
     let end = clamp(first + select(sprite.rect.zw, size, whole), start + 1u, size);
     let versions = min(
         min(smallest_version(start.x, end.x, size.x), smallest_version(start.y, end.y, size.y)),
-        picture_versions(sprite.picture) - 1u,
+        picture_versions(picture) - 1u,
     );
     let local = (corner - sprite.anchor) * size_of(sprite);
-    let world = sprite.place + sprite.right * local.x + sprite.down * local.y;
+    let sides = sides_of(sprite);
+    let world = sprite.place + sides[0] * local.x + sides[1] * local.y;
 
     var out: SpriteVertex;
     out.clip_position = views.drawn * vec4<f32>(world, 1.0);
@@ -184,9 +218,9 @@ fn vertex_at(index: u32, sprite: Sprite, corner: vec2<f32>) -> SpriteVertex {
     out.world_position = world;
     out.color = sprite.color;
     out.part = vec4<f32>(vec2<f32>(start), vec2<f32>(end));
-    let nearest = ((index / 6u) >> sprite.picture) & 1u;
+    let nearest = ((index / 6u) >> picture) & 1u;
     out.reading = vec2<f32>(f32(versions), f32(nearest));
-    out.picture = sprite.picture;
+    out.picture = picture;
     return out;
 }
 
@@ -214,16 +248,19 @@ fn vs_moving(
     var corner = corner_of(index);
     let clip = vertex_at(index, sprite, corner).clip_position;
     if clip.w > 1e-4 {
+        let sides = sides_of(sprite);
         let pixels = vec2<f32>(
-            pixels_along(clip, sprite.right * size.x),
-            pixels_along(clip, sprite.down * size.y),
+            pixels_along(clip, sides[0] * size.x),
+            pixels_along(clip, sides[1] * size.y),
         );
         // A sprite that is seen from its side gets no endless quad.
         corner += (corner * 2.0 - 1.0) * min(MARGIN / max(pixels, vec2<f32>(1e-6)), vec2<f32>(8.0));
     }
     let drawn = vertex_at(index, sprite, corner);
     let local = (corner - sprite.anchor) * size;
-    let was = before.place + before.right * local.x + before.down * local.y;
+    let facing = sprite.kind.y;
+    let was = before.place + in_world(before.right, facing, 1u) * local.x
+        + in_world(before.down, facing, 1u) * local.y;
 
     var out: MovingVertex;
     out.clip_position = drawn.clip_position;

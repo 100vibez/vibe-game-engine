@@ -37,6 +37,7 @@ pub(crate) fn name(shape: &ColliderShape) -> &'static str {
         ColliderShape::Capsule { .. } => "Capsule",
         ColliderShape::ConvexPolygon { .. } => "ConvexPolygon",
         ColliderShape::Segment { .. } => "Segment",
+        ColliderShape::Segments { .. } => "Segments",
         ColliderShape::Triangle { .. } => "Triangle",
     }
 }
@@ -109,6 +110,13 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
         ColliderShape::ConvexPolygon { points } if points.len() < 3 => return None,
         ColliderShape::ConvexPolygon { points } => SharedShape::convex_hull(points)?,
         ColliderShape::Segment { a, b } => SharedShape::segment(*a, *b),
+        ColliderShape::Segments { segments } if segments.is_empty() => return None,
+        ColliderShape::Segments { segments } => {
+            let points = segments.iter().flatten().copied().collect();
+            let count = u32::try_from(segments.len()).ok()?;
+            let ends = (0..count).map(|index| [2 * index, 2 * index + 1]);
+            SharedShape::polyline(points, Some(ends.collect()))
+        }
         ColliderShape::Triangle { a, b, c } => SharedShape::triangle(*a, *b, *c),
     };
     Some(built)

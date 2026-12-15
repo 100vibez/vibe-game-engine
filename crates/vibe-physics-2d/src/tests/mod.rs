@@ -1,6 +1,6 @@
-//! The tests of `vibe-physics-2d` (REQ-PHYS-007): a body that falls onto a box, a world with
-//! bodies of both crates, and the criteria of REQ-PHYS-008 and REQ-PHYS-012 with the 2D
-//! components.
+//! The tests of `vibe-physics-2d` (REQ-PHYS-007): a body that falls onto a box, an app with
+//! the bodies and the systems of both crates, and the criteria of REQ-PHYS-008 and
+//! REQ-PHYS-012 with the 2D components.
 //!
 //! They are tests of the library, not of a folder `tests`, so that the test job of every pull
 //! request runs them (`cargo nextest run --all-features --lib`).
@@ -8,6 +8,7 @@
 mod falling;
 mod invalid_shapes;
 mod modifiers;
+mod segments;
 
 use glam::Vec2;
 use vibe_core::ecs::Entity;

@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
+use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::WindowId;
 
@@ -316,6 +316,21 @@ impl ApplicationHandler for App {
         }
         // Any other event may change what is shown.
         self.next_redraw = Some(Instant::now());
+    }
+
+    /// Hands the motion of the mouse to a game in the Viewport that has the input; the
+    /// window does not report it while the pointer is held in place.
+    fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {
+        let DeviceEvent::MouseMotion { delta } = event else {
+            return;
+        };
+        let Some(gpu) = self.gpu.as_mut() else {
+            return;
+        };
+        if self.shell.session.game_has_input() {
+            gpu.on_mouse_motion(delta);
+            self.next_redraw = Some(Instant::now());
+        }
     }
 
     /// Asks for the frame that is due, ends a run whose time is over, and otherwise lets the

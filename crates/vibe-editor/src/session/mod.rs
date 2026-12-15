@@ -40,6 +40,7 @@ mod values;
 mod view_flags;
 mod view_mode;
 mod viewport;
+mod viewport_game;
 mod work;
 
 use std::path::{Path, PathBuf};
@@ -141,6 +142,8 @@ pub struct EditorSession {
     saved_play_state: Option<SavedPlayState>,
     /// The program of the game that runs, for Play or for the component types.
     game: Option<game::GameRun>,
+    /// The game that Play shows in the Viewport (ADR-0076).
+    viewport_game: Option<viewport_game::ViewportGame>,
     /// What Play, Build or another task does until the game runs or the work is done.
     task: Option<activity::Activity>,
     /// How the last task ended, for the interface to say.
@@ -209,6 +212,7 @@ impl EditorSession {
             play_state: PlayState::default(),
             saved_play_state: None,
             game: None,
+            viewport_game: None,
             task: None,
             task_end: None,
             task_list: tasks::TaskList::default(),

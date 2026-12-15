@@ -53,8 +53,9 @@ the samples in the shared source are for 3D.
 
 A game that has both adds both plugins, `vibe_physics::PhysicsPlugin` and
 `vibe_physics_2d::PhysicsPlugin`. A body is simulated by the crate whose `RigidBodyType` and
-`Collider` it has, and bodies of the two crates do not touch. `vibe-engine` does not re-export
-this crate: a game that wants it depends on it.
+`Collider` it has, and bodies of the two crates do not touch. In each fixed step the systems of
+2D run after those of 3D (the groups `vibe_core::PhysicsSystems::Dim3` and `Dim2`).
+`vibe-engine` does not re-export this crate: a game that wants it depends on it.
 
 ## License
 
