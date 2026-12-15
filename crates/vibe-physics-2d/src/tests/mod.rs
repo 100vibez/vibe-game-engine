@@ -1,13 +1,16 @@
 //! The tests of `vibe-physics-2d` (REQ-PHYS-007): a body that falls onto a box, an app with
 //! the bodies and the systems of both crates, and the criteria of REQ-PHYS-008 and
-//! REQ-PHYS-012 with the 2D components.
+//! REQ-PHYS-012 with the 2D components. Also the character controller in 2D
+//! (REQ-PHYS-030) and the one-way colliders (REQ-PHYS-031).
 //!
 //! They are tests of the library, not of a folder `tests`, so that the test job of every pull
 //! request runs them (`cargo nextest run --all-features --lib`).
 
+mod character;
 mod falling;
 mod invalid_shapes;
 mod modifiers;
+mod one_way;
 mod segments;
 
 use glam::Vec2;

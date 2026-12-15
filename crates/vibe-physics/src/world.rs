@@ -37,6 +37,12 @@ pub struct PhysicsWorld {
     pub(crate) before_step: Vec<crate::step_poses::BeforeStep>,
     // The entities that the last step recorded in `vibe_core::StepPoses`.
     pub(crate) recorded: Vec<Entity>,
+
+    // The one-way colliders with their normals, and the bodies that pass them (REQ-PHYS-031).
+    #[cfg(dim2)]
+    pub(crate) one_way: HashMap<ColliderHandle, glam::Vec2>,
+    #[cfg(dim2)]
+    pub(crate) passing: std::collections::HashSet<RigidBodyHandle>,
 }
 vibe_core::resource!(PhysicsWorld);
 
@@ -70,6 +76,10 @@ impl PhysicsWorld {
             seen_velocities: HashMap::new(),
             before_step: Vec::new(),
             recorded: Vec::new(),
+            #[cfg(dim2)]
+            one_way: HashMap::new(),
+            #[cfg(dim2)]
+            passing: std::collections::HashSet::new(),
         }
     }
 

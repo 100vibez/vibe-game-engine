@@ -30,12 +30,13 @@ pub mod advanced {
 }
 
 mod changes;
-#[cfg(dim3)]
 mod character;
 mod components;
 mod config;
 mod events;
 mod modifiers;
+#[cfg(dim2)]
+mod one_way;
 mod place;
 mod plugin;
 mod query;
@@ -50,7 +51,6 @@ pub mod prelude {
     //! Convenient re-exports for common usage.
 
     pub use crate::changes::{sync_changed_transforms, sync_changed_velocities};
-    #[cfg(dim3)]
     pub use crate::character::{
         move_characters, CharacterController, CharacterMotion, CharacterState,
     };
@@ -58,6 +58,8 @@ pub mod prelude {
     pub use crate::config::PhysicsConfig;
     pub use crate::events::*;
     pub use crate::modifiers::{sync_body_modifiers, sync_collision_groups};
+    #[cfg(dim2)]
+    pub use crate::one_way::{sync_one_way, OneWay, PassOneWay};
     pub use crate::plugin::{PhysicsPlugin, PhysicsPluginWithConfig};
     pub use crate::query::{QueryFilter, RayHit, ShapeHit};
     pub use crate::step::physics_step;
@@ -67,12 +69,13 @@ pub mod prelude {
 }
 
 pub use changes::{sync_changed_transforms, sync_changed_velocities};
-#[cfg(dim3)]
 pub use character::{move_characters, CharacterController, CharacterMotion, CharacterState};
 pub use components::*;
 pub use config::*;
 pub use events::*;
 pub use modifiers::{sync_body_modifiers, sync_collision_groups};
+#[cfg(dim2)]
+pub use one_way::{sync_one_way, OneWay, PassOneWay};
 pub use plugin::*;
 pub use query::{QueryFilter, RayHit, ShapeHit};
 pub use step::physics_step;

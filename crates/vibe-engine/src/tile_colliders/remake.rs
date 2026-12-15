@@ -12,7 +12,7 @@ use vibe_assets::{AssetId, Assets, Tile, TileGrid};
 use vibe_core::components::Parent;
 use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut};
 use vibe_core::Transform;
-use vibe_physics_2d::{Collider, ColliderShape};
+use vibe_physics_2d::{Collider, ColliderShape, OneWay};
 
 use super::outline::{ends, lines_around, Grid, Line, Piece};
 use super::TileColliders;
@@ -28,6 +28,7 @@ struct Basis {
     grid: AssetId,
     tile: Vec2,
     friction: u32,
+    one_way: bool,
     place: Mat4,
 }
 
@@ -136,6 +137,7 @@ fn basis(
         grid,
         tile,
         friction: colliders.friction.to_bits(),
+        one_way: colliders.one_way,
         place,
     })
 }
@@ -160,7 +162,8 @@ impl Made {
         };
         let solid = layer.solid();
         for line in solid.lines() {
-            made.remake_line(commands, layer.entity, line, solid.pieces_on(line));
+            let pieces = made.pieces(&solid, line);
+            made.remake_line(commands, layer.entity, line, pieces);
         }
         log::debug!(
             "made {} colliders for the tiles of {:?}",
@@ -184,8 +187,20 @@ impl Made {
         self.changes = Arc::clone(now);
         let solid = layer.solid();
         for line in lines {
-            self.remake_line(commands, layer.entity, line, solid.pieces_on(line));
+            let pieces = self.pieces(&solid, line);
+            self.remake_line(commands, layer.entity, line, pieces);
         }
+    }
+
+    /// The pieces of the outline on a line that are colliders: all of them, or for one-way
+    /// tiles the upper edges, which have solid tiles under them.
+    fn pieces<F: Fn(u32, u32) -> bool>(&self, solid: &Grid<F>, line: Line) -> Vec<Piece> {
+        let mut pieces = solid.pieces_on(line);
+        if self.basis.one_way {
+            let upper = |piece: &Piece| matches!(line, Line::Across(_)) && !piece.solid_before;
+            pieces.retain(upper);
+        }
+        pieces
     }
 
     /// Gives a line the collider of the pieces `now`: the one it has with a new shape, a new
@@ -204,11 +219,14 @@ impl Made {
                 commands.insert(entity, self.collider(line, &now));
                 entity
             }
-            None => commands.spawn((
-                Transform::IDENTITY,
-                Parent(layer),
-                self.collider(line, &now),
-            )),
+            None => {
+                let collider = self.collider(line, &now);
+                let entity = commands.spawn((Transform::IDENTITY, Parent(layer), collider));
+                if self.basis.one_way {
+                    commands.insert(entity, OneWay::default());
+                }
+                entity
+            }
         };
         self.lines.insert(line, (now, entity));
     }

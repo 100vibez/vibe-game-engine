@@ -5,10 +5,11 @@
 //! move left, so the box got half the speed of the character. This push is from the
 //! velocity that the character wants, as two bodies that meet without bouncing.
 
-use glam::Vec3;
-use rapier3d::control::CharacterCollision;
-use rapier3d::dynamics::{RigidBodyHandle, RigidBodySet};
-use rapier3d::geometry::ColliderSet;
+use crate::rapier::control::CharacterCollision;
+use crate::rapier::dynamics::{RigidBodyHandle, RigidBodySet};
+use crate::rapier::geometry::ColliderSet;
+
+use super::Vector;
 
 /// Gives each dynamic body that the character with `mass` ran into the impulse that makes
 /// its point of contact move away at the `velocity` of the character, as far as their two
@@ -16,7 +17,7 @@ use rapier3d::geometry::ColliderSet;
 pub(super) fn push(
     (bodies, colliders): (&mut RigidBodySet, &ColliderSet),
     hits: &[CharacterCollision],
-    velocity: Vec3,
+    velocity: Vector,
     mass: f32,
 ) {
     let mut pushed: Vec<RigidBodyHandle> = Vec::new();
