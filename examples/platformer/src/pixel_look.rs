@@ -3,7 +3,7 @@
 //!
 //! The engine draws menus and texts over the picture at the size of the window, in its units.
 //! The picture of the game is shown as large as whole pixels allow ([`crate::VIEW`]), so
-//! [`fit_to_screen`] sets every length to as many pixels of the screen as a pixel of the
+//! `fit_to_screen` sets every length to as many pixels of the screen as a pixel of the
 //! pictures is there. The letters of the font are 8 of its pixels high with the space below
 //! them, and are drawn at 8, 16 or 24 times that, so their edges are on the pixels of the
 //! screen.

@@ -4,7 +4,7 @@
 //! The engine moves the focus with the arrows and Tab, presses with Enter, Space or the
 //! mouse, and Escape presses Resume. The menus are not modal: they take only the keys that
 //! they use, so the game sees W and S and moves the focus with them too
-//! ([`focus_with_w_and_s`]). While a menu is shown, the systems of the character do
+//! (`focus_with_w_and_s`). While a menu is shown, the systems of the character do
 //! nothing. The game shows the menus of its [`Mode`], acts on the pressed buttons and plays
 //! a sound when the focus moves and when a button is pressed.
 

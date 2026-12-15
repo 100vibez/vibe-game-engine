@@ -1,7 +1,7 @@
 //! The sounds and the music, made by `make_sounds.py`.
 //!
 //! An effect is an entity with an [`AudioSource`] that the game spawns when something happens,
-//! and despawns when the sound is over ([`end_effects`]). The music is one entity that loops
+//! and despawns when the sound is over (`end_effects`). The music is one entity that loops
 //! the piece of the [`Mode`]: the title, or the level; it is quieter while the game is paused.
 //! Every file is held from the start, so that the first jump is heard at once.
 
