@@ -25,6 +25,7 @@ mod cargo;
 mod progress;
 mod stop;
 mod types_record;
+mod viewport;
 
 /// How long a test waits for the program before it fails.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(60);

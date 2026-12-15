@@ -165,7 +165,7 @@ impl Sprites {
 pub(crate) const ROW_LAYOUT: wgpu::VertexBufferLayout<'static> =
     instances::<SpriteRow>(&wgpu::vertex_attr_array![
         0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 3 => Float32x2, 4 => Uint16x4,
-        5 => Float32x4, 6 => Uint32
+        5 => Float32x4, 6 => Uint16x2
     ]);
 
 /// How the shader reads the [`SpritePlace`] of the frame before.

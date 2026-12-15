@@ -55,6 +55,22 @@ impl EditorShell {
         ui.separator();
         self.autosave_item(ui);
         self.autosave_interval_menu(ui);
+        ui.separator();
+        self.play_in_window_item(ui);
+    }
+
+    /// Settings > Play in a Window: shown selected while Play shows the game in a window of
+    /// its own, not in the Viewport (REQ-EDITOR-250).
+    fn play_in_window_item(&mut self, ui: &mut egui::Ui) {
+        let on = self.session.preferences.play.in_window;
+        let item = ui.add(egui::Button::selectable(on, "Play in a Window"));
+        let item = item.on_hover_text(
+            "Show the game in a window of its own, not in the Viewport, for a game that needs \
+             one, such as one in full screen",
+        );
+        if item.clicked() {
+            self.session.set_play_in_window(!on);
+        }
     }
 
     /// The File menu: projects, the build, scenes and Exit.

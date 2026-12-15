@@ -21,7 +21,7 @@ scene.spawn("Hero").position(2.0, 0.0, 0.1).component("Sprite", &hero).build();
 
 The example `sprite-game` is a whole game of sprites: [A Small 2D Game](../getting-started/a-small-2d-game.md).
 
-`Transform` gives the place, the turn and the scale, as for every entity. Without a rotation the sprite lies in the plane of X and Y and is seen from +Z: to the right is +X, and up is +Y. From behind it is seen mirrored.
+`Transform` gives the place, the turn and the scale, as for every entity. Without a rotation the sprite lies in the plane of X and Y and is seen from +Z: to the right is +X, and up is +Y. From behind it is seen mirrored. A sprite can also [face the camera](#sprites-that-face-the-camera).
 
 | Field | Meaning | Default | Set with |
 |---|---|---|---|
@@ -31,6 +31,7 @@ The example `sprite-game` is a whole game of sprites: [A Small 2D Game](../getti
 | `anchor` | The point of the sprite that is at the place of the entity, as parts of its width and height from the top left corner. `[0.5, 1.0]` is the middle of the lower edge. It can be outside the sprite | `[0.5, 0.5]` | `with_anchor` |
 | `color` | Multiplies the colours and the transparency of the picture, linear RGBA. Above 1 it is brighter than the picture | White | `with_color` |
 | `mirror_x`, `mirror_y` | Left and right, or top and bottom, change places around the anchor | `false` | |
+| `facing` | Where it is turned to: `Entity`, `Camera` or `CameraUpright`. See [Sprites that face the camera](#sprites-that-face-the-camera) | `Entity` | `with_facing` |
 | `visible` | Whether it is drawn | `true` | |
 
 With 100 pixels for a unit, a picture of some hundred pixels is some units large. That is the size that physics, lights and cameras start with. For pixel art, set the size of a tile in pixels: then a tile is one unit.
@@ -75,6 +76,41 @@ Most of it is the CPU reading and sorting the sprites; the GPU draws 50,000 in 0
 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
     cargo test --release -p vibe-engine --all-features --test render_features -- --ignored --nocapture many_bullets
 ```
+
+## Sprites that face the camera
+
+In a 3D scene, a sprite can turn to the camera by itself: characters that are pictures, trees in a forest, grass, smoke and sparks ([REQ-RND-068](../requirements/rendering/REQ-RND-068.md), [ADR-0106](../decisions/ADR-0106-sprites-that-face-the-camera.md)).
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let mut scene = SceneDocument::new("Forest");
+
+// A tree that stands on its entity and turns around Y to the camera.
+let tree = Sprite::new("trees/pine.png")
+    .with_pixels_per_unit(32.0)
+    .with_anchor([0.5, 1.0])
+    .with_facing(SpriteFacing::CameraUpright);
+scene.spawn("Pine").position(4.0, 0.0, -6.0).component("Sprite", &tree).build();
+
+// A spark that is seen from the front from everywhere.
+let spark = Sprite::new("effects/spark.png").with_facing(SpriteFacing::Camera);
+scene.spawn("Spark").position(0.0, 1.5, 0.0).component("Sprite", &spark).build();
+```
+
+| `facing` | What it does | For |
+|---|---|---|
+| `Entity` | It is turned as its entity is. From behind it is seen mirrored | 2D games, signs, cards, pictures on a wall |
+| `Camera` | It lies in a plane of the view and is upright on the screen, from every side, above and below | Particles, smoke, sparks, grass and leaves seen from above, a sun or a moon |
+| `CameraUpright` | It turns only around the Y axis through its anchor, and its up stays +Y of the world. Seen from above it looks shorter, as a board that stands on the ground; from straight above it is not seen | Trees, characters, anything that stands on the ground |
+
+- The rotation of the entity does not matter. Its place and its scale do: the scale along X makes the sprite wider, the one along Y higher.
+- The anchor stays at the place of the entity, and the sprite turns around it. With an anchor of `[0.5, 1.0]` a tree turns around its foot. `mirror_x` and `mirror_y` still mirror it, so a character can look left and right.
+- Both facings turn the sprite to the plane of the view, not to the point where the camera is, as [a text in the world](../systems/text.md#text-in-the-world) with `TextFacing::Camera` does. Sprites that face the camera are parallel to each other, so neighbours never cut through each other, and they look the same in every part of the view.
+- They are sorted, hidden by solid objects and blended as all sprites ([What is in front](#what-is-in-front)), by the depth of their anchors. Two of them that are close and at almost the same depth can change their order when the camera turns.
+- The GPU turns them: their rows do not change when the camera moves or turns, and nothing of them is sent then. The cost is the same as that of other sprites (ADR-0106 has the numbers). When the camera turns, the order of sprites at different depths changes, and the rows of those that changed their place in the order are sent.
+- With [`PixelArtView`](#a-camera-that-keeps-it-sharp), a sprite that faces the camera is on the grid of the art, as one that is not turned: its pixels are whole pixels of the screen.
+- The editor hits such a sprite where the viewport draws it, and the Inspector shows `facing` with its three values.
 
 ## Pixel art
 

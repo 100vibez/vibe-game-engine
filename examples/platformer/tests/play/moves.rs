@@ -86,13 +86,9 @@ fn it_runs_and_jumps_onto_a_platform() {
     let turned = seen(&mut app);
     assert!(turned.sprite.mirror_x);
     assert_eq!(turned.list, "run");
-    // The systems of the game have their order. Those of the physics in 2D are not ordered
-    // against those of the physics in 3D, which `Game` adds too: each simulation has its own
-    // bodies, so their order does not change what happens.
-    let unordered = app.unordered_systems();
-    assert!(unordered
-        .iter()
-        .all(|(phase, _)| *phase == Phase::FixedStep));
+    // The systems of the game have their order, also those of the physics in 2D against
+    // those of the physics in 3D, which `Game` adds too.
+    assert_eq!(app.unordered_systems(), []);
 }
 
 #[test]

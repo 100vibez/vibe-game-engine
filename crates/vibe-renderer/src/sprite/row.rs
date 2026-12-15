@@ -2,9 +2,12 @@
 
 use glam::{Mat4, Vec3};
 
-use super::{PictureRect, Sprite};
+use super::{PictureRect, Sprite, SpriteFacing};
 
 /// Where the picture of a sprite is in the world.
+///
+/// For a sprite that faces the camera, `right` and `down` are in the plane that it faces: x to
+/// the right and y up. [`SpriteRow::place_seen_from`] gives them in the world.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct SpritePlace {
@@ -32,7 +35,9 @@ pub struct SpriteRow {
     /// Which of the pictures of its draw call it shows, from 0 to
     /// [`PICTURES_PER_DRAW`](super::PICTURES_PER_DRAW) - 1: the place of its picture in
     /// [`Sprites::pictures`](super::Sprites::pictures). [`Self::new`] leaves it 0.
-    pub picture: u32,
+    pub picture: u16,
+    /// Where it is turned to: a [`SpriteFacing`] as its number, `SpriteFacing::Camera as u16`.
+    pub facing: u16,
 }
 
 impl SpriteRow {
@@ -53,10 +58,11 @@ impl SpriteRow {
             return Err("every number of `color` and `anchor` has to be finite");
         }
         let towards = |axis: Vec3, mirrored: bool| axis * if mirrored { -unit } else { unit };
+        let [right, up] = sides_of(entity, sprite.facing);
         let place = SpritePlace {
-            right: towards(entity.x_axis.truncate(), sprite.mirror_x).to_array(),
+            right: towards(right, sprite.mirror_x).to_array(),
             // The rows of a picture go down, and the world goes up.
-            down: towards(entity.y_axis.truncate(), !sprite.mirror_y).to_array(),
+            down: towards(up, !sprite.mirror_y).to_array(),
             anchor: entity.w_axis.truncate().to_array(),
         };
         let numbers = [place.right, place.down, place.anchor];
@@ -69,7 +75,20 @@ impl SpriteRow {
             rect: sprite.rect.map_or(Ok([0; 4]), rect_of)?,
             color: [color[0], color[1], color[2], alpha.clamp(0.0, 1.0)],
             picture: 0,
+            facing: sprite.facing as u16,
         })
+    }
+}
+
+/// The right and the up of a sprite on an entity at `entity`: those of the entity, or, for
+/// one that faces the camera, its scale along the right and the up of the plane it faces.
+fn sides_of(entity: &Mat4, facing: SpriteFacing) -> [Vec3; 2] {
+    let [right, up] = [entity.x_axis, entity.y_axis].map(|axis| axis.truncate());
+    match facing {
+        SpriteFacing::Entity => [right, up],
+        SpriteFacing::Camera | SpriteFacing::CameraUpright => {
+            [Vec3::X * right.length(), Vec3::Y * up.length()]
+        }
     }
 }
 

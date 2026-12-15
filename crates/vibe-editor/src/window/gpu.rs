@@ -127,6 +127,34 @@ impl Gpu {
         let _ = self.egui_state.on_window_event(&self.window, event);
     }
 
+    /// Gives egui the motion of the mouse itself, for a game in the Viewport that holds the
+    /// pointer (REQ-EDITOR-251).
+    pub fn on_mouse_motion(&mut self, delta: (f64, f64)) {
+        self.egui_state.on_mouse_motion(delta);
+    }
+
+    /// Does what the interface asked of the window: holds the pointer for a game in the
+    /// Viewport, or lets it go. The pointer is locked in place where the system can, and kept
+    /// in the window elsewhere.
+    fn follow_commands(&self, commands: &[egui::ViewportCommand]) {
+        use winit::window::CursorGrabMode;
+        for command in commands {
+            let egui::ViewportCommand::CursorGrab(grab) = command else {
+                continue;
+            };
+            let held = match grab {
+                egui::CursorGrab::None => self.window.set_cursor_grab(CursorGrabMode::None),
+                _ => self
+                    .window
+                    .set_cursor_grab(CursorGrabMode::Locked)
+                    .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined)),
+            };
+            if let Err(error) = held {
+                log::warn!("The pointer cannot be held in the window: {error}");
+            }
+        }
+    }
+
     pub fn request_redraw(&self) {
         self.window.request_redraw();
     }
@@ -164,6 +192,9 @@ impl Gpu {
         let mut output = ctx.run_ui(input, |ui| shell.ui(ui));
         self.egui_state
             .handle_platform_output(&self.window, output.platform_output);
+        if let Some(viewport) = output.viewport_output.get(&egui::ViewportId::ROOT) {
+            self.follow_commands(&viewport.commands);
+        }
         // After the interface, so that the picture has the size of the pane, the camera and
         // the changes of this frame, as the gizmo and the markers have.
         let has_news = self.viewport.render(&mut self.painter, shell);

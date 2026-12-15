@@ -139,6 +139,8 @@ fn outcome(session: &EditorSession) -> Option<Outcome> {
 fn req_editor_084_play_goes_through_its_stages_with_cargo_count() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session_playing_with(&dir, Some("progress::program_that_compiles"));
+    // The game shows itself in a window of its own (REQ-EDITOR-250, criterion 5).
+    session.preferences.play.in_window = true;
     assert!(session.play());
     let progress = session.task_progress().expect("Play runs");
     assert_eq!(progress.task, Task::Play);
@@ -259,7 +261,8 @@ fn req_editor_086_a_game_that_ends_before_its_window_opens_fails_play() {
 #[test]
 fn req_editor_086_the_play_button_says_that_the_game_starts() {
     let dir = TempDir::new().expect("temp dir");
-    let session = session_playing_with(&dir, Some("progress::program_that_compiles"));
+    let mut session = session_playing_with(&dir, Some("progress::program_that_compiles"));
+    session.preferences.play.in_window = true;
     let mut harness = harness_of(EditorShell::new(session));
     harness.get_by_label("Play").click();
     harness.run();
@@ -300,7 +303,8 @@ fn req_editor_086_the_play_button_says_that_the_game_starts() {
 #[test]
 fn req_editor_150_the_status_bar_cancels_play() {
     let dir = TempDir::new().expect("temp dir");
-    let session = session_playing_with(&dir, Some("progress::program_that_compiles"));
+    let mut session = session_playing_with(&dir, Some("progress::program_that_compiles"));
+    session.preferences.play.in_window = true;
     let mut harness = harness_of(EditorShell::new(session));
     harness.get_by_label("Play").click();
     harness.run();

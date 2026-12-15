@@ -41,6 +41,8 @@ With temporal anti-aliasing a second buffer has the first 36 bytes of the frame 
 
 **Changed on 2026-12-15 by [ADR-0102](ADR-0102-many-sprites.md) (#632).** A row has 72 bytes: the place of its picture among the up to eight pictures of its draw call follows the colour. Only the rows that changed are sent.
 
+**Changed on 2026-12-15 by [ADR-0106](ADR-0106-sprites-that-face-the-camera.md) (#799).** The place of the picture has 16 bits, and the other 16 say whether the sprite faces the camera. For one that does, the first two parts are in the plane it faces, and the shader turns them. A row keeps its 72 bytes.
+
 ### The part is kept apart in the shader
 
 The sampler would mix in what is beside the part. So the shader:
