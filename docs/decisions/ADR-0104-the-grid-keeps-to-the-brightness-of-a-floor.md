@@ -42,13 +42,14 @@ Draw the grid faintly where the scene has a surface in its plane, as the layered
 - The rule of the suite, and simple: one weight from the depth.
 - It is as faint on the plain floor of a new scene, where it has to stay as visible as before (issue #853), and still adds the same light to a dark floor and a light one, only less of it.
 
-### 3. Keep the lines' contrast relative to the surface's brightness
+### 3. Keep the lines' contrast relative to the surface's brightness, with a floor of visibility
 
-On a surface at the grid's height, the lines multiply the surface's light by what they do to a surface as bright as the floor of a new scene in the sun; over empty space they are laid over the picture as before. The weight between the two goes with how far below the plane the surface lies, as for soft particles.
+On a surface at the grid's height, the lines multiply the surface's light by most of what they do to a surface as bright as the floor of a new scene in the sun, and a fifth of their opacity is laid over it as over empty space; the axes are laid over it in their colours at 85 % of their opacity. Over empty space the grid is laid over the picture as before. The weight between the two goes with how far below the plane the surface lies, as for soft particles.
 
-- On the floor of a new scene the lines are as before, and on any other surface they have the same contrast: faint on dark floors, never bright lines across a level, and still there as a guide.
+- On the floor of a new scene the lines are as before, and on any other surface they have much the same contrast: faint on dark floors, never bright lines across a level, and still readable as a thin guide, with axes that read as X, Y and Z on any floor.
 - No mesh has to be known as the new scene's floor: the depth and the brightness decide.
-- Two passes of the grid, each discarding the pixels of the other before the lines are worked out; the depth is read in the shader as well as tested, so the pass has it read-only. A line on a surface brighter than the new scene's floor is a little stronger than over empty space, and on a black surface it is not seen.
+- Two passes of the grid: one only where there is a surface, which discards the other pixels before the lines are worked out, and one everywhere; the depth is read in the shader as well as tested, so the pass has it read-only. A line on a surface brighter than the new scene's floor is a little stronger than over empty space.
+- The first version multiplied alone, lines and axes. The maintainer found the lines on the Room's floorboards almost invisible and the blue Z axis a dark line there: hence the laid fifth and the axes in their colours, chosen by looking at the Room and the Courtyard's Top view at 1x.
 
 ### 4. Lower the contrast by the texture under the line
 
@@ -59,10 +60,10 @@ Fade the lines where the surface's picture varies, so that they give way to cobb
 
 ## Decision
 
-**Option 3.** In `grid.wgsl` the pass `fs_surface` multiplies the picture by `(1 - a) + c / 0.33` (with `c` the premultiplied colour of the lines and `a` their opacity) through a blending that doubles the shader's colour, and `fs_empty` lays the lines over the picture as before. A surface up to 5 centimetres below the plane counts as lying in it, one 25 centimetres or more below as empty space, with a smooth step between. The reference brightness 0.33 is that of the floor of a new scene in the sun: there the lines change the picture as much as before (66 levels at most, 24 at the faintest line measured, as before). The fade with the distance and a grazing view is the grid's turning into its average colour near the horizon (ADR-0071), which stays.
+**Option 3.** In `grid.wgsl` the pass `fs_multiply` multiplies the picture by `((1 - a) + 0.8 c / 0.33) / (1 - 0.2 a)` (with `c` the premultiplied colour of the lines where no axis covers them and `a` their opacity) through a blending that doubles the shader's colour. Then `fs_over` lays over it the axes at 85 % and the lines at 20 % of their opacity on a surface, and the whole grid over empty space, as before. The two together do to a surface of brightness 0.33 what the grid laid over empty space does. A surface up to 5 centimetres below the plane counts as lying in it, one 25 centimetres or more below as empty space, with a smooth step between. The reference brightness 0.33 is that of the floor of a new scene in the sun: there the lines change the picture as much as before (64 levels at most and 26 at the faintest line measured; before, 66 and 24). On a floor of albedo 0.02 they change a pixel by 96 levels at most (before 260) and by 39 at the faintest line; in the real editor, the 99th percentile of their change over the Room's floorboards went from 221 levels to 84, and over the Courtyard's cobbles in the start view from 126 and 78 to 44 and 36. The fade with the distance and a grazing view is the grid's turning into its average colour near the horizon (ADR-0071), which stays.
 
 ## Consequences
 
-- REQ-EDITOR-180 has criterion 8; its test measures the floor of a new scene, floors as dark as the demo's, a floor below the plane and empty space, in the start view and the Top view.
+- REQ-EDITOR-180 has criterion 8; its tests measure the floor of a new scene, floors as dark as the demo's, a floor below the plane, empty space and the colours of the axes on red-brown boards, in the start view and the Top view.
 - `GridRenderer` has two pipelines and binds the depth of the scene; `ViewportTarget` gives it the depth when it makes the textures, and the grid's pass has the depth read-only.
 - A setting of the grid's opacity, which some shipped editors have, is not part of this change.

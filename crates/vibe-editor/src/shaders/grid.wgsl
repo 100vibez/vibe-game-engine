@@ -9,12 +9,15 @@
 // 1983, "Pyramidal Parametrics"). Near the horizon, where a pixel spans more of the plane
 // than its derivatives can tell, the lines turn into the average colour that they cover.
 //
-// Where the scene has a surface at the grid's height, the lines keep to the surface's
-// brightness: they multiply its light by what they do to a surface of a reference
-// brightness, so that their contrast is the same on a dark floor as on a light one (Weber's
-// law of contrast). Over empty space, or a surface well below the plane, they are laid over
-// the picture. Between the two, the weight goes with the surface's distance below the plane,
-// as soft particles fade where they meet the scene (Lorach 2007, "Soft Particles").
+// Where the scene has a surface at the grid's height, the lines keep mostly to the surface's
+// brightness: they multiply its light, so that their contrast is much the same on a dark
+// floor as on a light one (Weber's law of contrast), and a part of their opacity is laid over
+// it, so that they stay readable on a dark one. On a surface as bright as a reference the two
+// together do what the lines do over empty space. The axes are laid over a surface in their
+// colours, at a lower opacity. Over empty space, or a surface well below the plane, all is
+// laid over the picture as it is. Between the two, the weight goes with the surface's
+// distance below the plane, as soft particles fade where they meet the scene (Lorach 2007,
+// "Soft Particles").
 
 struct Grid {
     // The camera's view and projection.
@@ -41,8 +44,11 @@ struct Grid {
     frame: vec4<f32>,
     // In metres below the plane: down to where a surface counts wholly as lying in it, and
     // from where it counts as empty space; and the brightness, in linear light, of the
-    // surface on which the lines look as they do over empty space.
+    // surface on which the lines look as they do over empty space; and the share of the
+    // lines' opacity that is laid over a surface.
     surface: vec4<f32>,
+    // The opacity of the axes on a surface, as a share of theirs over empty space.
+    axes_on_surface: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> grid: Grid;
@@ -157,10 +163,10 @@ fn on_surface(pixel: vec2<f32>, ndc: vec2<f32>, across: f32) -> f32 {
     return 1.0 - smoothstep(grid.surface.x, grid.surface.y, below);
 }
 
-// The grid at the pixel of `corner`. With `surface`, the factor by which it multiplies the
-// light of a surface at its height, halved, for the blending that doubles it; without, the
-// colour that it lays over empty space, premultiplied.
-fn draw(corner: Corner, surface: bool) -> Drawn {
+// The grid at the pixel of `corner`. With `multiply`, only on a surface at its height: the
+// factor by which the lines multiply its light, halved, for the blending that doubles it.
+// Without, everywhere: the colour laid over the picture, premultiplied.
+fn draw(corner: Corner, multiply: bool) -> Drawn {
     let near = unproject(corner.ndc, 0.0);
     let ray = unproject(corner.ndc, 1.0) - near;
     let normal = grid.normal.xyz;
@@ -178,10 +184,8 @@ fn draw(corner: Corner, surface: bool) -> Drawn {
         discard;
     }
     let pixel = corner.position.xy;
-    // Each pass draws only its share.
     let weight = on_surface(pixel, corner.ndc, across);
-    let share = select(1.0 - weight, weight, surface);
-    if share <= 0.0 {
+    if multiply && weight <= 0.0 {
         discard;
     }
 
@@ -193,33 +197,41 @@ fn draw(corner: Corner, surface: bool) -> Drawn {
     // The line where u = 0 follows the v axis, and the other way round.
     let u_zero = axis(pixel, grid.v_axis.xyz, grid.u_zero);
     let v_zero = axis(pixel, grid.u_axis.xyz, grid.v_zero);
-    let colour = over(over(v_zero, u_zero), lines);
+    let axes = over(v_zero, u_zero);
+    let colour = over(axes, lines);
     if colour.a < 1.0 / 1024.0 {
         discard;
     }
+    // The lines where no axis covers them.
+    let uncovered = lines * (1.0 - axes.a);
+    let laid = grid.surface.w;
 
     let clip = grid.view_proj * vec4<f32>(point, 1.0);
     var drawn: Drawn;
-    if surface {
-        // What the lines do to a surface of the reference brightness, as a factor.
-        let factor = vec3<f32>(1.0 - colour.a) + colour.rgb / grid.surface.z;
-        drawn.colour = vec4<f32>(0.5 * mix(vec3<f32>(1.0), factor, share), 1.0);
+    if multiply {
+        // With the share `laid` laid over it afterwards, what the lines do to a surface of the
+        // reference brightness, as a factor.
+        let kept = vec3<f32>(1.0 - uncovered.a) + (1.0 - laid) * uncovered.rgb / grid.surface.z;
+        let factor = kept / (1.0 - laid * uncovered.a);
+        drawn.colour = vec4<f32>(0.5 * mix(vec3<f32>(1.0), factor, weight), 1.0);
     } else {
-        drawn.colour = colour * share;
+        let on_surface = over(axes * grid.axes_on_surface.x, uncovered * laid);
+        drawn.colour = mix(colour, on_surface, weight);
     }
     // Beyond the far plane the grid still lies in front of the sky.
     drawn.depth = clamp((clip.z - grid.frame.z) / clip.w, 0.0, 0.9999999);
     return drawn;
 }
 
-// The grid over empty space, laid over the picture.
+// The grid laid over the picture: all of it over empty space, and on a surface at its
+// height the axes and a part of the lines' opacity.
 @fragment
-fn fs_empty(corner: Corner) -> Drawn {
+fn fs_over(corner: Corner) -> Drawn {
     return draw(corner, false);
 }
 
-// The grid on a surface at its height, multiplying its light.
+// The grid on a surface at its height, multiplying its light. Drawn first.
 @fragment
-fn fs_surface(corner: Corner) -> Drawn {
+fn fs_multiply(corner: Corner) -> Drawn {
     return draw(corner, true);
 }

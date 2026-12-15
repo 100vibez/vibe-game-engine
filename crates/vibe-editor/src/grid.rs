@@ -6,10 +6,12 @@
 //! horizon, its lines are never finer than a pixel, and lines that would lie closer together
 //! than a few pixels give way to lines ten times as far apart.
 //!
-//! The grid is drawn twice, and each pixel is drawn by one of the two or shared between them
-//! by how far below the plane the scene's surface there lies: over empty space the lines are
-//! laid over the picture, and on a surface at the grid's height they multiply its light, so
-//! that they keep to its brightness (REQ-EDITOR-180, criterion 8).
+//! The grid is drawn twice. Over empty space the second pass lays the lines over the picture.
+//! On a surface at the grid's height the first pass multiplies its light by most of what the
+//! lines do, so that they keep to its brightness, and the second lays the rest of them and the
+//! axes, in their colours, over it, so that they stay readable on a dark floor (REQ-EDITOR-180,
+//! criterion 8). A pixel is shared between the two by how far below the plane the scene's
+//! surface there lies.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -48,9 +50,15 @@ const HORIZON: [f32; 2] = [2.0, 12.0];
 const SURFACE_BAND: [f32; 2] = [0.05, 0.25];
 /// The brightness in linear light of the surface on which the lines do what they do over
 /// empty space: about that of the floor of a new scene in the sun (REQ-EDITOR-097). On a
-/// surface at the grid's height, the lines multiply the light by what they do to this
-/// brightness, so that a darker surface gets fainter lines and the same contrast.
+/// surface at the grid's height, the lines together do to this brightness what they do over
+/// empty space, and a darker surface gets fainter lines of much the same contrast.
 const SURFACE_REFERENCE: f32 = 0.33;
+/// The share of the lines' opacity that is laid over a surface at the grid's height, so that
+/// they stay readable on a dark one; the rest of what they do there multiplies its light.
+const LAID_ON_SURFACE: f32 = 0.2;
+/// The opacity of the axes on a surface at the grid's height, as a share of theirs over
+/// empty space: laid over it in their colours, so that they read as the axes on any floor.
+const AXES_ON_SURFACE: f32 = 0.85;
 
 /// The plane that the grid lies in: through the origin, across one axis of the world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,6 +128,7 @@ pub struct GridUniform {
     horizon: [f32; 4],
     frame: [f32; 4],
     surface: [f32; 4],
+    axes_on_surface: [f32; 4],
 }
 
 impl GridUniform {
@@ -147,7 +156,13 @@ impl GridUniform {
             sizes: [minor, major, axis, GIVE_WAY * scale],
             horizon: [HORIZON[0] * scale, HORIZON[1] * scale, 0.0, 0.0],
             frame: [width, height, depth_lift(camera), 0.0],
-            surface: [SURFACE_BAND[0], SURFACE_BAND[1], SURFACE_REFERENCE, 0.0],
+            surface: [
+                SURFACE_BAND[0],
+                SURFACE_BAND[1],
+                SURFACE_REFERENCE,
+                LAID_ON_SURFACE,
+            ],
+            axes_on_surface: [AXES_ON_SURFACE, 0.0, 0.0, 0.0],
         }
     }
 }
@@ -172,10 +187,11 @@ fn linear(colour: egui::Color32) -> [f32; 4] {
 
 /// The pipelines of the grid and what they read.
 pub struct GridRenderer {
-    /// Over empty space: the lines laid over the picture.
-    empty: wgpu::RenderPipeline,
+    /// Everywhere: the grid laid over the picture, all of it over empty space and on a
+    /// surface a part of the lines' opacity and the axes.
+    laid: wgpu::RenderPipeline,
     /// On a surface at the grid's height: the lines multiply its light.
-    surface: wgpu::RenderPipeline,
+    multiply: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
     /// The uniform and the depth of the scene, once the depth is known.
@@ -224,8 +240,8 @@ impl GridRenderer {
         let pipeline =
             |entry, blend| create_pipeline(device, &layout, &module, (format, blend), entry);
         Self {
-            empty: pipeline("fs_empty", wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-            surface: pipeline("fs_surface", MULTIPLY_TWICE),
+            laid: pipeline("fs_over", wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            multiply: pipeline("fs_multiply", MULTIPLY_TWICE),
             layout,
             uniform,
             group: None,
@@ -257,13 +273,13 @@ impl GridRenderer {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&grid));
     }
 
-    /// Draws the grid: on surfaces at its height, then over empty space.
+    /// Draws the grid: what multiplies the surfaces at its height, then what is laid over.
     pub fn render(&self, pass: &mut wgpu::RenderPass<'_>) {
         let Some(group) = &self.group else {
             return;
         };
         pass.set_bind_group(0, group, &[]);
-        for pipeline in [&self.surface, &self.empty] {
+        for pipeline in [&self.multiply, &self.laid] {
             pass.set_pipeline(pipeline);
             pass.draw(0..3, 0..1);
         }
