@@ -8,10 +8,12 @@
 //! draws into a frame that the editor may still read. At most [`UNSHOWN`] of its frames are
 //! not yet shown, those that the GPU reads back while the game draws the next among them, and
 //! the editor shows one on each of its frames, the oldest first. So the game draws no faster
-//! than the editor shows its frames, and as fast as it can when it is the slower one.
+//! than the editor shows its frames, and as fast as it can when it is the slower one. A frame
+//! that the editor shows in place (`Shown`, ADR-0112) is shown, and its slot stays the
+//! editor's until it is returned.
 
 use super::frames::FrameSender;
-use super::{FrameSet, ToEditor};
+use super::{FrameSet, StoreKind, ToEditor};
 
 /// How many frames of the game may be read back or wait for the editor at once: the one that
 /// the editor shows next, one more as a swapchain keeps two, and one that the GPU reads back.
@@ -31,8 +33,12 @@ pub(crate) struct PlayInEditor {
     frames: Option<FrameSet>,
     /// The slots of the set whose frames are read back and not yet in place.
     submitted: Vec<u32>,
-    /// The frames handed to the editor and not returned: their set and slot.
+    /// The frames handed to the editor, not yet shown and not returned: their set and slot.
     handed: Vec<(u32, u32)>,
+    /// The frames that the editor shows in place and has not returned: their set and slot.
+    held: Vec<(u32, u32)>,
+    /// The editor could not open the set made last: the next frame makes another.
+    remake: bool,
     /// How many frames were started.
     pub(super) started: u64,
     /// How many frames were handed over.
@@ -51,6 +57,8 @@ impl PlayInEditor {
             frames: None,
             submitted: Vec::new(),
             handed: Vec::new(),
+            held: Vec::new(),
+            remake: false,
             started: 0,
             number: 0,
             outbox: Vec::new(),
@@ -86,7 +94,10 @@ impl PlayInEditor {
             return Some(0);
         };
         (0..frames.slots).find(|slot| {
-            !self.submitted.contains(slot) && !self.handed.contains(&(frames.set, *slot))
+            let frame = (frames.set, *slot);
+            !self.submitted.contains(slot)
+                && !self.handed.contains(&frame)
+                && !self.held.contains(&frame)
         })
     }
 
@@ -104,6 +115,30 @@ impl PlayInEditor {
     /// The editor returned the frame of `slot` of the set `set`, after it showed it or unread.
     pub(super) fn taken(&mut self, set: u32, slot: u32) {
         self.handed.retain(|handed| *handed != (set, slot));
+        self.held.retain(|held| *held != (set, slot));
+    }
+
+    /// The editor shows the frame of `slot` of the set `set` in place, until it returns it.
+    pub(super) fn shown(&mut self, set: u32, slot: u32) {
+        let before = self.handed.len();
+        self.handed.retain(|handed| *handed != (set, slot));
+        if self.handed.len() < before {
+            self.held.push((set, slot));
+        }
+    }
+
+    /// The editor said which kinds of frames it can open.
+    pub(super) fn offered(&mut self, kinds: &[StoreKind]) {
+        self.sender.offered(kinds);
+    }
+
+    /// The editor cannot open the frames of the set `set`: when it is the last one made, the
+    /// next frame makes another, in a file.
+    pub(super) fn refused(&mut self, set: u32) {
+        if self.frames.as_ref().is_some_and(|frames| frames.set == set) {
+            self.sender.refused();
+            self.remake = true;
+        }
     }
 
     /// The texture of the next frame, and its slot. A new set of frames is made first when
@@ -117,7 +152,7 @@ impl PlayInEditor {
             .frames
             .as_ref()
             .is_some_and(|frames| (frames.width, frames.height) == (width, height));
-        if !fits {
+        if !fits || std::mem::take(&mut self.remake) {
             let number = self.frames.as_ref().map_or(1, |frames| frames.set + 1);
             let frames = self.sender.make(device, (width, height), number)?;
             self.outbox.push(ToEditor::Frames(frames.clone()));
@@ -284,5 +319,46 @@ mod tests {
             play.handed.contains(&(3, second)),
             "a frame of the set before is another"
         );
+    }
+
+    #[test]
+    fn req_core_020_a_frame_shown_in_place_is_shown_and_keeps_its_slot() {
+        let mut play = playing();
+        // As many slots as IOSurfaces have.
+        play.frames.as_mut().expect("frames").slots = 5;
+        let first = draw(&mut play);
+        play.shown(3, first);
+        let second = draw(&mut play);
+        let third = draw(&mut play);
+        // The editor shows the first in place: two wait, and a third may be drawn.
+        assert!(play.may_draw(), "the frame that the editor shows is shown");
+        let fourth = start(&mut play);
+        assert!(!play.may_draw(), "three are not yet shown");
+        assert!(![first, second, third].contains(&fourth));
+        play.in_place(fourth);
+        play.shown(3, second);
+        assert!(
+            play.may_draw(),
+            "the editor holds two, two wait, one slot is free"
+        );
+        let fifth = start(&mut play);
+        assert!(play.free_slot().is_none(), "every slot is taken");
+        play.taken(3, first);
+        assert_eq!(play.free_slot(), Some(first), "returned");
+        assert!(![second, third, fourth].contains(&fifth));
+        play.shown(2, third);
+        assert!(
+            play.handed.contains(&(3, third)),
+            "a frame of the set before is another"
+        );
+    }
+
+    #[test]
+    fn req_core_020_a_set_that_the_editor_refused_is_made_again() {
+        let mut play = playing();
+        play.refused(2);
+        assert!(!play.remake, "a set before is not this one");
+        play.refused(3);
+        assert!(play.remake);
     }
 }

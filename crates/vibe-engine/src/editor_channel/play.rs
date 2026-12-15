@@ -6,9 +6,10 @@ use std::time::Duration;
 use vibe_core::ecs::World;
 use vibe_core::{App, CursorGrab, InputGate, WindowReport};
 
+use super::chosen::ChosenSender;
 use super::frames::FrameSender;
 use super::in_editor::PlayInEditor;
-use super::{FileFrameSender, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
+use super::{link, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
 use crate::render::RenderState;
 
 /// How long the loop waits for a message while it may not draw, before it looks again.
@@ -44,7 +45,8 @@ fn run(app: App, variable: &str) {
         }
     };
     log::info!("Playing in the editor's Viewport");
-    run_with(app, link, Box::new(FileFrameSender::default()));
+    let key = link::split(variable).map_or("", |(_, key)| key.trim());
+    run_with(app, link, Box::new(ChosenSender::new(key)));
 }
 
 /// Runs `app` over `link`, with frames of `sender`, until the channel closes.
@@ -125,6 +127,9 @@ impl Player {
                 self.gate.admit(world, report);
             }
             ToGame::Taken { set, slot } => play_mut(world).taken(set, slot),
+            ToGame::Shown { set, slot } => play_mut(world).shown(set, slot),
+            ToGame::Stores(kinds) => play_mut(world).offered(&kinds),
+            ToGame::Refused { set } => play_mut(world).refused(set),
         }
     }
 

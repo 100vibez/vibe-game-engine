@@ -57,6 +57,8 @@ pub struct FileFrameReceiver {
     /// The bytes of the last frame that was read.
     bytes: Vec<u8>,
     texture: Option<wgpu::Texture>,
+    /// The slots of the frames copied since they were last returned.
+    copied: Vec<u32>,
 }
 
 impl FileFrameReceiver {
@@ -66,8 +68,8 @@ impl FileFrameReceiver {
     ///
     /// When the file cannot be opened.
     pub fn open(frames: &FrameSet) -> Result<Self, String> {
-        let (path, row_bytes) = match &frames.store {
-            FrameStore::File { path, row_bytes } => (path, row_bytes),
+        let FrameStore::File { path, row_bytes } = &frames.store else {
+            return Err("the frames are not in a file".to_owned());
         };
         let file = File::open(path)
             .map_err(|error| format!("Cannot open the frames {}: {error}", path.display()))?;
@@ -77,6 +79,7 @@ impl FileFrameReceiver {
             file,
             bytes: Vec::new(),
             texture: None,
+            copied: Vec::new(),
         })
     }
 
@@ -160,6 +163,16 @@ impl FrameReceiver for FileFrameReceiver {
             },
             texture.size(),
         );
+        // The frame is copied: the editor does not read the slot again.
+        self.copied.push(slot);
         Ok(texture)
+    }
+
+    fn returned(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.copied)
+    }
+
+    fn close(&mut self) -> Vec<u32> {
+        self.returned()
     }
 }

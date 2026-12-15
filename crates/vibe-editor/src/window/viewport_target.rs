@@ -2,6 +2,8 @@
 //! and the outline of the selection over it. It also measures how much of each marker of the
 //! pane the scene hides (REQ-EDITOR-157).
 
+use vibe_engine::editor_channel::FrameGpu;
+
 use crate::grid::GridRenderer;
 use crate::session::EditorSession;
 use crate::shell::EditorShell;
@@ -34,6 +36,8 @@ pub struct ViewportTarget {
     adapter: String,
     /// The texture of the newest frame of a game in the Viewport, as egui shows it.
     game: Option<GameFrame>,
+    /// The GPU, as the channel to a game names it, for frames that the game shares with it.
+    frame_gpu: FrameGpu,
 }
 
 /// The newest frame of a game in the Viewport, registered with egui (REQ-EDITOR-250).
@@ -86,6 +90,7 @@ impl ViewportTarget {
             painter.register_native_texture(&device, &textures.shown, wgpu::FilterMode::Linear);
         let mut grid = GridRenderer::new(&device, COLOR_FORMAT);
         grid.set_depth(&device, &textures.depth);
+        let frame_gpu = FrameGpu::of(&device);
         Ok(Self {
             scene: ScenePicture::new(gpu, COLOR_FORMAT)?,
             grid,
@@ -99,6 +104,7 @@ impl ViewportTarget {
             texture_id,
             adapter,
             game: None,
+            frame_gpu,
         })
     }
 
@@ -113,6 +119,8 @@ impl ViewportTarget {
     /// Returns whether the interface has to be drawn once more, because the picture has
     /// something to say that the interface did not show yet, or has not settled.
     pub fn render(&mut self, painter: &mut EguiPainter, shell: &mut EditorShell) -> bool {
+        // Before Play: the game is offered frames that it shares with this GPU.
+        shell.session.set_game_gpu(self.frame_gpu);
         if shell.session.game_in_viewport() {
             self.show_game(painter, shell);
             return false;

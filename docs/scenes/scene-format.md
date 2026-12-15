@@ -536,7 +536,7 @@ A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register
 | `Ccd2d` | As `Ccd` |
 | `CollisionGroups2d` | As `CollisionGroups` |
 | `ExternalForce2d` | Optionally `force`, two numbers, and `torque`, one number |
-| `TileColliders` | Optionally `friction`: the [tile layer](#tilelayer) of the entity is solid ([Colliders from tile maps](../systems/physics.md#colliders-from-tile-maps)) |
+| `TileColliders` | Optionally `friction`, and `one_way` (`true` for platforms solid from above only): the [tile layer](#tilelayer) of the entity is solid ([Colliders from tile maps](../systems/physics.md#colliders-from-tile-maps)) |
 
 A field that is left out takes the default of the `vibe-physics-2d` type, or of `TileColliders`. `ExternalImpulse2d` is not in a scene, as `ExternalImpulse` is not.
 

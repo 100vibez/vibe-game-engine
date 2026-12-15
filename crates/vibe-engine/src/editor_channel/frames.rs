@@ -1,13 +1,13 @@
 //! The frames that a game hands to the editor: the interface of both ends, which each way of
-//! passing frames has (ADR-0076, decision 1). This step passes them through a file
-//! ([`super::FileFrameSender`]); the shared textures of the next steps are other kinds of
-//! [`FrameStore`].
+//! passing frames has (ADR-0076, decision 1). Frames go through a file everywhere
+//! ([`super::FileFrameSender`], ADR-0103), and as IOSurfaces on macOS (ADR-0112); the editor
+//! says which kinds it can open ([`StoreKind`]), and the game picks one.
 
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::FileFrameReceiver;
+use super::{FileFrameReceiver, GameListener};
 
 /// The format of the frames: 8 bits for each of red, green, blue and alpha, in sRGB, as the
 /// editor's Viewport has its picture. A view of `Rgba8Unorm` can be made of a texture that
@@ -41,6 +41,29 @@ pub enum FrameStore {
         path: PathBuf,
         /// The bytes of a row: at least 4 for each pixel, a multiple of 256.
         row_bytes: u32,
+    },
+    /// In IOSurfaces of the GPU whose registry id is `gpu`, on macOS (ADR-0112), one for each
+    /// slot. The game sends their Mach ports to the editor's service before it names the set.
+    Surface {
+        /// The registry id of the GPU (`MTLDevice.registryID`).
+        gpu: u64,
+    },
+}
+
+/// A kind of frames that the editor can open, as it tells the game in
+/// [`super::ToGame::Stores`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StoreKind {
+    /// Frames through a file, [`FrameStore::File`], which every editor can open.
+    File,
+    /// IOSurfaces, [`FrameStore::Surface`], of the editor's GPU, whose ports the game sends to
+    /// the editor's Mach service.
+    Surface {
+        /// The registry id of the editor's GPU (`MTLDevice.registryID`); the game makes
+        /// surfaces only when it draws on the same GPU.
+        gpu: u64,
+        /// The name of the editor's service with the bootstrap server.
+        service: String,
     },
 }
 
@@ -84,6 +107,14 @@ pub(crate) trait FrameSender: Send + Sync {
         device: &wgpu::Device,
         wait: std::time::Duration,
     ) -> Result<Vec<u32>, String>;
+
+    /// The editor said which kinds of frames it can open; the next set that is made may be
+    /// one of them.
+    fn offered(&mut self, _kinds: &[StoreKind]) {}
+
+    /// The editor could not open the frames of the set made last; the next set is made in a
+    /// file.
+    fn refused(&mut self) {}
 }
 
 /// The editor's end of a way of passing frames: makes a frame that the game handed over a
@@ -105,15 +136,96 @@ pub trait FrameReceiver: Send {
         queue: &wgpu::Queue,
         slot: u32,
     ) -> Result<wgpu::Texture, String>;
+
+    /// The slots of frames that were shown and that the editor no longer reads, since the last
+    /// call: to be returned to the game with [`super::ToGame::Taken`]. A frame that `show`
+    /// copied is returned at once. A frame that `show` gives in place is read until the next
+    /// is shown and the GPU has finished the editor's frames that read it; until then the
+    /// editor says [`super::ToGame::Shown`] for it.
+    fn returned(&mut self) -> Vec<u32>;
+
+    /// The slots that the receiver still holds, when the editor stops showing its set: the
+    /// game made a new one and does not draw into these again.
+    fn close(&mut self) -> Vec<u32>;
 }
 
-/// Opens the frames of `set` for the editor, with the receiver of its kind of store.
-///
-/// # Errors
-///
-/// When the frames cannot be opened, such as a file that is not there.
-pub fn open_receiver(set: &FrameSet) -> Result<Box<dyn FrameReceiver>, String> {
-    match &set.store {
-        FrameStore::File { .. } => Ok(Box::new(FileFrameReceiver::open(set)?)),
+/// The GPU on which the editor shows the frames of a game, as the channel names it: what
+/// the game needs to know to share its frames with that GPU (ADR-0112).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FrameGpu {
+    /// The registry id of the GPU (`MTLDevice.registryID`), when the backend is Metal.
+    metal: Option<u64>,
+}
+
+impl FrameGpu {
+    /// The GPU of `device`.
+    #[must_use]
+    pub fn of(device: &wgpu::Device) -> Self {
+        #[cfg(target_os = "macos")]
+        let metal = super::surface_frames::registry_id(device);
+        #[cfg(not(target_os = "macos"))]
+        let metal = {
+            let _ = device;
+            None
+        };
+        Self { metal }
+    }
+}
+
+impl GameListener {
+    /// The kinds of frames that the editor can show on `gpu`, for [`super::ToGame::Stores`]:
+    /// frames through a file always, and on macOS IOSurfaces of `gpu` when its backend is
+    /// Metal. For those the listener registers a Mach service, the first time.
+    pub fn stores(&mut self, gpu: Option<FrameGpu>) -> Vec<StoreKind> {
+        let mut kinds = Vec::new();
+        #[cfg(target_os = "macos")]
+        if let Some(kind) = gpu
+            .and_then(|gpu| gpu.metal)
+            .and_then(|id| self.surface_store(id))
+        {
+            kinds.push(kind);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = gpu;
+        kinds.push(StoreKind::File);
+        kinds
+    }
+
+    /// Opens the frames of `set` for the editor, with the receiver of its kind of store.
+    ///
+    /// # Errors
+    ///
+    /// When the frames cannot be opened, such as a file that is not there, or IOSurfaces that
+    /// did not come.
+    pub fn open_receiver(&self, set: &FrameSet) -> Result<Box<dyn FrameReceiver>, String> {
+        match &set.store {
+            FrameStore::File { .. } => Ok(Box::new(FileFrameReceiver::open(set)?)),
+            #[cfg(target_os = "macos")]
+            FrameStore::Surface { .. } => {
+                let service = self.surfaces.as_ref().ok_or("no IOSurfaces were offered")?;
+                Ok(Box::new(service.open(set, &self.key)?))
+            }
+            #[cfg(not(target_os = "macos"))]
+            FrameStore::Surface { .. } => Err("IOSurfaces are frames of macOS".to_owned()),
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl GameListener {
+    /// IOSurfaces of the GPU whose registry id is `gpu`, when the editor's service for them
+    /// can be registered.
+    fn surface_store(&mut self, gpu: u64) -> Option<StoreKind> {
+        if self.surfaces.is_none() {
+            match super::surface_frames::SurfaceService::check_in(&self.key) {
+                Ok(service) => self.surfaces = Some(service),
+                Err(error) => {
+                    log::warn!("The game's frames will go through a file: {error}");
+                    return None;
+                }
+            }
+        }
+        let service = self.surfaces.as_ref()?.name().to_owned();
+        Some(StoreKind::Surface { gpu, service })
     }
 }

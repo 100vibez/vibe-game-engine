@@ -26,6 +26,8 @@ mod background;
 #[cfg(unix)]
 mod cargo;
 mod progress;
+#[cfg(target_os = "macos")]
+mod shared_frames;
 mod stop;
 mod types_record;
 mod viewport;

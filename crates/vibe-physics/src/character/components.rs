@@ -1,9 +1,10 @@
 //! The components of a character: its settings, what the game asks of it, and what it did
-//! (ADR-0025).
+//! (ADR-0025, ADR-0113).
 
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
+
+use super::Vector;
 
 /// Makes an entity a character that walks, climbs steps and slopes, falls and jumps.
 ///
@@ -13,6 +14,7 @@ use vibe_core::ecs::Entity;
 /// entity the two components when it lacks them.
 ///
 /// Up is +Y. The defaults come from shipped engines; ADR-0025 says where each one is from.
+/// In 2D the lengths are in the units of the game, and a capsule or a box is the shape.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CharacterController {
     /// The highest step, in metres, that the character climbs while it walks. Default `0.3`.
@@ -57,17 +59,26 @@ impl Default for CharacterController {
 pub struct CharacterMotion {
     /// The velocity, in metres per second, with which the character walks, in the world.
     /// The part along Y is not used: the controller moves the character up and down.
-    pub walk: Vec3,
+    pub walk: Vector,
     /// Asks for a jump. The next step jumps when the character stands on the ground, and
     /// sets it back to `false` in either case.
     pub jump: bool,
+    /// Asks to drop through the ground that is solid only from one side (`OneWay`). The
+    /// next step drops when the character stands on such ground, and sets it back to
+    /// `false` in either case. The character then falls through it, as through any
+    /// one-way collider that it is not wholly on the solid side of.
+    #[cfg(dim2)]
+    pub drop: bool,
 }
 
 impl CharacterMotion {
     /// A motion that walks with `walk`, without a jump.
     #[must_use]
-    pub fn walking(walk: Vec3) -> Self {
-        Self { walk, jump: false }
+    pub fn walking(walk: Vector) -> Self {
+        Self {
+            walk,
+            ..Self::default()
+        }
     }
 }
 
@@ -81,7 +92,7 @@ pub struct CharacterState {
     /// The entity of the ground that the character stands on.
     pub ground: Option<Entity>,
     /// How far the character moved in the step, divided by the length of the step.
-    pub velocity: Vec3,
+    pub velocity: Vector,
     /// The speed along +Y that the controller keeps from step to step: positive while the
     /// character rises after a jump, negative while it falls, zero on the ground. The game
     /// can set it, to throw the character up.

@@ -149,6 +149,8 @@ pub struct EditorSession {
     viewport_game: Option<viewport_game::ViewportGame>,
     /// The build of the game in the background when its sources change (ADR-0114).
     background_build: background_build::BackgroundBuild,
+    /// The GPU that shows the frames of a game in the Viewport (ADR-0112).
+    game_gpu: Option<vibe_engine::editor_channel::FrameGpu>,
     /// What Play, Build or another task does until the game runs or the work is done.
     task: Option<activity::Activity>,
     /// How the last task ended, for the interface to say.
@@ -219,6 +221,7 @@ impl EditorSession {
             game: None,
             viewport_game: None,
             background_build: background_build::BackgroundBuild::default(),
+            game_gpu: None,
             task: None,
             task_end: None,
             task_list: tasks::TaskList::default(),

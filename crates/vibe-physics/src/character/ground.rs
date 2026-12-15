@@ -1,10 +1,11 @@
 //! The ground under a character (REQ-PHYS-021, REQ-PHYS-022).
 
-use glam::Vec3;
-use rapier3d::geometry::{ColliderHandle, Shape, SharedShape};
-use rapier3d::math::Pose;
-use rapier3d::parry::query::{Ray, ShapeCastHit, ShapeCastOptions};
-use rapier3d::pipeline::QueryPipeline;
+use crate::rapier::geometry::{ColliderHandle, Shape, SharedShape};
+use crate::rapier::math::Pose;
+use crate::rapier::parry::query::{Ray, ShapeCastHit, ShapeCastOptions};
+use crate::rapier::pipeline::QueryPipeline;
+
+use super::{across, Vector};
 
 /// How far to the side of the point of contact, in metres, the normal of the ground is
 /// read: onto the surface that holds the character, and not on its edge.
@@ -19,9 +20,9 @@ pub(super) struct Ground {
     /// How far the character can go down before it keeps only its skin to the ground.
     pub distance: f32,
     /// The normal of the surface that holds the character, out of it.
-    pub normal: Vec3,
+    pub normal: Vector,
     /// Where the character touches the ground, in the world.
-    pub point: Vec3,
+    pub point: Vector,
 }
 
 /// The ground under a shape at `pose`, within `reach` straight down, when the shape keeps
@@ -35,7 +36,7 @@ pub(super) fn ground_under(
     skin: f32,
     reach: f32,
 ) -> Option<Ground> {
-    let lifted = Pose::from_parts(pose.translation + Vec3::Y * skin, pose.rotation);
+    let lifted = Pose::from_parts(pose.translation + Vector::Y * skin, pose.rotation);
     let cast = |shape: &dyn Shape| {
         let options = ShapeCastOptions {
             target_distance: skin,
@@ -43,7 +44,7 @@ pub(super) fn ground_under(
             max_time_of_impact: reach + skin,
             compute_impact_geometry_on_penetration: true,
         };
-        queries.cast_shape(&lifted, Vec3::NEG_Y, shape, options)
+        queries.cast_shape(&lifted, Vector::NEG_Y, shape, options)
     };
     let (mut collider, mut hit) = cast(shape)?;
     if beside(shape, pose, &hit, skin) {
@@ -64,7 +65,7 @@ pub(super) fn ground_under(
 /// than the centre of its round bottom.
 fn beside(shape: &dyn Shape, pose: &Pose, hit: &ShapeCastHit, skin: f32) -> bool {
     let half = shape.compute_local_aabb().half_extents();
-    let width = half.x.max(half.z);
+    let width = half_width(half);
     let centre = pose.translation.y - (half.y - width).max(0.0);
     hit.witness1.y > centre - 0.5 * skin
 }
@@ -72,7 +73,7 @@ fn beside(shape: &dyn Shape, pose: &Pose, hit: &ShapeCastHit, skin: f32) -> bool
 /// A capsule as high as the shape and thinner by two skins, with the same bottom.
 fn thinner(shape: &dyn Shape, skin: f32) -> Option<SharedShape> {
     let half = shape.compute_local_aabb().half_extents();
-    let radius = half.x.max(half.z) - 2.0 * skin;
+    let radius = half_width(half) - 2.0 * skin;
     if radius <= 0.0 {
         return None;
     }
@@ -89,13 +90,18 @@ fn surface_normal(
     queries: &QueryPipeline,
     collider: ColliderHandle,
     hit: &ShapeCastHit,
-    axis: Vec3,
-) -> Option<Vec3> {
+    axis: Vector,
+) -> Option<Vector> {
     let contact = hit.witness1;
-    let side = Vec3::new(contact.x - axis.x, 0.0, contact.z - axis.z).normalize_or_zero();
-    let origin = contact + side * PROBE_SIDE + Vec3::Y * PROBE_HEIGHT;
-    let ray = Ray::new(origin, Vec3::NEG_Y);
+    let side = across(contact - axis).normalize_or_zero();
+    let origin = contact + side * PROBE_SIDE + Vector::Y * PROBE_HEIGHT;
+    let ray = Ray::new(origin, Vector::NEG_Y);
     let (found, hit) = queries.cast_ray_and_get_normal(&ray, 2.0 * PROBE_HEIGHT, true)?;
     let usable = found == collider && hit.time_of_impact > 0.0;
     usable.then_some(hit.normal)
+}
+
+/// Half the width of a box of these half extents: the largest across up.
+fn half_width(half: Vector) -> f32 {
+    across(half).max_element()
 }

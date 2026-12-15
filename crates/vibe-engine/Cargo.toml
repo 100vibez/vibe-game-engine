@@ -45,3 +45,12 @@ required-features = ["physics-2d"]
 
 [lints]
 workspace = true
+
+# Frames as IOSurfaces for the editor (ADR-0112). Each is in `Cargo.lock` already, through
+# `wgpu-hal` or `cpal`, at these versions; only edges from this crate are new (issue #903).
+[target.'cfg(target_os = "macos")'.dependencies]
+mach2 = "0.6.0"
+objc2 = { version = "0.6.5", default-features = false, features = ["std"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFDictionary", "CFNumber", "CFString"] }
+objc2-io-surface = { version = "0.3.2", default-features = false, features = ["std", "IOSurfaceRef", "objc2", "objc2-core-foundation"] }
+objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "MTLDevice", "MTLPixelFormat", "MTLResource", "MTLTexture"] }

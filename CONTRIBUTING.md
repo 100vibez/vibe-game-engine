@@ -47,8 +47,13 @@ The crates are listed in `CLAUDE.md`, section "Crate Structure".
 ### 3.2 Unsafe Code Policy
 
 - `unsafe` is used only where nothing else works. Today that is the border to the ECS library in
-  `crates/vibe-ecs/` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)) and the
-  creation of the window surface in `crates/vibe-renderer/src/context.rs`
+  `crates/vibe-ecs/` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)), the
+  creation of the window surface in `crates/vibe-renderer/src/context.rs`, and the frames of a
+  game that the editor shows as IOSurfaces on macOS, in
+  `crates/vibe-engine/src/editor_channel/surface_frames/`: calls of `objc2-metal`,
+  `objc2-io-surface` and `mach2` that those crates mark unsafe, and two functions of IOSurface
+  that they do not cover without other features
+  ([ADR-0112](docs/decisions/ADR-0112-frames-as-iosurfaces-on-macos.md))
 - No tool enforces this; review does
 - Unsafe usage must include:
 
@@ -304,6 +309,8 @@ A test that Miri cannot run says so with its reason, `#[cfg_attr(miri, ignore = 
 
 All `unsafe` code of these crates is in `vibe-ecs`. The other four run under Miri for the code that they call.
 
+Of `vibe-physics`, Miri runs only the unit tests (`--lib`). The tests of its `tests/` step the simulation. Under Miri they take more than 9 hours together, most of it in the code of the physics library, and a job of the workflow can run for 6 hours.
+
 The `unsafe` in `vibe-renderer` (the window surface) needs a GPU and a window, which Miri cannot run.
 
 ---
@@ -486,7 +493,7 @@ After each merge to `develop` also the documentation tests and `vibe-benchmark c
 
 ### 10.2 Scheduled / Nightly Jobs
 
-- `cargo +nightly miri test`, for `vibe-ecs`, `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`, each in a job of its own (section 7.3)
+- `cargo +nightly miri test`, for `vibe-ecs`, `vibe-core`, `vibe-input`, `vibe-scene` and the unit tests of `vibe-physics`, each in a job of its own (section 7.3)
 - `cargo +nightly udeps --all-targets`
 - Every test, every two hours (section 7.7)
 - Coverage with `cargo llvm-cov` (section 9)

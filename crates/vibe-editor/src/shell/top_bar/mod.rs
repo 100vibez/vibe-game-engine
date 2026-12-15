@@ -55,6 +55,8 @@ impl EditorShell {
         });
         let action = play::show(ui, bar, group_left, &self.session);
         if let Some(action) = action {
+            // Which input played or stopped the game, for the log.
+            log::info!("{action:?}: its button in the top bar was clicked");
             self.perform(ui.ctx(), action);
         }
         match clicked {
