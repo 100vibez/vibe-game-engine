@@ -129,12 +129,11 @@ impl ComponentRegistry {
                 .field("offset", FieldKind::Vector),
         );
         self.describe(in_world(ComponentType::of::<TextInWorld>("TextInWorld")));
-        self.describe_settings();
     }
 
     /// Describes the settings of a scene ([`SCENE_SETTINGS`](crate::SCENE_SETTINGS)), which
     /// the editor shows in its Environment pane (REQ-EDITOR-270).
-    fn describe_settings(&mut self) {
+    pub(super) fn describe_settings(&mut self) {
         let ambient = ComponentType::of::<vibe_renderer::AmbientLight>("AmbientLight");
         self.describe(
             ambient
