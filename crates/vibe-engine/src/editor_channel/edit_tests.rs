@@ -1,5 +1,5 @@
 //! The game in the editor's Viewport takes the edits of the scene value by value
-//! (REQ-CORE-021, ADR-0119).
+//! (REQ-CORE-021, ADR-0120).
 
 use glam::{Vec3, Vec4};
 use serde_json::json;

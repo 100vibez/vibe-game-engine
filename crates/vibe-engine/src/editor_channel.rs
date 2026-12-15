@@ -28,7 +28,7 @@
 //!    input, among it the focus; the game says [`ToEditor::Cursor`] when it holds the pointer
 //!    or gives it back.
 //! 6. The editor sends each change of the scene as [`ToGame::Edit`]: the values that changed,
-//!    which the game puts on its entities before its next frame (ADR-0115, ADR-0119).
+//!    which the game puts on its entities before its next frame (ADR-0115, ADR-0120).
 //! 7. The game ends when the editor closes the channel, or the editor ends the game.
 
 mod chosen;
@@ -65,7 +65,7 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// editor ends a game that speaks another version, built with another version of the engine.
 ///
 /// Version 2 added [`ToGame::Stores`], [`ToGame::Shown`], [`ToGame::Refused`] and
-/// [`FrameStore::Surface`] (ADR-0112); version 3 added [`ToGame::Edit`] (ADR-0119).
+/// [`FrameStore::Surface`] (ADR-0112); version 3 added [`ToGame::Edit`] (ADR-0120).
 pub const CHANNEL_VERSION: u32 = 3;
 
 /// A message from the editor to the game.

@@ -51,7 +51,7 @@ struct ComponentInfo {
     spawner: ComponentSpawner,
     /// Function to serialize this component from an entity.
     serializer: Option<ComponentSerializer>,
-    /// Takes the component from an entity, when the type is known (ADR-0119).
+    /// Takes the component from an entity, when the type is known (ADR-0120).
     remover: Option<fn(&mut World, Entity)>,
     /// The Rust type ID for this component.
     type_id: TypeId,

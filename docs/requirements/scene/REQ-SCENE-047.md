@@ -6,7 +6,7 @@
 | Area | Scene |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #920; ADR-0115, step 1, options 2.1 and 3.1; ADR-0119 |
+| Source | Issue #920; ADR-0115, step 1, options 2.1 and 3.1; ADR-0120 |
 | Crates | `vibe-scene` |
 
 ## Requirement
@@ -30,4 +30,4 @@ Unit tests `req_scene_047_*` in `crates/vibe-scene/src/edits/tests.rs`.
 
 ## Notes
 
-A field that is `null` after a change is removed by the merge patch (RFC 7386); the type reads it as left out. A type registered with `register_spawner` cannot be read back, so a change of it is a warning (ADR-0119).
+A field that is `null` after a change is removed by the merge patch (RFC 7386); the type reads it as left out. A type registered with `register_spawner` cannot be read back, so a change of it is a warning (ADR-0120).

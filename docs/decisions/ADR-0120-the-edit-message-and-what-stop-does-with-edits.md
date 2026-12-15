@@ -1,4 +1,4 @@
-# ADR-0119: An edit of the scene is a list of the parts of each entity that changed, enabled is an entity added or removed, and a Play in the Viewport keeps a history of its own
+# ADR-0120: An edit of the scene is a list of the parts of each entity that changed, enabled is an entity added or removed, and a Play in the Viewport keeps a history of its own
 
 | Field | Value |
 |---|---|

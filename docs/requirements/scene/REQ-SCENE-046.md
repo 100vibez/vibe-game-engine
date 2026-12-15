@@ -6,7 +6,7 @@
 | Area | Scene |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #920; ADR-0115, step 1; ADR-0119 |
+| Source | Issue #920; ADR-0115, step 1; ADR-0120 |
 | Crates | `vibe-scene`, `vibe-engine` |
 
 ## Requirement
@@ -22,7 +22,7 @@ A change of the scene in the editor reaches a running game as the values that ch
 1. A changed field of a component gives a merge patch with that field only; a new component comes whole; a component that is gone is in `remove`.
 2. Each part of the transform is given only when it changed; the name, the parent (`null` for none) and the tags likewise; an entity whose parts are all the same gives no edit, and the same scene gives no change.
 3. An entity that is enabled, or put under an enabled parent, is added; one that is disabled, with its descendants, is removed; an instance of another scene file is removed and added.
-4. The edit is written as JSON in the form of ADR-0119, and a part that is left out is read as not changed.
+4. The edit is written as JSON in the form of ADR-0120, and a part that is left out is read as not changed.
 5. `merge_patch` and `apply_merge_patch` follow the examples of RFC 7386.
 
 ## Verification

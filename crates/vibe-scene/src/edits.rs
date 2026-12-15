@@ -1,4 +1,4 @@
-//! Changes of the entities of a scene that a game plays, value by value (ADR-0115, ADR-0119).
+//! Changes of the entities of a scene that a game plays, value by value (ADR-0115, ADR-0120).
 //!
 //! The editor compares the scene before and after each change, entity by entity by id, and
 //! sends a [`SceneEdit`] to a game that plays the scene in its Viewport. The game puts exactly

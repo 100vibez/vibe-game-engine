@@ -1,4 +1,4 @@
-//! What the registry gives an edit of a running scene (ADR-0119): the data of a component of
+//! What the registry gives an edit of a running scene (ADR-0120): the data of a component of
 //! the world, and its removal by name.
 
 use vibe_core::ecs::{Component, Entity, World};

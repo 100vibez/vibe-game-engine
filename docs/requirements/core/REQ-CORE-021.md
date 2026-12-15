@@ -6,7 +6,7 @@
 | Area | Core |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #920; ADR-0115, step 1; ADR-0119 |
+| Source | Issue #920; ADR-0115, step 1; ADR-0120 |
 | Crates | `vibe-engine` |
 
 ## Requirement
@@ -24,7 +24,7 @@ A change of the scene in the editor reached the running game only through a new 
 3. Each frame of a drag moves the entity to the place of that frame.
 4. A body that physics moved keeps its place when an edit changes its colour, and goes on from there.
 5. An unknown component is a warning on the game's output, and the rest of the edit applies; an entity that the game does not have is told once.
-6. `Edit` is a line of JSON of the form of ADR-0119; `CHANNEL_VERSION` is 3, and a hello of version 2 is refused with a message that says to build the game.
+6. `Edit` is a line of JSON of the form of ADR-0120; `CHANNEL_VERSION` is 3, and a hello of version 2 is refused with a message that says to build the game.
 
 ## Verification
 
