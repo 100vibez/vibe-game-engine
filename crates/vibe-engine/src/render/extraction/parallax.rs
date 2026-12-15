@@ -1,4 +1,4 @@
-//! Layers that follow the camera by a part (REQ-RND-070, ADR-0109).
+//! Layers that follow the camera by a part (REQ-RND-070, ADR-0111).
 //!
 //! The move of each layer is found from the camera of the frame, after the systems of the game
 //! have run, so a layer is drawn where the camera sees it in the same frame. Sprites take it

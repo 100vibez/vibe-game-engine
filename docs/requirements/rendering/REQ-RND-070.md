@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #849; ADR-0014, example 1 ("layers that move at other speeds, for the feeling of depth"); ADR-0109 |
+| Source | Issue #849; ADR-0014, example 1 ("layers that move at other speeds, for the feeling of depth"); ADR-0111 |
 | Crates | `vibe-engine`, `vibe-renderer`, `vibe-editor` |
 
 ## Requirement
@@ -29,7 +29,7 @@ A 2D level has layers far behind it that go by slower than the level, and someti
 8. A factor that is not finite counts as 1, with one warning for the entity.
 9. A camera that a program gives to `SceneRenderer`, as the viewport of the editor does, moves no layer, and neither does a frame without a camera.
 10. The component can be in a scene file, with a field that is left out taking its default (0.5 and 0.5), and can be added in the Inspector of the editor.
-11. A world without the component has the same counts of the GPU as before; the counts of the 3D scenes in `tools/benchmark/counts.json` and the pictures of the tests of sprites and tile layers do not change. On one development machine (a desktop GPU, the test build, a view of 480 × 270 pixels), a map of 256 × 256 tiles that follows a moving camera takes 0.36 ms for a frame, as in the world, and 1,000 sprites that follow it 0.50 ms in place of 0.37 ms (ADR-0109 has the table).
+11. A world without the component has the same counts of the GPU as before; the counts of the 3D scenes in `tools/benchmark/counts.json` and the pictures of the tests of sprites and tile layers do not change. On one development machine (a desktop GPU, the test build, a view of 480 × 270 pixels), a map of 256 × 256 tiles that follows a moving camera takes 0.36 ms for a frame, as in the world, and 1,000 sprites that follow it 0.50 ms in place of 0.37 ms (ADR-0111 has the table).
 
 ## Verification
 
@@ -51,6 +51,6 @@ Unit tests without a GPU in `crates/vibe-engine/src/render/extraction/parallax/t
 
 ## Notes
 
-The design, and the names that it leaves to the maintainer, are in [ADR-0109](../../decisions/ADR-0109-layers-that-follow-the-camera.md). `examples/platformer` draws its clouds at half the speed of the level; `the_pictures_of_a_walk_through_the_level` in its `tests/play/picture.rs` finds a cloud at the place that the move gives, at the start and at the right edge of the level.
+The design, and the names that it leaves to the maintainer, are in [ADR-0111](../../decisions/ADR-0111-layers-that-follow-the-camera.md). `examples/platformer` draws its clouds at half the speed of the level; `the_pictures_of_a_walk_through_the_level` in its `tests/play/picture.rs` finds a cloud at the place that the move gives, at the start and at the right edge of the level.
 
 Models, texts in the world and lights under the component do not move.

@@ -1,5 +1,5 @@
 //! Layers that follow the camera by a part, for depth in a 2D game (REQ-RND-070,
-//! `docs/decisions/ADR-0109-layers-that-follow-the-camera.md`).
+//! `docs/decisions/ADR-0111-layers-that-follow-the-camera.md`).
 
 use serde::{Deserialize, Serialize};
 

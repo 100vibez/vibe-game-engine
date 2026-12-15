@@ -219,7 +219,7 @@ A window that is smaller than the view shows all of it, made smaller with a line
 
 ## Layers that follow the camera
 
-Clouds and hills far behind a level go by slower than the level when the camera moves; things in front go by faster. `Parallax` on an entity draws its sprites and [tile layers](tile-maps.md), and those of all entities under it, as if they followed the camera by a part (`factor`) of its moves ([REQ-RND-070](../requirements/rendering/REQ-RND-070.md), [ADR-0109](../decisions/ADR-0109-layers-that-follow-the-camera.md)):
+Clouds and hills far behind a level go by slower than the level when the camera moves; things in front go by faster. `Parallax` on an entity draws its sprites and [tile layers](tile-maps.md), and those of all entities under it, as if they followed the camera by a part (`factor`) of its moves ([REQ-RND-070](../requirements/rendering/REQ-RND-070.md), [ADR-0111](../decisions/ADR-0111-layers-that-follow-the-camera.md)):
 
 ```rust,no_run
 use vibe_engine::prelude::*;
