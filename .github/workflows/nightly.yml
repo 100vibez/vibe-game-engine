@@ -32,8 +32,13 @@ jobs:
             minutes: 60
           - crate: vibe-scene
             minutes: 60
+          # Of `vibe-physics` only the unit tests. The tests of its `tests/` step the
+          # simulation, and under Miri they take more than 9 hours together, most of it in
+          # the code of the physics library. A job can run for 6 hours. The crate has no
+          # `unsafe` code of its own.
           - crate: vibe-physics
-            minutes: 300
+            minutes: 30
+            tests: --lib
     env:
       # The job looks for undefined behaviour. Miri also gives the functions of numbers whose
       # precision the language does not fix, such as `hypot` and `sin`, a small error that
@@ -59,7 +64,7 @@ jobs:
           key: ${{ matrix.crate }}
 
       - name: cargo miri test
-        run: cargo +nightly miri test -p ${{ matrix.crate }} --no-fail-fast
+        run: cargo +nightly miri test -p ${{ matrix.crate }} ${{ matrix.tests }} --no-fail-fast
 
   udeps:
     name: Unused deps (cargo-udeps)

@@ -304,6 +304,8 @@ A test that Miri cannot run says so with its reason, `#[cfg_attr(miri, ignore = 
 
 All `unsafe` code of these crates is in `vibe-ecs`. The other four run under Miri for the code that they call.
 
+Of `vibe-physics`, Miri runs only the unit tests (`--lib`). The tests of its `tests/` step the simulation. Under Miri they take more than 9 hours together, most of it in the code of the physics library, and a job of the workflow can run for 6 hours.
+
 The `unsafe` in `vibe-renderer` (the window surface) needs a GPU and a window, which Miri cannot run.
 
 ---
@@ -486,7 +488,7 @@ After each merge to `develop` also the documentation tests and `vibe-benchmark c
 
 ### 10.2 Scheduled / Nightly Jobs
 
-- `cargo +nightly miri test`, for `vibe-ecs`, `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`, each in a job of its own (section 7.3)
+- `cargo +nightly miri test`, for `vibe-ecs`, `vibe-core`, `vibe-input`, `vibe-scene` and the unit tests of `vibe-physics`, each in a job of its own (section 7.3)
 - `cargo +nightly udeps --all-targets`
 - Every test, every two hours (section 7.7)
 - Coverage with `cargo llvm-cov` (section 9)
