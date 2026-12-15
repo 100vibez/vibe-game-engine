@@ -1045,31 +1045,31 @@
       ]
     },
     {
-      "name": "Patterned Clay Plaster",
+      "name": "Plastered Wall",
       "kind": "material",
-      "use": "The plaster of the walls of the courtyard",
+      "use": "The plaster of the walls of the courtyard and of the house opposite the room",
       "author": "Amal Kumar",
       "licence": "CC0-1.0",
-      "source": "https://polyhaven.com/a/patterned_clay_plaster",
+      "source": "https://polyhaven.com/a/plastered_wall",
       "metres": 2.0,
       "files": [
         {
-          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/patterned_clay_plaster/patterned_clay_plaster_diff_1k.jpg",
-          "path": "Materials/patterned_clay_plaster/patterned_clay_plaster_diff_1k.jpg",
-          "size": 647943,
-          "sha256": "228a74bbdee4272f86d1d4c9fa79c181600249bccf9fd25e200180c60050a64c"
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_diff_1k.jpg",
+          "path": "Materials/plastered_wall/plastered_wall_diff_1k.jpg",
+          "size": 617080,
+          "sha256": "73312ebb6eabc8e0a55addd8a82a8924bcd1e717b9488a887cc77f14b6ea554e"
         },
         {
-          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/patterned_clay_plaster/patterned_clay_plaster_nor_gl_1k.jpg",
-          "path": "Materials/patterned_clay_plaster/patterned_clay_plaster_nor_gl_1k.jpg",
-          "size": 773074,
-          "sha256": "7bf5c16c21f3ad930df83306e250a787bc312c8df7f719979b975e39752d90cf"
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "path": "Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+          "size": 1072153,
+          "sha256": "504e1f7baf4b68714c64b6670e7954bebe99efe31c49f7ce5a2089e4b76023b5"
         },
         {
-          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/patterned_clay_plaster/patterned_clay_plaster_arm_1k.jpg",
-          "path": "Materials/patterned_clay_plaster/patterned_clay_plaster_arm_1k.jpg",
-          "size": 554549,
-          "sha256": "588ac6011e8a68b26db211f922a9e8ddc8f66fc088f2f7725ff9b5a7e4ee1a91"
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_arm_1k.jpg",
+          "path": "Materials/plastered_wall/plastered_wall_arm_1k.jpg",
+          "size": 624131,
+          "sha256": "cd927f46fa85b7e5c1a9747b90258c505529d7347d5f4dd356ae0ed2bda34d4f"
         }
       ]
     },
