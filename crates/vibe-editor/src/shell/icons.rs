@@ -40,6 +40,63 @@ pub const SCRIPT: char = '\u{e914}';
 /// A tag: `tag`.
 pub const TAG: char = '\u{e478}';
 
+// Kinds that a game names for its components (ADR-0094)
+
+/// A component of the game that names no kind of its own: `puzzle-piece`.
+pub const GAME_COMPONENT: char = '\u{e596}';
+/// A door that opens: `door-open`.
+pub const DOOR_OPEN: char = '\u{e7e6}';
+/// A key: `key`.
+pub const KEY: char = '\u{e2d6}';
+/// A coin; something to collect: `coin`.
+pub const COIN: char = '\u{e60e}';
+/// A star; something to collect: `star`.
+pub const STAR: char = '\u{e46a}';
+/// Something to pick up: `gift`.
+pub const GIFT: char = '\u{e276}';
+/// Something to carry: `hand-grabbing`.
+pub const HAND_GRABBING: char = '\u{e57c}';
+/// Something pressed: a plate, a button: `arrow-line-down`.
+pub const PRESS: char = '\u{e05c}';
+/// A switch: `toggle-left`.
+pub const SWITCH: char = '\u{e674}';
+/// Power; something that powers another: `lightning`.
+pub const POWER: char = '\u{e2de}';
+/// A flag; a checkpoint: `flag`.
+pub const FLAG: char = '\u{e244}';
+/// The end of a level: `flag-checkered`.
+pub const FINISH: char = '\u{ea38}';
+/// An exit: `sign-out`.
+pub const EXIT: char = '\u{e42a}';
+/// A place: a spawn point, a waypoint: `map-pin`.
+pub const PLACE: char = '\u{e316}';
+/// A path: `footprints`.
+pub const PATH: char = '\u{ea88}';
+/// A target: `target`.
+pub const TARGET: char = '\u{e47c}';
+/// Health: `heart`.
+pub const HEALTH: char = '\u{e2a8}';
+/// A weapon: `sword`.
+pub const WEAPON: char = '\u{e5ba}';
+/// Protection: `shield`.
+pub const PROTECTION: char = '\u{e40a}';
+/// Danger; an enemy: `skull`.
+pub const DANGER: char = '\u{e916}';
+/// A reward: `trophy`.
+pub const REWARD: char = '\u{e67e}';
+/// Fire; damage: `fire`.
+pub const FIRE: char = '\u{e242}';
+/// Water; a liquid: `drop`.
+pub const WATER: char = '\u{e210}';
+/// A timer: `timer`.
+pub const TIMER: char = '\u{e492}';
+/// Dialogue: `chat-circle-dots`.
+pub const DIALOGUE: char = '\u{e16c}';
+/// Music: `music-note`.
+pub const MUSIC: char = '\u{e33c}';
+/// Input; what a player controls: `game-controller`.
+pub const CONTROLLER: char = '\u{e26e}';
+
 // Files
 
 /// A folder: `folder`.
@@ -178,7 +235,7 @@ pub const CONSOLE: char = '\u{eae8}';
 pub const SELECT_HINT: char = '\u{e7c8}';
 
 /// Every icon: the name of its constant, its official name, and its code point.
-pub const ALL: [(&str, &str, char); 73] = [
+pub const ALL: [(&str, &str, char); 100] = [
     ("MESH", "cube", MESH),
     ("DIRECTIONAL_LIGHT", "sun", DIRECTIONAL_LIGHT),
     ("POINT_LIGHT", "lightbulb", POINT_LIGHT),
@@ -194,6 +251,33 @@ pub const ALL: [(&str, &str, char); 73] = [
     ("TRANSFORM", "arrows-out-cardinal", TRANSFORM),
     ("SCRIPT", "file-code", SCRIPT),
     ("TAG", "tag", TAG),
+    ("GAME_COMPONENT", "puzzle-piece", GAME_COMPONENT),
+    ("DOOR_OPEN", "door-open", DOOR_OPEN),
+    ("KEY", "key", KEY),
+    ("COIN", "coin", COIN),
+    ("STAR", "star", STAR),
+    ("GIFT", "gift", GIFT),
+    ("HAND_GRABBING", "hand-grabbing", HAND_GRABBING),
+    ("PRESS", "arrow-line-down", PRESS),
+    ("SWITCH", "toggle-left", SWITCH),
+    ("POWER", "lightning", POWER),
+    ("FLAG", "flag", FLAG),
+    ("FINISH", "flag-checkered", FINISH),
+    ("EXIT", "sign-out", EXIT),
+    ("PLACE", "map-pin", PLACE),
+    ("PATH", "footprints", PATH),
+    ("TARGET", "target", TARGET),
+    ("HEALTH", "heart", HEALTH),
+    ("WEAPON", "sword", WEAPON),
+    ("PROTECTION", "shield", PROTECTION),
+    ("DANGER", "skull", DANGER),
+    ("REWARD", "trophy", REWARD),
+    ("FIRE", "fire", FIRE),
+    ("WATER", "drop", WATER),
+    ("TIMER", "timer", TIMER),
+    ("DIALOGUE", "chat-circle-dots", DIALOGUE),
+    ("MUSIC", "music-note", MUSIC),
+    ("CONTROLLER", "game-controller", CONTROLLER),
     ("FOLDER", "folder", FOLDER),
     ("FOLDER_OPEN", "folder-open", FOLDER_OPEN),
     ("FILE", "file", FILE),

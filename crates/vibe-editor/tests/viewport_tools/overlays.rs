@@ -1,15 +1,16 @@
 //! What is drawn over the picture of the scene, and the hit test that follows the meshes and
-//! the markers (REQ-EDITOR-071, criteria 4 to 8, REQ-EDITOR-070, criteria 3 and 4, and
-//! REQ-EDITOR-147).
+//! the markers (REQ-EDITOR-071, criteria 4 to 8, REQ-EDITOR-070, criteria 3 and 4,
+//! REQ-EDITOR-147 and REQ-EDITOR-220).
 
 use image::RgbaImage;
 use vibe_editor::session::{PictureReport, UnreadableFile};
 use vibe_editor::shell::theme::tokens::{
-    KIND_CAMERA, KIND_LIGHT, KIND_OTHER, TEXT_ON_KIND, VIEWPORT_SELECTION,
+    KIND_CAMERA, KIND_GAMEPLAY, KIND_LIGHT, KIND_OTHER, KIND_PHYSICS, KIND_SKY, TEXT_ON_KIND,
+    VIEWPORT_SELECTION,
 };
 use vibe_editor::viewport::OrbitCamera;
 use vibe_renderer::{Camera, PointLight};
-use vibe_scene::SceneDocument;
+use vibe_scene::{ComponentType, ComponentTypes, SceneDocument};
 
 use super::*;
 
@@ -133,6 +134,44 @@ fn req_editor_147_a_marker_is_an_icon_on_a_disc_with_an_outline() {
             .count();
         assert!(icon > 10, "an icon at {centre:?}: {icon} pixels");
         assert!(ring > 30, "a ring at {centre:?}: {ring} pixels");
+    }
+}
+
+/// A door whose game names its kind, a pressure plate whose game names none, and a collider
+/// alone, with the colour each disc has.
+#[test]
+fn req_editor_220_a_marker_has_the_kind_that_the_game_names() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = SceneDocument::new("Game");
+    let collider = serde_json::json!({ "shape": { "Box": { "half_extents": [0.5, 0.5, 0.5] } } });
+    let at = [-2.0, 0.0, 2.0].map(|x| Vec3::new(x, 0.0, 0.0));
+    let parts = [
+        (Some("Door"), at[0]),
+        (Some("PressurePlate"), at[1]),
+        (None, at[2]),
+    ];
+    for (game, place) in parts {
+        let entity = scene.spawn(game.unwrap_or("Wall")).position_vec(place);
+        let mut entity = entity.component("Collider", &collider);
+        if let Some(game) = game {
+            entity = entity.component(game, &serde_json::json!({}));
+        }
+        entity.build();
+    }
+    let mut session = session(&dir, &[]);
+    session.gizmo_mode = GizmoMode::Select;
+    let door = ComponentType::new("Door", serde_json::json!({})).shown_as("door-open", "sky");
+    session.set_game_component_types(&ComponentTypes::new([door]));
+    *session.active_document_mut().expect("scene") = scene;
+    let (picture, _, harness) = window_picture(session);
+    let expected = [rgb(KIND_SKY), rgb(KIND_GAMEPLAY), rgb(KIND_PHYSICS)];
+    for (point, colour) in at.into_iter().zip(expected) {
+        let disc = pixels_of(&picture, screen(&harness, point), colour);
+        assert!(
+            disc.len() > 100,
+            "{colour:?} at {point}: {} pixels",
+            disc.len()
+        );
     }
 }
 

@@ -14,6 +14,8 @@ pub(super) struct Part<'a> {
     pub mesh: MeshData,
     pub base_color: [f32; 4],
     pub texture: Option<&'a wgpu::BindGroup>,
+    /// The alpha below which the surface has a hole; 0 for none.
+    pub alpha_cutoff: f32,
 }
 
 impl MeshThumbnailRenderer {
@@ -29,9 +31,7 @@ impl MeshThumbnailRenderer {
             .meshes
             .iter()
             .flat_map(|mesh| &mesh.primitives)
-            .filter_map(|primitive| {
-                Self::get_material_color_and_texture(scene, primitive.material_index).1
-            });
+            .filter_map(|primitive| Self::material_of(scene, primitive.material_index).texture);
         for index in used {
             if textures.contains_key(&index) {
                 continue;
@@ -72,12 +72,12 @@ impl MeshThumbnailRenderer {
             for primitive in &mesh.primitives {
                 let mut data = Self::primitive_to_mesh_data(primitive);
                 transform_mesh(&mut data, transform);
-                let (base_color, texture) =
-                    Self::get_material_color_and_texture(scene, primitive.material_index);
+                let look = Self::material_of(scene, primitive.material_index);
                 parts.push(Part {
                     mesh: data,
-                    base_color,
-                    texture: texture.and_then(|index| textures.get(&index)),
+                    base_color: look.base_color,
+                    texture: look.texture.and_then(|index| textures.get(&index)),
+                    alpha_cutoff: look.alpha_cutoff,
                 });
             }
         }

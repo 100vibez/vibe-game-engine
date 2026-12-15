@@ -79,7 +79,7 @@ fn req_editor_146_the_counts_are_those_of_the_last_picture() {
     assert!(shell.viewport.stats.triangles < stats.triangles);
 }
 
-/// A new scene of a new project, with a floor and a box 6 m high at the origin.
+/// A new scene of a new project, with its floor and a box 6 m high at the origin.
 fn daylight_floor(dir: &TempDir) -> EditorShell {
     let root = crate::support::project(dir, "game", "Game");
     let mut session = crate::support::session(dir);
@@ -91,11 +91,6 @@ fn daylight_floor(dir: &TempDir) -> EditorShell {
         roughness: 1.0,
         ..demo::matte(albedo, albedo, albedo)
     };
-    scene
-        .spawn_plane()
-        .scale(40.0, 1.0, 40.0)
-        .material(matt(0.5))
-        .build();
     let pillar = scene
         .spawn_cube()
         .position(0.0, 3.0, 0.0)

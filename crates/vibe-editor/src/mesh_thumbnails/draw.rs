@@ -4,8 +4,9 @@ use glam::{Mat4, Vec3};
 use vibe_renderer::mesh::MeshData;
 use wgpu::util::DeviceExt;
 
+use super::geometry::studio_lamps;
 use super::scene::Part;
-use super::{MeshThumbnailRenderer, ThumbnailUniforms};
+use super::{MeshThumbnailRenderer, ThumbnailUniforms, BACKGROUND};
 
 /// The buffers and the bind group of one part, made before the render pass that draws it.
 struct GpuPart<'a> {
@@ -42,34 +43,36 @@ impl MeshThumbnailRenderer {
             mesh: mesh_data.clone(),
             base_color,
             texture: texture_bind_group,
+            alpha_cutoff: 0.0,
         };
         self.render_parts(device, queue, vec![part])
     }
 
-    /// Renders the parts of a model together, framed by the bounds of all of them.
+    /// Renders the parts of a model together, framed by all of their points.
     pub(super) fn render_parts(
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         parts: Vec<Part<'_>>,
     ) -> Vec<u8> {
-        let mut min = Vec3::splat(f32::MAX);
-        let mut max = Vec3::splat(f32::MIN);
-        let mut filtered = Vec::with_capacity(parts.len());
-        for part in parts {
-            // Bad vertices are left out, and the bounds are those of the good ones.
-            let (mesh, part_min, part_max) = Self::filter_and_compute_bounds(&part.mesh);
-            if !mesh.indices.is_empty() {
-                min = min.min(part_min);
-                max = max.max(part_max);
-            }
-            filtered.push(Part { mesh, ..part });
-        }
-        if min.x > max.x {
-            min = Vec3::splat(-0.5);
-            max = Vec3::splat(0.5);
-        }
-        let view_proj = Self::camera_for_bounds(min, max);
+        // Bad vertices are left out, and the picture frames the good ones.
+        let filtered: Vec<Part<'_>> = parts
+            .into_iter()
+            .map(|part| Part {
+                mesh: Self::filter_and_compute_bounds(&part.mesh).0,
+                ..part
+            })
+            .collect();
+        let points: Vec<Vec3> = filtered
+            .iter()
+            .filter(|part| !part.mesh.indices.is_empty())
+            .flat_map(|part| &part.mesh.vertices)
+            .map(|vertex| Vec3::from(vertex.position))
+            .collect();
+        let corners = [Vec3::splat(-0.5), Vec3::splat(0.5)];
+        let view_proj = Self::camera_for_points(&points)
+            .or_else(|| Self::camera_for_points(&corners))
+            .unwrap_or(Mat4::IDENTITY);
         let gpu_parts: Vec<GpuPart<'_>> = filtered
             .iter()
             .filter(|part| !part.mesh.indices.is_empty())
@@ -105,7 +108,7 @@ impl MeshThumbnailRenderer {
                 usage: wgpu::BufferUsages::INDEX,
             }),
             count: part.mesh.indices.len() as u32,
-            uniforms: self.uniform_bind_group(device, view_proj, part.base_color, has_texture),
+            uniforms: self.uniform_bind_group(device, view_proj, part, has_texture),
             // The binding has to be filled; without a texture the shader does not read it.
             texture: part.texture.unwrap_or(&self.default_texture_bind_group),
         }
@@ -116,15 +119,22 @@ impl MeshThumbnailRenderer {
         &self,
         device: &wgpu::Device,
         view_proj: Mat4,
-        base_color: [f32; 4],
+        part: &Part<'_>,
         has_texture: bool,
     ) -> wgpu::BindGroup {
+        let [key, fill, rim] = studio_lamps();
         let uniforms = ThumbnailUniforms {
             view_proj: view_proj.to_cols_array_2d(),
-            base_color,
-            // From above, at the side of the camera, so that the faces seen are lit.
-            light_dir: [0.45, 0.8, 0.55, 0.0], // Normalized in shader
-            flags: [if has_texture { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+            base_color: part.base_color,
+            key,
+            fill,
+            rim,
+            flags: [
+                f32::from(u8::from(has_texture)),
+                part.alpha_cutoff,
+                0.0,
+                0.0,
+            ],
         };
 
         let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -148,11 +158,11 @@ impl MeshThumbnailRenderer {
         let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Mesh Thumbnail Render Pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &self.render_view,
-                resolve_target: None,
+                view: &self.samples_view,
+                resolve_target: Some(&self.render_view),
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                    store: wgpu::StoreOp::Store,
+                    load: wgpu::LoadOp::Clear(BACKGROUND),
+                    store: wgpu::StoreOp::Discard,
                 },
                 depth_slice: None,
             })],
@@ -160,7 +170,7 @@ impl MeshThumbnailRenderer {
                 view: &self.depth_view,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
+                    store: wgpu::StoreOp::Discard,
                 }),
                 stencil_ops: None,
             }),

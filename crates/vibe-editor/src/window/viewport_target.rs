@@ -132,10 +132,11 @@ impl ViewportTarget {
             self.draw_grid(&mut encoder);
             self.queue.submit([encoder.finish()]);
         }
-        if !session.selection().is_empty() {
+        // The outline goes around the selection and what is under it (REQ-EDITOR-221).
+        let outlined = session.outlined_entities();
+        if !outlined.is_empty() {
             let shape = &self.textures.depth;
-            let selection = session.selection();
-            self.scene.renderer().draw_depth_of(shape, selection);
+            self.scene.renderer().draw_depth_of(shape, &outlined);
             let mut encoder = self.encoder();
             let color = &self.textures.color_view;
             self.outline.draw(&self.device, &mut encoder, shape, color);
