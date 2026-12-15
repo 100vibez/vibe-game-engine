@@ -22,7 +22,7 @@ Laying out a level, lining up walls and checking heights is done in orthographic
 1. The projection pill shows "Perspective", "Orthographic", or the name of the view along an axis when the camera is orthographic and looks exactly along it.
 2. Orthographic projection shows the same height of the scene at the focus point as perspective did: the height is twice the distance times the tangent of half the field of view, so switching does not jump in size. The wheel and Alt with the right button change that height as they change the distance.
 3. Choosing Top, Bottom, Front, Back, Right or Left makes the projection orthographic and turns the camera to look along that axis (REQ-EDITOR-143, criterion 3).
-4. In orthographic projection the camera stands 20 units behind its distance, so that what is up to 20 units nearer than its distance from the focus point is not cut off by the near plane. (It is not further back, because the cascades of the sun's shadows are spheres around the camera's position, and a picture far from the camera would have no shadows: issue #706.)
+4. In orthographic projection the camera stands 200 units behind its distance, so that what is up to 200 units nearer than its distance from the focus point is not cut off by the near plane. The shadows of the sun do not depend on how far back it stands ([REQ-RND-006](../rendering/REQ-RND-006.md), criterion 5).
 5. The engine's picture is drawn with the projection of the camera (REQ-EDITOR-068), and the grid, the markers, the gizmo and a click (REQ-EDITOR-024) agree with it: a click on a cube in an orthographic view selects it, and the gizmo of a selected entity can be dragged.
 
 ## Verification

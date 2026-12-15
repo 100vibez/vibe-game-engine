@@ -8,7 +8,7 @@ use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{ContactShadows, LampShadows, Mesh, QualityTier, SunShadows};
 use vibe_engine::renderer::{DirectionalLight, PointLight, RenderConfig, SpotLight};
-use vibe_engine::scene::SceneBuilderExt;
+use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 fn config(shadows: bool) -> RenderConfig {
     let mut config = RenderConfig::default();
@@ -30,6 +30,31 @@ fn shadows_of(tier: QualityTier) -> RenderConfig {
 /// A floating cube lit from straight above, so its shadow is right below it.
 fn floating_cube(center: Vec3, eye: Vec3) -> TestScene {
     let mut scene = TestScene::with_floor(eye, Vec3::ZERO);
+    add_floating_cube(&mut scene, center);
+    scene
+}
+
+/// The floating cube over a floor, seen from above at 45 degrees by an orthographic camera
+/// that stands `back` units from the middle of the picture: the origin, in its shadow.
+fn floating_cube_orthographic(back: f32) -> TestScene {
+    let eye = Vec3::new(0.0, 1.0, 1.0).normalize() * back;
+    let mut scene = TestScene {
+        doc: SceneDocument::new("orthographic shadows"),
+        eye,
+        target: Vec3::ZERO,
+    };
+    let camera = scene.doc.spawn("Camera").position_vec(eye);
+    camera
+        .looking_at(Vec3::ZERO)
+        .camera_orthographic(8.0)
+        .build();
+    let floor = scene.doc.spawn_plane().scale(60.0, 1.0, 60.0);
+    floor.material(matte(0.5, 0.5, 0.5)).build();
+    add_floating_cube(&mut scene, Vec3::ZERO);
+    scene
+}
+
+fn add_floating_cube(scene: &mut TestScene, center: Vec3) {
     scene.sun(
         DirectionalLight::new(Vec3::new(0.001, -1.0, 0.0).normalize(), Vec3::ONE)
             .with_intensity(2.0)
@@ -40,7 +65,6 @@ fn floating_cube(center: Vec3, eye: Vec3) -> TestScene {
         Vec3::splat(2.0),
         matte(0.8, 0.2, 0.2),
     );
-    scene
 }
 
 #[test]
@@ -76,6 +100,29 @@ fn shadows_work_far_from_the_world_origin() {
     assert!(
         on.luma(place) < off.luma(place) - 0.1,
         "no shadow 25 m from the origin"
+    );
+}
+
+// REQ-RND-006, criterion 5
+#[test]
+fn req_rnd_006_an_orthographic_camera_far_back_has_the_shadows_of_one_near() {
+    let middle = |shot: &Shot| luma(shot.color_at(WIDTH / 2, HEIGHT / 2));
+    let near = floating_cube_orthographic(20.0);
+    let off = require_gpu!(near.shoot("orthographic_shadow_off", &config(false), 1));
+    let near = near.shoot("orthographic_shadow_near", &config(true), 1);
+    let near = near.expect("the GPU is there");
+    assert!(
+        middle(&near) < middle(&off) - 0.1,
+        "no shadow under the cube"
+    );
+
+    let far = floating_cube_orthographic(200.0);
+    let far = far.shoot("orthographic_shadow_far", &config(true), 1);
+    let far = far.expect("the GPU is there");
+    let changed = far.changed_pixels(&near);
+    assert!(
+        changed < 50,
+        "{changed} pixels differ from those of the camera near by"
     );
 }
 
