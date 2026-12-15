@@ -1,5 +1,4 @@
 //! A character pushes dynamic bodies (REQ-PHYS-023), and sensors notice it (REQ-PHYS-020).
-#![cfg(feature = "3d")]
 
 mod character;
 mod common;

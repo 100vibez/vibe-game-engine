@@ -1,0 +1,26 @@
+[package]
+name = "vibe-physics-2d"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Physics simulation in 2D for the Vibe game engine, with Rapier"
+
+# The source is that of `vibe-physics`, built for two dimensions by `build.rs` (ADR-0076).
+# Its code samples are for 3D and are compiled by `vibe-physics`.
+[lib]
+path = "../vibe-physics/src/lib.rs"
+doctest = false
+
+[dependencies]
+vibe-core = { path = "../vibe-core" }
+glam.workspace = true
+log.workspace = true
+serde.workspace = true
+rapier2d.workspace = true
+
+[dev-dependencies]
+# A world with bodies of both crates (REQ-PHYS-007).
+vibe-physics = { path = "../vibe-physics" }
+
+[lints]
+workspace = true

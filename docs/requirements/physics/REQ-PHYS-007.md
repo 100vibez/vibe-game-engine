@@ -1,40 +1,44 @@
-# REQ-PHYS-007: The 2D backend is built and tested
+# REQ-PHYS-007: Physics in 2D is built and tested beside physics in 3D
 
 | Field | Value |
 |---|---|
 | ID | REQ-PHYS-007 |
 | Area | Physics |
 | Priority | Low |
-| Status | Proposed |
-| Source | Finding #15, `devlog/research/engine-review-2026-12-02.md` |
-| Crates | `vibe-physics` |
+| Status | Verified |
+| Source | Finding #15, `devlog/research/engine-review-2026-12-02.md`; decision 6 of ADR-0014; issue #633 |
+| Crates | `vibe-physics`, `vibe-physics-2d` |
 
 ## Requirement
 
-CI SHALL compile and test the 2D physics backend on its own.
+The 2D physics backend SHALL be built and tested in every CI run, and an app SHALL be able to have it beside the 3D backend. Its components SHALL have 2D values, and it SHALL write x, y and the angle about z into `Transform` and keep z.
 
 ## Rationale
 
-The `2d` and `3d` features are mutually exclusive in practice: the 2D code is behind `cfg(all(feature = "2d", not(feature = "3d")))`. CI builds with `--all-features`, where 3D wins, so the 2D path has never been compiled.
+Until issue #633 the backends were two features of `vibe-physics` that excluded each other: the 2D code was behind `cfg(all(feature = "2d", not(feature = "3d")))`, CI built with `--all-features`, where 3D won, and no game could have both. ADR-0014 rules such features out (decision 6) and has an example of a game that mixes 2D and 3D (example 6). [ADR-0076](../../decisions/ADR-0076-physics-in-2d-beside-3d.md) makes 2D the crate `vibe-physics-2d`, built from the source of `vibe-physics`.
 
 ## Acceptance criteria
 
-1. A CI job runs `cargo test -p vibe-physics --no-default-features --features 2d` and passes.
-2. The same job runs clippy with warnings denied for that feature set.
-3. Enabling both features at once either works or fails with a clear `compile_error!`.
+1. A dynamic body with a circle over a static box, both of the 2D crate, falls onto the box and lies on it. Its `Transform` has the x and y of the body, its rotation is the angle of the body about z, and its z and its scale are those it had.
+2. An app with the plugins of both crates simulates a body of each: each falls onto a ground of its crate, each crate's `PhysicsWorld` has the bodies of its own components only, and `StepPoses` holds the bodies of both while they move.
+3. The 2D crate has no feature, and its tests are tests of its library, so that `cargo clippy --all-targets --all-features` and the test job of a pull request (`cargo nextest run --all-features --lib`) build and run them with the rest of the workspace.
 4. Criteria 1 to 6 and 8 to 10 of [REQ-PHYS-008](REQ-PHYS-008.md) hold with the 2D components: gravity scale, damping, CCD, and `LockedAxes` with `translation_x`, `translation_y` and `rotation`.
 5. Criteria 1, 5, 6, 7 and 8 of [REQ-PHYS-012](REQ-PHYS-012.md) hold for `ColliderShape::ConvexPolygon` with no points.
 
 ## Verification
 
-The CI job itself, for criteria 1 to 3. Tests named `req_phys_007_*` that the job runs, for criteria 4 and 5.
+Tests named `req_phys_007_*` in `crates/vibe-physics-2d/src/tests/`, which `crates/vibe-physics/src/lib.rs` includes under `cfg(all(test, dim2))`:
+
+- Criterion 1: `req_phys_007_a_body_falls_onto_a_box` and `req_phys_007_the_transform_gets_x_y_and_the_angle_and_keeps_z` in `falling.rs`.
+- Criterion 2: `req_phys_007_bodies_of_2d_and_3d_fall_in_one_app` in `falling.rs`. It fails when a simulation empties `StepPoses` in each step, as before #633.
+- Criterion 3: the manifest `crates/vibe-physics-2d/Cargo.toml` has no `[features]`, and the tests of criteria 1, 2, 4 and 5 are in the library, so the test job of CI runs them. Checked by inspection and by the run of the job.
+- Criterion 4: the tests in `modifiers.rs`. Criteria 1 to 6 of REQ-PHYS-008 have a test each (2 and 3 share one); 8 has one; 10 is checked in the test of a body made after its components, and 9 in the test of removed components.
+- Criterion 5: the tests in `invalid_shapes.rs`. They also try a polygon of two points and one of three points on a line.
 
 ## Notes
 
-Splitting the backends into two crates would also satisfy this and removes the non-additive features.
+Criteria 4 and 5 were criterion 11 of REQ-PHYS-008 and criterion 9 of REQ-PHYS-012. They moved here with the acceptance of ADR-0014.
 
-On 2026-12-10 the maintainer decided that 2D is designed as a whole first, not from the side of physics (#314, #373, ADR-0014). ADR-0014 was accepted on 2026-12-13 and leaves 2D physics for later (#633). Until then the 2D backend is a placeholder: it compiles with `--no-default-features --features 2d` (checked by hand on 2026-12-13), but no test runs it and CI does not build it. The priority is low for that reason. How the backends are shaped is decision 6 of ADR-0014, which rules out features that exclude each other; criteria 1 to 3 get the command that fits the shape when it is chosen.
+Criterion 7 of REQ-PHYS-008 (a fast body with CCD stops at a thin wall) is not part of criterion 4, as it was not part of criterion 11 of REQ-PHYS-008.
 
-Criteria 4 and 5 were criterion 11 of REQ-PHYS-008 and criterion 9 of REQ-PHYS-012. They moved here with the acceptance of ADR-0014, so that everything that waits for 2D is in one place.
-
-Criterion 3 holds today: with both features the 3D backend is used, and `compile_error!` in `crates/vibe-physics/src/lib.rs` stops a build with neither.
+**As built (issue #633).** The first test of criterion 5 found that the library panics for a polygon of fewer than two points: the 2D code checks for three before it asks the library. Each simulation now forgets in `StepPoses` only what it recorded in the step before (`StepPoses::forget`), which criterion 2 needs. The 2D tests are in the folder of the 2D crate and are compiled as part of its library, because the CI job of a pull request runs only the tests of libraries.

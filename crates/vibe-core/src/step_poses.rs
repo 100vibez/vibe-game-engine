@@ -64,8 +64,8 @@ struct Step {
 /// the first to the second. A body then moves by the same distance in each frame, whatever
 /// the rate of the display. What is drawn is up to one step behind the simulation.
 ///
-/// The simulation fills it in each step. `PhysicsPlugin` does, and puts the resource into the
-/// world: an app without physics has none. A system that follows a body with a camera reads
+/// The simulation fills it in each step. `PhysicsPlugin` does, of 3D or of 2D, and puts the
+/// resource into the world: an app without physics has none. A system that follows a body with a camera reads
 /// with [`StepPoses::drawn`] where the body is drawn:
 ///
 /// ```
@@ -102,9 +102,11 @@ pub struct StepPoses {
 crate::resource!(StepPoses);
 
 impl StepPoses {
-    /// Forgets every entity. A simulation calls it in each step, before it records.
-    pub fn clear(&mut self) {
-        self.steps.clear();
+    /// Forgets an entity. In each step, before it records, a simulation forgets the entities
+    /// that it recorded in the step before, and only those: an app can have two simulations,
+    /// such as physics in 3D and physics in 2D.
+    pub fn forget(&mut self, entity: Entity) {
+        self.steps.remove(&entity);
     }
 
     /// Keeps the poses of an entity in the world `before` and `after` the step that runs, and
@@ -260,7 +262,7 @@ mod tests {
         let larger = written.with_scale(Vec3::splat(2.0));
         assert_eq!(poses.drawn(entity, &larger, 0.5), Some(at(3.0)));
 
-        poses.clear();
+        poses.forget(entity);
         assert_eq!(poses.drawn(entity, &written, 0.5), None);
     }
 }
