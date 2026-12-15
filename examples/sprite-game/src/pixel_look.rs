@@ -8,7 +8,9 @@
 //! 1920 × 1080, 12 in one of 3840 × 2160. The letters of the font are 8 of its pixels high with
 //! the space below them, and are drawn at once or twice that, times the pixels of the screen
 //! in a pixel of the pictures, so their edges are on the pixels of the screen. Every panel is
-//! opaque, so nothing of the meadow shows through it.
+//! opaque, so nothing of the meadow shows through it. The score at the upper left corner of
+//! the view is written in the same font, at the same size as the buttons, with the same
+//! shadow.
 
 use vibe_engine::prelude::*;
 use vibe_engine::render::{DisplayScale, ScreenSize};
@@ -78,6 +80,7 @@ pub(crate) fn fit_to_screen(
     (screen, scale): (OptionalRes<ScreenSize>, OptionalRes<DisplayScale>),
     mut size: ResMut<PixelSize>,
     mut menus: Query<(&Placed, &mut Menu)>,
+    mut texts: Query<(&Name, &mut TextOnScreen)>,
 ) {
     let screen = screen.get().map_or([1920, 1080], |s| [s.width, s.height]);
     let scale = scale.get().map_or(1.0, |scale| scale.0);
@@ -90,6 +93,29 @@ pub(crate) fn fit_to_screen(
         menu.look = menu_look(placed.look, unit);
         menu.offset = placed.offset.map(|length| length * unit);
     }
+    let score = texts.iter_mut().find(|(name, _)| name.as_str() == "Score");
+    if let Some((_, mut text)) = score {
+        text.look = text_look(1.0, unit).with_align(TextAlign::Left);
+        text.place = ScreenPlace::TopLeft;
+        text.offset = score_offset(screen, scale);
+    }
+}
+
+/// Where the score is, in the units of the window: its letters 4 pixels of the pictures from
+/// the upper left corner of the view, which is in the middle of the screen, on the pixels of
+/// the pictures.
+///
+/// A line of text is 1.3 times the size of its font high, and the letters are in its middle:
+/// 0.15 of the size below its top, rounded to a pixel of the screen. The offset takes that
+/// away, so the letters begin on a pixel of the pictures.
+#[must_use]
+pub fn score_offset(screen: [u32; 2], scale: f32) -> [f32; 2] {
+    let pixel = pixels_per_pixel(screen);
+    let view = [VIEW.0, VIEW.1];
+    let corner = |axis: usize| (screen[axis].saturating_sub(view[axis] * pixel) / 2) as f32;
+    let above = (0.15 * FONT_PIXELS * pixel as f32).round();
+    let inside = (4 * pixel) as f32;
+    [corner(0) + inside, corner(1) + inside - above].map(|length| length / scale)
 }
 
 /// The look of the letters, `letter` pixels of the pictures to a pixel of the font, with a
@@ -180,6 +206,15 @@ mod tests {
         assert_eq!(look.label_size, 96.0);
         assert_eq!(menu_look(Look::Title, 12.0).label_size, 192.0);
         assert_eq!(look.button, [576.0, 84.0]);
+    }
+
+    #[test]
+    fn the_score_is_four_pixels_inside_the_corner_of_the_view() {
+        // The letters of 48 pixels are 7 below the top of their line, of 96 pixels 14.
+        assert_eq!(score_offset([1920, 1080], 1.0), [24.0, 17.0]);
+        assert_eq!(score_offset([3840, 2160], 2.0), [24.0, 17.0]);
+        // A wider window: the view of 1920 × 1080 is in its middle.
+        assert_eq!(score_offset([2000, 1080], 1.0), [64.0, 17.0]);
     }
 
     #[test]

@@ -36,7 +36,7 @@ game stand still, and the picture stays behind the menu, darkened by half. The m
 | Part | Where | More about it |
 |---|---|---|
 | The frame: 320 × 180 pixels, shown as large as whole pixels allow: 6 times in a window of 1920 × 1080, 12 times in 3840 × 2160 | `render_config` in `src/lib.rs` | [A view of a fixed size](../../docs/rendering/sprites.md#a-view-of-a-fixed-size) |
-| The camera, the character, the ground and the score | The scene `assets/meadow.vscene`, with the ground in `assets/meadow.vtiles` | [Scene Format](../../docs/scenes/scene-format.md), [Tile Maps](../../docs/rendering/tile-maps.md) |
+| The camera, the character, the ground and the score, whose look `src/pixel_look.rs` sets | The scene `assets/meadow.vscene`, with the ground in `assets/meadow.vtiles` | [Scene Format](../../docs/scenes/scene-format.md), [Tile Maps](../../docs/rendering/tile-maps.md) |
 | The trees, the bushes and the stars | The map in `src/field.rs`, `src/stars.rs` | [Sprites](../../docs/rendering/sprites.md) |
 | The character, and a step at each footfall | `src/hero.rs`, `assets/sprites/hero.vsheet` | [Sheets and Frame Lists](../../docs/rendering/sheets.md) |
 | The camera, which follows the character, and drifts around the meadow on the title screen | `src/camera.rs` | |
@@ -50,7 +50,9 @@ modal: they take only the keys that they use, so the game sees W and S and moves
 them too. The engine draws menus over the picture at the size of the window, so the game sets
 every length of their look to whole pixels of the picture: a pixel of the pictures is 6 pixels
 of a window of 1920 × 1080, so the letters, 8 pixels of the font high, are drawn at 48 pixels,
-the name of the game at 96. The colours are those of the pictures: the plum of the character's
+the name of the game at 96. The score at the upper left corner of the view is written in the
+same font, at the size of the buttons, with a shadow of one pixel, its letters on the pixels of
+the pictures. The colours are those of the pictures: the plum of the character's
 outline, the greens of the meadow, the gold of a star for the button with the focus. Every
 panel is opaque, so nothing of the meadow crosses a button or a letter; behind the pause menu
 a dark layer, a menu with an empty label and a panel larger than the screen, covers the picture
@@ -132,7 +134,8 @@ source of its sound, that the last star ends the round and the title screen come
 every star, that every effect peaks below −1 dBFS and starts and ends at silence, and that the
 engine reads each loop of music at its length to the sample. `menu_pictures.rs` draws the title
 screen at three moments of the drift and the pause menu in a window of 1920 × 1080, and the
-title screen in one of 3840 × 2160. It checks that the panels show only the colours of the
+title screen in one of 3840 × 2160; and a frame of play at both sizes, whose score is in the
+pixel font on the pixels of the pictures, and the message after the last star. It checks that the panels show only the colours of the
 menus, so the meadow does not show through and the letters have no blurred pixels, where the
 buttons are and which one is lit, and that outside the pause menu the picture is the meadow
 darkened by half. It writes the pictures to `target/sprite-game/`; without a GPU it is

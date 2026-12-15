@@ -4,14 +4,15 @@
 //! look. Without a GPU the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
 use sprite_game::camera::{Drift, DRIFT_SECONDS};
-use sprite_game::menus::{HelpLine, PauseMenu, TitleScreen};
+use sprite_game::field;
+use sprite_game::menus::{FoundMessage, HelpLine, PauseMenu, TitleScreen};
 use sprite_game::pixel_look::{self, linear, DIM};
 use sprite_game::{render_config, ASSETS};
 use vibe_engine::prelude::*;
 use vibe_engine::render::{HeadlessRenderer, ScreenSize};
 use vibe_engine::ui::{MenuLayout, Rect, ScreenArea};
 
-use crate::common::{hold, loaded, on_title, tap};
+use crate::common::{hold, loaded, on_title, put_hero, tap};
 
 const FULL_HD: ScreenSize = ScreenSize {
     width: 1920,
@@ -130,6 +131,46 @@ fn the_pause_menu_over_the_meadow() {
     expect_button(&paused, items[2], 6, [LIT_BORDER, LIT, LIT_LETTERS]);
     expect_button(&paused, items[1], 6, [BORDER, SHADOW, LETTERS]);
     expect_button(&paused, items[3], 6, [BORDER, SHADOW, LETTERS]);
+}
+
+#[test]
+fn the_score_and_the_end_message_in_the_font_of_the_menus() {
+    let mut app = loaded();
+    hold(&mut app, &["ArrowRight"], 30);
+    let Some((_, play)) = draw(&mut app, FULL_HD, "play-1080p") else {
+        return;
+    };
+    let small = expect_score(&play, 6);
+    let (_, play) = draw(&mut app, UHD, "play-4k").expect("a GPU");
+    assert_eq!(expect_score(&play, 12), 4 * small);
+
+    for star in field::stars() {
+        put_hero(&mut app, star);
+        hold(&mut app, &[], 1);
+    }
+    let (_, end) = draw(&mut app, FULL_HD, "all-stars-found-1080p").expect("a GPU");
+    let letters = expect_only_menu_colours(&end, panel::<FoundMessage>(&mut app, FULL_HD));
+    assert!(letters > 20_000, "{letters} pixels of letters");
+}
+
+/// Checks the score in the upper left corner of the view, with `unit` pixels of the screen to
+/// a pixel of the pictures: every pixel of the pictures there is a square of one colour, so
+/// the letters are as sharp as the meadow. Gives the number of pixels of its letters.
+fn expect_score(picture: &Picture, unit: u32) -> usize {
+    // "STARS 0 / 12": 12 letters of 6 pixels, 8 high with the shadow, 4 from the corner.
+    let (width, height) = (80, 14);
+    for y in 0..height * unit {
+        for x in 0..width * unit {
+            let corner = picture.at(x - x % unit, y - y % unit);
+            assert_eq!(picture.at(x, y), corner, "{x}, {y}");
+        }
+    }
+    let letters = (0..height * unit)
+        .flat_map(|y| (0..width * unit).map(move |x| (x, y)))
+        .filter(|&(x, y)| picture.at(x, y) == LETTERS)
+        .count();
+    assert!(letters > 100 * (unit * unit) as usize, "{letters}");
+    letters
 }
 
 /// Checks that a panel shows only the colours of the menus, and gives the number of pixels

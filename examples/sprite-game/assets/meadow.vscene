@@ -54,16 +54,7 @@
         "scale": [1.0, 1.0, 1.0]
       },
       "components": {
-        "TextOnScreen": {
-          "text": "Stars 0",
-          "look": {
-            "size": 28.0,
-            "color": [1.0, 0.95, 0.8, 1.0],
-            "outline": { "width": 3.0, "color": [0.04, 0.014, 0.033, 1.0] }
-          },
-          "place": "TopLeft",
-          "offset": [20.0, 16.0]
-        }
+        "TextOnScreen": { "text": "Stars 0", "place": "TopLeft" }
       }
     }
   ]
