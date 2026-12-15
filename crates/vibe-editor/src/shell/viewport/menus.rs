@@ -1,7 +1,7 @@
 //! The menus of the controls of the viewport: the steps of snapping (REQ-EDITOR-141), the
-//! camera speed (REQ-EDITOR-142), the projection (REQ-EDITOR-144), the view mode
-//! (REQ-EDITOR-145), and the View menu that holds all of the right side when the pane is
-//! narrow (REQ-EDITOR-140).
+//! camera speed (REQ-EDITOR-142), the projection (REQ-EDITOR-144) with the 2D mode
+//! (REQ-EDITOR-148), the view mode (REQ-EDITOR-145), and the View menu that holds all of the
+//! right side when the pane is narrow (REQ-EDITOR-140).
 
 use egui::{Popup, Response, RichText, Ui};
 use vibe_renderer::RenderConfig;
@@ -11,7 +11,7 @@ use crate::session::{EditorSession, ViewMode};
 use crate::shell::icons;
 use crate::shell::theme::tokens::TEXT_SECONDARY;
 use crate::shell::theme::SMALL_SIZE;
-use crate::viewport::{AxisView, SPEED_RANGE};
+use crate::viewport::{AxisView, OrbitCamera, SPEED_RANGE};
 
 use super::widgets::{pill, Named};
 
@@ -112,8 +112,11 @@ fn speed_contents(ui: &mut Ui, session: &mut EditorSession) {
     heading(ui, "Fly with the right button held: W A S D, Q down, E up");
 }
 
-/// The name of the projection of the camera: the view along an axis, or the projection.
+/// The name of the projection of the camera: 2D, the view along an axis, or the projection.
 fn projection_name(session: &EditorSession) -> &'static str {
+    if session.is_2d() {
+        return "2D";
+    }
     let camera = &session.camera;
     match (camera.axis_view(), camera.orthographic) {
         (Some(view), _) => view.name(),
@@ -126,7 +129,7 @@ fn projection_name(session: &EditorSession) -> &'static str {
 pub(super) fn projection(ui: &mut Ui, session: &mut EditorSession) {
     let named = Named {
         name: "Projection",
-        tooltip: "Perspective, orthographic, or a view along an axis",
+        tooltip: "Perspective, orthographic, a view along an axis, or 2D",
     };
     let response = pill(
         ui,
@@ -138,25 +141,46 @@ pub(super) fn projection(ui: &mut Ui, session: &mut EditorSession) {
     Popup::menu(&response).show(|ui| projection_contents(ui, session));
 }
 
+/// The projections and the views along the axes, which see the scene in 3D, and the 2D mode
+/// of the scene (REQ-EDITOR-148). Neither mode changes during Play.
 fn projection_contents(ui: &mut Ui, session: &mut EditorSession) {
-    let camera = &mut session.camera;
-    let orthographic = camera.orthographic;
-    if ui.selectable_label(!orthographic, "Perspective").clicked() {
-        camera.orthographic = false;
-    }
-    if ui.selectable_label(orthographic, "Orthographic").clicked() {
-        camera.orthographic = true;
-    }
-    ui.separator();
-    let current = camera.axis_view();
-    for view in AxisView::ALL {
-        if ui
-            .selectable_label(current == Some(view), view.name())
-            .clicked()
-        {
-            camera.orthographic = true;
-            camera.look_along(view);
+    let two_d = session.is_2d();
+    let editing = session.play_state().is_editing();
+    let camera = &session.camera;
+    let (orthographic, current) = (camera.orthographic && !two_d, camera.axis_view());
+    let mut items = vec![(!two_d && !orthographic, "Perspective")];
+    items.push((orthographic, "Orthographic"));
+    let views = AxisView::ALL.map(|view| (!two_d && current == Some(view), view.name()));
+    let mut chosen = None;
+    ui.add_enabled_ui(editing || !two_d, |ui| {
+        for (index, (on, name)) in items.into_iter().chain(views).enumerate() {
+            if index == 2 {
+                ui.separator();
+            }
+            if ui.selectable_label(on, name).clicked() {
+                chosen = Some(index);
+            }
         }
+    });
+    ui.separator();
+    let item = egui::Button::selectable(two_d, "2D");
+    let hint = "See this scene in 2D: from the front, moved and zoomed in the plane of X and Y";
+    if ui.add_enabled(editing, item).on_hover_text(hint).clicked() {
+        session.set_2d(true);
+    }
+    if let Some(index) = chosen {
+        if session.set_2d(false) {
+            choose_projection(&mut session.camera, index);
+        }
+    }
+}
+
+/// Gives the camera of the 3D mode the projection of item `index` of the menu: Perspective,
+/// Orthographic, or a view along an axis.
+fn choose_projection(camera: &mut OrbitCamera, index: usize) {
+    camera.orthographic = index != 0;
+    if let Some(view) = index.checked_sub(2).and_then(|i| AxisView::ALL.get(i)) {
+        camera.look_along(*view);
     }
 }
 
@@ -189,7 +213,7 @@ fn view_mode_contents(ui: &mut Ui, session: &mut EditorSession) {
 pub(super) fn view_menu(ui: &mut Ui, session: &mut EditorSession) {
     let named = Named {
         name: "View",
-        tooltip: "View mode, projection, camera speed, grid and statistics",
+        tooltip: "View mode, projection or 2D, camera speed, grid and statistics",
     };
     let response = pill(ui, Some(icons::VIEWPORT), "View", true, named);
     Popup::menu(&response)
@@ -201,8 +225,10 @@ pub(super) fn view_menu(ui: &mut Ui, session: &mut EditorSession) {
             ui.separator();
             heading(ui, "Projection");
             projection_contents(ui, session);
-            ui.separator();
-            speed_contents(ui, session);
+            if !session.is_2d() {
+                ui.separator();
+                speed_contents(ui, session);
+            }
             ui.separator();
             ui.checkbox(&mut session.show_grid, "Grid");
             ui.checkbox(&mut session.show_stats, "Statistics");

@@ -169,7 +169,7 @@ impl GizmoDragState {
             GizmoAxis::X => new_scale.x *= scale_factor,
             GizmoAxis::Y => new_scale.y *= scale_factor,
             GizmoAxis::Z => new_scale.z *= scale_factor,
-            GizmoAxis::None => {}
+            GizmoAxis::None | GizmoAxis::Plane => {}
         }
 
         Some(new_scale)

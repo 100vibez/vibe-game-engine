@@ -259,19 +259,23 @@ impl Node for ShadowPass {
                 state.kept = Default::default();
             }
             state.frame = table.frame();
-            // What an orthographic camera shows does not depend on how far back it stands
-            // (REQ-RND-058).
-            let bounds = table.objects().iter().map(|object| object.bounds);
-            let (view, projection) = (
-                resources.camera_view,
-                resources.camera_projection_unjittered,
+            let center = cascade_center(
+                resources.camera_position,
+                (
+                    &resources.camera_view,
+                    &resources.camera_projection_unjittered,
+                ),
+                (resources.camera_near, resources.camera_far),
+                table
+                    .objects()
+                    .iter()
+                    .map(|o| (o.bounds.center, o.bounds.radius)),
             );
-            let eye = cascade_center(view, projection, resources.camera_position, bounds);
             let cascades: Vec<_> = config
                 .reaches()
                 .into_iter()
                 .enumerate()
-                .map(|(layer, reach)| self.update(ctx, &table, &mut state, layer, (eye, reach)))
+                .map(|(layer, reach)| self.update(ctx, &table, &mut state, layer, (center, reach)))
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);
         }

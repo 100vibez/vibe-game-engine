@@ -1,5 +1,4 @@
 //! The `sensor` field of `Collider` is the one sensor switch (REQ-PHYS-010).
-#![cfg(feature = "3d")]
 
 mod common;
 

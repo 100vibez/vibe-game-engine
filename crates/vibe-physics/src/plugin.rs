@@ -96,7 +96,7 @@ fn add_physics(app: &mut App) {
             sync_changed_transforms,
             sync_changed_velocities,
             apply_forces,
-            #[cfg(feature = "3d")]
+            #[cfg(dim3)]
             crate::character::move_characters,
             keep_poses_before_step,
             physics_step,
@@ -148,7 +148,7 @@ mod tests {
         let _ = plugin;
     }
 
-    #[cfg(feature = "3d")]
+    #[cfg(dim3)]
     #[test]
     fn test_plugin_with_config_3d() {
         use glam::Vec3;
@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(plugin.config.gravity, Vec3::new(0.0, -20.0, 0.0));
     }
 
-    #[cfg(all(feature = "2d", not(feature = "3d")))]
+    #[cfg(dim2)]
     #[test]
     fn test_plugin_with_config_2d() {
         use glam::Vec2;

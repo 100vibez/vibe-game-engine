@@ -1,6 +1,5 @@
 //! A ray cast or a shape cast meets the colliders that its filter lets it meet
 //! (REQ-PHYS-017).
-#![cfg(feature = "3d")]
 
 mod common;
 

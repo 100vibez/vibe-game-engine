@@ -4,12 +4,7 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d as rapier;
-#[cfg(feature = "3d")]
-use rapier3d as rapier;
-
-use rapier::dynamics::{RigidBodyHandle, RigidBodyType as LibraryBodyType};
+use crate::rapier::dynamics::{RigidBodyHandle, RigidBodyType as LibraryBodyType};
 use vibe_core::components::{Parent, Transform};
 use vibe_core::ecs::{Entity, Query, Res, ResMut};
 use vibe_core::{Pose, StepPoses};
@@ -60,12 +55,18 @@ pub(crate) fn keep_poses_before_step(mut world: ResMut<PhysicsWorld>, poses: Res
 ///
 /// Two kinds of body are recorded at rest too. One with a parent, because it does not go with
 /// its parent. One that is kinematic by position, because its `Transform` can be ahead of it.
+///
+/// It forgets only what it recorded in the step before, so that the records of another
+/// simulation in the app, such as physics in the other number of dimensions, stay.
 pub(crate) fn record_step_poses(
-    world: Res<PhysicsWorld>,
+    mut world: ResMut<PhysicsWorld>,
     mut poses: ResMut<StepPoses>,
     entities: Query<(&Transform, Option<&Parent>, Option<&RigidBodyType>)>,
 ) {
-    poses.clear();
+    let world = &mut *world;
+    for entity in world.recorded.drain(..) {
+        poses.forget(entity);
+    }
     for BeforeStep { entity, body, pose } in &world.before_step {
         let Some(body) = world.bodies.get(*body) else {
             continue;
@@ -81,6 +82,7 @@ pub(crate) fn record_step_poses(
         }
         let in_depth = |pose| with_depth(pose, transform);
         poses.record(*entity, in_depth(before), in_depth(after), transform);
+        world.recorded.push(*entity);
     }
 }
 
@@ -88,13 +90,13 @@ fn pose((position, rotation): (glam::Vec3, glam::Quat)) -> Pose {
     Pose { position, rotation }
 }
 
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 fn with_depth(pose: Pose, _: &Transform) -> Pose {
     pose
 }
 
 /// The simulation has two dimensions, so the depth is that of the entity.
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 fn with_depth(mut pose: Pose, transform: &Transform) -> Pose {
     pose.position.z = transform.position.z;
     pose

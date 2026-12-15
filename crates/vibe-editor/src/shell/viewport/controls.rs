@@ -176,8 +176,8 @@ fn focus_button(ui: &mut Ui, session: &mut EditorSession) {
     }
 }
 
-/// The view mode, the projection, the camera speed, and the grid and statistics, from right
-/// to left.
+/// The view mode, the projection, the camera speed (not in the 2D mode), and the grid and
+/// statistics, from right to left.
 fn right_side(ui: &mut Ui, session: &mut EditorSession) {
     group(ui, |ui| {
         // Right to left: the statistics are the last.
@@ -198,7 +198,10 @@ fn right_side(ui: &mut Ui, session: &mut EditorSession) {
             session.show_grid = !grid;
         }
     });
-    menus::camera_speed(ui, session);
+    // The camera of the 2D mode does not fly (REQ-EDITOR-148).
+    if !session.is_2d() {
+        menus::camera_speed(ui, session);
+    }
     menus::projection(ui, session);
     menus::view_mode(ui, session);
 }

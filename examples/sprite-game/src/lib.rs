@@ -36,12 +36,17 @@ pub fn game() -> Game {
         .plugin(GamePlugin)
 }
 
-/// A frame without 3D objects, in which the pictures keep their colours. What is beside the
-/// field, in a very wide window, has the colour of its grass.
+/// The size of the picture that the game draws, in pixels of its pictures: 20 × 11.25 squares
+/// of the field.
+pub const VIEW: (u32, u32) = (320, 180);
+
+/// A frame without 3D objects, in which the pictures keep their colours. It is drawn at the
+/// size [`VIEW`] and shown as large as whole pixels allow, so that each pixel of the pictures is
+/// a square of the same size in any window, with black around it.
 #[must_use]
 pub fn render_config() -> RenderConfig {
     RenderConfig {
-        background: [0x6c, 0xae, 0x55],
+        smoothing: Smoothing::FixedView(FixedView::new(VIEW.0, VIEW.1)),
         ..RenderConfig::for_2d()
     }
 }

@@ -35,20 +35,20 @@ What an orthographic view of the air should show follows from the model (Hillair
 
 ### 2. Where the shadow maps of an orthographic camera are centred
 
+Decided by #706 (pull request #814, REQ-RND-006 criterion 5), which was merged while this record was proposed: on the view axis, at the depth of the nearest middle of an object the view shows. The options this record weighed are kept for the record.
+
 1. **On its axis, in the middle of the depths that the bounds of the objects in its view span, or at its near plane without such objects.** The bounds are counted whole, so the centre does not depend on how far back the camera stands. It costs one pass over the bounds of the objects, only for orthographic cameras.
 2. **At a fixed depth in front of the camera.** Wrong whenever the camera stands further back than that.
 3. **Shadow maps fitted to the box of the view.** Exact coverage, but the maps would change with every change of the view's size, and the cascades would need another layout for parallel views.
 
 ### 3. The editor's setback
 
-1. **Keep 20 m.** With the shadows fixed by option 2.1, the remaining reason for it is the air of option 1.1: a camera far back sees through more air than a perspective view from the same distance.
+1. **Keep 20 m.** With the shadows following the view (REQ-RND-006 criterion 5), the remaining reason for it is the air of option 1.1: a camera far back sees through more air than a perspective view from the same distance.
 2. **Grow it**, as issue #706 allows once the shadows follow the view. Objects higher above the focus would no longer be cut off, but the views would get hazier the further back the camera stands.
 
 ## Decision
 
-Option 1.1, option 2.1 and option 3.1.
-
-- `cascade_center` (`crates/vibe-renderer/src/csm/center.rs`) gives the centre of the cascades; `ShadowPass` uses it.
+Option 1.1 and option 3.1. The centre of the shadow maps is REQ-RND-006 criterion 5 (`cascade_center` in `crates/vibe-renderer/src/csm/cascade.rs`).
 - `toward_viewer` and `eye_of` (`shaders/surface/shared.wgsl`) give the direction to the viewer and the start of the ray of a place: the camera's position in perspective, the plane of an orthographic camera otherwise. Highlights, reflections of the sky, the fog of the scene and the air use them.
 - The pass of the air builds each column from the near and far points of its pixel and starts it on the camera's plane (`column_of` in `shaders/air_volume.wgsl`); in perspective that is the camera's position, as before.
 

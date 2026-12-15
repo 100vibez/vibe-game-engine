@@ -73,6 +73,8 @@ The Hierarchy takes the focus with a click in it and keeps it until a click else
 | Scroll wheel | Viewport | Zoom the camera; with the right button held, change the speed of flying |
 | Ctrl + drag of a gizmo handle | Viewport | Snap, or do not snap while snapping is on |
 | Click on the axis gizmo | Viewport | Look along an axis; on its centre, switch perspective and orthographic |
+| Middle drag, right drag, Alt + left drag | Viewport in the 2D mode | Pan the camera in the plane |
+| Scroll wheel, Alt + right drag | Viewport in the 2D mode | Zoom; the wheel around the point under the pointer |
 | Left click | Hierarchy | Select the entity of the row; on the empty space under the rows, clear the selection |
 | Shift + click | Hierarchy | Select a range |
 | Click the arrow of a row | Hierarchy | Show or hide the children |

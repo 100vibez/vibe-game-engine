@@ -18,6 +18,7 @@ use crate::pass::{
     ROUGHNESS_FORMAT,
 };
 use crate::pipeline_config::RenderConfig;
+use crate::slots::Smoothing;
 
 /// The node of a pass, made the first time the pass runs. A feature that keeps it hands it to
 /// the frame each time the frame is put together.
@@ -86,18 +87,26 @@ pub struct FramePlan {
     pub surface_format: wgpu::TextureFormat,
     /// The format of depth.
     pub depth_format: wgpu::TextureFormat,
+    /// The colour around the picture when it is shown by a whole factor with the nearest pixel
+    /// ([`Smoothing::FixedView`]). `None` when it is scaled with a linear filter.
+    pub border: Option<[u8; 3]>,
 }
 
 impl FramePlan {
     fn new(config: &RenderConfig, world: &RenderWorldData) -> Self {
-        let (width, height) = world.target_size;
+        let (width, height) = config.render_size(world.target_size);
+        let border = match config.smoothing {
+            Smoothing::FixedView(view) => Some(view.border),
+            _ => None,
+        };
         Self {
-            width: ((width as f32) * config.output.scale).round().max(1.0) as u32,
-            height: ((height as f32) * config.output.scale).round().max(1.0) as u32,
-            display_width: width,
-            display_height: height,
+            width,
+            height,
+            display_width: world.target_size.0,
+            display_height: world.target_size.1,
             surface_format: world.surface_format,
             depth_format: config.output.depth_format,
+            border,
         }
     }
 }
@@ -446,6 +455,7 @@ mod tests {
             display_height: 360,
             surface_format: wgpu::TextureFormat::Bgra8UnormSrgb,
             depth_format: wgpu::TextureFormat::Depth32Float,
+            border: None,
         };
         let mut kept: KeptPass<u32, f32> = KeptPass::default();
         let first = kept.node(plan, &1.0);
