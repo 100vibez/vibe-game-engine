@@ -32,6 +32,8 @@ pub(super) struct Pipelines {
     pub transmittance: RenderPipeline,
     pub multiple: RenderPipeline,
     pub ground: RenderPipeline,
+    /// Draws the table of the sky seen from the ground.
+    pub table: RenderPipeline,
 }
 
 impl Pipelines {
@@ -44,6 +46,7 @@ impl Pipelines {
         });
         let source = concat!(
             include_str!("../../shaders/atmosphere.wgsl"),
+            include_str!("../../shaders/sky_table.wgsl"),
             include_str!("../../shaders/sky_maps.wgsl")
         );
         let module = shader::create_shader_module(device, source, "Sky Maps");
@@ -78,6 +81,7 @@ impl Pipelines {
             transmittance: pipeline("fs_transmittance"),
             multiple: pipeline("fs_multiple"),
             ground: pipeline("fs_ground"),
+            table: pipeline("fs_table"),
             layout,
         }
     }

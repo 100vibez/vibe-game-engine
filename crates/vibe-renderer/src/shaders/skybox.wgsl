@@ -1,11 +1,12 @@
-// Draws the sky behind everything.
+// Draws the sky behind everything. `sky_table.wgsl` is put before this file.
 
 struct SkyboxUniform {
     inv_view_proj: mat4x4<f32>,
     camera_position: vec4<f32>,
     // x: 1 to show the sky, 0 for black
     params: vec4<f32>,
-    // Direction towards the sun (xyz), and the illuminance that it gives (w); 0 for no disc
+    // Direction towards the sun (xyz), and the illuminance that it gives (w); 0 for no disc.
+    // With a sun, the sky is the sky without a picture, read from `sky_table`.
     sun: vec4<f32>,
 }
 
@@ -17,6 +18,8 @@ const MAX_LIGHT: f32 = 65504.0;
 @group(0) @binding(0) var<uniform> skybox: SkyboxUniform;
 @group(0) @binding(1) var sky: texture_cube<f32>;
 @group(0) @binding(2) var sky_sampler: sampler;
+// The sky without a picture seen from the ground, with more rows near the horizon (ADR-0074)
+@group(0) @binding(3) var sky_table: texture_2d<f32>;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -33,9 +36,15 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let far = skybox.inv_view_proj * vec4<f32>(in.place, 1.0, 1.0);
-    let direction = far.xyz / far.w - skybox.camera_position.xyz;
-    var light = textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
-    light += sun_disc(normalize(direction));
+    let direction = normalize(far.xyz / far.w - skybox.camera_position.xyz);
+    var light: vec3<f32>;
+    if skybox.sun.w > 0.0 {
+        let place = table_place_of(direction, normalize(skybox.sun.xyz));
+        light = textureSampleLevel(sky_table, sky_sampler, place, 0.0).rgb;
+    } else {
+        light = textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
+    }
+    light += sun_disc(direction);
     return vec4<f32>(min(light * skybox.params.x, vec3<f32>(MAX_LIGHT)), 1.0);
 }
 
