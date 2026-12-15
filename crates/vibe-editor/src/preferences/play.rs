@@ -1,5 +1,6 @@
 //! How Play shows the game: in the Viewport or in a window of its own, and the keys that take
-//! the input back from a game in the Viewport (REQ-EDITOR-250, REQ-EDITOR-252).
+//! the input back from a game in the Viewport (REQ-EDITOR-250, REQ-EDITOR-252); and whether
+//! the game is built in the background (REQ-EDITOR-260).
 
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +19,9 @@ pub struct PlayPreferences {
     /// Viewport has them, written as the menus write them: modifiers and a key joined by `+`,
     /// such as `Shift+F1` or `Ctrl+Alt+G`.
     pub release_keys: String,
+    /// The editor builds the game in the background a second after its sources change, so
+    /// that Play finds it built (REQ-EDITOR-260).
+    pub build_in_background: bool,
 }
 
 impl Default for PlayPreferences {
@@ -25,6 +29,7 @@ impl Default for PlayPreferences {
         Self {
             in_window: false,
             release_keys: DEFAULT_RELEASE_KEYS.to_owned(),
+            build_in_background: true,
         }
     }
 }
@@ -108,5 +113,15 @@ mod tests {
         let read: PlayPreferences = serde_json::from_str(r#"{"in_window":true}"#).expect("read");
         assert!(read.in_window);
         assert_eq!(read.release_keys, DEFAULT_RELEASE_KEYS);
+    }
+
+    #[test]
+    fn req_editor_260_the_game_is_built_in_the_background_by_default() {
+        assert!(PlayPreferences::default().build_in_background);
+        let read: PlayPreferences = serde_json::from_str("{}").expect("read");
+        assert!(read.build_in_background, "preferences of before keep it on");
+        let off = r#"{"build_in_background":false}"#;
+        let read: PlayPreferences = serde_json::from_str(off).expect("read");
+        assert!(!read.build_in_background);
     }
 }

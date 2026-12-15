@@ -190,6 +190,14 @@ When the build or the game fails, a toast says "Play failed" with the first erro
 
 File > Build, Run Build and Update Game Components show their progress in the same way. The Build button of the top bar shows a spinner and a bar while the build runs; a click on it lists the tasks.
 
+### Building in the background
+
+While a project whose game is a Cargo package is open, the editor watches the code of the game: the folder of its package and of each package of the workspace that it depends on, with the workspace's `Cargo.toml`, `Cargo.lock` and `.cargo/config.toml` ([ADR-0114](../decisions/ADR-0114-the-build-in-the-background.md)). A second after you save a change, it builds the game with the same command as Play, at a low priority so that the editor and your other programs stay quick, and then lets the program write `Components.vtypes` when its types changed. Play then finds the game built and starts it at once. Another change while the build runs starts it again; nothing is built while the game runs or while Play or Build builds.
+
+The build shows as **Background Build** in the task list of the status bar, with Cancel. Nothing is said when it goes well. When it fails, one toast says "Background Build failed" with the first error, as Play's does; a new failure takes its place, and a build that goes well closes it. Play pressed while the build runs waits for it and shows its progress, without starting a second Cargo.
+
+**Settings > Build in the Background** turns it off and on; it is on at first, and the choice is kept in the preferences (`play.build_in_background`).
+
 **Update Game Components**, under the list of **Add Component** in the Inspector, runs the program to write `Components.vtypes` again without playing, also when Play would find them up to date, for example after a change of the components of the game, and the list then offers the new types. Stop ends it, for example when a build takes too long.
 
 Stop ends the program and, on Unix, the programs that it started, such as Cargo's compilers. Every game made with `Game` honours `VIBE_START_SCENE`; the programs that a game starts inherit it.

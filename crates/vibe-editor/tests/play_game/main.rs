@@ -22,6 +22,8 @@ use crate::support::{harness_of, is_disabled, Shell};
 mod active_tab;
 mod add_component;
 #[cfg(unix)]
+mod background;
+#[cfg(unix)]
 mod cargo;
 mod progress;
 #[cfg(target_os = "macos")]

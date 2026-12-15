@@ -59,6 +59,7 @@ impl EditorShell {
         self.autosave_interval_menu(ui);
         ui.separator();
         self.play_in_window_item(ui);
+        self.build_in_background_item(ui);
     }
 
     /// Settings > Play in a Window: shown selected while Play shows the game in a window of
@@ -72,6 +73,20 @@ impl EditorShell {
         );
         if item.clicked() {
             self.session.set_play_in_window(!on);
+        }
+    }
+
+    /// Settings > Build in the Background: shown selected while the editor builds the game
+    /// a second after its sources change (REQ-EDITOR-260).
+    fn build_in_background_item(&mut self, ui: &mut egui::Ui) {
+        let on = self.session.builds_in_background();
+        let item = ui.add(egui::Button::selectable(on, "Build in the Background"));
+        let item = item.on_hover_text(
+            "Build the game a second after its code changes, at a low priority, so that Play \
+             finds it built",
+        );
+        if item.clicked() {
+            self.session.set_build_in_background(!on);
         }
     }
 

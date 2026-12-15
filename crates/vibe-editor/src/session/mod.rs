@@ -11,6 +11,7 @@
 
 mod activity;
 mod autosave;
+mod background_build;
 mod build;
 mod component_types;
 mod components;
@@ -59,6 +60,7 @@ use crate::viewport::OrbitCamera;
 pub use crate::gizmo::{GizmoMode, GizmoSpace, Snapping};
 pub use activity::{Outcome, Progress, Stage, Task, TaskEnd, Units};
 pub use autosave::{autosave_path, RecoverableScene};
+pub use background_build::{BuildWaker, BACKGROUND_BUILD, BUILD_QUIET_TIME};
 pub(crate) use component_types::engine_registry;
 pub use components::NewComponent;
 pub use entities::NewEntity;
@@ -145,6 +147,8 @@ pub struct EditorSession {
     game: Option<game::GameRun>,
     /// The game that Play shows in the Viewport (ADR-0076).
     viewport_game: Option<viewport_game::ViewportGame>,
+    /// The build of the game in the background when its sources change (ADR-0114).
+    background_build: background_build::BackgroundBuild,
     /// The GPU that shows the frames of a game in the Viewport (ADR-0112).
     game_gpu: Option<vibe_engine::editor_channel::FrameGpu>,
     /// What Play, Build or another task does until the game runs or the work is done.
@@ -216,6 +220,7 @@ impl EditorSession {
             saved_play_state: None,
             game: None,
             viewport_game: None,
+            background_build: background_build::BackgroundBuild::default(),
             game_gpu: None,
             task: None,
             task_end: None,

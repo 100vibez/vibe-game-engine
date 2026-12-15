@@ -12,6 +12,7 @@ mod scene_picture;
 mod viewport_target;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use winit::application::ApplicationHandler;
@@ -103,10 +104,18 @@ pub enum WindowError {
 ///
 /// Returns a [`WindowError`] when the event loop, the window or the GPU cannot be set up.
 pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
-    let session = match options.preferences_path {
+    let event_loop = EventLoop::<Wake>::with_user_event().build()?;
+    let mut session = match options.preferences_path {
         Some(path) => EditorSession::with_preferences_path(path),
         None => EditorSession::load(),
     };
+    // The build in the background wakes the window when it has something to show, so that
+    // an idle editor draws nothing (REQ-EDITOR-257).
+    let proxy = event_loop.create_proxy();
+    session.set_background_build_waker(Arc::new(move || {
+        // The loop is gone once the window has closed; nothing is left to wake.
+        let _ = proxy.send_event(Wake);
+    }));
     let mut shell = EditorShell::new(session);
     shell.set_file_picker(Box::new(file_picker::NativeFilePicker));
     shell.start();
@@ -133,7 +142,6 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         welcome_size: false,
         error: None,
     };
-    let event_loop = EventLoop::new()?;
     event_loop.run_app(&mut app)?;
     match app.error {
         Some(error) => Err(error),
@@ -146,6 +154,10 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         }),
     }
 }
+
+/// What another thread sends the event loop to have the window draw a frame.
+#[derive(Debug, Clone, Copy)]
+struct Wake;
 
 struct App {
     shell: EditorShell,
@@ -274,7 +286,12 @@ impl App {
     }
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler<Wake> for App {
+    /// Another thread has something to show: the next frame is due now.
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, _event: Wake) {
+        self.next_redraw = Some(Instant::now());
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.gpu.is_some() {
             return;

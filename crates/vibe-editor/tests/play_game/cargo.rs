@@ -2,10 +2,11 @@
 //! Cargo says it built (REQ-EDITOR-078, REQ-EDITOR-080, REQ-EDITOR-084, REQ-EDITOR-087,
 //! ADR-0033).
 //!
-//! Cargo is a shell script that the environment variable `CARGO` names. It writes its
-//! arguments into the file `cargo-arguments` of the folder of the project, Cargo's status
-//! lines on the error output, and its messages on the standard output: the program that it
-//! built is this test program, which then plays as `program_that_plays`. With the file
+//! Cargo is a shell script that the environment variable `CARGO` names. It describes a
+//! package `game` without sources to the build in the background (`cargo metadata`), and
+//! otherwise writes its arguments into the file `cargo-arguments` of the folder of the
+//! project, Cargo's status lines on the error output, and its messages on the standard output:
+//! the program that it built is this test program, which then plays as `program_that_plays`. With the file
 //! `broken` in the folder of the project it fails as a build with an error does; with the
 //! file `hang` it waits, as a long build does.
 //!
@@ -33,6 +34,10 @@ const ERROR: &str = "error[E0425]: cannot find value `speed` in this scope";
 
 /// The script that acts as Cargo.
 const SCRIPT: &str = r#"#!/bin/sh
+if [ "$1" = metadata ]; then
+  printf '{"workspace_root":"%s","packages":[{"name":"game","manifest_path":"%s/game/Cargo.toml","dependencies":[]}]}\n' "$PWD" "$PWD"
+  exit 0
+fi
 printf '%s\n' "$*" >> cargo-arguments
 echo "   Compiling game v0.1.0 (/games/game)" >&2
 if [ -f hang ]; then sleep 60; fi

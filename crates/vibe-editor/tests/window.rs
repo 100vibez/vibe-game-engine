@@ -1,6 +1,8 @@
-//! REQ-EDITOR-005: the editor opens a real window and presents frames. REQ-EDITOR-052: with
-//! autosave on, it writes the copies also when no input arrives and when the window cannot
-//! draw. REQ-EDITOR-048: the window gets the title that names the project and the scene.
+//! REQ-EDITOR-005: the editor opens a real window and presents frames, and none while nothing
+//! happens, also while the build in the background watches a game (REQ-EDITOR-257).
+//! REQ-EDITOR-052: with autosave on, it writes the copies also when no input arrives and when
+//! the window cannot draw. REQ-EDITOR-048: the window gets the title that names the project and
+//! the scene.
 //!
 //! The headless tests cannot find a fault in the creation of the window or its surface, so
 //! these tests open the window. A window needs the main thread, so the binary has its own
@@ -10,6 +12,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use libtest_mimic::{Arguments, Failed, Trial};
+use vibe_assets::project::GameConfig;
 use vibe_editor::session::{autosave_path, EditorSession};
 use vibe_editor::window::{run, RunOptions, RunReport};
 
@@ -82,6 +85,70 @@ fn idle_window_draws_no_frames() -> Result<(), Failed> {
     if idle < IDLE_AT_END {
         return Err(format!(
             "with no input, the last of {} frames was presented {} ms before the end",
+            report.frames_presented,
+            idle.as_millis()
+        )
+        .into());
+    }
+    Ok(())
+}
+
+/// A project whose game is the Cargo package `game` in its folder `game`, opened when the
+/// editor starts. Returns the preferences file and the folder that holds them.
+fn project_with_a_cargo_game() -> Result<(PathBuf, tempfile::TempDir), Failed> {
+    let dir = tempfile::TempDir::new()?;
+    let preferences_path = dir.path().join("preferences.json");
+    let mut session = EditorSession::with_preferences_path(preferences_path.clone());
+    let root = session.create_project(dir.path(), "Game")?;
+    // An empty scene: a new scene with a sky draws until its light has settled (#791).
+    let scene = root.join("Content").join("Scenes").join("Main.vscene");
+    vibe_scene::SceneDocument::new("Main").save(&scene)?;
+    let package = root.join("game");
+    std::fs::create_dir_all(package.join("src"))?;
+    let manifest = "[package]\nname = \"game\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    std::fs::write(package.join("Cargo.toml"), manifest)?;
+    std::fs::write(package.join("src").join("main.rs"), "fn main() {}\n")?;
+    let project = session.project.as_mut().ok_or("no project")?;
+    project.descriptor.game = Some(GameConfig {
+        manifest: Some("game/Cargo.toml".to_owned()),
+        ..GameConfig::cargo("game")
+    });
+    project.descriptor.save(&project.file)?;
+    session.preferences.project.auto_load_last_project = true;
+    session.save_preferences()?;
+    Ok((preferences_path, dir))
+}
+
+/// Waits, before the window opens, until the project has opened and the build in the
+/// background watches its game.
+fn wait_for_the_watch(session: &mut EditorSession) {
+    let start = Instant::now();
+    while session.background_build_watches().is_none() && start.elapsed() < FRAME_TIME_LIMIT {
+        session.update_background_work();
+        session.update_game();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        session.background_build_watches().is_some(),
+        "the build in the background never watched the game"
+    );
+}
+
+fn idle_window_with_a_watched_game_draws_no_frames() -> Result<(), Failed> {
+    let (preferences_path, _dir) = project_with_a_cargo_game()?;
+    let report = run(RunOptions {
+        preferences_path: Some(preferences_path),
+        exit_after: Some(IDLE_RUN),
+        prepare: Some(wait_for_the_watch),
+        ..RunOptions::default()
+    })?;
+    let Some(idle) = report.idle_at_end else {
+        return Err("presented no frame".into());
+    };
+    if idle < IDLE_AT_END {
+        return Err(format!(
+            "while the build in the background watched the game and nothing changed, the \
+             last of {} frames was presented {} ms before the end",
             report.frames_presented,
             idle.as_millis()
         )
@@ -223,7 +290,7 @@ fn window_shows_the_title_of_the_project_and_the_scene() -> Result<(), Failed> {
 
 /// The tests by name. Each opens a window, and a process can have only one event loop, so
 /// each runs in a process of its own: this binary started again with [`CHILD_VARIABLE`].
-const TESTS: [(&str, fn() -> Result<(), Failed>); 5] = [
+const TESTS: [(&str, fn() -> Result<(), Failed>); 6] = [
     (
         "req_editor_005_window_presents_frames",
         window_presents_frames,
@@ -231,6 +298,10 @@ const TESTS: [(&str, fn() -> Result<(), Failed>); 5] = [
     (
         "req_editor_005_idle_window_draws_no_frames",
         idle_window_draws_no_frames,
+    ),
+    (
+        "req_editor_257_idle_window_with_a_watched_game_draws_no_frames",
+        idle_window_with_a_watched_game_draws_no_frames,
     ),
     (
         "req_editor_052_idle_window_autosaves",

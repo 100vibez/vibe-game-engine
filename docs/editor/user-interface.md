@@ -24,7 +24,7 @@ Assets and Console share one area as two tabs.
 
 Play is green while you edit. While a game runs it is orange and cannot be pressed again, and the viewport has an orange frame with a tab at its top that says "Starting the game", "Playing in the game's window", "Playing" or "Paused". Pause is orange while paused. The tooltip of each button gives its key, and, when it is disabled, why. While the game is built and started, Play shows a spinner and a bar of the progress under it.
 
-**Build** does what File > Build does. While the build runs it shows a spinner and a bar of the progress; a click on it opens the list of tasks of the status bar. **Settings** opens a menu with Autosave and Autosave Every.
+**Build** does what File > Build does. While the build runs it shows a spinner and a bar of the progress; a click on it opens the list of tasks of the status bar. **Settings** opens a menu with Autosave and Autosave Every, Play in a Window and Build in the Background ([Building in the background](projects-and-scenes.md#building-in-the-background)).
 
 ## Menus
 
@@ -248,7 +248,7 @@ From the left:
 | Field | Content |
 |---|---|
 | Last message | The last line of the Console, with the icon of its level; a click shows the Console |
-| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the pictures of the assets): a spinner, the stage, the units, a bar, the time and Cancel. With several, the first and "<n> tasks"; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
+| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets): a spinner, the stage, the units, a bar, the time and Cancel. With several, the first and "<n> tasks"; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
 | Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
 | Camera | Camera position |

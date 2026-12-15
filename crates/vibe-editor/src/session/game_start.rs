@@ -89,7 +89,8 @@ impl EditorSession {
     }
 
     /// Has Cargo build the package that the project names, or goes on at once with the built
-    /// program that it names.
+    /// program that it names. A build in the background that runs is waited for, instead of
+    /// a second Cargo (REQ-EDITOR-258).
     fn start_game_program(&mut self, then_play: Option<PathBuf>) -> bool {
         let Some((root, game)) = self.game_section() else {
             self.fail_task("The project names no program of the game that can be run");
@@ -109,14 +110,6 @@ impl EditorSession {
                 return false;
             }
         };
-        let mut command = cargo_build_command(
-            &root,
-            &package,
-            bin.as_deref(),
-            manifest.as_deref(),
-            Profile::Dev,
-        );
-        command.env_remove(REPORT_SHOWN);
         self.enter_stage(Stage::Compiling);
         let compile = Compile {
             package,
@@ -124,6 +117,19 @@ impl EditorSession {
             built: Vec::new(),
             then_play,
         };
+        if let Some((process, lines)) = self.take_background_build() {
+            let purpose = Purpose::Compile(Box::new(compile));
+            self.adopt_run(process, lines, purpose);
+            return true;
+        }
+        let mut command = cargo_build_command(
+            &root,
+            &compile.package,
+            compile.bin.as_deref(),
+            manifest.as_deref(),
+            Profile::Dev,
+        );
+        command.env_remove(REPORT_SHOWN);
         self.start_run(
             command,
             Purpose::Compile(Box::new(compile)),
@@ -250,7 +256,7 @@ impl EditorSession {
     }
 
     /// The record of the program that wrote the component types, in the project's `.vibe/`.
-    fn types_record_file(&self) -> Option<PathBuf> {
+    pub(super) fn types_record_file(&self) -> Option<PathBuf> {
         let vibe = &self.project.as_ref()?.paths.vibe_dir;
         let file = vibe.join(TYPES_RECORD_FILE);
         Some(std::path::absolute(&file).unwrap_or(file))
@@ -297,7 +303,7 @@ impl EditorSession {
 
     /// Keeps the record that `program` wrote the types in `file` as they are now. A record
     /// that cannot be written only means that the next Play writes the types again.
-    fn keep_types_record(&self, program: &Path, file: &Path) {
+    pub(super) fn keep_types_record(&self, program: &Path, file: &Path) {
         let (Some(record), Some(kept)) =
             (self.types_record_file(), TypesRecord::now(program, file))
         else {
