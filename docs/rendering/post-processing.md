@@ -46,7 +46,7 @@ Only solid objects on screen can be reflected, and only the side that faces the 
 
 ## Bloom
 
-A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0124](../decisions/ADR-0124-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
+A small part of all light spreads into a soft glow around it, as in the lens of a camera. The glow takes its light from the picture and adds none, so it shows only around light far brighter than its surroundings: faint at the edge of a daylit sky, clear around a lamp in a dim room ([ADR-0126](../decisions/ADR-0126-bloom-without-a-threshold-that-adds-no-light.md)). Raise a material's `emissive_intensity` to make it glow.
 
 | Field of `BloomSettings`, in `Bloom::Glow` | Default | Meaning |
 |---|---|---|

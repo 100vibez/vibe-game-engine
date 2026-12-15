@@ -250,7 +250,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // add a little of the pixels beside it, which shows next to a hard edge.
     let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
     let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb * params.bloom_scale;
-    // The glow is a part of the light that is spread around, so it adds none (ADR-0124).
+    // The glow is a part of the light that is spread around, so it adds none (ADR-0126).
     let glowing = mix(scene, bloom, params.bloom_intensity);
     let hdr = max(glowing * params.exposure * automatic.x, vec3(0.0));
     let color = saturate(apply_tonemapping(hdr, params.mode, params.white_point));

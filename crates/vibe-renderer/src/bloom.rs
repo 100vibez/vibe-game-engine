@@ -3,7 +3,7 @@
 //! This module provides a physically-based bloom effect that creates a glowing
 //! halo around bright areas in the scene. The implementation uses a multi-pass
 //! progressive downsample/upsample approach after Jimenez (2014, SIGGRAPH course
-//! Advances in Real-Time Rendering in Games), with no threshold by default (ADR-0124).
+//! Advances in Real-Time Rendering in Games), with no threshold by default (ADR-0126).
 //!
 //! # Algorithm
 //!
@@ -106,7 +106,7 @@ pub struct BloomSettings {
 impl Default for BloomSettings {
     fn default() -> Self {
         Self {
-            // All light glows by a small part, as in a camera (ADR-0124).
+            // All light glows by a small part, as in a camera (ADR-0126).
             threshold: 0.0,
             intensity: 0.04,
             knee: 0.0,

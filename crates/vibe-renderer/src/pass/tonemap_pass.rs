@@ -225,7 +225,7 @@ impl TonemapPass {
         self.uniform.set_gamma(gamma);
     }
 
-    /// Sets the part of the light that each level of bloom spreads (ADR-0124).
+    /// Sets the part of the light that each level of bloom spreads (ADR-0126).
     ///
     /// # Arguments
     ///

@@ -206,7 +206,7 @@ fn req_editor_144_an_orthographic_view_has_the_light_of_perspective() {
     let top = top_light(&mut viewport, &mut shell, true, 15.0);
     assert_same_light(top, perspective, "15 m");
 
-    // Bloom spreads a part of the light over a distance on the screen (ADR-0124): from
+    // Bloom spreads a part of the light over a distance on the screen (ADR-0126): from
     // 150 m the shade is a tenth of its size from 15 m, and the sun around it fills more of it.
     let mut choices = shell.session.render_choices().clone();
     choices.aerial_perspective = false;

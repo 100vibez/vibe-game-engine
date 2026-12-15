@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #969, found in #922; `docs/decisions/ADR-0124-bloom-without-a-threshold-that-adds-no-light.md` |
+| Source | Issue #969, found in #922; `docs/decisions/ADR-0126-bloom-without-a-threshold-that-adds-no-light.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement

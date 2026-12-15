@@ -1,4 +1,4 @@
-//! Bloom without a threshold, mixed into the picture (REQ-RND-076, ADR-0124).
+//! Bloom without a threshold, mixed into the picture (REQ-RND-076, ADR-0126).
 
 use crate::common::*;
 use vibe_engine::math::Vec3;

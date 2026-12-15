@@ -1,4 +1,4 @@
-# ADR-0124: Bloom spreads a part of all light, without a threshold, and takes the light of the glow from the picture
+# ADR-0126: Bloom spreads a part of all light, without a threshold, and takes the light of the glow from the picture
 
 | Field | Value |
 |---|---|
