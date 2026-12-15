@@ -5,7 +5,10 @@ use std::thread::JoinHandle;
 
 use wgpu::Device;
 
-use crate::gi::{scene_triangles, Bvh, LightSources, ProbeGrid, Probes, Schedule};
+use glam::Vec3;
+
+use crate::csm::cascade_center;
+use crate::gi::{scene_triangles, Bvh, LightSources, ProbeGrid, Probes, Schedule, ViewLine};
 use crate::objects::ObjectTable;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
@@ -62,12 +65,7 @@ impl State {
     ///
     /// The first time, the frame waits for it. Later, it is prepared in the background, and
     /// the rays use the old one until then. Objects that move are not part of it.
-    fn update_scene(
-        &mut self,
-        device: &Device,
-        table: &ObjectTable,
-        resources: &PassResources,
-    ) -> bool {
+    fn update_scene(&mut self, device: &Device, table: &ObjectTable, view: ViewLine) -> bool {
         self.outdated |= !table.still_changes().is_empty()
             || !table.settled().is_empty()
             || table.surfaces_changed();
@@ -94,13 +92,34 @@ impl State {
         self.probes.set_scene(device, &bvh);
         self.grid = bvh
             .corners()
-            .map(|(min, max)| ProbeGrid::for_scene(min, max, resources.camera_position));
+            .map(|(min, max)| ProbeGrid::for_scene(min, max, view));
         log::debug!(
             "Indirect light: {} triangles, {:?}",
             bvh.triangles.len(),
             self.grid
         );
         true
+    }
+}
+
+/// The line along which the camera looks, from the camera, or for an orthographic camera
+/// from where its view meets the scene, as for the shadows of the sun (REQ-RND-006).
+fn view_line(resources: &PassResources, table: &ObjectTable) -> ViewLine {
+    let view = &resources.camera_view;
+    let shown = table
+        .objects()
+        .iter()
+        .map(|object| (object.bounds.center, object.bounds.radius));
+    let from = cascade_center(
+        resources.camera_position,
+        (view, &resources.camera_projection_unjittered),
+        (resources.camera_near, resources.camera_far),
+        shown,
+    );
+    let direction = view.inverse().transform_vector3(Vec3::NEG_Z);
+    ViewLine {
+        from,
+        direction: direction.normalize_or_zero(),
     }
 }
 
@@ -120,14 +139,17 @@ impl Node for IndirectLightPass {
         let table = resources.object_table()?;
         let mut state = self.state.lock().expect("probes lock poisoned");
 
-        let scene_changed = state.update_scene(ctx.device, &table, resources);
+        let view = view_line(resources, &table);
+        let scene_changed = state.update_scene(ctx.device, &table, view);
         let light_changed = state.light != resources.light_version;
         state.light = resources.light_version;
         if let Some(mut grid) = state.grid {
-            let moved = grid.follow(resources.camera_position);
+            let moved = grid.follow(view);
             state.grid = Some(grid);
-            if scene_changed || light_changed || moved {
+            if scene_changed || light_changed {
                 state.schedule.restart(grid.probes());
+            } else if moved {
+                state.schedule.resume(grid.probes());
             }
             let frame = state.schedule.next_frame(&grid);
             let sources = LightSources {
