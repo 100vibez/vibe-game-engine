@@ -1,4 +1,5 @@
-//! Temporal anti-aliasing and sprites that move (REQ-RND-045, criterion 6).
+//! Temporal anti-aliasing and sprites that move (REQ-RND-045, criterion 6), also while the
+//! camera turns around one that faces it (REQ-RND-068, criterion 5).
 
 use super::stage::*;
 use crate::common::*;
@@ -6,7 +7,7 @@ use image::Rgba32FImage;
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::Entity;
 use vibe_engine::math::{Quat, Vec3};
-use vibe_engine::renderer::{Mesh, RenderConfig, Smoothing, Sprite};
+use vibe_engine::renderer::{Mesh, RenderConfig, Smoothing, Sprite, SpriteFacing};
 
 /// How many frames a sprite moves.
 const FRAMES: u32 = 20;
@@ -38,16 +39,16 @@ fn light_of(stage: &mut Stage) -> Rgba32FImage {
 }
 
 /// The light that a moving sprite leaves where it is not, and the light that it lacks where it
-/// is, as parts of the light that it has when it stands still at the end.
-fn trail(view: View, place: impl Fn(f32) -> Transform) -> Option<(f32, f32)> {
+/// is, as parts of the light that it has when it stands still at the end. `step` moves the
+/// sprite or the camera to a frame, from 0 to [`FRAMES`].
+fn trail(view: View, sprite: Sprite, step: impl Fn(&mut Stage, Entity, f32)) -> Option<(f32, f32)> {
     let mut stage = stage(view)?;
-    let sprite = Sprite::new("lines.png").with_pixels_per_unit(0.7);
-    let entity: Entity = stage.add(sprite, place(0.0));
+    let entity: Entity = stage.add(sprite, Transform::default());
+    step(&mut stage, entity, 0.0);
     stage.renderer.run(16).expect("frames should render");
     let mut moving = None;
     for frame in 1..=FRAMES {
-        let world = stage.renderer.world_mut();
-        *world.get_mut::<Transform>(entity).expect("the sprite") = place(frame as f32);
+        step(&mut stage, entity, frame as f32);
         moving = Some(light_of(&mut stage));
     }
     let moving = moving?;
@@ -84,11 +85,57 @@ fn req_rnd_045_a_sprite_that_moves_leaves_no_trail() {
     ];
     for view in VIEWS {
         for (name, place) in ways {
-            let (behind, lost) = require_gpu!(trail(view, place));
+            let moved = |stage: &mut Stage, entity: Entity, frame: f32| {
+                let world = stage.renderer.world_mut();
+                *world.get_mut::<Transform>(entity).expect("the sprite") = place(frame);
+            };
+            let (behind, lost) = require_gpu!(trail(view, lines(), moved));
             println!("{view:?}, {name}: {behind} behind, {lost} lost");
             assert!(behind < 0.01, "{view:?}, {name}: {behind} is behind");
             // Measured: 0.05, and 0.5 when the pass does not draw the motion.
             assert!(lost < 0.15, "{view:?}, {name}: {lost} is lost");
+        }
+    }
+}
+
+fn lines() -> Sprite {
+    Sprite::new("lines.png").with_pixels_per_unit(0.7)
+}
+
+/// Moves the camera around the sprite, which stays in the middle of the screen. With
+/// `turned_by_game`, the game turns the sprite to the camera itself.
+fn around(view: View, turned_by_game: bool) -> impl Fn(&mut Stage, Entity, f32) {
+    move |stage, entity, frame| {
+        let turn = Quat::from_rotation_y((frame - FRAMES as f32) * 0.03);
+        stage.renderer.move_camera(turn * view.eye(), turn);
+        if turned_by_game {
+            let world = stage.renderer.world_mut();
+            let place = world.get_mut::<Transform>(entity);
+            place.expect("the sprite").rotation = turn;
+        }
+    }
+}
+
+// REQ-RND-068, criterion 5
+#[test]
+fn req_rnd_068_a_sprite_that_faces_the_camera_leaves_no_trail() {
+    for view in VIEWS {
+        let by_game = require_gpu!(trail(view, lines(), around(view, true)));
+        for facing in [SpriteFacing::Camera, SpriteFacing::CameraUpright] {
+            let sprite = lines().with_facing(facing);
+            let (behind, lost) = require_gpu!(trail(view, sprite, around(view, false)));
+            println!("{view:?}, {facing:?}: {behind} behind, {lost} lost; by the game {by_game:?}");
+            // Measured: 0.017 to 0.019 behind, also by the game, as the camera turns; 0.047
+            // lost, and 0.075 when the place before is turned with the axes of this frame.
+            assert!(behind < 0.03, "{view:?}, {facing:?}: {behind} is behind");
+            assert!(
+                (behind - by_game.0).abs() < 0.002,
+                "{view:?}, {facing:?}: {behind}"
+            );
+            assert!(
+                (lost - by_game.1).abs() < 0.01,
+                "{view:?}, {facing:?}: {lost} is lost"
+            );
         }
     }
 }

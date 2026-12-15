@@ -143,7 +143,7 @@ pub mod prelude {
     // ===== SPRITES =====
     pub use crate::assets::Sheet;
     pub use crate::assets::{Tile, TileGrid};
-    pub use crate::renderer::{PictureRect, PixelArtView, Sprite};
+    pub use crate::renderer::{PictureRect, PixelArtView, Sprite, SpriteFacing};
     pub use crate::sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
     pub use crate::tile_layer::TileLayer;
 

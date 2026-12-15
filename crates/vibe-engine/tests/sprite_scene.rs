@@ -27,6 +27,7 @@ fn sprite() -> Sprite {
         color: [0.1, 0.2, 3.0, 0.4],
         mirror_x: true,
         mirror_y: true,
+        facing: SpriteFacing::CameraUpright,
         visible: false,
     }
 }

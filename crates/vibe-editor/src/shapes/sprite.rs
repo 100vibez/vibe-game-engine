@@ -4,7 +4,8 @@
 //! A sprite is hit anywhere in its rectangle, also where its picture is transparent. The
 //! rectangle is the one of the sprite pass: the part of the picture (`rect`, or the whole
 //! picture), its pixels per unit and its anchor, turned, scaled and mirrored as the engine's
-//! row of the sprite ([`SpriteRow`]) places it.
+//! row of the sprite ([`SpriteRow`]) places it. A sprite that faces the camera is turned to
+//! the camera of the viewport, as the engine draws it there.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -23,16 +24,22 @@ pub(crate) struct SpriteRect {
 }
 
 impl SpriteRect {
-    /// The rectangle of `sprite` on an entity at `place`, its world matrix. `picture` is the
-    /// size of the picture in pixels, which counts when the sprite shows all of it; without
-    /// one the engine draws one pixel. `None` when the engine does not draw the sprite.
-    pub(crate) fn new(sprite: &Sprite, place: &Mat4, picture: Option<[u32; 2]>) -> Option<Self> {
+    /// The rectangle of `sprite` on an entity at `place`, its world matrix, seen by a camera
+    /// with the view matrix `view`. `picture` is the size of the picture in pixels, which
+    /// counts when the sprite shows all of it; without one the engine draws one pixel. `None`
+    /// when the engine does not draw the sprite.
+    pub(crate) fn new(
+        sprite: &Sprite,
+        (place, view): (&Mat4, &Mat4),
+        picture: Option<[u32; 2]>,
+    ) -> Option<Self> {
         let row = SpriteRow::new(sprite, place).ok()?;
         let size = match sprite.rect {
             Some(rect) => Vec2::new(rect.width as f32, rect.height as f32),
             None => Vec2::from(picture.unwrap_or([1, 1]).map(|side| side as f32)),
         };
-        let [right, down, anchor] = [row.place.right, row.place.down, row.place.anchor];
+        let seen = row.place_seen_from(view);
+        let [right, down, anchor] = [seen.right, seen.down, seen.anchor];
         let corner = |x: f32, y: f32| {
             let local = (Vec2::new(x, y) - Vec2::from(row.anchor)) * size;
             Vec3::from(anchor) + Vec3::from(right) * local.x + Vec3::from(down) * local.y
@@ -89,8 +96,9 @@ impl Shapes {
 
 #[cfg(test)]
 mod tests {
+    use glam::camera::rh::view::look_at_mat4;
     use glam::Quat;
-    use vibe_renderer::PictureRect;
+    use vibe_renderer::{PictureRect, SpriteFacing};
 
     use super::*;
 
@@ -111,7 +119,8 @@ mod tests {
             .with_pixels_per_unit(10.0)
             .with_anchor([0.5, 1.0]);
         let place = Mat4::from_translation(Vec3::new(5.0, 1.0, 2.0));
-        let rect = SpriteRect::new(&sprite, &place, Some([512, 512])).expect("drawn");
+        let rect =
+            SpriteRect::new(&sprite, (&place, &Mat4::IDENTITY), Some([512, 512])).expect("drawn");
         assert!(close(rect.corners[0], Vec3::new(3.0, 3.0, 2.0)));
         assert!(close(rect.corners[2], Vec3::new(7.0, 1.0, 2.0)));
         assert!(rect.is_hit(&down_z(6.9, 2.9)));
@@ -129,7 +138,8 @@ mod tests {
         let turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
         let place =
             Mat4::from_scale_rotation_translation(Vec3::new(2.0, 1.0, 1.0), turn, Vec3::ZERO);
-        let rect = SpriteRect::new(&sprite, &place, Some([200, 100])).expect("drawn");
+        let rect =
+            SpriteRect::new(&sprite, (&place, &Mat4::IDENTITY), Some([200, 100])).expect("drawn");
         // Turned a quarter, the width of 4 units lies along Y, the height of 1 along X.
         assert!(rect.is_hit(&down_z(0.4, 1.9)));
         assert!(!rect.is_hit(&down_z(0.6, 0.0)));
@@ -145,14 +155,41 @@ mod tests {
     }
 
     #[test]
+    fn req_rnd_068_a_sprite_that_faces_the_camera_is_hit_where_it_is_drawn() {
+        let sprite = Sprite::default()
+            .with_pixels_per_unit(1.0)
+            .with_facing(SpriteFacing::Camera);
+        // A camera on +X that looks at the origin. Its right is -Z, so the sprite of 4 by 2
+        // pixels is turned across the X axis.
+        let view = look_at_mat4(Vec3::new(10.0, 0.0, 0.0), Vec3::ZERO, Vec3::Y);
+        let rect = SpriteRect::new(&sprite, (&Mat4::IDENTITY, &view), Some([4, 2])).expect("drawn");
+        let along_x = |y, z| Ray::new(Vec3::new(10.0, y, z), Vec3::NEG_X);
+        assert!(rect.is_hit(&along_x(0.9, 1.9)));
+        assert!(!rect.is_hit(&along_x(0.0, 2.1)));
+        assert!(
+            close(rect.corners[0], Vec3::new(0.0, 1.0, 2.0)),
+            "{:?}",
+            rect.corners
+        );
+        // Where it would be if it faced its entity, nothing is hit.
+        assert!(!rect.is_hit(&down_z(1.5, 0.0)));
+    }
+
+    #[test]
     fn req_editor_148_a_sprite_that_is_not_drawn_has_no_rectangle() {
         let flat = Sprite::default().with_pixels_per_unit(0.0);
-        assert_eq!(SpriteRect::new(&flat, &Mat4::IDENTITY, Some([4, 4])), None);
+        assert_eq!(
+            SpriteRect::new(&flat, (&Mat4::IDENTITY, &Mat4::IDENTITY), Some([4, 4])),
+            None
+        );
         let empty = Sprite::default().with_rect(PictureRect::new(0, 0, 0, 4));
-        assert_eq!(SpriteRect::new(&empty, &Mat4::IDENTITY, Some([4, 4])), None);
+        assert_eq!(
+            SpriteRect::new(&empty, (&Mat4::IDENTITY, &Mat4::IDENTITY), Some([4, 4])),
+            None
+        );
         // Without its picture, the engine draws one pixel.
         let lone = Sprite::default().with_pixels_per_unit(1.0);
-        let rect = SpriteRect::new(&lone, &Mat4::IDENTITY, None).expect("drawn");
+        let rect = SpriteRect::new(&lone, (&Mat4::IDENTITY, &Mat4::IDENTITY), None).expect("drawn");
         assert!(close(rect.corners[0], Vec3::new(-0.5, 0.5, 0.0)));
     }
 
