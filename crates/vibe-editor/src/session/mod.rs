@@ -60,7 +60,7 @@ use crate::viewport::OrbitCamera;
 pub use crate::gizmo::{GizmoMode, GizmoSpace, Snapping};
 pub use activity::{Outcome, Progress, Stage, Task, TaskEnd, Units};
 pub use autosave::{autosave_path, RecoverableScene};
-pub use background_build::{BACKGROUND_BUILD, BUILD_QUIET_TIME};
+pub use background_build::{BuildWaker, BACKGROUND_BUILD, BUILD_QUIET_TIME};
 pub(crate) use component_types::engine_registry;
 pub use components::NewComponent;
 pub use entities::NewEntity;

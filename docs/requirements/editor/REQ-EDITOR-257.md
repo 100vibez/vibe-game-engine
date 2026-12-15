@@ -25,6 +25,7 @@ Pressing Play after a change of code paid the whole build: from Play to the game
 4. A change while the build or the program runs ends it and the programs that it started; the build starts again one second after the last change.
 5. While Play, Build, Run Build or Update Game Components runs a program, or in play mode, no build starts; a change made meanwhile is built once they have ended. Play's and Build's own programs stop a build that runs when they start.
 6. Nothing is built when the watch starts, only after a change that it saw.
+7. While nothing changes, the watch and the build ask for no frame of the window; the watch wakes the window when it sees a change, and the window draws while a build is due or runs.
 
 ## Verification
 
@@ -34,6 +35,7 @@ Pressing Play after a change of code paid the whole build: from Play to the game
 | 2, 3, 6 | `req_editor_257_an_edit_starts_the_build_after_the_quiet_second` in `crates/vibe-editor/tests/play_game/background.rs`; `req_editor_257_the_build_runs_under_nice_with_the_command_of_play` in `crates/vibe-editor/src/session/background_build/run.rs` |
 | 4 | `req_editor_257_a_second_edit_starts_the_build_again` |
 | 5 | `req_editor_258_play_during_a_build_waits_for_it` (Play takes the build over); inspection of `yield_background_build` in `crates/vibe-editor/src/session/background_build/mod.rs` |
+| 7 | `req_editor_257_idle_window_with_a_watched_game_draws_no_frames` in `crates/vibe-editor/tests/window.rs`; `req_editor_257_an_edit_starts_the_build_after_the_quiet_second` (the watch wakes the window by itself) |
 
 ## Notes
 

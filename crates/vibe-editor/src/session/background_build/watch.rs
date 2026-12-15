@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::sources::{changed_files, metadata_command, sources_of, Snapshot, Sources};
+use super::BuildWaker;
 
 /// How often the thread looks at the sources.
 pub(crate) const LOOK_INTERVAL: Duration = Duration::from_millis(500);
@@ -54,18 +55,20 @@ pub(crate) struct SourceWatch {
 }
 
 impl SourceWatch {
-    /// Starts watching `game`.
+    /// Starts watching `game`; `wake`, when given, is called after each change and each
+    /// failure that the thread says, so that the window takes it up.
     ///
     /// # Errors
     ///
     /// When the thread cannot be started.
-    pub(crate) fn start(game: WatchedGame) -> std::io::Result<Self> {
+    pub(crate) fn start(game: WatchedGame, wake: Option<BuildWaker>) -> std::io::Result<Self> {
         let (send, events) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = Arc::clone(&stop);
+        let looker = Looker::new(game, send, stopped, wake);
         std::thread::Builder::new()
             .name("watch game sources".to_owned())
-            .spawn(move || Looker::new(game, send, stopped).run())?;
+            .spawn(move || looker.run())?;
         Ok(Self { events, stop })
     }
 
@@ -87,6 +90,7 @@ struct Looker {
     game: WatchedGame,
     send: Sender<WatchEvent>,
     stop: Arc<AtomicBool>,
+    wake: Option<BuildWaker>,
     sources: Option<Sources>,
     /// When Cargo is asked again, after it could not describe the workspace.
     retry_at: Option<Instant>,
@@ -98,11 +102,17 @@ struct Looker {
 }
 
 impl Looker {
-    fn new(game: WatchedGame, send: Sender<WatchEvent>, stop: Arc<AtomicBool>) -> Self {
+    fn new(
+        game: WatchedGame,
+        send: Sender<WatchEvent>,
+        stop: Arc<AtomicBool>,
+        wake: Option<BuildWaker>,
+    ) -> Self {
         Self {
             game,
             send,
             stop,
+            wake,
             sources: None,
             retry_at: None,
             last: None,
@@ -134,7 +144,7 @@ impl Looker {
             self.last = Some(snapshot);
             let mut heard = self.send.send(WatchEvent::Watching(count)).is_ok();
             if std::mem::take(&mut self.missed) {
-                heard &= self.send.send(WatchEvent::Changed(Instant::now())).is_ok();
+                heard &= self.say(WatchEvent::Changed(Instant::now()));
             }
             return heard;
         };
@@ -152,7 +162,17 @@ impl Looker {
             return true;
         }
         self.last = Some(snapshot);
-        self.send.send(WatchEvent::Changed(Instant::now())).is_ok()
+        self.say(WatchEvent::Changed(Instant::now()))
+    }
+
+    /// Says `event` and wakes the window to take it up. Returns `false` when nobody listens
+    /// any more.
+    fn say(&self, event: WatchEvent) -> bool {
+        let heard = self.send.send(event).is_ok();
+        if let Some(wake) = &self.wake {
+            wake();
+        }
+        heard
     }
 
     /// Asks Cargo for the sources, unless it failed a short while ago; a failure is said.
@@ -169,7 +189,7 @@ impl Looker {
             }
             Err(reason) => {
                 self.retry_at = Some(Instant::now() + METADATA_RETRY);
-                self.send.send(WatchEvent::Failed(reason)).is_ok()
+                self.say(WatchEvent::Failed(reason))
             }
         }
     }

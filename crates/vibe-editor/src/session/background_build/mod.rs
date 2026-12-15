@@ -13,6 +13,7 @@ mod run;
 mod sources;
 mod watch;
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use vibe_assets::project::GameProgram;
@@ -38,9 +39,14 @@ pub const BACKGROUND_BUILD: &str = "Background Build";
 /// How often the interface looks at the build while it runs or is about to start.
 const RUN_WATCH: Duration = Duration::from_millis(100);
 
+/// Wakes the editor's window from another thread, so that it draws a frame.
+pub type BuildWaker = Arc<dyn Fn() + Send + Sync>;
+
 /// The state of the build in the background.
 #[derive(Default)]
 pub(super) struct BackgroundBuild {
+    /// Wakes the window when the watch saw a change.
+    waker: Option<BuildWaker>,
     /// What is watched, and the thread that watches it.
     watch: Option<(WatchedGame, SourceWatch)>,
     /// How many files the watch looks at, once it has looked.
@@ -72,6 +78,16 @@ impl EditorSession {
         self.follow_watched_game();
     }
 
+    /// Gives the build in the background a way to wake the window when the watch saw a
+    /// change, so that an editor in which nothing happens draws no frames. Without it, a
+    /// change is taken up with the next frame that something else asks for.
+    pub fn set_background_build_waker(&mut self, waker: BuildWaker) {
+        self.background_build.waker = Some(waker);
+        // A watch that started without it starts again with it.
+        self.background_build.watch = None;
+        self.follow_watched_game();
+    }
+
     /// How many files of the game the build in the background watches, once it has looked
     /// at them; `None` while it does not watch.
     #[must_use]
@@ -86,9 +102,10 @@ impl EditorSession {
         self.background_build.run.is_some()
     }
 
-    /// When the interface should look at the build in the background again, should nothing
-    /// else wake it: soon while a build runs or is due, every second while the sources are
-    /// watched, so that a change is seen. `None` when nothing is watched.
+    /// When the interface should look at the build in the background again: soon while a
+    /// build runs, to show its progress, and when a build is due and may start. `None`
+    /// while nothing happens: the watch wakes the window when it sees a change
+    /// ([`EditorSession::set_background_build_waker`]).
     #[must_use]
     pub fn background_build_wake(&self) -> Option<Duration> {
         let build = &self.background_build;
@@ -96,10 +113,11 @@ impl EditorSession {
         if build.run.is_some() {
             return Some(RUN_WATCH);
         }
-        let Some(due) = build.due else {
-            return Some(BUILD_QUIET_TIME);
-        };
-        let wait = due.saturating_duration_since(Instant::now());
+        if self.game.is_some() || !self.play_state.is_editing() {
+            // The build waits for the program of the game, whose end is a frame anyway.
+            return None;
+        }
+        let wait = build.due?.saturating_duration_since(Instant::now());
         Some(wait.clamp(Duration::from_millis(10), BUILD_QUIET_TIME))
     }
 
@@ -167,7 +185,7 @@ impl EditorSession {
         let Some(game) = wanted else {
             return;
         };
-        match SourceWatch::start(game.clone()) {
+        match SourceWatch::start(game.clone(), build.waker.clone()) {
             Ok(watch) => build.watch = Some((game, watch)),
             Err(error) => log::warn!("Cannot watch the sources of the game: {error}"),
         }

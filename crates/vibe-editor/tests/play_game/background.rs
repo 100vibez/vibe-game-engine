@@ -12,6 +12,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::Instant;
 
 use tempfile::TempDir;
@@ -127,6 +129,38 @@ fn wait_for_runs(session: &mut EditorSession, count: usize) {
     wait_until(session, |_, _| cargo_runs(&root).len() >= count);
 }
 
+/// Edits a source of the game, and checks that the watch wakes the window by itself, with
+/// nothing that asks it in between, after it asked for no frames while nothing changed.
+/// Returns when the edit was made.
+fn edit_and_see_the_window_woken(session: &mut EditorSession) -> Instant {
+    let wakes = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&wakes);
+    session.set_background_build_waker(Arc::new(move || {
+        counter.fetch_add(1, Ordering::Relaxed);
+    }));
+    wait_until(session, |s, _| s.background_build_watches() == Some(2));
+    assert_eq!(
+        session.background_build_wake(),
+        None,
+        "no frames while idle"
+    );
+    let edited = Instant::now();
+    edit(session);
+    while wakes.load(Ordering::Relaxed) == 0 {
+        assert!(
+            edited.elapsed() < super::PATIENCE,
+            "the watch never woke the window"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    session.update_game();
+    assert!(
+        session.background_build_wake().is_some(),
+        "a frame when it is due"
+    );
+    edited
+}
+
 #[test]
 fn req_editor_257_an_edit_starts_the_build_after_the_quiet_second() {
     run_with_cargo("edit");
@@ -143,8 +177,7 @@ fn with_background_edit() {
         cargo_runs(&root).is_empty(),
         "nothing is built before a change"
     );
-    let edited = Instant::now();
-    edit(&session);
+    let edited = edit_and_see_the_window_woken(&mut session);
     wait_for_runs(&mut session, 1);
     assert!(
         edited.elapsed() >= BUILD_QUIET_TIME,
@@ -242,6 +275,8 @@ fn with_background_play() {
 
     std::fs::remove_file(file(&session, "hold")).expect("removed");
     let notices = wait_until(&mut session, plays);
+    let waits = "Play waits for the background build";
+    assert!(has(&notices, NoticeLevel::Info, waits));
     assert!(has(&notices, NoticeLevel::Info, "Compiling game v0.1.0"));
     assert_eq!(cargo_runs(&root), [PLAYS_BUILD], "no second Cargo");
     assert!(session.stop());

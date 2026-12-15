@@ -229,7 +229,7 @@ impl EditorSession {
         lines: Vec<GameLine>,
         purpose: Purpose,
     ) {
-        let message = "Play waits for the build in the background";
+        let message = "Play waits for the background build";
         self.notify(NoticeLevel::Info, message);
         let mut run = GameRun {
             work: Work::Program(process),

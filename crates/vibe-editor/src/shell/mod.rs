@@ -235,7 +235,7 @@ impl EditorShell {
         if self.session.game_running() {
             ctx.request_repaint_after(GAME_WATCH_INTERVAL);
         }
-        // The sources of the game are watched on a thread that cannot wake the window.
+        // A build that runs or is due; the watch wakes the window itself when it sees a change.
         if let Some(wait) = self.session.background_build_wake() {
             ctx.request_repaint_after(wait);
         }

@@ -15,7 +15,7 @@ What exists, checked on `develop` at 544460fd:
 - Play runs `cargo build --package <package> --message-format=json-render-diagnostics` in the `dev` profile, in the folder of the project, with Cargo's progress line (`crates/vibe-editor/src/project_build.rs`, `cargo_build_command`), starts the program that Cargo says it built, and runs it first to write `Components.vtypes` unless the record in `.vibe/ComponentTypesProgram.json` says that the types are up to date (ADR-0033, amended). A program is run by `GameProcess` in a process group of its own, which Stop ends with the program `kill`, so that the editor needs no library such as `libc`.
 - The editor has no watcher of files. The Assets pane reads its folders again when it is shown. No crate that watches files is in `Cargo.lock`; adding one changes `Cargo.lock`, which needs an issue of its own.
 - The status bar lists the session's work in the background (`TaskList`, ADR-0070), each with a stage, units and Cancel; the session's own work is listed only after half a second (`QUIET_TIME`).
-- The editor's window sleeps until input arrives or a frame is asked for (`request_repaint_after`); a thread of the editor cannot wake it.
+- The editor's window sleeps until input arrives or a frame is asked for (`request_repaint_after`); before this change a thread of the editor could not wake it, and an idle editor draws no frames (REQ-EDITOR-005).
 - `cargo metadata --no-deps --format-version 1` describes the workspace of the demo in 35 ms; the demo's package and the 11 packages of the workspace that it depends on by a path have 637 files, apart from their tests, examples and benches.
 
 Play after a change pays the whole build, measured below with the setting of this record off, which is Play as it was. The program that was just linked also starts slower once: in one run the program took 4 s to write the component types, against 11 to 30 ms otherwise, at a load of 8 (ADR-0076 saw 0.5 s).
@@ -68,10 +68,10 @@ Option 1 for each.
 - **The build.** One second after the last change (`BUILD_QUIET_TIME`), when no program of the game runs and the editor is not in play mode, the session runs Play's command at the low priority of decision 5, as a program of its own process group. A change while it runs ends it, and it starts again a second after the last change. When Cargo ended well, the program that it built writes the component types unless they are up to date (option 6.1).
 - **Play and Build.** Play, and Update Game Components, take a Cargo that runs over when the sources did not change since it started (option 4.1); otherwise, and for the run of the types, Play ends it and builds itself. Play still runs Cargo when no build runs (option 7.1). Every other program of the game that the session starts (Build, Run Build) ends a build that runs, which is due again once they end.
 - **What the user sees.** "Background Build" in the task list of the status bar, from half a second after it started, with its stage, what compiles, the units and Cancel; nothing when it went well; one toast "Background Build failed" with the first error when it failed, which closes the toast of the failure before, and which a build that goes well closes. The error output of a build that failed is in the Console.
-- **Frames.** While the sources are watched, the editor asks for a frame every second, so that a change that the thread saw is taken up: the thread cannot wake the window. While a build runs or is due, it asks every tenth of a second, or when it is due.
+- **Frames.** An editor in which nothing happens draws nothing (REQ-EDITOR-005, REQ-EDITOR-095). The thread wakes the window when it has something to say, a change or a failure, through the event loop's proxy (`EventLoopProxy`, a user event of the window's loop, given to the session as `BuildWaker`). The session then asks for a frame when the build is due, and every tenth of a second while a build runs, to show its progress; with nothing changing it asks for none.
 - **The setting.** `play.build_in_background` of the preferences, on by default, "Build in the Background" in the Settings menu of the top bar. Off ends the build and the watch.
 
-The public names are for the maintainer to choose: `EditorSession::builds_in_background`, `set_build_in_background`, `background_build_watches`, `background_build_runs`, `background_build_wake`, `BUILD_QUIET_TIME`, `BACKGROUND_BUILD`, and `PlayPreferences::build_in_background`.
+The public names are for the maintainer to choose: `EditorSession::builds_in_background`, `set_build_in_background`, `background_build_watches`, `background_build_runs`, `background_build_wake`, `set_background_build_waker`, `BuildWaker`, `BUILD_QUIET_TIME`, `BACKGROUND_BUILD`, and `PlayPreferences::build_in_background`.
 
 ### Measurements
 
@@ -90,13 +90,12 @@ With the build in the background, Play after a change takes as long as Play with
 - Play after an edit made a while before costs one check of Cargo and the start of the game, as with nothing to build.
 - The CPU builds while the user edits code, at a low priority; a laptop on battery uses more. The setting turns it off.
 - `Components.vtypes`, a file kept in git, is written after a build in the background when the types changed, without Play; the Inspector offers the new types at once.
-- The editor draws a frame every second while a project whose game is a Cargo package is open, also when nothing else happens.
+- With nothing changing, the watch costs a look at the files twice a second on its thread, and no frame of the window.
 - A change is seen within half a second and built a second later; a change outside what is watched (an environment variable, a file outside the packages that a build script reads) is not built in the background, and Play's own Cargo builds it as before.
 - The Cargo that Play takes over keeps its low priority; on a machine that is otherwise idle that costs nothing.
 - An editor of code that saves on every key starts and ends many builds; the quiet second keeps that to one build per pause.
 
 ## Not decided here
 
-- Waking the editor's window from the thread, which would make the frame every second unneeded.
 - Building in the background for File > Build, in the `release` profile.
 - Hot reloading of the game's code into the running game (issue #864 studies how a change of a scene reaches the running game).
