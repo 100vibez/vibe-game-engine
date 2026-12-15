@@ -1,0 +1,23 @@
+# Metal: a steel sheet of 35 x 28 cm and 4 mm, held at its edges, as the side of a locker or
+# a barrel (ADR-0124). The loss factor of steel is about 0.0001 to 0.0006; the supports
+# take more, so a held sheet rings for about a second, not as a free plate or a gong.
+
+[impact]
+modes = "plate"
+fundamental = 190.0
+size = 0.35
+count = 96
+top = 14000.0
+aspect = 1.25
+damping = 4.0
+internal_friction = 0.0004
+rolloff = 1.2
+twins = 0.006
+contact = 0.00025
+detune = 0.15
+
+# The bright tick of steel on steel.
+[impact.click]
+level = 0.3
+frequency = 5000.0
+length = 0.002

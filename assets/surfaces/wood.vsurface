@@ -1,0 +1,28 @@
+# Wood: a pine board of 40 x 25 cm, the side or the lid of a crate (ADR-0124).
+# The loss factor of wood is about 0.008 to 0.03, higher across the grain than along it.
+
+[impact]
+modes = "plate"
+fundamental = 210.0
+size = 0.4
+count = 32
+top = 8000.0
+aspect = 1.6
+stiffness_ratio = 0.35
+damping = 30.0
+internal_friction = 0.015
+rolloff = 1.5
+contact = 0.00045
+detune = 0.2
+
+# The knock of the contact: dull and short.
+[impact.click]
+level = 0.4
+frequency = 2200.0
+length = 0.006
+
+# The air in the crate under the board.
+[impact.body]
+frequency = 118.0
+damping = 45.0
+level = 0.9

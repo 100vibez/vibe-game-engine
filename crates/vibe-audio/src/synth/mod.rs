@@ -13,16 +13,21 @@
 //! [`EnvelopeLevels`], and the sum of a few sounds in a [`Mix`]. Each gives or takes one
 //! sample at a time.
 //!
+//! [`ImpactVoice`] is one hit on a surface (ADR-0124): a bank of damped resonators, one for
+//! each mode of the object, driven by the force of the contact.
+//!
 //! All their arithmetic is exact to the bit on every machine: no function of the system's
 //! math library is called, so a seed gives the same samples everywhere.
 
 pub(crate) mod description;
 mod envelope;
 mod filter;
+pub(crate) mod impact;
 mod math;
 mod mix;
 mod noise;
 mod random;
+mod resonators;
 mod voice;
 
 #[cfg(test)]
@@ -30,6 +35,7 @@ mod tests;
 
 pub use envelope::EnvelopeLevels;
 pub use filter::{Filter, FilterMode};
+pub use impact::ImpactVoice;
 pub use mix::Mix;
 pub use noise::{Noise, NoiseColour};
 pub use voice::ComputedVoice;
