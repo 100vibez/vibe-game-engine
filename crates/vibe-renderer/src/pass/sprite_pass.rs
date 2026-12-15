@@ -1,7 +1,7 @@
 //! Draws the sprites, and how they moved since the frame before.
 //!
 //! After transparent objects and before the texts in the world, from back to front. Sprites
-//! that follow each other with the same picture are one draw call.
+//! that follow each other with up to eight pictures together are one draw call.
 
 use std::sync::{Mutex, OnceLock};
 
@@ -216,11 +216,12 @@ struct Sources<'a> {
     group: &'a wgpu::BindGroup,
 }
 
-/// Draws each run with one call. The rows of the frame and those of each block are bound when
-/// a run needs them.
+/// Draws each run with one call. The rows of the frame and those of each block, and the
+/// pictures, are bound when a run needs them.
 fn draw(pass: &mut wgpu::RenderPass<'_>, sources: &Sources<'_>) -> Result<(), NodeError> {
     let mut bound: Option<&wgpu::Buffer> = None;
     let mut pipeline: Option<&RenderPipeline> = None;
+    let mut pictures: Option<&wgpu::BindGroup> = None;
     for run in sources.frame.runs.iter() {
         let (rows, before, wanted) = match &run.block {
             Some(block) => {
@@ -239,6 +240,7 @@ fn draw(pass: &mut wgpu::RenderPass<'_>, sources: &Sources<'_>) -> Result<(), No
             pass.set_bind_group(0, sources.group, &[]);
             pipeline = Some(wanted);
             bound = None;
+            pictures = None;
         }
         if bound.is_none_or(|known| known != rows) {
             pass.set_vertex_buffer(0, rows.slice(..));
@@ -247,9 +249,14 @@ fn draw(pass: &mut wgpu::RenderPass<'_>, sources: &Sources<'_>) -> Result<(), No
             }
             bound = Some(rows);
         }
-        pass.set_bind_group(1, &run.picture.group, &[]);
-        // The shader reads a picture pixel by pixel from the seventh vertex on.
-        let first = if run.picture.nearest { 6 } else { 0 };
+        let group = &run.pictures.group;
+        if pictures.is_none_or(|known| known != group) {
+            pass.set_bind_group(1, group, &[]);
+            pictures = Some(group);
+        }
+        // The number of the six vertices tells the shader which pictures it reads pixel by
+        // pixel.
+        let first = 6 * run.pictures.nearest;
         pass.draw_counted(first..first + 6, run.rows.clone());
     }
     Ok(())

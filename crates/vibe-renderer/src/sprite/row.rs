@@ -29,6 +29,10 @@ pub struct SpriteRow {
     pub rect: [u16; 4],
     /// The colour, with the transparency from 0 to 1.
     pub color: [f32; 4],
+    /// Which of the pictures of its draw call it shows, from 0 to
+    /// [`PICTURES_PER_DRAW`](super::PICTURES_PER_DRAW) - 1: the place of its picture in
+    /// [`Sprites::pictures`](super::Sprites::pictures). [`Self::new`] leaves it 0.
+    pub picture: u32,
 }
 
 impl SpriteRow {
@@ -64,6 +68,7 @@ impl SpriteRow {
             anchor: sprite.anchor,
             rect: sprite.rect.map_or(Ok([0; 4]), rect_of)?,
             color: [color[0], color[1], color[2], alpha.clamp(0.0, 1.0)],
+            picture: 0,
         })
     }
 }

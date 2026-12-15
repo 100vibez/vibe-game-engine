@@ -40,19 +40,34 @@ fn req_rnd_045_sprites_are_sorted_from_far_to_near_and_then_by_entity() {
     assert_eq!(order_of(&sprites, &behind), [0, 2, 1, 3]);
 }
 
-// REQ-RND-045, criterion 3
+// REQ-RND-045, criterion 3; REQ-RND-066, criterion 2
 #[test]
-fn req_rnd_045_neighbours_with_the_same_picture_are_one_run() {
-    let pictures = [Some(1), Some(1), None, None, Some(2), Some(1)];
-    let runs = runs_of(pictures.into_iter());
-    let expected = [
-        (Some(1), 0..2),
-        (None, 2..4),
-        (Some(2), 4..5),
-        (Some(1), 5..6),
-    ];
-    assert_eq!(runs, expected);
-    assert!(runs_of(std::iter::empty::<u32>()).is_empty());
+fn req_rnd_066_neighbours_with_up_to_eight_pictures_are_one_draw_call() {
+    let pictures: Vec<u32> = (0..10).collect();
+    let picture = |at: usize| &pictures[at];
+    // Eight pictures that alternate, then a ninth: two calls.
+    let shown = [7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 8, 1];
+    let mut places = [99; 12];
+    let calls = draw_calls(&mut places, |place| place, |at| picture(shown[at]));
+    let first: Vec<&u32> = (0..8).map(picture).collect();
+    assert_eq!(calls.len(), 2);
+    assert_eq!((&calls[0].pictures, calls[0].rows.clone()), (&first, 0..10));
+    assert_eq!(
+        (&calls[1].pictures, calls[1].rows.clone()),
+        (&vec![&1, &8], 10..12)
+    );
+    // Each row names its picture by its place in the sorted pictures of its call.
+    assert_eq!(places, [7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 0]);
+
+    // One picture is one call, and no sprite is none.
+    let mut places = [99; 5];
+    let calls = draw_calls(&mut places, |place| place, |_| picture(3));
+    assert_eq!(
+        (calls.len(), calls[0].rows.clone(), places),
+        (1, 0..5, [0; 5])
+    );
+    let calls = draw_calls(&mut [] as &mut [u32], |place| place, |_| picture(3));
+    assert!(calls.is_empty());
 }
 
 // REQ-RND-045, criterion 6

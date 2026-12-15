@@ -14,7 +14,7 @@ use vibe_engine::renderer::{Camera, RenderConfig, Smoothing};
 use vibe_engine::TileLayer;
 
 /// The bytes of a tile in a block.
-const ROW: u64 = 68;
+const ROW: u64 = 72;
 /// The tiles of a block in each direction.
 const BLOCK: u32 = 16;
 

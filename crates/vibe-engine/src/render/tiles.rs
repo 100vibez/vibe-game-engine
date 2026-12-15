@@ -288,7 +288,7 @@ pub(super) fn between_sprites(
     let pieces = pieces(&ranges, sprites, &keys).into_iter();
     let run_of = |piece| match piece {
         Piece::Sprites { run, rows } => Some(SpriteRun {
-            picture: runs[run].picture.clone(),
+            pictures: runs[run].pictures.clone(),
             rows,
             block: None,
         }),

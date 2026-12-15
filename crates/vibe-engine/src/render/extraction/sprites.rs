@@ -48,6 +48,9 @@ struct KnownSprites {
     pictures: HashMap<String, PictureOfSprites>,
     /// The sprites that were not drawn because of a number that means nothing.
     wrong: HashSet<Entity>,
+    /// How many sprites were drawn, so that the list of the next frame is made as large at
+    /// once.
+    count: usize,
 }
 vibe_core::resource!(KnownSprites);
 
@@ -60,9 +63,12 @@ struct Pictures<'a> {
     list: Vec<PictureOfSprites>,
     /// The place of each picture in the list. Two names can be spellings of one path.
     by_id: HashMap<AssetId, u32>,
-    /// The last name and its place: most sprites show the picture of the one before.
-    last: Option<(String, u32)>,
+    /// The last names and their places: most sprites show one of a few pictures.
+    recent: Vec<(String, u32)>,
 }
+
+/// How many names [`Pictures::recent`] holds.
+const RECENT: usize = 8;
 
 impl<'a> Pictures<'a> {
     fn new(
@@ -77,23 +83,22 @@ impl<'a> Pictures<'a> {
             places: HashMap::new(),
             list: Vec::new(),
             by_id: HashMap::new(),
-            last: None,
+            recent: Vec::with_capacity(RECENT),
         }
     }
 
     fn place_of(&mut self, name: &str) -> u32 {
-        if let Some((last, place)) = &self.last {
-            if last == name {
-                return *place;
-            }
+        if let Some((_, place)) = self.recent.iter().find(|(known, _)| known == name) {
+            return *place;
         }
         let place = match self.places.get(name) {
             Some(place) => *place,
             None => self.add(name),
         };
-        let (last, at) = self.last.get_or_insert_default();
-        name.clone_into(last);
-        *at = place;
+        if self.recent.len() == RECENT {
+            self.recent.remove(0);
+        }
+        self.recent.push((name.to_owned(), place));
         place
     }
 
@@ -153,6 +158,7 @@ impl Reader<'_> {
         let known = KnownSprites {
             pictures: by_name.collect(),
             wrong: self.wrong,
+            count: self.sprites.len(),
         };
         let sprites = self.sprites;
         let layers = Vec::new();
@@ -199,7 +205,7 @@ pub(crate) fn collect_sprites(world: &mut World) -> ExtractedSprites {
     let (sprites, known) = with_names(world, |world, names| {
         let mut reader = Reader {
             pictures: Pictures::new(&root, names, known.pictures),
-            sprites: Vec::new(),
+            sprites: Vec::with_capacity(known.count),
             wrong_before: known.wrong,
             wrong: HashSet::new(),
         };
