@@ -7,7 +7,7 @@ use uuid::Uuid;
 use vibe_core::{App, Clock, FixedTime, Transform};
 use vibe_renderer::{Material, PointLight};
 use vibe_scene::{
-    EntityEdit, EntityIdMap, RigidBodyType, SceneBuilderExt, SceneChanges, SceneDocument, SceneEdit,
+    EntityEdit, EntityIdMap, RigidBodyType, SceneBuilderExt, SceneDocument, SceneEdit,
 };
 
 use super::play::Player;
@@ -15,7 +15,7 @@ use super::tests::{connected, next};
 use super::*;
 
 /// A lamp, and a crate with a body that falls.
-fn yard() -> SceneDocument {
+pub(super) fn yard() -> SceneDocument {
     let mut scene = SceneDocument::new("Yard");
     scene
         .spawn("Lamp")
@@ -34,7 +34,7 @@ fn yard() -> SceneDocument {
 }
 
 /// The game of the yard, past its first frame.
-fn playing(scene: &SceneDocument) -> (App, Player) {
+pub(super) fn playing(scene: &SceneDocument) -> (App, Player) {
     let mut app = crate::Game::new().scene_document(scene.clone()).into_app();
     let mut player = Player::default();
     player.update(&mut app);
@@ -42,14 +42,14 @@ fn playing(scene: &SceneDocument) -> (App, Player) {
 }
 
 /// Runs a frame of the game that steps physics once.
-fn step(app: &mut App, player: &mut Player) {
+pub(super) fn step(app: &mut App, player: &mut Player) {
     let step = app.world().resource::<FixedTime>().step();
     app.world_mut().resource_mut::<Clock>().set_frame(step);
     player.update(app);
 }
 
 /// A component of the entity of the scene entity `id`.
-fn component<T: vibe_core::ecs::Component + Clone>(app: &App, id: Uuid) -> T {
+pub(super) fn component<T: vibe_core::ecs::Component + Clone>(app: &App, id: Uuid) -> T {
     let ids = app.world().resource::<EntityIdMap>();
     let entity = ids.get_entity(id).expect("spawned");
     app.world().get::<T>(entity).expect("the component").clone()
@@ -69,7 +69,7 @@ fn edit_of(
         .get_mut(name)
         .expect("the component");
     component.set(field, value);
-    SceneChanges::between(scene, &after).edit
+    SceneEdit::between(scene, &after)
 }
 
 #[test]
@@ -111,6 +111,7 @@ fn req_core_021_each_frame_of_a_drag_moves_the_entity() {
         let edit = SceneEdit {
             scene: scene.id,
             changed: vec![moved],
+            ..SceneEdit::default()
         };
         player.apply(app.world_mut(), ToGame::Edit(edit));
         player.update(&mut app);
@@ -162,6 +163,7 @@ fn req_core_021_an_unknown_component_is_a_warning_and_the_rest_applies() {
     let edit = SceneEdit {
         scene: scene.id,
         changed: vec![missing.clone(), lamp],
+        ..SceneEdit::default()
     };
 
     let told = player.edits().receive(app.world_mut(), edit.clone());
@@ -176,13 +178,14 @@ fn req_core_021_an_unknown_component_is_a_warning_and_the_rest_applies() {
 }
 
 #[test]
-fn req_core_021_the_edit_is_a_line_of_json_of_version_3() {
+fn req_core_021_the_edit_is_a_line_of_json() {
     let mut edit = EntityEdit::new(Uuid::from_u128(2));
     edit.set
         .insert("PointLight".into(), json!({ "intensity": 0.5 }));
     let message = ToGame::Edit(SceneEdit {
         scene: Uuid::from_u128(1),
         changed: vec![edit],
+        ..SceneEdit::default()
     });
     let text = serde_json::to_string(&message).expect("written");
     assert_eq!(
@@ -192,16 +195,16 @@ fn req_core_021_the_edit_is_a_line_of_json_of_version_3() {
     let (mut editor, game) = connected();
     editor.send(&message).expect("sent");
     assert_eq!(next(&game), message);
-    assert_eq!(CHANNEL_VERSION, 3);
 }
 
 #[test]
-fn req_core_021_a_game_of_version_2_is_refused() {
+fn req_core_022_a_game_of_version_3_is_refused() {
     let listener = GameListener::open().expect("a port");
     let variable = listener.variable().expect("the address");
     let key = variable.split_once(' ').expect("a key").1.to_owned();
-    let old = ToEditor::Hello { version: 2, key };
+    assert_eq!(CHANNEL_VERSION, 4);
+    let old = ToEditor::Hello { version: 3, key };
     let refused = listener.check_hello(&old).expect_err("refused");
-    assert!(refused.contains("version 2"), "{refused}");
+    assert!(refused.contains("version 3"), "{refused}");
     assert!(refused.contains("build the game"), "{refused}");
 }

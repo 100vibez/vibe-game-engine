@@ -3,11 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
-use vibe_scene::{SceneChanges, SceneDocument};
+use vibe_scene::SceneDocument;
 
 use crate::commands::Command;
 use crate::scene::{starter, OpenScene};
 
+use super::live_edits::compare;
 use super::{autosave, EditorSession, NoticeLevel};
 
 /// An open scene with changes that closing it would lose; see
@@ -234,21 +235,23 @@ impl EditorSession {
 
     /// Runs `change` on the active scene and marks the scene dirty when it reports a change.
     /// While the game plays in the Viewport, what changed is sent to it: the scene before and
-    /// after are compared entity by entity (REQ-EDITOR-261).
+    /// after are compared entity by entity, with their instances put in (REQ-EDITOR-261,
+    /// REQ-EDITOR-264).
     fn change_active_scene(&mut self, change: impl FnOnce(&mut OpenScene) -> bool) -> bool {
-        let live = self.edits_reach_game();
+        let sources = self.edits_reach_game().then(|| self.scene_sources());
         let Some(scene) = self.scenes.active_scene_mut() else {
             return false;
         };
-        let before = live.then(|| scene.document().clone());
+        let before = sources.as_ref().map(|_| scene.document().clone());
         let changed = change(scene);
         if !changed {
             return false;
         }
         scene.mark_dirty();
-        let changes = before.map(|before| SceneChanges::between(&before, scene.document()));
-        if let Some(changes) = changes {
-            self.send_scene_changes(changes);
+        let compared = before.zip(sources.as_ref());
+        let edit = compared.map(|(before, sources)| compare(&before, scene.document(), sources));
+        if let Some(edit) = edit {
+            self.send_scene_edit(edit);
         }
         true
     }

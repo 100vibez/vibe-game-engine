@@ -11,6 +11,7 @@ fn req_audio_005_the_default_output_is_the_device_or_none() {
     let mut app = app(&[("hum.wav", level_wav(0.5, 0.2))]);
     app.world_mut().insert_resource(AudioSettings {
         output: AudioOutputKind::Device,
+        ..AudioSettings::default()
     });
     let hum = spawn(&mut app, AudioSource::new("hum.wav").with_volume(0.0));
     for _ in 0..3 {

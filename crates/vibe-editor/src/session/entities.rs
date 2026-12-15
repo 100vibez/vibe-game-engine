@@ -1,13 +1,12 @@
-//! Entity operations on the active scene: create, delete, rename, copy and paste.
-
-use std::collections::HashMap;
+//! Entity operations on the active scene: create, delete, rename and move. Copy and paste
+//! are in `clipboard`.
 
 use uuid::Uuid;
-use vibe_scene::{Components, EntityData, SceneBuilderExt, SceneDocument};
+use vibe_scene::{Components, SceneBuilderExt, SceneDocument};
 
 use crate::commands::{
-    CreateEntityCommand, DeleteEntityCommand, MoveEntityCommand, PasteEntitiesCommand,
-    RenameEntityCommand, ReparentEntityCommand,
+    CreateEntityCommand, DeleteEntityCommand, MoveEntityCommand, RenameEntityCommand,
+    ReparentEntityCommand,
 };
 
 use super::EditorSession;
@@ -198,86 +197,13 @@ impl EditorSession {
         }
         moved
     }
-
-    /// Copies the selected entities and pastes the copies, which become the selection.
-    ///
-    /// The clipboard then holds the copied entities. Returns how many were duplicated.
-    pub fn duplicate_selected(&mut self) -> usize {
-        if self.copy_selected() == 0 {
-            return 0;
-        }
-        self.paste()
-    }
-
-    /// Copies the selected entities to the clipboard. Returns how many were copied.
-    pub fn copy_selected(&mut self) -> usize {
-        let Some(document) = self.active_document() else {
-            return 0;
-        };
-        let entities: Vec<EntityData> = self
-            .selection()
-            .iter()
-            .filter_map(|&id| document.get_entity(id).cloned())
-            .collect();
-        if entities.is_empty() {
-            return 0;
-        }
-        log::info!("Copied {} entities", entities.len());
-        self.clipboard = entities;
-        self.clipboard.len()
-    }
-
-    /// The entities on the clipboard.
-    #[must_use]
-    pub fn clipboard(&self) -> &[EntityData] {
-        &self.clipboard
-    }
-
-    /// Pastes the clipboard into the active scene and selects the new entities.
-    ///
-    /// The copies get new identifiers, the suffix " (Copy)" and a small offset. A copy keeps
-    /// its parent only when the parent was copied too. Returns how many were pasted.
-    pub fn paste(&mut self) -> usize {
-        if self.clipboard.is_empty() {
-            return 0;
-        }
-        let new_ids: HashMap<Uuid, Uuid> = self
-            .clipboard
-            .iter()
-            .map(|entity| (entity.id, Uuid::new_v4()))
-            .collect();
-        let copies: Vec<EntityData> = self
-            .clipboard
-            .iter()
-            .map(|entity| {
-                let mut transform = entity.transform;
-                transform.position.x += 1.0;
-                transform.position.z += 1.0;
-                EntityData {
-                    id: new_ids[&entity.id],
-                    name: format!("{} (Copy)", entity.name),
-                    parent: entity.parent.and_then(|old| new_ids.get(&old).copied()),
-                    instance: entity.instance.clone(),
-                    transform,
-                    components: entity.components.clone(),
-                    enabled: entity.enabled,
-                    tags: entity.tags.clone(),
-                }
-            })
-            .collect();
-        let ids: Vec<Uuid> = copies.iter().map(|entity| entity.id).collect();
-        if !self.execute_command(Box::new(PasteEntitiesCommand::new(copies))) {
-            return 0;
-        }
-        log::info!("Pasted {} entities", ids.len());
-        let count = ids.len();
-        self.set_selection(ids);
-        count
-    }
 }
 
 /// The parent of `entity_id`, its parent, and so on up to the root.
-fn ancestors(document: &SceneDocument, entity_id: Uuid) -> impl Iterator<Item = Uuid> + '_ {
+pub(super) fn ancestors(
+    document: &SceneDocument,
+    entity_id: Uuid,
+) -> impl Iterator<Item = Uuid> + '_ {
     let parent_of = move |id: Uuid| document.get_entity(id).and_then(|entity| entity.parent);
     std::iter::successors(parent_of(entity_id), move |&id| parent_of(id))
 }

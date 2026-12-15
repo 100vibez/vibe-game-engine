@@ -8,7 +8,6 @@ use wgpu::{BindGroupLayout, Device, RenderPipeline, Sampler};
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::opaque_pass::HDR_FORMAT;
-use crate::shader;
 use crate::work::{CountedDevice, CountedPass};
 
 /// Copies the light at the render size into the light at the size of the display.
@@ -39,11 +38,7 @@ impl ScalePass {
     /// Creates the pass. Without `framed` the picture fills the display, with a linear filter.
     #[must_use]
     pub fn new(device: &Device, framed: Option<Framed>) -> Self {
-        let module = shader::create_shader_module(
-            device,
-            include_str!("../shaders/scale.wgsl"),
-            "Scale to Display",
-        );
+        let module = shader_module!(device, "scale.wgsl", "Scale to Display");
         let layout = create_layout(device);
         let nearest = framed.is_some_and(|framed| framed.nearest);
         let fragment = if nearest { "fs_nearest" } else { "fs_main" };

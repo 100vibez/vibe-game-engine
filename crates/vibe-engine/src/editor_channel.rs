@@ -27,8 +27,9 @@
 //! 5. The editor sends the input of the Viewport as [`ToGame::Input`] while the game has the
 //!    input, among it the focus; the game says [`ToEditor::Cursor`] when it holds the pointer
 //!    or gives it back.
-//! 6. The editor sends each change of the scene as [`ToGame::Edit`]: the values that changed,
-//!    which the game puts on its entities before its next frame (ADR-0115, ADR-0120).
+//! 6. The editor sends each change of the scene as [`ToGame::Edit`]: the entities removed and
+//!    added, and the values that changed, which the game puts on its world before its next
+//!    frame (ADR-0115, ADR-0120).
 //! 7. The game ends when the editor closes the channel, or the editor ends the game.
 
 mod chosen;
@@ -65,8 +66,10 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// editor ends a game that speaks another version, built with another version of the engine.
 ///
 /// Version 2 added [`ToGame::Stores`], [`ToGame::Shown`], [`ToGame::Refused`] and
-/// [`FrameStore::Surface`] (ADR-0112); version 3 added [`ToGame::Edit`] (ADR-0120).
-pub const CHANNEL_VERSION: u32 = 3;
+/// [`FrameStore::Surface`] (ADR-0112); version 3 added [`ToGame::Edit`] (ADR-0120); version
+/// 4 added the entities that an edit removes and adds (ADR-0120, step 2 of ADR-0115), which
+/// a game of version 3 would leave out without a word.
+pub const CHANNEL_VERSION: u32 = 4;
 
 /// A message from the editor to the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -110,9 +113,11 @@ pub enum ToGame {
         /// The number of the set of frames.
         set: u32,
     },
-    /// The scene changed in the editor: the game puts exactly the values that changed on the
-    /// entities that have their ids, before its next frame, and keeps every other value
-    /// (REQ-CORE-021). What it cannot use is a warning on its output.
+    /// The scene changed in the editor: before its next frame the game removes the entities
+    /// that the edit removes, spawns those that it adds into the spawn of the scene of Play
+    /// (REQ-CORE-022), and puts exactly the values that changed on the entities that have
+    /// their ids, keeping every other value (REQ-CORE-021). What it cannot use is a warning
+    /// on its output.
     Edit(SceneEdit),
 }
 
@@ -147,6 +152,8 @@ pub enum ToEditor {
     },
 }
 
+#[cfg(test)]
+mod add_remove_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(all(test, target_os = "macos"))]

@@ -35,14 +35,11 @@ pub(crate) fn start_sources(
     settings: OptionalRes<AudioSettings>,
     mut sources: Query<(Entity, &mut AudioSource), Changed<AudioSource>>,
 ) {
-    let kind = settings
-        .get()
-        .map(|settings| settings.output)
-        .unwrap_or_default();
+    let settings = settings.get().copied().unwrap_or_default();
     for (entity, mut source) in &mut sources {
         let mut request = source.bypass_change_detection().take_request();
         if source.is_added() {
-            output.open(kind);
+            output.open(settings);
             if source.autoplay && request.is_none() {
                 request = Some(Request::Play);
             }

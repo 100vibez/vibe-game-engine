@@ -14,9 +14,6 @@ use crate::shader;
 use crate::sky::MIRRORED_LEVELS;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
-/// Embedded SSR resolve shader source.
-pub const SSR_RESOLVE_SHADER: &str = include_str!("../shaders/ssr_resolve.wgsl");
-
 /// GPU-compatible parameters for SSR resolve pass.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -219,7 +216,11 @@ impl SsrResolvePipeline {
         });
 
         // Create shader module
-        let source = [SSR_RESOLVE_SHADER, crate::pbr::REFLECTION_PROBES].concat();
+        let source = [
+            shader_file!("ssr_resolve.wgsl"),
+            shader_file!("reflection_probes.wgsl"),
+        ]
+        .concat();
         let shader = shader::create_shader_module(device, &source, "SSR Resolve Shader");
 
         // Create render pipeline

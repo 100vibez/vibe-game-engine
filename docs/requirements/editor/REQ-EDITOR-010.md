@@ -32,6 +32,6 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/hierarchy/context_menu.rs
 
 ## Notes
 
-Duplicate copies and then pastes, so it replaces the content of the clipboard, as in the old interface.
+Duplicate copies and then pastes, so it replaces the content of the clipboard, as in the old interface. What a copy takes with it and where Paste and Duplicate put the copies is REQ-EDITOR-265.
 
 Copy also puts the names of the entities on the system clipboard, as Copy of the Edit menu does (REQ-EDITOR-041, criterion 7): the window passes on a Paste only when the system clipboard holds something. `req_editor_010_copy_also_puts_the_names_on_the_system_clipboard` checks it (#489).

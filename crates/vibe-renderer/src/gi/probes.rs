@@ -15,19 +15,6 @@ use super::volumes::{ProbeVolumeUniform, VolumeLayout, MAX_VOLUMES};
 use super::Bvh;
 use crate::work::{CountedDevice, CountedQueue};
 
-const TRACE: &str = concat!(
-    include_str!("../shaders/probe_trace.wgsl"),
-    include_str!("../shaders/probes_volumes.wgsl"),
-    include_str!("../shaders/probes.wgsl"),
-    include_str!("../shaders/probe_common.wgsl"),
-    include_str!("../shaders/octahedral.wgsl")
-);
-const UPDATE: &str = concat!(
-    include_str!("../shaders/probe_update.wgsl"),
-    include_str!("../shaders/probe_common.wgsl"),
-    include_str!("../shaders/octahedral.wgsl")
-);
-
 /// Probes next to each other in the pictures. The shader has the same number.
 const COLUMNS: u32 = 64;
 const LIGHT_PIXELS: u32 = 8;
@@ -132,9 +119,23 @@ impl Probes {
         });
         let rays = storage(device, "Probe Rays", PROBES_PER_FRAME * RAYS_PER_PROBE, 16);
 
-        let trace_module = shader::create_shader_module(device, TRACE, "Probe Trace");
+        let trace = [
+            shader_file!("probe_trace.wgsl"),
+            shader_file!("probes_volumes.wgsl"),
+            shader_file!("probes.wgsl"),
+            shader_file!("probe_common.wgsl"),
+            shader_file!("octahedral.wgsl"),
+        ]
+        .concat();
+        let trace_module = shader::create_shader_module(device, &trace, "Probe Trace");
         let trace = compute(device, &trace_module, "main");
-        let update_module = shader::create_shader_module(device, UPDATE, "Probe Update");
+        let update = [
+            shader_file!("probe_update.wgsl"),
+            shader_file!("probe_common.wgsl"),
+            shader_file!("octahedral.wgsl"),
+        ]
+        .concat();
+        let update_module = shader::create_shader_module(device, &update, "Probe Update");
         let update_layout = update_layout(device);
         let update = |entry| compute_with(device, &update_module, entry, Some(&update_layout));
         let (update_light, update_depth, update_state) = (

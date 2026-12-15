@@ -36,6 +36,7 @@ fn req_audio_005_without_an_output_nothing_plays_and_the_log_says_so_once() {
     let mut app = app(&[("hum.wav", level_wav(0.5, 1.0))]);
     app.world_mut().insert_resource(AudioSettings {
         output: AudioOutputKind::Off,
+        ..AudioSettings::default()
     });
     let hum = spawn(&mut app, AudioSource::new("hum.wav").looping());
     app.update();

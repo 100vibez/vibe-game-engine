@@ -2,7 +2,8 @@
 //! value (REQ-EDITOR-261, ADR-0115, ADR-0120), and Stop keeps them, or puts the scene back
 //! when the preferences say so (REQ-EDITOR-262).
 
-use vibe_scene::{EntityEdit, SceneChanges, SceneDocument, SceneEdit};
+use vibe_assets::AssetRoot;
+use vibe_scene::{EntityEdit, SceneDocument, SceneEdit, SceneSources};
 
 use super::play::SavedPlayState;
 use super::{EditorSession, NoticeLevel};
@@ -117,22 +118,20 @@ impl EditorSession {
         revision.is_some_and(|revision| revision != self.live_edits.revision_at_play)
     }
 
-    /// Sends what a change of the scene changed to the game in the Viewport. Entities that
-    /// came or went are not sent: the game keeps those it has until the next Play.
-    pub(super) fn send_scene_changes(&mut self, changes: SceneChanges) {
-        // Step 2 of ADR-0115 (#921) sends `added` and `removed` to the game.
-        if !changes.added.is_empty() || !changes.removed.is_empty() {
-            let message = "Entities added, removed, enabled or disabled during Play are in the \
-                           scene; the running game shows them from the next Play";
-            self.notify(NoticeLevel::Warn, message);
+    /// Sends what a change of the scene changed to the game in the Viewport: the entities
+    /// removed and added, enabled and disabled among them, and the values that changed
+    /// (REQ-EDITOR-261, REQ-EDITOR-264).
+    pub(super) fn send_scene_edit(&mut self, edit: SceneEdit) {
+        if let Some(game) = self.viewport_game.as_mut().filter(|_| !edit.is_empty()) {
+            game.send_edit(edit);
         }
-        if let Some(game) = self
-            .viewport_game
-            .as_mut()
-            .filter(|_| !changes.edit.is_empty())
-        {
-            game.send_edit(changes.edit);
-        }
+    }
+
+    /// Where the scenes of the instances of the scene are read from: the files of the
+    /// project, as the Viewport reads them.
+    pub(super) fn scene_sources(&self) -> SceneSources {
+        let root = AssetRoot::new(self.asset_folder());
+        SceneSources::new(move |path| SceneDocument::load(root.file_of(path)))
     }
 
     /// Sends the moves of a frame of a gizmo drag to the game in the Viewport: for each
@@ -151,6 +150,7 @@ impl EditorSession {
         let edit = SceneEdit {
             scene: document.id,
             changed: moved.collect(),
+            ..SceneEdit::default()
         };
         if let Some(game) = self.viewport_game.as_mut().filter(|_| !edit.is_empty()) {
             game.send_edit(edit);
@@ -231,6 +231,20 @@ impl EditorSession {
             log::warn!("The preferences are not saved: {error}");
         }
     }
+}
+
+/// The edit from the scene `before` to the scene `after`, with the entities of their
+/// instances put in from `sources`. When a scene of an instance cannot be read, the scenes
+/// are compared without them, and the instance reaches the game without its entities.
+pub(super) fn compare(
+    before: &SceneDocument,
+    after: &SceneDocument,
+    sources: &SceneSources,
+) -> SceneEdit {
+    SceneEdit::between_with_instances(before, after, sources).unwrap_or_else(|error| {
+        log::warn!("The instances of the scene are not sent to the game: {error}");
+        SceneEdit::between(before, after)
+    })
 }
 
 /// Whether two versions of a scene hold the same.

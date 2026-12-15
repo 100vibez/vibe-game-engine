@@ -3,8 +3,10 @@
 //! Every test here creates an [`EditorSession`] and drives it directly. Nothing in this file
 //! creates a window, an event loop or a wgpu device.
 
+mod copy_subtree;
 mod inspector;
 mod projects;
+mod redo_ids;
 mod start_scene;
 mod viewport;
 

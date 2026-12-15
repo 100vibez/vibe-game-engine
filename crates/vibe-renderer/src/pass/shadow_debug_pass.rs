@@ -10,17 +10,10 @@ use wgpu::{
 };
 
 use crate::pipeline_config::DebugVisualization;
-use crate::shader;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
-
-/// Embedded shadow debug shader source.
-pub const SHADOW_DEBUG_SHADER: &str = include_str!("../shaders/shadow_debug.wgsl");
-/// Embedded shadow cascades debug shader source.
-pub const SHADOW_CASCADES_DEBUG_SHADER: &str =
-    include_str!("../shaders/shadow_cascades_debug.wgsl");
 
 /// From a place on the screen and its depth back to the world, for the view of the cascades.
 #[repr(C)]
@@ -56,8 +49,7 @@ impl ShadowAtlasDebugPipeline {
             immediate_size: 0,
         });
 
-        let shader =
-            shader::create_shader_module(device, SHADOW_DEBUG_SHADER, "Shadow Debug Shader");
+        let shader = shader_module!(device, "shadow_debug.wgsl", "Shadow Debug Shader");
 
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Shadow Debug Pipeline"),
@@ -166,10 +158,10 @@ impl ShadowCascadesDebugPipeline {
             immediate_size: 0,
         });
 
-        let shader = shader::create_shader_module(
+        let shader = shader_module!(
             device,
-            SHADOW_CASCADES_DEBUG_SHADER,
-            "Shadow Cascades Debug Shader",
+            "shadow_cascades_debug.wgsl",
+            "Shadow Cascades Debug Shader"
         );
 
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {

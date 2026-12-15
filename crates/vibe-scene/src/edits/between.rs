@@ -1,71 +1,91 @@
 //! The comparison of a scene before and after a change, entity by entity by id.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
 use vibe_core::Transform;
 
 use super::{merge_patch, EntityEdit, SceneEdit};
-use crate::{EntityData, SceneDocument};
+use crate::{EntityData, SceneDocument, SceneError, SceneSources};
 
-/// What changed in a scene between two versions of it, as the running game sees it: the
-/// entities that it spawns (enabled, with every ancestor enabled, REQ-SCENE-005).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SceneChanges {
-    /// The changes of the entities that are spawned before and after.
-    pub edit: SceneEdit,
-    /// The entities that are spawned after and not before: new, enabled, put under an
-    /// enabled parent, or an instance of another scene. In the order of the document after.
-    pub added: Vec<Uuid>,
-    /// The entities that are spawned before and not after: deleted, disabled, put under a
-    /// disabled parent, or an instance of another scene. In the order of the document
-    /// before.
-    pub removed: Vec<Uuid>,
-}
-
-impl SceneChanges {
-    /// Compares the scene `before` with the scene `after`. Both have to be valid: no id twice
-    /// and no entity under itself ([`SceneDocument::validate`]).
+impl SceneEdit {
+    /// Compares the scene `before` with the scene `after`, as the running game sees them: the
+    /// entities that the spawner spawns of each (enabled, with every ancestor enabled,
+    /// REQ-SCENE-005), by id. Both have to be valid: no id twice and no entity under itself
+    /// ([`SceneDocument::validate`]).
+    ///
+    /// An entity spawned before and after gives an [`EntityEdit`] of the parts that differ,
+    /// in [`SceneEdit::changed`]. One spawned only after is in [`SceneEdit::added`], with
+    /// its data, a parent before the entities under it; one spawned only before is in
+    /// [`SceneEdit::removed`], in the order of the document before. An instance whose scene
+    /// changed is both: the running game spawns it again. The entities that an instance
+    /// puts in are not looked at; [`SceneEdit::between_with_instances`] does.
     #[must_use]
     pub fn between(before: &SceneDocument, after: &SceneDocument) -> Self {
         let old: HashMap<Uuid, &EntityData> = spawned(before);
-        let mut changes = Self {
-            edit: SceneEdit {
-                scene: after.id,
-                changed: Vec::new(),
-            },
+        let mut edit = Self {
+            scene: after.id,
             ..Self::default()
         };
         let mut kept = HashSet::new();
+        let mut added = Vec::new();
         for entity in after.spawned_entities() {
             let Some(old) = old.get(&entity.id) else {
-                changes.added.push(entity.id);
+                added.push(entity);
                 continue;
             };
             if old.instance != entity.instance {
                 // The entities of the instance are others: the game spawns it again.
-                changes.added.push(entity.id);
+                added.push(entity);
                 continue;
             }
             kept.insert(entity.id);
-            changes
-                .edit
-                .changed
-                .extend(EntityEdit::between(old, entity));
+            edit.changed.extend(EntityEdit::between(old, entity));
         }
+        edit.added = parents_first(&added).into_iter().cloned().collect();
         let gone = before.spawned_entities().into_iter();
-        changes.removed = gone
+        edit.removed = gone
             .map(|entity| entity.id)
             .filter(|id| !kept.contains(id))
             .collect();
-        changes
+        edit
     }
 
-    /// Whether nothing changed.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.edit.is_empty() && self.added.is_empty() && self.removed.is_empty()
+    /// Compares two versions of a scene as [`SceneEdit::between`] does, with the entities
+    /// of every instance put in ([`SceneDocument::without_instances`]), from `sources`.
+    ///
+    /// So an instance that is added comes with the entities that it puts in, by their
+    /// derived ids, and one that is removed takes them along; a change of an instance's
+    /// changes to its source (REQ-SCENE-020) is a change of the entities that it puts in;
+    /// and an instance whose scene changed keeps its entity and changes the entities under
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`SceneDocument::without_instances`]: a source that cannot be read or is not
+    /// a valid scene, and a scene inside itself.
+    pub fn between_with_instances(
+        before: &SceneDocument,
+        after: &SceneDocument,
+        sources: &SceneSources,
+    ) -> Result<Self, SceneError> {
+        let before = put_in(before, sources)?;
+        let after = put_in(after, sources)?;
+        Ok(Self::between(&before, &after))
     }
+}
+
+/// The scene with the entities of its instances put in; a scene without one as it is.
+fn put_in<'a>(
+    scene: &'a SceneDocument,
+    sources: &SceneSources,
+) -> Result<Cow<'a, SceneDocument>, SceneError> {
+    if !scene.has_instances() {
+        return Ok(Cow::Borrowed(scene));
+    }
+    let (scene, _) = scene.without_instances_reporting(sources)?;
+    Ok(Cow::Owned(scene))
 }
 
 /// The entities that the spawner spawns of `scene`, by id.
@@ -74,11 +94,35 @@ fn spawned(scene: &SceneDocument) -> HashMap<Uuid, &EntityData> {
     entities.map(|entity| (entity.id, entity)).collect()
 }
 
+/// The entities in their order, but each parent that is among them before the entities
+/// under it. Ends also for a parent that is under its child.
+pub(crate) fn parents_first<'a>(entities: &[&'a EntityData]) -> Vec<&'a EntityData> {
+    let index: HashMap<Uuid, usize> = entities
+        .iter()
+        .enumerate()
+        .map(|(at, entity)| (entity.id, at))
+        .collect();
+    let mut placed = vec![false; entities.len()];
+    let mut order = Vec::with_capacity(entities.len());
+    for start in 0..entities.len() {
+        // The entity and its ancestors among them that are not placed, upwards.
+        let mut chain = Vec::new();
+        let mut at = Some(start);
+        while let Some(here) = at.filter(|here| !placed[*here]) {
+            placed[here] = true;
+            chain.push(entities[here]);
+            at = entities[here].parent.and_then(|id| index.get(&id).copied());
+        }
+        order.extend(chain.into_iter().rev());
+    }
+    order
+}
+
 impl EntityEdit {
     /// The changes of an entity from `before` to `after`, two versions of the same entity;
     /// `None` when none of the parts of an [`EntityEdit`] changed. Whether it is enabled,
     /// and the scene of an instance, are not parts of it: they add or remove entities in the
-    /// running game ([`SceneChanges`]).
+    /// running game ([`SceneEdit::between`]).
     #[must_use]
     pub fn between(before: &EntityData, after: &EntityData) -> Option<Self> {
         let mut edit = Self::new(after.id);

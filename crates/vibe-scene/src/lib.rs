@@ -40,9 +40,7 @@ pub use component_types::{
     COMPONENT_TYPES_FILE, COMPONENT_TYPES_VERSION,
 };
 pub use document::{SceneDocument, SCENE_FORMAT_VERSION};
-pub use edits::{
-    apply_merge_patch, merge_patch, EditProblem, EditWarning, EntityEdit, SceneChanges, SceneEdit,
-};
+pub use edits::{apply_merge_patch, merge_patch, EditProblem, EditWarning, EntityEdit, SceneEdit};
 pub use entity::{ComponentData, Components, EntityData, InstanceData};
 pub use entity_ref::EntityRef;
 pub use error::{LayerReference, ModelError, SceneError, TwoMarks};

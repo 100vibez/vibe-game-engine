@@ -146,6 +146,7 @@ fn req_audio_004_the_default_plugins_play_the_sources_of_a_scene() {
         output: AudioOutputKind::Offline {
             sample_rate: 48_000,
         },
+        ..AudioSettings::default()
     };
     let mut app = Game::new()
         .scene_document(scene.clone())

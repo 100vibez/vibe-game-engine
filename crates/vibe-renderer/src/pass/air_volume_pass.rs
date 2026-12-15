@@ -59,12 +59,13 @@ impl AirVolumePass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = concat!(
-            include_str!("../shaders/atmosphere.wgsl"),
-            include_str!("../shaders/air_volume.wgsl"),
-            include_str!("../shaders/air_range.wgsl"),
-        );
-        let module = shader::create_shader_module(device, source, "Air Volume");
+        let source = [
+            shader_file!("atmosphere.wgsl"),
+            shader_file!("air_volume.wgsl"),
+            shader_file!("air_range.wgsl"),
+        ]
+        .concat();
+        let module = shader::create_shader_module(device, &source, "Air Volume");
         let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("Air Volume"),
             layout: Some(&pipeline_layout),
