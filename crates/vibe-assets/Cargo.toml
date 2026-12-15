@@ -8,7 +8,8 @@ description = "Asset loading and management for Vibe game engine"
 [dependencies]
 vibe-core = { path = "../vibe-core" }
 glam.workspace = true
-gltf.workspace = true
+# The strength of the glow of a material (REQ-RND-059).
+gltf = { workspace = true, features = ["KHR_materials_emissive_strength"] }
 image.workspace = true
 log.workspace = true
 thiserror.workspace = true

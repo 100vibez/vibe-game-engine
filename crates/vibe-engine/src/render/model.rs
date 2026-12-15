@@ -213,7 +213,7 @@ impl Model {
             view.map(|_| (texture_name(&self.file, image), id))
         };
         let parts = self.meshes.iter().zip(&self.sources).map(|(mesh, source)| {
-            let (material, textures) = to_material(source, &texture);
+            let (material, textures) = to_material(source, scene.emissive_luminance, &texture);
             ModelPart {
                 mesh: mesh.clone(),
                 kind: surface_kind(source.alpha_mode),
@@ -264,10 +264,12 @@ fn material_textures(material: &GltfMaterial) -> [(Option<usize>, TextureContent
     ]
 }
 
-/// Converts a material of a file. `texture` returns the name and the place of a texture
-/// that could be loaded.
+/// Converts a material of a file. `luminance` is the luminance in cd/m² of an emissive value
+/// of 1 in the file (REQ-RND-059). `texture` returns the name and the place of a texture that
+/// could be loaded.
 fn to_material(
     source: &GltfMaterial,
+    luminance: f32,
     texture: impl Fn(usize, TextureContent) -> Option<(String, TextureId)>,
 ) -> (Material, MaterialTextures) {
     let found = material_textures(source)
@@ -282,7 +284,7 @@ fn to_material(
         metallic: source.metallic,
         roughness: source.roughness,
         emissive: Vec3::from(source.emissive),
-        emissive_intensity: 1.0,
+        emissive_intensity: source.emissive_strength * luminance,
         normal_scale: source.normal_scale,
         ao_strength: source.occlusion_strength,
         alpha_cutoff: match source.alpha_mode {

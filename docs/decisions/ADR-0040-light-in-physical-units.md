@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-14 |
-| Serves | REQ-RND-047, REQ-RND-048, REQ-RND-049, REQ-EDITOR-088. Issue #658 |
+| Serves | REQ-RND-047, REQ-RND-048, REQ-RND-049, REQ-RND-059, REQ-EDITOR-088. Issues #658 and #819 |
 
 ## Context
 
@@ -71,6 +71,44 @@ Options considered:
 
 The cut-off factor of 64 is chosen, not measured over many pictures. With the demo's picture, factors from 16 to 256 change the measured light by 12 %.
 
+### 5. The glow of a model file is in the units of the program that wrote it (amendment of 2026-12-15)
+
+The lamps of the demo are models of Poly Haven in glTF. Their glow was less than 1 cd/m², and they looked switched off at every exposure of a lit scene (issue #819).
+
+**What glTF says.** The emissive colour of a material, from 0 to 1, times its emissive texture, is a luminance: a value of 1 is "a luminance of one candela per square meter" of the reference white D65 (glTF 2.0, "Materials", "Emissive Parameter"). The extension `KHR_materials_emissive_strength` adds `emissiveStrength`, 1 by default, which multiplies that colour; it is "a unitless multiplier" that "does not alter the physical units" of glTF. A file that follows the specification is therefore in cd/m², the unit of `Material::emissive` × `emissive_intensity`, at 1 cd/m² for a value of 1.
+
+**What the files of Blender hold.** All 21 models of Poly Haven that the demo fetches were written by the exporter of Blender (`asset.generator` "Khronos glTF Blender I/O", versions 1.6 to 4.4), as are most free models. Measured with Blender 5.2.1 and its exporter 5.2.40, in a scene without other light:
+
+- Cycles draws a surface with an emission strength of 100 with the radiance 100. A sun of 4 gives a white Lambert surface 1.2732 (4 / π), so the strength of emission is a radiance in the same watts as the lights of Blender.
+- The exporter, in its default lighting mode "Standard: Physically-based glTF lighting units (cd, lx, nt)", writes `emissiveStrength` 100: the strength of Blender without a conversion. Its code multiplies the watts of its lights by 683 lm/W (`PBR_WATTS_TO_LUMENS`) and leaves emission as it is; the description of the option says "Applies to lights", with a note to do the same for emissive materials. The issue of the exporter that asks for it (KhronosGroup/glTF-Blender-IO #1766) is open since 2022; a comment there found that 683 times the value matches what Cycles draws.
+- The exporter folds a strength up to 1 into the emissive colour, so a file without the extension, written before it existed, is in the same units.
+
+**Checked against lamps of known luminance.** The mean of the lit texels of the emissive textures, as linear luminance, times the strength of the file:
+
+| Lamp | In the file | 1 cd/m² | 176.67 cd/m² | 683 cd/m² |
+|---|---|---|---|---|
+| `industrial_wall_lamp` | 100 × 0.27 | 27 | 4,750 | 18,400 |
+| `hanging_industrial_lamp` | 25 × 0.58 | 14 | 2,550 | 9,850 |
+| `lantern_chandelier_01`, without the extension | 0.77 | 0.77 | 135 | 520 |
+
+A fluorescent tube is 12,000 cd/m², a frosted incandescent bulb 130,000, the white of a monitor 80 to 250. With 683 cd/m² for a value of 1, the bulbs of Poly Haven are between a fluorescent tube and a frosted bulb; with 1, they are darker than a monitor.
+
+The decision:
+
+- A value of 1 in a file is 1 cd/m², as glTF says.
+- In a file whose `asset.generator` begins with "Khronos glTF Blender I/O", a value of 1 is 683 cd/m²: the factor that the exporter gives the lights of the same file, so that the glow keeps the ratio to the lights that the author saw in Blender.
+- The import settings of a file (`emissive_luminance`) give the value for it, in place of both.
+
+Options considered:
+
+1. **1 cd/m² for every file, as glTF says.** Correct for files that follow it. For the files of Blender, the lamps are off. Kept for files of other programs.
+2. **176.67 lm/W for the files of Blender.** Since November 2026 the specification names 176.67 lm/W as the luminous efficacy of its white light (KhronosGroup/glTF pull request #2703), and an issue of the exporter proposes it (#2554). It is the right number to convert a radiance of white light, but the exporter still converts its lights with 683, so the glow would be 3.9 times too dim against the lights of its own file, and the bulbs below a fluorescent tube.
+3. **683 cd/m² for the files of Blender.** Chosen.
+4. **One value for a whole project.** A project has models of several programs.
+5. **Only the import setting, 1 by default.** Every model of Blender would need a setting by hand to glow.
+
+When the exporter converts emission itself, its newer files will be 683 times too bright. Its version is in `asset.generator`, so the rule can then end at that version; until it is known, the import setting covers a file.
+
 ## Options considered
 
 ### For the sky
@@ -98,6 +136,7 @@ The cut-off factor of 64 is chosen, not measured over many pictures. With the de
 | Sky | Hillaire 2020, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique", Computer Graphics Forum 39(4), EGSR 2020: sections 4 and 5, and the parameters of the air. Bruneton and Neyret 2008, "Precomputed Atmospheric Scattering", EGSR 2008: the layout of the table of the transmittance, and the light of the sky on the ground (equations 14 and 15) |
 | Light of the sun and the sky | The clear-sky model of the European Solar Radiation Atlas (Rigollier, Bauer and Wald 2000, Solar Energy 68(1)), in the annex "Solar radiation, longwave radiation and daylight" to CIBSE Guide A (2015): table 8, beam irradiance, and figure 8, diffuse irradiance, by solar altitude and Linke turbidity; section 5.3, luminous efficacy of Kinghorn and Muneer |
 | Exposure | Lagarde and de Rousiers 2014, course notes of the SIGGRAPH 2014 course "Physically Based Shading in Theory and Practice", section 5.1 |
+| Glow of model files | The Khronos Group, glTF 2.0 specification: "Coordinate System and Units" and "Materials", "Emissive Parameter"; the extension `KHR_materials_emissive_strength`, "Physical Units"; pull request #2703 of KhronosGroup/glTF ("Clarify light units", 2026). The exporter of Blender (KhronosGroup/glTF-Blender-IO), version 5.2.40: `blender/exp/lights.py`, `blender/exp/material/extensions/emission.py`, and its issues #1766 and #2554. Luminance of lamps: Philips Lighting Academy, *Basics of light and lighting* (2008), and the table "Orders of magnitude (luminance)" of Wikipedia |
 
 ## Consequences
 
