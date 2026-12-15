@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | Compared in two rounds. Candidate 5 was chosen (ADR-0075), but could not be stored within REQ-RND-025. The maintainer then chose the way of the large commercial renderers, which is candidate 1 with curvature on screen: ADR-0098, REQ-RND-057 |
+| State | Compared in two rounds. Candidate 5 was chosen (ADR-0075), but could not be stored within REQ-RND-025. The maintainer then chose the way of the large commercial renderers, which is candidate 1 with curvature on screen: ADR-0098, REQ-RND-057. Built and measured on the engine (#759), see the last section |
 | Started | 2026-12-14, issue #759 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md), [ADR-0007](../../docs/decisions/ADR-0007-rendering-standards.md) |
 
@@ -376,3 +376,47 @@ At 1 texel, 4 and 5 are the same as today. At 2 and more:
 | 3 | Build nothing now | No work | Sparks stay |
 
 If 5 is built, a decision record and a requirement come first. The requirement takes the limits as they are, and names A and C as missed.
+
+## On the engine
+
+ADR-0098 was built (#759). `vibe-reference -- highlights limits` draws each panel with the engine twice: as before, with the roughness of the material, and with a roughness texture of the same value, which the importer makes rougher in its smaller sizes with the spread of the normal map. The panels are flat, so the curvature on screen adds nothing. Measured on 2026-12-15 on the RTX 2080 Super. Roughness 0.5 is shown and does not count, as in section 3.
+
+| Roughness | Slope | Texels | Brightness | Brightest | FLIP | Flicker / reference | FLIP today | Misses |
+|---|---|---|---|---|---|---|---|---|
+| 0.1 | 0.05 | 0.25 | 1.00 | 1.04 | 0.0091 | 1.06 | 0.0091 | - |
+| 0.1 | 0.05 | 1 | 0.99 | 1.31 | 0.0526 | 1.51 | 0.0526 | D |
+| 0.1 | 0.05 | 2 | 0.97 | 0.90 | 0.5505 | 1.10 | 0.1257 | C |
+| 0.1 | 0.05 | 4 | 0.94 | 0.94 | 0.7482 | 0.82 | 0.2429 | C |
+| 0.1 | 0.05 | 8 | 0.97 | 0.81 | 0.8109 | 0.65 | 0.3732 | C |
+| 0.1 | 0.05 | 16 | 0.94 | 0.71 | 0.7976 | 0.43 | 0.4537 | C |
+| 0.1 | 0.2 | 0.25 | 0.96 | 1.41 | 0.0335 | 1.35 | 0.0335 | - |
+| 0.1 | 0.2 | 1 | 1.00 | 2.35 | 0.2225 | 2.14 | 0.2225 | BD |
+| 0.1 | 0.2 | 2 | 1.01 | 0.80 | 0.7299 | 1.04 | 0.4551 | C |
+| 0.1 | 0.2 | 4 | 0.98 | 0.57 | 0.6568 | 0.68 | 0.6574 | C |
+| 0.1 | 0.2 | 8 | 0.96 | 0.29 | 0.4857 | 0.52 | 0.8208 | C |
+| 0.1 | 0.2 | 16 | 0.88 | 0.35 | 0.3193 | 0.30 | 0.9017 | A |
+| 0.2 | 0.1 | 0.25 | 1.00 | 1.01 | 0.0122 | 1.02 | 0.0122 | - |
+| 0.2 | 0.1 | 1 | 0.99 | 1.07 | 0.0753 | 1.24 | 0.0753 | - |
+| 0.2 | 0.1 | 2 | 0.98 | 1.07 | 0.2143 | 1.11 | 0.1661 | C |
+| 0.2 | 0.1 | 4 | 0.97 | 1.00 | 0.3290 | 0.88 | 0.3148 | C |
+| 0.2 | 0.1 | 8 | 0.94 | 0.82 | 0.3540 | 0.71 | 0.4643 | C |
+| 0.2 | 0.1 | 16 | 0.90 | 0.93 | 0.3279 | 0.47 | 0.5862 | AC |
+| 0.3 | 0.2 | 0.25 | 1.00 | 1.02 | 0.0138 | 1.03 | 0.0138 | - |
+| 0.3 | 0.2 | 1 | 1.00 | 1.04 | 0.0899 | 1.20 | 0.0899 | - |
+| 0.3 | 0.2 | 2 | 1.01 | 1.03 | 0.1563 | 1.14 | 0.1603 | - |
+| 0.3 | 0.2 | 4 | 1.03 | 0.94 | 0.2193 | 0.96 | 0.2632 | C |
+| 0.3 | 0.2 | 8 | 1.02 | 0.92 | 0.2131 | 0.83 | 0.3475 | C |
+| 0.3 | 0.2 | 16 | 0.96 | 0.97 | 0.1655 | 0.54 | 0.4138 | - |
+| 0.5 | 0.2 | 0.25 | 1.00 | 1.00 | 0.0043 | 1.01 | 0.0043 | - |
+| 0.5 | 0.2 | 1 | 1.00 | 1.01 | 0.0302 | 1.10 | 0.0302 | - |
+| 0.5 | 0.2 | 2 | 1.02 | 1.00 | 0.0525 | 1.06 | 0.0577 | - |
+| 0.5 | 0.2 | 4 | 1.05 | 1.00 | 0.0805 | 0.97 | 0.1021 | C |
+| 0.5 | 0.2 | 8 | 1.07 | 0.98 | 0.0832 | 0.94 | 0.1366 | C |
+| 0.5 | 0.2 | 16 | 1.04 | 1.04 | 0.0604 | 0.70 | 0.1355 | - |
+
+**The engine misses what the model said: A on 2 panels, B on 1, C on 13, D on 2, E on none.** These are the counts of candidate 1 in the model.
+
+- The brightest pixel at 2 texels and more is at most 1.07 of the reference; before, it was up to 56 times. B and D are missed at 1 texel only, where the full map is read and nothing changes.
+- FLIP is worse than before on 7 of the 20 panels, all of them smooth: the haze described in "Why there is haze". The model said 8; on roughness 0.1 and slope 0.2 at 4 texels the engine is 0.0006 below.
+- A is missed by roughness 0.1 and 0.2 at 16 texels, with 0.88 and 0.90 of the light.
+- Close by, at 0.25 texels, nothing changes (FLIP against before 0.0000).

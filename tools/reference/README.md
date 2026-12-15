@@ -15,6 +15,7 @@ cargo run --release -p vibe-reference -- motion sponza-full           # anti-ali
 cargo run --release -p vibe-reference -- still sun-plastic            # anti-aliasing at rest
 cargo run --release -p vibe-reference -- highlights                   # sparkling highlights of normal maps
 cargo run --release -p vibe-reference -- highlights candidates        # the same with ways to repair them
+cargo run --release -p vibe-reference -- highlights limits            # the limits of REQ-RND-057 on the engine
 ```
 
 The scenes with Intel Sponza need its glTF version. `python3 scripts/fetch_sponza.py` downloads it from Intel, checks it and unpacks it into `external/sponza/`, where it is found. `VIBE_SPONZA`, with the path of the `.gltf` file, names a copy in another place. The direction of the sun in these scenes and the path of `motion` are those of `examples/sponza-viewer`.
@@ -36,7 +37,7 @@ In motion at this speed TAA blurs as much as it removes jagged edges.
 
 `still` compares a still picture with the same view drawn 4×4 larger and averaged in light, before tone mapping. It prints HDR-FLIP for TAA after 64 frames and for no anti-aliasing, against three averages of the 16 samples: a plain one, one with the weights of TAA for the distance from the middle of the pixel, and one that also counts very bright samples less, as TAA does. It is for scenes without textures. The results are in `devlog/research/plan-still-anti-aliasing.md`.
 
-`highlights` draws a panel with a fine normal map under a sun, from close by to far away, and compares one sample for each pixel with up to 128×128. It prints how much light there is, the brightest pixel, FLIP, and how much the picture flickers while the camera moves by one pixel. It needs neither Blender nor a scene. The pictures are in `target/reference/highlights`, and the results in `devlog/research/study-normal-spread.md`. `highlights candidates` draws the same panels on the CPU with the ways that the study compares, and prints which limits each misses.
+`highlights` draws a panel with a fine normal map under a sun, from close by to far away, and compares one sample for each pixel with up to 128×128. It prints how much light there is, the brightest pixel, FLIP, and how much the picture flickers while the camera moves by one pixel. It needs neither Blender nor a scene. The pictures are in `target/reference/highlights`, and the results in `devlog/research/study-normal-spread.md`. `highlights candidates` draws the same panels on the CPU with the ways that the study compares, and prints which limits each misses. `highlights` draws each panel twice: with the roughness of the material, and with a roughness texture of the same value, which gets the spread of the normal map in its smaller sizes (ADR-0098). `highlights limits` compares the second with the first as "today", and prints which limits of REQ-RND-057 it misses.
 
 ## How to read the report
 

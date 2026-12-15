@@ -5,7 +5,7 @@
 | ID | REQ-RND-057 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #759; `devlog/research/study-normal-spread.md`; `docs/decisions/ADR-0098-highlights-of-normal-maps-as-commercial-renderers-do.md` |
 | Crates | `vibe-assets`, `vibe-renderer`, `vibe-engine` |
 
@@ -33,7 +33,12 @@ Measured with `vibe-reference -- highlights` on the engine, against the referenc
 
 ## Verification
 
-To be written with the implementation. The panels of criteria 1 to 5 are drawn by `tools/reference` on the RTX 2080 Super; criteria 7 and 8 become tests in `crates/vibe-engine/tests/render_features/`; criterion 6 is measured with `vibe-benchmark`.
+- Criteria 1 to 5: `cargo run --release -p vibe-reference -- highlights limits` on the RTX 2080 Super. It draws each panel with a roughness texture, which gets the spread, and with the roughness of the material as today. Results in the last section of `devlog/research/study-normal-spread.md`. On 2026-12-15: A missed on 2 panels, B on 1, C on 13, D on 2, E on none.
+- Criterion 6: `vibe-benchmark sponza`, against the commit before.
+- Criterion 7: `req_rnd_057_curvature_leaves_a_flat_surface_as_it_is` in `crates/vibe-engine/tests/render_features/highlights.rs`, with deferred and forward drawing; and `scripts/same_pictures.sh`, in which only pictures with a normal map and a roughness texture change.
+- Criterion 8: `req_rnd_057_deferred_and_forward_widen_alike` in the same file.
+- Criterion 9: `vibe-reference -- textures` and `vibe-benchmark sponza --first-start`.
+- The spread itself: the tests of `crates/vibe-assets/src/gpu_texture/spread/tests.rs` and the tests marked REQ-RND-057 in `crates/vibe-assets/src/gpu_texture/importer/tests.rs`.
 
 ## Notes
 
