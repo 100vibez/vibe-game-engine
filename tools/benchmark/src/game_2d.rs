@@ -1,5 +1,5 @@
-//! The picture of a 2D game: `examples/sprite-game`, some frames after its start and without
-//! input.
+//! The picture of a 2D game: the meadow of `examples/sprite-game`, without its title screen,
+//! some frames after its start and without input.
 
 use std::time::{Duration, Instant};
 
@@ -34,10 +34,11 @@ pub fn draw(size: (u32, u32)) -> Result<RgbaImage, String> {
     renderer.render(1)
 }
 
-/// The game with its files loaded. Its clock stands still, so that how long loading takes is
-/// not part of the picture.
+/// The game with its files loaded, in the meadow. Its clock stands still, so that how long
+/// loading takes is not part of the picture.
 fn started((width, height): (u32, u32)) -> Result<App, String> {
     let mut app = sprite_game::game()
+        .resource(sprite_game::mode::Mode::Playing)
         .resource(Clock::with_frames_of(Duration::ZERO))
         .resource(ScreenSize { width, height })
         .into_app();
