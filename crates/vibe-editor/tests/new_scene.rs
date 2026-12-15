@@ -24,9 +24,12 @@ use vibe_editor::scene::starter::{
 use vibe_editor::session::{EditorSession, SaveOutcome};
 use vibe_editor::shell::EditorShell;
 use vibe_editor::viewport::OrbitCamera;
+use vibe_engine::core::{Clock, FixedTime, Transform};
+use vibe_engine::physics::CharacterState;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{CameraExposure, Material};
-use vibe_scene::{SceneBuilderExt, SceneDocument};
+use vibe_engine::Game;
+use vibe_scene::{EntityIdMap, RigidBodyType, SceneBuilderExt, SceneDocument};
 
 use crate::support::demo::matte;
 use crate::support::viewport::{save, shell_with, Viewport, SIZE};
@@ -150,6 +153,50 @@ fn req_editor_097_a_new_scene_is_lit_by_a_clear_day() {
     assert!(lit_floor > sky, "floor in the sun {lit_floor}, sky {sky}");
     assert_not_white(&picture, Vec3::new(0.0, 1.0, 0.0));
     assert_not_white(&picture, Vec3::new(1.5, 0.0, 1.5));
+}
+
+/// REQ-EDITOR-097, criterion 6: a box and a character dropped into a new scene land on its
+/// floor when a game runs the scene, and stay on it.
+#[test]
+fn req_editor_097_what_falls_in_a_new_scene_lands_on_its_floor() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = new_scene(&mut session(&dir));
+    let box_ = scene.spawn_cube().position(3.0, 3.0, 0.0);
+    let box_ = box_
+        .rigid_body(RigidBodyType::Dynamic)
+        .collider_box(0.5, 0.5, 0.5);
+    let box_ = box_.build();
+    let player = scene.spawn("Player").position(-3.0, 2.0, 0.0);
+    let player = player.rigid_body(RigidBodyType::KinematicPositionBased);
+    let player = player.collider_capsule(0.3, 0.6);
+    let player = player.component("CharacterController", &serde_json::json!({}));
+    let player = player.build();
+    let mut app = Game::new().scene_document(scene).into_app();
+    let step = app.world().resource::<FixedTime>().step();
+    for _ in 0..240 {
+        app.world_mut().resource_mut::<Clock>().set_frame(step);
+        app.update();
+    }
+
+    let ids = app.world().resource::<EntityIdMap>().clone();
+    let height = |id| {
+        let entity = ids.get_entity(id).expect("spawned");
+        app.world().get::<Transform>(entity).map(|t| t.position.y)
+    };
+    let box_height = height(box_).expect("a place");
+    assert!(
+        (box_height - 0.5).abs() < 0.05,
+        "the box is at {box_height}"
+    );
+    let entity = ids.get_entity(player).expect("spawned");
+    let state = app.world().get::<CharacterState>(entity).copied();
+    assert!(state.is_some_and(|state| state.grounded), "{state:?}");
+    let standing = 0.6 + 0.3;
+    let player_height = height(player).expect("a place");
+    assert!(
+        (player_height - standing).abs() < 0.1,
+        "the player is at {player_height}"
+    );
 }
 
 /// Fails when the picture is white at a point: a sun of 100,000 lux without the exposure of
