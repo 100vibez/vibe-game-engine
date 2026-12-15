@@ -17,6 +17,10 @@ pub const SUN_COLOR: Vec3 = Vec3::new(1.0, 0.95, 0.88);
 /// shade and the shadow on the ground.
 pub const SUN_DIRECTION: Vec3 = Vec3::new(-0.536, -0.742, 0.402);
 
+/// The place of the sun's entity: above the origin, where its marker is seen. A directional
+/// light is the same wherever it is.
+pub const SUN_POSITION: Vec3 = Vec3::new(0.0, 5.0, 0.0);
+
 /// The place of the camera: a few metres from the origin, on the side the editor's camera
 /// starts on, and a little higher than a person's eyes.
 pub const CAMERA_POSITION: Vec3 = Vec3::new(3.5, 2.0, 4.5);
@@ -48,7 +52,7 @@ pub const FLOOR_THICKNESS: f32 = 0.1;
 pub fn add_daylight(document: &mut SceneDocument) {
     document
         .spawn("Sun")
-        .position(0.0, 5.0, 0.0)
+        .position_vec(SUN_POSITION)
         .component("DirectionalLight", &sun())
         .build();
     document
@@ -86,8 +90,8 @@ fn floor() -> Material {
     }
 }
 
-/// The sun of a new scene.
-fn sun() -> DirectionalLight {
+/// The sun of a new scene, which the Environment pane's Add Sun adds too (REQ-EDITOR-271).
+pub fn sun() -> DirectionalLight {
     DirectionalLight::new(SUN_DIRECTION, SUN_COLOR)
         .with_intensity(SUN_LUX)
         .with_shadows(true)

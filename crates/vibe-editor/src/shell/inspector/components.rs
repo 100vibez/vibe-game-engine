@@ -49,11 +49,14 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
             (icons::COLLIDER, tokens::STATE_SUCCESS)
         }
         "RigidBody" | "RigidBody2d" | "PassOneWay" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
-        "Camera" | "CameraExposure" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
+        "Camera" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
+        "CameraExposure" => (icons::EXPOSURE, tokens::KIND_CAMERA),
         "DirectionalLight" => (icons::DIRECTIONAL_LIGHT, tokens::KIND_LIGHT),
         "PointLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),
         "SpotLight" => (icons::SPOT_LIGHT, tokens::KIND_LIGHT),
         "Skybox" => (icons::SKY, tokens::KIND_SKY),
+        "AmbientLight" => (icons::AMBIENT_LIGHT, tokens::KIND_LIGHT),
+        "FogSettings" => (icons::FOG, tokens::KIND_SKY),
         "AudioSource" | "AudioListener" => (icons::AUDIO_SOURCE, tokens::KIND_SOUND),
         "CharacterController" | "CharacterController2d" => {
             (icons::CHARACTER, tokens::KIND_CHARACTER)
@@ -72,6 +75,40 @@ pub(super) struct Component<'a> {
     /// The type of the component, when the editor knows it.
     pub(super) kind: Option<&'a ComponentType>,
     view: &'a View,
+}
+
+impl<'a> Component<'a> {
+    /// The component `name` of the one entity of `view`, with its data and its type.
+    pub(super) fn new(
+        view: &'a View,
+        name: &'a str,
+        data: &'a ComponentData,
+        kind: Option<&'a ComponentType>,
+    ) -> Self {
+        Self {
+            entity: view.shown.id,
+            name,
+            data,
+            kind,
+            view,
+        }
+    }
+
+    /// The row of the field `key` of the type, named `label` instead of the words of the
+    /// key: the value of the data, or else the default of the type.
+    pub(super) fn row_named(
+        &self,
+        fields: &mut Fields<'_>,
+        ui: &mut egui::Ui,
+        key: &str,
+        label: &str,
+    ) {
+        let Some(values) = self.data.as_json().as_object() else {
+            return;
+        };
+        let value = self.value_of(values, key);
+        self.row_with_label(fields, ui, &[key], label, &value);
+    }
 }
 
 impl Component<'_> {
@@ -95,6 +132,7 @@ impl Component<'_> {
                 paste: copied.is_some_and(|(name, _)| name == self.name),
                 remove: true,
             },
+            link: None,
         };
         let choice = section(ui, &header, |ui| self.show(fields, ui));
         if let Some(choice) = choice {
@@ -122,6 +160,7 @@ impl Component<'_> {
                 Action::ReplaceComponent(entities, name, data)
             }
             Choice::Remove => Action::RemoveComponent(entities, name),
+            Choice::Select => return,
         };
         fields.actions.push(action);
     }
@@ -204,19 +243,31 @@ impl Component<'_> {
     /// The row of the value at `path`. A value with fields of its own, such as the look of a
     /// text, is a row with its name and then a row for each of its fields, indented.
     fn row_at(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, path: &[&str], value: &Value) {
+        let label = words(path.last().copied().unwrap_or_default());
+        self.row_with_label(fields, ui, path, &label, value);
+    }
+
+    /// The row of the value at `path`, named `label`.
+    fn row_with_label(
+        &self,
+        fields: &mut Fields<'_>,
+        ui: &mut egui::Ui,
+        path: &[&str],
+        label: &str,
+        value: &Value,
+    ) {
         let joined = path.join(".");
         let kind = self.kind.and_then(|kind| kind.kind_of(&joined));
         if let (Value::Object(values), true, None) = (value, self.kind.is_some(), kind) {
             self.group(fields, ui, path, values);
             return;
         }
-        let label = words(path.last().copied().unwrap_or_default());
         let unit = self.kind.and_then(|kind| kind.unit_of(&joined));
         // A unit that the name says already is not said twice: "EV100".
         let unit = unit.filter(|unit| *unit != label);
         let top = path.len() == 1;
         let changed = top && self.is_changed(path[0]);
-        let shown = fields.row(ui, &label, changed, |fields, ui| match unit {
+        let shown = fields.row(ui, label, changed, |fields, ui| match unit {
             Some(unit) => values::with_unit(ui, unit, |ui| self.value(fields, ui, path, value)),
             None => self.value(fields, ui, path, value),
         });

@@ -6,7 +6,7 @@ use crate::session::EditorSession;
 
 use super::assets::{self, AssetsState};
 use super::hierarchy::{self, HierarchyState};
-use super::inspector::{self, InspectorState};
+use super::inspector::{self, EnvironmentState, InspectorState};
 use super::pane_tabs::{self, TabContent};
 use super::play_frame;
 use super::theme::tokens;
@@ -20,6 +20,7 @@ pub(super) struct PaneBehavior<'a> {
     pub hierarchy: &'a mut HierarchyState,
     pub assets: &'a mut AssetsState,
     pub inspector: &'a mut InspectorState,
+    pub environment: &'a mut EnvironmentState,
     pub console: &'a mut ConsoleLog,
 }
 
@@ -119,6 +120,7 @@ impl PaneBehavior<'_> {
             Pane::Console => console::show(ui, self.console),
             Pane::Hierarchy => hierarchy::show(ui, self.session, self.hierarchy),
             Pane::Inspector => inspector::show(ui, self.session, self.inspector),
+            Pane::Environment => inspector::show_environment(ui, self.session, self.environment),
             Pane::Assets => assets::show(ui, self.session, self.assets),
         }
     }

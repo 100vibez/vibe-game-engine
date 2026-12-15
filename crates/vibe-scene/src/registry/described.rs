@@ -12,6 +12,8 @@ const CANDELA: &str = "cd";
 const NITS: &str = "cd/m²";
 const EV100: &str = "EV100";
 const METRES: &str = "m";
+/// The unit of a rate along a distance, as the density of fog.
+const PER_METRE: &str = "/m";
 const RADIANS: &str = "rad";
 const DEGREES: &str = "°";
 /// The factor of a sky: of the light of the sky of a clear day without a picture, and from
@@ -57,14 +59,14 @@ impl ComponentRegistry {
         self.descriptions.get(name)
     }
 
-    /// The descriptions of the registered types, which a game writes into the file
+    /// The descriptions of the registered types and of the settings of a scene
+    /// ([`ComponentRegistry::register_setting`]), which a game writes into the file
     /// [`COMPONENT_TYPES_FILE`](crate::COMPONENT_TYPES_FILE) of its project.
     #[must_use]
     pub fn component_types(&self) -> ComponentTypes {
-        let registered = self
-            .descriptions
-            .values()
-            .filter(|description| self.is_registered(&description.name));
+        let registered = self.descriptions.values().filter(|description| {
+            self.is_registered(&description.name) || self.is_setting(&description.name)
+        });
         ComponentTypes::new(registered.cloned())
     }
 
@@ -120,7 +122,38 @@ impl ComponentRegistry {
                 .field("offset", FieldKind::Vector),
         );
         self.describe(in_world(ComponentType::of::<TextInWorld>("TextInWorld")));
+        self.describe_settings();
     }
+
+    /// Describes the settings of a scene ([`SCENE_SETTINGS`](crate::SCENE_SETTINGS)), which
+    /// the editor shows in its Environment pane (REQ-EDITOR-270).
+    fn describe_settings(&mut self) {
+        let ambient = ComponentType::of::<vibe_renderer::AmbientLight>("AmbientLight");
+        self.describe(
+            ambient
+                .field("color", FieldKind::Colour)
+                .unit("intensity", NITS),
+        );
+        self.describe(fog());
+    }
+}
+
+/// The fog of a scene: its colour, its kind of falloff and its distances.
+fn fog() -> ComponentType {
+    use vibe_renderer::{FogMode, FogSettings};
+    let modes = [
+        FogMode::Linear,
+        FogMode::Exponential,
+        FogMode::ExponentialSquared,
+    ];
+    ComponentType::of::<FogSettings>("FogSettings")
+        .field("color", FieldKind::Colour)
+        .field("mode", FieldKind::choice_of(&modes))
+        .unit("density", PER_METRE)
+        .unit("height_falloff", PER_METRE)
+        .unit("start", METRES)
+        .unit("end", METRES)
+        .unit("base_height", METRES)
 }
 
 /// A point or a spot light: its luminous intensity and its reach.
@@ -230,11 +263,12 @@ mod tests {
     }
 
     #[test]
-    fn every_built_in_component_is_described() {
+    fn every_built_in_component_and_setting_is_described() {
         let registry = ComponentRegistry::with_builtins();
         let types = registry.component_types();
         let names: Vec<&str> = types.components.iter().map(|c| c.name.as_str()).collect();
         let mut registered: Vec<&str> = registry.registered_names().collect();
+        registered.extend(crate::SCENE_SETTINGS);
         registered.sort_unstable();
         assert_eq!(names, registered);
         let text = types.get("TextOnScreen").expect("text");
@@ -275,9 +309,28 @@ mod tests {
         assert_eq!(unit("CameraExposure", "ev100").as_deref(), Some("EV100"));
         assert!(unit("Skybox", "intensity").is_some());
         assert_eq!(unit("Skybox", "illuminance").as_deref(), Some("lux"));
+        assert_eq!(unit("AmbientLight", "intensity").as_deref(), Some("cd/m²"));
+        assert_eq!(unit("FogSettings", "density").as_deref(), Some("/m"));
+        assert_eq!(unit("FogSettings", "base_height").as_deref(), Some("m"));
         // The file of component types keeps them.
         let read = ComponentTypes::from_text(&types.to_text()).expect("read back");
         assert_eq!(read, types);
+    }
+
+    // REQ-EDITOR-270, criterion 5
+    #[test]
+    fn req_editor_270_the_settings_of_a_scene_are_described_with_colours_and_choices() {
+        let types = ComponentRegistry::with_builtins().component_types();
+        let ambient = types.get("AmbientLight").expect("the ambient light");
+        assert_eq!(ambient.kind_of("color"), Some(&FieldKind::Colour));
+        let fog = types.get("FogSettings").expect("the fog");
+        assert_eq!(fog.kind_of("color"), Some(&FieldKind::Colour));
+        let modes = ["Linear", "Exponential", "ExponentialSquared"].map(str::to_owned);
+        let choices = FieldKind::Choice {
+            choices: modes.to_vec(),
+        };
+        assert_eq!(fog.kind_of("mode"), Some(&choices));
+        assert_eq!(fog.default["enabled"], json!(false));
     }
 
     // REQ-RND-046, criterion 7
