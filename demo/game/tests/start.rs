@@ -1,6 +1,7 @@
 //! The demo game starts on its project, without a window (REQ-ASSET-021, criterion 6), its
 //! scene has the components of the demo (REQ-SCENE-042), and its scenes spawn without a
-//! warning (REQ-SCENE-015). It draws with the render settings of its project (REQ-RND-052).
+//! warning (REQ-SCENE-015). It draws with the render settings of its project (REQ-RND-052),
+//! in a window with a dark title bar (REQ-CORE-018).
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -10,7 +11,7 @@ use vibe_demo::{game, project_folder, Door, LevelExit, Pickup, Player, PressureP
 use vibe_demo::{missing_content, FETCHED_CONTENT, PROJECT_FOLDER};
 use vibe_engine::assets::project::Project;
 use vibe_engine::assets::AssetRoot;
-use vibe_engine::core::Name;
+use vibe_engine::core::{Name, WindowConfig, WindowTheme};
 use vibe_engine::ecs::{Entity, World};
 use vibe_engine::math::Vec3;
 use vibe_engine::render::RenderConfigResource;
@@ -177,4 +178,18 @@ fn req_demo_002_the_project_keeps_the_component_types_that_the_game_writes() {
          `VIBE_WRITE_COMPONENT_TYPES=$PWD/demo/project/{COMPONENT_TYPES_FILE} cargo run -p vibe-demo`",
         file.display()
     );
+}
+
+/// The picture of the demo is dark, and so is the frame of its window, also in the light
+/// mode of the system.
+#[test]
+fn req_core_018_the_window_of_the_demo_has_a_dark_title_bar() {
+    let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+    let app = game(project).into_app();
+    let window = app
+        .world()
+        .get_resource::<WindowConfig>()
+        .expect("a window");
+    assert_eq!(window.theme, WindowTheme::Dark);
+    assert_eq!(window.title, "Demo");
 }

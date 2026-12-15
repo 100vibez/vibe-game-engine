@@ -67,13 +67,7 @@ fn main() {
 
     // Use DefaultPlugins for convenience (includes Core, Render, Physics)
     app.add_plugin(DefaultPlugins)
-        .insert_resource(WindowConfig {
-            title: "Physics Demo - Vibe Engine".to_string(),
-            width: 1280,
-            height: 720,
-            resizable: true,
-            vsync: true,
-        })
+        .insert_resource(WindowConfig::new("Physics Demo - Vibe Engine", 1280, 720))
         .insert_resource(SpawnCount::default())
         // Game systems
         .add_system(spawn_system)
