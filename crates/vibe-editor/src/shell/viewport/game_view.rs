@@ -1,5 +1,5 @@
-//! The Viewport while Play shows the game in it (REQ-EDITOR-250, REQ-EDITOR-253): the newest
-//! frame of the game, with the statistics and a pill that says whether the game or the editor
+//! The Viewport while Play shows the game in it (REQ-EDITOR-250, REQ-EDITOR-253): the last
+//! frame of the game that it took, with the statistics and a pill that says whether the game or the editor
 //! has the input, and how to change it.
 
 use egui::{Align2, Pos2, Rect, Ui};

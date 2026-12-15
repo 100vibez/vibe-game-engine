@@ -2,6 +2,7 @@
 //! channel, the frames that the game hands over, and which of the two has the input
 //! (REQ-EDITOR-250 to REQ-EDITOR-253).
 
+use std::collections::VecDeque;
 use std::process::Command;
 
 use vibe_core::WindowReport;
@@ -21,9 +22,9 @@ pub(super) struct ViewportGame {
     greeted: bool,
     /// The frames of the set that the game made last.
     receiver: Option<Box<dyn FrameReceiver>>,
-    /// The newest frame that the game handed over and the Viewport has not shown: its set and
-    /// slot.
-    waiting: Option<(u32, u32)>,
+    /// The frames that the game handed over and the Viewport has not shown, oldest first: their
+    /// set and slot.
+    waiting: VecDeque<(u32, u32)>,
     /// How many frames were shown.
     shown: u64,
     /// The game has the pointer and the keys; otherwise the editor has them.
@@ -46,7 +47,7 @@ impl ViewportGame {
             link: None,
             greeted: false,
             receiver: None,
-            waiting: None,
+            waiting: VecDeque::new(),
             shown: 0,
             has_input: true,
             holds_pointer: false,
@@ -107,17 +108,18 @@ impl ViewportGame {
         }
         match message {
             ToEditor::Frames(frames) => {
-                self.waiting = None;
+                // The frames of the set before are not shown: the game gets their slots back.
+                for (set, slot) in std::mem::take(&mut self.waiting) {
+                    self.send(&ToGame::Taken { set, slot });
+                }
                 self.receiver = None;
                 let receiver = open_receiver(&frames);
                 let receiver = receiver.map_err(|e| format!("Cannot show the game: {e}"))?;
                 self.receiver = Some(receiver);
             }
             ToEditor::Frame { set, slot, .. } => {
-                // A frame that was not shown in time is taken, so that the game goes on.
-                if let Some((set, slot)) = self.waiting.replace((set, slot)) {
-                    self.send(&ToGame::Taken { set, slot });
-                }
+                // Shown in turn, one on each frame of the editor (ADR-0103, "The pacing").
+                self.waiting.push_back((set, slot));
             }
             ToEditor::Cursor { held } => self.holds_pointer = held,
             ToEditor::Hello { .. } => {}
@@ -154,12 +156,13 @@ impl ViewportGame {
         }
     }
 
-    /// Shows the newest frame with `show`, takes it, and gives what `show` gave.
+    /// Shows the oldest frame of the game that waits with `show`, returns it to the game, and
+    /// gives what `show` gave.
     fn show<T>(
         &mut self,
         show: impl FnOnce(&mut dyn FrameReceiver, u32) -> Result<T, String>,
     ) -> Option<Result<T, String>> {
-        let (set, slot) = self.waiting.take()?;
+        let (set, slot) = self.waiting.pop_front()?;
         // Taken also when the frames could not be opened, which was told once, so that the
         // game goes on.
         let shown = self
@@ -236,10 +239,11 @@ impl EditorSession {
         }
     }
 
-    /// Shows the newest frame of the game in the Viewport with `show`, which makes the frame
+    /// Shows the oldest frame of the game that waits, in the Viewport, with `show`, which makes the frame
     /// of a slot a picture of the window, such as with [`FrameReceiver::show`] on its GPU, and
-    /// gives what `show` gave; `None` when no new frame came since the last call. The frame is
-    /// taken, and the first frame ends the start of Play (REQ-EDITOR-250).
+    /// gives what `show` gave; `None` when no new frame came since the last call. The window
+    /// calls it once for each of its frames, which pace the game. The frame is returned to the
+    /// game, and the first frame ends the start of Play (REQ-EDITOR-250).
     pub fn show_game_frame<T>(
         &mut self,
         show: impl FnOnce(&mut dyn FrameReceiver, u32) -> Result<T, String>,
