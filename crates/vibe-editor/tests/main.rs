@@ -39,3 +39,10 @@ mod scene_tabs;
 #[path = "session/main.rs"]
 mod session;
 mod shell;
+mod status;
+mod theme;
+mod top_bar;
+mod viewport;
+mod viewport_renderer;
+#[path = "viewport_tools/main.rs"]
+mod viewport_tools;
