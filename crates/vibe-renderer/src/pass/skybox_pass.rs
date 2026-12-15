@@ -1,4 +1,4 @@
-//! Draws the sky behind everything.
+//! Draws the sky behind everything, through the fog of the scene (ADR-0128).
 
 use wgpu::{BindGroupLayout, Device, RenderPipeline, TextureFormat, TextureViewDimension};
 
@@ -23,7 +23,12 @@ impl SkyboxPass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = [shader_file!("sky_table.wgsl"), shader_file!("skybox.wgsl")].concat();
+        let source = [
+            shader_file!("sky_table.wgsl"),
+            shader_file!("fog.wgsl"),
+            shader_file!("skybox.wgsl"),
+        ]
+        .concat();
         let module = shader::create_shader_module(device, &source, "Skybox");
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Skybox"),
@@ -56,24 +61,26 @@ impl SkyboxPass {
     }
 }
 
+/// The layout of the bindings: the view (0), the sky (1), its sampler (2), its table (3), the
+/// fog (4) and the light of the sky on matt surfaces (5).
 fn create_layout(device: &Device) -> BindGroupLayout {
+    let uniform = wgpu::BindingType::Buffer {
+        ty: wgpu::BufferBindingType::Uniform,
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    };
+    let texture = |view_dimension| wgpu::BindingType::Texture {
+        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+        view_dimension,
+        multisampled: false,
+    };
     let types = [
-        wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: TextureViewDimension::Cube,
-            multisampled: false,
-        },
+        uniform,
+        texture(TextureViewDimension::Cube),
         wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-        wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: TextureViewDimension::D2,
-            multisampled: false,
-        },
+        texture(TextureViewDimension::D2),
+        uniform,
+        texture(TextureViewDimension::Cube),
     ];
     let entries: Vec<_> = (0..)
         .zip(types)
@@ -90,13 +97,52 @@ fn create_layout(device: &Device) -> BindGroupLayout {
     })
 }
 
+fn missing(name: &str) -> NodeError {
+    NodeError::MissingResource(name.into())
+}
+
+impl SkyboxPass {
+    /// The bindings of the frame: the view, the sky, its table, the fog and the light of the
+    /// sky on matt surfaces.
+    fn group(
+        &self,
+        ctx: &mut NodeContext<'_>,
+        res: &PassResources,
+    ) -> Result<wgpu::BindGroup, NodeError> {
+        let camera = &res.view()?.sky;
+        let sky = res.sky_view.as_ref().ok_or_else(|| missing("sky_view"))?;
+        let table = res.sky_table.as_ref().ok_or_else(|| missing("sky_table"))?;
+        let matt = res.sky_matt.as_ref().ok_or_else(|| missing("sky_matt"))?;
+        let fog = &res.scene()?.fog;
+        let sampler = res.ibl_prefilter_sampler.as_ref();
+        let sampler = sampler.ok_or_else(|| missing("ibl_prefilter_sampler"))?;
+        let view = |view| wgpu::BindingResource::TextureView(view);
+        let resources = [
+            camera.as_entire_binding(),
+            view(sky),
+            wgpu::BindingResource::Sampler(sampler),
+            view(table),
+            fog.as_entire_binding(),
+            view(matt),
+        ];
+        let entries: Vec<_> = (0..)
+            .zip(resources)
+            .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+            .collect();
+        Ok(ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
+            label: Some("Skybox"),
+            layout: &self.layout,
+            entries: &entries,
+        }))
+    }
+}
+
 impl Node for SkyboxPass {
     fn name(&self) -> &str {
         "skybox"
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, res: &PassResources) -> Result<(), NodeError> {
-        let missing = |name: &str| NodeError::MissingResource(name.into());
         let hdr = res
             .targets
             .hdr
@@ -104,34 +150,7 @@ impl Node for SkyboxPass {
             .ok_or_else(|| missing("hdr_view"))?;
         let depth = res.targets.depth.as_ref();
         let depth = depth.ok_or_else(|| missing("depth_view"))?;
-        let camera = &res.view()?.sky;
-        let sky = res.sky_view.as_ref().ok_or_else(|| missing("sky_view"))?;
-        let table = res.sky_table.as_ref().ok_or_else(|| missing("sky_table"))?;
-        let sampler = res.ibl_prefilter_sampler.as_ref();
-        let sampler = sampler.ok_or_else(|| missing("ibl_prefilter_sampler"))?;
-
-        let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
-            label: Some("Skybox"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: camera.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(sky),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(table),
-                },
-            ],
-        });
+        let group = self.group(ctx, res)?;
         let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Skybox"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {

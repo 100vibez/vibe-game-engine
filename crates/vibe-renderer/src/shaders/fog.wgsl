@@ -1,14 +1,30 @@
-// Fog, for every shader that draws into the light of the scene. The shader declares
-// `var<uniform> fog: FogParams` at a binding of its own.
+// Fog, for every shader that draws into the light of the scene (ADR-0128). The shader declares
+// `var<uniform> fog: FogParams` at a binding of its own, and `fog_sky_light()`: the average
+// light of the sky around the fog, after the exposure.
 
 struct FogParams {
     // color (xyz), density (w)
     color_density: vec4<f32>,
     // start_distance (x), end_distance (y), height_falloff (z), base_height (w)
     distance_params: vec4<f32>,
-    // mode (x as u32), enabled (y as u32), padding (z, w)
+    // mode (x), enabled (y), lit (z), anisotropy (w)
     mode_enabled: vec4<f32>,
+    // The direction towards the sun that lights the fog (xyz)
+    sun_direction: vec4<f32>,
+    // The light of that sun after the exposure (xyz)
+    sun_light: vec4<f32>,
+    // The ambient light of the scene after the exposure (xyz)
+    ambient: vec4<f32>,
 }
+
+/// The fog between the camera and a place: the part of the light of the place that comes
+/// through it, and the light that the fog itself sends towards the camera.
+struct Fog {
+    through: f32,
+    light: vec3<f32>,
+}
+
+const FOG_PI: f32 = 3.14159265;
 
 /// Extracts fog mode from the uniform (stored as f32 bit pattern).
 /// Returns: 0 = linear, 1 = exponential, 2 = exponential squared
@@ -21,94 +37,96 @@ fn is_fog_enabled() -> bool {
     return u32(fog.mode_enabled.y) == 1u;
 }
 
-/// Calculates the distance-based fog factor.
-///
-/// distance: Distance from camera to fragment
-/// Returns: Fog factor (0.0 = fully fogged, 1.0 = no fog)
-fn calculate_fog_factor(distance: f32) -> f32 {
-    let mode = get_fog_mode();
+/// The part of the light of a place that the fog hides, for a way through it of `s` metres
+/// in fog as thick as at its base height: 0 for none, 1 for all.
+fn fog_amount(s: f32) -> f32 {
     let density = fog.color_density.w;
     let start = fog.distance_params.x;
     let end = fog.distance_params.y;
-
-    switch mode {
+    switch get_fog_mode() {
         case 0u: {
-            // Linear fog: smooth transition between start and end
-            return clamp((end - distance) / (end - start), 0.0, 1.0);
+            return 1.0 - clamp((end - s) / (end - start), 0.0, 1.0);
         }
         case 1u: {
-            // Exponential fog
-            return exp(-density * distance);
+            return 1.0 - exp(-density * s);
         }
         case 2u: {
-            // Exponential squared fog (more aggressive falloff)
-            let d = density * distance;
-            return exp(-d * d);
+            let d = density * s;
+            return 1.0 - exp(-d * d);
         }
         default: {
-            return 1.0;
+            return 0.0;
         }
     }
 }
 
-/// Calculates the height-based fog factor.
-///
-/// Height fog makes fog denser near the ground and thinner at higher altitudes.
-/// This creates realistic valley fog or ground mist effects.
-///
-/// world_pos: World-space position of the fragment
-/// Returns: Height fog multiplier (0.0 = full height fog effect, 1.0 = no height effect)
-fn calculate_height_fog(world_pos: vec3<f32>) -> f32 {
-    let height_falloff = fog.distance_params.z;
-    let base_height = fog.distance_params.w;
-
-    // If height falloff is zero or negative, skip height fog
-    if height_falloff <= 0.0 {
-        return 1.0;
+/// The mean of e^-x for x from `a` to `a + k`, also for a `k` near 0.
+fn fog_mean_exp(a: f32, k: f32) -> f32 {
+    if k < 1e-4 {
+        return exp(-a - 0.5 * k);
     }
-
-    let height_diff = world_pos.y - base_height;
-    if height_diff > 0.0 {
-        // Above base height: fog diminishes with altitude
-        return exp(-height_falloff * height_diff);
-    }
-    // At or below base height: full fog effect
-    return 1.0;
+    return exp(-a) * (1.0 - exp(-k)) / k;
 }
 
-/// Applies fog to a color based on world position and camera position.
-///
-/// This function combines distance fog and height fog to create atmospheric effects.
-/// The fog is applied in linear HDR space before tonemapping.
-///
-/// color: The input color (after lighting calculations)
-/// world_pos: World-space position of the fragment
-/// camera_pos: World-space camera position
-/// Returns: Color with fog applied
-fn apply_fog(color: vec3<f32>, world_pos: vec3<f32>, camera_pos: vec3<f32>) -> vec3<f32> {
-    // Early out if fog is disabled
-    if !is_fog_enabled() {
-        return color;
+/// How thick the fog is on average along a straight way from the height `y0` to `y1`,
+/// against its thickness at the base height: its density falls by e^(-falloff (y - base))
+/// above the base and stays as it is below (Wenzel 2006; Quilez 2010).
+fn fog_mean_density(y0: f32, y1: f32) -> f32 {
+    let falloff = fog.distance_params.z;
+    if falloff <= 0.0 {
+        return 1.0;
     }
+    let base = fog.distance_params.w;
+    let low = min(y0, y1) - base;
+    let high = max(y0, y1) - base;
+    if high <= 0.0 {
+        return 1.0;
+    }
+    let start = max(low, 0.0);
+    let above = fog_mean_exp(falloff * start, falloff * (high - start));
+    let span = high - low;
+    if span < 1e-6 {
+        return above;
+    }
+    return (start - low + (high - start) * above) / span;
+}
 
-    // Calculate distance from camera to fragment
-    let distance = length(world_pos - camera_pos);
+/// The light that the fog sends along `direction` (from the camera), where it hides all: its
+/// albedo times the light of the sun scattered by the phase function of Henyey and Greenstein
+/// (1941) and the light of the sky and of the scene around it; or its own colour, unlit.
+fn fog_light(direction: vec3<f32>) -> vec3<f32> {
+    let albedo = fog.color_density.xyz;
+    if fog.mode_enabled.z == 0.0 {
+        return albedo;
+    }
+    let g = fog.mode_enabled.w;
+    let cos_angle = dot(direction, fog.sun_direction.xyz);
+    let denominator = max(1.0 + g * g - 2.0 * g * cos_angle, 1e-4);
+    let phase = (1.0 - g * g) / (4.0 * FOG_PI * denominator * sqrt(denominator));
+    let around = fog_sky_light() + fog.ambient.xyz;
+    return albedo * (fog.sun_light.xyz * phase + around);
+}
 
-    // Calculate distance-based fog factor
-    let distance_fog = calculate_fog_factor(distance);
+/// The fog between `eye`, where the ray of the camera starts, and a place.
+fn fog_between(position: vec3<f32>, eye: vec3<f32>) -> Fog {
+    if !is_fog_enabled() {
+        return Fog(1.0, vec3<f32>(0.0));
+    }
+    let way = position - eye;
+    let distance = length(way);
+    let s = distance * fog_mean_density(eye.y, position.y);
+    let amount = fog_amount(s);
+    let direction = way / max(distance, 1e-6);
+    return Fog(1.0 - amount, fog_light(direction) * amount);
+}
 
-    // Calculate height-based fog factor
-    let height_fog = calculate_height_fog(world_pos);
+/// Light seen through the fog.
+fn through_fog(light: vec3<f32>, between: Fog) -> vec3<f32> {
+    return light * between.through + between.light;
+}
 
-    // Combine distance and height fog
-    // Height fog reduces the distance fog effect at higher altitudes
-    let fog_factor = 1.0 - (1.0 - distance_fog) * height_fog;
-
-    // Get fog color from uniform
-    let fog_color = fog.color_density.xyz;
-
-    // Mix between fog color and scene color
-    // fog_factor = 1.0 means no fog (original color)
-    // fog_factor = 0.0 means full fog (fog color)
-    return mix(fog_color, color, fog_factor);
+/// Applies the fog between the camera at `camera_pos` and a place at `world_pos` to the light
+/// of the place, in linear HDR space before tone mapping.
+fn apply_fog(color: vec3<f32>, world_pos: vec3<f32>, camera_pos: vec3<f32>) -> vec3<f32> {
+    return through_fog(color, fog_between(world_pos, camera_pos));
 }

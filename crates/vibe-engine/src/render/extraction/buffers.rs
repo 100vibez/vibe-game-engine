@@ -142,6 +142,18 @@ fn sky_uniform(data: &FrameData<'_>) -> SkyboxUniform {
     }
 }
 
+/// The fog, lit by the first directional light and the ambient light of the scene, after the
+/// exposure (ADR-0128).
+fn fog_uniform(fog: &FogSettings, lighting: &Lighting) -> FogUniform {
+    let uniform = &lighting.uniform;
+    let rgb = |part: &[f32; 4]| Vec3::from_slice(&part[..3]);
+    let sun = (uniform.num_directional > 0).then(|| {
+        let light = &uniform.directional_lights[0];
+        (-rgb(&light.direction), rgb(&light.color))
+    });
+    FogUniform::from(fog).lit_by(sun, rgb(&uniform.ambient_color))
+}
+
 impl<'a> Contents<'a> {
     fn new(data: &FrameData<'a>) -> Self {
         let camera = data.camera;
@@ -169,7 +181,7 @@ impl<'a> Contents<'a> {
             lighting,
             lists: clusters.lists,
             lamps,
-            fog: FogUniform::from(data.fog),
+            fog: fog_uniform(data.fog, data.lighting),
             contact_shadow,
         }
     }

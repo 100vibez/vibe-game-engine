@@ -96,6 +96,15 @@ struct LightingUniform {
 // Group 6: Fog parameters (fog.wgsl)
 @group(6) @binding(0) var<uniform> fog: FogParams;
 
+/// The average light of the sky around the fog: the mean of the light on a matt surface that
+/// faces up and one that faces down, which is the radiance of a sky that is the same in all
+/// directions (ADR-0128).
+fn fog_sky_light() -> vec3<f32> {
+    let up = textureSampleLevel(irradiance_map, ibl_sampler, vec3<f32>(0.0, 1.0, 0.0), 0.0).rgb;
+    let down = textureSampleLevel(irradiance_map, ibl_sampler, vec3<f32>(0.0, -1.0, 0.0), 0.0).rgb;
+    return 0.5 * (up + down);
+}
+
 // ============================================================================
 // The Camera
 // ============================================================================
@@ -559,8 +568,9 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let eye = eye_of(surface.position);
     let glow = surface.emissive;
     let air = air_between(surface.position);
-    let foggy = apply_fog(through_air(light + glow, air), surface.position, eye);
-    let without = apply_fog(through_air(light + glow - mirrored, air), surface.position, eye);
+    let fogged = fog_between(surface.position, eye);
+    let foggy = through_fog(through_air(light + glow, air), fogged);
+    let without = through_fog(through_air(light + glow - mirrored, air), fogged);
     mirrored_light = dot(foggy - without, vec3<f32>(0.2126, 0.7152, 0.0722));
     return min(foggy, vec3<f32>(MAX_LIGHT));
 }
