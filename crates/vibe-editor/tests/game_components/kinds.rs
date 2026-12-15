@@ -175,7 +175,7 @@ fn req_editor_074_the_text_components_of_the_engine_have_the_same_fields() {
     assert!(session.add_component(gate, NewComponent::TextOnScreen));
     let mut harness = harness_of(EditorShell::new(session));
 
-    assert_eq!(value(&harness, "Text On Screen Place"), "TopLeft");
+    assert_eq!(value(&harness, "Text On Screen Place"), "Top Left");
     // A long list scrolls: the items near its top are seen without scrolling.
     choose(&mut harness, "Text On Screen Place", "Top");
     choose(&mut harness, "Text On Screen Look Align", "Right");

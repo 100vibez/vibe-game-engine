@@ -86,14 +86,15 @@ fn req_editor_072_the_kind_of_a_body_is_chosen_from_a_list() {
     let mut harness = shell_with(&dir, "RigidBody", json!("Dynamic"));
     assert_eq!(value(&harness, "Rigid Body Type"), "Dynamic");
 
+    // Shown in words (REQ-EDITOR-213); the scene keeps the name a game reads.
     let kinds = [
         ("Static", RigidBodyType::Static),
         (
-            "KinematicPositionBased",
+            "Kinematic (position)",
             RigidBodyType::KinematicPositionBased,
         ),
         (
-            "KinematicVelocityBased",
+            "Kinematic (velocity)",
             RigidBodyType::KinematicVelocityBased,
         ),
         ("Dynamic", RigidBodyType::Dynamic),
@@ -236,7 +237,7 @@ fn req_editor_072_a_value_the_editor_cannot_set_is_shown_and_kept() {
     });
     let mut harness = shell_with(&dir, "Collider", data.clone());
 
-    assert_eq!(value(&harness, "Collider Shape"), "ConvexHull");
+    assert_eq!(value(&harness, "Collider Shape"), "Convex hull");
     harness.get_by_label("4 points");
     assert_eq!(number(&harness, "Collider Restitution"), 3.0);
     assert_eq!(value(&harness, "Collider Colour"), "red");
@@ -308,9 +309,12 @@ fn req_phys_025_the_editor_offers_the_shapes_made_from_models() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "Collider", sphere());
 
-    for name in ["ModelTriMesh", "ModelConvexHull"] {
-        choose(&mut harness, "Collider Shape", name);
-        assert_eq!(value(&harness, "Collider Shape"), name);
+    for (shown, name) in [
+        ("Model (triangles)", "ModelTriMesh"),
+        ("Model (convex hull)", "ModelConvexHull"),
+    ] {
+        choose(&mut harness, "Collider Shape", shown);
+        assert_eq!(value(&harness, "Collider Shape"), shown);
         harness.get_by_label("the model of the Mesh");
         let written = component(&harness, "Collider")["shape"].clone();
         assert_eq!(written, json!({ name: { "model": null, "mesh": null } }));
@@ -326,7 +330,7 @@ fn req_phys_025_the_editor_offers_the_shapes_made_from_models() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "Collider", data);
     harness.get_by_label("models/rock.glb, mesh 'Rock'");
-    choose(&mut harness, "Collider Shape", "ModelTriMesh");
+    choose(&mut harness, "Collider Shape", "Model (triangles)");
     let shape = component(&harness, "Collider")["shape"].clone();
     let kept = json!({ "ModelTriMesh": { "model": "models/rock.glb", "mesh": "Rock" } });
     assert_eq!(shape, kept);

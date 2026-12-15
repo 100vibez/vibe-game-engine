@@ -242,7 +242,7 @@ fn req_editor_123_the_search_shows_the_rows_that_match() {
 fn req_editor_125_the_header_has_the_kind_with_the_id_and_the_tags() {
     let dir = TempDir::new().expect("temp dir");
     let (mut harness, lamp) = lamp_shell(&dir);
-    harness.get_by_label("Light").hover();
+    harness.get_by_label("Kind Light").hover();
     harness.run();
     harness.get_by_label(&format!("Id {lamp}"));
     assert_eq!(value(&harness, "Name"), "Lamp");
@@ -267,4 +267,56 @@ fn req_editor_126_add_component_searches_its_list() {
     let crate_entity = super::entity(&harness, "Crate");
     assert!(crate_entity.components.contains_key("SpotLight"));
     assert!(number(&harness, "Spot Light Range") > 0.0);
+}
+
+/// A shell with one entity named `name` with the components `components`, selected.
+fn entity_shell(dir: &TempDir, name: &str, components: &[(&str, serde_json::Value)]) -> Shell {
+    let mut session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
+    session.new_scene();
+    session.create_entity(name);
+    let id = super::id(&session, name);
+    let entity = session
+        .active_document_mut()
+        .and_then(|document| document.get_entity_mut(id))
+        .expect("the entity exists");
+    for (component, data) in components {
+        let data = ComponentData(data.clone());
+        entity.components.insert((*component).to_owned(), data);
+    }
+    session.set_selection(vec![id]);
+    let mut harness = builder().build_ui_state(
+        |ui, shell: &mut EditorShell| shell.ui(ui),
+        EditorShell::new(session),
+    );
+    harness.run();
+    harness
+}
+
+#[test]
+fn req_editor_214_a_component_of_the_game_names_the_kind() {
+    let collider = json!({ "shape": { "Box": { "half_extents": [1.0, 1.0, 0.25] } } });
+    let cases = [
+        // A collider of the game's door is a Door.
+        (vec![("Collider", collider), ("Door", json!({}))], "Door"),
+        // A character stays a character.
+        (
+            vec![("CharacterController", json!({})), ("Player", json!({}))],
+            "Character",
+        ),
+        // The first component of the game by name.
+        (vec![("Pickup", json!({})), ("Exit", json!({}))], "Exit"),
+        // Without one, the engine's kind.
+        (
+            vec![("Mesh", json!({ "source": { "Primitive": "Cube" } }))],
+            "Mesh",
+        ),
+    ];
+    for (components, kind) in cases {
+        let dir = TempDir::new().expect("temp dir");
+        let harness = entity_shell(&dir, "Thing", &components);
+        assert!(
+            harness.query_by_label(&format!("Kind {kind}")).is_some(),
+            "{components:?} is a {kind}"
+        );
+    }
 }

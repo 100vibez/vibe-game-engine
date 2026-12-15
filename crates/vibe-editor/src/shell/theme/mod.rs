@@ -4,14 +4,28 @@
 //! [`install_theme`] gives a context the theme, so that every widget the panes draw takes it:
 //! buttons, fields, check boxes, drop-downs, menus, scroll bars, separators, the selection and
 //! the focus ring. A pane that paints by itself names a token of [`tokens`], never a colour.
+//!
+//! The drop-down, the check box and the buttons of dialogs are the theme's own widgets
+//! ([`drop_down`], [`check_box`], [`button`]): every pane uses them, never egui's combo box
+//! or check box (ADR-0080).
 
+mod button;
+mod check_box;
 mod contrast;
+mod drop_down;
 mod fonts;
 mod primary;
 mod style;
 pub mod tokens;
 
+pub use button::{
+    button, button_row, dialog_frame, dialog_title, primary_pressed_fill, ButtonKind,
+    DIALOG_BUTTON_HEIGHT, DIALOG_WIDTH,
+};
+use check_box::paint_tick;
+pub use check_box::{check_box, check_box_text};
 pub use contrast::contrast_ratio;
+pub use drop_down::{choose, drop_down, drop_down_item, drop_down_with_room};
 pub use fonts::{icons, icons_fill, medium, semibold};
 pub use primary::primary_button;
 pub use style::{section, BODY_SIZE, HEADING_SIZE, MONO_SIZE, SMALL_SIZE};
