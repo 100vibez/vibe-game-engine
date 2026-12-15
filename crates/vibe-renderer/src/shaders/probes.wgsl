@@ -7,12 +7,6 @@
 //   var probe_depth: texture_2d<f32>;
 //   var probe_sampler: sampler;
 
-fn probe_index(cell: vec3<i32>) -> u32 {
-    // Cells keep their place in the buffers while the grid moves with the camera.
-    let wrapped = ((cell % probe_grid.count) + probe_grid.count) % probe_grid.count;
-    return u32(wrapped.x + probe_grid.count.x * (wrapped.y + probe_grid.count.y * wrapped.z));
-}
-
 /// Place of a direction in the picture of all probes. The direction is unfolded already.
 fn probe_uv(index: u32, unfolded: vec2<f32>, size: f32, picture: vec2<f32>) -> vec2<f32> {
     let tile = vec2<f32>(f32(index % PROBE_COLUMNS), f32(index / PROBE_COLUMNS));
@@ -29,7 +23,49 @@ struct ProbeLight {
     trust: f32,
 }
 
+/// How much a probe counts for a place, apart from how close it is (Majercik et al. 2019,
+/// "Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields", JCGT 8(2)).
+/// `biased` is the place moved away from the surface.
+fn probe_visibility(
+    index: u32,
+    probe: vec3<f32>,
+    position: vec3<f32>,
+    biased: vec3<f32>,
+    normal: vec3<f32>,
+    depth_size: vec2<f32>,
+) -> f32 {
+    // Probes behind the surface count little.
+    let front = (dot(normalize(probe - position), normal) + 1.0) * 0.5;
+    var weight = front * front + 0.2;
+
+    // Probes that do not see the place hardly count (Chebyshev, as in variance shadow maps).
+    let from_probe = biased - probe;
+    let distance = length(from_probe);
+    let direction = oct_encode(from_probe / max(distance, 1e-5));
+    let uv = probe_uv(index, direction, PROBE_DEPTH_SIZE, depth_size);
+    let seen = textureSampleLevel(probe_depth, probe_sampler, uv, 0.0).xy;
+    if distance > seen.x {
+        let variance = abs(seen.x * seen.x - seen.y);
+        let beyond = distance - seen.x;
+        let visible = variance / (variance + beyond * beyond);
+        weight *= visible * visible * visible;
+    }
+
+    // Make small weights smaller, without a step. Closeness is not part of this, so that a
+    // close probe that does not see the place does not outweigh a farther one that does.
+    weight = max(weight, 1e-6);
+    if weight < 0.2 {
+        weight *= weight * weight / 0.04;
+    }
+    return weight;
+}
+
 /// Light that arrives at a surface from around two directions.
+///
+/// All eight probes around the place count, each by its closeness and by
+/// `probe_visibility`, as in DDGI. Fewer are not enough: at the foot of a wall, the probes
+/// on one side of the cell can all be inside the floor or behind the wall, and then the
+/// light of what is behind it would come through.
 fn light_from_probes(
     position: vec3<f32>,
     normal: vec3<f32>,
@@ -39,8 +75,8 @@ fn light_from_probes(
 ) -> ProbeLight {
     let nothing = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     // Depths are least certain right at a surface, so the point is moved away from it.
-    let bias = (normal * 0.2 + to_viewer * 0.8) * 0.225 * probe_grid.spacing;
-    let place = (position + bias) / probe_grid.spacing;
+    let biased = position + (normal * 0.2 + to_viewer * 0.8) * 0.225 * probe_grid.spacing;
+    let place = biased / probe_grid.spacing;
     let base = vec3<i32>(floor(place));
     let between = place - floor(place);
     let inner = vec3<f32>(base - probe_grid.first_cell) + between;
@@ -56,69 +92,28 @@ fn light_from_probes(
     let first_place = oct_encode(first);
     let second_place = oct_encode(second);
     let both = any(first != second);
+    // Cells keep their place in the buffers while the grid moves with the camera, so cells
+    // are wrapped into the grid. The other corners are wrapped from the first one, which
+    // takes no division.
+    let count = probe_grid.count;
+    let wrapped_base = ((base % count) + count) % count;
     var first_sum = vec3<f32>(0.0);
     var second_sum = vec3<f32>(0.0);
     var weights = 0.0;
-    // The cube between eight probes consists of six tetrahedra. The place is in one of
-    // them, so that four probes are enough. They are on the way from the first corner to
-    // the last, along the axis with the largest part first.
-    let x_first = between.x >= between.y;
-    let largest = max(between.x, max(between.y, between.z));
-    let smallest = min(between.x, min(between.y, between.z));
-    let middle = between.x + between.y + between.z - largest - smallest;
-    var one = vec3<i32>(0);
-    if between.z > between.x && between.z > between.y {
-        one.z = 1;
-    } else if x_first {
-        one.x = 1;
-    } else {
-        one.y = 1;
-    }
-    var two = vec3<i32>(1);
-    if between.z <= between.x && between.z <= between.y {
-        two.z = 0;
-    } else if x_first {
-        two.y = 0;
-    } else {
-        two.x = 0;
-    }
-    let corners = array<vec3<i32>, 4>(vec3<i32>(0), one, two, vec3<i32>(1));
-    let parts = vec4<f32>(1.0 - largest, largest - middle, middle - smallest, smallest);
-    for (var i = 0; i < 4; i = i + 1) {
-        let corner = corners[i];
+    // Without a branch around a probe that is not used: it gets no weight, and the reads
+    // of all eight probes can wait for memory together.
+    for (var i = 0; i < 8; i = i + 1) {
+        let corner = vec3<i32>(i & 1, (i >> 1u) & 1, i >> 2u);
         let cell = base + corner;
-        let index = probe_index(cell);
+        let wrapped = select(wrapped_base + corner, vec3<i32>(0), wrapped_base + corner >= count);
+        let index = u32(wrapped.x + count.x * (wrapped.y + count.y * wrapped.z));
         let state = probe_states[index];
-        if state.samples < 1.0 || (state.flags & 1u) == 0u || any(state.cell != cell) {
-            continue;
-        }
+        let used = state.samples >= 1.0 && (state.flags & 1u) != 0u && all(state.cell == cell);
         let probe = (vec3<f32>(cell) + state.offset) * probe_grid.spacing;
-
-        // Close probes count more.
-        var weight = max(parts[i], 0.001);
-
-        // Probes behind the surface count little.
-        let front = (dot(normalize(probe - position), normal) + 1.0) * 0.5;
-        weight *= front * front + 0.2;
-
-        // Probes that do not see the place hardly count (Chebyshev, as in variance
-        // shadow maps).
-        let from_probe = place * probe_grid.spacing - probe;
-        let distance = length(from_probe);
-        let uv = probe_uv(index, oct_encode(from_probe / max(distance, 1e-5)), PROBE_DEPTH_SIZE, depth_size);
-        let seen = textureSampleLevel(probe_depth, probe_sampler, uv, 0.0).xy;
-        if distance > seen.x {
-            let variance = abs(seen.x * seen.x - seen.y);
-            let beyond = distance - seen.x;
-            let visible = variance / (variance + beyond * beyond);
-            weight *= max(visible * visible * visible, 0.0001);
-        }
-
-        // Make small weights smaller, without a step.
-        if weight < 0.2 {
-            weight *= weight * weight / 0.04;
-        }
-        weight = max(weight, 1e-7);
+        // Close probes count more (trilinear).
+        let close = max(mix(1.0 - between, between, vec3<f32>(corner)), vec3<f32>(0.001));
+        let seen = probe_visibility(index, probe, position, biased, normal, depth_size);
+        let weight = select(0.0, seen * close.x * close.y * close.z, used);
         let first_uv = probe_uv(index, first_place, PROBE_LIGHT_SIZE, light_size);
         first_sum += weight * textureSampleLevel(probe_light, probe_sampler, first_uv, 0.0).rgb;
         if both {
