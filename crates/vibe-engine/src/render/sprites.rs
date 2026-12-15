@@ -8,8 +8,11 @@ use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
 use vibe_renderer::objects::BlendOrder;
 use vibe_renderer::{
-    SampledView, SpriteFrame, SpritePicture, SpritePlace, SpriteRow, SpriteRun, Sprites,
+    SampledView, SpriteFrame, SpritePicture, SpritePictures, SpritePlace, SpriteRow, SpriteRun,
+    Sprites,
 };
+
+use calls::draw_calls;
 
 use super::extraction::{ArtGrid, CameraData, ExtractedSprites, SpriteToDraw};
 use super::tiles::{between_sprites, BlockToDraw, SceneTiles, Shows};
@@ -28,13 +31,13 @@ pub(super) struct SceneSprites {
 struct OnGpu {
     sprites: Sprites,
     /// White, for a sprite without a picture, and for one whose picture failed.
-    stand_in: SpritePicture,
+    stand_in: Bound,
     pictures: HashMap<AssetId, KnownPicture>,
 }
 
 /// A picture on the GPU.
 struct KnownPicture {
-    picture: SpritePicture,
+    picture: Bound,
     size: [u32; 2],
     /// Whether a part that reaches out of it was reported.
     is_reported: bool,
@@ -82,9 +85,10 @@ impl SceneSprites {
             return None;
         }
         let on_gpu = self.gpu.get_or_insert_with(|| {
-            let sprites = Sprites::new(gpu.0);
+            let mut sprites = Sprites::new(gpu.0);
+            let white = SpritePicture::new(white.view, white.sampler, true);
             OnGpu {
-                stand_in: sprites.picture(gpu.0, white.view, white.sampler, true),
+                stand_in: Bound::new(gpu.0, &mut sprites, white),
                 sprites,
                 pictures: HashMap::new(),
             }
@@ -92,16 +96,19 @@ impl SceneSprites {
         let waits = on_gpu.bind_new(gpu.0, data, picture);
 
         let mut order = order_of(&data.sprites, &camera.view);
-        order.retain(|index| {
-            let picture = data.sprites[*index as usize].picture;
-            picture.is_none_or(|at| !waits[at as usize])
-        });
-        let rows = on_gpu.rows(data, &order, camera.art_grid.as_ref());
-        let mut runs = on_gpu.runs(data, &order);
+        if waits.contains(&true) {
+            order.retain(|index| {
+                let picture = data.sprites[*index as usize].picture;
+                picture.is_none_or(|at| !waits[at as usize])
+            });
+        }
+        let mut rows = on_gpu.rows(data, &order, camera.art_grid.as_ref());
+        let mut runs = on_gpu.runs(gpu.0, data, &order, &mut rows);
         self.tiles.update(gpu, &data.layers);
         if !data.layers.is_empty() {
             let keys = keys_of(data, &order, camera);
-            let blocks = on_gpu.blocks(data, self.tiles.visible(&data.layers, camera), &waits);
+            let seen = self.tiles.visible(&data.layers, camera);
+            let blocks = on_gpu.blocks(data, seen, &waits);
             runs = between_sprites(runs, &keys, blocks);
         }
         let entities = order
@@ -118,7 +125,7 @@ impl SceneSprites {
 }
 
 impl OnGpu {
-    /// Binds the pictures that are shown for the first time. Returns for each picture of the
+    /// Binds each picture that is shown for the first time alone. Returns for each picture of the
     /// frame whether its sprites have to wait for it.
     fn bind_new<'a>(
         &mut self,
@@ -136,10 +143,9 @@ impl OnGpu {
                 PictureNow::Failed => return false,
             };
             let SampledView { view, sampler } = texture.view;
+            let picture = SpritePicture::new(view, sampler, texture.is_nearest);
             let known = KnownPicture {
-                picture: self
-                    .sprites
-                    .picture(device, view, sampler, texture.is_nearest),
+                picture: Bound::new(device, &mut self.sprites, picture),
                 size: texture.size,
                 is_reported: false,
             };
@@ -179,39 +185,68 @@ impl OnGpu {
         sorted.map(on_grid).collect()
     }
 
-    /// The draw calls for the sprites in their order: one for neighbours with the same
-    /// picture.
-    fn runs(&mut self, data: &ExtractedSprites, order: &[u32]) -> Vec<SpriteRun> {
-        let mut known: HashMap<AssetId, &mut KnownPicture> = self
+    /// The draw calls for the sprites in their order, and the place of the picture of each
+    /// in its call, in its row.
+    fn runs(
+        &mut self,
+        device: &wgpu::Device,
+        data: &ExtractedSprites,
+        order: &[u32],
+        rows: &mut [SpriteRow],
+    ) -> Vec<SpriteRun> {
+        self.report_outside(data);
+        let Self {
+            sprites,
+            stand_in,
+            pictures,
+        } = self;
+        let known = data.pictures.iter();
+        let known: Vec<Option<&Bound>> = known
+            .map(|picture| pictures.get(&picture.id).map(|known| &known.picture))
+            .collect();
+        // Sprites without a picture, and those whose picture failed, all show the white one.
+        let picture_of = |index: &u32| {
+            let at = data.sprites[*index as usize].picture;
+            at.and_then(|at| known[at as usize]).unwrap_or(stand_in)
+        };
+        let picture_of = |at: usize| picture_of(&order[at]);
+        let calls = draw_calls(rows, |row| &mut row.picture, picture_of);
+        let run = |call: calls::DrawCall<'_, Bound>| {
+            // A picture alone has its own group, which stays while the picture is known.
+            let pictures = match call.pictures[..] {
+                [alone] => alone.alone.clone(),
+                _ => {
+                    let bound = call.pictures.iter().map(|bound| bound.picture.clone());
+                    sprites.pictures(device, &bound.collect::<Vec<_>>())
+                }
+            };
+            SpriteRun {
+                pictures,
+                rows: call.rows,
+                block: None,
+            }
+        };
+        calls.into_iter().map(run).collect()
+    }
+
+    /// Writes a warning for the first sprite of each picture whose part reaches out of it.
+    fn report_outside(&mut self, data: &ExtractedSprites) {
+        let mut by_id: HashMap<AssetId, &mut KnownPicture> = self
             .pictures
             .iter_mut()
             .map(|(id, known)| (*id, known))
             .collect();
-        let pictures = data.pictures.iter();
-        let mut shown: Vec<Option<&mut KnownPicture>> =
-            pictures.map(|picture| known.remove(&picture.id)).collect();
+        let known = data.pictures.iter();
+        let mut known: Vec<Option<&mut KnownPicture>> =
+            known.map(|picture| by_id.remove(&picture.id)).collect();
         for sprite in &data.sprites {
             let Some(at) = sprite.picture.map(|at| at as usize) else {
                 continue;
             };
-            if let Some(known) = &mut shown[at] {
+            if let Some(known) = &mut known[at] {
                 known.report_outside(sprite, &data.pictures[at].file);
             }
         }
-        let is_there = |at: &u32| shown[*at as usize].is_some();
-        // Sprites without a picture, and those whose picture failed, all show the white one.
-        let picture_at = |index: u32| data.sprites[index as usize].picture.filter(is_there);
-        let runs = runs_of(order.iter().map(|index| picture_at(*index)));
-        let picture = |at: Option<u32>| {
-            let known = at.and_then(|at| shown[at as usize].as_deref());
-            known.map_or(&self.stand_in, |known| &known.picture).clone()
-        };
-        let runs = runs.into_iter().map(|(at, rows)| SpriteRun {
-            picture: picture(at),
-            rows,
-            block: None,
-        });
-        runs.collect()
     }
 }
 
@@ -240,7 +275,7 @@ impl OnGpu {
             }
         };
         let runs = seen.into_iter().filter_map(|block| {
-            let run = block.rows.run(picture(block.picture)?);
+            let run = block.rows.run(picture(block.picture)?.alone);
             Some((block.key, run))
         });
         runs.collect()
@@ -258,6 +293,41 @@ fn keys_of(data: &ExtractedSprites, order: &[u32], camera: &CameraData) -> Vec<(
         )
     };
     order.iter().map(key).collect()
+}
+
+/// A picture, with the group that binds it alone. Pictures compare as their textures and
+/// samplers do.
+#[derive(Clone, Debug)]
+struct Bound {
+    picture: SpritePicture,
+    alone: SpritePictures,
+}
+
+impl Bound {
+    fn new(device: &wgpu::Device, sprites: &mut Sprites, picture: SpritePicture) -> Self {
+        let alone = sprites.pictures(device, std::slice::from_ref(&picture));
+        Self { picture, alone }
+    }
+}
+
+impl PartialEq for Bound {
+    fn eq(&self, other: &Self) -> bool {
+        self.picture == other.picture
+    }
+}
+
+impl Eq for Bound {}
+
+impl PartialOrd for Bound {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Bound {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.picture.cmp(&other.picture)
+    }
 }
 
 impl KnownPicture {
@@ -291,18 +361,6 @@ fn order_of(sprites: &[SpriteToDraw], view: &Mat4) -> Vec<u32> {
     keys.into_iter().map(|(_, index)| index).collect()
 }
 
-/// The neighbours that are equal, and the places of each group.
-fn runs_of<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<(T, std::ops::Range<u32>)> {
-    let mut runs: Vec<(T, std::ops::Range<u32>)> = Vec::new();
-    for (index, item) in (0..).zip(items) {
-        match runs.last_mut() {
-            Some((last, rows)) if *last == item => rows.end = index + 1,
-            _ => runs.push((item, index..index + 1)),
-        }
-    }
-    runs
-}
-
 /// Where each sprite was in the frame before. One that was not there has not moved.
 fn places_before(
     before: &[(Entity, SpritePlace)],
@@ -320,5 +378,6 @@ fn places_before(
     now.enumerate().map(place).collect()
 }
 
+mod calls;
 #[cfg(test)]
 mod tests;

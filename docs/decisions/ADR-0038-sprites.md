@@ -39,6 +39,8 @@ The rows are read as data of instances, so the pass needs no bind group for them
 
 With temporal anti-aliasing a second buffer has the first 36 bytes of the frame before. Without it, nothing is kept or sent.
 
+**Changed on 2026-12-15 by [ADR-0102](ADR-0102-many-sprites.md) (#632).** A row has 72 bytes: the place of its picture among the up to eight pictures of its draw call follows the colour. Only the rows that changed are sent.
+
 ### The part is kept apart in the shader
 
 The sampler would mix in what is beside the part. So the shader:
@@ -80,7 +82,7 @@ Fog changes sprites, as it changes everything in the world. Its functions moved 
 - A change of the rectangle, the colour or the place of a sprite is a change of its row only. Issue #657 can build on this.
 - All rows are sent when one changes. Issue #632 will change that.
 - Sprites outside the view are sorted and sent too. The GPU drops them after four corners. A large world that wants more needs a test against the view before the sorting.
-- A 2D game that moves the camera without perspective pays one draw call for each change of picture in the order. Sprites of one depth are ordered by their entities, so two sheets that alternate there cost many draw calls.
+- A 2D game that moves the camera without perspective pays one draw call for each change of picture in the order (since ADR-0102, for each ninth picture). Sprites of one depth are ordered by their entities, so two sheets that alternate there cost many draw calls.
 - `TextInWorld` and `Sprite` have no size for the grid of a world (`EntityBoxes`): they count as points.
 
 ## Public names
