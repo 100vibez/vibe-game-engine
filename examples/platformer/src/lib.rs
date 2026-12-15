@@ -1,0 +1,103 @@
+//! A small platformer in pixel art: a character runs and jumps over a level of tiles, with
+//! physics in 2D.
+//!
+//! - [`level`] puts the three layers of the tile map into the world: the clouds, the ground
+//!   and the plants, from the files in `assets/level/`. When the file of the ground is loaded,
+//!   it makes colliders from its tiles and lets the character in.
+//! - [`player`] is the character: a body of `vibe-physics-2d` that runs and jumps, and a
+//!   sprite that plays the list of frames of what it does.
+//! - [`camera`] follows the character, and stops at the edges of the level.
+//!
+//! All systems of the game run in the phase `Update`, one after the other ([`GamePlugin`]).
+//! The physics runs before them, in the phase `FixedStep`.
+
+use vibe_engine::prelude::*;
+use vibe_physics_2d as physics;
+
+pub mod camera;
+pub mod level;
+pub mod player;
+
+/// The folder of the sheets, the pictures and the tiles, where the crate was built.
+pub const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
+
+/// The name of the action that runs: -1 to the left, 1 to the right.
+pub const RUN: &str = "Run";
+
+/// The name of the action that jumps.
+pub const JUMP: &str = "Jump";
+
+/// The size of the picture that the game draws, in pixels of its pictures: 20 × 11.25 tiles.
+pub const VIEW: (u32, u32) = (320, 180);
+
+/// Pixels of the pictures in a unit of the world. A tile is one unit.
+pub const PIXELS_PER_UNIT: f32 = 16.0;
+
+/// How fast things fall faster, in units of the world in a second squared. It is three times
+/// that on the earth, so that a jump is short and sharp.
+pub const GRAVITY: f32 = 30.0;
+
+/// The colour of the sky, behind everything.
+const SKY: [u8; 3] = [0x73, 0xbe, 0xff];
+
+/// The whole game.
+#[must_use]
+pub fn game() -> Game {
+    let gravity = physics::PhysicsConfig::default().with_gravity(Vec2::new(0.0, -GRAVITY));
+    Game::new()
+        .title("Platformer")
+        .resource(AssetRoot::new(ASSETS))
+        .render_pipeline_config(render_config())
+        .plugin(physics::PhysicsPluginWithConfig::new(gravity))
+        .plugin(GamePlugin)
+}
+
+/// A frame without 3D objects, in which the pictures keep their colours. It is drawn at the
+/// size [`VIEW`] and shown as large as whole pixels allow, so that each pixel of the pictures
+/// is a square of the same size in any window, with black around it.
+#[must_use]
+pub fn render_config() -> RenderConfig {
+    let mut config = RenderConfig {
+        smoothing: Smoothing::FixedView(FixedView::new(VIEW.0, VIEW.1)),
+        ..RenderConfig::for_2d()
+    };
+    config.background = SKY;
+    config
+}
+
+/// The systems of the game.
+pub struct GamePlugin;
+
+impl Plugin for GamePlugin {
+    fn build(&self, app: &mut App) {
+        app.add_startup_system(bind_keys);
+        app.add_startup_system(level::spawn_layers);
+        app.add_startup_system(camera::spawn_camera);
+        app.add_system(
+            (
+                level::make_colliders,
+                player::run_and_jump,
+                player::start_again_after_a_fall,
+                player::choose_frames,
+                camera::follow_player,
+            )
+                .chain(),
+        );
+    }
+}
+
+/// Binds the keys: the arrows, or A, D and W, or the space bar to jump.
+fn bind_keys(mut actions: ResMut<InputActions>) {
+    use vibe_engine::input::ActionBindings;
+    use KeyCode::{ArrowLeft, ArrowRight, ArrowUp, Space, A, D, W};
+
+    let run = ActionBindings::new()
+        .with_axis(ArrowLeft, ArrowRight)
+        .with_axis(A, D);
+    actions.add_action(RUN, run);
+    let jump = ActionBindings::new()
+        .with_key(Space)
+        .with_key(ArrowUp)
+        .with_key(W);
+    actions.add_action(JUMP, jump);
+}

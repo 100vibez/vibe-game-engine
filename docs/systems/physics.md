@@ -447,10 +447,13 @@ Each crate has its own `PhysicsWorld` and its own collision events, and each rec
 
 `vibe-engine` does not re-export the 2D crate, so a game that does not use it does not build `rapier2d`. A game that wants it depends on `vibe-physics-2d`. The tests are in `crates/vibe-physics-2d/src/tests/` ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 
+The example `examples/platformer` is a small game with it: a character that runs and jumps on the colliders of a tile map.
+
 ## Not working yet
 
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The scene registry has no 2D components**, so a scene file cannot give an entity 2D physics yet.
+- **No colliders from tile maps, and no character controller in 2D.** `examples/platformer` makes both in its own code.
 - **There are no joints.**
 - **`point_intersections` takes no filter**, and there is no query for every collider on a ray or in a shape.

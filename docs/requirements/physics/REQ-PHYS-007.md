@@ -42,3 +42,5 @@ Criteria 4 and 5 were criterion 11 of REQ-PHYS-008 and criterion 9 of REQ-PHYS-0
 Criterion 7 of REQ-PHYS-008 (a fast body with CCD stops at a thin wall) is not part of criterion 4, as it was not part of criterion 11 of REQ-PHYS-008.
 
 **As built (issue #633).** The first test of criterion 5 found that the library panics for a polygon of fewer than two points: the 2D code checks for three before it asks the library. Each simulation now forgets in `StepPoses` only what it recorded in the step before (`StepPoses::forget`), which criterion 2 needs. The 2D tests are in the folder of the 2D crate and are compiled as part of its library, because the CI job of a pull request runs only the tests of libraries.
+
+**In a game (issue #802).** `examples/platformer` runs on the 2D crate beside the 3D one that `Game` adds: a dynamic character on static boxes that the game makes from a tile map. Its tests in `examples/platformer/tests/play/moves.rs` show the character falling onto the ground and jumping onto a platform. The engine has no colliders from tile maps and no character controller in 2D yet; the example makes both in its own code.
