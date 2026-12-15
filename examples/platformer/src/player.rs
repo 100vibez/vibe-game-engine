@@ -1,14 +1,15 @@
-//! The character: a body of 2D physics that runs and jumps, and a sprite that plays the list
-//! of frames of what it does.
+//! The character: a character of 2D physics that runs and jumps, and a sprite that plays the
+//! list of frames of what it does.
 //!
-//! The body is dynamic: gravity pulls it, and the colliders of the ground hold it. The game
-//! sets its speed to the left and the right from the keys, and its speed upwards when it
-//! jumps. `vibe-physics-2d` has no controller for characters, so this is done here.
+//! The engine's `CharacterController` moves it: a kinematic box that walks up low steps,
+//! keeps to the ground, stops at walls and jumps. The game sets how fast it walks and when it
+//! jumps or drops through a platform (`CharacterMotion`), and reads whether it stands
+//! (`CharacterState`). The sizes are in tiles: a tile is one unit.
 
 use vibe_engine::prelude::*;
 use vibe_physics_2d as physics;
 
-use crate::{JUMP, PIXELS_PER_UNIT, RUN};
+use crate::{DOWN, JUMP, PIXELS_PER_UNIT, RUN};
 
 /// The sheet of the character.
 pub const SHEET: &str = "sprites/hero.vsheet";
@@ -23,15 +24,24 @@ pub const HALF_SIZE: Vec2 = Vec2::new(5.0 / 16.0, 7.0 / 16.0);
 /// Units of the world in a second, to the left or the right.
 pub const RUN_SPEED: f32 = 6.0;
 
-/// The speed upwards at the start of a jump. With [`crate::GRAVITY`] the character rises
-/// 12² / (2 × 30) = 2.4 units: over two tiles.
-pub const JUMP_SPEED: f32 = 12.0;
+/// How high a jump lifts the feet: over two tiles. With [`crate::GRAVITY`] a jump starts at
+/// √(2 × 30 × 2.4) = 12 units a second.
+pub const JUMP_HEIGHT: f32 = 2.4;
+
+/// The gap that the body keeps to the ground and the walls: a sixth of a pixel, which the
+/// pictures do not show.
+pub const SKIN: f32 = 0.01;
+
+/// The highest step that the character walks up: four pixels. A crate, a whole tile, is
+/// jumped onto.
+const STEP_HEIGHT: f32 = 0.25;
+
+/// How far down the character follows the ground after a step, as off a ledge lower than
+/// [`STEP_HEIGHT`].
+const SNAP: f32 = 0.25;
 
 /// The character has fallen out of the level when it is lower than this.
 const LOWEST: f32 = -2.0;
-
-/// How far under its feet the character looks for ground.
-const GROUND_GAP: f32 = 0.05;
 
 /// The point of the sprite that is at the middle of the body: the feet are at the lower edge
 /// of a cell of 16 pixels, and the middle of the body is 7 pixels above them.
@@ -39,71 +49,69 @@ const ANCHOR: [f32; 2] = [0.5, 9.0 / 16.0];
 
 /// The character.
 #[derive(Debug, Default)]
-pub struct Player {
-    /// Whether it stands on something, after the last step of the physics.
-    pub stands: bool,
-}
+pub struct Player;
 component!(Player);
+
+/// The settings of the controller, in tiles.
+#[must_use]
+pub fn controller() -> physics::CharacterController {
+    physics::CharacterController {
+        max_step_height: STEP_HEIGHT,
+        snap_to_ground: SNAP,
+        skin: SKIN,
+        jump_height: JUMP_HEIGHT,
+        // The level has nothing loose to push.
+        mass: 0.0,
+        ..physics::CharacterController::default()
+    }
+}
 
 /// Puts the character at the start, with its body and its sprite.
 pub(crate) fn spawn(commands: &mut Commands) {
     commands.spawn((
-        Player::default(),
+        Player,
         Transform::from_position(START.extend(0.0)),
         Sprite::default()
             .with_pixels_per_unit(PIXELS_PER_UNIT)
             .with_anchor(ANCHOR),
         SpriteAnimation::new(SHEET, "idle"),
-        physics::RigidBodyType::Dynamic,
-        physics::Collider::cuboid(HALF_SIZE.x, HALF_SIZE.y).with_friction(0.0),
-        // A character does not tip over.
-        physics::LockedAxes::rotation_locked(),
-        physics::Velocity::default(),
+        physics::RigidBodyType::KinematicPositionBased,
+        physics::Collider::cuboid(HALF_SIZE.x, HALF_SIZE.y),
+        controller(),
+        physics::CharacterMotion::default(),
+        physics::CharacterState::default(),
     ));
 }
 
-/// Runs as the keys say, and jumps when the key of the jump goes down while the character
-/// stands. In the air it can still be steered.
+/// Runs as the keys say, and jumps when the key of the jump goes down; in the air it can
+/// still be steered. With the key [`DOWN`] held, the key of the jump drops through a platform
+/// that is solid only from above. On other ground it jumps: the controller drops only from
+/// one-way ground, and a drop leaves the ground before the jump is tried.
 pub(crate) fn run_and_jump(
-    world: Res<physics::PhysicsWorld>,
     actions: Res<InputActions>,
     (keyboard, mouse, touches): (Res<Keyboard>, Res<Mouse>, Res<Touches>),
-    mut players: Query<(Entity, &Transform, &mut Player, &mut physics::Velocity)>,
+    mut players: Query<&mut physics::CharacterMotion, With<Player>>,
 ) {
     let run = actions.axis(RUN, &keyboard, &mouse, &touches);
     let jump = actions.just_pressed(JUMP, &keyboard, &mouse, &touches);
-    for (entity, transform, mut player, mut velocity) in &mut players {
-        player.stands = stands(&world, entity, transform.position.truncate());
-        let mut speed = Vec2::new(run * RUN_SPEED, velocity.linear.y);
-        if jump && player.stands {
-            speed.y = JUMP_SPEED;
+    let down = actions.pressed(DOWN, &keyboard, &mouse, &touches);
+    for mut motion in &mut players {
+        motion.walk = Vec2::new(run * RUN_SPEED, 0.0);
+        if jump {
+            motion.jump = true;
+            motion.drop = down;
         }
-        velocity.linear = speed;
     }
-}
-
-/// Whether the body whose middle is at `middle` stands on a collider: a box as high as the
-/// lower half of the body, and a little narrower, so that it does not touch walls, meets a
-/// surface that faces up when it moves down by [`GROUND_GAP`].
-fn stands(world: &physics::PhysicsWorld, body: Entity, middle: Vec2) -> bool {
-    let half = Vec2::new(HALF_SIZE.x - 0.05, HALF_SIZE.y / 2.0);
-    let feet = physics::ColliderShape::cuboid(half.x, half.y);
-    let start = middle - Vec2::new(0.0, half.y);
-    let others = physics::QueryFilter::new()
-        .excluding(body)
-        .without_sensors();
-    let hit = world.shape_cast(&feet, start, 0.0, Vec2::NEG_Y, GROUND_GAP, &others);
-    hit.is_some_and(|hit| hit.normal.y > 0.7)
 }
 
 /// Puts the character back at the start when it fell out of the level.
 pub(crate) fn start_again_after_a_fall(
-    mut players: Query<(&mut Transform, &mut physics::Velocity), With<Player>>,
+    mut players: Query<(&mut Transform, &mut physics::CharacterState), With<Player>>,
 ) {
-    for (mut transform, mut velocity) in &mut players {
+    for (mut transform, mut state) in &mut players {
         if transform.position.y < LOWEST {
             transform.position = START.extend(transform.position.z);
-            *velocity = physics::Velocity::default();
+            state.vertical_speed = 0.0;
         }
     }
 }
@@ -111,18 +119,18 @@ pub(crate) fn start_again_after_a_fall(
 /// Plays the list of what the character does, and turns it to where it runs.
 pub(crate) fn choose_frames(
     mut players: Query<(
-        &Player,
-        &physics::Velocity,
+        &physics::CharacterMotion,
+        &physics::CharacterState,
         &mut Sprite,
         &mut SpriteAnimation,
     )>,
 ) {
-    for (player, velocity, mut sprite, mut animation) in &mut players {
-        let speed = velocity.linear;
+    for (motion, state, mut sprite, mut animation) in &mut players {
+        let speed = Vec2::new(motion.walk.x, state.vertical_speed);
         if speed.x != 0.0 {
             sprite.mirror_x = speed.x < 0.0;
         }
-        animation.play(list_of(player.stands, speed));
+        animation.play(list_of(state.grounded, speed));
     }
 }
 
@@ -144,7 +152,7 @@ mod tests {
     fn the_list_follows_what_the_character_does() {
         assert_eq!(list_of(true, Vec2::ZERO), "idle");
         assert_eq!(list_of(true, Vec2::new(-RUN_SPEED, 0.0)), "run");
-        assert_eq!(list_of(false, Vec2::new(RUN_SPEED, JUMP_SPEED)), "jump");
+        assert_eq!(list_of(false, Vec2::new(RUN_SPEED, 12.0)), "jump");
         assert_eq!(list_of(false, Vec2::new(0.0, -1.0)), "fall");
     }
 

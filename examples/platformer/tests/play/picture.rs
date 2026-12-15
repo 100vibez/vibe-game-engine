@@ -23,6 +23,9 @@ const SHOES: Rgba<u8> = Rgba([93, 39, 93, 255]);
 const GRASS: Rgba<u8> = Rgba([167, 240, 112, 255]);
 const BRICKS: Rgba<u8> = Rgba([178, 206, 230, 255]);
 
+/// The colour of the top row of the planks.
+const PLANKS: Rgba<u8> = Rgba([236, 186, 120, 255]);
+
 /// The colour of the upper part of a cloud.
 const CLOUD: Rgba<u8> = Rgba([244, 244, 244, 255]);
 
@@ -69,6 +72,15 @@ fn the_pictures_of_a_walk_through_the_level() {
     expect_in_view(&mut app, &high);
     expect_standing_on(&high, BRICKS);
 
+    // On the planks between the crates and the bricks, which it jumped up through.
+    put_player(&mut app, Vec2::new(50.5, 4.5));
+    hold(&mut app, &[], 20);
+    hold(&mut app, &["Space"], 20);
+    hold(&mut app, &[], 30);
+    let planks = draw(&mut app, "planks").expect("a GPU");
+    expect_in_view(&mut app, &planks);
+    expect_standing_on(&planks, PLANKS);
+
     // Before the first gap the camera is over the character, which is in the middle.
     put_player(&mut app, Vec2::new(21.5, 4.5));
     hold(&mut app, &["ArrowRight"], 10);
@@ -83,9 +95,13 @@ fn the_pictures_of_a_walk_through_the_level() {
     );
     expect_in_view(&mut app, &gap);
 
-    // At the edges the camera stops, and the character is beside the middle. At the right edge
-    // the camera went 66 tiles to the right, and the clouds half as far: the cloud in row 5, 43
-    // tiles to the right of the one in row 4, is in view.
+    draw_the_edges(&mut app);
+}
+
+/// At the edges the camera stops, and the character is beside the middle. At the right edge
+/// the camera went 66 tiles to the right, and the clouds half as far: the cloud in row 5, 43
+/// tiles to the right of the one in row 4, is in view.
+fn draw_the_edges(app: &mut App) {
     let right_corner = Vec2::new(level::SIZE.x - LEFT_CORNER.x, LEFT_CORNER.y);
     let edges = [
         ("left-edge", 1.5, LEFT_CORNER, [5, 4]),
@@ -93,11 +109,11 @@ fn the_pictures_of_a_walk_through_the_level() {
         ("far-end", 93.5, right_corner, [48, 5]),
     ];
     for (name, x, corner, cloud) in edges {
-        put_player(&mut app, Vec2::new(x, 4.5));
-        hold(&mut app, &[], 30);
-        let picture = draw(&mut app, name).expect("a GPU");
-        assert_eq!(camera(&mut app), corner, "{name}");
-        expect_in_view(&mut app, &picture);
+        put_player(app, Vec2::new(x, 4.5));
+        hold(app, &[], 30);
+        let picture = draw(app, name).expect("a GPU");
+        assert_eq!(camera(app), corner, "{name}");
+        expect_in_view(app, &picture);
         expect_standing_on(&picture, GRASS);
         expect_cloud(&picture, corner, cloud);
     }

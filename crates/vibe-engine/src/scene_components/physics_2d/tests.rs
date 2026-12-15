@@ -22,8 +22,9 @@ fn registry() -> ComponentRegistry {
 }
 
 /// A crate with every component of a body in 2D, each struct with a field left out, at x 3,
-/// y 2 and z -1.5, turned by 30 degrees about z, and the ground of a level with colliders from
-/// its tiles.
+/// y 2 and z -1.5, turned by 30 degrees about z, the ground of a level with colliders from
+/// its tiles, a character that passes one-way colliders, and a platform that is solid from
+/// the right.
 const YARD: &str = r#"{
     "id": "00000000-0000-0000-0000-000000000001",
     "name": "Yard",
@@ -54,9 +55,34 @@ const YARD: &str = r#"{
             "components": {
                 "TileColliders": { "friction": 0.0 }
             }
+        },
+        {
+            "id": "00000000-0000-0000-0000-000000000004",
+            "name": "Hero",
+            "components": {
+                "CharacterController2d": { "max_step_height": 0.25, "jump_height": 2.4 },
+                "PassOneWay": {}
+            }
+        },
+        {
+            "id": "00000000-0000-0000-0000-000000000005",
+            "name": "Ledge",
+            "components": {
+                "OneWay": { "normal": [1.0, 0.0] }
+            }
         }
     ]
 }"#;
+
+/// The names of the components of the character, and of the platform.
+const CHARACTER: [&str; 2] = ["CharacterController2d", "PassOneWay"];
+const PLATFORM: &str = "OneWay";
+
+/// Every name of the 2D physics in a scene.
+fn all_names() -> impl Iterator<Item = &'static str> {
+    let others = CHARACTER.iter().chain(&[PLATFORM, "TileColliders"]);
+    NAMES.iter().chain(others).copied()
+}
 
 /// The names of the components of the crate.
 const NAMES: [&str; 9] = [
@@ -93,6 +119,18 @@ fn written(world: &World, entity: Entity) -> Vec<(&'static str, Value)> {
         ("Ccd2d", text::<Ccd>(world, entity)),
         ("CollisionGroups2d", text::<CollisionGroups>(world, entity)),
         ("ExternalForce2d", text::<ExternalForce>(world, entity)),
+    ]
+}
+
+/// The components of the character and of the platform, by their names, written as text.
+fn written_others(world: &World, entities: &[Entity]) -> Vec<(&'static str, Value)> {
+    vec![
+        (
+            "CharacterController2d",
+            text::<CharacterController>(world, entities[2]),
+        ),
+        ("PassOneWay", text::<PassOneWay>(world, entities[2])),
+        ("OneWay", text::<OneWay>(world, entities[3])),
     ]
 }
 
@@ -149,6 +187,22 @@ fn req_phys_007_the_2d_components_of_a_scene_file_have_its_values() {
     // A component of 3D with the name that the 2D one has in Rust is not given.
     assert!(world.get::<vibe_physics::Collider>(body).is_none());
     assert!(world.get::<vibe_physics::RigidBodyType>(body).is_none());
+
+    let (hero, ledge) = (entities[2], entities[3]);
+    let controller = world
+        .get::<CharacterController>(hero)
+        .expect("a controller");
+    let expected = CharacterController {
+        max_step_height: 0.25,
+        jump_height: 2.4,
+        ..CharacterController::default()
+    };
+    assert_eq!(controller, &expected);
+    assert!(world
+        .get::<vibe_physics::CharacterController>(hero)
+        .is_none());
+    assert_eq!(world.get::<PassOneWay>(hero), Some(&PassOneWay));
+    assert_eq!(world.get::<OneWay>(ledge), Some(&OneWay::new(Vec2::X)));
 }
 
 /// Criterion 7: every 2D shape is read as written, and `{}` is the default of each type.
@@ -174,10 +228,10 @@ fn req_phys_007_every_2d_shape_and_every_default_is_read() {
     }
 
     let mut scene = yard();
-    for name in NAMES.iter().chain(&["TileColliders"]) {
-        if !matches!(*name, "RigidBody2d" | "GravityScale2d" | "Ccd2d") {
+    for name in all_names() {
+        if !matches!(name, "RigidBody2d" | "GravityScale2d" | "Ccd2d") {
             let components = &mut scene.entities[0].components;
-            components.insert((*name).to_owned(), json!({}).into());
+            components.insert(name.to_owned(), json!({}).into());
         }
     }
     let (world, entities) = spawned(&scene);
@@ -196,6 +250,10 @@ fn req_phys_007_every_2d_shape_and_every_default_is_read() {
     }
     let tiles = world.get::<TileColliders>(entities[0]);
     assert_eq!(tiles, Some(&TileColliders::default()));
+    let controller = world.get::<CharacterController>(entities[0]);
+    assert_eq!(controller, Some(&CharacterController::default()));
+    assert_eq!(world.get::<OneWay>(entities[0]), Some(&OneWay::default()));
+    assert_eq!(world.get::<PassOneWay>(entities[0]), Some(&PassOneWay));
 }
 
 /// Criterion 8: the scene saved and read again, and the scene that is written from the
@@ -206,11 +264,14 @@ fn req_phys_007_the_2d_components_round_trip_through_a_scene_file() {
     let (world, entities) = spawned(&scene);
     let first = written(&world, entities[0]);
     let tiles = text::<TileColliders>(&world, entities[1]);
+    let others = written_others(&world, &entities);
+    assert_eq!(others[1], ("PassOneWay", json!({})));
 
     let saved = scene.to_json().expect("the scene is written");
     let (world, entities) = spawned(&SceneDocument::from_json(&saved).expect("read"));
     assert_eq!(written(&world, entities[0]), first);
     assert_eq!(text::<TileColliders>(&world, entities[1]), tiles);
+    assert_eq!(written_others(&world, &entities), others);
 
     let mut from_world = SceneDocument::from_json(&saved).expect("read");
     for (name, value) in &first {
@@ -220,17 +281,26 @@ fn req_phys_007_the_2d_components_round_trip_through_a_scene_file() {
     let ground = from_world.entities[1].id;
     let set = from_world.set_component(ground, "TileColliders", &tiles);
     set.expect("the component is written into the scene");
+    for (name, value) in &others {
+        let index = if *name == PLATFORM { 3 } else { 2 };
+        let id = from_world.entities[index].id;
+        let set = from_world.set_component(id, name, value);
+        set.expect("the component is written into the scene");
+    }
     let saved = from_world.to_json().expect("the scene is written");
     let (world, entities) = spawned(&SceneDocument::from_json(&saved).expect("read"));
     assert_eq!(written(&world, entities[0]), first);
     assert_eq!(text::<TileColliders>(&world, entities[1]), tiles);
+    assert_eq!(written_others(&world, &entities), others);
 
     let registry = registry();
     let data = |entity: usize, name: &str| scene.entities[entity].components[name].0.clone();
-    let all = NAMES
-        .iter()
-        .map(|name| (0, *name))
-        .chain([(1, "TileColliders")]);
+    let all = NAMES.iter().map(|name| (0, *name)).chain([
+        (1, "TileColliders"),
+        (2, CHARACTER[0]),
+        (2, CHARACTER[1]),
+        (3, PLATFORM),
+    ]);
     for (entity, name) in all {
         let encoded = registry.encode(name, &data(entity, name)).expect("encoded");
         let binary = matches!(encoded.data, EncodedComponent::Binary(_));
@@ -324,7 +394,7 @@ fn req_phys_007_a_2d_collider_adds_its_rectangle_to_the_box_of_its_entity() {
 fn req_phys_007_the_registry_of_the_engine_has_no_2d_names() {
     let engine = component_registry();
     let with_2d = registry();
-    for name in NAMES.iter().chain(&["TileColliders"]) {
+    for name in all_names() {
         assert!(!engine.is_registered(name), "{name}");
         assert!(with_2d.is_registered(name), "{name}");
         assert!(with_2d.component_types().get(name).is_some(), "{name}");

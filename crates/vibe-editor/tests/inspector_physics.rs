@@ -349,7 +349,8 @@ fn search_to_add(harness: &mut Shell, text: &str) {
 }
 
 /// REQ-PHYS-007, criterion 10: Add Component offers the components of the physics in 2D,
-/// and adds each with the default of its type, which a game with them reads.
+/// and adds each with the default of its type, which a game with them reads: those of a body,
+/// the character and the one-way colliders.
 #[test]
 fn req_phys_007_add_component_offers_the_components_of_the_physics_in_2d() {
     let dir = TempDir::new().expect("temp dir");
@@ -359,6 +360,7 @@ fn req_phys_007_add_component_offers_the_components_of_the_physics_in_2d() {
     for shown in [
         "Rigid Body 2D",
         "Collider 2D",
+        "Character Controller 2D",
         "Velocity 2D",
         "Gravity Scale 2D",
         "Damping 2D",
@@ -380,6 +382,31 @@ fn req_phys_007_add_component_offers_the_components_of_the_physics_in_2d() {
         component(&harness, "TileColliders"),
         json!({ "friction": 0.5, "one_way": false })
     );
+    expect_read_by_a_2d_game(&harness);
+
+    // The character and the one-way colliders, on an entity of their own, so that the button
+    // stays in view: the longest last.
+    let mut harness = shell_with(&dir, "RigidBody2d", json!("KinematicPositionBased"));
+    for (search, shown) in [
+        ("one way", "One Way"),
+        ("pass one way", "Pass One Way"),
+        ("character controller 2d", "Character Controller 2D"),
+    ] {
+        search_to_add(&mut harness, search);
+        click(&mut harness, shown);
+    }
+    // The default step of the controller, 0.3 m, as an `f32`.
+    let controller = component(&harness, "CharacterController2d");
+    let step = controller["max_step_height"].as_f64().expect("a number");
+    assert!((step - 0.3).abs() < 1e-6, "{controller}");
+    let normal = json!({ "normal": [0.0, 1.0] });
+    assert_eq!(component(&harness, "OneWay"), normal);
+    assert_eq!(component(&harness, "PassOneWay"), json!({}));
+    expect_read_by_a_2d_game(&harness);
+}
+
+/// Checks that the registry of a 2D game spawns the open scene without a warning.
+fn expect_read_by_a_2d_game(harness: &Shell) {
     let mut registry = vibe_engine::component_registry();
     vibe_engine::register_physics_2d(&mut registry);
     let mut world = vibe_core::World::new();

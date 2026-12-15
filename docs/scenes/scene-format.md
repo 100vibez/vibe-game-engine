@@ -529,6 +529,7 @@ A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register
 |---|---|
 | `RigidBody2d` | As `RigidBody` |
 | `Collider2d` | `shape`, and optionally `sensor`, `friction`, `restitution` and `density`, as `Collider` |
+| `CharacterController2d` | As `CharacterController`, in the units of the game ([A character in 2D](../systems/physics.md#a-character-in-2d)) |
 | `Velocity2d` | Optionally `linear`, two numbers, and `angular`, one number in radians a second about z |
 | `GravityScale2d` | A number, as `GravityScale` |
 | `Damping2d` | As `Damping` |
@@ -536,9 +537,11 @@ A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register
 | `Ccd2d` | As `Ccd` |
 | `CollisionGroups2d` | As `CollisionGroups` |
 | `ExternalForce2d` | Optionally `force`, two numbers, and `torque`, one number |
+| `OneWay` | Optionally `normal`, two numbers, default `[0, 1]`: the collider of the entity is solid only from that side ([One-way colliders](../systems/physics.md#one-way-colliders)) |
+| `PassOneWay` | `{}`: no `OneWay` collider holds the body or the character of the entity |
 | `TileColliders` | Optionally `friction`, and `one_way` (`true` for platforms solid from above only): the [tile layer](#tilelayer) of the entity is solid ([Colliders from tile maps](../systems/physics.md#colliders-from-tile-maps)) |
 
-A field that is left out takes the default of the `vibe-physics-2d` type, or of `TileColliders`. `ExternalImpulse2d` is not in a scene, as `ExternalImpulse` is not.
+A field that is left out takes the default of the `vibe-physics-2d` type, or of `TileColliders`. `OneWay`, `PassOneWay` and `TileColliders` have no 3D form, so their names have no `2d` ([ADR-0115](../decisions/ADR-0115-the-2d-character-and-one-way-colliders-in-scenes-and-the-editor.md)). `ExternalImpulse2d` is not in a scene, as `ExternalImpulse` is not; nor are `CharacterMotion` and `CharacterState`, which the game sets and reads while it runs.
 
 | Shape | Data |
 |---|---|
@@ -550,11 +553,16 @@ A field that is left out takes the default of the `vibe-physics-2d` type, or of 
 | `Segments` | `segments`: a list of pairs of points, `[[[0, 0], [4, 0]], [[4, 0], [4, 2]]]` |
 | `Triangle` | `a`, `b`, `c` |
 
-The layer of the ground of `examples/platformer/assets/level.vscene`:
+The layers of the ground and of the planks of `examples/platformer/assets/level.vscene`:
 
 ```json
 "TileLayer": { "map": "level/ground.vtiles", "sheet": "sprites/tiles.vsheet" },
 "TileColliders": { "friction": 0.0 }
+```
+
+```json
+"TileLayer": { "map": "level/planks.vtiles", "sheet": "sprites/tiles.vsheet" },
+"TileColliders": { "friction": 0.0, "one_way": true }
 ```
 
 A game that did not register them gets a warning for each of these names, as for any name that is not registered, and a 3D game's registry stays without them. A program that spawns scenes without `Game` calls `vibe_engine::register_physics_2d` on its registry.

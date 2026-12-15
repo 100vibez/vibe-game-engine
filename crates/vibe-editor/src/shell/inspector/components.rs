@@ -45,15 +45,19 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
     match name {
         "Mesh" => (icons::MESH, tokens::KIND_MESH),
         "Material" => (icons::MATERIAL, tokens::KIND_MATERIAL),
-        "Collider" | "Collider2d" | "TileColliders" => (icons::COLLIDER, tokens::STATE_SUCCESS),
-        "RigidBody" | "RigidBody2d" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
+        "Collider" | "Collider2d" | "TileColliders" | "OneWay" => {
+            (icons::COLLIDER, tokens::STATE_SUCCESS)
+        }
+        "RigidBody" | "RigidBody2d" | "PassOneWay" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
         "Camera" | "CameraExposure" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
         "DirectionalLight" => (icons::DIRECTIONAL_LIGHT, tokens::KIND_LIGHT),
         "PointLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),
         "SpotLight" => (icons::SPOT_LIGHT, tokens::KIND_LIGHT),
         "Skybox" => (icons::SKY, tokens::KIND_SKY),
         "AudioSource" | "AudioListener" => (icons::AUDIO_SOURCE, tokens::KIND_SOUND),
-        "CharacterController" => (icons::CHARACTER, tokens::KIND_CHARACTER),
+        "CharacterController" | "CharacterController2d" => {
+            (icons::CHARACTER, tokens::KIND_CHARACTER)
+        }
         "Sprite" | "SpriteAnimation" => (icons::TEXTURE, tokens::KIND_TEXTURE),
         _ => (icons::SCRIPT, tokens::TEXT_SECONDARY),
     }

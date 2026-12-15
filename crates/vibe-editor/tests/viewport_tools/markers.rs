@@ -229,3 +229,35 @@ fn req_editor_158_the_gizmos_menu_matches_the_snapshot() {
     let options = SnapshotOptions::new().max_failed_pixels(TEXT_EDGE_PIXELS);
     harness.snapshot_options("viewport_gizmos_menu", &options);
 }
+
+/// REQ-EDITOR-149 and REQ-EDITOR-110: an entity whose only collider is 2D is a collider, and
+/// a character of 2D a character, as of 3D: the wall alone and the character have markers,
+/// the shape of the crate, which draws, has none, and the Inspector names their kinds.
+#[test]
+fn req_editor_149_a_collider_of_2d_has_the_marker_of_one_of_3d() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut session = session(&dir, &[("Crate", Transform::default())]);
+    let crate_id = id_in(&session, "Crate");
+    let document = session.active_document_mut().expect("a scene is open");
+    let wall = document.spawn("Wall").position(1.5, 0.0, 0.0);
+    let collider = serde_json::json!({ "shape": { "Box": { "half_extents": [0.5, 1.0] } } });
+    let wall = wall.component("Collider2d", &collider);
+    let wall = wall.component("RigidBody2d", &"Fixed").build();
+    let shape = document.spawn("Crate Shape").parent(crate_id);
+    shape.component("Collider2d", &collider).build();
+    let player = document.spawn("Player").position(-1.5, 0.0, 0.0);
+    let player = player.component("Collider2d", &collider);
+    let player = player.component("CharacterController2d", &serde_json::json!({}));
+    let player = player.build();
+    session.gizmo_mode = GizmoMode::Select;
+    session.camera.distance = 8.0;
+    let mut harness = harness(session);
+
+    let expected: BTreeSet<String> = ["Player", "Wall"].map(str::to_owned).into();
+    assert_eq!(marked(&harness), expected);
+    for (entity, kind) in [(wall, "Kind Collider"), (player, "Kind Character")] {
+        harness.state_mut().session.set_selection(vec![entity]);
+        harness.run();
+        harness.get_by_label(kind);
+    }
+}

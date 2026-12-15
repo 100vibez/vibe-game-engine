@@ -9,11 +9,11 @@ use vibe_scene::EntityData;
 
 use crate::preferences::MarkerGroup;
 use crate::session::Lineage;
-use crate::shell::hierarchy::{is_sensor, Kind};
+use crate::shell::hierarchy::{is_sensor, Kind, COLLIDERS};
 
 /// The components that give an entity no more than a part in physics: a shape that collides,
-/// and how it moves.
-const PHYSICS: [&str; 9] = [
+/// and how it moves, in 3D and in 2D (ADR-0115).
+const PHYSICS: [&str; 20] = [
     "Collider",
     "RigidBody",
     "Velocity",
@@ -23,6 +23,17 @@ const PHYSICS: [&str; 9] = [
     "Ccd",
     "CollisionGroups",
     "ExternalForce",
+    "Collider2d",
+    "RigidBody2d",
+    "Velocity2d",
+    "GravityScale2d",
+    "Damping2d",
+    "LockedAxes2d",
+    "Ccd2d",
+    "CollisionGroups2d",
+    "ExternalForce2d",
+    "OneWay",
+    "PassOneWay",
 ];
 
 /// Whether `entity`, which draws nothing itself, gets a marker. `kind` is its kind and
@@ -42,14 +53,15 @@ pub(super) fn has_marker(entity: &EntityData, kind: Kind, lineage: Lineage) -> b
     !(lineage.draws_above && is_physics_shape(entity))
 }
 
-/// Whether `entity` is a shape of physics and nothing else: a collider that is not a sensor,
-/// with only the components of physics.
+/// Whether `entity` is a shape of physics and nothing else: a collider of 3D or 2D that is not
+/// a sensor, with only the components of physics.
 fn is_physics_shape(entity: &EntityData) -> bool {
     let components = &entity.components;
     let physics = components
         .keys()
         .all(|name| PHYSICS.contains(&name.as_str()));
-    components.contains_key("Collider") && !is_sensor(entity) && physics
+    let collider = COLLIDERS.iter().any(|name| components.contains_key(*name));
+    collider && !is_sensor(entity) && physics
 }
 
 /// The group of the Gizmos menu that the marker of `entity`, of the kind `kind`, is in.
@@ -153,6 +165,24 @@ mod tests {
         // A collider with a part in the game is more than a shape.
         let pickup = [("Collider", json!({})), ("Pickup", json!({}))];
         assert!(marked(&pickup, Kind::GAME, IN_SOMETHING_THAT_DRAWS));
+    }
+
+    #[test]
+    fn req_editor_149_a_collider_of_2d_is_marked_as_one_of_3d() {
+        let shape = [
+            ("Collider2d", json!({})),
+            ("RigidBody2d", json!("Fixed")),
+            ("OneWay", json!({})),
+        ];
+        assert!(!marked(&shape, Kind::Collider, IN_SOMETHING_THAT_DRAWS));
+        assert!(marked(&shape, Kind::Collider, ALONE));
+        let trigger = [("Collider2d", json!({ "sensor": true }))];
+        assert!(marked(&trigger, Kind::Trigger, IN_SOMETHING_THAT_DRAWS));
+        let player = [
+            ("CharacterController2d", json!({})),
+            ("Collider2d", json!({})),
+        ];
+        assert!(marked(&player, Kind::Character, IN_SOMETHING_THAT_DRAWS));
     }
 
     #[test]

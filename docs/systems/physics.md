@@ -451,9 +451,9 @@ The systems of each crate are in a group of `vibe_core::PhysicsSystems`: `Dim3` 
 
 `vibe-engine` does not re-export the 2D crate, so a game that does not use it does not build `rapier2d`. A game that wants it depends on `vibe-physics-2d`. The tests are in `crates/vibe-physics-2d/src/tests/` ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 
-The example `examples/platformer` is a small game with it: a character that runs and jumps on the colliders of a tile map.
+The example `examples/platformer` is a small game with it: a [character](#a-character-in-2d) that runs and jumps on the colliders of a tile map, and drops through its planks, which are solid only from above.
 
-**In a scene file and the editor.** A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register_physics_2d()` reads the 2D components from its scenes, each under the name of its 3D form with `2d` at the end: `RigidBody2d`, `Collider2d`, `Velocity2d`, `GravityScale2d`, `Damping2d`, `LockedAxes2d`, `Ccd2d`, `CollisionGroups2d` and `ExternalForce2d`, and `TileColliders` below ([ADR-0112](../decisions/ADR-0112-physics-in-2d-in-scene-files.md)). The editor offers them in Add Component, as "Collider 2D" and so on. The registry of a 3D game stays without them. A 2D body of a scene has the transform of any entity, turned about z only ([Scene Format](../scenes/scene-format.md#transform)). [Scene Format](../scenes/scene-format.md#physics-in-2d) has the data of each.
+**In a scene file and the editor.** A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register_physics_2d()` reads the 2D components from its scenes, each under the name of its 3D form with `2d` at the end: `RigidBody2d`, `Collider2d`, `CharacterController2d`, `Velocity2d`, `GravityScale2d`, `Damping2d`, `LockedAxes2d`, `Ccd2d`, `CollisionGroups2d` and `ExternalForce2d`; `OneWay`, `PassOneWay` and `TileColliders`, which have no 3D form, keep their names ([ADR-0112](../decisions/ADR-0112-physics-in-2d-in-scene-files.md), [ADR-0115](../decisions/ADR-0115-the-2d-character-and-one-way-colliders-in-scenes-and-the-editor.md)). The editor offers them in Add Component, as "Collider 2D" and so on, and shows an entity with a `Collider2d` or a `CharacterController2d` in the Hierarchy and the Viewport as one with the 3D component. The registry of a 3D game stays without them. A 2D body of a scene has the transform of any entity, turned about z only ([Scene Format](../scenes/scene-format.md#transform)). [Scene Format](../scenes/scene-format.md#physics-in-2d) has the data of each.
 
 ```json
 "RigidBody2d": "Dynamic",
@@ -522,7 +522,7 @@ To drop through a platform:
 - A character asks for `CharacterMotion::drop`. The next step uses it, as `jump`: when the character stands on one-way ground it falls through it, and `drop` is set back to `false` either way.
 - Any body or character with `PassOneWay` is held by no one-way collider. When the game removes it, a body that is partly in a one-way collider goes on through it.
 
-`TileColliders::default().one_way()` makes a layer of platforms: its colliders are only the upper edges of its solid tiles, each with `OneWay`.
+`TileColliders::default().one_way()` makes a layer of platforms: its colliders are only the upper edges of its solid tiles, each with `OneWay`. The planks of `examples/platformer` are such a layer; its character asks for `drop` when the jump key is pressed with the down key held, and for `jump` as well, which it makes on solid ground.
 
 Ray and shape casts of `PhysicsWorld` hit one-way colliders from every side.
 
@@ -575,7 +575,7 @@ The colliders are the outline of the solid tiles, in straight pieces as long as 
 | The file of the tiles, `tile_size`, `friction` or the `Transform` of the layer change | All colliders again |
 | The layer loses `TileColliders`, or is removed | None: its colliders are removed |
 
-A scene file gives a layer the component as `"TileColliders": { "friction": 0.0 }`, as the ground of `examples/platformer/assets/level.vscene` has it, when the game calls `Game::register_physics_2d()`; the game adds the plugins in code.
+A scene file gives a layer the component as `"TileColliders": { "friction": 0.0 }`, as the ground of `examples/platformer/assets/level.vscene` has it (its planks add `"one_way": true`), when the game calls `Game::register_physics_2d()`; the game adds the plugins in code.
 
 All tiles of a layer are solid. A level whose solid tiles and other tiles mix is two layers, one with `TileColliders` and one without, as the ground and the plants of `examples/platformer` are. The colliders are segments, so a body that is put inside the solid tiles is not pushed out of them; one that is partly inside is pushed out to the nearer side.
 
@@ -587,7 +587,6 @@ On one development machine, in a test build, a map of 256 × 256 tiles takes 2 t
 
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
-- **`examples/platformer` does not use the character controller of 2D yet.** It moves a dynamic box in its own code.
-- **One-way colliders are in 2D only**, and the scene registry does not have `OneWay`, `PassOneWay` or the 2D character components yet.
+- **One-way colliders are in 2D only.**
 - **There are no joints.**
 - **`point_intersections` takes no filter**, and there is no query for every collider on a ray or in a shape.
