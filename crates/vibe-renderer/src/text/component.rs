@@ -66,7 +66,8 @@ pub struct TextLook {
     /// The colour, linear RGBA, as the colours of materials are. On the screen, exposure
     /// and tone mapping do not change it.
     pub color: [f32; 4],
-    /// How the lines are placed in the width of the text.
+    /// How the lines are placed in the width of the text: [`width`](Self::width), or that of
+    /// the longest line without one.
     pub align: TextAlign,
     /// The width at which lines break, between words where it can. `None` for a text whose
     /// lines break only at `\n`; its width is that of its longest line.
