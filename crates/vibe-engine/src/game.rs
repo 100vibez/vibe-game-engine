@@ -317,12 +317,13 @@ impl Game {
     /// folder, the game writes the packs of its project there ([`Game::build_packs`]) and
     /// returns, or ends the process with the exit code 1 when they cannot be built
     /// (ADR-0034). When [`START_SCENE`] names a scene file, the game starts on it
-    /// (ADR-0033).
+    /// (ADR-0033). When [`EDITOR_CHANNEL`](crate::EDITOR_CHANNEL) is set, the game plays in
+    /// the editor's Viewport without a window, until the editor closes the channel (ADR-0076).
     pub fn run(self) {
         if self.write_component_types_if_asked() || self.build_packs_if_asked() {
             return;
         }
-        self.into_app().run();
+        crate::editor_channel::run_app(self.into_app());
     }
 
     /// Puts the game together and gives its [`App`], without opening a window.
