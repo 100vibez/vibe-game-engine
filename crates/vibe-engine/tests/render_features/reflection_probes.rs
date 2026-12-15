@@ -170,9 +170,9 @@ fn near(found: Vec3, expected: Vec3, part: f32) -> bool {
     (found - expected).abs().max_element() <= part * expected.max_element()
 }
 
-// REQ-RND-059, criterion 1
+// REQ-RND-060, criterion 1
 #[test]
-fn req_rnd_059_a_mirror_floor_shows_the_walls_and_not_the_sky() {
+fn req_rnd_060_a_mirror_floor_shows_the_walls_and_not_the_sky() {
     let mut scene = glowing_room(metal(0.05));
     let mut without = require_gpu!(lit_by_sky(&scene, RenderConfig::default()));
     let before = shoot(&mut without, SETTLED, "mirror_without");
@@ -201,9 +201,9 @@ fn req_rnd_059_a_mirror_floor_shows_the_walls_and_not_the_sky() {
     }
 }
 
-// REQ-RND-059, criterion 2
+// REQ-RND-060, criterion 2
 #[test]
-fn req_rnd_059_a_metal_ball_shows_each_wall_on_its_side() {
+fn req_rnd_060_a_metal_ball_shows_each_wall_on_its_side() {
     let target = Vec3::new(0.0, 0.8, 0.0);
     let mut scene = glowing_room_from((EYE, target), matte(0.5, 0.5, 0.5));
     scene.sphere(Vec3::new(0.0, 0.8, 0.0), 1.0, metal(0.05));
@@ -250,9 +250,9 @@ fn bright_middle(
     (count > 0.0).then(|| (sum.0 / count + 0.5, sum.1 / count + 0.5))
 }
 
-// REQ-RND-059, criterion 3
+// REQ-RND-060, criterion 3
 #[test]
-fn req_rnd_059_a_mark_is_mirrored_where_it_is_calculated_to_be() {
+fn req_rnd_060_a_mark_is_mirrored_where_it_is_calculated_to_be() {
     let mark = Vec3::new(1.0, 1.2, -HALF);
     let eyes = [EYE, Vec3::new(-1.5, 2.2, 2.0)];
     for (index, eye) in eyes.into_iter().enumerate() {
@@ -274,9 +274,9 @@ fn req_rnd_059_a_mark_is_mirrored_where_it_is_calculated_to_be() {
     }
 }
 
-// REQ-RND-059, criterion 4
+// REQ-RND-060, criterion 4
 #[test]
-fn req_rnd_059_screen_reflections_keep_the_colour_of_the_wall() {
+fn req_rnd_060_screen_reflections_keep_the_colour_of_the_wall() {
     let mut scene = glowing_room_from((EYE, Vec3::new(-1.5, 0.5, -1.0)), metal(0.2));
     room_probe(&mut scene);
     let wall = Vec3::new(-HALF, 1.2, -1.5);
@@ -294,9 +294,9 @@ fn req_rnd_059_screen_reflections_keep_the_colour_of_the_wall() {
     );
 }
 
-// REQ-RND-059, criterion 5
+// REQ-RND-060, criterion 5
 #[test]
-fn req_rnd_059_outside_the_box_nothing_changes() {
+fn req_rnd_060_outside_the_box_nothing_changes() {
     let mut scene = glowing_room(metal(0.05));
     let mut without = require_gpu!(lit_by_sky(&scene, RenderConfig::default()));
     let before = shoot(&mut without, SETTLED, "outside_without");
@@ -310,9 +310,9 @@ fn req_rnd_059_outside_the_box_nothing_changes() {
     );
 }
 
-// REQ-RND-060, criterion 1
+// REQ-RND-061, criterion 1
 #[test]
-fn req_rnd_060_a_new_probe_is_read_within_seven_frames() {
+fn req_rnd_061_a_new_probe_is_read_within_seven_frames() {
     let mut scene = glowing_room(metal(0.05));
     room_probe(&mut scene);
     let mut renderer = require_gpu!(lit_by_sky(&scene, RenderConfig::default()));
@@ -352,9 +352,9 @@ fn lamp_room() -> (TestScene, HeadlessRenderer) {
     (scene, renderer)
 }
 
-// REQ-RND-060, criterion 2
+// REQ-RND-061, criterion 2
 #[test]
-fn req_rnd_060_a_lamp_that_goes_out_takes_its_reflection_with_it() {
+fn req_rnd_061_a_lamp_that_goes_out_takes_its_reflection_with_it() {
     let _gpu =
         require_gpu!(TestScene::new(Vec3::ONE, Vec3::ZERO).renderer(&RenderConfig::default()));
     let (scene, mut renderer) = lamp_room();
@@ -375,9 +375,9 @@ fn req_rnd_060_a_lamp_that_goes_out_takes_its_reflection_with_it() {
     );
 }
 
-// REQ-RND-060, criterion 3
+// REQ-RND-061, criterion 3
 #[test]
-fn req_rnd_060_a_still_scene_draws_no_side() {
+fn req_rnd_061_a_still_scene_draws_no_side() {
     let mut scene = glowing_room(metal(0.05));
     room_probe(&mut scene);
     let mut renderer = require_gpu!(lit_by_sky(&scene, RenderConfig::default()));
@@ -453,9 +453,9 @@ fn two_rooms(view: (Vec3, Vec3), floor: Material) -> TestScene {
     scene
 }
 
-// REQ-RND-060, criterion 4
+// REQ-RND-061, criterion 4
 #[test]
-fn req_rnd_060_walking_between_boxes_shows_no_jump() {
+fn req_rnd_061_walking_between_boxes_shows_no_jump() {
     let view = (Vec3::new(-2.5, 1.2, 0.0), Vec3::new(1.5, 0.0, 0.0));
     let scene = two_rooms(view, metal(0.35));
     let mut renderer = require_gpu!(lit_by_sky(&scene, RenderConfig::default()));
@@ -473,9 +473,9 @@ fn req_rnd_060_walking_between_boxes_shows_no_jump() {
     }
 }
 
-// REQ-RND-061, criterion 1
+// REQ-RND-062, criterion 1
 #[test]
-fn req_rnd_061_a_scene_without_a_probe_has_no_probe_pass() {
+fn req_rnd_062_a_scene_without_a_probe_has_no_probe_pass() {
     let scene = glowing_room(metal(0.05));
     let mut renderer = require_gpu!(lit_by_sky(&scene, RenderConfig::default()));
     renderer.run(2).expect("frames should render");

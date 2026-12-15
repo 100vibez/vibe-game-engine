@@ -1,4 +1,4 @@
-# REQ-RND-060: Reflection probes follow changes of the scene and of the light, without drawing every frame
+# REQ-RND-060: Smooth surfaces inside a reflection probe's box mirror the room, in its colours and in its place
 
 | Field | Value |
 |---|---|
@@ -7,22 +7,25 @@
 | Priority | High |
 | Status | Implemented |
 | Source | Issue #763; `docs/decisions/ADR-0095-reflection-probes.md` |
-| Crates | `vibe-renderer`, `vibe-engine` |
+| Crates | `vibe-renderer`, `vibe-scene`, `vibe-engine` |
 
 ## Requirement
 
-A reflection probe SHALL be drawn again after its box, a still object, the colour of a still surface, a light or the sky changed, one side in a frame at most, and SHALL NOT be drawn while nothing of these changes; walking from one box into another SHALL show no jump.
+A smooth surface inside the box of a `ReflectionProbe` SHALL mirror what the probe sees from the middle of its box, read in the direction in which the reflected ray meets the box, in place of the sky; and the reflections on the screen SHALL take away the colour that the surface added, not that of the sky.
 
 ## Rationale
 
-A probe that is drawn once shows a lamp that is switched off as still burning. A probe that is drawn in every frame costs a drawing of the scene in every frame. Boxes overlap where rooms meet, and a reflection that switches from one probe to the next at a line is seen as a jump.
+Without probes, a smooth surface mirrors the sky, dimmed by the light probes (`light_around` in `surface/indirect_probes.wgsl`). In a closed room that is the wrong content: a polished floor shows the colour of the sky, and the bright horizon of the sky shows as white strips along the foot of the walls (the room of the demo, #827). The screen-space reflections cover only what is in the picture, and where they hit they take away the colour of the sky (`ssr_resolve.wgsl`), which next to a coloured wall is the wrong colour.
 
 ## Acceptance criteria
 
-1. After the first probe appears in a scene, it is read within 7 frames.
-2. After a lamp that lights the room is switched off, the reflection of the wall that it lit loses at least 90 % of the change within 7 frames for a single probe.
-3. After the probe is read, 30 frames in which nothing changes draw no side of it (the number of draw calls of the frame is that of a frame without the capture).
-4. In two rooms side by side with a door between them and a probe in each, along a line through the door in 21 steps of 0.1 m, no step changes the light of a metal floor with a roughness of 0.35 by more than 25 %. (Without the border, the gap between the boxes shows the sky, a step of 60 %.)
+The room of the criteria is closed, 6 × 3 × 6 m inside, with walls that glow with a known light and have no colour of their own (albedo 0), a sky of the same light everywhere 4 times brighter than the brightest wall, no other light, screen-space reflections off unless named. A probe's box is the inside of the room, with a border of 0.5 m.
+
+1. A floor of white metal with a roughness of 0.05 shows, at the pixels where it mirrors the middle of the red wall, of the green wall and of the blue ceiling, the light of that wall within 10 % in each channel (the reference: a mirror of white metal reflects what it sees, REQ-RND-019). Without the probe it shows the sky, more than twice as bright.
+2. A smooth metal ball in the middle of the room shows red on the side of the red wall and green on the side of the green wall (one channel more than 3 times the other), and no pixel of it is as bright as half the sky.
+3. A square mark that glows on a wall is mirrored in the floor where the reflection of the mark can be calculated to be, within 3 pixels at 480 × 270, seen from two places of the camera.
+4. With screen-space reflections on, a floor of white metal with a roughness of 0.2 shows the red wall within 10 % in each channel, where the rays hit the wall: the resolve pass takes away the red that the surface added, not the white of the sky.
+5. Outside every box, a surface mirrors what it did without probes.
 
 ## Verification
 
@@ -30,11 +33,12 @@ Tests in `crates/vibe-engine/tests/render_features/reflection_probes.rs`.
 
 | Criterion | Test |
 |---|---|
-| 1 | `req_rnd_060_a_new_probe_is_read_within_seven_frames` |
-| 2 | `req_rnd_060_a_lamp_that_goes_out_takes_its_reflection_with_it` |
-| 3 | `req_rnd_060_a_still_scene_draws_no_side` |
-| 4 | `req_rnd_060_walking_between_boxes_shows_no_jump` |
+| 1 | `req_rnd_060_a_mirror_floor_shows_the_walls_and_not_the_sky` |
+| 2 | `req_rnd_060_a_metal_ball_shows_each_wall_on_its_side` |
+| 3 | `req_rnd_060_a_mark_is_mirrored_where_it_is_calculated_to_be` |
+| 4 | `req_rnd_060_screen_reflections_keep_the_colour_of_the_wall` |
+| 5 | `req_rnd_060_outside_the_box_nothing_changes` |
 
 ## Notes
 
-With light probes on, the light that they settle into after a change reaches the probes in a second capture two seconds after the last change (ADR-0095).
+Parallax correction for a box (Lagarde and Zanuttini 2012) is exact for a mirror, for a point on the box. Objects inside the room are mirrored as if they stood on its walls; rough surfaces read blurred levels with the same direction.

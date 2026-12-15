@@ -176,9 +176,9 @@ mod tests {
         (0..frames).map(|_| schedule.next()).collect()
     }
 
-    // REQ-RND-060, criterion 1
+    // REQ-RND-061, criterion 1
     #[test]
-    fn req_rnd_060_a_new_probe_is_drawn_side_by_side_and_filtered_in_seven_frames() {
+    fn req_rnd_061_a_new_probe_is_drawn_side_by_side_and_filtered_in_seven_frames() {
         let mut schedule = Schedule::default();
         assert_eq!(schedule.place(&[place(0.0, 1.0)]), 1);
         let drawing: Vec<_> = (0..6)
@@ -193,9 +193,9 @@ mod tests {
         assert!(schedule.rests());
     }
 
-    // REQ-RND-060, criterion 3
+    // REQ-RND-061, criterion 3
     #[test]
-    fn req_rnd_060_a_probe_is_not_drawn_while_nothing_changes() {
+    fn req_rnd_061_a_probe_is_not_drawn_while_nothing_changes() {
         let mut schedule = Schedule::default();
         schedule.place(&[place(0.0, 1.0)]);
         run(&mut schedule, 14);

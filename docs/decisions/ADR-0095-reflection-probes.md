@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-15 |
-| Serves | REQ-RND-059, REQ-RND-060, REQ-RND-061. Issue #763; step 10 of `devlog/roadmap/render-engine.md` |
+| Serves | REQ-RND-060, REQ-RND-061, REQ-RND-062. Issue #763; step 10 of `devlog/roadmap/render-engine.md` |
 
 ## Context
 
@@ -94,5 +94,5 @@ Option 1 for each.
 - Light that changes in every frame (a sun that moves, an exposure that adapts) captures one side in every frame, as long as it changes.
 - What a probe cannot show: moving objects, transparent objects, the shadow of the sun where the cascades around the camera do not reach, and anything outside its box in the wrong place. A box that reaches through a wall brings the next room. The editor does not show the boxes yet (a follow-up issue).
 - 16 probes cost 16.8 MB, and each lit pixel tests the 16 boxes.
-- Cost and memory are limits of REQ-RND-061, measured there: 1.05 MB per probe and 1.11 MB for drawing them; in Sponza at 2560 × 1440 on the M5, 0.43 ms more in a frame that draws no side (the limit of 0.3 ms is missed) and 1.1 ms more in a frame that draws one.
+- Cost and memory are limits of REQ-RND-062, measured there: 1.05 MB per probe and 1.11 MB for drawing them; in Sponza at 2560 × 1440 on the M5, 0.43 ms more in a frame that draws no side (the limit of 0.3 ms is missed) and 1.1 ms more in a frame that draws one.
 - The resolve pass of the reflections on the screen reads an empty set of probes in a frame without them: one buffer and one texture more in its first frame, and the same pictures.

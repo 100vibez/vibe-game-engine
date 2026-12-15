@@ -212,7 +212,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn req_rnd_061_a_probe_takes_at_most_its_memory() {
+    fn req_rnd_062_a_probe_takes_at_most_its_memory() {
         assert!(probe_bytes() <= 1_100_000, "{} bytes", probe_bytes());
         assert!(capture_bytes() <= 1_200_000, "{} bytes", capture_bytes());
     }

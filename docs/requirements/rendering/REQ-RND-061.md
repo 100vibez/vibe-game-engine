@@ -1,40 +1,40 @@
-# REQ-RND-061: Reflection probes cost nothing without a probe, and stay within limits of time and memory with one
+# REQ-RND-061: Reflection probes follow changes of the scene and of the light, without drawing every frame
 
 | Field | Value |
 |---|---|
 | ID | REQ-RND-061 |
 | Area | Rendering |
-| Priority | Medium |
+| Priority | High |
 | Status | Implemented |
-| Source | Issue #763; `docs/decisions/ADR-0095-reflection-probes.md`; ADR-0007 |
+| Source | Issue #763; `docs/decisions/ADR-0095-reflection-probes.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement
 
-A scene without a reflection probe SHALL be drawn as before, and a scene with probes SHALL stay within the limits of time and memory below.
+A reflection probe SHALL be drawn again after its box, a still object, the colour of a still surface, a light or the sky changed, one side in a frame at most, and SHALL NOT be drawn while nothing of these changes; walking from one box into another SHALL show no jump.
 
 ## Rationale
 
-ADR-0007: the limits are set before the code. Lagarde (2012) reports 128 texels per side for glossy reflections, and a cost per pixel that grows with each cube map read. The issue asks that no frame gets long while a probe is drawn.
+A probe that is drawn once shows a lamp that is switched off as still burning. A probe that is drawn in every frame costs a drawing of the scene in every frame. Boxes overlap where rooms meet, and a reflection that switches from one probe to the next at a line is seen as a jump.
 
 ## Acceptance criteria
 
-1. Without a probe, `scripts/same_pictures.sh` finds every byte equal, and the frame has no pass for probes.
-2. A probe takes at most 1.1 MB of the GPU; the pass at most 1.2 MB more for capturing.
-3. On an Apple M5 at 2560 × 1440, in Intel Sponza with all effects of the demo on and one probe around the camera, whole frames by the clock, the median of 300 frames: a frame that draws no side is at most 0.3 ms longer than without the probe, and a frame that draws a side or filters is at most 2 ms longer.
+1. After the first probe appears in a scene, it is read within 7 frames.
+2. After a lamp that lights the room is switched off, the reflection of the wall that it lit loses at least 90 % of the change within 7 frames for a single probe.
+3. After the probe is read, 30 frames in which nothing changes draw no side of it (the number of draw calls of the frame is that of a frame without the capture).
+4. In two rooms side by side with a door between them and a probe in each, along a line through the door in 21 steps of 0.1 m, no step changes the light of a metal floor with a roughness of 0.35 by more than 25 %. (Without the border, the gap between the boxes shows the sky, a step of 60 %.)
 
 ## Verification
 
-| Criterion | Check |
+Tests in `crates/vibe-engine/tests/render_features/reflection_probes.rs`.
+
+| Criterion | Test |
 |---|---|
-| 1 | `scripts/same_pictures.sh`, and the test `req_rnd_061_a_scene_without_a_probe_has_no_probe_pass` in `crates/vibe-engine/tests/render_features/reflection_probes.rs` |
-| 2 | Inspection of the sizes in `crates/vibe-renderer/src/reflection_probes/` and the unit test `req_rnd_061_a_probe_takes_at_most_its_memory` |
-| 3 | Measured with `vibe-benchmark` on the M5; the numbers in the notes |
+| 1 | `req_rnd_061_a_new_probe_is_read_within_seven_frames` |
+| 2 | `req_rnd_061_a_lamp_that_goes_out_takes_its_reflection_with_it` |
+| 3 | `req_rnd_061_a_still_scene_draws_no_side` |
+| 4 | `req_rnd_061_walking_between_boxes_shows_no_jump` |
 
 ## Notes
 
-Measured on the Apple M5 at 2560 × 1440, Intel Sponza with the settings of its viewer, the camera still in the courtyard, one probe of 28 × 14 × 12 m around it: the median of 300 frames by the clock, after 450 frames of warming up, eight runs alternating with and without the probe (one run without it, at 39 ms, was left out as disturbed).
-
-- **Frames that draw no side** (criterion 3, first part): 0.24 to 0.77 ms longer, a median of 0.43 ms. **The limit of 0.3 ms is missed.** Each lit pixel tests the box and reads the cube array once more; which part of the 0.4 ms that is has not been measured.
-- **Frames while a light changes in every frame**, so that a side is drawn in each and every seventh frame filters: 0.93 to 1.24 ms longer than the same frames without the probe, a median of 1.1 ms. Within the limit of 2 ms.
-- Memory (criterion 2): 1,047,552 bytes for a probe, 1,114,096 bytes for drawing them (`reflection_probes/mod.rs`).
+With light probes on, the light that they settle into after a change reaches the probes in a second capture two seconds after the last change (ADR-0095).
