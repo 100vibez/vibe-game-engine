@@ -148,6 +148,35 @@ The output is opened when the first `AudioSource` appears, so an app without sou
 
 **Without a sound device**, as in CI, the engine runs, plays nothing, and the log says once: "No sound is played: there is no sound output" ([REQ-AUDIO-005](../requirements/audio/REQ-AUDIO-005.md)). `AudioOutput::status` is then `None`.
 
+**The buffer of the device.** The device thread asks the engine for a buffer of samples at a time, and the driver keeps about three buffers queued, so a sound is heard some buffers after the frame that starts it. `AudioSettings::device_buffer` chooses the size ([REQ-AUDIO-008](../requirements/audio/REQ-AUDIO-008.md), [ADR-0122](../decisions/ADR-0122-the-buffer-of-the-sound-device.md)):
+
+| `DeviceBuffer` | What it does |
+|---|---|
+| `Frames(n)` | `n` frames. The default is `DEFAULT_DEVICE_BUFFER`: 512 on Linux and macOS, 1024 on Windows and other systems |
+| `System` | The size that the system chooses for the device |
+
+A size that the device does not take gives the size that the system chooses, and the log says so once. A game whose sound has gaps on a slow machine asks for more frames:
+
+```rust
+use vibe_engine::audio::{AudioSettings, DeviceBuffer};
+
+let settings = AudioSettings {
+    device_buffer: DeviceBuffer::Frames(1024),
+    ..AudioSettings::default()
+};
+```
+
+Measured on Linux (PipeWire 1.6 through its ALSA plugin, 48 kHz), idle and with the machine loaded by a build and busy threads, with `latency_of_each_device_buffer` in `crates/vibe-audio/tests/latency.rs`:
+
+| Buffer | From the request to the first pull, median | From the device thread to the device | From the request to the sound | Gaps under load |
+|---|---|---|---|---|
+| 256 | 2.5 ms | 16 ms | 18 ms | 2 in 8 runs |
+| **512, the default** | 4.4 ms | 32 ms | **36 ms**, about two frames at 60 frames a second | none |
+| 1024 | 13 ms | 64 ms | 77 ms | 1 in 8 runs |
+| 2048, what the engine asked for before | 29 ms | 128 ms | 157 ms | none |
+
+macOS and Windows are not measured yet (issue #954): their defaults follow what their systems do. The test is ignored by default, as it needs a sound device; `cargo test -p vibe-audio --test latency -- --ignored --nocapture` runs it, and `VIBE_AUDIO_LOAD=8` adds eight busy threads.
+
 The systems of the plugin run in the phase `Derive`, after `propagate_transforms` has computed the world transforms of the frame, in the group `AudioSystems`. The systems of the assets run before that group, so a sound that becomes loaded in a frame plays in that frame. The plugin reads no file: `AssetPlugin`, also in `DefaultPlugins`, loads the sounds.
 
 | System | What it does |

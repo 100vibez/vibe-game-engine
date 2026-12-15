@@ -155,6 +155,7 @@ fn each_sound_plays_in_the_demo_game() {
     let project = Project::open(Path::new(PROJECT_FOLDER)).expect("the demo opens");
     let output = AudioSettings {
         output: AudioOutputKind::Offline { sample_rate: RATE },
+        ..AudioSettings::default()
     };
     let mut app = game(project).resource(output).into_app();
     let sources: Vec<(String, Entity)> = sounds

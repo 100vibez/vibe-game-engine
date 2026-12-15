@@ -133,6 +133,7 @@ fn req_audio_007_without_an_output_nothing_waits() {
     let mut app = app(&[]);
     app.world_mut().insert_resource(AudioSettings {
         output: AudioOutputKind::Off,
+        ..AudioSettings::default()
     });
     loading(&mut app, LATE);
     let source = spawn(&mut app, AudioSource::new(LATE));
@@ -170,6 +171,7 @@ fn req_audio_007_a_name_that_nothing_loads_does_not_wait() {
     world.insert_resource(Assets::<StreamedSound>::default());
     world.insert_resource(AudioSettings {
         output: AudioOutputKind::Offline { sample_rate: RATE },
+        ..AudioSettings::default()
     });
     app.add_plugin(CorePlugin);
     app.add_plugin(AudioPlugin);
