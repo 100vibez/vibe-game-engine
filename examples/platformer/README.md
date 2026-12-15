@@ -14,8 +14,8 @@ them.
 cargo run -p platformer
 ```
 
-The game starts on a title screen: the level behind it, the camera drifting slowly over it, the
-name of the game, Start and Quit. Choose with the up and down arrows or W and S, and press with
+The game starts on a title screen: the level behind it, the camera drifting slowly over it, and
+on a dark panel the name of the game, Start and Quit, with a line of help below. Choose with the up and down arrows or W and S, and press with
 Enter or the space bar, or click with the mouse.
 
 In the level, run with the left and right arrows, or A and D. Jump with the space bar, the up
@@ -25,7 +25,8 @@ plays and the time of the run is shown; after four seconds the title screen come
 
 Esc pauses the game and shows Resume, Restart and Quit to title; Esc again resumes. While the
 pause menu is shown, the physics, the sprites, the time of the run and the systems of the game
-stand still, and the picture stays behind the menu. The music goes on, 9 dB lower.
+stand still, and the picture stays behind the menu, darkened by half. The music goes on, 9 dB
+lower.
 
 | Key | On a menu | In the level |
 |---|---|---|
@@ -89,7 +90,10 @@ modal: they take only the keys that they use, so the game sees W and S and moves
 them too. The engine draws menus over the picture at the size of the window, so the game sets
 every length of their look to whole pixels of the picture: a pixel of the pictures is 4 pixels
 of a window of 1920 × 1080, so the letters, 8 pixels of the font high, are drawn at 32 pixels,
-the name of the game at 96. The colours are those of the pictures. Quit ends the program
+the name of the game at 96. The colours are those of the pictures. Every panel is opaque, so
+nothing of the level crosses a button or a letter; behind the pause menu a dark layer, a menu
+with an empty label and a panel larger than the screen, covers the picture by half. Quit ends
+the program
 (`EndOnQuit`, which `main` adds): the engine has no way yet for a game to close its window.
 
 **Pause.** `PhysicsConfig::paused` stops the physics and the character controller, and
@@ -167,11 +171,12 @@ the camera, its sprite and the time stand still and the music is lower, Resume, 
 to title. `sounds.rs` checks that each act spawns the source of its sound, that the fanfare
 ends the level and the title screen comes back, that every effect peaks below −1 dBFS and
 starts and ends at silence, and that the engine reads each loop of music at its length to the
-sample. `menu_pictures.rs` draws the title screen and the pause menu in a window of 1920 × 1080
-and checks that the letters have no blurred pixels, where the buttons are and which one is lit,
-and that the picture outside the pause menu stays as it was. In the other tests the character
-falls and lands, walks over the grass at one height, runs and jumps onto a platform, jumps up the crates
-onto the hill, cannot jump in the air, and starts again after a fall; it jumps up through the
+sample. `menu_pictures.rs` draws the title screen at three moments of the drift and the pause
+menu in a window of 1920 × 1080. It checks that the panels show only the colours of the menus,
+so the level does not show through and the letters have no blurred pixels, where the buttons
+are and which one is lit, and that outside the pause menu the picture is the level darkened by
+half. In the other tests the character falls and lands, walks over the grass at one height,
+runs and jumps onto a platform, jumps up the crates onto the hill, cannot jump in the air, and starts again after a fall; it jumps up through the
 planks and lands on them, and drops through them with the down key and the jump, which jump on
 the grass; the ground and the planks have the colliders that the engine makes from their tiles;
 the camera sees 30 × 16.875 units in every window. `picture.rs` walks through the level and

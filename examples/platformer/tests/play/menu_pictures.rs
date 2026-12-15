@@ -4,8 +4,9 @@
 //! `VIBE_REQUIRE_GPU` is set.
 
 use image::{Rgba, RgbaImage};
-use platformer::menus::{PauseMenu, TitleScreen};
-use platformer::pixel_look::linear;
+use platformer::camera::{Drift, DRIFT_SECONDS};
+use platformer::menus::{HelpLine, PauseMenu, TitleScreen};
+use platformer::pixel_look::{linear, DIM};
 use vibe_engine::prelude::*;
 use vibe_engine::render::{HeadlessRenderer, ScreenSize};
 use vibe_engine::ui::{MenuLayout, Rect, ScreenArea};
@@ -24,41 +25,35 @@ const SHADOW: Rgba<u8> = Rgba([26, 28, 44, 255]);
 const LIT: Rgba<u8> = Rgba([177, 62, 83, 255]);
 const LIT_LETTERS: Rgba<u8> = Rgba([255, 205, 117, 255]);
 const BORDER: Rgba<u8> = Rgba([86, 108, 134, 255]);
+const BACK: Rgba<u8> = Rgba([51, 60, 87, 255]);
 
 #[test]
-fn the_title_screen() {
+fn the_title_screen_while_the_camera_drifts() {
     let mut app = on_title();
-    let Some((scene, title)) = draw(&mut app, "title-screen") else {
-        return;
-    };
-    // The name and the line of help: every pixel is the scene, a letter or its shadow, so
-    // the letters have no blurred edges.
-    let (mut letters, mut shadow) = (0, 0);
-    for (x, y, pixel) in title.enumerate_pixels() {
-        if (400..=900).contains(&y) || *pixel == *scene.get_pixel(x, y) {
-            continue;
-        }
-        match *pixel {
-            LETTERS => letters += 1,
-            SHADOW => shadow += 1,
-            other => panic!("a blurred pixel at {x}, {y}: {other:?}"),
-        }
+    let times = [0.0, DRIFT_SECONDS / 4.0, DRIFT_SECONDS / 2.0];
+    for (index, seconds) in times.into_iter().enumerate() {
+        app.world_mut().resource_mut::<Drift>().0 = seconds;
+        let name = format!("title-screen-{index}");
+        let Some((scene, title)) = draw(&mut app, &name) else {
+            return;
+        };
+        // On the panels only their own colours: the level does not show through, and the
+        // letters have no blurred pixels.
+        let card = panel::<TitleScreen>(&mut app);
+        let letters = expect_only_menu_colours(&title, card);
+        assert!(letters > 4000, "{name}: {letters} pixels of letters");
+        expect_only_menu_colours(&title, panel::<HelpLine>(&mut app));
+        let buttons = layout::<TitleScreen>(&mut app);
+        expect_button(&title, buttons[1], LIT, LIT_LETTERS);
+        expect_button(&title, buttons[2], SHADOW, LETTERS);
+        // Around the panels the level is seen as it is.
+        let beside = (card.x as u32 - 8, card.y as u32 + 8);
+        let (there, level) = (
+            title.get_pixel(beside.0, beside.1),
+            scene.get_pixel(beside.0, beside.1),
+        );
+        assert_eq!(there, level, "{name}");
     }
-    assert!(letters > 5000 && shadow > 2000, "{letters} {shadow}");
-    let buttons = layout::<TitleScreen>(&mut app);
-    expect_button(&title, buttons[0], LIT, LIT_LETTERS);
-    expect_button(
-        &title,
-        buttons[1],
-        blend(SHADOW, &scene, buttons[1]),
-        LETTERS,
-    );
-    // The menu has no panel: beside the buttons the scene is seen.
-    let beside = (buttons[0].x as u32 - 8, buttons[0].y as u32 + 8);
-    assert_eq!(
-        title.get_pixel(beside.0, beside.1),
-        scene.get_pixel(beside.0, beside.1)
-    );
 }
 
 #[test]
@@ -72,28 +67,40 @@ fn the_pause_menu_over_the_level() {
     };
     let items = layout::<PauseMenu>(&mut app);
     let panel = panel::<PauseMenu>(&mut app);
-    // Outside the panel the picture of the level stays as it was.
+    // Outside the panel the picture of the level stays as it was, half covered by the dark
+    // layer; inside it only the colours of the menu.
     for (x, y, pixel) in paused.enumerate_pixels() {
         if !panel.contains([x as f32, y as f32]) {
-            assert_eq!(pixel, scene.get_pixel(x, y), "{x}, {y}");
+            let dimmed = blend(SHADOW, DIM, *scene.get_pixel(x, y));
+            assert!(near(*pixel, dimmed), "{x}, {y}: {pixel:?}, not {dimmed:?}");
         }
     }
+    expect_only_menu_colours(&paused, panel);
     // The border of the panel is one pixel of the pictures: 4 of the screen.
     let (left, top) = (panel.x as u32, panel.y as u32);
     for inside in 0..4 {
         assert_eq!(*paused.get_pixel(left + inside, top + 40), BORDER);
     }
-    assert_ne!(*paused.get_pixel(left + 4, top + 40), BORDER);
+    assert_eq!(*paused.get_pixel(left + 4, top + 40), BACK);
     // Restart has the focus, Resume and the way to the title do not.
     expect_button(&paused, items[2], LIT, LIT_LETTERS);
-    assert_ne!(
-        *paused.get_pixel(items[1].x as u32 + 8, items[1].y as u32 + 8),
-        LIT
-    );
-    assert_ne!(
-        *paused.get_pixel(items[3].x as u32 + 8, items[3].y as u32 + 8),
-        LIT
-    );
+    expect_button(&paused, items[1], SHADOW, LETTERS);
+    expect_button(&paused, items[3], SHADOW, LETTERS);
+}
+
+/// Checks that a panel shows only the colours of the menus, and gives the number of pixels
+/// of its letters.
+fn expect_only_menu_colours(picture: &RgbaImage, panel: Rect) -> usize {
+    let allowed = [BACK, BORDER, SHADOW, LETTERS, LIT, LIT_LETTERS];
+    let mut letters = 0;
+    for y in panel.y as u32..(panel.y + panel.height) as u32 {
+        for x in panel.x as u32..(panel.x + panel.width) as u32 {
+            let pixel = *picture.get_pixel(x, y);
+            assert!(allowed.contains(&pixel), "{pixel:?} at {x}, {y}");
+            letters += usize::from(pixel == LETTERS || pixel == LIT_LETTERS);
+        }
+    }
+    letters
 }
 
 /// Checks a button: its border of 4 pixels, its colour inside, and letters on it.
@@ -118,13 +125,17 @@ fn expect_button(picture: &RgbaImage, rect: Rect, inside: Rgba<u8>, letters: Rgb
     );
 }
 
-/// The fill of a button that is not lit, over the scene: 90 % of the dark colour.
-fn blend(colour: Rgba<u8>, scene: &RgbaImage, rect: Rect) -> Rgba<u8> {
-    let behind = scene.get_pixel(rect.x as u32 + 6, rect.y as u32 + 6);
-    let dark = linear([colour[0], colour[1], colour[2]], 1.0);
+/// A colour with this much alpha over another, mixed in linear light.
+fn blend(colour: Rgba<u8>, alpha: f32, behind: Rgba<u8>) -> Rgba<u8> {
+    let front = linear([colour[0], colour[1], colour[2]], 1.0);
     let back = linear([behind[0], behind[1], behind[2]], 1.0);
-    let mix = |i: usize| encode(0.9 * dark[i] + 0.1 * back[i]);
+    let mix = |i: usize| encode(alpha * front[i] + (1.0 - alpha) * back[i]);
     Rgba([mix(0), mix(1), mix(2), 255])
+}
+
+/// Whether two colours differ by at most 2 in each channel.
+fn near(a: Rgba<u8>, b: Rgba<u8>) -> bool {
+    (0..3).all(|i| a[i].abs_diff(b[i]) <= 2)
 }
 
 /// A linear colour as the screen stores it.
@@ -157,7 +168,7 @@ fn panel<C: Component>(app: &mut App) -> Rect {
     laid_out::<C>(app).panel
 }
 
-/// Draws the game in a window of [`WINDOW`] without its menus and texts, and then with them,
+/// Draws the game in a window of [`WINDOW`] without its menus, and then with them,
 /// once the font is loaded, and writes both to `target/platformer/`. `None` without a GPU.
 fn draw(app: &mut App, name: &str) -> Option<(RgbaImage, RgbaImage)> {
     app.world_mut().insert_resource(WINDOW);
@@ -189,18 +200,12 @@ fn settled(renderer: &mut HeadlessRenderer) -> RgbaImage {
     panic!("the picture does not settle");
 }
 
-/// Copies the menus with their state, and the texts, that are shown.
+/// Copies the menus that are shown, with their state.
 fn copy_menus(from: &mut World, to: &mut World) {
     let mut menus = from.query::<(&Menu, Option<&MenuState>)>();
     for (menu, state) in menus.iter(from) {
         if menu.visible {
             to.spawn((menu.clone(), state.copied().unwrap_or_default()));
-        }
-    }
-    let mut texts = from.query::<&TextOnScreen>();
-    for text in texts.iter(from) {
-        if text.visible {
-            to.spawn(text.clone());
         }
     }
 }

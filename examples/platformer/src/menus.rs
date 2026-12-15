@@ -28,10 +28,15 @@ pub const TITLE: &str = "PLATFORMER";
 /// The line of help under the title menu.
 pub const HELP: &str = "ARROWS OR A/D: RUN    SPACE: JUMP    ESC: PAUSE";
 
-/// A menu or a text of the title screen.
+/// The menu of the title screen: the name of the game, Start and Quit.
 #[derive(Debug)]
 pub struct TitleScreen;
 component!(TitleScreen);
+
+/// The line of help under the title menu.
+#[derive(Debug)]
+pub struct HelpLine;
+component!(HelpLine);
 
 /// The pause menu.
 #[derive(Debug)]
@@ -54,22 +59,31 @@ component!(HeardFocus);
 pub struct QuitAsked(pub bool);
 resource!(QuitAsked);
 
-/// Puts the menus and the texts into the world, each shown in its mode.
+/// The mode in which a menu is shown.
+#[derive(Clone, Copy, Debug)]
+pub struct ShownIn(pub Mode);
+component!(ShownIn);
+
+/// Puts the menus into the world, each shown in its mode. Each has a panel that hides the
+/// level behind it, so nothing of the level crosses a button or a letter.
 pub(crate) fn spawn_menus(mut commands: Commands) {
-    let placed = |look, x, y| Placed {
+    let placed = |look, y| Placed {
         look,
-        offset: [x, y],
+        offset: [0.0, y],
     };
-    let text = |line: &str| TextOnScreen::new(line).at(ScreenPlace::Center, [0.0; 2]);
-    commands.spawn((TitleScreen, placed(Look::Title, 0.0, -64.0), text(TITLE)));
-    commands.spawn((TitleScreen, placed(Look::Help, 0.0, 108.0), text(HELP)));
-    let title_menu = Menu::new()
+    let title = Menu::new()
+        .label(TITLE)
         .button(START, "START")
         .button(QUIT, "QUIT")
-        .without_panel()
         .with_modal(false);
-    let buttons = placed(Look::Buttons, 0.0, 28.0);
-    commands.spawn((TitleScreen, buttons, title_menu, HeardFocus::default()));
+    let shown = ShownIn(Mode::Title);
+    let heard = HeardFocus::default();
+    commands.spawn((TitleScreen, shown, placed(Look::Title, -8.0), title, heard));
+    let help = Menu::new().label(HELP);
+    commands.spawn((HelpLine, shown, placed(Look::Help, 116.0), help));
+    // The engine draws no menu without an item: an empty label.
+    let dim = Menu::new().label("").with_visible(false);
+    commands.spawn((ShownIn(Mode::Paused), placed(Look::Dim, 0.0), dim));
     let pause = Menu::new()
         .label("PAUSED")
         .button(RESUME, "RESUME")
@@ -79,10 +93,12 @@ pub(crate) fn spawn_menus(mut commands: Commands) {
         .with_modal(false)
         .with_order(1)
         .with_visible(false);
-    let panel = placed(Look::Panel, 0.0, 0.0);
-    commands.spawn((PauseMenu, panel, pause, HeardFocus::default()));
+    let shown = ShownIn(Mode::Paused);
+    let heard = HeardFocus::default();
+    commands.spawn((PauseMenu, shown, placed(Look::Panel, 0.0), pause, heard));
     let cleared = Menu::new().label(cleared_text(0.0)).with_visible(false);
-    commands.spawn((ClearedMessage, placed(Look::Panel, 0.0, -24.0), cleared));
+    let shown = ShownIn(Mode::Cleared);
+    commands.spawn((ClearedMessage, shown, placed(Look::Panel, -24.0), cleared));
 }
 
 /// The message after the flag, with the time of the run.
@@ -91,51 +107,24 @@ pub fn cleared_text(seconds: f32) -> String {
     format!("LEVEL CLEAR!\nTIME {seconds:.1}")
 }
 
-/// The menus and the texts of each mode.
-type Shown<'w, 's> = (
-    Query<'w, 's, &'static mut Menu, With<TitleScreen>>,
-    Query<'w, 's, &'static mut TextOnScreen, With<TitleScreen>>,
-    Query<'w, 's, &'static mut Menu, (With<PauseMenu>, Without<TitleScreen>)>,
-    Query<
-        'w,
-        's,
-        &'static mut Menu,
-        (
-            With<ClearedMessage>,
-            Without<TitleScreen>,
-            Without<PauseMenu>,
-        ),
-    >,
-);
-
-/// Shows the menus and the texts of the mode, and hides the others.
+/// Shows the menus of the mode, and hides the others. The message after the flag shows the
+/// time of the run.
 pub(crate) fn show_menus(
     mode: Res<Mode>,
     round: Res<Round>,
-    (mut title_menus, mut title_texts, mut pause, mut cleared): Shown<'_, '_>,
+    mut menus: Query<(&ShownIn, &mut Menu, Option<&ClearedMessage>)>,
 ) {
-    let show = |visible: &mut bool, wanted: bool| {
-        if *visible != wanted {
-            *visible = wanted;
+    for (shown, mut menu, cleared) in &mut menus {
+        let wanted = shown.0 == *mode;
+        if menu.visible != wanted {
+            menu.visible = wanted;
         }
-    };
-    let title = *mode == Mode::Title;
-    title_menus
-        .iter_mut()
-        .for_each(|mut m| show(&mut m.visible, title));
-    title_texts
-        .iter_mut()
-        .for_each(|mut t| show(&mut t.visible, title));
-    let paused = *mode == Mode::Paused;
-    pause
-        .iter_mut()
-        .for_each(|mut m| show(&mut m.visible, paused));
-    let at_flag = *mode == Mode::Cleared;
-    for mut message in &mut cleared {
-        show(&mut message.visible, at_flag);
+        if !(wanted && cleared.is_some()) {
+            continue;
+        }
         let text = cleared_text(round.played);
-        if at_flag && message.items.first().map(|item| item.text()) != Some(text.as_str()) {
-            message.items = Menu::new().label(text).items;
+        if menu.items.first().map(|item| item.text()) != Some(text.as_str()) {
+            menu.items = Menu::new().label(text).items;
         }
     }
 }
