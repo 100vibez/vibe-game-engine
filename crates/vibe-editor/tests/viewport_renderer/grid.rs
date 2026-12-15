@@ -15,7 +15,7 @@ use crate::support::viewport::{save, Viewport, SIZE};
 
 /// The pitch of the view that the editor starts with (REQ-EDITOR-170): the horizon a
 /// quarter of the picture's height below its top edge, the eye 2 metres above the ground.
-fn start_pitch(fov: f32) -> f32 {
+pub(super) fn start_pitch(fov: f32) -> f32 {
     (0.5 * (fov / 2.0).tan()).atan()
 }
 
@@ -199,7 +199,7 @@ fn orthographic(dir: &TempDir, view: AxisView, distance: f32) -> EditorShell {
 }
 
 /// The pixel that shows a point of the world.
-fn pixel(shell: &EditorShell, point: Vec3) -> (u32, u32) {
+pub(super) fn pixel(shell: &EditorShell, point: Vec3) -> (u32, u32) {
     let [width, height] = SIZE.map(|size| size as f32);
     let matrix = shell.session.camera.view_projection_matrix(width / height);
     let clip = matrix * point.extend(1.0);

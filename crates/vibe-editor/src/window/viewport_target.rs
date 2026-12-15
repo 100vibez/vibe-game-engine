@@ -76,9 +76,11 @@ impl ViewportTarget {
         let textures = Textures::new(&device, size);
         let texture_id =
             painter.register_native_texture(&device, &textures.shown, wgpu::FilterMode::Linear);
+        let mut grid = GridRenderer::new(&device, COLOR_FORMAT);
+        grid.set_depth(&device, &textures.depth);
         Ok(Self {
             scene: ScenePicture::new(gpu, COLOR_FORMAT)?,
-            grid: GridRenderer::new(&device, COLOR_FORMAT),
+            grid,
             outline: OutlineRenderer::new(&device, COLOR_FORMAT),
             outlined: None,
             marker_depth: MarkerDepth::new(&device),
@@ -138,6 +140,7 @@ impl ViewportTarget {
         }
         self.size = wanted;
         self.textures = Textures::new(&self.device, wanted);
+        self.grid.set_depth(&self.device, &self.textures.depth);
         painter.update_native_texture(
             &self.device,
             &self.textures.shown,
@@ -255,13 +258,11 @@ impl ViewportTarget {
                 },
                 depth_slice: None,
             })],
+            // Read-only: the grid reads the depth in its shader too, and the outline and the markers
+            // read it after.
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &self.textures.depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    // The outline reads it after.
-                    store: wgpu::StoreOp::Store,
-                }),
+                depth_ops: None,
                 stencil_ops: None,
             }),
             ..Default::default()

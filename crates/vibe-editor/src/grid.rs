@@ -5,6 +5,11 @@
 //! grid and how much of the pixel the lines there cover. The grid has no edge: it reaches the
 //! horizon, its lines are never finer than a pixel, and lines that would lie closer together
 //! than a few pixels give way to lines ten times as far apart.
+//!
+//! The grid is drawn twice, and each pixel is drawn by one of the two or shared between them
+//! by how far below the plane the scene's surface there lies: over empty space the lines are
+//! laid over the picture, and on a surface at the grid's height they multiply its light, so
+//! that they keep to its brightness (REQ-EDITOR-180, criterion 8).
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -37,6 +42,15 @@ const GIVE_WAY: f32 = 16.0;
 /// The band above the horizon, in points, over which the lines turn into their average
 /// colour: below its lower end only the average is drawn.
 const HORIZON: [f32; 2] = [2.0, 12.0];
+/// How far below the plane, in metres, the scene's surface at a pixel still counts wholly as
+/// lying in it, and from where it counts as empty space. The first is about the relief of a
+/// floor's surface, cobbles or boards; the second the height of a step.
+const SURFACE_BAND: [f32; 2] = [0.05, 0.25];
+/// The brightness in linear light of the surface on which the lines do what they do over
+/// empty space: about that of the floor of a new scene in the sun (REQ-EDITOR-097). On a
+/// surface at the grid's height, the lines multiply the light by what they do to this
+/// brightness, so that a darker surface gets fainter lines and the same contrast.
+const SURFACE_REFERENCE: f32 = 0.33;
 
 /// The plane that the grid lies in: through the origin, across one axis of the world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,6 +119,7 @@ pub struct GridUniform {
     sizes: [f32; 4],
     horizon: [f32; 4],
     frame: [f32; 4],
+    surface: [f32; 4],
 }
 
 impl GridUniform {
@@ -132,6 +147,7 @@ impl GridUniform {
             sizes: [minor, major, axis, GIVE_WAY * scale],
             horizon: [HORIZON[0] * scale, HORIZON[1] * scale, 0.0, 0.0],
             frame: [width, height, depth_lift(camera), 0.0],
+            surface: [SURFACE_BAND[0], SURFACE_BAND[1], SURFACE_REFERENCE, 0.0],
         }
     }
 }
@@ -154,16 +170,22 @@ fn linear(colour: egui::Color32) -> [f32; 4] {
     egui::Rgba::from(colour).to_array()
 }
 
-/// The pipeline of the grid and what it reads.
+/// The pipelines of the grid and what they read.
 pub struct GridRenderer {
-    pipeline: wgpu::RenderPipeline,
+    /// Over empty space: the lines laid over the picture.
+    empty: wgpu::RenderPipeline,
+    /// On a surface at the grid's height: the lines multiply its light.
+    surface: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
-    group: wgpu::BindGroup,
+    /// The uniform and the depth of the scene, once the depth is known.
+    group: Option<wgpu::BindGroup>,
 }
 
 impl GridRenderer {
-    /// Creates the pipeline for pictures of the format `format`, with a depth texture of the
-    /// format `Depth32Float` that holds the depth of the scene.
+    /// Creates the pipelines for pictures of the format `format`, with a depth texture of the
+    /// format `Depth32Float` that holds the depth of the scene. Nothing is drawn before
+    /// [`GridRenderer::set_depth`].
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Grid Shader"),
@@ -171,36 +193,62 @@ impl GridRenderer {
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Grid Layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
                 },
-                count: None,
-            }],
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+            ],
         });
         let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Grid"),
             contents: bytemuck::bytes_of(&GridUniform::new(&OrbitCamera::default(), [1, 1], 1.0)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Grid"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform.as_entire_binding(),
-            }],
-        });
-        let pipeline = create_pipeline(device, &layout, &module, format);
+        let pipeline =
+            |entry, blend| create_pipeline(device, &layout, &module, (format, blend), entry);
         Self {
-            pipeline,
+            empty: pipeline("fs_empty", wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            surface: pipeline("fs_surface", MULTIPLY_TWICE),
+            layout,
             uniform,
-            group,
+            group: None,
         }
+    }
+
+    /// Sets the depth of the scene that the grid is drawn over: the view of the texture that
+    /// the pass of [`GridRenderer::render`] has as its depth, read-only.
+    pub fn set_depth(&mut self, device: &wgpu::Device, depth: &wgpu::TextureView) {
+        self.group = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Grid"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(depth),
+                },
+            ],
+        }));
     }
 
     /// Sets the camera, the size of the picture in pixels and the pixels to a point.
@@ -209,19 +257,41 @@ impl GridRenderer {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&grid));
     }
 
-    /// Draws the grid.
+    /// Draws the grid: on surfaces at its height, then over empty space.
     pub fn render(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.group, &[]);
-        pass.draw(0..3, 0..1);
+        let Some(group) = &self.group else {
+            return;
+        };
+        pass.set_bind_group(0, group, &[]);
+        for pipeline in [&self.surface, &self.empty] {
+            pass.set_pipeline(pipeline);
+            pass.draw(0..3, 0..1);
+        }
     }
 }
+
+/// The blending of the grid on a surface: the picture times twice the shader's colour, so
+/// that a colour of 0.5 leaves it as it is and the lines can make it up to twice as bright.
+/// The picture's alpha is kept.
+const MULTIPLY_TWICE: wgpu::BlendState = wgpu::BlendState {
+    color: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::Dst,
+        dst_factor: wgpu::BlendFactor::Src,
+        operation: wgpu::BlendOperation::Add,
+    },
+    alpha: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::Zero,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    },
+};
 
 fn create_pipeline(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     module: &wgpu::ShaderModule,
-    format: wgpu::TextureFormat,
+    (format, blend): (wgpu::TextureFormat, wgpu::BlendState),
+    entry_point: &str,
 ) -> wgpu::RenderPipeline {
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("Grid Pipeline Layout"),
@@ -239,10 +309,10 @@ fn create_pipeline(
         },
         fragment: Some(wgpu::FragmentState {
             module,
-            entry_point: Some("fs_main"),
+            entry_point: Some(entry_point),
             targets: &[Some(wgpu::ColorTargetState {
                 format,
-                blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                blend: Some(blend),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
             compilation_options: wgpu::PipelineCompilationOptions::default(),

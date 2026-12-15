@@ -8,6 +8,13 @@
 // of the decade of the pixel's footprint as the weight (as a mip level is chosen, Williams
 // 1983, "Pyramidal Parametrics"). Near the horizon, where a pixel spans more of the plane
 // than its derivatives can tell, the lines turn into the average colour that they cover.
+//
+// Where the scene has a surface at the grid's height, the lines keep to the surface's
+// brightness: they multiply its light by what they do to a surface of a reference
+// brightness, so that their contrast is the same on a dark floor as on a light one (Weber's
+// law of contrast). Over empty space, or a surface well below the plane, they are laid over
+// the picture. Between the two, the weight goes with the surface's distance below the plane,
+// as soft particles fade where they meet the scene (Lorach 2007, "Soft Particles").
 
 struct Grid {
     // The camera's view and projection.
@@ -32,9 +39,15 @@ struct Grid {
     // The size of the picture in pixels, and how much nearer than it is the grid counts in
     // the depth, so that it is seen on a floor that lies in its plane.
     frame: vec4<f32>,
+    // In metres below the plane: down to where a surface counts wholly as lying in it, and
+    // from where it counts as empty space; and the brightness, in linear light, of the
+    // surface on which the lines look as they do over empty space.
+    surface: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> grid: Grid;
+// The depth of the scene, which the pass also tests against without writing it.
+@group(0) @binding(1) var scene_depth: texture_depth_2d;
 
 struct Corner {
     @builtin(position) position: vec4<f32>,
@@ -132,8 +145,22 @@ fn axis(pixel: vec2<f32>, direction: vec3<f32>, colour: vec4<f32>) -> vec4<f32> 
     return layer(colour, clamp(0.5 + 0.5 * grid.sizes.z - distance, 0.0, 1.0));
 }
 
-@fragment
-fn fs_main(corner: Corner) -> Drawn {
+// How much the surface that the pixel shows counts as lying in the plane of the grid: 1 for
+// one at the plane's height, 0 for none or one well below the plane, seen from the camera's
+// side. `across` is how the ray crosses the plane.
+fn on_surface(pixel: vec2<f32>, ndc: vec2<f32>, across: f32) -> f32 {
+    let depth = textureLoad(scene_depth, vec2<i32>(pixel), 0);
+    if depth >= 1.0 {
+        return 0.0;
+    }
+    let below = dot(unproject(ndc, depth), grid.normal.xyz) * sign(across);
+    return 1.0 - smoothstep(grid.surface.x, grid.surface.y, below);
+}
+
+// The grid at the pixel of `corner`. With `surface`, the factor by which it multiplies the
+// light of a surface at its height, halved, for the blending that doubles it; without, the
+// colour that it lays over empty space, premultiplied.
+fn draw(corner: Corner, surface: bool) -> Drawn {
     let near = unproject(corner.ndc, 0.0);
     let ray = unproject(corner.ndc, 1.0) - near;
     let normal = grid.normal.xyz;
@@ -150,6 +177,13 @@ fn fs_main(corner: Corner) -> Drawn {
     if !(along > 0.0) {
         discard;
     }
+    let pixel = corner.position.xy;
+    // Each pass draws only its share.
+    let weight = on_surface(pixel, corner.ndc, across);
+    let share = select(1.0 - weight, weight, surface);
+    if share <= 0.0 {
+        discard;
+    }
 
     // How many pixels above the horizon the ray meets the plane: none in orthographic
     // projection, where every ray has the same direction.
@@ -157,7 +191,6 @@ fn fs_main(corner: Corner) -> Drawn {
     let whole = smoothstep(grid.horizon.x, grid.horizon.y, above_horizon);
     let lines = over(family(v, v_footprint, whole), family(u, u_footprint, whole));
     // The line where u = 0 follows the v axis, and the other way round.
-    let pixel = corner.position.xy;
     let u_zero = axis(pixel, grid.v_axis.xyz, grid.u_zero);
     let v_zero = axis(pixel, grid.u_axis.xyz, grid.v_zero);
     let colour = over(over(v_zero, u_zero), lines);
@@ -167,8 +200,26 @@ fn fs_main(corner: Corner) -> Drawn {
 
     let clip = grid.view_proj * vec4<f32>(point, 1.0);
     var drawn: Drawn;
-    drawn.colour = colour;
+    if surface {
+        // What the lines do to a surface of the reference brightness, as a factor.
+        let factor = vec3<f32>(1.0 - colour.a) + colour.rgb / grid.surface.z;
+        drawn.colour = vec4<f32>(0.5 * mix(vec3<f32>(1.0), factor, share), 1.0);
+    } else {
+        drawn.colour = colour * share;
+    }
     // Beyond the far plane the grid still lies in front of the sky.
     drawn.depth = clamp((clip.z - grid.frame.z) / clip.w, 0.0, 0.9999999);
     return drawn;
+}
+
+// The grid over empty space, laid over the picture.
+@fragment
+fn fs_empty(corner: Corner) -> Drawn {
+    return draw(corner, false);
+}
+
+// The grid on a surface at its height, multiplying its light.
+@fragment
+fn fs_surface(corner: Corner) -> Drawn {
+    return draw(corner, true);
 }
