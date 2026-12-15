@@ -54,7 +54,7 @@ How passes work together, and what a game can change.
 | Custom shaders and materials | Shader code or a graph editor | ❌&nbsp;No | Step 6. A graph editor is not planned |
 | Several cameras | Split screen, picture in picture | ❌&nbsp;No | Step 5 |
 | Rendering to a texture | Mirrors, screens, portals | ❌&nbsp;No | Possible only for a whole scene without a window. Step 5 |
-| Orthographic camera | The height of the view; the width follows the window | 🟡&nbsp;Partly | [REQ-RND-039](../requirements/rendering/REQ-RND-039.md). Highlights and reflections are those of a camera with perspective |
+| Orthographic camera | The height of the view; the width follows the window | ✅&nbsp;Yes | [REQ-RND-039](../requirements/rendering/REQ-RND-039.md). Shadows, highlights, reflections, fog and lamps do not depend on how far back it stands ([REQ-RND-058](../requirements/rendering/REQ-RND-058.md)) |
 | Asynchronous compute | Compute work next to drawing | ❌&nbsp;No | Not available in `wgpu` |
 | Variable rate shading | Fewer shading samples where it is not seen | ❌&nbsp;No | Not examined |
 

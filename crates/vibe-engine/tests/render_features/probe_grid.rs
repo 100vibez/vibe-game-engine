@@ -61,7 +61,7 @@ impl View {
 
     fn camera(self) -> Camera {
         match self {
-            Self::Above(_) => Camera::perspective(FOV_DEGREES, 16.0 / 9.0, 0.1, 1000.0),
+            Self::Above(_) => Camera::perspective(FOV_DEGREES, 0.1, 1000.0),
             Self::Orthographic(_) => Camera::orthographic(ORTHOGRAPHIC_HEIGHT, 0.1, 1000.0),
         }
     }

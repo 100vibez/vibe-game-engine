@@ -12,10 +12,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Projection {
     Perspective {
-        fov: f32,    // Field of view in radians (internally)
-        aspect: f32, // Aspect ratio (width/height)
-        near: f32,   // Near clipping plane
-        far: f32,    // Far clipping plane
+        /// Vertical field of view, in radians.
+        fov: f32,
+        near: f32, // Near clipping plane
+        far: f32,  // Far clipping plane
     },
     Orthographic {
         /// Height of the view in world units. One that is zero, negative or not a finite
@@ -39,6 +39,33 @@ impl Projection {
             Self::Orthographic { height, .. } => height.is_finite() && height > 0.0,
         }
     }
+
+    /// The `near` and `far` that a view is drawn with when its own cannot be used.
+    pub const FALLBACK_PLANES: (f32, f32) = (0.1, 1000.0);
+
+    /// Whether the view can be drawn with its `near` and `far`: two finite numbers, `near`
+    /// before `far`, and with perspective both in front of the camera. Two equal values would
+    /// give a projection that is not a finite number.
+    #[must_use]
+    pub fn has_usable_planes(&self) -> bool {
+        let (near, far, perspective) = match *self {
+            Self::Perspective { near, far, .. } => (near, far, true),
+            Self::Orthographic { near, far, .. } => (near, far, false),
+        };
+        near.is_finite() && far.is_finite() && near < far && (!perspective || near > 0.0)
+    }
+
+    /// The `near` and `far` that the view is drawn with: its own, or
+    /// [`Projection::FALLBACK_PLANES`] when they cannot be used.
+    #[must_use]
+    pub fn planes(&self) -> (f32, f32) {
+        match *self {
+            _ if !self.has_usable_planes() => Self::FALLBACK_PLANES,
+            Self::Perspective { near, far, .. } | Self::Orthographic { near, far, .. } => {
+                (near, far)
+            }
+        }
+    }
 }
 
 // Serde helper structs that use degrees for FOV (human-readable)
@@ -49,7 +76,6 @@ mod serde_projection {
     pub enum ProjectionHelper {
         Perspective {
             fov: f32, // In degrees for JSON
-            aspect: f32,
             near: f32,
             far: f32,
         },
@@ -69,14 +95,8 @@ impl Serialize for Projection {
         use serde_projection::ProjectionHelper;
 
         let helper = match *self {
-            Projection::Perspective {
-                fov,
-                aspect,
-                near,
-                far,
-            } => ProjectionHelper::Perspective {
+            Projection::Perspective { fov, near, far } => ProjectionHelper::Perspective {
                 fov: fov.to_degrees(), // Convert radians -> degrees for output
-                aspect,
                 near,
                 far,
             },
@@ -97,14 +117,8 @@ impl<'de> Deserialize<'de> for Projection {
 
         let helper = ProjectionHelper::deserialize(deserializer)?;
         Ok(match helper {
-            ProjectionHelper::Perspective {
-                fov,
-                aspect,
-                near,
-                far,
-            } => Projection::Perspective {
+            ProjectionHelper::Perspective { fov, near, far } => Projection::Perspective {
                 fov: fov.to_radians(), // Convert degrees -> radians on load
-                aspect,
                 near,
                 far,
             },
@@ -119,7 +133,6 @@ impl Default for Projection {
     fn default() -> Self {
         Self::Perspective {
             fov: 60.0_f32.to_radians(),
-            aspect: 16.0 / 9.0,
             near: 0.1,
             far: 1000.0,
         }
@@ -188,15 +201,13 @@ pub struct Camera {
 vibe_core::component!(Camera);
 
 impl Camera {
+    /// A camera with perspective, whose vertical field of view is `fov_degrees`. The width of
+    /// its view follows the picture.
     #[must_use]
-    pub fn perspective(fov_degrees: f32, aspect: f32, near: f32, far: f32) -> Self {
-        // Convert fov to radians
-        let fov = fov_degrees.to_radians();
-        // Return Camera with Perspective projection
+    pub fn perspective(fov_degrees: f32, near: f32, far: f32) -> Self {
         Self {
             projection: Projection::Perspective {
-                fov,
-                aspect,
+                fov: fov_degrees.to_radians(),
                 near,
                 far,
             },
@@ -213,17 +224,16 @@ impl Camera {
         }
     }
 
-    /// The projection for a picture with this aspect ratio (width divided by height). The
-    /// `aspect` that a perspective projection stores is not used.
+    /// The projection for a picture with this aspect ratio (width divided by height), with the
+    /// planes of [`Projection::planes`].
     ///
     /// Right-handed, with depth from 0 to 1 as wgpu expects (`glam::camera::rh::proj::directx`).
     #[must_use]
     pub fn projection_matrix(&self, aspect: f32) -> Mat4 {
+        let (near, far) = self.projection.planes();
         match self.projection {
-            Projection::Perspective { fov, near, far, .. } => {
-                directx::perspective(fov, aspect, near, far)
-            }
-            Projection::Orthographic { height, near, far } => {
+            Projection::Perspective { fov, .. } => directx::perspective(fov, aspect, near, far),
+            Projection::Orthographic { height, .. } => {
                 let height = if self.projection.has_usable_height() {
                     height
                 } else {
@@ -308,6 +318,37 @@ mod tests {
         }
     }
 
+    // REQ-RND-001, criterion 5
+    #[test]
+    fn req_rnd_001_planes_that_cannot_be_used_are_drawn_as_the_fallback() {
+        let (near, far) = Projection::FALLBACK_PLANES;
+        let lenses: [fn(f32, f32) -> Camera; 2] = [
+            |near, far| Camera::perspective(60.0, near, far),
+            |near, far| Camera::orthographic(8.0, near, far),
+        ];
+        for lens in lenses {
+            let fallback = lens(near, far).projection_matrix(1.5);
+            let unusable = [
+                (1.0, 1.0),
+                (5.0, 2.0),
+                (f32::NAN, 10.0),
+                (0.1, f32::INFINITY),
+            ];
+            for (near, far) in unusable {
+                let camera = lens(near, far);
+                assert!(!camera.projection.has_usable_planes(), "{camera:?}");
+                let drawn = camera.projection_matrix(1.5);
+                assert_eq!(drawn, fallback, "{camera:?}");
+                assert!(drawn.is_finite(), "{camera:?}");
+            }
+        }
+        let behind = |near| Camera::perspective(60.0, near, 10.0).projection;
+        assert!(!behind(0.0).has_usable_planes());
+        assert!(!behind(-1.0).has_usable_planes());
+        let flat_behind = Camera::orthographic(8.0, -1.0, 10.0).projection;
+        assert!(flat_behind.has_usable_planes());
+    }
+
     // REQ-RND-039, criterion 5
     #[test]
     fn req_rnd_039_a_scene_file_has_the_height_and_no_borders() {
@@ -322,5 +363,18 @@ mod tests {
             panic!("{read:?}");
         };
         assert_eq!((height, near, far), (12.0, 0.5, 100.0));
+    }
+
+    // REQ-RND-039, criterion 7
+    #[test]
+    fn req_rnd_039_a_perspective_camera_has_no_aspect_ratio() {
+        let camera = Camera::perspective(60.0, 0.5, 100.0);
+        let written = serde_json::to_value(camera.projection).expect("a projection is written");
+        let fields = written["Perspective"]
+            .as_object()
+            .expect("the fields of perspective");
+        let mut names: Vec<&str> = fields.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["far", "fov", "near"]);
     }
 }

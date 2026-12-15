@@ -31,7 +31,7 @@ A file names the version of the format in `format_version`; this page describes 
       "components": {
         "Camera": {
           "projection": {
-            "Perspective": { "fov": 60.0, "aspect": 1.777, "near": 0.1, "far": 1000.0 }
+            "Perspective": { "fov": 60.0, "near": 0.1, "far": 1000.0 }
           }
         }
       }
@@ -249,12 +249,12 @@ struct Door {
 ```json
 "Camera": {
   "projection": {
-    "Perspective": { "fov": 60.0, "aspect": 1.777, "near": 0.1, "far": 1000.0 }
+    "Perspective": { "fov": 60.0, "near": 0.1, "far": 1000.0 }
   }
 }
 ```
 
-`fov` is the vertical field of view in degrees. All four fields of `Perspective` are required, but the renderer replaces `aspect` with the window's aspect ratio. Without `projection`, the camera is a 60° perspective camera with `near` 0.1 and `far` 1000.
+`fov` is the vertical field of view in degrees; the width of the view follows the shape of the window. All three fields of `Perspective` are required. Without `projection`, the camera is a 60° perspective camera with `near` 0.1 and `far` 1000.
 
 An orthographic camera has the height of its view in world units. The width follows the shape of the window. All three fields are required:
 
@@ -267,6 +267,8 @@ An orthographic camera has the height of its view in world units. The width foll
 ```
 
 A `height` that is zero or negative is drawn as 10, with a warning in the log ([REQ-RND-039](../requirements/rendering/REQ-RND-039.md)).
+
+`near` has to be smaller than `far`, both finite, and with perspective above 0. A camera with other planes, two equal values among them, is drawn with `near` 0.1 and `far` 1000, with a warning in the log ([REQ-RND-001](../requirements/rendering/REQ-RND-001.md)).
 
 `is_active` (default `true`) chooses the camera that the frame is drawn from, and that `FlyCameraPlugin` moves. A camera whose `is_active` is false is never drawn from. With no active camera, the renderer uses a default view from above the origin. When several cameras are active, it uses the same one of them in every frame and writes a warning once (REQ-RND-033). See [Rendering Basics](../rendering/basics.md).
 

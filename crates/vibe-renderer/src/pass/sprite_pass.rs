@@ -39,6 +39,7 @@ struct Views {
     before: [[f32; 4]; 4],
     camera_position: [f32; 4],
     target_size: [f32; 4],
+    toward_viewer: [f32; 4],
 }
 
 impl Views {
@@ -51,6 +52,10 @@ impl Views {
             before: resources.prev_view_proj.to_cols_array_2d(),
             camera_position: resources.camera_position.extend(1.0).to_array(),
             target_size: [width as f32, height as f32, 0.0, 0.0],
+            toward_viewer: view
+                .row(2)
+                .with_w(resources.camera_projection.w_axis.w)
+                .to_array(),
         }
     }
 }

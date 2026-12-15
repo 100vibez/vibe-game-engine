@@ -68,7 +68,8 @@ struct LightingUniform {
     // The factor that all light was multiplied by, from the exposure of the camera
     exposure: f32,
     _padding: u32,
-    // First distance, slices for each factor of e, and the distance of the last lamp
+    // First distance, slices for each factor of e, the distance of the last lamp, and the
+    // distance from the camera that they are counted from (light_clusters.rs)
     clusters: vec4<f32>,
 }
 
@@ -434,7 +435,7 @@ fn lamps_near(position: vec3<f32>) -> vec2<u32> {
     if ALL_LAMPS {
         return vec2<u32>(0u, lighting.num_lamps);
     }
-    let distance = -(camera.view * vec4<f32>(position, 1.0)).z;
+    let distance = -(camera.view * vec4<f32>(position, 1.0)).z - lighting.clusters.w;
     if lighting.num_lamps == 0u || distance > lighting.clusters.z {
         return vec2<u32>(0u);
     }

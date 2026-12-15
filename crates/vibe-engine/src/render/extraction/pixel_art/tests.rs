@@ -141,7 +141,7 @@ fn req_rnd_051_a_turned_camera_moves_along_its_own_sides() {
 // REQ-RND-051, criteria 7 and 8
 #[test]
 fn req_rnd_051_a_camera_that_cannot_do_it_is_drawn_as_without_and_the_log_says_it_once() {
-    let deep = Camera::perspective(60.0, 1.0, 0.1, 100.0);
+    let deep = Camera::perspective(60.0, 0.1, 100.0);
     let good = PixelArtView::new(UNIT);
     let mut cases = vec![(deep, good)];
     for wrong in [0.0, -16.0, f32::NAN, f32::INFINITY, 1e-40] {

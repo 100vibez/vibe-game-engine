@@ -13,6 +13,8 @@ struct SpriteViews {
     camera_position: vec4<f32>,
     // Size of the target (xy)
     target_size: vec4<f32>,
+    // Towards the camera along its view (xyz), and 1 for an orthographic camera (w)
+    toward_viewer: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> views: SpriteViews;
@@ -201,12 +203,23 @@ fn color_at(version: f32, texel: vec2<f32>, part: vec4<f32>) -> vec4<f32> {
     return mix(color, color_in(larger + 1.0, texel, part), share);
 }
 
+/// Where the ray of the camera that sees a place starts: the camera's position in perspective,
+/// and the point of the plane of an orthographic camera behind the place (REQ-RND-058).
+fn eye_of(place: vec3<f32>) -> vec3<f32> {
+    let eye = views.camera_position.xyz;
+    if views.toward_viewer.w == 0.0 {
+        return eye;
+    }
+    let back = views.toward_viewer.xyz;
+    return place + back * dot(eye - place, back);
+}
+
 /// The light of a pixel, from the colour of the picture at it.
 fn light_of(stored: vec4<f32>, color: vec4<f32>, world_position: vec3<f32>) -> vec4<f32> {
     let alpha = stored.a * color.a;
     // The colour without its transparency, for the fog.
     let own = stored.rgb / max(stored.a, 1e-6) * color.rgb;
-    let foggy = apply_fog(own, world_position, views.camera_position.xyz);
+    let foggy = apply_fog(own, world_position, eye_of(world_position));
     return vec4<f32>(min(foggy, vec3<f32>(MAX_LIGHT)) * alpha, alpha);
 }
 

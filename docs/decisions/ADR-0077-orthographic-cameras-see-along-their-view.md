@@ -57,4 +57,4 @@ Option 1.1 and option 3.1. The centre of the shadow maps is REQ-RND-006 criterio
 - An orthographic camera 200 m back draws the picture of one 10 m back, shadows and highlights included (REQ-RND-058). The editor's Top view of the courtyard has the shadows of its walls.
 - Pictures of perspective cameras do not change: the editor's perspective picture of the courtyard is the same in every pixel.
 - An orthographic camera sees the air in front of its plane. The editor's Top view from 150 m above a floor in a new scene is about 7 % brighter in the shade and 1 % darker in the sun than from 15 m, which is the model's air of 170 m; REQ-EDITOR-144, criterion 6, compares the views from equal distances, and from any distance without the air.
-- The reflections of the screen-space pass and the fog of sprites still take the camera's position; issue #801 keeps them.
+- The reflections of the screen-space pass and the fog of sprites follow the same model since issue #801 (REQ-RND-058, criteria 6 and 7).

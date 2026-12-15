@@ -50,7 +50,7 @@ fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Resul
 ///       "components": {
 ///         "Camera": {
 ///           "projection": {
-///             "Perspective": { "fov": 60.0, "aspect": 1.777, "near": 0.1, "far": 1000.0 }
+///             "Perspective": { "fov": 60.0, "near": 0.1, "far": 1000.0 }
 ///           }
 ///         },
 ///         "Mesh": { "source": { "Primitive": "Cube" } }
