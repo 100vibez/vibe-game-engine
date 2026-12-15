@@ -11,9 +11,13 @@ fn light_around(
 ) -> Surroundings {
     var result: Surroundings;
     result.matt = sample_irradiance(N);
-    result.mirrored = sample_prefiltered(reflected, roughness);
-    // Reflection probes cover the sky with what they saw (ADR-0095).
+    // Reflection probes cover the sky with what they saw (ADR-0095). Where they cover all of
+    // it, the sky is not read.
     let local = light_from_reflection_probes(position, reflected, roughness);
-    result.mirrored = local.rgb + result.mirrored * (1.0 - local.a);
+    var sky = vec3<f32>(0.0);
+    if local.a < 1.0 {
+        sky = sample_prefiltered(reflected, roughness);
+    }
+    result.mirrored = local.rgb + sky * (1.0 - local.a);
     return result;
 }
