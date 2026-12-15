@@ -330,22 +330,8 @@ pub struct ToneMappingPipeline {
 }
 
 impl ToneMappingPipeline {
-    /// Creates a new tone mapping pipeline.
-    ///
-    /// # Arguments
-    ///
-    /// * `device` - The WebGPU device
-    /// * `output_format` - The texture format of the output (typically swapchain format)
-    ///
-    /// # Returns
-    ///
-    /// A configured tone mapping pipeline ready for rendering.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// let pipeline = ToneMappingPipeline::new(&device, wgpu::TextureFormat::Bgra8UnormSrgb);
-    /// ```
+    /// Creates a new tone mapping pipeline, which draws into `output_format` (typically the
+    /// format of the swapchain) with the entry point `fs_main`.
     #[must_use]
     pub fn new(device: &Device, output_format: TextureFormat) -> Self {
         // Create bind group layout
@@ -406,16 +392,6 @@ impl ToneMappingPipeline {
             ],
         });
 
-        // Create pipeline layout
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Tone Mapping Pipeline Layout"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
-
-        // Compile shader
-        let shader_module = shader_module!(device, "tonemapping.wgsl", "Tone Mapping Shader");
-
         // Create sampler
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Tone Mapping Sampler"),
@@ -428,50 +404,32 @@ impl ToneMappingPipeline {
             ..Default::default()
         });
 
-        // Create render pipeline
-        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Tone Mapping Render Pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader_module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader_module,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: output_format,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: None,
-                polygon_mode: wgpu::PolygonMode::Fill,
-                unclipped_depth: false,
-                conservative: false,
-            },
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState {
-                count: 1,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = full_screen(
+            device,
+            &[Some(&bind_group_layout)],
+            "fs_main",
+            output_format,
+        );
 
         Self {
             pipeline,
             bind_group_layout,
             sampler,
         }
+    }
+
+    /// A pipeline of the same shader with the entry point `entry`, which reads the bind group
+    /// of this pipeline and, if there is one, a second one with `extra`.
+    pub(crate) fn pipeline_with(
+        &self,
+        device: &Device,
+        extra: Option<&BindGroupLayout>,
+        entry: &str,
+        output_format: TextureFormat,
+    ) -> RenderPipeline {
+        let layouts = [Some(&self.bind_group_layout), extra];
+        let count = if extra.is_some() { 2 } else { 1 };
+        full_screen(device, &layouts[..count], entry, output_format)
     }
 
     /// The bind group of a pass, for this pipeline.
@@ -519,26 +477,23 @@ impl ToneMappingPipeline {
         })
     }
 
-    /// Renders tone mapping from HDR source to LDR output.
-    ///
-    /// This is a convenience method that creates a render pass and draws
-    /// the full-screen tone mapping quad.
-    ///
-    /// # Arguments
-    ///
-    /// * `encoder` - The command encoder
-    /// * `bind_group` - The bind group with HDR texture and uniform
-    /// * `output_view` - The output texture view (typically swapchain)
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// pipeline.render(&mut encoder, &bind_group, &swapchain_view);
-    /// ```
+    /// Renders tone mapping from HDR source to LDR output: a render pass into `output_view`
+    /// (typically the swapchain) that draws the full-screen triangle with `bind_group`.
     pub fn render(
         &self,
         encoder: &mut CommandEncoder,
         bind_group: &BindGroup,
+        output_view: &TextureView,
+    ) {
+        self.render_with(encoder, &self.pipeline, &[bind_group], output_view);
+    }
+
+    /// Draws the full-screen triangle with `pipeline` and its bind groups, in order.
+    pub(crate) fn render_with(
+        &self,
+        encoder: &mut CommandEncoder,
+        pipeline: &RenderPipeline,
+        bind_groups: &[&BindGroup],
         output_view: &TextureView,
     ) {
         let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -558,8 +513,10 @@ impl ToneMappingPipeline {
             multiview_mask: None,
         });
 
-        render_pass.set_pipeline(&self.pipeline);
-        render_pass.set_bind_group(0, bind_group, &[]);
+        render_pass.set_pipeline(pipeline);
+        for (index, group) in (0..).zip(bind_groups) {
+            render_pass.set_bind_group(index, *group, &[]);
+        }
         render_pass.draw_counted(0..3, 0..1); // Full-screen triangle
     }
 
@@ -592,6 +549,46 @@ impl ToneMappingPipeline {
     pub fn update_uniform_buffer(queue: &Queue, buffer: &Buffer, uniform: &ToneMappingUniform) {
         queue.upload_buffer(buffer, 0, bytemuck::cast_slice(&[*uniform]));
     }
+}
+
+/// The full-screen pipeline of the tone mapping shader with the entry point `entry`.
+fn full_screen(
+    device: &Device,
+    layouts: &[Option<&BindGroupLayout>],
+    entry: &str,
+    output_format: TextureFormat,
+) -> RenderPipeline {
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("Tone Mapping Pipeline Layout"),
+        bind_group_layouts: layouts,
+        immediate_size: 0,
+    });
+    let shader_module = shader_module!(device, "tonemapping.wgsl", "Tone Mapping Shader");
+    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Tone Mapping Render Pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader_module,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader_module,
+            entry_point: Some(entry),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: output_format,
+                blend: Some(wgpu::BlendState::REPLACE),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 #[cfg(test)]
