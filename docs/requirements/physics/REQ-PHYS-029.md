@@ -15,7 +15,7 @@ A tile layer that a game marks solid SHALL have static colliders of `vibe-physic
 
 ## Rationale
 
-Until issue #845 a game made the colliders of its tiles itself: `examples/platformer` joined the solid tiles of each row into boxes (`blocks` in `examples/platformer/src/level.rs`, 21 boxes for 444 tiles) and made them once. Changing a tile changed the picture but not the colliders. Colliders that meet on a floor or a wall stop a box that slides over the seam: at 15 units a second a box for each tile stops it dead at the first seam ([ADR-0107](../../decisions/ADR-0107-colliders-from-tiles.md)). ADR-0107 chooses the outline in straight pieces, one collider for each line of the grid, in `vibe-engine` behind its feature `physics-2d`.
+Until issue #845 a game made the colliders of its tiles itself: `examples/platformer` joined the solid tiles of each row into boxes (`blocks` in `examples/platformer/src/level.rs`, 21 boxes for 444 tiles) and made them once. Changing a tile changed the picture but not the colliders. Colliders that meet on a floor or a wall stop a box that slides over the seam: at 15 units a second a box for each tile stops it dead at the first seam ([ADR-0108](../../decisions/ADR-0108-colliders-from-tiles.md)). ADR-0108 chooses the outline in straight pieces, one collider for each line of the grid, in `vibe-engine` behind its feature `physics-2d`.
 
 ## Acceptance criteria
 
@@ -41,8 +41,8 @@ Tests named `req_phys_029_*`, in the library of `vibe-engine` with the feature `
 - Criterion 7: `req_phys_029_bodies_land_on_each_segment_and_fall_between_them` in `crates/vibe-physics-2d/src/tests/segments.rs` and `req_phys_029_no_segments_give_no_collider_and_one_warning` in `invalid_shapes.rs` of the same folder.
 - Criterion 8: inspection of `examples/platformer/src/level.rs`, and the tests in `examples/platformer/tests/play/moves.rs`; `the_ground_has_the_colliders_that_the_engine_makes_from_its_tiles` counts 42 colliders with 68 pieces for its 444 solid tiles.
 
-The measurement of ADR-0107 is `tile_collider_cost` in `cost.rs`, ignored unless asked for.
+The measurement of ADR-0108 is `tile_collider_cost` in `cost.rs`, ignored unless asked for.
 
 ## Notes
 
-Which tiles are solid: all tiles of a layer with the component (ADR-0107, decision 2). Properties of each cell of a sheet, platforms that are solid only from above, and 2D components in scene files are later steps.
+Which tiles are solid: all tiles of a layer with the component (ADR-0108, decision 2). Properties of each cell of a sheet, platforms that are solid only from above, and 2D components in scene files are later steps.

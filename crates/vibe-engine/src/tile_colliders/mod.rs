@@ -1,5 +1,5 @@
 //! Colliders of the physics in 2D from the tiles of a tile map (REQ-PHYS-029,
-//! `docs/decisions/ADR-0107-colliders-from-tiles.md`). Built with the feature `physics-2d`.
+//! `docs/decisions/ADR-0108-colliders-from-tiles.md`). Built with the feature `physics-2d`.
 
 mod outline;
 mod remake;

@@ -451,7 +451,7 @@ The example `examples/platformer` is a small game with it: a character that runs
 
 ### Colliders from tile maps
 
-`TileColliders` makes every tile of the [tile layer](../rendering/tile-maps.md) of its entity solid ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), [ADR-0107](../decisions/ADR-0107-colliders-from-tiles.md)). It is in `vibe-engine` behind the feature `physics-2d`, so that a game without it does not build `rapier2d`:
+`TileColliders` makes every tile of the [tile layer](../rendering/tile-maps.md) of its entity solid ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), [ADR-0108](../decisions/ADR-0108-colliders-from-tiles.md)). It is in `vibe-engine` behind the feature `physics-2d`, so that a game without it does not build `rapier2d`:
 
 ```toml
 [dependencies]
@@ -489,7 +489,7 @@ fn spawn_ground(mut commands: Commands) {
 }
 ```
 
-The colliders are the outline of the solid tiles, in straight pieces as long as the outline goes straight: a floor of 90 tiles is one piece, the edge of a platform of 4 tiles is four. A body that slides along a floor or a wall meets no seam between two colliders, where a box for each tile stops it dead at 15 units a second and more ([ADR-0107](../decisions/ADR-0107-colliders-from-tiles.md) has the numbers). Each line of the grid that has pieces is one static collider with a `ColliderShape::Segments` of them: an entity of its own, a child of the layer, with no body. A map of 256 × 256 tiles has at most 514 of them.
+The colliders are the outline of the solid tiles, in straight pieces as long as the outline goes straight: a floor of 90 tiles is one piece, the edge of a platform of 4 tiles is four. A body that slides along a floor or a wall meets no seam between two colliders, where a box for each tile stops it dead at 15 units a second and more ([ADR-0108](../decisions/ADR-0108-colliders-from-tiles.md) has the numbers). Each line of the grid that has pieces is one static collider with a `ColliderShape::Segments` of them: an entity of its own, a child of the layer, with no body. A map of 256 × 256 tiles has at most 514 of them.
 
 | When | What is made |
 |---|---|
@@ -500,7 +500,7 @@ The colliders are the outline of the solid tiles, in straight pieces as long as 
 
 All tiles of a layer are solid. A level whose solid tiles and other tiles mix is two layers, one with `TileColliders` and one without, as the ground and the plants of `examples/platformer` are. The colliders are segments, so a body that is put inside the solid tiles is not pushed out of them; one that is partly inside is pushed out to the nearer side.
 
-On one development machine, in a test build, a map of 256 × 256 tiles takes 2 to 4 ms in the frame in which its colliders are made and up to 10 ms in the next, in which the physics takes them; a frame in which one tile changes, with its step, about 0.2 ms ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), ADR-0107).
+On one development machine, in a test build, a map of 256 × 256 tiles takes 2 to 4 ms in the frame in which its colliders are made and up to 10 ms in the next, in which the physics takes them; a frame in which one tile changes, with its step, about 0.2 ms ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), ADR-0108).
 
 `ColliderShape::Segments { segments }` can be used for other outlines too: one collider of several segments, each from one point to another. With no segments it gives no collider and a warning.
 

@@ -1,5 +1,5 @@
 //! The outline of the solid tiles of a grid, as straight pieces along the lines of the grid
-//! (ADR-0107).
+//! (ADR-0108).
 //!
 //! Each piece is as long as the outline is straight on its line, so that nothing that
 //! slides along the outline meets the end of one piece and the start of the next.

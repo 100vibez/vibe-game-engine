@@ -1,5 +1,5 @@
 //! What the colliders of a large map cost, and how a body slides over the seams of other
-//! shapes (ADR-0107). A measurement, not a check:
+//! shapes (ADR-0108). A measurement, not a check:
 //!
 //! `cargo test -p vibe-engine --features physics-2d --lib -- --ignored --nocapture tile_collider_cost`
 
@@ -57,7 +57,7 @@ fn text_of(solid: Solid) -> String {
 type Block = [u32; 4];
 
 /// The boxes that join the solid tiles of each row and grow down while the row below has
-/// the same columns, as `examples/platformer` made them before ADR-0107, inside squares of
+/// the same columns, as `examples/platformer` made them before ADR-0108, inside squares of
 /// `block` tiles.
 fn boxes(solid: Solid, block: u32) -> Vec<Block> {
     let corners = (0..SIZE).step_by(block as usize);

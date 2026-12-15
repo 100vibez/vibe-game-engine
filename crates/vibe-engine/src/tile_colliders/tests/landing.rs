@@ -60,7 +60,7 @@ fn slowed_steps(speed: f32) -> u32 {
 #[test]
 fn req_phys_029_a_body_slides_over_a_floor_of_many_tiles_without_catching() {
     // A collider for each tile stops the same body dead at the first seam from 15 a second
-    // on (ADR-0107).
+    // on (ADR-0108).
     for speed in [6.0, 15.0, 30.0] {
         assert_eq!(slowed_steps(speed), 0, "at {speed} a second");
     }

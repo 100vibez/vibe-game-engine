@@ -1,4 +1,4 @@
-# ADR-0107: The colliders of a tile layer are the outline of its solid tiles, one collider for each line of the grid, made by `vibe-engine` behind a feature
+# ADR-0108: The colliders of a tile layer are the outline of its solid tiles, one collider for each line of the grid, made by `vibe-engine` behind a feature
 
 | Field | Value |
 |---|---|
