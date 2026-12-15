@@ -44,15 +44,15 @@ fn req_scene_046_a_changed_field_is_a_merge_patch_of_that_field() {
     let mut after = before.clone();
     set_field(&mut after, 0, "PointLight", "intensity", json!(4.5));
 
-    let changes = SceneChanges::between(&before, &after);
+    let changes = SceneEdit::between(&before, &after);
 
-    assert_eq!(changes.added, Vec::<Uuid>::new());
+    assert_eq!(changes.added, []);
     assert_eq!(changes.removed, Vec::<Uuid>::new());
     let mut lamp = EntityEdit::new(before.entities[0].id);
     lamp.set
         .insert("PointLight".into(), json!({ "intensity": 4.5 }));
-    assert_eq!(changes.edit.changed, [lamp]);
-    assert_eq!(changes.edit.scene, before.id);
+    assert_eq!(changes.changed, [lamp]);
+    assert_eq!(changes.scene, before.id);
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn req_scene_046_each_part_that_changed_and_no_other() {
     after.entities[1].parent = None;
     after.entities[2].transform.rotation = Quat::from_rotation_y(1.0);
 
-    let changed = SceneChanges::between(&before, &after).edit.changed;
+    let changed = SceneEdit::between(&before, &after).changed;
 
     assert_eq!(changed.len(), 3);
     let lamp = &changed[0];
@@ -98,13 +98,13 @@ fn req_scene_046_enabling_and_disabling_add_and_remove_entities() {
     let new = EntityData::new("New");
     after.entities.push(new.clone());
 
-    let changes = SceneChanges::between(&before, &after);
+    let changes = SceneEdit::between(&before, &after);
 
     // The crate goes with the lamp, its parent.
     let removed = vec![after.entities[0].id, after.entities[1].id];
     assert_eq!(changes.removed, removed);
-    assert_eq!(changes.added, vec![after.entities[2].id, new.id]);
-    assert!(changes.edit.is_empty());
+    assert_eq!(changes.added, [after.entities[2].clone(), new]);
+    assert!(changes.changed.is_empty());
 }
 
 #[test]
@@ -113,15 +113,16 @@ fn req_scene_046_an_instance_of_another_scene_is_added_again() {
     before.entities[2] = before.entities[2].clone().with_instance("Scenes/A.vscene");
     let mut after = before.clone();
     after.entities[2] = after.entities[2].clone().with_instance("Scenes/B.vscene");
-    let changes = SceneChanges::between(&before, &after);
+    let changes = SceneEdit::between(&before, &after);
     let id = before.entities[2].id;
-    assert_eq!((changes.added, changes.removed), (vec![id], vec![id]));
+    assert_eq!(changes.added, [after.entities[2].clone()]);
+    assert_eq!(changes.removed, [id]);
 }
 
 #[test]
 fn req_scene_046_the_same_scene_gives_no_change() {
     let scene = yard();
-    assert!(SceneChanges::between(&scene, &scene.clone()).is_empty());
+    assert!(SceneEdit::between(&scene, &scene.clone()).is_empty());
     let entity = &scene.entities[0];
     assert_eq!(EntityEdit::between(entity, entity), None);
     let place = entity.transform;
@@ -139,6 +140,7 @@ fn req_scene_046_the_edit_is_written_as_json() {
     let scene = SceneEdit {
         scene: Uuid::from_u128(1),
         changed: vec![edit],
+        ..SceneEdit::default()
     };
     let text = serde_json::to_string(&scene).expect("written");
     assert_eq!(
@@ -217,8 +219,8 @@ fn req_scene_047_only_the_changed_values_are_set() {
     set_field(&mut after, 0, "PointLight", "intensity", json!(4.5));
     after.entities[0].transform.scale = Vec3::splat(2.0);
 
-    let edit = SceneChanges::between(&before, &after).edit;
-    let warnings = SceneSpawner::apply_edit(&mut world, &edit);
+    let edit = SceneEdit::between(&before, &after);
+    let warnings = SceneSpawner::apply_edit(&mut world, &edit, None);
 
     assert_eq!(warnings, []);
     let light = world.get::<PointLight>(entities[0]).expect("a light");
@@ -240,8 +242,7 @@ fn req_scene_047_name_tags_parent_and_components_are_set_and_removed() {
     after.entities[1].parent = Some(after.entities[2].id);
     after.entities[0].components.remove("PointLight");
 
-    let warnings =
-        SceneSpawner::apply_edit(&mut world, &SceneChanges::between(&before, &after).edit);
+    let warnings = SceneSpawner::apply_edit(&mut world, &SceneEdit::between(&before, &after), None);
 
     assert_eq!(warnings, []);
     let crate_box = entities[1];
@@ -258,8 +259,8 @@ fn req_scene_047_name_tags_parent_and_components_are_set_and_removed() {
     assert!(world.get::<PointLight>(entities[0]).is_none());
 
     after.entities[1].parent = None;
-    let again = SceneChanges::between(&before.clone(), &after);
-    SceneSpawner::apply_edit(&mut world, &again.edit);
+    let again = SceneEdit::between(&before.clone(), &after);
+    SceneSpawner::apply_edit(&mut world, &again, None);
     assert!(world.get::<Parent>(crate_box).is_none(), "under no parent");
 }
 
@@ -284,10 +285,11 @@ fn req_scene_047_what_cannot_be_used_is_a_warning_and_the_rest_applies() {
     let scene_edit = SceneEdit {
         scene: before.id,
         changed: vec![gone, edit],
+        ..SceneEdit::default()
     };
 
     // The built-in registry knows `AmbientLight` as a setting of the scene.
-    let warnings = SceneSpawner::apply_edit(&mut world, &scene_edit);
+    let warnings = SceneSpawner::apply_edit(&mut world, &scene_edit, None);
 
     let problems: Vec<&EditProblem> = warnings.iter().map(|w| &w.problem).collect();
     assert_eq!(problems.len(), 4, "{warnings:#?}");
@@ -325,8 +327,9 @@ fn req_scene_047_an_entity_of_an_instance_is_found_by_its_derived_id() {
             position: Some(Vec3::Z),
             ..EntityEdit::new(derived)
         }],
+        ..SceneEdit::default()
     };
-    assert_eq!(SceneSpawner::apply_edit(&mut world, &edit), []);
+    assert_eq!(SceneSpawner::apply_edit(&mut world, &edit, None), []);
     let place = world.get::<Transform>(entity).expect("a transform");
     assert_eq!(place.position, Vec3::Z);
 }

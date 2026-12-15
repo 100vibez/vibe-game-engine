@@ -67,6 +67,17 @@ impl SpawnedScenes {
             self.above.entry(handle).or_default().extend(above);
         }
     }
+
+    /// Takes entities that were removed one by one, by an edit of the scene, out of every
+    /// spawn.
+    pub fn forget(&mut self, removed: &HashSet<Entity>) {
+        for entities in self.scenes.values_mut() {
+            entities.retain(|(_, entity)| !removed.contains(entity));
+        }
+        for above in self.above.values_mut() {
+            above.retain(|entity| !removed.contains(entity));
+        }
+    }
 }
 
 impl SceneSpawner {

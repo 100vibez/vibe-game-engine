@@ -23,7 +23,7 @@ Play kept a copy of the scene and refused every change until Stop (REQ-EDITOR-04
 2. A change of a value is sent as an `Edit` with that value only; Undo sends the reverse and Redo the change again.
 3. A gizmo drag sends the transform of each frame; its end, which records one undo step, sends nothing more.
 4. A change made before the game started, while it was built, is in the scene that the game starts with; one made before the game said hello is sent after the hello.
-5. Entities added, removed, enabled or disabled stay in the scene, are not sent, and a warning says that the game shows them from the next Play.
+5. Entities added, removed, enabled or disabled are sent too (REQ-EDITOR-264).
 6. With "Play in a Window" a change is refused, with a warning that says that changes reach only a game in the Viewport.
 7. The tab of the frame of play mode says "Playing · Edits reach the game" while the game plays in the Viewport, and its tooltip says what Stop does with the changes.
 

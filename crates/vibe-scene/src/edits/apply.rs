@@ -1,14 +1,15 @@
-//! Puts a [`SceneEdit`] on the entities of a world: exactly the values that changed.
+//! Puts a [`SceneEdit`] on the entities of a world: the entities that it removes and adds,
+//! and exactly the values that changed.
 
 use serde_json::Value;
 use uuid::Uuid;
 use vibe_core::ecs::{Entity, World};
 use vibe_core::{ChildrenIds, Name, ParentId, Transform};
 
-use super::{apply_merge_patch, EditProblem, EditWarning, EntityEdit, SceneEdit};
+use super::{apply_merge_patch, structure, EditProblem, EditWarning, EntityEdit, SceneEdit};
 use crate::entity_ref::with_entities;
 use crate::spawner::with_registry;
-use crate::{ComponentRegistry, EntityIdMap, SceneSpawner, SpawnProblem, Tags};
+use crate::{ComponentRegistry, EntityIdMap, SceneHandle, SceneSpawner, SpawnProblem, Tags};
 
 /// An entity of the edit, found in the world, with the entity of its new parent.
 struct Target<'a> {
@@ -19,41 +20,69 @@ struct Target<'a> {
 }
 
 impl SceneSpawner {
-    /// Puts the changes of `edit` on the entities of the world (ADR-0115, option 3.1): each
-    /// entity is found by its id in the [`EntityIdMap`] of the world, an entity of an
-    /// instance by its derived id, and gets exactly the parts that the edit names. Every
-    /// other value stays as the world has it, also inside a changed component: its data in
-    /// the world, as its type writes it, is patched with the merge patch of the edit and read
-    /// again through the registry, as [`SceneSpawner::spawn`] reads it.
+    /// Puts `edit` on the entities of the world (ADR-0115, option 3.1), in the order of its
+    /// fields.
     ///
-    /// Returns what could not be put on the world, and puts the rest: an entity that the
-    /// world does not have, a parent that it does not have, a component that the registry
-    /// does not know or cannot read, and a setting of the scene.
-    pub fn apply_edit(world: &mut World, edit: &SceneEdit) -> Vec<EditWarning> {
-        let ids = world.get_resource::<EntityIdMap>();
-        let ids = ids.cloned().unwrap_or_default();
-        let mut warnings = Vec::new();
-        let mut targets = Vec::with_capacity(edit.changed.len());
-        for change in &edit.changed {
-            match target(world, &ids, change) {
-                Ok(target) => targets.push(target),
-                Err(problem) => warnings.push(EditWarning {
-                    entity: change.id,
-                    problem,
-                }),
-            }
-        }
-        let apply_all = |world: &mut World, registry: &ComponentRegistry| {
-            let mut warnings = Vec::new();
-            for target in &targets {
-                apply_entity(world, registry, target, &mut warnings);
-            }
-            warnings
-        };
-        let (_, applied) = with_entities(ids, || with_registry(world, apply_all));
-        warnings.extend(applied);
+    /// First the entities of [`SceneEdit::removed`] are removed, each with every entity
+    /// under it, also those that the game made in code; an entity of a scene under it that
+    /// is not removed stays (REQ-SCENE-048). Then the entities of [`SceneEdit::added`] are
+    /// spawned into the spawn `into`, the spawn of the scene that the edit is of, so that
+    /// its removal ([`SceneSpawner::despawn`]) takes them too; an entity whose id was
+    /// removed is spawned anew. An entity of the scene that stayed is then put under its
+    /// parent of the scene again.
+    ///
+    /// Last, each entity of [`SceneEdit::changed`] is found by its id in the
+    /// [`EntityIdMap`] of the world, an entity of an instance by its derived id, and gets
+    /// exactly the parts that the edit names. Every other value stays as the world has it,
+    /// also inside a changed component: its data in the world, as its type writes it, is
+    /// patched with the merge patch of the edit and read again through the registry, as
+    /// [`SceneSpawner::spawn`] reads it.
+    ///
+    /// Returns what could not be put on the world, and puts the rest: an added entity whose
+    /// id the world has, or whose parent it does not have, or without the spawn `into`; an
+    /// entity to change that the world does not have, a parent that it does not have, a
+    /// component that the registry does not know or cannot read, and a setting of the
+    /// scene.
+    pub fn apply_edit(
+        world: &mut World,
+        edit: &SceneEdit,
+        into: Option<SceneHandle>,
+    ) -> Vec<EditWarning> {
+        let kept = structure::remove(world, &edit.removed);
+        let mut warnings = with_registry(world, |world, registry| {
+            structure::add(world, registry, &edit.added, into)
+        });
+        structure::put_back(world, &kept);
+        warnings.extend(change_all(world, &edit.changed));
         warnings
     }
+}
+
+/// Puts the parts of each changed entity on its entity.
+fn change_all(world: &mut World, changed: &[EntityEdit]) -> Vec<EditWarning> {
+    let ids = world.get_resource::<EntityIdMap>();
+    let ids = ids.cloned().unwrap_or_default();
+    let mut warnings = Vec::new();
+    let mut targets = Vec::with_capacity(changed.len());
+    for change in changed {
+        match target(world, &ids, change) {
+            Ok(target) => targets.push(target),
+            Err(problem) => warnings.push(EditWarning {
+                entity: change.id,
+                problem,
+            }),
+        }
+    }
+    let apply_all = |world: &mut World, registry: &ComponentRegistry| {
+        let mut warnings = Vec::new();
+        for target in &targets {
+            apply_entity(world, registry, target, &mut warnings);
+        }
+        warnings
+    };
+    let (_, applied) = with_entities(ids, || with_registry(world, apply_all));
+    warnings.extend(applied);
+    warnings
 }
 
 /// The entity of `change` in the world and that of its new parent.

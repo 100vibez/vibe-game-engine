@@ -176,7 +176,7 @@ pub(crate) fn with_registry<R>(
 
 /// Puts the components of a scene entity onto an entity of the world, by their names in the
 /// registry, and adds a warning for each thing that could not be used.
-fn spawn_components(
+pub(crate) fn spawn_components(
     world: &mut World,
     entity: Entity,
     entity_data: &EntityData,
