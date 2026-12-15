@@ -15,6 +15,8 @@
 //! - [`RenderContext`] - Direct wgpu state access
 
 // Module declarations
+#[macro_use]
+pub mod shader_files;
 mod air_volume;
 mod blit;
 mod bloom;

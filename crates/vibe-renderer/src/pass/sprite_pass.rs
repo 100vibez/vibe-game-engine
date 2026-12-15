@@ -8,7 +8,7 @@ mod shifts;
 use std::sync::{Mutex, OnceLock};
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::{BindGroupLayout, Device, RenderPipeline, ShaderStages};
+use wgpu::{BindGroupLayout, Device, RenderPipeline, ShaderModule, ShaderStages};
 
 use super::kept_uniform::KeptUniform;
 use super::node::{Node, NodeContext, NodeError, PassResources};
@@ -21,11 +21,6 @@ use crate::sprite::{
 };
 use crate::work::{CountedDevice, CountedPass};
 use shifts::{Shifts, SHIFT_SIZE};
-
-const SHADER: &str = concat!(
-    include_str!("../shaders/fog.wgsl"),
-    include_str!("../shaders/sprite.wgsl")
-);
 
 /// What the pass is made for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +80,9 @@ impl Views {
 pub struct SpritePass {
     settings: SpriteSettings,
     frame_layout: BindGroupLayout,
+    /// The shader, made with the pass, so that the pipeline of blocks, made later, has the
+    /// same text.
+    module: ShaderModule,
     pipeline: RenderPipeline,
     /// For blocks of rows that stand still, in a frame with motion vectors. Made with the
     /// first of them.
@@ -99,9 +97,13 @@ impl SpritePass {
     pub fn new(device: &Device, settings: SpriteSettings) -> Self {
         let frame_layout = frame_layout(device);
         let views = KeptUniform::new(device, "Sprite Views", std::mem::size_of::<Views>());
+        let source = [shader_file!("fog.wgsl"), shader_file!("sprite.wgsl")].concat();
+        let module = shader::create_shader_module(device, &source, "Sprites");
+        let shader = (&frame_layout, &module);
         Self {
             settings,
-            pipeline: pipeline(device, settings, &frame_layout, PLACE_LAYOUT),
+            pipeline: pipeline(device, settings, shader, PLACE_LAYOUT),
+            module,
             block_pipeline: OnceLock::new(),
             frame_layout,
             views: Mutex::new(views),
@@ -179,7 +181,7 @@ fn frame_layout(device: &Device) -> BindGroupLayout {
 fn pipeline(
     device: &Device,
     settings: SpriteSettings,
-    frame_layout: &BindGroupLayout,
+    (frame_layout, module): (&BindGroupLayout, &ShaderModule),
     before: wgpu::VertexBufferLayout<'static>,
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -187,7 +189,6 @@ fn pipeline(
         bind_group_layouts: &[Some(frame_layout), Some(&picture_layout(device))],
         immediate_size: 0,
     });
-    let module = shader::create_shader_module(device, SHADER, "Sprites");
     let light = wgpu::ColorTargetState {
         format: HDR_FORMAT,
         blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
@@ -203,13 +204,13 @@ fn pipeline(
         label: Some("Sprites"),
         layout: Some(&layout),
         vertex: wgpu::VertexState {
-            module: &module,
+            module,
             entry_point: Some(vertex),
             buffers: &[Some(ROW_LAYOUT), Some(before)][..written],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: Some(wgpu::FragmentState {
-            module: &module,
+            module,
             entry_point: Some(fragment),
             targets: &targets[..written],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
@@ -333,8 +334,8 @@ impl Node for SpritePass {
         let has_blocks = sprites.runs.iter().any(|run| run.block.is_some());
         let block_pipeline = (moves && has_blocks).then(|| {
             let (device, settings) = (ctx.device, self.settings);
-            let layout = &self.frame_layout;
-            let made = || pipeline(device, settings, layout, BLOCK_PLACE_LAYOUT);
+            let shader = (&self.frame_layout, &self.module);
+            let made = || pipeline(device, settings, shader, BLOCK_PLACE_LAYOUT);
             self.block_pipeline.get_or_init(made)
         });
         let mut attachments = vec![over(hdr)];

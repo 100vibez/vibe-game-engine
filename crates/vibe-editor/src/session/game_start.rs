@@ -10,8 +10,11 @@ use vibe_assets::project::{GameConfig, GameProgram};
 use vibe_engine::{BUILD_PACKS, EDITOR_CHANNEL, REPORT_SHOWN, START_SCENE, WRITE_COMPONENT_TYPES};
 use vibe_scene::COMPONENT_TYPES_FILE;
 
-use crate::game_process::program_command;
-use crate::project_build::{cargo_build_command, program_of, BuiltProgram, Profile};
+use crate::game_process::{program_command, GameLine, GameStream};
+use crate::project_build::{
+    cargo_build_command, give_shader_sources, program_of, shader_sources_of, take_cargo_messages,
+    BuiltProgram, Profile,
+};
 
 use super::activity::{Outcome, Stage, Task};
 use super::game::Purpose;
@@ -25,6 +28,9 @@ pub(super) struct Compile {
     bin: Option<String>,
     /// The programs that Cargo said it built.
     pub(super) built: Vec<BuiltProgram>,
+    /// The folder of the shaders of the renderer that Cargo built, when the game reads them
+    /// from there (REQ-EDITOR-263).
+    shaders: Option<PathBuf>,
     /// The scene to play once the program is built, for Play.
     then_play: Option<PathBuf>,
 }
@@ -37,6 +43,20 @@ pub(super) struct WriteTypes {
     file: PathBuf,
     before: Option<SystemTime>,
     then_play: Option<PathBuf>,
+    /// The folder of the shaders for Play, as [`Compile`] found it.
+    shaders: Option<PathBuf>,
+}
+
+impl Compile {
+    /// Takes Cargo's messages out of `lines`: the programs that it built, and the folder of
+    /// the shaders of its renderer. Gives the other lines.
+    pub(super) fn take_messages(&mut self, lines: Vec<GameLine>) -> Vec<GameLine> {
+        let mut messages = lines.iter().filter(|l| l.stream == GameStream::Output);
+        if let Some(folder) = messages.find_map(|line| shader_sources_of(&line.text)) {
+            self.shaders = Some(folder);
+        }
+        take_cargo_messages(&mut self.built, lines)
+    }
 }
 
 impl EditorSession {
@@ -97,7 +117,9 @@ impl EditorSession {
             return false;
         };
         let (package, bin, manifest) = match game.program_in(&root) {
-            Ok(GameProgram::Built(program)) => return self.program_ready(program, then_play),
+            Ok(GameProgram::Built(program)) => {
+                return self.program_ready(program, then_play, None);
+            }
             Ok(GameProgram::Cargo {
                 package,
                 bin,
@@ -115,6 +137,7 @@ impl EditorSession {
             package,
             bin,
             built: Vec::new(),
+            shaders: None,
             then_play,
         };
         if let Some((process, lines)) = self.take_background_build() {
@@ -143,7 +166,7 @@ impl EditorSession {
         let built = program_of(&compile.built, &compile.package, compile.bin.as_deref());
         let reason = match (failure, built) {
             (None, Ok(program)) => {
-                if !self.program_ready(program, compile.then_play) && playing {
+                if !self.program_ready(program, compile.then_play, compile.shaders) && playing {
                     self.stop();
                 }
                 return;
@@ -159,32 +182,38 @@ impl EditorSession {
     }
 
     /// Goes on with `program`, built: writes the component types, unless Play finds them up
-    /// to date, and plays `then_play`.
-    fn program_ready(&mut self, program: PathBuf, then_play: Option<PathBuf>) -> bool {
+    /// to date, and plays `then_play`, with the shaders of `shaders` (REQ-EDITOR-263).
+    fn program_ready(
+        &mut self,
+        program: PathBuf,
+        then_play: Option<PathBuf>,
+        shaders: Option<PathBuf>,
+    ) -> bool {
         let Some((root, _)) = self.game_section() else {
             return false;
         };
         let file = root.join(COMPONENT_TYPES_FILE);
         let Some(scene) = then_play else {
-            return self.start_types_run(program, file, None);
+            return self.start_types_run(program, file, None, None);
         };
         let record = self.types_record_file();
         if !record.is_some_and(|record| types_up_to_date(&record, &program, &file)) {
-            return self.start_types_run(program, file, Some(scene));
+            return self.start_types_run(program, file, Some(scene), shaders);
         }
         let message = "The component types are up to date: the program did not change since \
                        it wrote them";
         self.notify(NoticeLevel::Info, message);
-        self.start_play_run(&program, &scene)
+        self.start_play_run(&program, &scene, shaders.as_deref())
     }
 
     /// Runs `program` with [`WRITE_COMPONENT_TYPES`] set to `file`; then plays `then_play`,
-    /// when it is a scene.
+    /// when it is a scene, with the shaders of `shaders`.
     fn start_types_run(
         &mut self,
         program: PathBuf,
         file: PathBuf,
         then_play: Option<PathBuf>,
+        shaders: Option<PathBuf>,
     ) -> bool {
         let Some(mut command) = self.program_command(&program) else {
             return false;
@@ -194,12 +223,14 @@ impl EditorSession {
         command.env_remove(START_SCENE);
         command.env_remove(BUILD_PACKS);
         command.env_remove(REPORT_SHOWN);
+        give_shader_sources(&mut command, None);
         let before = modified(&file);
         let types = WriteTypes {
             program,
             file,
             before,
             then_play,
+            shaders,
         };
         let purpose = Purpose::Types(Box::new(types));
         self.start_run(command, purpose, "Writing the component types")
@@ -209,8 +240,9 @@ impl EditorSession {
     /// Viewport, with the channel of [`EDITOR_CHANNEL`], or in a window of its own when the
     /// preferences said so when Play started (REQ-EDITOR-250). A scene that was changed
     /// since Play started, while the game was built, is written again first, so that the game
-    /// starts with the changes (REQ-EDITOR-261).
-    fn start_play_run(&mut self, program: &Path, scene: &Path) -> bool {
+    /// starts with the changes (REQ-EDITOR-261). A game whose renderer Cargo built from
+    /// `shaders` for development reads its shaders from there (REQ-EDITOR-263).
+    fn start_play_run(&mut self, program: &Path, scene: &Path, shaders: Option<&Path>) -> bool {
         if self.changed_since_play() && self.write_play_scene().is_none() {
             return false;
         }
@@ -218,6 +250,7 @@ impl EditorSession {
             return false;
         };
         command.env(START_SCENE, scene);
+        give_shader_sources(&mut command, shaders);
         command.env_remove(WRITE_COMPONENT_TYPES);
         command.env_remove(BUILD_PACKS);
         if !self.play_for_viewport() {
@@ -275,6 +308,7 @@ impl EditorSession {
             file,
             before,
             then_play,
+            shaders,
         } = types;
         if let Some(failure) = failure {
             let message = format!(
@@ -301,7 +335,8 @@ impl EditorSession {
             }
             return;
         };
-        if self.play_state.is_play_mode() && !self.start_play_run(&program, &scene) {
+        let shaders = shaders.as_deref();
+        if self.play_state.is_play_mode() && !self.start_play_run(&program, &scene, shaders) {
             self.stop();
         }
     }
@@ -335,5 +370,40 @@ impl EditorSession {
         self.read_game_component_types();
         self.notify(NoticeLevel::Info, "Wrote the component types of the game");
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn req_editor_263_play_keeps_the_shaders_of_the_renderer_that_cargo_built() {
+        let renderer = serde_json::json!({
+            "reason": "compiler-artifact",
+            "package_id": "path+file:///work/crates/vibe-renderer#0.1.0",
+            "manifest_path": "/work/crates/vibe-renderer/Cargo.toml",
+            "target": { "kind": ["lib"], "name": "vibe_renderer" },
+            "profile": { "debug_assertions": true },
+            "fresh": true,
+        });
+        let game = r#"{"reason":"compiler-artifact","target":{"kind":["bin"],"name":"one"},"executable":"/t/debug/one","fresh":true}"#;
+        let lines = vec![
+            GameLine::new(GameStream::Output, renderer.to_string()),
+            GameLine::new(GameStream::Error, "   Compiling one v0.1.0"),
+            GameLine::new(GameStream::Output, game),
+        ];
+        let mut compile = Compile {
+            package: "one".to_owned(),
+            bin: None,
+            built: Vec::new(),
+            shaders: None,
+            then_play: None,
+        };
+        let shown = compile.take_messages(lines);
+        assert_eq!(shown.len(), 1, "the messages of Cargo are not shown");
+        let folder = PathBuf::from("/work/crates/vibe-renderer/src/shaders");
+        assert_eq!(compile.shaders, Some(folder));
+        assert_eq!(compile.built.len(), 1, "the program");
     }
 }

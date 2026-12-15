@@ -7,11 +7,8 @@ use wgpu::{BindGroup, BindGroupLayout, Buffer, CommandEncoder, Device, Queue, Re
 use super::maps::{face, level, ProbeMaps};
 use super::{CAPTURE_LEVELS, PROBE_LEVELS, PROBE_SIZE};
 use crate::pass::KeptBindGroups;
-use crate::shader;
 use crate::sky::{draw_into, MapParams, MAP_FORMAT};
 use crate::work::{CountedDevice, CountedQueue};
-
-const SOURCE: &str = include_str!("../shaders/cube_filter.wgsl");
 
 /// The pipelines and the numbers of the filters.
 pub(crate) struct Filter {
@@ -33,7 +30,7 @@ impl Filter {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let module = shader::create_shader_module(device, SOURCE, "Reflection Probe Filter");
+        let module = shader_module!(device, "cube_filter.wgsl", "Reflection Probe Filter");
         let pipeline =
             |entry_point| filter_pipeline(device, (&pipeline_layout, &module), entry_point);
         let params = device.make_buffer(&wgpu::BufferDescriptor {

@@ -39,9 +39,6 @@ use crate::work::{CountedDevice, CountedQueue};
 /// Motion vectors texture format.
 pub const MOTION_VECTORS_FORMAT: TextureFormat = TextureFormat::Rg32Float;
 
-/// Embedded motion vectors shader source.
-pub const MOTION_VECTORS_SHADER: &str = include_str!("../shaders/motion_vectors.wgsl");
-
 /// Workgroup size for the compute shader.
 const WORKGROUP_SIZE: u32 = 8;
 
@@ -191,8 +188,7 @@ impl MotionVectorsPass {
             immediate_size: 0,
         });
 
-        let shader_module =
-            shader::create_shader_module(device, MOTION_VECTORS_SHADER, "Motion Vectors Shader");
+        let shader_module = shader_module!(device, "motion_vectors.wgsl", "Motion Vectors Shader");
 
         let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("Motion Vectors Pipeline"),
@@ -405,8 +401,8 @@ impl ObjectMotion {
             ],
             immediate_size: 0,
         });
-        let source = include_str!("../shaders/object_motion.wgsl");
-        let module = shader::create_material_shader(device, source, "Object Motion");
+        let source = shader_file!("object_motion.wgsl");
+        let module = shader::create_material_shader(device, &source, "Object Motion");
         let pipeline = |entry_point| create_motion_pipeline(device, &layout, &module, entry_point);
         Self {
             solid: pipeline("fs_main"),

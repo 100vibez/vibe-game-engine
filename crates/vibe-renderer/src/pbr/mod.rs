@@ -51,6 +51,7 @@ pub use bindings::{
     create_shadow_bind_group_layout, MaterialTextureViews, SampledView,
 };
 pub use forward::PbrPipeline;
+#[cfg(test)]
 pub(crate) use surface_shader::REFLECTION_PROBES;
 pub use surface_shader::{SurfaceEntry, SurfaceShader};
 pub use uniforms::{CameraUniformPbr, ModelUniformPbr};

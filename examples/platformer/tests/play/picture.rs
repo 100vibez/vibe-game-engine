@@ -139,7 +139,7 @@ fn expect_cloud(picture: &RgbaImage, camera: Vec2, [column, row]: [i64; 2]) {
 }
 
 /// Where the pictures are written.
-fn folder() -> std::path::PathBuf {
+pub fn folder() -> std::path::PathBuf {
     concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/platformer").into()
 }
 
@@ -221,7 +221,13 @@ fn draw(app: &mut App, name: &str) -> Option<RgbaImage> {
 }
 
 /// Draws what the game shows in a window of this size.
-fn draw_at(app: &mut App, (width, height): (u32, u32)) -> Option<RgbaImage> {
+fn draw_at(app: &mut App, size: (u32, u32)) -> Option<RgbaImage> {
+    let mut renderer = renderer_with(app, size)?;
+    Some(renderer.render(1).expect("a picture"))
+}
+
+/// A renderer of a window of this size, with what the game shows; `None` without a GPU.
+pub fn renderer_with(app: &mut App, (width, height): (u32, u32)) -> Option<HeadlessRenderer> {
     let nothing = SceneDocument::new("platformer");
     let renderer = HeadlessRenderer::new(nothing, render_config(), width, height);
     let mut renderer = match renderer {
@@ -235,7 +241,7 @@ fn draw_at(app: &mut App, (width, height): (u32, u32)) -> Option<RgbaImage> {
     let world = renderer.world_mut();
     world.insert_resource(AssetRoot::new(ASSETS));
     copy_shown(app.world_mut(), world);
-    Some(renderer.render(1).expect("a picture"))
+    Some(renderer)
 }
 
 /// Copies the camera, the layers of the tile map with how they follow the camera, and the

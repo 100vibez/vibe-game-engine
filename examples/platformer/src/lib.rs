@@ -9,6 +9,9 @@
 //! - [`player`] is the character: a character of `vibe-physics-2d` that runs, jumps and drops
 //!   through the planks, and a sprite that plays the list of frames of what it does.
 //! - [`camera`] follows the character, and stops at the edges of the level.
+//! - [`mode`] is what the game does: the title screen, the level, the pause or the end after
+//!   the flag. [`menus`] shows the menus of each, with the look of [`pixel_look`].
+//! - [`sound`] plays the effects and the music, which `make_sounds.py` made.
 //!
 //! All systems of the game run in the phase `Update`, one after the other ([`GamePlugin`]).
 //! The physics runs before them, in the phase `FixedStep`.
@@ -19,7 +22,11 @@ use vibe_physics_2d as physics;
 
 pub mod camera;
 pub mod level;
+pub mod menus;
+pub mod mode;
+pub mod pixel_look;
 pub mod player;
+pub mod sound;
 
 /// The folder of the scene, the sheets, the pictures and the tiles, where the crate was built.
 pub const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
@@ -80,18 +87,58 @@ pub struct GamePlugin;
 
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
+        app.insert_resource(mode::Mode::default());
+        app.insert_resource(mode::Round::default());
+        app.insert_resource(camera::Drift::default());
+        app.insert_resource(pixel_look::PixelSize::default());
+        app.insert_resource(menus::QuitAsked::default());
         app.add_startup_system(bind_keys);
         app.add_startup_system(camera::spawn_camera);
-        app.add_system(
-            (
-                level::let_player_in,
-                player::run_and_jump,
-                player::start_again_after_a_fall,
-                player::choose_frames,
-                camera::follow_player,
-            )
-                .chain(),
+        app.add_startup_system(menus::spawn_menus);
+        app.add_startup_system(sound::hold_sounds);
+        let menus = (
+            pixel_look::fit_to_screen,
+            menus::act_on_buttons,
+            menus::pause_on_escape,
+            menus::show_menus,
+            mode::hold_still,
+            sound::play_music,
         );
+        let level = (
+            level::let_player_in,
+            player::run_and_jump,
+            player::start_again_after_a_fall,
+            player::reach_the_flag,
+            player::sounds_of_the_feet,
+            player::choose_frames,
+        );
+        let after = (
+            camera::follow_player,
+            camera::drift_over_the_level,
+            mode::count_time,
+            menus::focus_with_w_and_s,
+            menus::hear_the_focus,
+            sound::end_effects,
+        );
+        app.add_system((menus.chain(), level.chain(), after.chain()).chain());
+    }
+}
+
+/// Ends the program when the player pressed Quit on the title screen. `main` adds it; the
+/// tests leave it out, and read [`menus::QuitAsked`].
+///
+/// The engine has no way yet for a game to close its window, so this ends the process.
+pub struct EndOnQuit;
+
+impl Plugin for EndOnQuit {
+    fn build(&self, app: &mut App) {
+        app.add_system(end_on_quit.after(sound::end_effects));
+    }
+}
+
+fn end_on_quit(quit: Res<menus::QuitAsked>) {
+    if quit.0 {
+        std::process::exit(0);
     }
 }
 

@@ -108,8 +108,6 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             }
             // Its frames are in a file, which the editor copies and returns at once.
             ToGame::Stores(_) | ToGame::Shown { .. } | ToGame::Refused { .. } => {}
-            // The scene of this game is not spawned in a world.
-            ToGame::Edit(_) => {}
         }
     }
 }
