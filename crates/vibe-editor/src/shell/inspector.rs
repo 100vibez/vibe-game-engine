@@ -18,6 +18,7 @@ mod fields;
 mod header;
 mod kinds;
 mod mesh;
+mod numbers;
 mod patch;
 mod physics;
 mod row;
@@ -152,6 +153,8 @@ enum Action {
     ReplaceComponent(Vec<Uuid>, String, ComponentData),
     AddComponent(Uuid, NewComponent),
     AddGameComponent(Uuid, String),
+    /// Run the program of the game, so that the editor knows its components again.
+    WriteComponentTypes,
     RemoveComponent(Vec<Uuid>, String),
     RemoveTag(Uuid, String),
     CommitText(TextTarget, String),

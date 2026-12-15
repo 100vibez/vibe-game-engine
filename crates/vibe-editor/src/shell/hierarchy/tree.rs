@@ -11,6 +11,7 @@ use vibe_scene::{ComponentTypes, SceneDocument};
 use crate::session::EditorSession;
 
 use super::super::assets::DraggedAsset;
+use super::super::reveal::reveal;
 use super::super::theme::{self, tokens};
 use super::drop::DraggedEntities;
 use super::kind::Kind;
@@ -129,9 +130,9 @@ fn scroll_area(ui: &mut egui::Ui, tree: &mut Tree<'_>) {
         let below = content.with_min_y(content.top() + rows_height);
         tree.empty_area(ui, below);
         tree.paint_drop(ui);
-        if let Some(id) = tree.state.scroll_to.take() {
+        if let Some((id, how)) = tree.state.scroll_to.take() {
             if let Some(index) = tree.rows.iter().position(|row| row.id == id) {
-                ui.scroll_to_rect(row_rect(index), None);
+                reveal(ui, row_rect(index), how);
             }
         }
         let room = (viewport.min.y > 0.0, viewport.max.y < height);

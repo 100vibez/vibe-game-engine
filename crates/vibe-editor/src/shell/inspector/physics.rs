@@ -117,8 +117,7 @@ fn surface_row(
     let name = format!("Collider {label}");
     let spec = NumberSpec::new(speed)
         .range(range)
-        .mixed(component.mixed(&[key]))
-        .decimals_for(&[value.as_f64().unwrap_or_default()]);
+        .mixed(component.mixed(&[key]));
     let changed = component.is_changed(key);
     let mut number = value.as_f64().unwrap_or_default();
     let row = fields.row(ui, &label, changed, |fields, ui| {
@@ -308,8 +307,7 @@ fn real(
     name: &str,
 ) -> Option<Change> {
     let mut number = value.as_f64()?;
-    let spec = spec.clone().decimals_for(&[number]);
-    let change = fields.number_with(ui, &mut number, &spec, name)?;
+    let change = fields.number_with(ui, &mut number, spec, name)?;
     Some((Value::from(number), change.drag))
 }
 

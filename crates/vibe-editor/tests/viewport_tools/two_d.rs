@@ -88,7 +88,7 @@ fn choose(harness: &mut Shell, item: &str) {
     click_button(harness, item);
 }
 
-/// Criteria 1 and 3: the menu of the projection switches, the scene keeps the mode, and the
+/// Criteria 1 and 3: the menu of the projection switches without changing the scene, and the
 /// camera of the 3D mode comes back as it was.
 #[test]
 fn req_editor_148_the_projection_menu_switches_and_keeps_the_3d_camera() {
@@ -98,11 +98,17 @@ fn req_editor_148_the_projection_menu_switches_and_keeps_the_3d_camera() {
     harness.run();
     let three_d = camera(&harness);
 
+    let scene = harness.state_mut().session.scenes.active_scene_mut();
+    scene.expect("a scene").mark_clean();
     choose(&mut harness, "2D");
     let session = &harness.state().session;
     assert!(session.is_2d());
-    let document = session.active_document().expect("a scene");
-    assert_eq!(document.metadata[VIEW_KEY], VIEW_2D);
+    let scene = session.scenes.active_scene().expect("a scene");
+    assert!(
+        !scene.is_dirty(),
+        "a view is no change of the scene (ADR-0110)"
+    );
+    assert!(scene.document().metadata.is_empty());
     assert!(looks_along_minus_z(&session.camera) && session.camera.orthographic);
     for gone in ["Camera speed", "Switch perspective and orthographic"] {
         assert!(harness.query_by_label(gone).is_none(), "{gone} in 2D");
@@ -212,8 +218,8 @@ fn req_editor_148_the_wheel_zooms_around_the_pointer() {
     );
 }
 
-/// Criteria 3 and 6: a scene keeps its mode in its file, and opens in it, over the place of
-/// its camera; each tab has its own mode, and a new scene is 3D.
+/// Criteria 3 and 6: a scene whose file names the 2D mode opens in it, over the place of its
+/// camera; each tab has its own mode, and a new scene is 3D.
 #[test]
 fn req_editor_148_a_scene_opens_in_its_mode_and_each_tab_has_its_own() {
     let dir = TempDir::new().expect("temp dir");
@@ -344,4 +350,58 @@ fn req_editor_148_the_menu_shows_the_2d_mode_as_chosen() {
     click_button(&mut harness, "Projection");
     assert!(is_shown_selected(&harness, "2D"));
     assert!(!is_shown_selected(&harness, "Perspective"));
+}
+
+/// A project with the scene `Content/Scenes/Level.vscene`, whose file names `mode`, if any.
+fn project_with_level(dir: &TempDir, mode: Option<&str>) -> (EditorSession, std::path::PathBuf) {
+    let root = dir.path().join("game");
+    vibe_editor::project::ProjectState::create(&root, "Game").expect("a project");
+    let mut scene = SceneDocument::new("Level");
+    if let Some(mode) = mode {
+        scene.metadata.insert(VIEW_KEY.to_string(), mode.into());
+    }
+    let file = root.join("Content/Scenes/Level.vscene");
+    std::fs::create_dir_all(file.parent().expect("a folder")).expect("folders");
+    std::fs::write(&file, serde_json::to_string(&scene).expect("text")).expect("a file");
+    let mut session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
+    session.open_project(&root).expect("the project opens");
+    (session, file)
+}
+
+/// Criterion 6: the mode chosen for a scene of a project is kept for the next time it opens,
+/// also after the editor closed, and the file is not changed.
+#[test]
+fn req_editor_148_the_mode_is_kept_for_the_next_opening() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, file) = project_with_level(&dir, None);
+    let before = std::fs::read_to_string(&file).expect("the file");
+    assert!(session.open_scene(&file));
+    assert!(!session.is_2d());
+    assert!(session.set_2d(true));
+    let tab = session.scenes.active_scene().expect("the scene").tab_id();
+    assert!(session.close_scene(tab));
+    assert!(session.open_scene(&file));
+    assert!(session.is_2d(), "opened again in 2D");
+    assert_eq!(std::fs::read_to_string(&file).expect("the file"), before);
+
+    let mut later = EditorSession::with_preferences_path(dir.path().join("later.json"));
+    later
+        .open_project(&dir.path().join("game"))
+        .expect("the project opens");
+    assert!(later.open_scene(&file));
+    assert!(later.is_2d(), "kept for the next run of the editor");
+}
+
+/// Criterion 6: a mode chosen by the user wins over the mode that the file names.
+#[test]
+fn req_editor_148_a_kept_mode_wins_over_the_file() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, file) = project_with_level(&dir, Some(VIEW_2D));
+    assert!(session.open_scene(&file));
+    assert!(session.is_2d(), "the file names 2D");
+    assert!(session.set_2d(false));
+    let tab = session.scenes.active_scene().expect("the scene").tab_id();
+    assert!(session.close_scene(tab));
+    assert!(session.open_scene(&file));
+    assert!(!session.is_2d(), "the user chose 3D");
 }

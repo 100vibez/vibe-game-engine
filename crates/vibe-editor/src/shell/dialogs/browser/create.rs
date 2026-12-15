@@ -190,8 +190,8 @@ fn fields(ui: &mut Ui, form: &mut CreateForm) -> Option<CreateAction> {
     let mut action = None;
     let field_width = ui.available_width() - LABEL_WIDTH;
     let name = labelled(ui, "Name", |ui| {
-        let field = egui::TextEdit::singleline(&mut form.name).desired_width(field_width);
-        ui.add(field).accessible_name("Project name")
+        let field = theme::TextField::new(&mut form.name).width(field_width);
+        field.show(ui).accessible_name("Project name")
     });
     if !form.focus_requested {
         name.request_focus();
@@ -199,8 +199,10 @@ fn fields(ui: &mut Ui, form: &mut CreateForm) -> Option<CreateAction> {
     }
     let location = labelled(ui, "Location", |ui| {
         let width = field_width - BROWSE_WIDTH - tokens::SPACE_8;
-        let field = egui::TextEdit::singleline(&mut form.location).desired_width(width);
-        let field = ui.add(field).accessible_name("Project location");
+        let field = theme::TextField::new(&mut form.location)
+            .width(width)
+            .cut(theme::Cut::Middle);
+        let field = field.show(ui).accessible_name("Project location");
         let browse = egui::Button::new("Browse...").min_size(vec2(BROWSE_WIDTH, 0.0));
         if ui.add(browse).clicked() {
             action = Some(CreateAction::Browse);

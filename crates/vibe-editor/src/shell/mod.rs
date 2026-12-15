@@ -21,6 +21,7 @@ mod panes;
 mod play_frame;
 mod play_input;
 mod project_settings;
+mod reveal;
 mod saved_layout;
 mod scene_tabs;
 mod status;

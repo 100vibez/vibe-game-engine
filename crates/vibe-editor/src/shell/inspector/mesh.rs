@@ -195,8 +195,7 @@ fn round_rows(
         let path = ["source", "Primitive", shape, key];
         let spec = NumberSpec::new(SIZE_SPEED)
             .range(SMALLEST_SIZE..=f64::MAX)
-            .mixed(component.mixed(&path))
-            .decimals_for(&[values[index]]);
+            .mixed(component.mixed(&path));
         let name = format!("Mesh {label}");
         let row = fields.row(ui, &label, false, |fields, ui| {
             fields.number_with(ui, &mut values[index], &spec, &name)

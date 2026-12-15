@@ -91,6 +91,7 @@ impl EditorSession {
                 self.add_recent_file(&path_str);
                 self.look_for_autosave(tab_id);
                 if !was_open {
+                    self.open_in_its_mode(tab_id);
                     self.look_from_scene_camera();
                 }
                 true

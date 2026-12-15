@@ -173,6 +173,9 @@ fn req_editor_072_a_size_changes_alone_and_stays_above_zero() {
     type_number(&mut harness, "Collider Half Extents Z", "-4");
     let smallest = extents(&harness)[2].as_f64().expect("a number");
     assert!(smallest > 0.0 && smallest < 0.01, "{smallest}");
+    // A pane wide enough for its decimals shows it, not zero (REQ-EDITOR-216).
+    harness.set_size(egui::vec2(1600.0, 900.0));
+    harness.run();
     assert_eq!(number(&harness, "Collider Half Extents Z"), smallest);
     assert_eq!(undo_count(&harness), created() + 2);
 

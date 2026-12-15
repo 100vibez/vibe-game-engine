@@ -188,9 +188,9 @@ The Play button shows a spinner and a bar of the progress under it, and cannot b
 
 When the build or the game fails, a toast says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that error. The whole output is in the Console, as always; each error or warning of the compiler is one entry there, with its place, its code and its notes under it, and counts once in Error or Warn.
 
-File > Build, Run Build and Write Component Types show their progress in the same way. The Build button of the top bar shows a spinner and a bar while the build runs; a click on it lists the tasks.
+File > Build, Run Build and Update Game Components show their progress in the same way. The Build button of the top bar shows a spinner and a bar while the build runs; a click on it lists the tasks.
 
-**File > Write Component Types** runs the program to write `Components.vtypes` again without playing, also when Play would find them up to date, for example after a change of the components of the game, and the Inspector then offers the new types. Stop ends it, for example when a build takes too long.
+**Update Game Components**, under the list of **Add Component** in the Inspector, runs the program to write `Components.vtypes` again without playing, also when Play would find them up to date, for example after a change of the components of the game, and the list then offers the new types. Stop ends it, for example when a build takes too long.
 
 Stop ends the program and, on Unix, the programs that it started, such as Cargo's compilers. Every game made with `Game` honours `VIBE_START_SCENE`; the programs that a game starts inherit it.
 

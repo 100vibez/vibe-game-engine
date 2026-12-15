@@ -54,7 +54,12 @@ pub(super) fn page(
 ) {
     let scroll_to = state.scroll_to.take();
     let margin = egui::Margin::symmetric(tokens::SPACE_24 as i8, tokens::SPACE_16 as i8);
-    let tops = egui::ScrollArea::vertical()
+    // The scroll bar shows also while the pointer is elsewhere, and the edges fade where
+    // more settings follow (REQ-EDITOR-217).
+    let mut scroll = ui.spacing().scroll;
+    scroll.dormant_handle_opacity = scroll.active_handle_opacity;
+    ui.spacing_mut().scroll = scroll;
+    let output = egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| {
             egui::Frame::new()
@@ -63,8 +68,9 @@ pub(super) fn page(
                     sections(ui, categories, (state, scroll_to), choices, defaults)
                 })
                 .inner
-        })
-        .inner;
+        });
+    theme::paint_scroll_fades(ui, &output, tokens::BG_PANEL);
+    let tops = output.inner;
     let top = ui.clip_rect().top() + CURRENT_SLACK;
     let current = tops.iter().rev().find(|(_, y)| *y <= top).or(tops.first());
     state.current = scroll_to.or(current.map(|(index, _)| *index)).unwrap_or(0);

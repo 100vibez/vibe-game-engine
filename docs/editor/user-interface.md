@@ -36,8 +36,8 @@ An item that cannot act is shown disabled. An item with a [shortcut](keyboard-sh
 |---|---|
 | New Project... | Shows the New Project dialog |
 | Open Project... | Shows the project browser |
+| Open Recent Project | Up to ten projects opened last, newest first, with the folder in the tooltip; a project whose folder is gone is disabled |
 | Save Project | Saves every changed scene that already has a file, then the project file and the asset registry |
-| Write Component Types | Runs the program of the game to write `Components.vtypes` again, and reads it. Enabled when the project names a program and no game runs. See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
 | Build | Builds the project into its folder `Build/`: the release program of the game, its packs and the project file. Enabled when the project names a program and no game runs. See [Build and Run](projects-and-scenes.md#build-and-run) |
 | Run Build | Starts the game of the build. Enabled when the project has a build and no game runs |
 | New Scene | Adds an untitled scene in a new tab, with a sun, a sky and a camera exposed for them |
@@ -47,7 +47,7 @@ An item that cannot act is shown disabled. An item with a [shortcut](keyboard-sh
 | Save Scene | Saves the active scene |
 | Save Scene As... | Saves the active scene under a new name |
 | Close Scene | Closes the active scene |
-| Exit | Closes the editor |
+| Quit Vibe Editor (macOS), Exit (elsewhere) | Closes the editor, after asking about unsaved changes |
 
 See [Projects and Scenes](projects-and-scenes.md) for how these behave.
 
@@ -162,7 +162,7 @@ Focus, with F or the Focus button, makes the centre of the selected entities the
 
 ### 2D mode
 
-A scene of a 2D game is seen from the front in the 2D mode: choose **2D** at the end of the projection menu, where the pill then says "2D". Choosing Perspective, Orthographic or a view along an axis goes back to 3D. The mode belongs to the scene: it is saved in the scene's file (as `"editor_view": "2d"` in its `metadata`, which a game does not read), so the scene opens in 2D for everyone who opens it, and each scene tab shows its own mode. Switching marks the scene as changed and is not a step of undo. It cannot be switched during Play.
+A scene of a 2D game is seen from the front in the 2D mode: choose **2D** at the end of the projection menu, where the pill then says "2D". Choosing Perspective, Orthographic or a view along an axis goes back to 3D. The mode is your view of the scene, not a change of it: switching does not mark the scene as changed and is not a step of undo. The editor remembers it for each scene of the project (in `.vibe/Saved/scene_views.json`), and each scene tab shows its own mode. A scene that you have not switched opens in the mode its file names, if any (`"editor_view": "2d"` in its `metadata`, which a game does not read), and else in 3D. It cannot be switched during Play.
 
 - The camera is orthographic and looks along -Z, with X to the right and Y up. It does not turn or fly. Drag with the middle or the right button, or with Alt and the left button, to pan: the scene follows the pointer. The wheel zooms around the point under the pointer; Alt with the right button zooms too. Home puts it back over the origin, and F brings the selection into view. A scene opens in 2D over the place of its active camera, as high as that camera's view.
 - The grid lies in the plane of X and Y, with the X axis red and the Y axis green.
@@ -212,7 +212,7 @@ The Inspector shows the selected entity, and its values can be changed there:
 | **Search properties** | Shows only the rows whose name has the text, and every row of a section whose name has it |
 | Transform | Position, Rotation as X, Y and Z angles in degrees, Scale |
 | One section for each component, in alphabetical order | A header bar with the icon and name of the component and a menu: **Reset**, **Copy Values**, **Paste Values**, **Remove Component**. Then a row for each value |
-| **Add Component** | A list of the components that the entity does not have, with a search field, by origin: Engine, Game. See [Components](entity-operations.md#components) |
+| **Add Component** | A list of the components that the entity does not have, with a search field, by origin: Engine, Game. Under it, **Update Game Components** runs the game's program so that the list knows the game's components as they are now. See [Components](entity-operations.md#components) |
 
 - A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was.
 - A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. A component whose type the engine or the game describes has a control for the kind of each field, such as a list of choices, a colour or an entity of the scene ([Components of the game](entity-operations.md#components-of-the-game)). Any other value is shown as text and cannot be changed. The kind of a `RigidBody` and the shape of a `Collider` are lists to choose from ([Physics](entity-operations.md#physics)).
