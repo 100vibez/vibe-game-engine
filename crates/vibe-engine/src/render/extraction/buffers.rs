@@ -51,6 +51,8 @@ pub(crate) struct FrameBuffers {
     lamps: KeptBuffer,
     fog: KeptBuffer,
     contact_shadow: KeptBuffer,
+    /// Whether the fog of the frame is on.
+    fog_enabled: bool,
 }
 
 impl FrameBuffers {
@@ -77,6 +79,7 @@ impl FrameBuffers {
                 uniform,
                 contents.contact_shadow(),
             ),
+            fog_enabled: data.fog.enabled,
         }
     }
 
@@ -90,6 +93,7 @@ impl FrameBuffers {
         self.lamps.write(gpu, contents.lamps());
         self.fog.write(gpu, contents.fog());
         self.contact_shadow.write(gpu, contents.contact_shadow());
+        self.fog_enabled = data.fog.enabled;
     }
 
     /// The buffers made from the camera of the view.
@@ -107,6 +111,7 @@ impl FrameBuffers {
         SceneBuffers {
             lamps: Arc::clone(&self.lamps.buffer),
             fog: Arc::clone(&self.fog.buffer),
+            fog_enabled: self.fog_enabled,
             contact_shadow: Arc::clone(&self.contact_shadow.buffer),
         }
     }

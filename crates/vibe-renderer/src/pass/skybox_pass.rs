@@ -1,6 +1,11 @@
 //! Draws the sky behind everything, through the fog of the scene (ADR-0128).
 
-use wgpu::{BindGroupLayout, Device, RenderPipeline, TextureFormat, TextureViewDimension};
+use std::sync::OnceLock;
+
+use wgpu::{
+    BindGroupLayout, Device, PipelineLayout, RenderPipeline, ShaderModule, TextureFormat,
+    TextureViewDimension,
+};
 
 use crate::shader;
 
@@ -10,7 +15,13 @@ use crate::work::{CountedDevice, CountedPass};
 /// Clears the HDR image and draws the sky where no object is.
 pub struct SkyboxPass {
     pipeline: RenderPipeline,
+    /// The same through the fog, made in the first frame with fog (`fs_fogged`). A frame
+    /// without fog draws exactly as before the fog lit the sky (REQ-RND-077, criterion 6).
+    fogged: OnceLock<RenderPipeline>,
     layout: BindGroupLayout,
+    pipeline_layout: PipelineLayout,
+    module: ShaderModule,
+    formats: (TextureFormat, TextureFormat),
 }
 
 impl SkyboxPass {
@@ -30,35 +41,65 @@ impl SkyboxPass {
         ]
         .concat();
         let module = shader::create_shader_module(device, &source, "Skybox");
-        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Skybox"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                targets: &[Some(format.into())],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth_format,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-        Self { pipeline, layout }
+        let formats = (format, depth_format);
+        let pipeline = sky_pipeline(device, (&pipeline_layout, &module), "fs_main", formats);
+        Self {
+            pipeline,
+            fogged: OnceLock::new(),
+            layout,
+            pipeline_layout,
+            module,
+            formats,
+        }
     }
+
+    /// The pipeline for a frame with fog or without.
+    fn pipeline(&self, device: &Device, fog: bool) -> &RenderPipeline {
+        if !fog {
+            return &self.pipeline;
+        }
+        self.fogged.get_or_init(|| {
+            let shader = (&self.pipeline_layout, &self.module);
+            sky_pipeline(device, shader, "fs_fogged", self.formats)
+        })
+    }
+}
+
+/// The pipeline that draws the sky with the fragment entry point `entry`, into an image and
+/// a depth buffer of `formats`.
+fn sky_pipeline(
+    device: &Device,
+    (layout, module): (&PipelineLayout, &ShaderModule),
+    entry: &str,
+    (format, depth_format): (TextureFormat, TextureFormat),
+) -> RenderPipeline {
+    device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Skybox"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(entry),
+            targets: &[Some(format.into())],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: depth_format,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 /// The layout of the bindings: the view (0), the sky (1), its sampler (2), its table (3), the
@@ -151,6 +192,7 @@ impl Node for SkyboxPass {
         let depth = res.targets.depth.as_ref();
         let depth = depth.ok_or_else(|| missing("depth_view"))?;
         let group = self.group(ctx, res)?;
+        let fog = res.scene()?.fog_enabled;
         let mut pass = ctx.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Skybox"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -175,7 +217,7 @@ impl Node for SkyboxPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(self.pipeline(ctx.device, fog));
         pass.set_bind_group(0, &group, &[]);
         pass.draw_counted(0..3, 0..1);
         Ok(())

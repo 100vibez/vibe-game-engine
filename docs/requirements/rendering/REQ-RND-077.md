@@ -34,7 +34,7 @@ The fog was a flat colour mixed over the light of each place, in the units of th
 | 3 | `req_rnd_077_unlit_fog_keeps_its_colour` in the same file |
 | 4 | `req_rnd_077_a_scene_from_before_gets_lit_fog` and `req_rnd_077_the_uniform_carries_the_sun_and_the_ambient_light` in `crates/vibe-renderer/src/fog/tests.rs` |
 | 5 | Inspection: `fog.wgsl` is the one fog of `shared.wgsl` (surfaces and texts), `sprite.wgsl` and `skybox.wgsl`; each defines `fog_sky_light`; `SpritePass::sky_light` binds a black cube map when the frame has no sky |
-| 6 | `scripts/same_pictures.sh`, every byte equal, in the pull request of issue #995; the counts of the benchmark change only by the larger fog buffer |
+| 6 | `scripts/same_pictures.sh`: all 31 pictures equal in every byte (pull request of issue #995); the counts of the benchmark (`tools/benchmark/counts.json`) change only by the 48 bytes of the larger fog buffer in the first frame |
 
 ## Notes
 

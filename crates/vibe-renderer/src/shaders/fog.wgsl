@@ -128,5 +128,8 @@ fn through_fog(light: vec3<f32>, between: Fog) -> vec3<f32> {
 /// Applies the fog between the camera at `camera_pos` and a place at `world_pos` to the light
 /// of the place, in linear HDR space before tone mapping.
 fn apply_fog(color: vec3<f32>, world_pos: vec3<f32>, camera_pos: vec3<f32>) -> vec3<f32> {
+    if !is_fog_enabled() {
+        return color;
+    }
     return through_fog(color, fog_between(world_pos, camera_pos));
 }

@@ -568,9 +568,13 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let eye = eye_of(surface.position);
     let glow = surface.emissive;
     let air = air_between(surface.position);
-    let fogged = fog_between(surface.position, eye);
-    let foggy = through_fog(through_air(light + glow, air), fogged);
-    let without = through_fog(through_air(light + glow - mirrored, air), fogged);
+    var foggy = through_air(light + glow, air);
+    var without = through_air(light + glow - mirrored, air);
+    if is_fog_enabled() {
+        let fogged = fog_between(surface.position, eye);
+        foggy = through_fog(foggy, fogged);
+        without = through_fog(without, fogged);
+    }
     mirrored_light = dot(foggy - without, vec3<f32>(0.2126, 0.7152, 0.0722));
     return min(foggy, vec3<f32>(MAX_LIGHT));
 }
