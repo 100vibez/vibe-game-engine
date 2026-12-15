@@ -43,10 +43,9 @@ impl View {
     }
 
     fn camera(self) -> Camera {
-        let aspect = WIDTH as f32 / HEIGHT as f32;
         match self {
             Self::Flat => Camera::orthographic(HEIGHT as f32, 0.1, 1000.0),
-            Self::Deep => Camera::perspective(Self::FOV, aspect, 0.1, 1000.0),
+            Self::Deep => Camera::perspective(Self::FOV, 0.1, 1000.0),
         }
     }
 }

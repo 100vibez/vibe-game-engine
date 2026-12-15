@@ -32,7 +32,7 @@ fn middle(picture: &RgbaImage, channel: usize) -> Vec2 {
 fn req_rnd_042_a_point_of_the_world_is_where_the_picture_shows_it() {
     let (eye, target) = (Vec3::new(3.0, 4.0, 12.0), Vec3::new(0.5, 0.0, 0.0));
     let cameras = [
-        ("deep", Camera::perspective(50.0, 1.0, 0.1, 100.0)),
+        ("deep", Camera::perspective(50.0, 0.1, 100.0)),
         ("flat", Camera::orthographic(9.0, 0.1, 100.0)),
     ];
     for (name, camera) in cameras {

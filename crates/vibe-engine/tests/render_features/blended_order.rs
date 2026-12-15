@@ -20,7 +20,7 @@ fn orthographic() -> Camera {
 }
 
 fn perspective() -> Camera {
-    Camera::perspective(70.0, WIDTH as f32 / HEIGHT as f32, 0.1, 100.0)
+    Camera::perspective(70.0, 0.1, 100.0)
 }
 
 /// A world with only a camera.

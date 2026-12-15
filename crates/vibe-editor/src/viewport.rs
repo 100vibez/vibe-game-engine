@@ -214,7 +214,6 @@ impl OrbitCamera {
         } else {
             Projection::Perspective {
                 fov: self.fov,
-                aspect: 1.0,
                 near: self.near,
                 far: self.far,
             }

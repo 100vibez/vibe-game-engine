@@ -226,7 +226,6 @@ impl<'a> EntityBuilder<'a> {
         let camera = Camera {
             projection: Projection::Perspective {
                 fov: fov_degrees.to_radians(),
-                aspect: 16.0 / 9.0,
                 near: 0.1,
                 far: 1000.0,
             },

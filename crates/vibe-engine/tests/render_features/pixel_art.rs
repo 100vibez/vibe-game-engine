@@ -387,7 +387,7 @@ fn req_rnd_051_with_perspective_the_picture_is_that_of_the_camera_alone() {
     let mut view = require_gpu!(View::new(RenderConfig::for_2d()));
     let world = view.renderer.world_mut();
     world.spawn((sprite("art.png"), at(0.3, 0.4, 0.0)));
-    let deep = Camera::perspective(40.0, 1.0, 0.1, 100.0);
+    let deep = Camera::perspective(40.0, 0.1, 100.0);
     world.insert(view.camera, deep);
     view.look_from(0.3, 0.2);
     let with = view.shoot("deep");

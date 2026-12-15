@@ -31,7 +31,6 @@
         "is_active": true,
         "projection": {
           "Perspective": {
-            "aspect": 1.7777777910232544,
             "far": 1000.0,
             "fov": 60.000003814697266,
             "near": 0.10000000149011612

@@ -35,7 +35,6 @@ fn scene(fov: f32, floor: Option<f32>) -> SceneDocument {
     let camera = Camera {
         projection: Projection::Perspective {
             fov: fov.to_radians(),
-            aspect: WIDTH as f32 / HEIGHT as f32,
             near: 1.0,
             far: 1_000_000.0,
         },

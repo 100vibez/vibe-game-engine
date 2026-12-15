@@ -53,7 +53,7 @@ fn spawn_camera(scene: &mut TestScene, name: &str, target: Vec3, camera: Option<
 fn camera(is_active: bool) -> Camera {
     Camera {
         is_active,
-        ..Camera::perspective(60.0, 16.0 / 9.0, 0.1, 1000.0)
+        ..Camera::perspective(60.0, 0.1, 1000.0)
     }
 }
 

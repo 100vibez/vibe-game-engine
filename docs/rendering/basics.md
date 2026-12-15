@@ -22,7 +22,9 @@ scene
 
 The width of the view follows the shape of the picture, with both kinds of camera: a wider window shows more at the sides, and nothing is stretched ([REQ-RND-039](../requirements/rendering/REQ-RND-039.md)). To zoom a camera without perspective, change its `height`. It has to be a finite number above 0. Any other is drawn as 10, and the log has a warning. For pixel art, the component `PixelArtView` [fits such a camera to whole pixels](sprites.md#a-camera-that-keeps-it-sharp).
 
-In code, `Projection::Perspective` stores the field of view in radians. Scene files store it in degrees. The renderer ignores the `aspect` field of a perspective projection.
+In code, `Projection::Perspective` stores the field of view in radians. Scene files store it in degrees. It stores no aspect ratio: the width follows the picture.
+
+`near` has to be smaller than `far`, both finite, and with perspective above 0. Other planes, two equal values among them, would give a projection that is not a finite number: such a camera is drawn with `near` 0.1 and `far` 1000, and the log has a warning.
 
 If a scene has no camera, the renderer looks at the origin from `(0, 5, 10)`. Only one camera is drawn.
 

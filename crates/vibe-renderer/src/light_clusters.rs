@@ -29,7 +29,9 @@ pub struct ClusterUniform {
     slices_per_log: f32,
     /// Distance behind which there is no lamp.
     far: f32,
-    padding: f32,
+    /// Distance from the camera that the others are counted from: 0 in perspective, and where
+    /// the first lamp begins for an orthographic camera.
+    start: f32,
 }
 
 /// The lamps of each block.
@@ -45,13 +47,18 @@ impl LightClusters {
     /// Sorts lamps into the blocks of a camera, whose picture begins at the distance `near`.
     #[must_use]
     pub fn new(lamps: &[LampUniform], view: &Mat4, projection: &Mat4, near: f32) -> Self {
-        let balls: Vec<(Vec3, f32)> = lamps
+        let mut balls: Vec<(Vec3, f32)> = lamps
             .iter()
             .map(|lamp| {
                 let (middle, radius) = lamp.bounds();
                 (view.transform_point3(middle), radius)
             })
             .collect();
+        // An orthographic projection gives the same columns and rows at every distance.
+        let start = start_of_slices(projection, &balls);
+        for (middle, _) in &mut balls {
+            middle.z += start;
+        }
         // The camera looks along -Z.
         let farthest = balls
             .iter()
@@ -62,13 +69,13 @@ impl LightClusters {
             first: FIRST_SLICE,
             slices_per_log: (SLICES - 1) as f32 / (far / FIRST_SLICE).ln(),
             far,
-            padding: 0.0,
+            start,
         };
 
         let mut entries = Vec::new();
         for (lamp, (middle, radius)) in (0_u32..).zip(&balls) {
             for slice in 0..SLICES {
-                let depths = uniform.depths(slice, near);
+                let depths = uniform.depths(slice, near - start);
                 for_each_tile(projection, *middle, *radius, depths, |tile| {
                     entries.push((slice * COLUMNS * ROWS + tile, lamp));
                 });
@@ -78,6 +85,25 @@ impl LightClusters {
             uniform,
             lists: to_lists(&entries),
         }
+    }
+}
+
+/// The distance from the camera that the slices are counted from: the camera itself in
+/// perspective. An orthographic camera sees as much at every distance, so its slices are
+/// counted from where the first lamp begins. Lamps seen from far back are then sorted as those
+/// seen from near them (REQ-RND-058).
+fn start_of_slices(projection: &Mat4, balls: &[(Vec3, f32)]) -> f32 {
+    if projection.w_axis.w == 0.0 {
+        return 0.0;
+    }
+    let nearest = balls
+        .iter()
+        .map(|(middle, radius)| -middle.z - radius)
+        .fold(f32::INFINITY, f32::min);
+    if nearest.is_finite() {
+        nearest
+    } else {
+        0.0
     }
 }
 
@@ -169,12 +195,13 @@ mod tests {
     fn lamps_at(clusters: &LightClusters, view: &Mat4, projection: &Mat4, place: Vec3) -> Vec<u32> {
         let in_view = view.transform_point3(place);
         let uniform = &clusters.uniform;
-        if -in_view.z > uniform.far {
+        let depth = -in_view.z - uniform.start;
+        if depth > uniform.far {
             return Vec::new();
         }
         let screen = projection.project_point3(in_view) * 0.5 + 0.5;
         let tile = |value: f32, count: u32| (value.clamp(0.0, 0.9999) * count as f32) as u32;
-        let slice = match -in_view.z / uniform.first {
+        let slice = match depth / uniform.first {
             part if part > 1.0 => 1 + (part.ln() * uniform.slices_per_log) as u32,
             _ => 0,
         };
@@ -244,6 +271,29 @@ mod tests {
             assert!(found > 1000, "the test finds only {found} lamps");
             assert!(asked < 12 * found, "{asked} lamps are asked for {found}");
         }
+    }
+
+    // REQ-RND-058, criterion 9
+    #[test]
+    fn req_rnd_058_an_orthographic_camera_far_back_sorts_lamps_as_one_near() {
+        let lamps = lamps();
+        let projection = directx::orthographic(-40.0, 40.0, -24.0, 24.0, 0.1, 2000.0);
+        let asked = |back: f32| {
+            let eye = Vec3::new(0.3, 0.4, 1.0).normalize() * back;
+            let view = look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+            let clusters = LightClusters::new(&lamps, &view, &projection, 0.1);
+            let place = |i| Vec3::new(scatter(i, 1), scatter(i, 2), scatter(i, 3)) * 60.0 - 30.0;
+            let places = (0..4000).map(place);
+            places
+                .map(|place| lamps_at(&clusters, &view, &projection, place).len())
+                .sum::<usize>()
+        };
+        let (near, far) = (asked(60.0), asked(1000.0));
+        let close = far.abs_diff(near) * 100 <= near;
+        assert!(
+            close,
+            "{far} lamps are asked from far back, {near} from near"
+        );
     }
 
     #[test]
