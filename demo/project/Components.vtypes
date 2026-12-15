@@ -297,6 +297,26 @@
       }
     },
     {
+      "name": "ProbeVolume",
+      "default": {
+        "half_size": [
+          5.0,
+          5.0,
+          5.0
+        ],
+        "spacing": 1.0
+      },
+      "fields": {
+        "half_size": {
+          "kind": "vector"
+        }
+      },
+      "units": {
+        "half_size": "m",
+        "spacing": "m"
+      }
+    },
+    {
       "name": "ReflectionProbe",
       "default": {
         "border": 0.5,

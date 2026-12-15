@@ -462,6 +462,7 @@ impl RenderState {
         pass_resources.objects = Some(Arc::clone(&self.objects));
         pass_resources.light_version = light_version(&lighting, self.sky.version);
         pass_resources.reflection_probes = self.reflection_probes(scene_data);
+        self.probe_volumes(scene_data, &mut pass_resources.probe_volumes);
         pass_resources.sprites = self.sprites(scene_data, stores);
 
         // Store current frame's camera matrices for next frame's motion vectors
@@ -592,6 +593,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target
         .reflection_probes
         .clone_from(&source.reflection_probes);
+    target.probe_volumes = Arc::clone(&source.probe_volumes);
     target.camera_view = source.camera_view;
     target.camera_projection = source.camera_projection;
     target.camera_projection_unjittered = source.camera_projection_unjittered;

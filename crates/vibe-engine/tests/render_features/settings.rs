@@ -225,8 +225,12 @@ fn every_setting_of_reflections_changes_the_picture() {
 // REQ-RND-029
 #[test]
 fn every_setting_of_bloom_changes_the_picture() {
+    // A threshold, so that the knee has one to soften: by default all light glows.
     let base = RenderConfig {
-        bloom: Bloom::Glow(BloomSettings::default()),
+        bloom: Bloom::Glow(BloomSettings {
+            threshold: 0.5,
+            ..BloomSettings::default()
+        }),
         ..Default::default()
     };
     let changes: &[Change] = &[

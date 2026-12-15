@@ -60,42 +60,80 @@ fn probe_visibility(
     return weight;
 }
 
-/// Light that arrives at a surface from around two directions.
+/// The probes that a place can read: those of the grid, or of a volume.
+struct ProbeCage {
+    // Place of the probe of cell 0.
+    origin: vec3<f32>,
+    spacing: f32,
+    first_cell: vec3<i32>,
+    count: vec3<i32>,
+    // Index of the probe of the first cell in the buffers.
+    first_probe: u32,
+    // Whether its cells are wrapped into the buffers, as those of a grid that follows the
+    // view. A place outside of a grid gets nothing from it; one outside of a volume gets
+    // the probes of the volume's side.
+    wraps: bool,
+}
+
+fn grid_cage() -> ProbeCage {
+    return ProbeCage(vec3<f32>(0.0), probe_grid.spacing, probe_grid.first_cell, probe_grid.count, 0u, true);
+}
+
+fn volume_cage(volume: ProbeVolume) -> ProbeCage {
+    return ProbeCage(volume.origin, volume.spacing, vec3<i32>(0), volume.count, volume.first_probe, false);
+}
+
+/// The probe of a cell of a cage, and the cell that its state has to name.
+fn probe_of_cell(cage: ProbeCage, cell: vec3<i32>, wrapped: vec3<i32>) -> u32 {
+    let count = cage.count;
+    if cage.wraps {
+        return u32(wrapped.x + count.x * (wrapped.y + count.y * wrapped.z));
+    }
+    let local = cell - cage.first_cell;
+    return cage.first_probe + u32(local.x + count.x * (local.y + count.y * local.z));
+}
+
+/// Light that arrives at a surface from around two directions, from the eight probes of one
+/// cage around the place.
 ///
 /// All eight probes around the place count, each by its closeness and by
 /// `probe_visibility`, as in DDGI. Fewer are not enough: at the foot of a wall, the probes
 /// on one side of the cell can all be inside the floor or behind the wall, and then the
 /// light of what is behind it would come through.
-fn light_from_probes(
+fn light_in_cage(
+    cage: ProbeCage,
     position: vec3<f32>,
     normal: vec3<f32>,
     to_viewer: vec3<f32>,
-    first: vec3<f32>,
-    second: vec3<f32>,
+    first_place: vec2<f32>,
+    second_place: vec2<f32>,
+    both: bool,
 ) -> ProbeLight {
     let nothing = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     // Depths are least certain right at a surface, so the point is moved away from it.
-    let biased = position + (normal * 0.2 + to_viewer * 0.8) * 0.225 * probe_grid.spacing;
-    let place = biased / probe_grid.spacing;
+    let biased = position + (normal * 0.2 + to_viewer * 0.8) * 0.225 * cage.spacing;
+    let end = vec3<f32>(cage.count - 1);
+    var place = (biased - cage.origin) / cage.spacing;
+    if !cage.wraps {
+        // A place near the border of a volume, moved out of it, takes its outermost cell.
+        let first = vec3<f32>(cage.first_cell);
+        place = clamp(place, first, first + end - vec3<f32>(1e-3));
+    }
     let base = vec3<i32>(floor(place));
     let between = place - floor(place);
-    let inner = vec3<f32>(base - probe_grid.first_cell) + between;
-    let end = vec3<f32>(probe_grid.count - 1);
+    let inner = vec3<f32>(base - cage.first_cell) + between;
     let to_border = min(inner, end - inner);
     let border = min(to_border.x, min(to_border.y, to_border.z));
-    if border <= 0.0 {
+    if cage.wraps && border <= 0.0 {
         return nothing;
     }
 
     let light_size = vec2<f32>(textureDimensions(probe_light));
     let depth_size = vec2<f32>(textureDimensions(probe_depth));
-    let first_place = oct_encode(first);
-    let second_place = oct_encode(second);
-    let both = any(first != second);
     // Cells keep their place in the buffers while the grid moves with the camera, so cells
     // are wrapped into the grid. The other corners are wrapped from the first one, which
     // takes no division.
-    let count = probe_grid.count;
+    let count = cage.count;
     let wrapped_base = ((base % count) + count) % count;
     var first_sum = vec3<f32>(0.0);
     var second_sum = vec3<f32>(0.0);
@@ -106,10 +144,11 @@ fn light_from_probes(
         let corner = vec3<i32>(i & 1, (i >> 1u) & 1, i >> 2u);
         let cell = base + corner;
         let wrapped = select(wrapped_base + corner, vec3<i32>(0), wrapped_base + corner >= count);
-        let index = u32(wrapped.x + count.x * (wrapped.y + count.y * wrapped.z));
+        let index = probe_of_cell(cage, cell, wrapped);
         let state = probe_states[index];
-        let used = state.samples >= 1.0 && (state.flags & 1u) != 0u && all(state.cell == cell);
-        let probe = (vec3<f32>(cell) + state.offset) * probe_grid.spacing;
+        let named = select(cell - cage.first_cell, cell, cage.wraps);
+        let used = state.samples >= 1.0 && (state.flags & 1u) != 0u && all(state.cell == named);
+        let probe = cage.origin + (vec3<f32>(named) + state.offset) * cage.spacing;
         // Close probes count more (trilinear).
         let close = max(mix(1.0 - between, between, vec3<f32>(corner)), vec3<f32>(0.001));
         let seen = probe_visibility(index, probe, position, biased, normal, depth_size);
@@ -127,5 +166,6 @@ fn light_from_probes(
     }
     let first_light = first_sum / weights;
     let second_light = select(first_light, second_sum / weights, both);
-    return ProbeLight(first_light, second_light, clamp(border * 2.0, 0.0, 1.0));
+    let trust = select(1.0, clamp(border * 2.0, 0.0, 1.0), cage.wraps);
+    return ProbeLight(first_light, second_light, trust);
 }

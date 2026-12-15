@@ -10,7 +10,7 @@ use crate::ecs::{world_system, IntoSystem, Resource, SystemOrder, World};
 use crate::events::{drop_read_events, EventLists};
 use crate::frame::{Frame, Phase, StartOfFrame, WindowInput};
 use crate::window_loop::note_resize;
-use crate::{Time, WindowConfig, WindowReport};
+use crate::{EndRequest, Time, WindowConfig, WindowReport};
 use vibe_ecs::engine::Systems;
 
 /// Resource to signal a pending window resize.
@@ -59,7 +59,7 @@ impl App {
     /// Creates a new application with an empty world and the systems that start a frame.
     ///
     /// The resources [`Time`], [`Clock`](crate::Clock), [`FixedTime`](crate::FixedTime),
-    /// [`CursorGrab`] and [`InputSource`](crate::InputSource) are there. The input state comes with the plugin of `vibe-input`, which
+    /// [`CursorGrab`], [`InputSource`](crate::InputSource) and [`EndRequest`] are there. The input state comes with the plugin of `vibe-input`, which
     /// a `Game` and the default plugins of the engine add.
     #[must_use]
     pub fn new() -> Self {
@@ -71,6 +71,7 @@ impl App {
         world.insert_resource(CursorGrab::default());
         world.insert_resource(WindowCursor::default());
         world.insert_resource(crate::InputSource::default());
+        world.insert_resource(EndRequest::default());
 
         let mut app = Self {
             world,
@@ -235,10 +236,11 @@ impl App {
         self
     }
 
-    /// Starts the game loop and runs the application.
+    /// Opens the window and runs frames until the window is closed or a system asks to end
+    /// with [`EndRequest`].
     ///
-    /// This method consumes the `App` and does not return until the application exits.
-    /// It creates the window, initializes the event loop, and begins running systems.
+    /// The frame in which a system asks runs to its end, and no frame follows. Then the window
+    /// closes, the world is dropped, and `run` returns.
     ///
     /// # Panics
     ///
@@ -250,6 +252,33 @@ impl App {
         }
 
         crate::window_loop::run(self);
+    }
+
+    /// Runs frames without a window until a system asks to end with [`EndRequest`], and
+    /// returns after the frame in which it asked. It runs at least one frame.
+    ///
+    /// The frames follow one another at once, as fast as they run. The app is kept, so the
+    /// caller can read its world afterwards.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`App::update`] does.
+    pub fn run_without_window(&mut self) {
+        loop {
+            self.update();
+            if self.end_asked() {
+                return;
+            }
+        }
+    }
+
+    /// Whether a system asked the app to end with [`EndRequest`]. The loops of the engine
+    /// read it after each frame.
+    #[must_use]
+    pub fn end_asked(&self) -> bool {
+        self.world
+            .get_resource::<EndRequest>()
+            .is_some_and(EndRequest::is_asked)
     }
 
     /// Runs one frame: every phase once, in the order of [`Phase::ALL`].

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | Measured. The decision is proposed in [ADR-0115](../../docs/decisions/ADR-0115-changes-to-a-scene-reach-the-running-game.md), for the maintainer |
+| State | Measured. The decision is [ADR-0115](../../docs/decisions/ADR-0115-changes-to-a-scene-reach-the-running-game.md), accepted; its step 6, the `dev` profile, was measured again and made (#925, "Step 6" below) |
 | Started | 2026-12-15, issue #864 |
 | Machine | The M5 (10 cores: 4 performance, 6 efficiency; 32 GB), macOS, Rust 1.100.1 stable and 1.102.0-nightly of 2026-12-11, the system's linker (`ld-27200`) |
 
@@ -330,3 +330,77 @@ cranelift shader #2  2.57 s  rc=0  compiled=4  load 15.20->15.20
 cranelift shader #3  3.27 s  rc=0  compiled=4  load 15.20->15.43
     units: vibe-renderer 0.73, vibe-scene 0.52, vibe-engine 1.38, vibe-demo 0.38, vibe-demo(bin) 0.81
 ```
+
+## Step 6: `lto = "off"` in the `dev` profile (#925)
+
+ADR-0115, step 6: `lto = "off"`, kept if the frame times of the demo get worse by no more than a few percent (3 to 5 %). Measured on 2026-12-15 on the same machine, in a worktree of `develop` at a5e080ae, with the fetched content. Other sessions built, tested and drew on the machine throughout; the load average is given.
+
+**What was active before.** `lto` was not set, so Cargo passed no `-C lto`, and rustc ran ThinLTO over the codegen units of every crate at an `opt-level` above 0 with more than one unit: the workspace's crates (incremental, many units) and the dependencies (16 units). `lto = "off"` makes Cargo pass `-C lto=off` to **every** crate of the profile, the dependencies too (seen with `cargo build -v` on `naga`), and Cargo refuses `lto` in `[profile.dev.package]`, so it cannot be set for the workspace's crates alone.
+
+**Configurations**, each in a `target` folder of its own, built from nothing:
+
+| Name | Settings |
+|---|---|
+| before | the profile of `develop` |
+| after | `lto = "off"` (`CARGO_PROFILE_DEV_LTO=off`) |
+| cgu1 | `lto = "off"` and `codegen-units = 1` in `[profile.dev.package."*"]`: each dependency optimised as a whole, in one unit, with no ThinLTO needed. **This is what was committed**; a build with the committed `Cargo.toml` reused every one of the 308 dependency builds of this folder |
+| ws | `-C lto=off` for the workspace's crates only, through a `RUSTC_WRAPPER` that adds it when the source of the crate is a relative path: the dependencies as before. Not possible in a profile; measured to see where the cost comes from |
+
+### Builds
+
+As in the first part of this note: `cargo build -p vibe-demo`, one function added to the end of the file per run (`// probe N` to the shader), each run building both folders in an order that alternates; the file put back afterwards. Five runs each; median and range.
+
+| Change | before | after | Load | before | cgu1 | Load |
+|---|---|---|---|---|---|---|
+| Nothing | 0.35 (0.22–0.46) s | 0.24 (0.22–0.61) s | 41 | 0.16 (0.15–0.40) s | 0.16 (0.15–0.30) s | 43–46 |
+| `demo/game/src/lib.rs` | 1.26 (1.04–2.36) s | 1.09 (0.96–2.16) s | 41–43 | 0.73 (0.72–1.46) s | 0.68 (0.66–1.42) s | 40–43 |
+| `crates/vibe-engine/src/lib.rs` | 2.83 (2.66–4.51) s | **1.75** (1.63–2.69) s | 35–42 | 2.93 (2.92–3.74) s | **1.35** (1.33–1.92) s | 30–37 |
+| `crates/vibe-renderer/src/lib.rs` | 2.52 (2.12–3.25) s | 2.06 (2.02–4.36) s | 31–34 | 2.43 (2.40–2.90) s | 2.28 (2.21–2.46) s | 20–28 |
+| `fxaa.wgsl` | 2.47 (2.42–2.56) s | 2.26 (2.22–2.35) s | 24–29 | 2.44 (2.35–2.80) s | 2.26 (2.19–2.48) s | 15–20 |
+
+The crates compiled were the same in both: the game; `vibe-engine` and the game; `vibe-renderer`, `vibe-scene`, `vibe-engine` and the game. cgu1 and after compile the workspace's crates with the same flags.
+
+Every crate from nothing, interleaved in two rounds (wall time, CPU time of all processes):
+
+| | Round 1 | Round 2 |
+|---|---|---|
+| before | 110.1 s, 843 s CPU (load 3–36) | 117.1 s, 866 s CPU (load 28–50) |
+| after | 95.6 s, 613 s CPU (load 36–47) | 80.5 s, 606 s CPU (load 34–28) |
+| cgu1 | 105.2 s, 605 s CPU (load 47–37) | 81.9 s, 574 s CPU (load 36–34) |
+
+One codegen unit per dependency does not make the build of every crate longer here: the time ThinLTO took is more than the parallel codegen it gave.
+
+### Frames
+
+The demo, from a program built in each folder that is the demo's game (`vibe_demo::game`) with a plugin added: the window at 1280 × 720 with `vsync: false`, `VIBE_DEMO_VIEW` (the Courtyard from `6.5,2.2,4.5` towards `-2,0.6,-12`, the Room through `VIBE_START_SCENE` from `0,1.6,3.6` towards `0,1.3,-4`), and a system at the start of each frame that notes the wall clock, the CPU time of the process and of the main thread, and the instructions and cycles that the process retired (`proc_pid_rusage`, `rusage_info_v6`). A frame counts only when the renderer drew it (its frame index went up): the window, when other windows covered it, got no texture, and those frames cost nothing. 400 drawn frames left out, then 1000 measured. The editor: `vibe_editor::window::run` on the demo project, opened on the Courtyard at 1600 × 1000, drawing frames one after the other (`exit_after_frames`), each frame of the window (`Gpu::frame`) timed the same way; the first 200 left out, 1000 measured. Neither program is in the repository. All runs under `caffeinate -d -u`, the configurations in an order that turns each round.
+
+The value of a run is the median (or the 95th percentile) of its frames; a configuration's change is the median over rounds of its run divided by the run of before in the same round, with the range over rounds in brackets.
+
+**Instructions retired per frame**, the one measure that the load does not move (millions; change against before):
+
+| | before | after | cgu1 | ws |
+|---|---|---|---|---|
+| Courtyard, 8 rounds | 62.2 | +3.3 % [+1.2, +6.7] | | |
+| Courtyard, 5 rounds | 61.8 | +3.8 % [+0.9, +5.8] | +0.0 % [−5.0, +1.7] | +2.2 % [−4.0, +3.6] |
+| Courtyard, 8 more rounds | 62.1 | | −0.5 % [−4.5, +3.1] | |
+| Room, 8 rounds | 28.9 | +3.4 % [−1.0, +6.0] | | |
+| Room, 5 rounds | 29.4 | −0.2 % [−5.7, +4.6] | −0.7 % [−7.7, +3.8] | +0.2 % [−5.8, +3.7] |
+| Editor, 8 rounds | 81.1 | +5.6 % [+3.8, +6.4] | | |
+| Editor, 5 rounds | 80.4 | +5.2 % [+2.2, +7.2] | +1.4 % [−1.8, +2.2] | +2.6 % [+0.8, +3.5] |
+
+`lto = "off"` alone costs 3 to 6 % more work in a frame, most of it in the dependencies (ws, which keeps their ThinLTO, costs about half), and the editor, whose frame is mostly its interface library, the most. With one unit per dependency the work is that of before.
+
+**Time between frames**, ms, median of the run medians (range of the runs), and the change:
+
+| | before | after | cgu1 | ws |
+|---|---|---|---|---|
+| Courtyard, 5 rounds | 18.3 (17.8–37.1) | 33.5 (22.6–47.5), +24 % [−30, +167] | 21.2 (20.1–49.0), +11 % [−45, +176] | 28.7 (19.7–49.4), +58 % [−47, +178] |
+| Courtyard, 8 more rounds | 40.1 (18.0–66.4) | | 41.5 (17.8–66.0), −0.4 % [−63, +169] | |
+| Room, 5 rounds | 35.4 (20.5–38.1) | 27.6 (18.6–33.8), −4.4 % [−51, +16] | 33.3 (18.2–41.7), −1.8 % [−52, +75] | 33.1 (17.5–48.8), −2.3 % [−52, +105] |
+| Editor, 5 rounds | 17.7 (16.7–34.6) | 16.7 (16.7–29.0), −4.7 % [−52, +0.2] | 16.8 (16.7–33.5), −0.2 % [−52, +0.4] | 16.8 (16.7–34.3), +0.1 % [−51, +21] |
+
+The time between frames cannot show a change of a few percent on this machine. A run sits at about 18, 34, 48 or 66 ms (the demo; the editor at 16.7 or 33.4 ms, its vertical sync), and which one depends on what the other sessions drew on the GPU at that time, not on the build, nor on the load average: at a load of 3 to 5 the same program gave 18 ms in one run and 49 ms in the next. The CPU time of a frame (process: 8 to 13 ms in the Courtyard, 5 to 7 ms in the Room, 9 to 15 ms in the editor; main thread 2 to 9 ms) is below the time of a frame and moved by 10 to 50 % between runs of the same program, as the threads went to performance or efficiency cores.
+
+**Decision**: cgu1, committed. A change of `vibe-engine` builds in 1.35 s instead of 2.93 s, the work of a frame is unchanged within ±3 %, and every crate builds sooner. `lto = "off"` alone was over the limit for the editor (+5.2 to 5.6 %).
+
+The pictures of the Courtyard and the Room at frame 300 from the two programs of `vibe-demo` show the same picture; they differ only by the noise of the probes.

@@ -33,7 +33,9 @@
 //!    the project's render settings as [`ToGame::RenderChoices`].
 //! 7. The editor sends [`ToGame::Restart`] with the scene as it is, and the game spawns it
 //!    in place of the spawn of the scene of Play (ADR-0120, step 4 of ADR-0115).
-//! 8. The game ends when the editor closes the channel, or the editor ends the game.
+//! 8. The game ends when the editor closes the channel, or the editor ends the game. When a
+//!    system of the game asks to end ([`EndRequest`](vibe_core::EndRequest)), the game ends
+//!    after that frame; the editor sees its program end and leaves Play (REQ-CORE-024).
 
 mod chosen;
 mod edits;

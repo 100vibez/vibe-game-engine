@@ -92,9 +92,8 @@ every length of their look to whole pixels of the picture: a pixel of the pictur
 of a window of 1920 × 1080, so the letters, 8 pixels of the font high, are drawn at 32 pixels,
 the name of the game at 96. The colours are those of the pictures. Every panel is opaque, so
 nothing of the level crosses a button or a letter; behind the pause menu a dark layer, a menu
-with an empty label and a panel larger than the screen, covers the picture by half. Quit ends
-the program
-(`EndOnQuit`, which `main` adds): the engine has no way yet for a game to close its window.
+with an empty label and a panel larger than the screen, covers the picture by half. Quit asks
+the engine to end with `EndRequest`: the frame ends, the window closes and `run` returns.
 
 **Pause.** `PhysicsConfig::paused` stops the physics and the character controller, and
 `SpriteAnimation::paused` the frames of the character. The systems of the game return early

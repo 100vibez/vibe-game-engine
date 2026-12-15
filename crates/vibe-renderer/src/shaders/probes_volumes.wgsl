@@ -1,0 +1,65 @@
+// Reading the light of the probes of the volumes and of the grid (ADR-0119). One version of
+// `light_from_probes`; `probes_grid.wgsl` is the other. Joined with probes.wgsl and
+// probe_common.wgsl.
+
+/// Light that arrives at a surface from around two directions.
+///
+/// The volumes count first, densest first, each as far as it covers the place and as far as
+/// the one before it left room; the grid takes what is left (Majercik et al. 2021, section
+/// 7.3). At most two sets of eight probes are read: inside a volume one, at its border two.
+fn light_from_probes(
+    position: vec3<f32>,
+    normal: vec3<f32>,
+    to_viewer: vec3<f32>,
+    first: vec3<f32>,
+    second: vec3<f32>,
+) -> ProbeLight {
+    let first_place = oct_encode(first);
+    let second_place = oct_encode(second);
+    let both = any(first != second);
+    // The first two volumes that cover the place. Only their weights are computed here, so
+    // that the probes are read outside of the loop.
+    let count = min(probe_grid.volume_count, MAX_PROBE_VOLUMES);
+    var chosen = vec2<u32>(count);
+    var weights = vec2<f32>(1.0);
+    for (var v = 0u; v < count; v = v + 1u) {
+        let weight = probe_volume_weight(probe_volumes[v], position);
+        if weight <= 0.0 {
+            continue;
+        }
+        if chosen.x == count {
+            chosen.x = v;
+            weights.x = weight;
+            if weight >= 1.0 {
+                break;
+            }
+        } else {
+            chosen.y = v;
+            weights.y = weight;
+            break;
+        }
+    }
+    let near = light_in_cage(cage_of(chosen.x), position, normal, to_viewer, first_place, second_place, both);
+    let share = weights.x * near.trust;
+    if chosen.x == count || share >= 1.0 {
+        return near;
+    }
+    // At the border: the next volume, or the grid.
+    let next = light_in_cage(cage_of(chosen.y), position, normal, to_viewer, first_place, second_place, both);
+    let next_share = (1.0 - share) * weights.y * next.trust;
+    let trust = share + next_share;
+    if trust <= 0.0 {
+        return near;
+    }
+    let first_light = (share * near.first + next_share * next.first) / trust;
+    let second_light = (share * near.second + next_share * next.second) / trust;
+    return ProbeLight(first_light, second_light, trust);
+}
+
+/// The probes of volume `v`, or of the grid when there is no such volume.
+fn cage_of(v: u32) -> ProbeCage {
+    if v < min(probe_grid.volume_count, MAX_PROBE_VOLUMES) {
+        return volume_cage(probe_volumes[v]);
+    }
+    return grid_cage();
+}

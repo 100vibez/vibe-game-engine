@@ -319,6 +319,8 @@ impl Game {
     /// (ADR-0034). When [`START_SCENE`] names a scene file, the game starts on it
     /// (ADR-0033). When [`EDITOR_CHANNEL`](crate::EDITOR_CHANNEL) is set, the game plays in
     /// the editor's Viewport without a window, until the editor closes the channel (ADR-0076).
+    /// In a window and in the Viewport, the game ends after a frame in which a system asked
+    /// to end with [`EndRequest`](vibe_core::EndRequest) (REQ-CORE-024).
     pub fn run(self) {
         if self.write_component_types_if_asked() || self.build_packs_if_asked() {
             return;

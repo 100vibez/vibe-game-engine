@@ -1,8 +1,9 @@
-//! The reflection probes, which a pass of the render graph draws (ADR-0095).
+//! The reflection probes, which a pass of the render graph draws (ADR-0095), and the volumes
+//! of light probes (ADR-0119).
 
 use std::sync::Arc;
 
-use vibe_renderer::ProbeScene;
+use vibe_renderer::{ProbeScene, VolumePlace};
 
 use super::super::extraction::ExtractedSceneData;
 use super::RenderState;
@@ -17,6 +18,21 @@ impl RenderState {
         ProbeScene {
             places: Arc::from(data.reflection_probes.as_slice()),
             exposure: data.exposure,
+        }
+    }
+
+    /// Hands the volumes of light probes to the frame, when they changed. With the first one,
+    /// the frame is put together again with a surface shader that reads them.
+    pub(super) fn probe_volumes(
+        &mut self,
+        data: &ExtractedSceneData,
+        now: &mut Arc<[VolumePlace]>,
+    ) {
+        if !data.probe_volumes.is_empty() && self.features.read_probe_volumes() {
+            self.rebuild_pipeline();
+        }
+        if **now != *data.probe_volumes {
+            *now = Arc::from(data.probe_volumes.as_slice());
         }
     }
 }

@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{IVec3, Vec3};
 
 use super::follow::{first_cell, ViewLine};
+use super::volumes::VolumeLayout;
 
 /// Probes that are measured in one frame.
 pub const PROBES_PER_FRAME: u32 = 1024;
@@ -38,7 +39,10 @@ pub struct ProbeGridUniform {
     pub measured: u32,
     /// The first probe measured after the scene of the rays changed.
     pub scene_first: u32,
-    pub _padding: [u32; 2],
+    /// Probes of the volumes, which come before those of the grid in the order of measuring.
+    pub volume_probes: u32,
+    /// Volumes that are read, in the buffer `ProbeResources::volumes`.
+    pub volume_count: u32,
 }
 
 /// Size and place of a grid.
@@ -141,7 +145,12 @@ impl Schedule {
     /// its place, its light and its depths when it is measured next, so that the probes of a
     /// scene end the same, whichever scenes they saw before: those of content that was still
     /// arriving, in whatever order and at whatever time it arrived (issue #892).
-    pub fn begin_anew(&mut self, probes: u32) {
+    ///
+    /// With volumes, measuring begins with them, nearest the camera first (ADR-0119).
+    pub fn begin_anew(&mut self, probes: u32, volumes: bool) {
+        if volumes {
+            self.next = 0;
+        }
         self.restart(probes);
         self.scene_epoch = self.epoch;
         self.measured = 0;
@@ -166,9 +175,10 @@ impl Schedule {
         self.left == 0
     }
 
-    /// The uniform of a frame, and how many probes it measures.
-    pub fn next_frame(&mut self, grid: &ProbeGrid) -> ProbeGridUniform {
-        let probes = grid.probes();
+    /// The uniform of a frame, and how many probes it measures: those of the volumes and
+    /// those of the grid, in turn.
+    pub fn next_frame(&mut self, grid: &ProbeGrid, volumes: &VolumeLayout) -> ProbeGridUniform {
+        let probes = grid.probes() + volumes.probes();
         let update_count = if self.rests() {
             0
         } else {
@@ -185,7 +195,8 @@ impl Schedule {
             epoch: self.epoch,
             measured: self.measured,
             scene_first: self.scene_first,
-            _padding: [0; 2],
+            volume_probes: volumes.probes(),
+            volume_count: volumes.volumes().len() as u32,
         };
         if update_count > 0 {
             self.left -= 1;
@@ -243,13 +254,18 @@ mod tests {
         schedule.restart(grid.probes());
         let mut measured = vec![0; grid.probes() as usize];
         while !schedule.rests() {
-            let frame = schedule.next_frame(&grid);
+            let frame = schedule.next_frame(&grid, &VolumeLayout::default());
             for slot in 0..frame.update_count {
                 measured[((frame.first_probe + slot) % grid.probes()) as usize] += 1;
             }
         }
         assert!(measured.iter().all(|count| *count >= ROUNDS - 1));
-        assert_eq!(schedule.next_frame(&grid).update_count, 0);
+        assert_eq!(
+            schedule
+                .next_frame(&grid, &VolumeLayout::default())
+                .update_count,
+            0
+        );
     }
 
     // REQ-RND-066, criterion 4
@@ -259,15 +275,18 @@ mod tests {
         let mut grid = ProbeGrid::for_scene(-far, far, ViewLine::at(Vec3::ZERO));
         let mut schedule = Schedule::default();
         schedule.restart(grid.probes());
-        let before = schedule.next_frame(&grid).epoch;
+        let before = schedule.next_frame(&grid, &VolumeLayout::default()).epoch;
         while !schedule.rests() {
-            schedule.next_frame(&grid);
+            schedule.next_frame(&grid, &VolumeLayout::default());
         }
         assert!(grid.follow(ViewLine::at(Vec3::X * 10.0)));
         schedule.resume(grid.probes());
         assert!(!schedule.rests());
         // The probes keep what they measured: the epoch is the same.
-        assert_eq!(schedule.next_frame(&grid).epoch, before);
+        assert_eq!(
+            schedule.next_frame(&grid, &VolumeLayout::default()).epoch,
+            before
+        );
     }
 
     // REQ-RND-071: the measurements of each probe are counted from the change of the scene,
@@ -281,18 +300,18 @@ mod tests {
             ViewLine::at(Vec3::ZERO),
         );
         let mut schedule = Schedule::default();
-        schedule.begin_anew(grid.probes());
+        schedule.begin_anew(grid.probes(), false);
         for _ in 0..3 {
-            schedule.next_frame(&grid);
+            schedule.next_frame(&grid, &VolumeLayout::default());
         }
         schedule.restart(grid.probes());
-        let after_light = schedule.next_frame(&grid);
+        let after_light = schedule.next_frame(&grid, &VolumeLayout::default());
         assert_eq!(after_light.measured, 3 * PROBES_PER_FRAME);
         assert_eq!(after_light.scene_first, 0);
         assert_ne!(after_light.epoch, after_light.scene_epoch);
 
-        schedule.begin_anew(grid.probes());
-        let after_scene = schedule.next_frame(&grid);
+        schedule.begin_anew(grid.probes(), false);
+        let after_scene = schedule.next_frame(&grid, &VolumeLayout::default());
         assert_eq!(after_scene.measured, 0);
         assert_eq!(after_scene.scene_first, after_scene.first_probe);
         assert_eq!(after_scene.epoch, after_scene.scene_epoch);
