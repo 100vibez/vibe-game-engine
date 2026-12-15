@@ -8,6 +8,7 @@
 mod axis_gizmo;
 mod camera;
 mod controls;
+mod game_view;
 mod gizmo;
 mod gizmo_2d;
 mod gizmos_menu;
@@ -58,6 +59,11 @@ pub(super) fn show(
         (rect.height() * scale).round() as u32,
     ];
     let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
+    if session.game_in_viewport() {
+        // The game has the pointer and the keys of the pane; the editor's tools wait.
+        game_view::show(ui, rect, session, link);
+        return;
+    }
     paint_scene(ui, rect, link.texture);
 
     // The camera of the mode of the active scene (REQ-EDITOR-148).

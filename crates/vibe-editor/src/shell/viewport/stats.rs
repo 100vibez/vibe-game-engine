@@ -95,6 +95,32 @@ pub(super) fn lines(stats: &ViewportStats, session: &EditorSession, size: [u32; 
     [rate, work, picture]
 }
 
+/// The lines of the statistics while the game plays in the Viewport: the frames of the game
+/// that were shown, and those of the editor, the size and the GPU (REQ-EDITOR-253).
+#[must_use]
+pub(super) fn game_lines(
+    game: &ViewportStats,
+    editor: &ViewportStats,
+    size: [u32; 2],
+) -> [String; 3] {
+    let rate = |stats: &ViewportStats| {
+        stats.frame_rate().map_or_else(
+            || "--".to_string(),
+            |(fps, ms)| format!("{fps:.0} fps  {ms:.1} ms"),
+        )
+    };
+    let adapter = if editor.adapter.is_empty() {
+        "no GPU"
+    } else {
+        &editor.adapter
+    };
+    [
+        format!("Game {}", rate(game)),
+        format!("Editor {}", rate(editor)),
+        format!("{} × {}  {adapter}", size[0], size[1]),
+    ]
+}
+
 /// Draws the statistics at the bottom left of the pane `rect`, each line a label that
 /// assistive technology can read. Returns the rectangle they cover.
 pub(super) fn show(ui: &mut Ui, rect: Rect, lines: &[String; 3]) -> Rect {

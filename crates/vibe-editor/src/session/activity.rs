@@ -345,13 +345,25 @@ impl EditorSession {
         }
     }
 
-    /// The game said that its window shows its first picture: Play, or Run Build, is done.
+    /// The game said that its window shows its first picture, or the Viewport showed the
+    /// first frame of the game: Play, or Run Build, is done.
     pub(super) fn game_shown(&mut self) {
+        let Some(started) = self.task.as_ref().map(|task| task.started) else {
+            return;
+        };
         if !self.game_starting() {
             return;
         }
         self.end_task(Outcome::Running);
-        self.notify(NoticeLevel::Info, "The game runs in its own window");
+        let message = if self.game_in_viewport() {
+            let seconds = started.elapsed().as_secs_f32();
+            format!(
+                "The game plays in the Viewport: its first picture came {seconds:.2} s after Play"
+            )
+        } else {
+            "The game runs in its own window".to_owned()
+        };
+        self.notify(NoticeLevel::Info, message);
     }
 }
 

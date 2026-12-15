@@ -301,6 +301,21 @@ fn req_editor_104_settings_turns_autosave_on() {
 }
 
 #[test]
+fn req_editor_250_settings_chooses_play_in_a_window() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness_of(EditorShell::new(session_with_scene(&dir)));
+    assert!(!harness.state().session.preferences.play.in_window);
+    click(&mut harness, "Settings");
+    click(&mut harness, "Play in a Window");
+    let session = &harness.state().session;
+    assert!(session.preferences.play.in_window);
+    let saved = vibe_editor::preferences::EditorPreferences::load_from(
+        &session.preferences_path().to_path_buf(),
+    );
+    assert!(saved.play.in_window, "the choice is saved");
+}
+
+#[test]
 fn req_editor_104_settings_opens_the_settings_of_the_project() {
     let dir = TempDir::new().expect("temp dir");
     let root = project(&dir, "game", "Game");
