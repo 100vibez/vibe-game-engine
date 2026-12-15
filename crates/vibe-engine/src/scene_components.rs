@@ -10,6 +10,11 @@ use vibe_scene::{ComponentRegistry, ComponentType, FieldKind};
 use crate::sprite_animation::SpriteAnimation;
 use crate::tile_layer::TileLayer;
 
+#[cfg(feature = "physics-2d")]
+mod physics_2d;
+#[cfg(feature = "physics-2d")]
+pub use physics_2d::register_physics_2d;
+
 /// The registry that a [`Game`](crate::Game) spawns its scenes with: the built-in components
 /// of the scene crate, the physics components, the sound components, the menus, what sprites play
 /// and the layers of tile maps.
@@ -31,6 +36,9 @@ use crate::tile_layer::TileLayer;
 /// | `Ccd` | [`Ccd`], `"Disabled"` or `"Enabled"` |
 /// | `CollisionGroups` | [`CollisionGroups`]; a field that is left out takes its default |
 /// | `ExternalForce` | [`ExternalForce`]; a field that is left out takes its default |
+///
+/// The components of the physics in 2D are not in it: a 2D game adds them with
+/// `Game::register_physics_2d`, with the feature `physics-2d`.
 ///
 /// `ExternalImpulse` is not in a scene: it is applied in one step and then cleared, and a
 /// body that starts moving has a `Velocity` (REQ-SCENE-043).

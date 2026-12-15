@@ -1,9 +1,9 @@
 //! The character falls, lands, runs and jumps, and the camera follows it.
 
-use platformer::level;
 use platformer::player::{self, RUN_SPEED};
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
+use vibe_engine::TileColliders;
 use vibe_physics_2d as physics;
 
 use crate::common::{camera, hold, loaded, put_player, seen};
@@ -117,8 +117,12 @@ fn a_fall_into_the_pit_starts_again() {
 fn the_ground_has_the_colliders_that_the_engine_makes_from_its_tiles() {
     let mut app = loaded();
     let world = app.world_mut();
-    let mut grounds = world.query_filtered::<Entity, With<level::Ground>>();
-    let ground = grounds.iter(world).next().expect("the ground");
+    // The layer of the scene file that has `TileColliders`, and no other.
+    let mut grounds = world.query_filtered::<(Entity, &Name), With<TileColliders>>();
+    let found: Vec<_> = grounds.iter(world).collect();
+    assert_eq!(found.len(), 1);
+    let (ground, name) = found[0];
+    assert_eq!(name.as_str(), "Ground");
     let mut colliders = world.query::<(&Parent, &physics::Collider)>();
     let segments: Vec<Vec<[Vec2; 2]>> = colliders
         .iter(world)

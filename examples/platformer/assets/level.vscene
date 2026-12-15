@@ -1,0 +1,43 @@
+{
+  "id": "80200000-0000-0000-0000-000000000001",
+  "name": "Level",
+  "entities": [
+    {
+      "id": "80200000-0000-0000-0000-000000000010",
+      "name": "Clouds",
+      "transform": {
+        "position": [0.0, 20.0, -3.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "TileLayer": { "map": "level/clouds.vtiles", "sheet": "sprites/tiles.vsheet" }
+      }
+    },
+    {
+      "id": "80200000-0000-0000-0000-000000000020",
+      "name": "Ground",
+      "transform": {
+        "position": [0.0, 20.0, -2.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "TileLayer": { "map": "level/ground.vtiles", "sheet": "sprites/tiles.vsheet" },
+        "TileColliders": { "friction": 0.0 }
+      }
+    },
+    {
+      "id": "80200000-0000-0000-0000-000000000030",
+      "name": "Plants",
+      "transform": {
+        "position": [0.0, 20.0, -1.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "TileLayer": { "map": "level/plants.vtiles", "sheet": "sprites/tiles.vsheet" }
+      }
+    }
+  ]
+}

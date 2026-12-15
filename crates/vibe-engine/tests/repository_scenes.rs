@@ -1,7 +1,12 @@
 //! REQ-SCENE-015: the scene files of the repository use the format that the spawner reads.
 //!
-//! The tests find every file of the workspace whose name ends in `.vscene` and spawn it.
-//! A scene file with a field that the engine does not read makes them fail.
+//! The tests find every file of the workspace whose name ends in `.vscene` and spawn it with
+//! the registry of the engine, as a `Game` does, with the components of the physics in 2D,
+//! as a 2D game adds them. A scene file with a component or a field that the engine does not
+//! read makes them fail.
+//!
+//! The components of the physics in 2D need the feature `physics-2d`, which the manifest asks
+//! for to build these tests (ADR-0109).
 //!
 //! They read files of the repository, which Miri does not allow, so they are not built under
 //! Miri.
@@ -10,10 +15,20 @@
 
 use std::path::{Path, PathBuf};
 
-use vibe_core::World;
-use vibe_renderer::fog::FogSettings;
-use vibe_renderer::{AmbientLight, Material, Mesh, MeshSource, PrimitiveType};
-use vibe_scene::{read_setting, EntityIdMap, SceneDocument, SceneSpawner};
+use vibe_engine::core::World;
+use vibe_engine::renderer::fog::FogSettings;
+use vibe_engine::renderer::{AmbientLight, Material, Mesh, MeshSource, PrimitiveType};
+use vibe_engine::scene::{read_setting, EntityIdMap, SceneDocument, SceneSpawner};
+use vibe_engine::{component_registry, register_physics_2d};
+
+/// A world whose spawner has the registry of the engine, with the physics in 2D.
+fn world() -> World {
+    let mut registry = component_registry();
+    register_physics_2d(&mut registry);
+    let mut world = World::new();
+    world.insert_resource(registry);
+    world
+}
 
 /// The root of the workspace: two folders above this crate.
 fn workspace_root() -> PathBuf {
@@ -34,7 +49,7 @@ fn scene_files(dir: &Path, found: &mut Vec<PathBuf>) {
             .unwrap_or_default()
             .to_lowercase();
         if path.is_dir() {
-            // The scenes of these games name components of the game, which this crate does not
+            // The scenes of these games name components of the game, which the engine does not
             // know. `demo/game/tests/start.rs` and `examples/sprite-game/tests/play.rs` spawn
             // them with the registry of the game.
             let root = workspace_root();
@@ -68,7 +83,7 @@ fn req_scene_015_the_scene_files_of_the_repository_spawn_as_written() {
     for path in &scenes {
         let document = SceneDocument::load(path)
             .unwrap_or_else(|e| panic!("{} does not load: {e}", path.display()));
-        let mut world = World::new();
+        let mut world = world();
         let (_, warnings) = SceneSpawner::spawn_reporting(&mut world, &document)
             .unwrap_or_else(|e| panic!("{} does not spawn: {e}", path.display()));
         let warnings: Vec<String> = warnings.iter().map(ToString::to_string).collect();
@@ -105,7 +120,7 @@ fn req_rnd_032_the_settings_of_the_repository_scenes_read_without_a_warning() {
 fn req_scene_014_the_example_scene_spawns_without_a_warning() {
     let path = workspace_root().join("examples/game-from-scene/assets/main.vscene");
     let document = SceneDocument::load(&path).expect("the example scene loads");
-    let mut world = World::new();
+    let mut world = world();
 
     let (_, warnings) =
         SceneSpawner::spawn_reporting(&mut world, &document).expect("the example scene spawns");
@@ -119,7 +134,7 @@ fn req_scene_014_the_example_scene_spawns_without_a_warning() {
 fn req_scene_015_the_red_cube_of_the_test_scene_is_a_red_cube() {
     let path = workspace_root().join("assets/scenes/test.vscene");
     let document = SceneDocument::load(&path).expect("the test scene loads");
-    let mut world = World::new();
+    let mut world = world();
     SceneSpawner::spawn(&mut world, &document).expect("the test scene spawns");
     let ids = world.resource::<EntityIdMap>().clone();
 

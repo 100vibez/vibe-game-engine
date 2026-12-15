@@ -95,6 +95,8 @@ mod tile_layer;
 mod world_boxes;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
+#[cfg(feature = "physics-2d")]
+pub use scene_components::register_physics_2d;
 pub use scene_pack::{
     build_scene_pack, build_scene_pack_files, BuiltSceneReport, BuiltWorldReport, PackedSceneError,
     PackedWorld, ScenePack, ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
