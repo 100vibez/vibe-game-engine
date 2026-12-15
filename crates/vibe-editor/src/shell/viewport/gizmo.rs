@@ -9,6 +9,8 @@
 //! The gizmo is at the world position of the entity, and the axes of the entity are its world
 //! axes, turned by its own rotation and those of its ancestors (REQ-EDITOR-069). A drag is
 //! worked out in the world and stored in the entity's own transform, relative to its parent.
+//!
+//! In the 2D mode it has the handles of the plane ([`super::gizmo_2d`], REQ-EDITOR-148).
 
 use glam::{Mat4, Quat, Vec3};
 use uuid::Uuid;
@@ -21,7 +23,7 @@ use crate::gizmo::{
 use crate::session::{EditorSession, GizmoSpace};
 use crate::world_transform::{parent_matrix, rotation_of};
 
-use super::View;
+use super::{gizmo_2d, View};
 
 /// The length of a handle per unit of distance from the camera, as in
 /// [`crate::gizmo::pick_axis`]: the gizmo keeps its size on screen.
@@ -38,7 +40,6 @@ const SCALE_BOX_HALF_SIZE: f32 = 5.0;
 const RING_SEGMENTS: usize = 64;
 /// The width of a handle's line, in points.
 const LINE_WIDTH: f32 = 2.5;
-const AXES: [GizmoAxis; 3] = [GizmoAxis::X, GizmoAxis::Y, GizmoAxis::Z];
 
 /// What the gizmo remembers between frames.
 #[derive(Default)]
@@ -73,6 +74,8 @@ struct Gizmo {
     /// The rotation of the handles: none for the axes of the world, the entity's world
     /// rotation for its own.
     frame: Quat,
+    /// Whether the viewport is in the 2D mode.
+    two_d: bool,
 }
 
 impl Gizmo {
@@ -96,6 +99,7 @@ impl Gizmo {
             transform,
             parent,
             frame,
+            two_d: session.camera.two_d,
         })
     }
 
@@ -111,9 +115,19 @@ impl Gizmo {
 
     /// The handle under a point of the pane, and where the ray through it meets the handle.
     fn hit(&self, view: &View, point: egui::Pos2) -> (GizmoAxis, Option<Vec3>) {
+        let centre = gizmo_2d::has_centre(self.mode, self.two_d);
+        let on_centre = centre.then(|| gizmo_2d::centre_hit(view, self.position(), point));
+        if let Some(hit) = on_centre.flatten() {
+            return hit;
+        }
         let distance = view.size_distance(self.position());
         let ray = ray_in_frame(&view.ray(point), self.position(), self.frame);
-        pick_axis(&ray, self.mode, self.position(), distance)
+        pick_axis(&ray, self.mode, self.position(), distance, self.axes())
+    }
+
+    /// The handles along axes.
+    fn axes(&self) -> &'static [GizmoAxis] {
+        gizmo_2d::axes(self.mode, self.two_d)
     }
 }
 
@@ -225,7 +239,11 @@ impl GizmoState {
             .as_ref()
             .map_or(self.hovered, |drag| drag.state.axis);
         let size = gizmo.size(view);
-        for axis in AXES {
+        if gizmo_2d::has_centre(gizmo.mode, gizmo.two_d) {
+            let axis = GizmoAxis::Plane;
+            gizmo_2d::paint_centre(painter, centre, colour(axis, axis == active));
+        }
+        for &axis in gizmo.axes() {
             let colour = colour(axis, axis == active);
             let tip = gizmo.position() + gizmo.frame * axis.direction() * size;
             match gizmo.mode {
@@ -260,10 +278,18 @@ fn ray_in_frame(ray: &Ray, centre: Vec3, frame: Quat) -> Ray {
 /// the same change.
 fn follow(drag: &Drag, ray: &Ray, view: &View, session: &mut EditorSession, snap: bool) {
     let (state, frame, start) = (&drag.state, drag.frame, drag.start);
+    let steps = snap.then_some(session.snapping);
+    if state.axis == GizmoAxis::Plane {
+        let size = view.size_distance(state.start_position) * SIZE_PER_DISTANCE;
+        let moved = gizmo_2d::follow_centre(state, (ray, size), (start, drag.parent), steps);
+        if let Some(transform) = moved {
+            session.drag_transform(transform);
+        }
+        return;
+    }
     let at = state.start_position;
     let ray = ray_in_frame(ray, at, frame);
     let camera = at + frame.inverse() * (view.camera_position - at);
-    let steps = snap.then_some(session.snapping);
     let axis = state.axis.direction();
     let transform = match state.mode {
         GizmoMode::Translate => state
@@ -362,7 +388,7 @@ fn paint_ring(
         GizmoAxis::X => (Vec3::Y, Vec3::Z),
         GizmoAxis::Y => (Vec3::Z, Vec3::X),
         GizmoAxis::Z => (Vec3::X, Vec3::Y),
-        GizmoAxis::None => return,
+        GizmoAxis::None | GizmoAxis::Plane => return,
     };
     let (u, v) = (gizmo.frame * u, gizmo.frame * v);
     let centre = gizmo.position();
