@@ -1,7 +1,12 @@
-//! The shapes of the meshes that the engine draws, for the hit test and for Focus.
+//! The shapes of the meshes that the engine draws, for the hit test and for Focus, and the
+//! rectangles of its sprites ([`sprite`]).
 //!
 //! The renderer keeps its meshes on the GPU. The editor keeps the triangles of those that
 //! the user clicked at or focused on in memory of its own, so that neither needs a GPU.
+
+mod sprite;
+
+pub(crate) use sprite::SpriteRect;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -153,6 +158,8 @@ pub(crate) struct Shapes {
     /// The folder that the paths of the model files are relative to.
     root: PathBuf,
     models: HashMap<AssetPath, Option<Arc<Shape>>>,
+    /// The sizes of the pictures of sprites, by their files.
+    pictures: HashMap<PathBuf, sprite::KnownSize>,
 }
 
 impl Shapes {

@@ -5,6 +5,8 @@ use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::culling::Frustum;
+
 /// Maximum number of shadow cascades supported.
 pub const MAX_CASCADES: usize = 4;
 
@@ -125,6 +127,37 @@ impl CsmConfig {
     }
 }
 
+/// The place that the cascades of a camera are centred on (REQ-RND-006, criterion 5).
+///
+/// It is the position `eye` of a camera with perspective. An orthographic camera shows the
+/// same picture from anywhere along its view axis, so its cascades are centred on that axis,
+/// at the depth of the nearest middle of an object that the view shows: no nearer than the
+/// near plane, and no further than the far plane. Without such an object it is at the near
+/// plane. `shown` are the bounds of the objects in the world, as middle and radius.
+pub(crate) fn cascade_center(
+    eye: Vec3,
+    (view, projection): (&Mat4, &Mat4),
+    (near, far): (f32, f32),
+    shown: impl IntoIterator<Item = (Vec3, f32)>,
+) -> Vec3 {
+    // Only a projection with perspective divides by the depth.
+    if projection.z_axis.w != 0.0 {
+        return eye;
+    }
+    let frustum = Frustum::from_view_proj(&(*projection * *view));
+    let nearest = shown
+        .into_iter()
+        .filter(|&(middle, radius)| frustum.intersects_sphere(middle, radius))
+        .map(|(middle, _)| -view.transform_point3(middle).z)
+        .fold(f32::INFINITY, f32::min);
+    let depth = if nearest.is_finite() {
+        nearest.min(far).max(near)
+    } else {
+        near
+    };
+    view.inverse().transform_point3(Vec3::NEG_Z * depth)
+}
+
 /// A shadow map of the sun, around a place.
 ///
 /// It covers all directions around the camera, so that it stays valid when the camera
@@ -222,6 +255,71 @@ mod tests {
                 assert!(error < 0.05, "reach {reach}, step {step}: {error} texels");
             }
         }
+    }
+
+    /// The view and the projection of a camera at `eye` that looks along -Z.
+    fn camera(eye: Vec3, orthographic: bool) -> (Mat4, Mat4) {
+        let view = look_to_mat4(eye, Vec3::NEG_Z, Vec3::Y);
+        let projection = if orthographic {
+            directx::orthographic(-8.0, 8.0, -4.5, 4.5, 0.1, 1000.0)
+        } else {
+            directx::perspective(1.0, 16.0 / 9.0, 0.1, 1000.0)
+        };
+        (view, projection)
+    }
+
+    // REQ-RND-006, criterion 5
+    #[test]
+    fn orthographic_cascades_are_centred_where_the_view_meets_the_scene() {
+        // A floor, a box in front of it, and a box beside the view, which does not count.
+        let shown = [
+            (Vec3::ZERO, 40.0),
+            (Vec3::new(1.0, 2.0, 3.0), 1.5),
+            (Vec3::new(50.0, 0.0, 10.0), 1.0),
+        ];
+        for back in [10.0, 20.0, 200.0] {
+            let (view, projection) = camera(Vec3::new(0.0, 0.0, back), true);
+            let eye = Vec3::new(0.0, 0.0, back);
+            let center = cascade_center(eye, (&view, &projection), (0.1, 1000.0), shown);
+            assert!(
+                center.distance(Vec3::new(0.0, 0.0, 3.0)) < 1e-3,
+                "{back}: {center}"
+            );
+        }
+    }
+
+    // REQ-RND-006, criterion 5
+    #[test]
+    fn orthographic_cascades_without_a_shown_object_are_centred_at_the_near_plane() {
+        let eye = Vec3::new(0.0, 0.0, 200.0);
+        let (view, projection) = camera(eye, true);
+        let planes = (0.1, 1000.0);
+        let beside = [(Vec3::new(50.0, 0.0, 0.0), 1.0)];
+        for shown in [&beside[..], &[]] {
+            let center = cascade_center(eye, (&view, &projection), planes, shown.iter().copied());
+            assert!(
+                center.distance(Vec3::new(0.0, 0.0, 199.9)) < 1e-3,
+                "{center}"
+            );
+        }
+        // The middle of an object that reaches into the view from behind the near plane.
+        let behind = [(Vec3::new(0.0, 0.0, 201.0), 2.0)];
+        let center = cascade_center(eye, (&view, &projection), planes, behind);
+        assert!(
+            center.distance(Vec3::new(0.0, 0.0, 199.9)) < 1e-3,
+            "{center}"
+        );
+    }
+
+    #[test]
+    fn perspective_cascades_are_centred_on_the_camera() {
+        let eye = Vec3::new(0.0, 0.0, 200.0);
+        let (view, projection) = camera(eye, false);
+        let shown = [(Vec3::ZERO, 1.0)];
+        assert_eq!(
+            cascade_center(eye, (&view, &projection), (0.1, 1000.0), shown),
+            eye
+        );
     }
 
     #[test]

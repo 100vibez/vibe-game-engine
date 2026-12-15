@@ -79,6 +79,18 @@ No gizmo is shown with the Select tool, with nothing selected, or in [play mode]
 
 Each drag is one undo step, also for several entities, recorded when the button is released. A drag that ends where it started records nothing.
 
+#### In the 2D mode
+
+In the [2D mode](user-interface.md#2d-mode) of the viewport the gizmo has only the handles of the plane. Z, the depth, does not change.
+
+| Tool | Handle | Effect |
+|---|---|---|
+| Move | The arrows of X and Y | Move along that axis |
+| Move | The square in the middle | Moves in the plane with the pointer |
+| Rotate | The ring | Turns around Z |
+| Scale | The lines of X and Y, or their squares | Multiply the scale of that axis |
+| Scale | The square in the middle | Scales X and Y together: a drag to the right or up by the length of a handle doubles them |
+
 ### Snapping
 
 With snapping on (the magnet in the viewport), a drag moves, turns and scales by whole steps. Along an axis of the world, Move puts the coordinate on the grid of the step: with 0.25 m, an entity at 0.13 goes to 0.25, 0.5 and so on. Along an axis of the entity it moves by whole steps from where it was. Rotate turns by whole steps of the angle, and Scale changes the scale by whole steps, never below one step. The steps are chosen in the menu of the step beside the magnet. Holding Ctrl (Cmd on macOS) during a drag snaps while snapping is off, and does not while it is on. The choice and the steps are not kept when the editor is closed.

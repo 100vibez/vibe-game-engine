@@ -67,5 +67,5 @@ The public names are for the maintainer to choose: `REPORT_SHOWN` and `SHOWN_LIN
 - A build that has nothing to compile ends before Cargo draws its line (it waits half a second first), so it has no count; its bar moves without an end for that moment.
 - A game that is not made with `Game`, or that does not draw, never writes the line: Play waits with "Starting the game" until the game ends or is stopped. The game's own lines still go to the Console.
 - A program started by the game inherits `VIBE_REPORT_SHOWN`, as it does the other variables of ADR-0033.
-- Cargo's settings reach the game too, in the environment of `cargo run`; they mean nothing to a game.
+- Cargo's settings reached the game too, in the environment of `cargo run`; since ADR-0033 was amended (issue #809), Play builds with `cargo build` and starts the program itself, so they reach only Cargo.
 - The first error is found by its words, as the levels of the Console are (ADR-0033); an error that a program writes in other words is not found, and the card then gives the reason of the failure without it.

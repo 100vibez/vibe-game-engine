@@ -6,8 +6,48 @@ use vibe_assets::project::{has_project_file, ResolvedPaths};
 use vibe_assets::AssetRegistry;
 
 use crate::project::{ProjectError, ProjectState};
+use crate::scene::{starter, OpenScene};
 
 use super::{EditorSession, NoticeLevel};
+
+/// What the start scene of a new project holds (REQ-EDITOR-203).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ProjectTemplate {
+    /// No entities, as File > New Empty Scene makes a scene (REQ-EDITOR-098).
+    Empty,
+    /// A sun, a sky, a camera and a floor, as File > New Scene makes a scene (REQ-EDITOR-097).
+    #[default]
+    SunAndSky,
+}
+
+/// The start scene of a new project, in its first content folder: the value of its
+/// `startup.default_scene` (REQ-ASSET-020).
+pub const NEW_PROJECT_START_SCENE: &str = "Scenes/Main.vscene";
+
+/// The name of the start scene of a new project.
+const START_SCENE_NAME: &str = "Main";
+
+/// Writes the start scene of the new `project`, made as `template` says, and names it as
+/// the project's start scene in its project file.
+fn write_start_scene(
+    project: &mut ProjectState,
+    template: ProjectTemplate,
+) -> Result<(), ProjectError> {
+    let content = project
+        .paths
+        .primary_content_dir()
+        .ok_or_else(|| ProjectError::CreateError("the project has no content folder".to_owned()))?;
+    let path = content.join(NEW_PROJECT_START_SCENE);
+    let mut scene = match template {
+        ProjectTemplate::Empty => OpenScene::new_untitled(START_SCENE_NAME),
+        ProjectTemplate::SunAndSky => {
+            OpenScene::new_untitled_with(START_SCENE_NAME, starter::add_daylight)
+        }
+    };
+    scene.save_as(&path).map_err(ProjectError::CreateError)?;
+    project.descriptor.startup.default_scene = Some(NEW_PROJECT_START_SCENE.to_owned());
+    project.save()
+}
 
 /// File name of the registry cache inside the project's asset database directory.
 const REGISTRY_CACHE_FILE: &str = "registry.bin";
@@ -54,7 +94,24 @@ impl EditorSession {
     }
 
     /// Creates a project named `name` in a new folder of that name inside `location`, and
+    /// opens it in place of the open scenes, as [`EditorSession::switch_project`] does, with
+    /// the scene of [`ProjectTemplate::SunAndSky`].
+    ///
+    /// Returns the folder of the new project.
+    ///
+    /// # Errors
+    ///
+    /// As [`EditorSession::create_project_from`].
+    pub fn create_project(&mut self, location: &Path, name: &str) -> Result<PathBuf, ProjectError> {
+        self.create_project_from(location, name, ProjectTemplate::SunAndSky)
+    }
+
+    /// Creates a project named `name` in a new folder of that name inside `location`, and
     /// opens it in place of the open scenes, as [`EditorSession::switch_project`] does.
+    ///
+    /// The project starts with the scene [`NEW_PROJECT_START_SCENE`], made as `template` says
+    /// and saved, as its start scene (`startup.default_scene`), so that it plays and builds
+    /// without the user saving anything; it opens with that scene (REQ-EDITOR-203).
     ///
     /// Returns the folder of the new project.
     ///
@@ -66,11 +123,20 @@ impl EditorSession {
     /// [`EditorSession::new_project_folder`] when the name or the location cannot be used,
     /// or the error of [`ProjectState::create`]. Either is also reported as a notice, and the
     /// session is unchanged then.
-    pub fn create_project(&mut self, location: &Path, name: &str) -> Result<PathBuf, ProjectError> {
+    pub fn create_project_from(
+        &mut self,
+        location: &Path,
+        name: &str,
+        template: ProjectTemplate,
+    ) -> Result<PathBuf, ProjectError> {
         self.editing_for_project()?;
         let result = Self::new_project_folder(location, name)
             .map_err(ProjectError::InvalidPath)
-            .and_then(|root| ProjectState::create(&root, name.trim()).map(|p| (root, p)));
+            .and_then(|root| ProjectState::create(&root, name.trim()).map(|p| (root, p)))
+            .and_then(|(root, mut project)| {
+                write_start_scene(&mut project, template)?;
+                Ok((root, project))
+            });
         let (root, project) = result.inspect_err(|e| {
             self.notify(NoticeLevel::Error, format!("Failed to create project: {e}"));
         })?;
@@ -130,7 +196,8 @@ impl EditorSession {
     }
 
     /// Closes every open scene, then makes `project` the open project. The scenes of the
-    /// project that was open are remembered first.
+    /// project that was open are remembered first. When the project opens no scene, a new
+    /// one is made as File > New Scene makes it.
     pub(super) fn replace_scenes_with(&mut self, project: LoadedProject, path: &Path) {
         self.remember_open_scenes();
         let closed_scenes = self.scenes.close_all();

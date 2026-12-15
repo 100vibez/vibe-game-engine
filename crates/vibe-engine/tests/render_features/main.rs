@@ -20,6 +20,7 @@ mod daylight;
 mod daylight_picture;
 mod debug_views;
 mod exposure;
+mod fixed_view;
 mod game_features;
 #[path = "../gpu_driver/mod.rs"]
 mod gpu_driver;
@@ -32,6 +33,7 @@ mod menus;
 mod models;
 mod normal_green;
 mod orthographic;
+mod orthographic_view;
 mod pass_times;
 mod pipeline;
 mod pixel_art;

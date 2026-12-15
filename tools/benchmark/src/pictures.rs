@@ -341,6 +341,7 @@ mod tests {
             Smoothing::Temporal => "temporal",
             Smoothing::Fast(_) => "fast",
             Smoothing::None => "none",
+            Smoothing::FixedView(_) => "fixed-view",
         };
         vec![
             ("occlusion", occlusion),
@@ -405,6 +406,7 @@ mod tests {
             "smoothing: temporal",
             "smoothing: fast",
             "smoothing: none",
+            "smoothing: fixed-view",
             "exposure: adapting",
             "exposure: fixed",
             "bloom: glow",

@@ -27,16 +27,28 @@ fn floor_scene(height: f32, down: f32, albedo: f32) -> SceneDocument {
 
 /// [`floor_scene`] under `sky`.
 fn floor_under(sky: &Skybox, height: f32, down: f32, albedo: f32) -> SceneDocument {
+    let projection = Projection::Perspective {
+        fov: NARROW.to_radians(),
+        aspect: WIDTH as f32 / HEIGHT as f32,
+        near: 1.0,
+        far: 100_000.0,
+    };
+    floor_seen(sky, projection, (height, down), albedo)
+}
+
+/// The floor of [`floor_under`], seen with `projection` from `height` m, `down` degrees below
+/// the horizontal.
+fn floor_seen(
+    sky: &Skybox,
+    projection: Projection,
+    (height, down): (f32, f32),
+    albedo: f32,
+) -> SceneDocument {
     let mut doc = SceneDocument::new("aerial perspective");
     let eye = Vec3::new(0.0, height, 0.0);
     let d = down.to_radians();
     let camera = Camera {
-        projection: Projection::Perspective {
-            fov: NARROW.to_radians(),
-            aspect: WIDTH as f32 / HEIGHT as f32,
-            near: 1.0,
-            far: 100_000.0,
-        },
+        projection,
         ..Default::default()
     };
     doc.spawn("Camera")
@@ -110,6 +122,18 @@ fn ratios(c: [f64; 3]) -> (f64, f64) {
 /// Four pictures of floors of albedo 0.2 and 0.8, each with and without the air.
 fn four_pictures(height: f32, down: f32) -> Option<[Rgba32FImage; 4]> {
     let shot = |albedo, air| picture(floor_scene(height, down, albedo), air);
+    Some([
+        shot(0.2, true)?,
+        shot(0.2, false)?,
+        shot(0.8, true)?,
+        shot(0.8, false)?,
+    ])
+}
+
+/// The four pictures of [`four_pictures`], seen with `projection`.
+fn pictures_of(projection: Projection, height: f32, down: f32) -> Option<[Rgba32FImage; 4]> {
+    let sky = Skybox::procedural();
+    let shot = |albedo, air| picture(floor_seen(&sky, projection, (height, down), albedo), air);
     Some([
         shot(0.2, true)?,
         shot(0.2, false)?,
@@ -213,4 +237,49 @@ fn req_rnd_055_with_a_picture_of_the_sky_surfaces_are_seen_as_they_are() {
         .filter(|(a, b)| a != b)
         .count();
     assert_eq!(differ, 0, "{differ} pixels differ");
+}
+
+/// The height of the view of [`req_rnd_055_an_orthographic_view_sees_the_air_from_its_plane`],
+/// in metres.
+const ORTHOGRAPHIC_VIEW: f32 = 600.0;
+
+/// REQ-RND-055, criterion 5: an orthographic camera 1 km above the floor, looking 10 degrees
+/// down, sees each place of the floor through the air between the place and the plane of the
+/// camera, along the view: each row of the picture through the air of the model from a point
+/// of that plane, 0.7 to 1.3 km high, 4 to 7.5 km to the floor, within the limits of
+/// criterion 1.
+#[test]
+fn req_rnd_055_an_orthographic_view_sees_the_air_from_its_plane() {
+    let (height, down) = (1000.0_f32, 10.0_f32);
+    let projection = Projection::Orthographic {
+        height: ORTHOGRAPHIC_VIEW,
+        near: 1.0,
+        far: 100_000.0,
+    };
+    let pictures = require_gpu!(pictures_of(projection, height, down));
+    let a = f64::from(down).to_radians();
+    let direction = [0.0, -a.sin(), -a.cos()];
+    let mut air = Air::new(ELEVATION);
+    let mut failures = Vec::new();
+    for part in [0.15, 0.5, 0.85] {
+        let row = (part * f64::from(HEIGHT)) as u32;
+        let ndc = 1.0 - 2.0 * (f64::from(row) + 0.5) / f64::from(HEIGHT);
+        let start = f64::from(height) + ndc * f64::from(ORTHOGRAPHIC_VIEW) / 2.0 * a.cos();
+        let way = start / a.sin() * 0.001;
+        let (through, added) = measured_air(&pictures, row);
+        let (model_through, model_added) = air.between(start * 0.001, direction, way);
+        let model_added = model_added.map(|c| c * f64::from(SUN));
+        let lum = air_model::luminance(added) / air_model::luminance(model_added);
+        let line = format!(
+            "from {start:4.0} m, {way:4.2} km: passes {:.4} {:.4} {:.4} ({:.4} {:.4} {:.4}), adds {:.3} of the model",
+            through[0], through[1], through[2],
+            model_through[0], model_through[1], model_through[2], lum
+        );
+        println!("{line}");
+        let passes = (0..3).all(|c| (through[c] / model_through[c] - 1.0).abs() < 0.01);
+        if !(passes && (lum - 1.0).abs() < 0.02) {
+            failures.push(line);
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

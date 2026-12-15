@@ -89,11 +89,12 @@ fn walk_to(mouse: Res<Mouse>, view: OptionalRes<CameraView>) {
 |---|---|
 | `ray(point)` | The ray that is seen at a point of the window. It starts at the near plane of the camera |
 | `point_of(world)` | Where a point of the world is in the window, in pixels. `None` when it is behind the camera or nearer than the camera draws. It can be outside the window |
-| `size()` | The size of the picture in pixels |
+| `corner()` | Where the top left corner of the picture is in the window: (0, 0), unless the picture is a [view of a fixed size](../rendering/sprites.md#a-view-of-a-fixed-size) with a border around it |
+| `size()` | The size of the picture in pixels of the window. The picture covers the window from `corner()` to `corner() + size()` |
 
 `Ray::meets_plane(point, normal)` gives the point where the ray meets a plane: `Vec3::ZERO, Vec3::Y` for the ground, `Vec3::ZERO, Vec3::Z` for a game in the plane of X and Y. `None` means that the ray does not meet it. To find a body, give `ray.origin` and `ray.direction` to `PhysicsWorld::ray_cast` ([Physics](physics.md)).
 
-There is no `CameraView` before the first picture and while no camera is active, so a system takes it as `OptionalRes`. For another camera or another size, make one with `CameraView::new`. A program without a window puts the size of its picture into the world, as `ScreenSize`.
+There is no `CameraView` before the first picture and while no camera is active, so a system takes it as `OptionalRes`. For another camera or another size, make one with `CameraView::new`, and with `shown_at(corner, factor)` for a picture that is shown at a place of the window and larger or smaller. A program without a window puts the size of its window into the world, as `ScreenSize`; with a fixed view in its `RenderConfigResource`, the view is found from both.
 
 ## Input that a menu takes
 

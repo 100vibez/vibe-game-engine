@@ -178,10 +178,17 @@ fn collect(buffer: &Buffer, text: &Text) -> (TextLayout, Vec<char>) {
     let mut glyphs = Vec::new();
     let mut lines = Vec::new();
     let mut missing = Vec::new();
+    let widest = buffer.layout_runs().map(|run| run.line_w);
+    let widest = widest.fold(0.0, f32::max);
     for run in buffer.layout_runs() {
+        // Without a width, cosmic-text has no room to align a line in.
+        let shift = match text.width {
+            Some(_) => 0.0,
+            None => (widest - run.line_w) * room_before(text.align),
+        };
         let x = run.glyphs.iter().map(|g| g.x).fold(f32::INFINITY, f32::min);
         lines.push(LineBox {
-            x: if x.is_finite() { x } else { 0.0 },
+            x: if x.is_finite() { x } else { 0.0 } + shift,
             y: run.line_top,
             width: run.line_w,
             height: run.line_height,
@@ -191,10 +198,11 @@ fn collect(buffer: &Buffer, text: &Text) -> (TextLayout, Vec<char>) {
                 let characters = run.text.get(glyph.start..glyph.end).unwrap_or_default();
                 missing.extend(characters.chars().filter(|c| !c.is_whitespace()));
             }
-            glyphs.push((glyph.clone(), run.line_y));
+            let mut glyph = glyph.clone();
+            glyph.x += shift;
+            glyphs.push((glyph, run.line_y));
         }
     }
-    let widest = lines.iter().map(|line| line.width).fold(0.0, f32::max);
     let height = lines.last().map_or(0.0, |line| line.y + line.height);
     let layout = TextLayout {
         glyphs,
@@ -260,6 +268,15 @@ fn has_weight(system: &mut FontSystem, id: fontdb::ID, weight: Weight) -> bool {
     axes.any(|axis| {
         axis.tag() == WEIGHT_AXIS && (axis.min_value()..=axis.max_value()).contains(&value)
     })
+}
+
+/// The part of the free room of a line that is before it, for a line that was not broken.
+fn room_before(align: Align) -> f32 {
+    match align {
+        Align::Left | Align::Justified => 0.0,
+        Align::Center => 0.5,
+        Align::Right => 1.0,
+    }
 }
 
 fn align(align: Align) -> cosmic_text::Align {

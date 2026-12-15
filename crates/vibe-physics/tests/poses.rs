@@ -1,6 +1,5 @@
 //! Colliders are made at the place of their entity in the world, and the pose that the
 //! simulation writes back respects the parent of the entity (REQ-PHYS-005, REQ-PHYS-006).
-#![cfg(feature = "3d")]
 
 mod common;
 

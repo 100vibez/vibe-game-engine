@@ -1,5 +1,4 @@
 //! A character falls with gravity, lands, follows the ground and jumps (REQ-PHYS-022).
-#![cfg(feature = "3d")]
 
 mod character;
 mod common;

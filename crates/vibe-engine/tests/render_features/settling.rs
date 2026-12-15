@@ -1,7 +1,9 @@
 //! A scene renderer says when its picture has settled (REQ-RND-053).
 
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::{AutoExposure, Exposure, IndirectLight, RenderConfig, Smoothing};
+use vibe_engine::renderer::{
+    AutoExposure, Exposure, IndirectLight, RenderConfig, Skybox, Smoothing,
+};
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 use crate::common::{matte, sun_light};
@@ -9,6 +11,10 @@ use crate::scene_renderer::{eye, lens, Caller};
 
 /// More pictures than any effect of the engine needs to settle.
 const AT_MOST: u32 = 2000;
+
+/// The pictures within which a scene without surfaces settles: the 32 of temporal smoothing,
+/// and room for the scene of the probes' rays, which is prepared on another thread.
+const SETTLES_WITHIN: u32 = 64;
 
 /// A floor, a box and the sun. The floor is small, so that the probes of indirect light
 /// that cover the scene are measured in the fewest pictures: up to 1024 probes are measured
@@ -139,4 +145,36 @@ fn req_rnd_053_adapting_exposure_settles_after_its_time() {
     // a second.
     let pictures = pictures_to_settle(&mut caller);
     assert!((164..=166).contains(&pictures), "{pictures}");
+}
+
+/// Criterion 8: a scene without surfaces, shown while the probes still measure the scene
+/// before it, settles as soon as temporal smoothing does, and stays settled (issue #791).
+#[test]
+fn req_rnd_053_a_scene_without_surfaces_settles_while_the_probes_measured() {
+    let probes = RenderConfig {
+        indirect_light: IndirectLight::Probes,
+        smoothing: Smoothing::Temporal,
+        ..Default::default()
+    };
+    let Some(mut caller) = caller(probes, &scene()) else {
+        return;
+    };
+    caller.draw(5);
+    assert!(!caller.renderer.is_settled(), "the probes measure");
+
+    let mut daylight = SceneDocument::new("Daylight");
+    let sun = daylight.spawn("Sun");
+    sun.component("DirectionalLight", &sun_light()).build();
+    let sky = daylight.spawn("Sky");
+    sky.component("Skybox", &Skybox::procedural()).build();
+    caller.show(&daylight);
+    let pictures = pictures_to_settle(&mut caller);
+    assert!(
+        pictures <= SETTLES_WITHIN,
+        "settled after {pictures} pictures"
+    );
+    for picture in 0..100 {
+        caller.draw(1);
+        assert!(caller.renderer.is_settled(), "unsettled again at {picture}");
+    }
 }

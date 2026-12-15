@@ -313,7 +313,7 @@ A game sets `CharacterMotion` in any phase; the steps read it until it changes. 
 
 **What it touches.** A sensor notices a character, also a sensor without a body: the collider of a character takes part in pairs with every kind of body. A character passes through sensors. A collider made in the same step as the character is seen by it from the next step. A character in a scene file has the entries `RigidBody`, `Collider` and `CharacterController` ([REQ-PHYS-024](../requirements/physics/REQ-PHYS-024.md)).
 
-Not done yet: a character is not carried by a moving platform that it stands on, has no limit of force when it pushes, and cannot crouch or swim. The 2D build has no characters.
+Not done yet: a character is not carried by a moving platform that it stands on, has no limit of force when it pushes, and cannot crouch or swim. `vibe-physics-2d` has no characters.
 
 ## Configuration
 
@@ -404,19 +404,53 @@ The queries walk the tree of bounding boxes that Rapier keeps for its broad phas
 
 The Rapier types are re-exported as `vibe_engine::physics::advanced::rapier3d`, for what the components do not cover. To set a velocity or move a kinematic body, change `Velocity` or `Transform` ([Changes by the game](#changes-by-the-game)).
 
-## Features
+## Physics in 2D
 
-| Feature | Backend |
+`vibe-physics-2d` is the same source as `vibe-physics`, built for two dimensions with `rapier2d` ([ADR-0079](../decisions/ADR-0079-physics-in-2d-beside-3d.md)). The two crates have no features: every build of the workspace builds and tests both, and a game can have both.
+
+Its types have the names of the 3D ones and are told apart by the crate: `vibe_physics_2d::Collider` is a component of its own, and a body is simulated by the crate whose `RigidBodyType` it has. What differs:
+
+| Type | In 2D |
 |---|---|
-| `3d` (default) | `rapier3d` |
-| `2d` | `rapier2d`. Used only when `3d` is off |
+| `Collider`, `ColliderShape` | `Box` (half extents x and y), `Circle`, `Capsule` (along y), `ConvexPolygon`, `Segment`, `Triangle`. A `ConvexPolygon` of fewer than three points, or of points on one line, gives no collider and a warning, as in [Collider](#collider) |
+| `Velocity`, `ExternalForce`, `ExternalImpulse` | A `Vec2` and an angle in radians, or radians per second, about z |
+| `LockedAxes` | `translation_x`, `translation_y`, `rotation` |
+| `PhysicsConfig` | `gravity` is a `Vec2`, (0, -9.81) by default |
+| `RayHit`, `ShapeHit`, the queries | Points and directions are `Vec2`. A shape that is cast is turned by an angle |
 
-`vibe-engine` uses the default, so games built on it get 3D. The 2D code is not built or tested by CI ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
+The simulation is in the plane z = 0 of each entity: a body is made from x, y and the angle about z of the entity in the world, and the write-back sets x and y of `Transform`, and its rotation to that angle about z, and keeps z and the scale. So the depth of a sprite stays what the game gave it. There are no characters and no shapes from models in 2D.
+
+A game that mixes 2D and 3D adds both plugins:
+
+```rust,ignore
+use vibe_engine::core::{App, Transform};
+use vibe_engine::physics::{Collider, PhysicsPlugin, RigidBodyType};
+
+let mut app = App::new();
+app.add_plugin(PhysicsPlugin)
+    .add_plugin(vibe_physics_2d::PhysicsPlugin);
+let world = app.world_mut();
+// A ball in the 3D scene, and a coin in the plane of the play.
+world.spawn((
+    Transform::from_xyz(0.0, 3.0, -10.0),
+    RigidBodyType::Dynamic,
+    Collider::sphere(0.5),
+));
+world.spawn((
+    Transform::from_xyz(0.0, 3.0, 0.0),
+    vibe_physics_2d::RigidBodyType::Dynamic,
+    vibe_physics_2d::Collider::circle(0.25),
+));
+```
+
+Each crate has its own `PhysicsWorld` and its own collision events, and each records its bodies in `StepPoses`. A body of one crate does not touch a body of the other.
+
+`vibe-engine` does not re-export the 2D crate, so a game that does not use it does not build `rapier2d`. A game that wants it depends on `vibe-physics-2d`. The tests are in `crates/vibe-physics-2d/src/tests/` ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 
 ## Not working yet
 
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
-- **The 2D backend is not built or tested** ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
+- **The scene registry has no 2D components**, so a scene file cannot give an entity 2D physics yet.
 - **There are no joints.**
 - **`point_intersections` takes no filter**, and there is no query for every collider on a ray or in a shape.

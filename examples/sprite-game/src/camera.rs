@@ -7,8 +7,8 @@ use crate::{field, hero::Hero};
 /// Puts the camera over the character. It is at exactly the same place, so that the character
 /// stays on the same pixels of the screen while it walks.
 ///
-/// How much the camera shows depends on the window ([`PixelArtView`]), so it comes from the
-/// last picture. Before the first picture there is none.
+/// How much the camera shows comes from the last picture, so that the game does not have to
+/// know how it is drawn. Before the first picture there is none.
 pub(crate) fn follow_hero(
     view: OptionalRes<CameraView>,
     heroes: Query<&Transform, (With<Hero>, Without<Camera>)>,
@@ -26,8 +26,8 @@ pub(crate) fn follow_hero(
 
 /// The width and the height of what a camera without perspective shows, in units of the world.
 fn shown_size(view: &CameraView) -> Vec2 {
-    let corner = view.ray(Vec2::ZERO).origin;
-    let other_corner = view.ray(view.size()).origin;
+    let corner = view.ray(view.corner()).origin;
+    let other_corner = view.ray(view.corner() + view.size()).origin;
     (other_corner - corner).truncate().abs()
 }
 

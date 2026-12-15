@@ -9,10 +9,12 @@ mod axis_gizmo;
 mod camera;
 mod controls;
 mod gizmo;
+mod gizmo_2d;
 mod markers;
 mod menu;
 mod menus;
 mod pick;
+mod sprite_outline;
 mod stats;
 mod widgets;
 
@@ -56,11 +58,17 @@ pub(super) fn show(
     let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
     paint_scene(ui, rect, link.texture);
 
+    // The camera of the mode of the active scene (REQ-EDITOR-148).
+    session.follow_view_mode();
     let alt = ui.input(|input| input.modifiers.alt);
     let view = View::new(rect, session);
     let on_handle = state.gizmo.interact(ui, &response, &view, session, alt);
-    let flying = camera::fly(ui, &response, &mut session.camera);
-    if !state.gizmo.is_dragging() && !flying {
+    let two_d = session.camera.two_d;
+    let flying = !two_d && camera::fly(ui, &response, &mut session.camera);
+    let busy = state.gizmo.is_dragging() || flying;
+    if !busy && two_d {
+        camera::input_2d(ui, &response, &view, &mut session.camera);
+    } else if !busy {
         camera::input(ui, &response, &mut session.camera);
     }
     if response.clicked() && !alt && !on_handle {
@@ -74,6 +82,7 @@ pub(super) fn show(
 
     let view = View::new(rect, session);
     markers::paint(&ui.painter_at(rect), &view, session);
+    sprite_outline::paint(&ui.painter_at(rect), &view, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
     overlays(ui, rect, session, link, state);
 }
@@ -92,7 +101,10 @@ fn overlays(
         return;
     }
     controls::show(ui, rect, session, &mut state.controls);
-    axis_gizmo::show(ui, rect, session);
+    // The camera of the 2D mode does not turn (REQ-EDITOR-148).
+    if !session.camera.two_d {
+        axis_gizmo::show(ui, rect, session);
+    }
     let mut covered = None;
     if session.show_stats {
         let lines = stats::lines(&link.stats, session, link.size_px);
@@ -180,7 +192,8 @@ fn drop_asset(response: &egui::Response, view: &View, session: &mut EditorSessio
                 return;
             };
             let ray = view.ray(position);
-            session.add_model(path, pick::ground_point(&ray, view.camera_position));
+            let ground = pick::ground_point(&ray, view.camera_position, session.camera.two_d);
+            session.add_model(path, ground);
         }
         DraggedAsset::Scene(path) => {
             session.open_scene(path);
