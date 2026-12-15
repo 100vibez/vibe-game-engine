@@ -15,13 +15,14 @@ use vibe_engine::ecs::{Entity, World};
 use vibe_engine::math::Vec3;
 use vibe_engine::render::RenderConfigResource;
 use vibe_engine::renderer::RenderChoices;
-use vibe_engine::scene::{ComponentRegistry, SceneDocument, SceneSpawner};
+use vibe_engine::scene::COMPONENT_TYPES_FILE;
+use vibe_engine::scene::{ComponentRegistry, ComponentTypes, SceneDocument, SceneSpawner};
 use vibe_engine::InitialSceneError;
 
-/// The gameplay entities of the courtyard. The others are its walls, lamps and other
-/// things to see, which the editor adds and names.
+/// The gameplay entities of the courtyard, and the ground that they stand on. The others are
+/// its walls, lamps and other things to see, which the editor adds and names.
 const GAMEPLAY: [&str; 9] = [
-    "Box", "Camera", "Exit", "Floor", "Gate", "Ledge", "Plate", "Player", "Sun",
+    "Box", "Camera", "Exit", "Gate", "Ground", "Ledge", "Plate", "Player", "Sun",
 ];
 
 #[test]
@@ -160,4 +161,20 @@ fn a_project_without_the_fetched_content_says_how_to_fetch_it() {
 
     std::fs::create_dir_all(folder.join(FETCHED_CONTENT)).expect("the folder is made");
     assert_eq!(missing_content(&project), None);
+}
+
+/// The project keeps the description of the component types that the game writes, which the
+/// editor reads (ADR-0028), and it is not out of date (REQ-DEMO-002).
+#[test]
+fn req_demo_002_the_project_keeps_the_component_types_that_the_game_writes() {
+    let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+    let file = project.root().join(COMPONENT_TYPES_FILE);
+    let kept = ComponentTypes::read(&file).expect("the project has its component types");
+    assert_eq!(
+        kept,
+        game(project).component_types(),
+        "{} is out of date; write it again with \
+         `VIBE_WRITE_COMPONENT_TYPES=$PWD/demo/project/{COMPONENT_TYPES_FILE} cargo run -p vibe-demo`",
+        file.display()
+    );
 }

@@ -40,6 +40,7 @@ docs/requirements/
 ├── assets/           REQ-ASSET-NNN.md
 ├── audio/            REQ-AUDIO-NNN.md
 ├── core/             REQ-CORE-NNN.md
+├── demo/             REQ-DEMO-NNN.md
 ├── editor/           REQ-EDITOR-NNN.md
 ├── input/            REQ-INPUT-NNN.md
 ├── physics/          REQ-PHYS-NNN.md
@@ -59,6 +60,7 @@ renumbered, even when the requirement is rejected or superseded.
 | `ASSET` | `assets/` | Names of assets, handles, loading, state, removal |
 | `AUDIO` | `audio/` | Sounds and music, volumes, sound placed in the world |
 | `CORE` | `core/` | App loop, schedules, time, transforms, hierarchy |
+| `DEMO` | `demo/` | The demo game in `demo/`: its levels and the tools for looking at them |
 | `EDITOR` | `editor/` | The editor application: its state, operations and interface |
 | `INPUT` | `input/` | Keyboard, mouse, touch, gamepad |
 | `PHYS` | `physics/` | Rigid bodies, colliders, simulation, queries |

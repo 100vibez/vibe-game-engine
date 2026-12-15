@@ -67,16 +67,16 @@ Without `CameraExposure`, the light is shown as it is: a luminance of 1 becomes 
 
 With automatic exposure (`Exposure::Adapting`), the renderer measures the picture after the exposure of the camera and adds its own, so that both together are the EV100 that a light meter shows. Its limits are in stops around the exposure of the camera.
 
-## A sunny day
+## A late afternoon
 
-The scenes of the demo use these values:
+The courtyard of the demo uses these values:
 
 ```json
-"DirectionalLight": { "intensity": 100000.0, "color": [1.0, 0.95, 0.88], "direction": [-0.536, -0.742, -0.402], "cast_shadows": true },
-"Skybox": { "picture": "Content/Fetched/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr", "rotation": -92.7, "illuminance": 20000.0 },
-"CameraExposure": { "ev100": 14.6 }
+"DirectionalLight": { "intensity": 40000.0, "color": [1.0, 0.8, 0.6], "direction": [0.548, -0.407, -0.731], "cast_shadows": true },
+"Skybox": { "picture": "Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr", "rotation": 179.17, "illuminance": 14000.0 },
+"CameraExposure": { "ev100": 13.0 }
 ```
 
-The picture is turned so that its sun, at 48 degrees, is where the directional light comes from. Without a picture, the sky of a clear day follows the directional light by itself.
+The picture is turned so that its sun is where the directional light comes from, at the same bearing. Its sun stands at 19 degrees; the light of the scene comes from 24 degrees, so that the walls of 4 metres throw shadows of 9 metres and not of 11, and the difference is not seen on the sky. Without a picture, the sky of a clear day follows the directional light by itself. The room of the demo has the same sky, with its sun at 19 degrees so that it reaches far into the room through the window, and an exposure of 7.2, for a room lit by day and by its lamps.
 
-The colour of the sun is that of daylight at about 5,500 K. Fog keeps a colour that the exposure does not change, so it suits a scene at EV100 −0.26 and is too dark in a sunny one.
+The colour of the sun is that of the sun of the picture, low in the sky. In the light of a clear day high in the sky it would be about [1.0, 0.95, 0.88], daylight at about 5,500 K. Fog keeps a colour that the exposure does not change, so it suits a scene at EV100 −0.26 and is too dark in a sunny one.
