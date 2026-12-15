@@ -153,7 +153,7 @@ Game::new()
 
 ### Whether an asset is loaded
 
-The engine starts to load an asset in the frame in which an entity names it. Other threads read and decode the file, and frames go on. Some frames later the asset becomes loaded or failed, in the phase `Derive`. Until then the entity is drawn without it: a model is not there, and a texture is the default texture.
+The engine starts to load an asset in the frame in which an entity names it. Other threads read and decode the file, and frames go on. Some frames later the asset becomes loaded or failed, in the phase `Derive`. Until then the entity is drawn without it: a model and a sprite are not there, and a texture is the default texture.
 
 The renderer then makes its own copies of a loaded asset: the textures of a picture, and the meshes of a model. Threads make them too, so frames go on, and the entity is drawn without the asset until its copies are there. A model without a `Material` appears when its meshes and all the textures of its file are made.
 
@@ -175,7 +175,7 @@ fn show_the_world(
 
 The marks say that the assets are loaded. `AssetQueue::copying` says how many copies the renderer is still making, so 0 means that the picture shows what is loaded. The renderer writes the count when it has drawn a frame: read both in the phase `Update`, where they fit together.
 
-A model that failed is not drawn. A texture that failed is replaced by the default texture, and a font that failed by the built-in font. Each failure is written to the log once, and the file is not read again while the program runs.
+A model that failed is not drawn. A texture that failed is replaced by the default texture, the picture of a sprite by white, and a font that failed by the built-in font. Each failure is written to the log once, and the file is not read again while the program runs.
 
 A picture whose file is damaged after its first bytes is `Loaded` at first. The renderer finds the damage when it makes the texture, and the asset becomes `Failed` in the next frame, with its event and its mark.
 

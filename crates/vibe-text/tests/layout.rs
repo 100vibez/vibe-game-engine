@@ -39,6 +39,38 @@ fn req_text_003_2_lines_break_at_the_width_and_are_aligned() {
     assert_eq!(lines[2].x, 0.0);
 }
 
+/// Without a width, the width of a text is that of its longest line.
+#[test]
+fn req_text_003_2_lines_without_a_width_are_aligned_in_the_longest_one() {
+    let mut fonts = Fonts::new();
+    let mut layout = |align| {
+        let text = Text::new("Hi\nA longer line\n\nthree", TextStyle::new(20.0));
+        fonts.layout(&text.with_align(align))
+    };
+    let left = layout(Align::Left);
+    let (width, _) = left.size();
+    assert_eq!(left.lines()[1].width, width);
+    // The part of the free room that is before a line. A line that ends at a `\n` is not
+    // stretched.
+    for (align, part) in [
+        (Align::Left, 0.0),
+        (Align::Center, 0.5),
+        (Align::Right, 1.0),
+        (Align::Justified, 0.0),
+    ] {
+        let aligned = layout(align);
+        assert_eq!(aligned.size(), left.size(), "{align:?}");
+        for (line, base) in aligned.lines().iter().zip(left.lines()) {
+            assert_eq!(line.width, base.width, "{align:?}");
+            let expected = (width - base.width) * part;
+            assert!((line.x - expected).abs() < 0.01, "{align:?}: {line:?}");
+        }
+        // The glyphs are where their lines are.
+        let first = aligned.glyphs().next().expect("a glyph");
+        assert!((first.x - aligned.lines()[0].x).abs() < 0.01, "{align:?}");
+    }
+}
+
 #[test]
 fn req_text_003_3_parts_have_their_own_size_and_colour() {
     let mut fonts = Fonts::new();
