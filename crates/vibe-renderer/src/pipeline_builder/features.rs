@@ -124,9 +124,16 @@ impl FrameFeatures {
         };
         set(&mut self.bloom, bloom);
         set(&mut self.debug_views, config.debug.mode);
+        // A debug view replaces the picture after bloom; the glow of the scene stays out of it.
+        let glow = if config.debug.mode.is_some() {
+            0.0
+        } else {
+            bloom.unwrap_or_default().intensity
+        };
         let tone = ToneSettings {
             curve: config.tonemapping,
-            bloom_intensity: bloom.unwrap_or_default().intensity,
+            bloom_intensity: glow,
+            bloom_levels: bloom.unwrap_or_default().mip_levels,
             exposure: config.output.exposure,
         };
         set(&mut self.tonemapping, Some(tone));

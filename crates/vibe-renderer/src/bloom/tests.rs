@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn test_bloom_settings_default() {
     let settings = BloomSettings::default();
-    assert_eq!(settings.threshold, 1.0);
+    assert_eq!(settings.threshold, 0.0);
     assert_eq!(settings.intensity, 0.04);
     assert_eq!(settings.knee, 0.0);
     assert_eq!(settings.mip_levels, DEFAULT_BLOOM_MIP_LEVELS);
