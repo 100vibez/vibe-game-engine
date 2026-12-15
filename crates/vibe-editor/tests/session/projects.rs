@@ -130,7 +130,7 @@ fn req_editor_031_switching_project_replaces_the_scenes_unless_it_fails() {
     assert_eq!(session.scenes.len(), 1, "replaced by a new scene");
     assert_eq!(
         entity_names(&session),
-        ["Sun", "Sky", "Camera"],
+        ["Sun", "Sky", "Camera", "Floor"],
         "REQ-EDITOR-097"
     );
     assert_eq!(
@@ -395,7 +395,7 @@ fn req_editor_202_a_missing_project_stays_in_the_list() {
 fn req_editor_203_a_project_starts_with_the_saved_scene_of_its_template() {
     let dir = TempDir::new().expect("temp dir");
     starts_with_its_template(&dir, ProjectTemplate::Empty, "Bare", &[]);
-    let daylight = ["Sun", "Sky", "Camera"];
+    let daylight = ["Sun", "Sky", "Camera", "Floor"];
     starts_with_its_template(&dir, ProjectTemplate::SunAndSky, "Lit", &daylight);
 }
 

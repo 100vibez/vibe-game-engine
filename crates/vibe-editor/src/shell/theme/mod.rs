@@ -14,7 +14,6 @@ mod check_box;
 mod contrast;
 mod drop_down;
 mod fonts;
-mod primary;
 mod style;
 pub mod tokens;
 
@@ -27,7 +26,6 @@ pub use check_box::{check_box, check_box_text};
 pub use contrast::contrast_ratio;
 pub use drop_down::{choose, drop_down, drop_down_item, drop_down_with_room};
 pub use fonts::{icons, icons_fill, medium, semibold};
-pub use primary::primary_button;
 pub use style::{section, BODY_SIZE, HEADING_SIZE, MONO_SIZE, SMALL_SIZE};
 
 /// Gives `ctx` the editor's fonts and style.

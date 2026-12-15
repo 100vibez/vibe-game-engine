@@ -17,8 +17,10 @@ use crate::sprite_animation::SpriteAnimation;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ExtractedSprites {
     pub sprites: Vec<SpriteToDraw>,
-    /// The pictures that the sprites show, each once.
+    /// The pictures that the sprites and the layers of tile maps show, each once.
     pub pictures: Vec<PictureOfSprites>,
+    /// The layers of tile maps, which the pass of the sprites draws.
+    pub layers: Vec<super::tiles::LayerToDraw>,
 }
 
 /// A visible sprite.
@@ -153,7 +155,13 @@ impl Reader<'_> {
             wrong: self.wrong,
         };
         let sprites = self.sprites;
-        (ExtractedSprites { sprites, pictures }, known)
+        let layers = Vec::new();
+        let extracted = ExtractedSprites {
+            sprites,
+            pictures,
+            layers,
+        };
+        (extracted, known)
     }
 }
 

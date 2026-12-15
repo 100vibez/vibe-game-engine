@@ -18,6 +18,7 @@ use vibe_scene::{EntityData, SceneError, SceneSources};
 use crate::asset_handles::pictures_of;
 use crate::asset_loader::{name_under, read_sheet, used_textures};
 use crate::sprite_animation::SpriteAnimation;
+use crate::tile_layer::TileLayer;
 use crate::ui::Menu;
 
 /// Why the assets of scenes could not be listed or written into a pack.
@@ -149,11 +150,11 @@ impl SceneAssets {
     }
 }
 
-/// Finds the assets that the scenes name: every model, picture, sky picture, font, sound and
-/// sheet that a `Mesh`, a `Material`, a `Sprite`, a `SpriteAnimation`, a `Skybox`, a
-/// `TextOnScreen`, a `TextInWorld` or an `AudioSource` of an entity names, every file that such
-/// a model names as a file of its own (a buffer, and a picture that one of its materials
-/// shows), and the picture of every such sheet.
+/// Finds the assets that the scenes name: every model, picture, sky picture, font, sound,
+/// sheet and file of tiles that a `Mesh`, a `Material`, a `Sprite`, a `SpriteAnimation`, a
+/// `TileLayer`, a `Skybox`, a `TextOnScreen`, a `TextInWorld` or an `AudioSource` of an entity
+/// names, every file that such a model names as a file of its own (a buffer, and a picture that
+/// one of its materials shows), and the picture of every such sheet.
 ///
 /// Each scene is read from `sources`, with the entities of its instances put in and their
 /// changes applied, as the spawner does. Only the entities that are spawned count: one
@@ -198,7 +199,7 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 let model = AssetPath::new(model).as_str().to_owned();
                 models.entry(model).or_insert_with(|| from.clone());
             }
-            if let Some(sheet) = sheet_of(entity) {
+            for sheet in sheets_of(entity) {
                 let sheet = AssetPath::new(sheet).as_str().to_owned();
                 sheets.entry(sheet).or_insert_with(|| from.clone());
             }
@@ -229,11 +230,18 @@ fn model_of(entity: &EntityData) -> Option<String> {
     }
 }
 
-/// The sheet that the `SpriteAnimation` of an entity names.
-fn sheet_of(entity: &EntityData) -> Option<String> {
-    let animation = entity.get_component("SpriteAnimation")?;
-    let animation: SpriteAnimation = animation.to_value().ok()?;
-    Some(animation.sheet).filter(|sheet| !sheet.trim().is_empty())
+/// The sheets that the `SpriteAnimation` and the `TileLayer` of an entity name.
+fn sheets_of(entity: &EntityData) -> Vec<String> {
+    let animation = entity.get_component("SpriteAnimation");
+    let animation = animation.and_then(|data| data.to_value::<SpriteAnimation>().ok());
+    let layer = tile_layer_of(entity);
+    let sheets = animation.map(|animation| animation.sheet);
+    let sheets = sheets.into_iter().chain(layer.map(|layer| layer.sheet));
+    sheets.filter(|sheet| !sheet.trim().is_empty()).collect()
+}
+
+fn tile_layer_of(entity: &EntityData) -> Option<TileLayer> {
+    entity.get_component("TileLayer")?.to_value().ok()
 }
 
 /// The picture that a sheet names.
@@ -255,8 +263,8 @@ fn picture_of_sheet(
 }
 
 /// The pictures that the `Material`, the `Sprite` and the `Skybox` of an entity name, the font
-/// that its `TextOnScreen`, its `TextInWorld` and its `Menu` name, and the sound that its
-/// `AudioSource` names.
+/// that its `TextOnScreen`, its `TextInWorld` and its `Menu` name, the tiles that its
+/// `TileLayer` names, and the sound that its `AudioSource` names.
 fn files_named_by(entity: &EntityData) -> Vec<String> {
     let mut files = Vec::new();
     let material = entity.get_component("Material");
@@ -284,6 +292,8 @@ fn files_named_by(entity: &EntityData) -> Vec<String> {
     if let Some(menu) = menu.and_then(|data| data.to_value::<Menu>().ok()) {
         files.extend(menu.look.text.font);
     }
+    let layer = tile_layer_of(entity).map(|layer| layer.map);
+    files.extend(layer.filter(|map| !map.trim().is_empty()));
     let source = entity.get_component("AudioSource");
     if let Some(source) = source.and_then(|data| data.to_value::<AudioSource>().ok()) {
         files.extend(Some(source.sound).filter(|sound| !sound.trim().is_empty()));

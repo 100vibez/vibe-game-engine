@@ -19,14 +19,17 @@ use glam::Vec3;
 use image::{Rgba32FImage, RgbaImage};
 use tempfile::TempDir;
 use vibe_editor::scene::starter::{
-    CAMERA_FOV_DEGREES, CAMERA_POSITION, CAMERA_TARGET, SUN_DIRECTION, SUN_LUX,
+    CAMERA_FOV_DEGREES, CAMERA_POSITION, CAMERA_TARGET, FLOOR_ALBEDO, SUN_DIRECTION, SUN_LUX,
 };
 use vibe_editor::session::{EditorSession, SaveOutcome};
 use vibe_editor::shell::EditorShell;
 use vibe_editor::viewport::OrbitCamera;
+use vibe_engine::core::{Clock, FixedTime, Transform};
+use vibe_engine::physics::CharacterState;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{CameraExposure, Material};
-use vibe_scene::{SceneBuilderExt, SceneDocument};
+use vibe_engine::Game;
+use vibe_scene::{EntityIdMap, RigidBodyType, SceneBuilderExt, SceneDocument};
 
 use crate::support::demo::matte;
 use crate::support::viewport::{save, shell_with, Viewport, SIZE};
@@ -39,8 +42,8 @@ const HEIGHT: u32 = 270;
 /// of a new scene: from a Linke turbidity of 2.5 to one of 4.5.
 const SKY_PART: [f32; 2] = [0.13, 0.33];
 
-/// The albedo of the floor.
-const ALBEDO: f32 = 0.5;
+/// The albedo of the floor of a new scene.
+const ALBEDO: f32 = FLOOR_ALBEDO;
 /// The albedo of the box.
 const BOX_ALBEDO: f32 = 0.6;
 
@@ -50,14 +53,8 @@ fn new_scene(session: &mut EditorSession) -> SceneDocument {
     session.active_document().expect("a scene is open").clone()
 }
 
-/// A new scene with what a user places first: a floor and a box of one metre on it.
-fn with_floor_and_box(mut scene: SceneDocument) -> SceneDocument {
-    let floor = Material {
-        roughness: 1.0,
-        ..matte(ALBEDO, ALBEDO, ALBEDO)
-    };
-    let plane = scene.spawn_plane().scale(40.0, 1.0, 40.0);
-    plane.material(floor).build();
+/// A new scene with what a user places first: a box of one metre on its floor.
+fn with_a_box(mut scene: SceneDocument) -> SceneDocument {
     let cube = scene.spawn_cube().position(0.0, 0.5, 0.0);
     let grey = Material {
         roughness: 1.0,
@@ -109,12 +106,12 @@ fn luminance_at(light: &Rgba32FImage, (x, y): (u32, u32)) -> f32 {
     sum / 25.0 / CameraExposure::new(CameraExposure::SUNNY).exposure()
 }
 
-/// REQ-EDITOR-097: a floor and a box placed in a new scene are lit by its sun and its sky
-/// within the limits of a clear day, seen from the scene's camera.
+/// REQ-EDITOR-097: the floor of a new scene and a box placed on it are lit by its sun and its
+/// sky within the limits of a clear day, seen from the scene's camera.
 #[test]
 fn req_editor_097_a_new_scene_is_lit_by_a_clear_day() {
     let dir = TempDir::new().expect("temp dir");
-    let scene = with_floor_and_box(new_scene(&mut session(&dir)));
+    let scene = with_a_box(new_scene(&mut session(&dir)));
     let (light, picture) = pictures_of(scene);
     let lit_floor = luminance(&light, Vec3::new(1.5, 0.0, 1.5));
     let shaded_floor = luminance(&light, Vec3::new(-0.9, 0.0, 0.75));
@@ -158,6 +155,50 @@ fn req_editor_097_a_new_scene_is_lit_by_a_clear_day() {
     assert_not_white(&picture, Vec3::new(1.5, 0.0, 1.5));
 }
 
+/// REQ-EDITOR-097, criterion 6: a box and a character dropped into a new scene land on its
+/// floor when a game runs the scene, and stay on it.
+#[test]
+fn req_editor_097_what_falls_in_a_new_scene_lands_on_its_floor() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = new_scene(&mut session(&dir));
+    let box_ = scene.spawn_cube().position(3.0, 3.0, 0.0);
+    let box_ = box_
+        .rigid_body(RigidBodyType::Dynamic)
+        .collider_box(0.5, 0.5, 0.5);
+    let box_ = box_.build();
+    let player = scene.spawn("Player").position(-3.0, 2.0, 0.0);
+    let player = player.rigid_body(RigidBodyType::KinematicPositionBased);
+    let player = player.collider_capsule(0.3, 0.6);
+    let player = player.component("CharacterController", &serde_json::json!({}));
+    let player = player.build();
+    let mut app = Game::new().scene_document(scene).into_app();
+    let step = app.world().resource::<FixedTime>().step();
+    for _ in 0..240 {
+        app.world_mut().resource_mut::<Clock>().set_frame(step);
+        app.update();
+    }
+
+    let ids = app.world().resource::<EntityIdMap>().clone();
+    let height = |id| {
+        let entity = ids.get_entity(id).expect("spawned");
+        app.world().get::<Transform>(entity).map(|t| t.position.y)
+    };
+    let box_height = height(box_).expect("a place");
+    assert!(
+        (box_height - 0.5).abs() < 0.05,
+        "the box is at {box_height}"
+    );
+    let entity = ids.get_entity(player).expect("spawned");
+    let state = app.world().get::<CharacterState>(entity).copied();
+    assert!(state.is_some_and(|state| state.grounded), "{state:?}");
+    let standing = 0.6 + 0.3;
+    let player_height = height(player).expect("a place");
+    assert!(
+        (player_height - standing).abs() < 0.1,
+        "the player is at {player_height}"
+    );
+}
+
 /// Fails when the picture is white at a point: a sun of 100,000 lux without the exposure of
 /// the camera gives a white picture.
 fn assert_not_white(picture: &RgbaImage, point: Vec3) {
@@ -171,7 +212,7 @@ fn assert_not_white(picture: &RgbaImage, point: Vec3) {
 #[test]
 fn req_editor_097_the_viewport_draws_a_new_scene_exposed_for_its_sun() {
     let dir = TempDir::new().expect("temp dir");
-    let scene = with_floor_and_box(new_scene(&mut session(&dir)));
+    let scene = with_a_box(new_scene(&mut session(&dir)));
     let mut shell = shell_with(session(&dir), scene);
     shell.session.show_grid = false;
     let picture = Viewport::new().render(&mut shell);
@@ -213,7 +254,7 @@ fn req_editor_098_the_file_menu_offers_an_empty_scene() {
     click_menu(&mut harness, "File", "New Empty Scene");
     assert!(names(&harness).is_empty());
     click_menu(&mut harness, "File", "New Scene");
-    assert_eq!(names(&harness), ["Sun", "Sky", "Camera"]);
+    assert_eq!(names(&harness), ["Sun", "Sky", "Camera", "Floor"]);
     assert_eq!(harness.state().session.scenes.len(), 2);
 }
 
@@ -225,7 +266,7 @@ fn req_editor_097_a_new_project_has_a_scene_in_daylight() {
     session.create_project(dir.path(), "Game").expect("created");
     let document = session.active_document().expect("a scene");
     let names: Vec<&str> = document.entities.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["Sun", "Sky", "Camera"]);
+    assert_eq!(names, ["Sun", "Sky", "Camera", "Floor"]);
     assert!(session.unsaved_scenes().is_empty(), "as it was made");
 }
 
@@ -337,7 +378,7 @@ fn req_editor_095_a_new_scene_settles_while_the_probes_measured() {
     let root = crate::support::project(&dir, "game", "Game");
     let mut session = session(&dir);
     session.open_project(&root).expect("the project opens");
-    let floor_and_box = with_floor_and_box(new_scene(&mut session));
+    let floor_and_box = with_a_box(new_scene(&mut session));
     *session.active_document_mut().expect("a scene") = floor_and_box;
     let mut shell = EditorShell::new(session);
     shell.viewport.size_px = SIZE;

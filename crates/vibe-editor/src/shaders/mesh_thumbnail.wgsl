@@ -1,12 +1,17 @@
-// Mesh Thumbnail Shader
-// Simple directional + ambient lighting for 3D mesh thumbnails
-// Supports optional base color texture
+// The picture of a model in the Assets pane (REQ-EDITOR-222): the colours of its material,
+// lit by a studio light of three lamps and the light of a grey room, written into an sRGB
+// target over a mid-grey background.
 
 struct Uniforms {
     view_proj: mat4x4<f32>,
+    // The base colour factor of the material, linear.
     base_color: vec4<f32>,
-    light_dir: vec4<f32>,
-    // x: has_texture (0.0 or 1.0), y/z/w: unused
+    // Each lamp: xyz the direction towards it, w its strength.
+    key: vec4<f32>,
+    fill: vec4<f32>,
+    rim: vec4<f32>,
+    // x: 1 when the material has a base colour texture; y: the alpha below which the surface
+    // has a hole, 0 for none; z, w: unused.
     flags: vec4<f32>,
 }
 
@@ -31,6 +36,12 @@ struct VertexOutput {
     @location(1) uv: vec2<f32>,
 }
 
+// The light of the room from above and from below, as a sky and a floor of grey.
+const ROOM_ABOVE: vec3<f32> = vec3<f32>(0.26, 0.26, 0.27);
+const ROOM_BELOW: vec3<f32> = vec3<f32>(0.10, 0.10, 0.10);
+// Where the shoulder of the curve begins, which keeps a white surface under white.
+const SHOULDER: f32 = 0.8;
+
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
@@ -40,32 +51,36 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     return out;
 }
 
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    // Get base color from texture or uniform
-    var base_color: vec4<f32>;
-    if (uniforms.flags.x > 0.5) {
-        // Sample texture
-        base_color = textureSample(base_texture, base_sampler, in.uv);
-    } else {
-        // Use uniform color
-        base_color = uniforms.base_color;
+fn lamp(normal: vec3<f32>, lamp: vec4<f32>) -> f32 {
+    return max(dot(normal, normalize(lamp.xyz)), 0.0) * lamp.w;
+}
+
+// Linear below the shoulder, then towards 1 without reaching it.
+fn shoulder(value: f32) -> f32 {
+    if (value <= SHOULDER) {
+        return value;
     }
+    let room = 1.0 - SHOULDER;
+    return SHOULDER + room * (1.0 - exp(-(value - SHOULDER) / room));
+}
 
-    // Normalize vectors
-    let normal = normalize(in.world_normal);
-    let light_dir = normalize(uniforms.light_dir.xyz);
-
-    // Simple diffuse lighting
-    let ndotl = max(dot(normal, light_dir), 0.0);
-
-    // Ambient + diffuse (brighter for thumbnails)
-    let ambient = 0.65;
-    let diffuse = ndotl * 0.65;
-    let lighting = ambient + diffuse;
-
-    // Apply lighting to base color
-    let color = base_color.rgb * lighting;
-
-    return vec4<f32>(color, base_color.a);
+@fragment
+fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    var albedo = uniforms.base_color;
+    if (uniforms.flags.x > 0.5) {
+        albedo = albedo * textureSample(base_texture, base_sampler, in.uv);
+    }
+    if (albedo.a < uniforms.flags.y) {
+        discard;
+    }
+    // The back of a surface that is drawn from behind faces the other way.
+    var normal = normalize(in.world_normal);
+    if (!front) {
+        normal = -normal;
+    }
+    let room = mix(ROOM_BELOW, ROOM_ABOVE, normal.y * 0.5 + 0.5);
+    let lamps = lamp(normal, uniforms.key) + lamp(normal, uniforms.fill) + lamp(normal, uniforms.rim);
+    let light = albedo.rgb * (room + vec3<f32>(lamps));
+    let shown = vec3<f32>(shoulder(light.r), shoulder(light.g), shoulder(light.b));
+    return vec4<f32>(shown, 1.0);
 }

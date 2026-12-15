@@ -9,6 +9,7 @@
 //! where the editor's camera is.
 
 mod grid;
+mod outline;
 mod overlays;
 mod placement;
 mod two_d;

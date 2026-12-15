@@ -24,7 +24,7 @@ use vibe_engine::scene::{
     read_setting, BuiltScene, ComponentRegistry, RuntimeScene, SceneDocument, SceneHandle,
     SceneSources, SceneSpawner, SpawnWarning, Tags,
 };
-use vibe_engine::SpriteAnimation;
+use vibe_engine::{SpriteAnimation, TileLayer};
 
 /// Writes the component of one registered name as text; `None` when the entity has none.
 pub type Writer = fn(&World, Entity) -> Option<Value>;
@@ -53,6 +53,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("Sprite", text::<Sprite>),
         ("SpriteAnimation", text::<SpriteAnimation>),
         ("TextOnScreen", text::<TextOnScreen>),
+        ("TileLayer", text::<TileLayer>),
         // REQ-SCENE-043.
         ("Ccd", text::<Ccd>),
         ("CollisionGroups", text::<CollisionGroups>),

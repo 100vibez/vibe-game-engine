@@ -7,12 +7,10 @@ use egui::text::{LayoutJob, TextWrapping};
 use egui::{pos2, vec2, Align2, FontId, Galley, Rect, Stroke, Ui, UiBuilder, Vec2};
 
 use crate::shell::icons;
-use crate::shell::theme::{self, tokens};
+use crate::shell::theme::{self, tokens, ButtonKind};
 
 /// The height of the footer, in points.
 pub(super) const HEIGHT: f32 = 56.0;
-/// The least size of a button of the footer, in points.
-pub(super) const BUTTON_SIZE: Vec2 = vec2(88.0, 28.0);
 
 /// What a footer shows.
 #[derive(Default)]
@@ -59,10 +57,9 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, footer: &Footer<'_>) -> Option<Foote
         .scope_builder(builder, |ui| {
             ui.spacing_mut().item_spacing.x = tokens::SPACE_8;
             if let Some(name) = footer.primary {
-                let button = egui::Button::new(name).min_size(BUTTON_SIZE);
                 let response = ui
                     .add_enabled_ui(footer.primary_enabled, |ui| {
-                        theme::primary_button(ui, button)
+                        theme::button(ui, name, ButtonKind::Primary)
                     })
                     .inner
                     .on_disabled_hover_text(footer.primary_disabled_reason);
@@ -70,11 +67,7 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, footer: &Footer<'_>) -> Option<Foote
                     clicked = Some(FooterClick::Primary);
                 }
             }
-            if footer.cancel
-                && ui
-                    .add(egui::Button::new("Cancel").min_size(BUTTON_SIZE))
-                    .clicked()
-            {
+            if footer.cancel && theme::button(ui, "Cancel", ButtonKind::Secondary).clicked() {
                 clicked = Some(FooterClick::Cancel);
             }
             ui.min_rect().left()

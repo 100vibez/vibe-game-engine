@@ -35,7 +35,7 @@ const TEMPLATES: [(ProjectTemplate, char, egui::Color32, &str, &str); 2] = [
         icons::SKY,
         tokens::KIND_SKY,
         "Sun and Sky",
-        "A scene with a sun, a sky and a camera",
+        "A sun, a sky, a camera and a floor",
     ),
 ];
 

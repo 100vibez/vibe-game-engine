@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
-use vibe_scene::{EntityData, SceneDocument};
+use vibe_scene::{ComponentTypes, EntityData, SceneDocument};
 
 use crate::scene::ViewFlags;
 
@@ -82,6 +82,8 @@ pub(super) struct Filter<'a> {
     pub search: &'a str,
     /// What is hidden and locked in the viewport.
     pub flags: Option<&'a ViewFlags>,
+    /// The component types that the editor knows, which give the kinds that a game names.
+    pub types: &'a ComponentTypes,
 }
 
 /// The rows of `document` in display order.
@@ -185,7 +187,7 @@ impl Walk<'_, '_> {
             depth,
             has_children: !children.is_empty(),
             expanded,
-            kind: Kind::of_entity(entity),
+            kind: Kind::of(entity, self.filter.types),
             enabled: this.enabled,
             matches: !searching || name_matches(&entity.name, self.filter.search),
             hidden: this.hidden,
@@ -229,6 +231,7 @@ mod tests {
             collapsed: &collapsed,
             search: "cam",
             flags: None,
+            types: &ComponentTypes::default(),
         };
         let rows = rows(&document, &filter);
         assert_eq!(names(&rows), [("Player", 0, false), ("Camera", 1, true)]);
@@ -243,12 +246,14 @@ mod tests {
             collapsed: &collapsed,
             search: "",
             flags: None,
+            types: &ComponentTypes::default(),
         };
         assert_eq!(rows(&document, &all).len(), 3, "Camera is hidden");
         let search = Filter {
             collapsed: &collapsed,
             search: "camera",
             flags: None,
+            types: &ComponentTypes::default(),
         };
         assert_eq!(rows(&document, &search).len(), 2);
     }
@@ -262,6 +267,7 @@ mod tests {
             collapsed: &collapsed,
             search: "",
             flags: None,
+            types: &ComponentTypes::default(),
         };
         let rows = rows(&document, &filter);
         assert_eq!(rows.len(), 4);
