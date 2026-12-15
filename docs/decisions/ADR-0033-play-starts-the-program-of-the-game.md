@@ -102,7 +102,7 @@ Other ways that were weighed:
 
 - **A hash of the program** in place of its size and time. A new build always writes the program, which changes its time. The program of the demo in the `dev` profile is 46 MB; SHA-256 of it takes 0.18 s on the M5, at each Play, where the size and the time take a call to the system.
 - **Keep `cargo run` for the game and start only the types directly.** It keeps one check of Cargo per Play, and the program would have to be found anyway.
-- **The proposal of ADR-0076**, which is not decided yet, has the same two steps (its options 4.1 and 4.2); this amendment is that part of it, and changes nothing else that ADR-0076 proposes.
+- **ADR-0076**, accepted on 2026-12-15, has the same two steps (its options 4.1 and 4.2); this amendment is that part of it. The rest of ADR-0076 changes how play mode shows the game (in the Viewport) and how the game is started for it.
 
 Consequences of the amendment:
 
