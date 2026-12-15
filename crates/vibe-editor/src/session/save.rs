@@ -299,7 +299,9 @@ impl EditorSession {
             return save.name.clone();
         };
         scene.saved_as(path.to_path_buf(), save.revision);
-        scene.display_name().to_owned()
+        let name = scene.display_name().to_owned();
+        self.keep_mode_of_saved(save.tab_id, path);
+        name
     }
 
     fn save_registry_after_save(&mut self) {

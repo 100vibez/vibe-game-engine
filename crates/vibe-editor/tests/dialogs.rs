@@ -302,6 +302,46 @@ fn req_editor_032_without_a_last_project_the_location_is_the_documents_or_home_f
     assert_eq!(location, Some(expected.display().to_string()));
 }
 
+/// The location that File > New Project suggests in `session`.
+fn suggested_location(session: EditorSession) -> Option<String> {
+    let (mut harness, _) = shell_with_picker(session);
+    click_menu(&mut harness, "File", "New Project...");
+    harness.get_by_label("Project location").value()
+}
+
+#[test]
+fn req_editor_032_the_location_is_the_folder_of_projects() {
+    let dir = TempDir::new().expect("temp dir");
+    let documents = dirs_next::document_dir()
+        .or_else(dirs_next::home_dir)
+        .expect("the user has a documents or home folder");
+
+    // A project inside a repository of source code: its folder is not a folder of projects.
+    std::fs::create_dir_all(dir.path().join("repo/.git")).expect("a repository");
+    let in_repository = project(&dir, "repo/demo/project", "Demo");
+    let mut session = session(&dir);
+    session.open_project(&in_repository).expect("Demo opens");
+    let location = suggested_location(session);
+    assert_eq!(location, Some(documents.display().to_string()));
+
+    // A project in a folder of projects: that folder.
+    let game = project(&dir, "projects/game", "Game");
+    let mut session = self::session(&dir);
+    session.open_project(&game).expect("Game opens");
+    let location = suggested_location(session);
+    let projects = dir.path().join("projects");
+    assert_eq!(location, Some(projects.display().to_string()));
+
+    // The folder in which the last project was created comes first.
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).expect("a folder");
+    let mut session = self::session(&dir);
+    session.create_project(&elsewhere, "New").expect("created");
+    session.open_project(&in_repository).expect("Demo opens");
+    let location = suggested_location(session);
+    assert_eq!(location, Some(elsewhere.display().to_string()));
+}
+
 #[test]
 fn req_editor_032_browse_sets_the_location_and_the_browser_leads_here() {
     let dir = TempDir::new().expect("temp dir");

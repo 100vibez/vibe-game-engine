@@ -11,7 +11,7 @@ use vibe_scene::{
 use super::{EditorSession, NewComponent, NoticeLevel};
 
 /// The registry of the engine as the editor knows it: that of every game, and the components
-/// of the physics in 2D, which a 2D game adds (ADR-0109).
+/// of the physics in 2D, which a 2D game adds (ADR-0112).
 pub(crate) fn engine_registry() -> ComponentRegistry {
     let mut registry = vibe_engine::component_registry();
     vibe_engine::register_physics_2d(&mut registry);

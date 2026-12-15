@@ -49,10 +49,12 @@ Option 1 in each.
 |---|---|
 | `{"Size":{"width":1280,"height":720,"scale":2.0}}`: the Viewport in pixels, and the pixels to a point | `{"Hello":{"version":1,"key":"5f0c…"}}`: first, with the key of the variable |
 | `{"Input":{"Key":{"key":"W","pressed":true}}}`: a `WindowReport`, the pointer in pixels from the top left of the Viewport | `{"Frames":{"set":1,"width":1280,"height":720,"slots":2,"store":{"File":{"path":"…","row_bytes":5120}}}}`: a new set of frames, for a new size |
-| `{"Taken":{"set":1,"slot":0}}`: the editor took the frame | `{"Frame":{"set":1,"slot":0,"number":17}}`: a frame is ready |
+| `{"Taken":{"set":1,"slot":0}}`: the editor returns the frame | `{"Frame":{"set":1,"slot":0,"number":17}}`: a frame is ready |
 | | `{"Cursor":{"held":true}}`: the game holds the pointer, or gives it back (`CursorGrab`) |
 
-The game draws nothing before the first `Size`. It draws a frame only after the editor took the last one, and the editor answers every `Frame` with `Taken`, also one that it does not show. The editor ends a game that says another key or another version.
+The game draws nothing before the first `Size`. The editor ends a game that says another key or another version.
+
+**The pacing** is that of a game in its own window, whose swapchain keeps up to two frames queued for the display (`desired_maximum_frame_latency: 2` in `RenderContext`). The game draws into a slot that is free: neither being read back nor handed to the editor and not yet returned, so it never draws into a frame that the editor may still read (ADR-0076, "Synchronising"). The GPU reads a frame back while the game draws the next, and a thread of the game writes it into the file. The game starts a frame only while fewer than three of its frames are being read back or wait for the editor. The editor shows one frame on each of its own frames, the oldest that waits, and returns it with `Taken`; when the game makes a new set, the editor returns the frames of the set before unread. So the game draws no faster than the editor shows its frames, and as fast as it can when it is the slower one. The file frames have four slots: one that the game draws, one that the GPU reads back, and two that wait for or are read by the editor. The first form of this step drew a frame only after the editor had taken the last one and read each frame back before it went on; the game ran slower in the Viewport than in its own window (issue #882, the measurements below).
 
 **The ends** are `Link<Out, In>`, one type for both: `Link::connect` for the game, `GameListener` for the editor, whose `accept` never waits and whose `check_hello` checks the first message. A thread of each end reads the lines; dropping a link closes the channel.
 
@@ -68,7 +70,7 @@ Steps 3 and 4 add stores for shared textures, with their own sender and receiver
 **The editor's end** (the second pull request of step 2, issue #859):
 
 - Play starts the game with the channel, unless the preference "Play in a Window" (`play.in_window`, in the Settings menu of the top bar) is on; then it starts it as before, with `VIBE_REPORT_SHOWN` (REQ-EDITOR-250).
-- The session (`crates/vibe-editor/src/session/viewport_game.rs`) accepts the game, checks its hello, tells it the size of the Viewport, opens its frames, and on each frame of the editor takes the newest frame (`EditorSession::show_game_frame`, called by the window with its GPU) and answers `Taken`. The first frame ends the start of Play. Stop, and the end of the game, close the channel and remove the file of the frames, which a game that crashed leaves behind.
+- The session (`crates/vibe-editor/src/session/viewport_game.rs`) accepts the game, checks its hello, tells it the size of the Viewport, opens its frames, and on each frame of the editor shows the oldest frame that waits (`EditorSession::show_game_frame`, called by the window with its GPU) and returns it with `Taken`. The first frame ends the start of Play. Stop, and the end of the game, close the channel and remove the file of the frames, which a game that crashed leaves behind.
 - The shell routes the input before its shortcuts (`crates/vibe-editor/src/shell/play_input.rs`): from egui's events, the keys by their physical key, the modifiers as the left keys, the pointer in pixels of the Viewport, the wheel and the motion of the mouse go to the game while it has the input, and the keys and the text stay away from the editor. The release keys (`play.release_keys`, `Shift+F1` by default), a press outside the Viewport and the loss of the focus give the input back; a press in the Viewport gives it to the game (REQ-EDITOR-251, REQ-EDITOR-252). egui gives a key of the number pad as the digit or sign of the main block, so a game in the Viewport cannot tell them apart.
 - While the game holds the pointer, the shell hides it and asks the window to lock it in place, or to keep it in the window where the system cannot lock it.
 - A pill at the top of the Viewport says who has the input (REQ-EDITOR-253).
@@ -112,6 +114,21 @@ Taken with the editor's end (issue #859), when the other sessions had stopped: a
 The goal of ADR-0076, the first picture within one second of Play with nothing to build, is met in 5 of these 6 runs. In the editor's window the same notice said 0.74 to 1.26 s, with the window being made at the same time.
 
 A frame of the game takes 21 ms (median) when a stand-in for the editor takes each frame at once, at 1790 × 1048, and 25 to 39 ms when the editor takes it at its next frame: the game draws only after the editor took the last frame, and the editor takes it only at its next frame, so the game waits for the editor about half a frame of the editor on average, and its GPU waits while the frame is read back. The shared textures of step 3 take the read back away; letting the game draw one frame ahead of the editor, into the second slot, would take the wait away, at the price of a frame that may not be shown.
+
+### The pacing against the game's own window (issue #882)
+
+The demo's Courtyard, `dev` profile, at 1790 × 1048, on the M5 at a load average of 5.5 to 7.4. The game in its own window of the same size presents to a display of 60 Hz, with vertical sync; vertical sync cannot be turned off there, as the display offers only the present mode `Fifo`. The Viewport is driven as the editor's window drives it, by the editor's session on the editor's GPU device, which takes a frame at a fixed rate: 60 Hz, the rate of the editor's window on the same display, and 120 and 240 Hz for faster displays. The frame time is the time between two frames shown; 300 to 400 frames each, the first 30 left out.
+
+| Pacing | Editor at 60 Hz: mean (median, p95) | At 120 Hz | At 240 Hz |
+|---|---|---|---|
+| The game's own window, 60 Hz | 16.67, 16.66, 16.69 ms (16.55 to 16.70, 18.2 to 18.9) | | |
+| The first form: a frame after the last was taken | | 25 to 39 ms (median, at a load of 5) | |
+| One frame ahead on the editor's frame clock, the newest shown | 20.3 to 20.8 ms (16.8, 34.6) | 9.7 to 10.5 ms (8.7, 17.9) | 9.9 to 10.3 ms (9.7 to 10.0, 13.7 to 14.5) |
+| Chosen: up to three frames not yet shown, the oldest shown first | 16.66, 16.68, 16.66 ms (16.62 to 16.64, 19.5 to 19.8) | 10.39, 10.59 ms (9.0, 18.0 to 18.2) | 10.61, 10.73 ms (10.7 to 10.9, 14.3 to 14.5) |
+
+At the display's rate the game in the Viewport is as fast as in its own window. Showing the newest frame and returning older ones unread, with the game paced by the editor's frames, made a game that takes about 10 ms a frame miss one frame of the editor in five at 60 Hz: the game started a frame when the editor's frame told it to, and the readback, the write and the message did not always fit in what was left of the 16.7 ms. A queue of frames, as a swapchain keeps, absorbs that. At 240 Hz the game draws as fast as it can, about 10.7 ms a frame here; in its own window it took 8.2 to 9.5 ms (median) while the screen was locked, which presents without waiting, at a load of 5 to 8.
+
+Where the time of a frame went, before and after, measured in the game's loop at 1790 × 1048: the game waited for its GPU and the readback of the frame before it went on, 16 to 17 ms with all the frames in flight waited for, 10 ms with the oldest one only; the write of the frame into the file, about 1.7 ms, now runs on a thread of its own. Play to the first picture in the Viewport stayed at 0.79 to 1.08 s.
 
 ## Consequences
 

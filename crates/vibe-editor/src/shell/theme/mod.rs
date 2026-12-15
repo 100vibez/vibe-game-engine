@@ -7,14 +7,18 @@
 //!
 //! The drop-down, the check box and the buttons of dialogs are the theme's own widgets
 //! ([`drop_down`], [`check_box`], [`button`]): every pane uses them, never egui's combo box
-//! or check box (ADR-0080).
+//! or check box (ADR-0080). Every text field takes the theme's style of text fields, and
+//! [`TextField`] cuts a text too long for its field with an ellipsis (ADR-0109).
 
 mod button;
 mod check_box;
 mod contrast;
 mod drop_down;
 mod fonts;
+mod scroll_fade;
 mod style;
+mod text_field;
+mod text_style;
 pub mod tokens;
 
 pub use button::{
@@ -26,7 +30,9 @@ pub use check_box::{check_box, check_box_text};
 pub use contrast::contrast_ratio;
 pub use drop_down::{choose, drop_down, drop_down_item, drop_down_with_room};
 pub use fonts::{icons, icons_fill, medium, semibold};
+pub use scroll_fade::{fades, paint_scroll_fades, FADE_HEIGHT};
 pub use style::{section, BODY_SIZE, HEADING_SIZE, MONO_SIZE, SMALL_SIZE};
+pub use text_field::{middle_ellipsis, Cut, TextField};
 
 /// Gives `ctx` the editor's fonts and style.
 ///
@@ -36,6 +42,7 @@ pub fn install_theme(ctx: &egui::Context) {
     ctx.set_fonts(fonts::definitions());
     ctx.set_theme(egui::Theme::Dark);
     ctx.style_mut_of(egui::Theme::Dark, style::apply);
+    text_style::install(ctx);
 }
 
 /// The font of an icon of `size` points, regular or filled.

@@ -83,6 +83,7 @@ pub use scenes::{SceneRequest, SceneState, Scenes};
 
 mod open_worlds;
 mod packed_scenes;
+mod parallax;
 mod scene_assets;
 mod scene_components;
 mod scene_pack;
@@ -93,6 +94,7 @@ mod sprite_animation;
 mod tile_colliders;
 mod tile_layer;
 mod world_boxes;
+pub use parallax::Parallax;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
 #[cfg(feature = "physics-2d")]
@@ -149,6 +151,7 @@ pub mod prelude {
     // ===== SPRITES =====
     pub use crate::assets::Sheet;
     pub use crate::assets::{Tile, TileGrid};
+    pub use crate::parallax::Parallax;
     pub use crate::renderer::{PictureRect, PixelArtView, Sprite, SpriteFacing};
     pub use crate::sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
     pub use crate::tile_layer::TileLayer;

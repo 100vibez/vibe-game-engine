@@ -5,7 +5,7 @@
 
 use super::{Commands, Entity, World};
 use bevy_ecs::component::{Component, Mutable, StorageType};
-use bevy_ecs::entity::Entity as LibraryEntity;
+use bevy_ecs::entity::{Entity as LibraryEntity, EntityHashMap};
 use bevy_ecs::lifecycle::{ComponentHook, HookContext};
 use bevy_ecs::world::{DeferredWorld, World as LibraryWorld};
 use std::collections::HashSet;
@@ -56,14 +56,22 @@ impl std::error::Error for HierarchyError {}
 #[derive(Debug, Clone, Copy)]
 pub struct Parent(pub Entity);
 
-/// The entities that have this entity as their [`Parent`].
+/// The entities that have this entity as their [`Parent`], in the order in which they got
+/// it. A child that gets the same parent again goes to the end.
 ///
 /// The engine writes this component; a game reads it. To change the hierarchy, change the
 /// `Parent` of the child. A list that is removed from an entity that still has children is
-/// put back.
+/// put back. Adding a child and taking one out take the same time however long the list is.
 /// For serialization, use `ChildrenIds` which stores persistent `EntityId`s.
-#[derive(Debug)]
-pub struct Children(pub(crate) Vec<Entity>);
+pub struct Children {
+    /// The children in order, with a hole where one left. The holes are closed when they
+    /// are more than the children, so that a list of n children holds at most 2n places.
+    places: Vec<Option<Entity>>,
+    /// Where each child is in `places`.
+    place_of: EntityHashMap<usize>,
+    /// The number of holes in `places`.
+    holes: usize,
+}
 
 impl Parent {
     /// Creates a new parent relationship
@@ -82,19 +90,71 @@ impl Parent {
 impl Children {
     /// Iterate over child entities
     pub fn iter(&self) -> impl Iterator<Item = &Entity> {
-        self.0.iter()
+        self.places.iter().flatten()
     }
 
     /// Get the number of children
     #[must_use]
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.places.len() - self.holes
     }
 
     /// Check if there are no children
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.len() == 0
+    }
+
+    /// A list of exactly these entities, in this order. Of an entity that is in it twice,
+    /// which only a list made by hand for a test has, the later place is known.
+    pub(crate) fn from_list(list: Vec<Entity>) -> Self {
+        let mut children = Self {
+            places: list.into_iter().map(Some).collect(),
+            place_of: EntityHashMap::default(),
+            holes: 0,
+        };
+        children.find_places();
+        children
+    }
+
+    fn find_places(&mut self) {
+        self.place_of.clear();
+        for (place, child) in self.places.iter().enumerate() {
+            if let Some(child) = child {
+                self.place_of.insert(child.library(), place);
+            }
+        }
+    }
+
+    /// Adds `child` at the end, unless it is in the list.
+    fn push_once(&mut self, child: Entity) {
+        if self.place_of.contains_key(&child.library()) {
+            return;
+        }
+        self.place_of.insert(child.library(), self.places.len());
+        self.places.push(Some(child));
+    }
+
+    /// Takes `child` out of the list; the others keep their order.
+    fn take(&mut self, child: LibraryEntity) {
+        let Some(place) = self.place_of.remove(&child) else {
+            return;
+        };
+        self.places[place] = None;
+        self.holes += 1;
+        if self.holes * 2 > self.places.len() {
+            self.places.retain(Option::is_some);
+            self.holes = 0;
+            self.find_places();
+        }
+    }
+}
+
+impl fmt::Debug for Children {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Children")
+            .field(&self.iter().collect::<Vec<_>>())
+            .finish()
     }
 }
 
@@ -130,7 +190,7 @@ fn keep_the_list(mut world: DeferredWorld, context: HookContext) {
     let parent = context.entity;
     let listed: Vec<Entity> = world
         .get::<Children>(parent)
-        .map(|children| children.0.clone())
+        .map(|children| children.iter().copied().collect())
         .unwrap_or_default();
     if listed.is_empty() {
         return;
@@ -147,15 +207,9 @@ fn keep_the_list(mut world: DeferredWorld, context: HookContext) {
             return;
         };
         if !still.is_empty() && !found.contains::<Children>() {
-            found.insert(Children(still));
+            found.insert(Children::from_list(still));
         }
     });
-}
-
-fn push_once(children: &mut Children, child: Entity) {
-    if !children.0.contains(&child) {
-        children.0.push(child);
-    }
 }
 
 /// Runs after an entity got a `Parent`, in any way: puts it in the list of that parent.
@@ -165,7 +219,7 @@ fn add_to_children(mut world: DeferredWorld, context: HookContext) {
         return;
     };
     if let Some(mut children) = world.get_mut::<Children>(parent) {
-        push_once(&mut children, Entity::wrap(child));
+        children.push_once(Entity::wrap(child));
         return;
     }
     // The parent has no list yet. A component cannot be added from here, so it is added
@@ -177,6 +231,9 @@ fn add_to_children(mut world: DeferredWorld, context: HookContext) {
 
 /// Puts `child` in the list of `parent`, and makes the list when there is none. Nothing
 /// happens when the child has another parent by now, or the parent is gone.
+///
+/// The child can be in the list already when two of these wait for it: when it got the
+/// same parent twice before the world did what waits.
 fn add_with_a_new_list(world: &mut LibraryWorld, child: LibraryEntity, parent: LibraryEntity) {
     let still = world.get::<Parent>(child).map(|parent| parent.0.library());
     if still != Some(parent) {
@@ -186,9 +243,9 @@ fn add_with_a_new_list(world: &mut LibraryWorld, child: LibraryEntity, parent: L
         return;
     };
     if let Some(mut children) = found.get_mut::<Children>() {
-        push_once(&mut children, Entity::wrap(child));
+        children.push_once(Entity::wrap(child));
     } else {
-        found.insert(Children(vec![Entity::wrap(child)]));
+        found.insert(Children::from_list(vec![Entity::wrap(child)]));
     }
 }
 
@@ -200,7 +257,7 @@ fn take_from_children(mut world: DeferredWorld, context: HookContext) {
         return;
     };
     if let Some(mut children) = world.get_mut::<Children>(parent) {
-        children.0.retain(|listed| listed.library() != child);
+        children.take(child);
     }
 }
 
@@ -302,11 +359,39 @@ mod tests {
         let mut world = World::new();
         let e1 = world.spawn_empty();
         let e2 = world.spawn_empty();
-        let children = Children(vec![e1, e2]);
+        let children = Children::from_list(vec![e1, e2]);
 
         let collected: Vec<_> = children.iter().copied().collect();
         assert_eq!(collected, vec![e1, e2]);
         assert_eq!(children.len(), 2);
         assert!(!children.is_empty());
+    }
+
+    #[test]
+    fn a_child_that_is_added_twice_is_listed_once() {
+        let mut world = World::new();
+        let parent = world.spawn_empty();
+        let child = world.spawn(Parent(parent));
+        let other = world.spawn(Parent(parent));
+
+        // As when two adds of the child were waiting.
+        add_with_a_new_list(world.library_mut(), child.library(), parent.library());
+
+        let listed = world.get::<Children>(parent).expect("a list");
+        assert_eq!(listed.iter().copied().collect::<Vec<_>>(), [child, other]);
+        assert_eq!(listed.len(), 2);
+    }
+
+    #[test]
+    fn a_list_made_by_hand_keeps_an_entity_that_is_in_it_twice() {
+        let mut world = World::new();
+        let (first, second) = (world.spawn_empty(), world.spawn_empty());
+        let mut children = Children::from_list(vec![first, second, first]);
+
+        children.take(first.library());
+        children.take(second.library());
+
+        assert_eq!(children.iter().copied().collect::<Vec<_>>(), [first]);
+        assert_eq!(format!("{children:?}"), format!("Children([{first:?}])"));
     }
 }

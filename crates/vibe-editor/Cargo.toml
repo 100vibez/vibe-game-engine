@@ -67,8 +67,9 @@ rfd = "0.18"
 open = "5"
 
 # Interface (ADR-0002). egui is drawn by `window::egui_painter` (ADR-0015); `bytemuck` lets
-# its vertices and colours be copied to the GPU as they are.
-egui = { version = "0.38", features = ["default_fonts", "bytemuck"] }
+# its vertices and colours be copied to the GPU as they are. `experimental` lets the theme
+# give egui its style of text fields (ADR-0109).
+egui = { version = "0.38", features = ["default_fonts", "bytemuck", "experimental"] }
 egui-winit = "0.38"
 egui_tiles = "0.19"
 
@@ -76,7 +77,7 @@ egui_tiles = "0.19"
 vibe-assets = { path = "../vibe-assets" }
 vibe-core = { path = "../vibe-core" }
 # Its `SceneRenderer` draws the viewport (ADR-0018). With `physics-2d`, its registry has the
-# components of the physics in 2D, which Add Component offers (ADR-0109).
+# components of the physics in 2D, which Add Component offers (ADR-0112).
 vibe-engine = { path = "../vibe-engine", features = ["physics-2d"] }
 # The types of `RigidBody` and `Collider`, so that the Inspector writes what a game reads.
 vibe-physics = { path = "../vibe-physics" }

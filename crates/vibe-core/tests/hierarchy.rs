@@ -216,6 +216,76 @@ fn req_core_004_an_entity_that_a_system_makes_with_a_parent_is_in_the_list() {
     assert_eq!(children(app.world(), made[0]).len(), 1);
 }
 
+#[test]
+fn req_core_004_children_are_listed_in_the_order_in_which_they_got_the_parent() {
+    let mut world = World::new();
+    let top = world.spawn_empty();
+    let elsewhere = world.spawn_empty();
+    let made: Vec<Entity> = (0..12)
+        .map(|index| {
+            if index % 2 == 0 {
+                return world.spawn(Parent(top));
+            }
+            let child = world.spawn_empty();
+            world.set_parent(child, top).expect("the two exist");
+            child
+        })
+        .collect();
+    assert_eq!(children(&world, top), made);
+
+    // Every way to leave, from the front, the middle and the end.
+    world.despawn(made[0]);
+    world.remove_parent(made[3]);
+    world.set_parent(made[5], elsewhere).expect("the two exist");
+    world.remove::<Parent>(made[11]);
+    let stay = [1, 2, 4, 6, 7, 8, 9, 10].map(|index| made[index]);
+    assert_eq!(children(&world, top), stay);
+
+    // Most of them leave, and the rest keep their order.
+    for index in [1, 4, 7, 8, 9] {
+        world.despawn(made[index]);
+    }
+    assert_eq!(children(&world, top), [made[2], made[6], made[10]]);
+    assert_eq!(world.get::<Children>(top).map(Children::len), Some(3));
+
+    // One that comes back, and one that is new, are listed last.
+    world.set_parent(made[5], top).expect("the two exist");
+    let new = world.spawn(Parent(top));
+    let listed = [made[2], made[6], made[10], made[5], new];
+    assert_eq!(children(&world, top), listed);
+}
+
+#[test]
+fn req_core_004_a_child_is_listed_once() {
+    fn twice(mut commands: Commands, family: Res<Family>) {
+        let child = commands.spawn(Parent(family.top));
+        commands.insert(child, Parent(family.top));
+        commands.set_parent(child, family.top);
+        commands.spawn(Parent(family.top));
+    }
+    let mut world = World::new();
+    let top = world.spawn_empty();
+    let first = world.spawn(Parent(top));
+    let second = world.spawn(Parent(top));
+    let third = world.spawn(Parent(top));
+
+    // The same parent again: the child is listed once, and last.
+    world.set_parent(first, top).expect("the two exist");
+    world.insert(second, Parent(top));
+    assert_eq!(children(&world, top), [third, first, second]);
+
+    // By commands, to a parent that has no list yet.
+    let mut app = App::new();
+    let top = app.world_mut().spawn_empty();
+    app.insert_resource(Family { top, child: top });
+    app.add_system(twice);
+    app.update();
+    let made = children(app.world(), top);
+    assert_eq!(made.len(), 2);
+    assert_ne!(made[0], made[1]);
+    assert_eq!(app.world().get::<Children>(top).map(Children::len), Some(2));
+}
+
 /// An app with the transform system, and two entities that are each the parent of the
 /// other, which only writing the component by hand can make.
 fn app_with_a_cycle() -> (App, Entity, Entity) {

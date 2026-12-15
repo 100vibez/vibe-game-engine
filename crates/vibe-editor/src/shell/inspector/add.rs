@@ -1,6 +1,8 @@
 //! Add Component (REQ-EDITOR-067, REQ-EDITOR-126): a button over the width of the pane at the
 //! end of the sections, which opens a list with a search field, the components of the
-//! engine and then those of the game, each with its icon and its name in words.
+//! engine and then those of the game, each with its icon and its name in words. Under the
+//! list, Update Game Components runs the game's program, so that the list knows the game's
+//! components again (REQ-EDITOR-081).
 
 use uuid::Uuid;
 
@@ -14,6 +16,9 @@ use crate::shell::theme::{self, tokens};
 const BUTTON_HEIGHT: f32 = 28.0;
 /// The tallest that the list of components is before it scrolls.
 const LIST_HEIGHT: f32 = 320.0;
+/// The item under the list that runs the game's program to write the types of its
+/// components.
+const UPDATE_TYPES: &str = "Update Game Components";
 
 /// Draws Add Component for `entity`. Disabled when there is nothing to add.
 pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: Uuid) {
@@ -50,7 +55,10 @@ pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: Uuid) {
                 .align(egui::RectAlign::BOTTOM_START)
                 .align_alternatives(&aligns)
                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-                .show(|ui| list(fields, ui, entity, &addable, search_id))
+                .show(|ui| {
+                    let chosen = list(fields, ui, entity, &addable, search_id);
+                    chosen.or_else(|| update_types(fields, ui))
+                })
                 .and_then(|shown| shown.inner);
             fields.actions.extend(chosen);
         });
@@ -127,6 +135,45 @@ fn list(
         ui.close();
     }
     chosen
+}
+
+/// Update Game Components, under the list: runs the program of the game to write the types of
+/// its components, and the list offers them when it ends (REQ-EDITOR-081). Enabled as long
+/// as the program can run.
+fn update_types(fields: &Fields<'_>, ui: &mut egui::Ui) -> Option<Action> {
+    ui.separator();
+    let mut job = egui::text::LayoutJob::default();
+    let icon = egui::TextFormat {
+        font_id: theme::icon_font(tokens::ICON_SIZE_SMALL, false),
+        color: tokens::TEXT_SECONDARY,
+        valign: egui::Align::Center,
+        ..Default::default()
+    };
+    job.append(&icons::REFRESH.to_string(), 0.0, icon);
+    let text = egui::TextFormat {
+        font_id: egui::FontId::proportional(theme::BODY_SIZE),
+        color: tokens::TEXT_PRIMARY,
+        valign: egui::Align::Center,
+        ..Default::default()
+    };
+    job.append(UPDATE_TYPES, tokens::SPACE_8, text);
+    let enabled = fields.session.can_write_component_types();
+    let button = egui::Button::selectable(false, job).min_size(egui::vec2(0.0, tokens::ROW_HEIGHT));
+    let item = ui
+        .add_enabled(enabled, button)
+        .accessible_name(UPDATE_TYPES);
+    let item = item
+        .on_hover_text(
+            "Run the game's program, so that this list offers its components as they are now",
+        )
+        .on_disabled_hover_text(
+            "Needs a project that names the game's program, while no game runs",
+        );
+    if !item.clicked() {
+        return None;
+    }
+    ui.close();
+    Some(Action::WriteComponentTypes)
 }
 
 /// The heading of a group of the list.

@@ -1,4 +1,4 @@
-//! The toast of the end of Play, Build, Run Build or Write Component Types (REQ-EDITOR-155,
+//! The toast of the end of Play, Build, Run Build or Update Game Components (REQ-EDITOR-155,
 //! ADR-0070): how the task ended, in a title and a line, with the first error of a failure
 //! and a link to where more is shown.
 
@@ -59,7 +59,7 @@ fn done_toast(task: Task, message: &str, took: &str) -> Toast {
         ),
         Task::ComponentTypes => Toast::new(
             ToastLevel::Success,
-            "Component types written",
+            "Game components updated",
             format!("In {took}. The Inspector offers them"),
         ),
         // The game ended by itself before its window showed a picture.

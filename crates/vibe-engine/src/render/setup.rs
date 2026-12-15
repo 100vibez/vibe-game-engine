@@ -259,12 +259,13 @@ fn editor_frame(world: &mut World) -> Result<Option<(u32, wgpu::Texture)>, Strin
     })
 }
 
-/// Hands the frame of `slot`, which this frame drew, over to the editor.
+/// Starts handing the frame of `slot`, which this frame drew, over to the editor; the GPU
+/// reads it back while the game goes on.
 fn hand_over(world: &mut World, slot: u32) {
     let handed = world.resource_scope(|world, mut play: Mut<PlayInEditor>| {
         let state = world.resource::<RenderState>();
         let (device, queue) = (&state.context.device, &state.context.queue);
-        play.hand_over(device, queue, slot)
+        play.submit(device, queue, slot)
     });
     if let Err(error) = handed {
         log::error!("The frame cannot be handed to the editor: {error}");

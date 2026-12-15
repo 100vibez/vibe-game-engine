@@ -18,8 +18,6 @@ pub(super) enum Action {
     NewProject,
     OpenProject,
     SaveProject,
-    /// Run the program of the game to write the component types of the project.
-    WriteComponentTypes,
     /// Build the project into its folder `Build`.
     Build,
     /// Run the game of the build.
@@ -61,10 +59,13 @@ pub(super) enum Action {
 }
 
 const COMMAND_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+const COMMAND_ALT: Modifiers = Modifiers::COMMAND.plus(Modifiers::ALT);
 
-/// Every shortcut and its action. A shortcut with Shift comes before the same key without
-/// it, because egui lets a shortcut match when more modifiers are held.
-const SHORTCUTS: [(Modifiers, Key, Action); 20] = [
+/// Every shortcut and its action. A shortcut with Shift or Alt comes before the same key
+/// without it, because egui lets a shortcut match when more modifiers are held. Quit's key
+/// is macOS's ([`Action::is_of_this_system`]).
+const SHORTCUTS: [(Modifiers, Key, Action); 22] = [
+    (COMMAND_ALT, Key::S, Action::SaveProject),
     (COMMAND_SHIFT, Key::N, Action::NewProject),
     (COMMAND_SHIFT, Key::O, Action::OpenProject),
     (COMMAND_SHIFT, Key::S, Action::SaveSceneAs),
@@ -73,6 +74,7 @@ const SHORTCUTS: [(Modifiers, Key, Action); 20] = [
     (Modifiers::COMMAND, Key::O, Action::OpenScene),
     (Modifiers::COMMAND, Key::S, Action::SaveScene),
     (Modifiers::COMMAND, Key::W, Action::CloseScene),
+    (Modifiers::COMMAND, Key::Q, Action::Exit),
     (Modifiers::COMMAND, Key::Z, Action::Undo),
     (Modifiers::COMMAND, Key::Y, Action::Redo),
     (Modifiers::COMMAND, Key::C, Action::Copy),
@@ -106,6 +108,22 @@ impl Action {
             .map(|(modifiers, key)| KeyboardShortcut::new(modifiers, key))
     }
 
+    /// Whether the shortcut of the action is used on the system of `ctx`: Cmd+Q quits on
+    /// macOS only; elsewhere the system closes the window with a key of its own
+    /// (REQ-EDITOR-255).
+    pub(super) fn is_of_this_system(self, ctx: &egui::Context) -> bool {
+        self != Action::Exit || is_mac(ctx)
+    }
+
+    /// The name of the item that closes the editor: the system's (REQ-EDITOR-255).
+    pub(super) fn exit_label(ctx: &egui::Context) -> &'static str {
+        if is_mac(ctx) {
+            "Quit Vibe Editor"
+        } else {
+            "Exit"
+        }
+    }
+
     /// Whether the shortcut of the action also works while the user types in a text field.
     /// The others would take keys that the text field needs.
     fn works_while_typing(self) -> bool {
@@ -113,6 +131,8 @@ impl Action {
             self,
             Action::NewProject
                 | Action::OpenProject
+                | Action::SaveProject
+                | Action::Exit
                 | Action::NewScene
                 | Action::OpenScene
                 | Action::SaveScene
@@ -136,11 +156,6 @@ impl EditorShell {
             Action::NewProject | Action::OpenProject => editing && !session.game_running(),
             Action::NewScene | Action::NewEmptyScene | Action::OpenScene => editing,
             Action::SaveProject | Action::ProjectSettings => session.project.is_some(),
-            Action::WriteComponentTypes => {
-                let named = session.project.as_ref();
-                let named = named.is_some_and(|p| p.descriptor.game.is_some());
-                named && editing && !session.game_running()
-            }
             Action::Build => {
                 let named = session.project.as_ref();
                 let named = named.is_some_and(|p| p.descriptor.game.is_some());
@@ -176,9 +191,6 @@ impl EditorShell {
             Action::NewProject => self.show_create_project(),
             Action::OpenProject => self.show_project_browser(),
             Action::SaveProject => self.save_project(),
-            Action::WriteComponentTypes => {
-                self.session.write_component_types();
-            }
             Action::Build => {
                 self.session.build_project();
             }
@@ -286,7 +298,8 @@ impl EditorShell {
             return;
         }
         let typing = ctx.text_edit_focused();
-        let pressed = ctx.input_mut(|input| pressed_actions(input, typing));
+        let mac = is_mac(ctx);
+        let pressed = ctx.input_mut(|input| pressed_actions(input, typing, mac));
         for action in pressed {
             self.perform(ctx, action);
         }
@@ -295,10 +308,11 @@ impl EditorShell {
 
 /// The actions whose shortcut is in `input`, which are taken out of it, and those of its
 /// clipboard events. While the user is `typing`, only the actions that work then.
-fn pressed_actions(input: &mut egui::InputState, typing: bool) -> Vec<Action> {
+fn pressed_actions(input: &mut egui::InputState, typing: bool, mac: bool) -> Vec<Action> {
     let mut pressed = Vec::new();
     for (modifiers, key, action) in SHORTCUTS {
-        if typing && !action.works_while_typing() {
+        let elsewhere = action == Action::Exit && !mac;
+        if elsewhere || (typing && !action.works_while_typing()) {
             continue;
         }
         if input.consume_shortcut(&KeyboardShortcut::new(modifiers, key)) {
@@ -309,6 +323,11 @@ fn pressed_actions(input: &mut egui::InputState, typing: bool) -> Vec<Action> {
         pressed.extend(input.events.iter().filter_map(clipboard_action));
     }
     pressed
+}
+
+/// Whether the editor runs on macOS, as egui is told.
+fn is_mac(ctx: &egui::Context) -> bool {
+    ctx.os() == egui::os::OperatingSystem::Mac
 }
 
 /// The action of a clipboard event of the window.

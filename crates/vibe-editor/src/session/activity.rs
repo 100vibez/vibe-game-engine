@@ -3,7 +3,7 @@
 //! (REQ-EDITOR-084 to REQ-EDITOR-087, ADR-0042). The task is the first of the list of the
 //! status bar (`tasks.rs`), and its end is a toast (`task_toasts.rs`, ADR-0070).
 //!
-//! A task is what the user started: Play, Build, Run Build or Write Component Types. It
+//! A task is what the user started: Play, Build, Run Build or Update Game Components. It
 //! goes through stages, each the run of a program or work on files (`game.rs`, `build.rs`),
 //! and reads the lines of the programs as they arrive: Cargo's progress line, its status
 //! lines, the first error, and the line with which a game says that its window shows a
@@ -26,7 +26,7 @@ use super::{EditorSession, NoticeLevel};
 pub enum Task {
     /// Play: the game is built and started on the open scene.
     Play,
-    /// File > Write Component Types.
+    /// Update Game Components, under Add Component of the Inspector.
     ComponentTypes,
     /// File > Build.
     Build,
@@ -40,7 +40,7 @@ impl Task {
     pub fn name(self) -> &'static str {
         match self {
             Self::Play => "Play",
-            Self::ComponentTypes => "Write Component Types",
+            Self::ComponentTypes => "Update Game Components",
             Self::Build => "Build",
             Self::RunBuild => "Run Build",
         }

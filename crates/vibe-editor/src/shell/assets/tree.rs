@@ -8,6 +8,7 @@ use super::scan::Folder;
 use super::widgets::paint_icon;
 use super::{Action, Content};
 use crate::shell::icons;
+use crate::shell::reveal::{reveal as reveal_row, Reveal};
 use crate::shell::theme::{self, tokens};
 
 /// The space at the left of a row of the first level, in points.
@@ -17,8 +18,11 @@ const CARET_WIDTH: f32 = 16.0;
 /// The size of the caret, in points.
 const CARET_SIZE: f32 = 10.0;
 
-/// Draws the content folder and the folders below it, down to the collapsed ones.
-pub(super) fn show(ui: &mut Ui, content: &Content, actions: &mut Vec<Action>) {
+/// Draws the content folder and the folders below it, down to the collapsed ones. The row of
+/// the folder shown scrolls into view when it was just chosen.
+pub(super) fn show(ui: &mut Ui, content: &mut Content, actions: &mut Vec<Action>) {
+    let reveal = std::mem::take(&mut content.reveal);
+    let content = &*content;
     egui::ScrollArea::vertical()
         .id_salt("assets_folder_tree")
         // A drag on a tile drags the asset or nothing; it does not scroll.
@@ -29,11 +33,17 @@ pub(super) fn show(ui: &mut Ui, content: &Content, actions: &mut Vec<Action>) {
         .auto_shrink(false)
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            row(ui, content, &content.tree, 0, actions);
+            row(ui, content, (&content.tree, 0), reveal, actions);
         });
 }
 
-fn row(ui: &mut Ui, content: &Content, folder: &Folder, depth: usize, actions: &mut Vec<Action>) {
+fn row(
+    ui: &mut Ui,
+    content: &Content,
+    (folder, depth): (&Folder, usize),
+    reveal: bool,
+    actions: &mut Vec<Action>,
+) {
     let path = &folder.entry.path;
     let expanded = content.expanded.contains(path) && !folder.folders.is_empty();
     let size = egui::vec2(ui.available_width(), tokens::ROW_HEIGHT);
@@ -42,6 +52,9 @@ fn row(ui: &mut Ui, content: &Content, folder: &Folder, depth: usize, actions: &
     let name = folder.entry.name.as_str();
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, name));
     let left = rect.left() + ROW_PADDING + tokens::TREE_INDENT * depth as f32;
+    if selected && reveal {
+        reveal_row(ui, rect, Reveal::Middle);
+    }
     if ui.is_rect_visible(rect) {
         paint_row(ui, rect, &response, selected);
         paint_folder(ui, rect, left, name, expanded);
@@ -54,7 +67,7 @@ fn row(ui: &mut Ui, content: &Content, folder: &Folder, depth: usize, actions: &
     }
     if expanded {
         for child in &folder.folders {
-            row(ui, content, child, depth + 1, actions);
+            row(ui, content, (child, depth + 1), reveal, actions);
         }
     }
 }

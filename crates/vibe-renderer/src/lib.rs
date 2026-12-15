@@ -150,7 +150,7 @@ pub use text::{
 // Pictures in the world (ADR-0038)
 pub use sprite::{
     PictureRect, Sprite, SpriteBlock, SpriteFacing, SpriteFrame, SpritePicture, SpritePictures,
-    SpritePlace, SpriteRow, SpriteRun, Sprites, PICTURES_PER_DRAW,
+    SpritePlace, SpriteRow, SpriteRun, SpriteShift, Sprites, PICTURES_PER_DRAW,
 };
 
 // Temporal anti-aliasing

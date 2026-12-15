@@ -49,7 +49,9 @@ impl Component<'_> {
                 Some((numbers_value(parts), drag))
             }
             (Some(FieldKind::Numbers), Some(items)) => {
-                let change = kinds::numbers(fields, ui, &name, &items, &elements(items.len()))?;
+                let whole = kinds::is_whole(value);
+                let mixed = elements(items.len());
+                let change = kinds::numbers(fields, ui, &name, &items, (&mixed, whole))?;
                 Some(kinds::keep_whole(value, change))
             }
             _ => self.by_value(fields, ui, path, &name, value),
@@ -215,9 +217,7 @@ fn number_field(
         return Some((Number::from(whole), change.drag));
     }
     let mut real = number.as_f64().unwrap_or_default();
-    let spec = NumberSpec::new(NUMBER_SPEED)
-        .mixed(mixed)
-        .decimals_for(&[real]);
+    let spec = NumberSpec::new(NUMBER_SPEED).mixed(mixed);
     let change = fields.number_with(ui, &mut real, &spec, name)?;
     Some((Number::from_f64(real)?, change.drag))
 }

@@ -11,7 +11,7 @@
 
 ## Requirement
 
-While Play, Build, Run Build, Write Component Types or work in the background runs, the status bar SHALL show the first of them with a spinner, its stage in words, the units done of the planned when they are known, a bar, the time since it started, and a button that cancels it when it can be cancelled, without opening a modal dialog.
+While Play, Build, Run Build, Update Game Components or work in the background runs, the status bar SHALL show the first of them with a spinner, its stage in words, the units done of the planned when they are known, a bar, the time since it started, and a button that cancels it when it can be cancelled, without opening a modal dialog.
 
 ## Rationale
 

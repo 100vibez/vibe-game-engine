@@ -17,9 +17,10 @@ use vibe_editor::shell::EditorShell;
 use vibe_engine::{START_SCENE, WRITE_COMPONENT_TYPES};
 use vibe_scene::{ComponentType, ComponentTypes, SceneDocument, COMPONENT_TYPES_FILE};
 
-use crate::support::{click_menu_once, harness_of, is_disabled, Shell};
+use crate::support::{harness_of, is_disabled, Shell};
 
 mod active_tab;
+mod add_component;
 #[cfg(unix)]
 mod cargo;
 mod progress;
@@ -470,22 +471,4 @@ fn req_editor_079_the_toolbar_plays_and_stops_the_game() {
     harness.run();
     assert!(!harness.state().session.game_running());
     assert_eq!(harness.state().session.play_state(), PlayState::Editing);
-}
-
-#[test]
-fn req_editor_081_the_file_menu_writes_the_types() {
-    let dir = TempDir::new().expect("temp dir");
-    let without = session_playing_with(&dir, None);
-    let mut harness = harness_of(EditorShell::new(without));
-    harness.get_by_label("File").click();
-    harness.run();
-    assert!(is_disabled(&harness, "Write Component Types"), "no program");
-
-    let other = TempDir::new().expect("temp dir");
-    let session = session_playing_with(&other, Some("program_that_plays"));
-    let mut harness = harness_of(EditorShell::new(session));
-    click_menu_once(&mut harness, "File", "Write Component Types");
-    assert!(harness.state().session.game_running());
-    step_until(&mut harness, |shell| !shell.session.game_running());
-    assert!(harness.state().session.component_type(GAME_TYPE).is_some());
 }

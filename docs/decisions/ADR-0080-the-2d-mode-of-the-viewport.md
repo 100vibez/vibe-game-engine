@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Proposed. Where the mode is kept (option A) is replaced by [ADR-0110](ADR-0110-the-2d-mode-is-a-view-of-the-user.md) |
 | Date | 2026-12-15 |
 | Serves | [ADR-0014](ADR-0014-2d-games.md), decision 8; issue #631; [REQ-EDITOR-148](../requirements/editor/REQ-EDITOR-148.md) |
 

@@ -28,6 +28,7 @@ use uuid::Uuid;
 use crate::session::{EditorSession, NewEntity};
 
 use super::actions::copy_entities;
+use super::reveal::Reveal;
 use super::theme::tokens;
 
 /// What the Hierarchy pane remembers between frames.
@@ -47,8 +48,8 @@ pub(super) struct HierarchyState {
     focused: bool,
     /// The selection of the last frame, to see when another pane changed it.
     seen_selection: Vec<Uuid>,
-    /// The row to scroll to in the next frame.
-    scroll_to: Option<Uuid>,
+    /// The row to scroll to in the next frame, and how.
+    scroll_to: Option<(Uuid, Reveal)>,
 }
 
 struct Rename {
@@ -134,7 +135,8 @@ impl HierarchyState {
     }
 
     /// When the selection changed in another pane, shows its first entity: its ancestors
-    /// are expanded and the tree scrolls to it.
+    /// are expanded and the tree scrolls it to the middle, unless it shows with room around
+    /// it already.
     fn reveal_new_selection(&mut self, session: &EditorSession) {
         let selection = session.selection();
         if selection == self.seen_selection.as_slice() {
@@ -155,7 +157,7 @@ impl HierarchyState {
             self.collapsed.remove(&id);
             parent = document.get_entity(id).and_then(|entity| entity.parent);
         }
-        self.scroll_to = Some(first);
+        self.scroll_to = Some((first, Reveal::Middle));
     }
 
     /// Hides the children of `id` when they are shown, and shows them when they are hidden.

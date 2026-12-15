@@ -38,7 +38,7 @@ encoder-texture-compressor = ["vibe-assets/encoder-texture-compressor"]
 physics-2d = ["dep:vibe-physics-2d"]
 
 # The scene files of the repository name the components of the physics in 2D, which the
-# registry of the engine has with the feature (ADR-0109).
+# registry of the engine has with the feature (ADR-0112).
 [[test]]
 name = "repository_scenes"
 required-features = ["physics-2d"]

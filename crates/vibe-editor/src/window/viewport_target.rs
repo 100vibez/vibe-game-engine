@@ -145,7 +145,7 @@ impl ViewportTarget {
         first || news || markers || !self.scene.is_settled()
     }
 
-    /// Shows the newest frame of the game in the Viewport, when one came: the game draws
+    /// Shows the next frame of the game in the Viewport, when one waits: the game draws
     /// there, and the scene is not drawn.
     fn show_game(&mut self, painter: &mut EguiPainter, shell: &mut EditorShell) {
         let (device, queue) = (&self.device, &self.queue);

@@ -1,5 +1,5 @@
 //! The components of the physics in 2D in a scene, with the feature `physics-2d`
-//! (REQ-PHYS-007, `docs/decisions/ADR-0109-physics-in-2d-in-scene-files.md`).
+//! (REQ-PHYS-007, `docs/decisions/ADR-0112-physics-in-2d-in-scene-files.md`).
 //!
 //! The types of `vibe-physics-2d` have the names of those of `vibe-physics`. A scene names
 //! each by the name of the 3D component with `2d` at the end, so that one registry has both.
@@ -23,7 +23,7 @@ mod tests;
 /// [`component_registry`](crate::component_registry).
 ///
 /// The types have the names of the types of `vibe-physics`, so a scene names each with `2d`
-/// at the end (`docs/decisions/ADR-0109-physics-in-2d-in-scene-files.md`):
+/// at the end (`docs/decisions/ADR-0112-physics-in-2d-in-scene-files.md`):
 ///
 /// | Name in a scene | Type |
 /// |---|---|

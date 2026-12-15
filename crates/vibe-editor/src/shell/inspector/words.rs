@@ -32,7 +32,7 @@ pub(super) fn choice_words(choice: &str) -> String {
 /// The words of an identifier in snake case or in Pascal case, each with a capital.
 #[must_use]
 pub(super) fn words(identifier: &str) -> String {
-    // The components of the physics in 2D: `RigidBody2d` is "Rigid Body 2D" (ADR-0109).
+    // The components of the physics in 2D: `RigidBody2d` is "Rigid Body 2D" (ADR-0112).
     let stem = identifier.strip_suffix("2d");
     if let Some(stem) = stem.filter(|stem| stem.ends_with(|c: char| c.is_ascii_alphabetic())) {
         return format!("{} 2D", words(stem));

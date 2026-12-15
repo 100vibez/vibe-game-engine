@@ -6,12 +6,13 @@
       "id": "80200000-0000-0000-0000-000000000010",
       "name": "Clouds",
       "transform": {
-        "position": [0.0, 20.0, -3.0],
+        "position": [-7.5, 15.75, -3.0],
         "rotation": [0.0, 0.0, 0.0, 1.0],
         "scale": [1.0, 1.0, 1.0]
       },
       "components": {
-        "TileLayer": { "map": "level/clouds.vtiles", "sheet": "sprites/tiles.vsheet" }
+        "TileLayer": { "map": "level/clouds.vtiles", "sheet": "sprites/tiles.vsheet" },
+        "Parallax": { "factor": [0.5, 0.5] }
       }
     },
     {

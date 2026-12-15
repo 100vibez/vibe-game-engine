@@ -1,4 +1,4 @@
-# ADR-0109: The components of physics in 2D are written in scene files with names that end in `2d`, and a 2D thing keeps the transform of 3D
+# ADR-0112: The components of physics in 2D are written in scene files with names that end in `2d`, and a 2D thing keeps the transform of 3D
 
 | Field | Value |
 |---|---|
@@ -54,7 +54,7 @@ Checked on `develop` at 46e72151:
 - `TileColliders` derives `Serialize` and `Deserialize`.
 - The editor depends on `vibe-engine` with `physics-2d`, and its types of the engine are those of `component_registry` and `register_physics_2d`, so its Add Component list has the 2D names, in words ("Collider 2D"). `Collider2d`, `RigidBody2d` and `TileColliders` have the icons of `Collider` and `RigidBody`.
 - `crates/vibe-scene/tests/repository_scenes.rs` is now `crates/vibe-engine/tests/repository_scenes.rs`. It spawns with the registry of a 2D game, and has `required-features = ["physics-2d"]`.
-- `examples/platformer` calls `Game::register_physics_2d` and keeps its three layers, the ground with `TileColliders`, in `assets/level.vscene`.
+- `examples/platformer` calls `Game::register_physics_2d` and keeps its three layers in `assets/level.vscene`: the ground with `TileColliders`, the clouds with the `Parallax` of [ADR-0111](ADR-0111-layers-that-follow-the-camera.md).
 - No change to `Transform` or the format of a transform. The docs say how a 2D thing writes its angle.
 
 The workspace manifest and `Cargo.lock` do not change: the editor already depends on `vibe-engine`, and `vibe-engine` on `vibe-physics-2d` as an optional dependency.

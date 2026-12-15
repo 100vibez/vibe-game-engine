@@ -6,7 +6,7 @@
 //! read makes them fail.
 //!
 //! The components of the physics in 2D need the feature `physics-2d`, which the manifest asks
-//! for to build these tests (ADR-0109).
+//! for to build these tests (ADR-0112).
 //!
 //! They read files of the repository, which Miri does not allow, so they are not built under
 //! Miri.

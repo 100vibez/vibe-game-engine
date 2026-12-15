@@ -29,6 +29,7 @@ mod project;
 mod rendering;
 mod save;
 mod saving;
+mod scene_views;
 mod scenes;
 mod task_toasts;
 mod tasks;

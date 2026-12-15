@@ -11,7 +11,7 @@
 
 ## Requirement
 
-When Play, Build, Run Build or Write Component Types ends, the editor SHALL say how it ended in a toast: success when the game shows its window or the work is done, information when it was cancelled or the game ended before its window opened, and an error with the first error when it failed.
+When Play, Build, Run Build or Update Game Components ends, the editor SHALL say how it ended in a toast: success when the game shows its window or the work is done, information when it was cancelled or the game ended before its window opened, and an error with the first error when it failed.
 
 ## Rationale
 
@@ -20,7 +20,7 @@ The card of ADR-0042 said how a task ended; with the progress in the status bar 
 ## Acceptance criteria
 
 1. The game shows its window: success, "The game is running", "Its window is open after <time>. Stop ends it".
-2. Build is done: success, "Build complete", "Built into Build/ in <time>", with "Show in folder" to the folder of the build. Write Component Types is done: success, "Component types written".
+2. Build is done: success, "Build complete", "Built into Build/ in <time>", with "Show in folder" to the folder of the build. Update Game Components is done: success, "Game components updated".
 3. Cancelled: information, "<task> cancelled", "Stopped after <time>". The game ended by itself before its window opened: information, "The game ended", with the sentence of the end.
 4. Failed: error, "<task> failed", the reason as the line, the first error and its place in a box of Mono text in `state.error` (REQ-EDITOR-087), and "Show in Console" to the entry of that error.
 

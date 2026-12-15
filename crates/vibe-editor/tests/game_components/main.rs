@@ -152,7 +152,7 @@ pub fn shell_with_door(dir: &TempDir) -> Shell {
 /// The types that the editor offers to `id` from the file of the game: those it offers,
 /// without the described types of the engine.
 pub fn offered_of_the_game(session: &EditorSession, id: Uuid) -> Vec<String> {
-    // The editor knows the components of the physics in 2D as types of the engine (ADR-0109).
+    // The editor knows the components of the physics in 2D as types of the engine (ADR-0112).
     let mut engine = vibe_engine::component_registry();
     vibe_engine::register_physics_2d(&mut engine);
     let engine = engine.component_types();

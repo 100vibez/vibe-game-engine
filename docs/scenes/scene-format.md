@@ -196,7 +196,7 @@ A tag is compared exactly: `enemy` and `Enemy` are two tags.
 
 Each field can be left out.
 
-A 2D thing has the same transform ([ADR-0014](../decisions/ADR-0014-2d-games.md), decision 1; [ADR-0109](../decisions/ADR-0109-physics-in-2d-in-scene-files.md)): x and y of `position` place it in the plane and z is its depth, `rotation` turns it about z only, and `scale` has 1 for z. An angle `a` about z is the quaternion `[0, 0, sin(a/2), cos(a/2)]`: 30 degrees is `[0.0, 0.0, 0.258819, 0.965926]`, 90 degrees `[0.0, 0.0, 0.707107, 0.707107]`. The Inspector of the editor shows the rotation as three angles in degrees, of which a 2D thing uses the third. The physics in 2D reads x, y and the angle about z, and keeps z and the scale.
+A 2D thing has the same transform ([ADR-0014](../decisions/ADR-0014-2d-games.md), decision 1; [ADR-0112](../decisions/ADR-0112-physics-in-2d-in-scene-files.md)): x and y of `position` place it in the plane and z is its depth, `rotation` turns it about z only, and `scale` has 1 for z. An angle `a` about z is the quaternion `[0, 0, sin(a/2), cos(a/2)]`: 30 degrees is `[0.0, 0.0, 0.258819, 0.965926]`, 90 degrees `[0.0, 0.0, 0.707107, 0.707107]`. The Inspector of the editor shows the rotation as three angles in degrees, of which a 2D thing uses the third. The physics in 2D reads x, y and the angle about z, and keeps z and the scale.
 
 ## Components
 
@@ -514,7 +514,7 @@ The scene builder writes the same shape with `rigid_body`, `collider_box`, `coll
 
 ### Physics in 2D
 
-A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register_physics_2d()` reads the components of `vibe-physics-2d` from its scenes ([Physics in 2D](../systems/physics.md#physics-in-2d), [REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)). Their types have the names of the 3D types, so a scene names each with `2d` at the end, and one scene can have both ([ADR-0109](../decisions/ADR-0109-physics-in-2d-in-scene-files.md)):
+A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register_physics_2d()` reads the components of `vibe-physics-2d` from its scenes ([Physics in 2D](../systems/physics.md#physics-in-2d), [REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)). Their types have the names of the 3D types, so a scene names each with `2d` at the end, and one scene can have both ([ADR-0112](../decisions/ADR-0112-physics-in-2d-in-scene-files.md)):
 
 ```json
 "RigidBody2d": "Dynamic",

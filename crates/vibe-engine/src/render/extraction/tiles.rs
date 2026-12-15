@@ -6,12 +6,13 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 use vibe_assets::{AssetId, AssetNames, Assets, EncodedImage, LoadState, Sheet, Tile, TileGrid};
 use vibe_core::ecs::{Entity, World};
 use vibe_core::GlobalTransform;
 
 use super::super::asset_paths;
+use super::parallax::LayerShifts;
 use super::sprites::{ExtractedSprites, PictureOfSprites};
 use super::{between_steps, with_names, DrawnPlaces};
 use crate::asset_loading::{self, Named};
@@ -23,6 +24,9 @@ pub(crate) struct LayerToDraw {
     pub entity: Entity,
     /// From the layer to the world.
     pub place: Mat4,
+    /// How far the layer is drawn from its place, as it follows the camera by a part. The
+    /// shader moves it, so that its blocks stay as they are.
+    pub shift: Vec3,
     pub grid: Arc<TileGrid>,
     pub sheet: Arc<Sheet>,
     /// The tiles that the game set.
@@ -49,6 +53,7 @@ pub(crate) fn collect_tile_layers(world: &mut World, sprites: &mut ExtractedSpri
     let root = asset_paths::root_of(world);
     with_names(world, |world, names| {
         let moved = DrawnPlaces::of(world);
+        let shifts = LayerShifts::of(world);
         let mut named = Vec::new();
         let visible = query.iter(world).filter(|(_, layer, _)| layer.visible);
         for (entity, layer, global) in visible {
@@ -64,6 +69,7 @@ pub(crate) fn collect_tile_layers(world: &mut World, sprites: &mut ExtractedSpri
             sprites.layers.push(LayerToDraw {
                 entity,
                 place: between_steps::place_of(moved, entity, global),
+                shift: LayerShifts::shift_of(shifts, entity),
                 picture_failed: has_failed(world, picture.id),
                 picture: place_of_picture(&mut sprites.pictures, picture),
                 grid,
