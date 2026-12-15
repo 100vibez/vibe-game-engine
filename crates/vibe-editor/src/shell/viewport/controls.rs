@@ -7,8 +7,8 @@ use egui::{Align, Layout, Rect, Ui, UiBuilder};
 use crate::session::{EditorSession, GizmoMode, GizmoSpace};
 use crate::shell::icons;
 
-use super::menus;
 use super::widgets::{group, icon_button, pill_in, Named, GROUP_HEIGHT};
+use super::{gizmos_menu, menus};
 use crate::shell::theme::tokens::{TEXT_PRIMARY, TEXT_SECONDARY};
 
 /// How far the controls are from the edges of the pane, in points.
@@ -176,8 +176,8 @@ fn focus_button(ui: &mut Ui, session: &mut EditorSession) {
     }
 }
 
-/// The view mode, the projection, the camera speed (not in the 2D mode), and the grid and
-/// statistics, from right to left.
+/// The view mode, the projection, the camera speed (not in the 2D mode), and the Gizmos menu
+/// (REQ-EDITOR-158), the grid and the statistics, from right to left.
 fn right_side(ui: &mut Ui, session: &mut EditorSession) {
     group(ui, |ui| {
         // Right to left: the statistics are the last.
@@ -197,6 +197,7 @@ fn right_side(ui: &mut Ui, session: &mut EditorSession) {
         if icon_button(ui, icons::GRID, grid, Some(grid), named).clicked() {
             session.show_grid = !grid;
         }
+        gizmos_menu::button(ui, session);
     });
     // The camera of the 2D mode does not fly (REQ-EDITOR-148).
     if !session.is_2d() {

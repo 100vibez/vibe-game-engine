@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The marker of an entity that the engine draws nothing for (REQ-EDITOR-071, criterion 4) SHALL be the icon of the entity's kind from the editor's icon font on a disc of the kind's colour, with a dark outline that keeps it visible on bright and on dark pictures, and a selected marker SHALL have a ring of the colour of the selection.
+The marker of an entity that the engine draws nothing for (REQ-EDITOR-071, criterion 4, and REQ-EDITOR-149) SHALL be the icon of the entity's kind from the editor's icon font on a disc of the kind's colour, with a dark outline that keeps it visible on bright and on dark pictures, and a selected marker SHALL have a ring of the colour of the selection.
 
 ## Rationale
 
@@ -19,11 +19,11 @@ The markers were small hand-drawn shapes in white on a dark disc: a lamp, a came
 
 ## Acceptance criteria
 
-1. The kind of a marker, and its icon and colour, are those of the entity's row in the Hierarchy (REQ-EDITOR-110): a camera the video camera, a directional light the sun, a point light the light bulb, a spot light the flashlight, a sky the cloud and sun, a character the runner, a sensor the door, a game's component the icon and colour that the game names for it or the puzzle piece (REQ-EDITOR-220), a collider only the bounding box, any other the crosshair. Only the disc of an entity without a kind of its own is grey.
-2. The disc has a radius of 11 points in the colour of the kind, the icon is 14 points in its fill weight and `text.on-kind`, and a ring of 1.5 points of `bg.base` surrounds the disc.
+1. The kind of a marker, and its icon and colour, are those of the entity's row in the Hierarchy (REQ-EDITOR-110): a camera the video camera, a directional light the sun, a point light the light bulb, a spot light the flashlight, a sky the cloud and sun, a character the runner, a sensor the door, a game's component the icon and colour that the game names for it or the puzzle piece (REQ-EDITOR-220), a reflection probe the sphere, a source or listener of sound the speaker, a collider only the bounding box, any other the crosshair. Only the disc of an entity without a kind of its own is grey.
+2. At full size and medium icons (REQ-EDITOR-157, REQ-EDITOR-158) the disc has a radius of 11 points in the colour of the kind, the icon is 14 points in its fill weight and `text.on-kind`, and a ring of 1.5 points of `bg.base` surrounds the disc.
 3. A selected marker has a ring of 2 points of the selection colour (`#FFA028`) outside the disc.
 4. The marker is under the pointer, for a click and for the context menu, within the disc and its rings.
-5. The size does not follow the distance, and in play mode no marker is drawn (REQ-EDITOR-071).
+5. The size and the opacity follow the distance, what hides the marker and the gizmo (REQ-EDITOR-157), and in play mode no marker is drawn (REQ-EDITOR-071).
 
 ## Verification
 

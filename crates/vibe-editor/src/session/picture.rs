@@ -19,6 +19,10 @@ use crate::world_transform::{places, world_matrix};
 
 use super::{EditorSession, NoticeLevel};
 
+mod lineage;
+
+pub(crate) use lineage::Lineage;
+
 /// What the last picture of the active scene does not show, as its renderer says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PictureReport {
