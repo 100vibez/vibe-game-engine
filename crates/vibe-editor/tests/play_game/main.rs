@@ -19,8 +19,11 @@ use vibe_scene::{ComponentType, ComponentTypes, SceneDocument, COMPONENT_TYPES_F
 
 use crate::support::{click_menu_once, harness_of, is_disabled, Shell};
 
+#[cfg(unix)]
+mod cargo;
 mod progress;
 mod stop;
+mod types_record;
 
 /// How long a test waits for the program before it fails.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(60);
