@@ -24,5 +24,5 @@ Option 2. The widgets are in `crates/vibe-editor/src/shell/theme/`, next to the 
 
 - One look for every choice, tick and dialog button of the editor; a later theme of higher contrast changes the tokens, not the panes.
 - A drop-down's list is a popup of egui's menus, so that it closes on a click outside or on Escape, and can be reached with the keyboard.
-- The colours of the primary button under the pointer and while pressed are mixed from two tokens; their contrast with the text is checked by the test of the theme.
+- The primary button keeps its fill under the pointer and shows an outline of the accent, since a lighter blue would take its text under 4.5:1; the colour while pressed is mixed from two tokens, and its contrast with the text is checked by the test of the theme. The project browser of #792 draws its primary button the same way; when both are merged, one of the two functions stays.
 - New widgets of egui used in the shell (a radio button, a slider) are not refused by the test until the theme has one of its own.

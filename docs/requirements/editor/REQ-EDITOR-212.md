@@ -20,7 +20,7 @@ The question about unsaved changes and the one about an autosaved copy were egui
 ## Acceptance criteria
 
 1. A dialog is `bg.raised` with an outline of `line.strong`, the corners of windows (8 points) and the shadow of dialogs; its title is in heading type after an icon of its kind.
-2. Its buttons are 28 points high and at least 84 points wide, in a row at its right. The primary button is filled with `accent.fill`, and is lighter under the pointer and darker while pressed, its text at 4.5:1 or more in each state; the others are raised like any button.
+2. Its buttons are 28 points high and at least 84 points wide, in a row at its right. The primary button is filled with `accent.fill`, takes an outline of `accent` under the pointer and is darker while pressed, its text at 4.5:1 or more in each state; the others are raised like any button.
 3. The question about unsaved changes has Save as its primary button and Cancel at its left; Don't Save is at the left edge. The question about an autosaved copy has Recover as its primary button and Discard at its left.
 
 ## Verification

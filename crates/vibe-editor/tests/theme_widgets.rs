@@ -151,7 +151,6 @@ fn req_editor_211_check_boxes_turn_over_by_their_text() {
 fn req_editor_212_the_primary_button_keeps_its_contrast() {
     for (state, fill) in [
         ("rest", ACCENT_FILL),
-        ("hover", theme::primary_hover_fill()),
         ("pressed", theme::primary_pressed_fill()),
     ] {
         assert_contrast(state, TEXT_PRIMARY, fill, 4.5);

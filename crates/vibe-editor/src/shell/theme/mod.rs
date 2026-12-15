@@ -18,8 +18,8 @@ mod style;
 pub mod tokens;
 
 pub use button::{
-    button, button_row, dialog_frame, dialog_title, primary_hover_fill, primary_pressed_fill,
-    ButtonKind, DIALOG_BUTTON_HEIGHT, DIALOG_WIDTH,
+    button, button_row, dialog_frame, dialog_title, primary_pressed_fill, ButtonKind,
+    DIALOG_BUTTON_HEIGHT, DIALOG_WIDTH,
 };
 use check_box::paint_tick;
 pub use check_box::{check_box, check_box_text};

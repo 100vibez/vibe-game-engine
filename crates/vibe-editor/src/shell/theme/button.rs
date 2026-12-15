@@ -18,9 +18,6 @@ use super::{icon_font, tokens::ICON_SIZE_PLAY};
 pub const DIALOG_BUTTON_HEIGHT: f32 = 28.0;
 /// The narrowest button of a dialog.
 const DIALOG_BUTTON_WIDTH: f32 = 84.0;
-/// How far the primary button darkens towards the selection under the pointer. It cannot
-/// lighten: text on a lighter blue falls under 4.5:1.
-const PRIMARY_HOVER: f32 = 0.15;
 /// How far the primary button moves towards the selection while it is pressed.
 const PRIMARY_PRESSED: f32 = 0.35;
 /// The width of a dialog.
@@ -70,26 +67,23 @@ fn look(response: &Response, kind: ButtonKind, enabled: bool) -> (egui::Color32,
     let fill = match kind {
         ButtonKind::Primary if !enabled => BG_RAISED,
         ButtonKind::Primary if pressed => ACCENT_FILL.lerp_to_gamma(SELECTION, PRIMARY_PRESSED),
-        ButtonKind::Primary if hovered => ACCENT_FILL.lerp_to_gamma(SELECTION, PRIMARY_HOVER),
         ButtonKind::Primary => ACCENT_FILL,
         ButtonKind::Secondary if pressed && enabled => BG_ACTIVE,
         ButtonKind::Secondary if hovered && enabled => BG_HOVER,
         ButtonKind::Secondary => BG_RAISED,
     };
+    // Under the pointer the primary button keeps its fill and takes an outline of the
+    // accent: a lighter fill would take its text under 4.5:1.
     let line = if response.has_focus() {
         focus
+    } else if kind == ButtonKind::Primary && enabled && hovered {
+        egui::Stroke::new(1.0, ACCENT)
     } else if kind == ButtonKind::Primary && enabled {
         egui::Stroke::new(1.0, fill)
     } else {
         egui::Stroke::new(1.0, LINE_STRONG)
     };
     (fill, line)
-}
-
-/// The colour of the primary button under the pointer, for the test of its contrast.
-#[must_use]
-pub fn primary_hover_fill() -> egui::Color32 {
-    ACCENT_FILL.lerp_to_gamma(SELECTION, PRIMARY_HOVER)
 }
 
 /// The colour of the primary button while it is pressed, for the test of its contrast.
