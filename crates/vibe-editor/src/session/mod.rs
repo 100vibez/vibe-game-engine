@@ -61,7 +61,7 @@ pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
 pub(crate) use picture::{Look, Visible};
 pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
-pub use project::ProjectTemplate;
+pub use project::{ProjectTemplate, NEW_PROJECT_START_SCENE};
 pub use rendering::{viewport_config, RenderSource};
 pub use scenes::{SaveOutcome, UnsavedScene};
 pub(crate) use tasks::clock;

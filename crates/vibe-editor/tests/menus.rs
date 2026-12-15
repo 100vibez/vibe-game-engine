@@ -136,6 +136,8 @@ fn req_editor_040_save_project_asks_for_a_file_for_each_new_scene_with_changes()
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir);
     let root = session.create_project(dir.path(), "Game").expect("created");
+    // The project's start scene is saved already (REQ-EDITOR-203): it is not asked about.
+    session.new_scene();
     session.create_entity("Cube");
     session.new_scene();
     session.new_scene();

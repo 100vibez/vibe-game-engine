@@ -26,4 +26,4 @@ The editor dropped recent projects whose folder was gone when it started, withou
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, named `req_editor_202_*`; criterion 1 by `req_editor_202_a_missing_project_stays_in_the_list` in `crates/vibe-editor/tests/session/projects.rs`. Criterion 2 by the screenshots of the pull request.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/project_browser.rs`, named `req_editor_202_*`; criterion 1 by `req_editor_202_a_missing_project_stays_in_the_list` in `crates/vibe-editor/tests/session/projects.rs`. Criterion 2 by the screenshots of the pull request.

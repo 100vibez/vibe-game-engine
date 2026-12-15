@@ -10,7 +10,7 @@ use std::time::Instant;
 use crate::project::{ProjectError, ProjectState};
 
 use super::jobs::{Job, Outcome};
-use super::project::{LoadedProject, ProjectTemplate};
+use super::project::LoadedProject;
 use super::tasks::QUIET_TIME;
 use super::toasts::{Toast, ToastLevel, ToastLink};
 use super::{EditorSession, NoticeLevel};
@@ -114,7 +114,7 @@ impl EditorSession {
     ) -> Result<(), ProjectError> {
         let loaded = loading.inspect_err(|error| self.open_failed(path, error))?;
         if replace {
-            self.replace_scenes_with(loaded, path, ProjectTemplate::SunAndSky);
+            self.replace_scenes_with(loaded, path);
         } else {
             self.adopt_project(loaded, path);
         }

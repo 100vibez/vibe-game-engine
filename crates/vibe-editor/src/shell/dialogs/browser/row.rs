@@ -31,6 +31,8 @@ const MISSING: &str = "Missing";
 /// How a row is drawn.
 pub(super) struct Look {
     pub selected: bool,
+    /// The colour of the project's picture.
+    pub colour: Color32,
     pub missing: bool,
     /// Every second row has a faint stripe.
     pub stripe: bool,
@@ -56,7 +58,7 @@ pub(super) fn show(
     response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, look.selected, name));
     paint_background(ui, rect, look, response.hovered());
     let inner = rect.shrink2(vec2(tokens::SPACE_12, 0.0));
-    picture(ui, inner.left_center(), name, look.missing);
+    picture(ui, inner.left_center(), name, look);
     let remove_shown = response.hovered() || look.selected || look.missing;
     let remove_rect = Rect::from_center_size(
         pos2(inner.right() - REMOVE_WIDTH / 2.0, rect.center().y),
@@ -107,17 +109,17 @@ fn paint_background(ui: &Ui, rect: Rect, look: &Look, hovered: bool) {
     }
 }
 
-/// The picture of a project: its initials on a tile of a colour chosen by its name, grey
-/// when its folder is gone.
-fn picture(ui: &Ui, left_centre: egui::Pos2, name: &str, missing: bool) {
+/// The picture of a project: its initials on a tile of its colour, grey when its folder is
+/// gone.
+fn picture(ui: &Ui, left_centre: egui::Pos2, name: &str, look: &Look) {
     let tile = Rect::from_min_size(
         pos2(left_centre.x, left_centre.y - PICTURE_SIZE / 2.0),
         vec2(PICTURE_SIZE, PICTURE_SIZE),
     );
-    let (fill, text) = if missing {
+    let (fill, text) = if look.missing {
         (tokens::BG_RAISED, tokens::TEXT_DISABLED)
     } else {
-        (fit::picture_colour(name), tokens::TEXT_ON_KIND)
+        (look.colour, tokens::TEXT_ON_KIND)
     };
     let painter = ui.painter();
     painter.rect_filled(tile, tokens::RADIUS_MENU, fill);

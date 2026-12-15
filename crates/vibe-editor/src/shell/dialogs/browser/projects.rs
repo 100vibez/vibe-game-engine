@@ -8,7 +8,7 @@ use egui::{pos2, vec2, Key, Modifiers, Rect, Ui, UiBuilder};
 use vibe_assets::project::has_project_file;
 
 use super::row::{self, Look, RowEvent};
-use super::search;
+use super::{fit, search};
 use crate::recent_projects::RecentProject;
 use crate::shell::theme::tokens;
 
@@ -93,6 +93,12 @@ pub(super) fn show(
         state.missing = Some(gone.map(|p| p.path.clone()).collect());
     }
     let visible = shown(projects, &state.search);
+    // Taken over the whole list, so that a search does not change them.
+    let colours = fit::picture_colours(projects.iter().map(|p| p.name.as_str()));
+    let colour_of = |project: &RecentProject| {
+        let at = projects.iter().position(|p| p.path == project.path);
+        at.map_or(tokens::KIND_OTHER, |at| colours[at])
+    };
     keep_selection(state, &visible);
     let header = Rect::from_min_size(rect.min, vec2(rect.width(), tokens::ROW_HEIGHT));
     let builder = UiBuilder::new()
@@ -115,7 +121,7 @@ pub(super) fn show(
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                if let Some(chosen) = rows(ui, state, &visible) {
+                if let Some(chosen) = rows(ui, state, &visible, &colour_of) {
                     action = Some(chosen);
                 }
             });
@@ -132,7 +138,12 @@ fn keep_selection(state: &mut ListState, visible: &[&RecentProject]) {
 }
 
 /// The rows of the projects shown.
-fn rows(ui: &mut Ui, state: &mut ListState, visible: &[&RecentProject]) -> Option<ListAction> {
+fn rows(
+    ui: &mut Ui,
+    state: &mut ListState,
+    visible: &[&RecentProject],
+    colour_of: &dyn Fn(&RecentProject) -> egui::Color32,
+) -> Option<ListAction> {
     ui.spacing_mut().item_spacing.y = ROW_GAP;
     let mut action = None;
     for (index, project) in visible.iter().enumerate() {
@@ -145,6 +156,7 @@ fn rows(ui: &mut Ui, state: &mut ListState, visible: &[&RecentProject]) -> Optio
         }
         let look = Look {
             selected,
+            colour: colour_of(project),
             missing: state.is_missing(&project.path),
             stripe: index % 2 == 1,
         };

@@ -28,7 +28,7 @@ The editor without a project showed a new untitled scene behind a bare "Open Pro
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, named `req_editor_200_*`, call `EditorShell::start`, as `window::run` does. `req_editor_005_window_presents_frames` in `crates/vibe-editor/tests/window.rs` runs it in a real window. The look by the screenshots of the pull request and the snapshot `project_browser_welcome`.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/project_browser.rs`, named `req_editor_200_*`, call `EditorShell::start`, as `window::run` does. `req_editor_005_window_presents_frames` in `crates/vibe-editor/tests/window.rs` runs it in a real window. The look by the screenshots of the pull request and the snapshot `project_browser_welcome`.
 
 ## Notes
 

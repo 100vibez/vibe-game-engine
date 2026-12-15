@@ -19,7 +19,7 @@ The browser listed each project as a plain button over a line of body text with 
 
 ## Acceptance criteria
 
-1. Each row shows, from the left: a picture of 36 points (the first letters of the first two words of the name on a colour of a kind chosen by the name), the name in Inter Medium and under it the folder in Small text, and at the right when the project was last opened ("2 hours ago").
+1. Each row shows, from the left: a picture of 36 points (the first letters of the first two words of the name on a colour of a kind: the one its name chooses, or else the next that no project above it in the list has, so that up to seven projects never share a colour), the name in Inter Medium and under it the folder in Small text, and at the right when the project was last opened ("2 hours ago").
 2. A folder too long for its row is cut in its middle with an ellipsis, keeping more of its end, so that the drive and the project's folder both show; the whole folder is the tooltip of the row's folder.
 3. When the browser opens, the first project is selected. A click selects a row; a double click, Enter or Open opens the selected project.
 4. Up and Down move the selection, Home and End go to the first and the last row, and the list scrolls to keep the selected row in view. These keys, and Enter, also work while the user types in the search.
@@ -30,7 +30,7 @@ The browser listed each project as a plain button over a line of body text with 
 
 ## Verification
 
-Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, named `req_editor_201_*`, and the unit test `req_editor_201_a_long_path_is_cut_in_its_middle_to_fit` in `crates/vibe-editor/src/shell/dialogs/browser/fit.rs`. Criteria 1, 6 and 8 by the snapshots `project_browser_*` and the screenshots of the pull request.
+Tests with `egui_kittest` in `crates/vibe-editor/tests/project_browser.rs` and `crates/vibe-editor/tests/dialogs.rs`, named `req_editor_201_*`, and the unit tests `req_editor_201_a_long_path_is_cut_in_its_middle_to_fit` and `req_editor_201_the_pictures_of_a_list_have_colours_of_their_own` in `crates/vibe-editor/src/shell/dialogs/browser/fit.rs`. Criteria 1, 6 and 8 by the snapshots `project_browser_*` and the screenshots of the pull request.
 
 ## Notes
 

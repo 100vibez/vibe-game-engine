@@ -12,15 +12,17 @@ const ELLIPSIS: char = '\u{2026}';
 /// project's folder, which tells two projects apart better than the start.
 const END_SHARE: f32 = 0.6;
 
-/// The colours of the pictures of projects, one chosen by the name: the colours of kinds,
-/// on which [`tokens::TEXT_ON_KIND`] has a contrast of 7:1 or more.
-const PICTURE_COLOURS: [Color32; 6] = [
+/// The colours of the pictures of projects: the colours of kinds, on each of which
+/// [`tokens::TEXT_ON_KIND`] has a contrast of 7:1 or more. The yellow of lights is left out,
+/// as it is close to the gold of folders.
+const PICTURE_COLOURS: [Color32; 7] = [
     tokens::KIND_MESH,
     tokens::KIND_CAMERA,
     tokens::KIND_SKY,
     tokens::KIND_CHARACTER,
     tokens::KIND_MATERIAL,
     tokens::KIND_FOLDER,
+    tokens::KIND_SOUND,
 ];
 
 /// `text` as it fits in `width` points in `font`: whole when it fits, and otherwise its
@@ -67,13 +69,36 @@ pub(super) fn initials(name: &str) -> String {
         .collect()
 }
 
-/// The colour of the picture of a project named `name`: always the same for one name.
-pub(super) fn picture_colour(name: &str) -> Color32 {
+/// Where the colour of a project named `name` is looked for first: always the same for one
+/// name.
+fn first_choice(name: &str) -> usize {
     // FNV-1a, which spreads short names that differ in one letter.
     let hash = name.bytes().fold(0x811c_9dc5_u32, |hash, byte| {
         (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
     });
-    PICTURE_COLOURS[hash as usize % PICTURE_COLOURS.len()]
+    hash as usize % PICTURE_COLOURS.len()
+}
+
+/// The colours of the pictures of the projects named `names`, in the order of the list.
+/// Each takes the colour its name chooses, or the next one that no project above it has,
+/// so that no two share a colour while there are colours left.
+pub(super) fn picture_colours<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<Color32> {
+    let mut taken = [false; PICTURE_COLOURS.len()];
+    let mut colours = Vec::new();
+    for name in names {
+        let first = first_choice(name);
+        let free = (0..PICTURE_COLOURS.len())
+            .map(|step| (first + step) % PICTURE_COLOURS.len())
+            .find(|&at| !taken[at]);
+        if let Some(at) = free {
+            taken[at] = true;
+        }
+        if taken.iter().all(|&used| used) {
+            taken = [false; PICTURE_COLOURS.len()];
+        }
+        colours.push(PICTURE_COLOURS[free.unwrap_or(first)]);
+    }
+    colours
 }
 
 #[cfg(test)]
@@ -88,9 +113,20 @@ mod tests {
         assert_eq!(initials(""), "");
     }
 
+    /// REQ-EDITOR-201: a name keeps its colour, and the projects of a list do not share one
+    /// while there are colours left.
     #[test]
-    fn a_name_keeps_its_colour() {
-        assert_eq!(picture_colour("Demo"), picture_colour("Demo"));
+    fn req_editor_201_the_pictures_of_a_list_have_colours_of_their_own() {
+        assert_eq!(picture_colours(["Demo"]), picture_colours(["Demo"]));
+        let names: Vec<String> = (0..PICTURE_COLOURS.len())
+            .map(|n| format!("P{n}"))
+            .collect();
+        let colours = picture_colours(names.iter().map(String::as_str));
+        for (at, colour) in colours.iter().enumerate() {
+            assert!(!colours[..at].contains(colour), "{at}");
+        }
+        let same = picture_colours(["Same", "Same"]);
+        assert_ne!(same[0], same[1], "even one name twice");
     }
 
     #[test]

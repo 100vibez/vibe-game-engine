@@ -119,8 +119,9 @@ impl EditorShell {
         self.show_browser_page(Page::Projects);
     }
 
-    /// Shows the project browser at its page of a new project, with a name suggested and the
-    /// location of [`EditorShell::new_project_location`].
+    /// Shows the project browser at its page of a new project, with a name suggested and, as
+    /// the location, the folder of the last project, or else the user's documents or home
+    /// folder.
     pub fn show_create_project(&mut self) {
         self.show_browser_page(Page::Create);
         let location = self.new_project_location();
