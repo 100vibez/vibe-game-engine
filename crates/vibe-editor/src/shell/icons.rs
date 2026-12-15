@@ -41,6 +41,8 @@ pub const TRANSFORM: char = '\u{e0a4}';
 pub const SCRIPT: char = '\u{e914}';
 /// A tag: `tag`.
 pub const TAG: char = '\u{e478}';
+/// A layer of tiles: `grid-nine`.
+pub const TILE_LAYER: char = '\u{ec8c}';
 
 // Kinds that a game names for its components (ADR-0094)
 
@@ -239,7 +241,7 @@ pub const CONSOLE: char = '\u{eae8}';
 pub const SELECT_HINT: char = '\u{e7c8}';
 
 /// Every icon: the name of its constant, its official name, and its code point.
-pub const ALL: [(&str, &str, char); 102] = [
+pub const ALL: [(&str, &str, char); 103] = [
     ("MESH", "cube", MESH),
     ("DIRECTIONAL_LIGHT", "sun", DIRECTIONAL_LIGHT),
     ("POINT_LIGHT", "lightbulb", POINT_LIGHT),
@@ -256,6 +258,7 @@ pub const ALL: [(&str, &str, char); 102] = [
     ("TRANSFORM", "arrows-out-cardinal", TRANSFORM),
     ("SCRIPT", "file-code", SCRIPT),
     ("TAG", "tag", TAG),
+    ("TILE_LAYER", "grid-nine", TILE_LAYER),
     ("GAME_COMPONENT", "puzzle-piece", GAME_COMPONENT),
     ("DOOR_OPEN", "door-open", DOOR_OPEN),
     ("KEY", "key", KEY),

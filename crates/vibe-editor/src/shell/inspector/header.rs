@@ -124,7 +124,10 @@ fn name_field(fields: &mut Fields<'_>, ui: &mut egui::Ui, entity: &EntityData) {
 /// own (REQ-EDITOR-214).
 pub(super) fn kind_of(entity: &EntityData) -> (char, egui::Color32, String) {
     let (icon, colour, kind) = engine_kind(entity);
-    if !matches!(kind, "Mesh" | "Sprite" | "Collider" | "Empty" | "Entity") {
+    if !matches!(
+        kind,
+        "Mesh" | "Sprite" | "Tile Layer" | "Collider" | "Empty" | "Entity"
+    ) {
         return (icon, colour, kind.to_owned());
     }
     let mut game = entity
@@ -137,8 +140,8 @@ pub(super) fn kind_of(entity: &EntityData) -> (char, egui::Color32, String) {
     }
 }
 
-/// The kind of an entity by the components of the engine. A character and a collider of 2D
-/// have the kinds of 3D.
+/// The kind of an entity by the components of the engine, in the order of the Hierarchy's
+/// kinds. A character and a collider of 2D have the kinds of 3D.
 fn engine_kind(entity: &EntityData) -> (char, egui::Color32, &'static str) {
     let has = |name: &str| entity.components.contains_key(name);
     let any = |names: &[&str]| names.iter().any(|name| has(name));
@@ -158,6 +161,8 @@ fn engine_kind(entity: &EntityData) -> (char, egui::Color32, &'static str) {
         (icons::MESH, tokens::KIND_MESH, "Mesh")
     } else if has("Sprite") {
         (icons::TEXTURE, tokens::KIND_TEXTURE, "Sprite")
+    } else if has("TileLayer") {
+        (icons::TILE_LAYER, tokens::KIND_TEXTURE, "Tile Layer")
     } else if any(&COLLIDERS) {
         (icons::COLLIDER, tokens::STATE_SUCCESS, "Collider")
     } else if entity.components.is_empty() {
