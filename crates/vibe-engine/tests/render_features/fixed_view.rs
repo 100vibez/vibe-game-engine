@@ -1,4 +1,4 @@
-//! A view of a fixed size in pixels, shown by a whole factor (REQ-RND-057).
+//! A view of a fixed size in pixels, shown by a whole factor (REQ-RND-064).
 //!
 //! The picture at the size of the view is the reference: in a larger window each of its pixels
 //! has to be a square of whole pixels with the same bytes.
@@ -140,7 +140,7 @@ impl Game2d {
 
     fn shoot(&mut self, (width, height): (u32, u32)) -> RgbaImage {
         self.renderer.resize(width, height);
-        let name = format!("req_rnd_057_{width}x{height}");
+        let name = format!("req_rnd_064_{width}x{height}");
         self.scene.shoot_with(&mut self.renderer, &name, 1).image
     }
 }
@@ -175,9 +175,9 @@ fn framed(
     })
 }
 
-// REQ-RND-057, criteria 1 to 3
+// REQ-RND-064, criteria 1 to 3
 #[test]
-fn req_rnd_057_each_pixel_of_the_view_is_a_square_of_whole_pixels_with_a_border() {
+fn req_rnd_064_each_pixel_of_the_view_is_a_square_of_whole_pixels_with_a_border() {
     let mut game = require_gpu!(Game2d::new(&fixed(BORDER)));
     game.fill();
     let view = game.shoot(VIEW);
@@ -189,9 +189,9 @@ fn req_rnd_057_each_pixel_of_the_view_is_a_square_of_whole_pixels_with_a_border(
     }
 }
 
-// REQ-RND-057, criterion 3
+// REQ-RND-064, criterion 3
 #[test]
-fn req_rnd_057_a_border_that_is_not_set_is_black() {
+fn req_rnd_064_a_border_that_is_not_set_is_black() {
     let view = FixedView::new(VIEW.0, VIEW.1);
     let config = RenderConfig {
         background: BACKGROUND,
@@ -205,9 +205,9 @@ fn req_rnd_057_a_border_that_is_not_set_is_black() {
     assert_same_bytes(&game.shoot((400, 100)), &expected, "a black border");
 }
 
-// REQ-RND-057, criterion 4
+// REQ-RND-064, criterion 4
 #[test]
-fn req_rnd_057_a_pixel_art_camera_fits_the_view_and_not_the_window() {
+fn req_rnd_064_a_pixel_art_camera_fits_the_view_and_not_the_window() {
     let mut game = require_gpu!(Game2d::new(&fixed(BORDER)));
     game.fill();
     let view = game.shoot(VIEW);
@@ -222,9 +222,9 @@ fn req_rnd_057_a_pixel_art_camera_fits_the_view_and_not_the_window() {
     }
 }
 
-// REQ-RND-057, criterion 5
+// REQ-RND-064, criterion 5
 #[test]
-fn req_rnd_057_a_smaller_window_shows_the_whole_view_made_smaller() {
+fn req_rnd_064_a_smaller_window_shows_the_whole_view_made_smaller() {
     let mut game = require_gpu!(Game2d::new(&fixed(BORDER)));
     game.fill();
     // The window, and the corner and the size of the view in it.
@@ -274,9 +274,9 @@ fn told(config: &RenderConfig, (width, height): (u32, u32)) -> CameraView {
     *app.world().resource::<CameraView>()
 }
 
-// REQ-RND-057, criterion 6
+// REQ-RND-064, criterion 6
 #[test]
-fn req_rnd_057_a_click_finds_the_pixel_of_the_art_under_it() {
+fn req_rnd_064_a_click_finds_the_pixel_of_the_art_under_it() {
     let config = fixed(BORDER);
     let mut game = require_gpu!(Game2d::new(&config));
     game.spawn(sprite("art.png").with_anchor([0.0, 0.0]), at(-20.0, 12.0));
@@ -312,9 +312,9 @@ fn req_rnd_057_a_click_finds_the_pixel_of_the_art_under_it() {
     }
 }
 
-// REQ-RND-057, criterion 7
+// REQ-RND-064, criterion 7
 #[test]
-fn req_rnd_057_texts_and_menus_are_drawn_at_the_size_of_the_window() {
+fn req_rnd_064_texts_and_menus_are_drawn_at_the_size_of_the_window() {
     let window = (481, 271);
     let picture = |config: &RenderConfig| {
         let mut game = Game2d::new(config)?;

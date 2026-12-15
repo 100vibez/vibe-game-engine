@@ -1,4 +1,4 @@
-//! A picture of a fixed size in pixels, shown in the window by a whole factor (REQ-RND-057,
+//! A picture of a fixed size in pixels, shown in the window by a whole factor (REQ-RND-064,
 //! `docs/decisions/ADR-0077-fixed-view.md`).
 
 use glam::Vec2;

@@ -361,9 +361,9 @@ mod tests {
         FrameBuilder::new(config, &world, Reads::NOTHING).0.plan()
     }
 
-    // REQ-RND-057, criterion 1
+    // REQ-RND-064, criterion 1
     #[test]
-    fn req_rnd_057_a_fixed_view_adds_one_pass_that_shows_it_with_the_nearest_pixel() {
+    fn req_rnd_064_a_fixed_view_adds_one_pass_that_shows_it_with_the_nearest_pixel() {
         let view = FixedView::new(320, 180).with_border([255, 0, 0]);
         let passes = passes_of(&fixed(view)).expect("the frame is put together");
         assert_eq!(passes, ["background", "scale", "tonemap"]);

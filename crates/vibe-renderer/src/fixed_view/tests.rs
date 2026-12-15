@@ -2,9 +2,9 @@ use super::*;
 
 const VIEW: FixedView = FixedView::new(320, 180);
 
-// REQ-RND-057, criterion 2
+// REQ-RND-064, criterion 2
 #[test]
-fn req_rnd_057_the_factor_is_the_largest_whole_number_that_fits() {
+fn req_rnd_064_the_factor_is_the_largest_whole_number_that_fits() {
     let cases = [
         ((320, 180), 1.0),
         ((639, 359), 1.0),
@@ -39,9 +39,9 @@ fn req_rnd_057_the_factor_is_the_largest_whole_number_that_fits() {
     }
 }
 
-// REQ-RND-057, criterion 3
+// REQ-RND-064, criterion 3
 #[test]
-fn req_rnd_057_the_picture_is_in_the_middle_at_whole_pixels() {
+fn req_rnd_064_the_picture_is_in_the_middle_at_whole_pixels() {
     let cases = [
         ((320, 180), [0.0, 0.0]),
         ((1280, 720), [0.0, 0.0]),
@@ -68,9 +68,9 @@ fn req_rnd_057_the_picture_is_in_the_middle_at_whole_pixels() {
     }
 }
 
-// REQ-RND-057, criterion 5
+// REQ-RND-064, criterion 5
 #[test]
-fn req_rnd_057_a_smaller_window_shows_the_whole_picture_made_smaller() {
+fn req_rnd_064_a_smaller_window_shows_the_whole_picture_made_smaller() {
     let cases = [
         // Too narrow: the width fills the window, and the height has a border.
         ((160, 180), 0.5, [0.0, 45.0]),
@@ -95,7 +95,7 @@ fn req_rnd_057_a_smaller_window_shows_the_whole_picture_made_smaller() {
 }
 
 #[test]
-fn req_rnd_057_the_border_is_black_unless_it_is_set() {
+fn req_rnd_064_the_border_is_black_unless_it_is_set() {
     assert_eq!(VIEW.border, [0, 0, 0]);
     assert_eq!(VIEW.with_border([1, 2, 3]).border, [1, 2, 3]);
     assert_eq!(VIEW.with_border([1, 2, 3]).width, 320);

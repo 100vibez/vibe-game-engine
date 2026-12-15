@@ -122,7 +122,7 @@ The smaller the window, the more the view can grow: it is always less than (N + 
 
 ### A view of a fixed size
 
-`PixelArtView` keeps the art sharp while sprites are not turned. A sprite that turns, or grows by a part, still has its own pixels at any angle, and they are smaller than those of the rest. A **fixed view** draws the whole picture at a size in pixels, such as 320 × 180, and shows it as large as whole pixels allow, with a border around it ([REQ-RND-057](../requirements/rendering/REQ-RND-057.md), [ADR-0077](../decisions/ADR-0077-fixed-view.md)). Each pixel of that picture is a square of N × N pixels of the window, whatever is drawn in it:
+`PixelArtView` keeps the art sharp while sprites are not turned. A sprite that turns, or grows by a part, still has its own pixels at any angle, and they are smaller than those of the rest. A **fixed view** draws the whole picture at a size in pixels, such as 320 × 180, and shows it as large as whole pixels allow, with a border around it ([REQ-RND-064](../requirements/rendering/REQ-RND-064.md), [ADR-0077](../decisions/ADR-0077-fixed-view.md)). Each pixel of that picture is a square of N × N pixels of the window, whatever is drawn in it:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -170,11 +170,12 @@ Nothing of the cells beside a `rect` shows at its edges, however the picture is 
 
 | What | What is drawn |
 |---|---|
-| No `picture`, or one that is not loaded yet or failed | White in place of the picture, as for a `Material`, so the sprite shows its `color`. It has the size of its `rect`, and is one pixel large without one |
+| A `picture` that is not loaded yet, or none and a `SpriteAnimation` whose [sheet](sheets.md) is not loaded yet | Nothing. The sprite appears with its picture |
+| No `picture`, or one that failed | White in place of the picture, as for a `Material`, so the sprite shows its `color`. It has the size of its `rect`, and is one pixel large without one |
 | A `rect` that reaches out of the picture | The size stays that of the `rect`, and the pixels at the edge of the picture go on. The log says it once for each picture |
 | `pixels_per_unit` that is not a finite number above 0, a `rect` without a width or a height, an `anchor`, a `color` or a transform with a number that is not finite | Nothing. The log says it once for the entity |
 
-To hide a sprite until its picture is there, look at the mark `WaitingForAssets` ([Whether an asset is loaded](basics.md#whether-an-asset-is-loaded)). The handle of the picture is in `SpriteAssets`.
+To know whether a sprite waits, look at the mark `WaitingForAssets` ([Whether an asset is loaded](basics.md#whether-an-asset-is-loaded)). The handle of the picture is in `SpriteAssets`.
 
 ## Motion
 

@@ -419,9 +419,9 @@ mod tests {
         assert_eq!(config.validate(), Err(ConfigError::InvalidOutputScale));
     }
 
-    // REQ-RND-057, criterion 1
+    // REQ-RND-064, criterion 1
     #[test]
-    fn req_rnd_057_a_fixed_view_is_drawn_at_its_own_size_and_needs_one() {
+    fn req_rnd_064_a_fixed_view_is_drawn_at_its_own_size_and_needs_one() {
         let fixed = |width, height| RenderConfig {
             smoothing: Smoothing::FixedView(crate::FixedView::new(width, height)),
             ..RenderConfig::for_2d()

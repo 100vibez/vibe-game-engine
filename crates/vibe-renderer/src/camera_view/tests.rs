@@ -153,9 +153,9 @@ fn req_rnd_042_a_picture_without_a_size_gives_finite_numbers() {
     }
 }
 
-// REQ-RND-057, criterion 6
+// REQ-RND-064, criterion 6
 #[test]
-fn req_rnd_057_a_picture_shown_by_a_factor_maps_points_of_the_window() {
+fn req_rnd_064_a_picture_shown_by_a_factor_maps_points_of_the_window() {
     let picture = Vec2::new(320.0, 180.0);
     for (name, camera) in cameras() {
         let alone = CameraView::new(&camera, turned(), picture);
