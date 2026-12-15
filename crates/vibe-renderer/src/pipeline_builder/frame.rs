@@ -402,6 +402,7 @@ fn create_targets(graph: &mut RenderGraph, plan: &FramePlan, reads: Reads) -> Fr
         emissive: None,
         bloom: None,
         exposure: None,
+        local_exposure: None,
     }
 }
 
