@@ -10,6 +10,7 @@ use crate::csm::CsmConfig;
 use crate::fixed_view::FixedView;
 use crate::fxaa::FxaaSettings;
 use crate::game_feature::GameFeature;
+use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier};
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -170,6 +171,18 @@ pub enum Exposure {
     /// Only the exposure in stops of the output.
     #[default]
     Fixed,
+}
+
+/// An exposure of their own for the parts of the picture that are far brighter than the
+/// rest, such as a daylit window seen from a room (ADR-0125).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum LocalExposure {
+    /// The bright regions, found in a bilateral grid of the brightness, are made darker;
+    /// the detail in them stays.
+    BilateralGrid(LocalExposureSettings),
+    /// One exposure for the whole picture.
+    #[default]
+    None,
 }
 
 /// A glow around bright parts of the picture.

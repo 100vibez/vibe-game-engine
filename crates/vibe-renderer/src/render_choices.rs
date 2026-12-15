@@ -6,10 +6,11 @@ use serde::{Deserialize, Serialize};
 use crate::bloom::BloomSettings;
 use crate::contact_shadows::ContactShadowSettings;
 use crate::fxaa::FxaaSettings;
+use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
-    Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
+    Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -109,6 +110,9 @@ pub struct RenderChoices {
     pub smoothing: SmoothingChoice,
     /// How bright the picture is made.
     pub exposure: ExposureChoice,
+    /// An exposure of their own for parts far brighter than the rest, such as a daylit
+    /// window seen from a room.
+    pub local_exposure: bool,
     /// A glow around bright parts.
     pub bloom: bool,
     /// The curve that turns the light of the picture into colours for the display.
@@ -131,6 +135,7 @@ impl Default for RenderChoices {
             aerial_perspective: true,
             smoothing: SmoothingChoice::Off,
             exposure: ExposureChoice::Fixed,
+            local_exposure: false,
             bloom: false,
             tonemapping: Tonemapping::ACES,
         }
@@ -140,7 +145,7 @@ impl Default for RenderChoices {
 impl RenderChoices {
     /// The choices that a new project starts with: shadows of the high tier, light that
     /// bounces in probes, ambient occlusion and reflections of the medium tier, contact
-    /// shadows, bloom and temporal smoothing.
+    /// shadows, local exposure, bloom and temporal smoothing.
     #[must_use]
     pub fn for_new_project() -> Self {
         Self {
@@ -151,6 +156,7 @@ impl RenderChoices {
             contact_shadows: true,
             reflections: Quality::Medium,
             smoothing: SmoothingChoice::Temporal,
+            local_exposure: true,
             bloom: true,
             ..Self::default()
         }
@@ -201,6 +207,11 @@ impl RenderChoices {
         } else {
             AerialPerspective::None
         };
+        self.apply_post_processing(config);
+    }
+
+    /// Puts the choices from smoothing to tone mapping into the slots of `config`.
+    fn apply_post_processing(&self, config: &mut RenderConfig) {
         config.smoothing = match self.smoothing {
             SmoothingChoice::Off => Smoothing::None,
             SmoothingChoice::Fast => Smoothing::Fast(FxaaSettings::default()),
@@ -209,6 +220,11 @@ impl RenderChoices {
         config.exposure = match self.exposure {
             ExposureChoice::Fixed => Exposure::Fixed,
             ExposureChoice::Adapting => Exposure::Adapting(AutoExposure::default()),
+        };
+        config.local_exposure = if self.local_exposure {
+            LocalExposure::BilateralGrid(LocalExposureSettings::default())
+        } else {
+            LocalExposure::None
         };
         config.bloom = if self.bloom {
             Bloom::Glow(BloomSettings::default())
@@ -243,6 +259,7 @@ mod tests {
             occlusion: Occlusion::ScreenSpace(QualityTier::Medium.ssao_settings()),
             contact_shadows: ContactShadows::ScreenSpace(ContactShadowSettings::default()),
             reflections: Reflections::ScreenSpace(QualityTier::Medium.ssr_settings()),
+            local_exposure: LocalExposure::BilateralGrid(LocalExposureSettings::default()),
             bloom: Bloom::Glow(BloomSettings::default()),
             smoothing: Smoothing::Temporal,
             ..Default::default()
@@ -286,6 +303,19 @@ mod tests {
         let off: RenderChoices =
             serde_json::from_str(r#"{ "aerial_perspective": false }"#).expect("the choice is read");
         assert_eq!(off.config().aerial_perspective, AerialPerspective::None);
+    }
+
+    // REQ-RND-075, criterion 5
+    #[test]
+    fn req_rnd_075_local_exposure_is_a_choice_of_new_projects() {
+        assert_eq!(RenderConfig::default().local_exposure, LocalExposure::None);
+        let read: RenderChoices =
+            serde_json::from_str(r#"{ "local_exposure": true }"#).expect("the choice is read");
+        assert_eq!(
+            read.config().local_exposure,
+            LocalExposure::BilateralGrid(LocalExposureSettings::default())
+        );
+        assert!(RenderChoices::for_new_project().local_exposure);
     }
 
     // REQ-RND-052, criterion 3
