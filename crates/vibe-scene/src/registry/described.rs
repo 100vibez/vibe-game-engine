@@ -1,7 +1,7 @@
 //! The descriptions of registered component types, which a game writes for the editor
 //! (ADR-0028).
 
-use vibe_renderer::{ScreenPlace, TextAlign, TextFacing, TextUnits};
+use vibe_renderer::{ScreenPlace, SpriteFacing, TextAlign, TextFacing, TextUnits};
 
 use super::ComponentRegistry;
 use crate::component_types::{ComponentType, ComponentTypes, FieldKind};
@@ -112,10 +112,7 @@ impl ComponentRegistry {
                 .unit("illuminance", LUX)
                 .unit("rotation", DEGREES),
         );
-        let sprite = ComponentType::of::<Sprite>("Sprite")
-            .field("picture", FieldKind::asset(&PICTURES))
-            .field("color", FieldKind::Colour);
-        self.describe(sprite);
+        self.describe(sprite(ComponentType::of::<Sprite>("Sprite")));
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
         self.describe(
             on_screen
@@ -150,6 +147,18 @@ fn material() -> ComponentType {
         material = material.field(picture, FieldKind::asset(&PICTURES));
     }
     material
+}
+
+/// A sprite: its picture, its colour and where it is turned to.
+fn sprite(kind: ComponentType) -> ComponentType {
+    let facings = [
+        SpriteFacing::Entity,
+        SpriteFacing::Camera,
+        SpriteFacing::CameraUpright,
+    ];
+    kind.field("picture", FieldKind::asset(&PICTURES))
+        .field("color", FieldKind::Colour)
+        .field("facing", FieldKind::choice_of(&facings))
 }
 
 /// The fields of the look of a text, which both text components have.
@@ -234,6 +243,15 @@ mod tests {
         assert_eq!(sprite.kind_of("color"), Some(&FieldKind::Colour));
         let picture = FieldKind::asset(&PICTURES);
         assert_eq!(sprite.kind_of("picture"), Some(&picture));
+        let facings = [
+            SpriteFacing::Entity,
+            SpriteFacing::Camera,
+            SpriteFacing::CameraUpright,
+        ];
+        assert_eq!(
+            sprite.kind_of("facing"),
+            Some(&FieldKind::choice_of(&facings))
+        );
     }
 
     #[test]

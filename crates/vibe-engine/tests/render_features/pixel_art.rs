@@ -425,3 +425,23 @@ fn req_rnd_051_a_camera_of_the_caller_is_drawn_exactly_where_it_is() {
     }
     assert_same_bytes(&seen[0], &seen[1], "the view of the editor");
 }
+
+// REQ-RND-068, criterion 7
+#[test]
+fn req_rnd_068_a_sprite_that_faces_the_camera_is_on_the_grid_of_the_art() {
+    let mut view = require_gpu!(View::new(RenderConfig::for_2d()));
+    // The camera looks along -X, so its right is -Z. The sprite is 3.3 pixels of the art to
+    // the right of it and 2.2 down, as `odd.png` in the first test, and is turned away.
+    let turned = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+    let camera = Transform::from_position(Vec3::new(10.0, 0.0, 0.0)).with_rotation(turned);
+    view.put(view.camera, camera);
+    let odd = sprite("odd.png").with_facing(SpriteFacing::Camera);
+    let place = Transform::from_position(Vec3::new(0.0, -2.2, -3.3) / UNIT);
+    let place = place.with_rotation(Quat::from_rotation_y(0.4));
+    view.renderer.world_mut().spawn((odd, place));
+    let ((size, scale), _) = sizes_and_looks().next().expect("a size");
+    view.renderer.resize(size.0, size.1);
+    let shown = view.shoot("facing");
+    let expected = squares_of(ODD, size, scale, [-4, -6]);
+    assert_same_bytes(&shown, &expected, "a sprite that faces a turned camera");
+}

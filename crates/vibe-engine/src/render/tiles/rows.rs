@@ -80,6 +80,7 @@ impl Axes {
             rect: rect.map(|number| u16::try_from(number).unwrap_or(u16::MAX)),
             color,
             picture: 0,
+            facing: 0,
         }
     }
 }
