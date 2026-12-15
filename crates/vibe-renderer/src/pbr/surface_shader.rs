@@ -33,6 +33,9 @@ const AIR_VOLUME: &str = include_str!("../shaders/surface/air_volume.wgsl");
 const AIR_NONE: &str = include_str!("../shaders/surface/air_none.wgsl");
 const AIR_RANGE: &str = include_str!("../shaders/air_range.wgsl");
 const PROBES: &str = include_str!("../shaders/probes.wgsl");
+const PROBES_GRID: &str = include_str!("../shaders/probes_grid.wgsl");
+const PROBES_VOLUMES: &str = include_str!("../shaders/probes_volumes.wgsl");
+const INDIRECT_PROBE_VOLUMES: &str = include_str!("../shaders/surface/indirect_probe_volumes.wgsl");
 const PROBE_COMMON: &str = include_str!("../shaders/probe_common.wgsl");
 const REFLECTIONS_PROBES: &str = include_str!("../shaders/surface/reflections_probes.wgsl");
 const REFLECTIONS_NONE: &str = include_str!("../shaders/surface/reflections_none.wgsl");
@@ -54,6 +57,8 @@ pub struct SurfaceShader {
     pub occlusion: bool,
     /// Probes of indirect light.
     pub probes: bool,
+    /// Volumes of probes, read before the grid (ADR-0119). Only with `probes`.
+    pub probe_volumes: bool,
     /// The volume of the air between the camera and the surfaces.
     pub air: bool,
     /// Reflection probes, which cover the mirrored sky inside their boxes (ADR-0095).
@@ -87,7 +92,13 @@ impl SurfaceShader {
             pick(self.occlusion, OCCLUSION_SCREEN_SPACE, OCCLUSION_NONE),
         ];
         if self.probes {
-            parts.extend([INDIRECT_PROBES, PROBES, PROBE_COMMON]);
+            parts.push(INDIRECT_PROBES);
+            if self.probe_volumes {
+                parts.extend([INDIRECT_PROBE_VOLUMES, PROBES_VOLUMES]);
+            } else {
+                parts.push(PROBES_GRID);
+            }
+            parts.extend([PROBES, PROBE_COMMON]);
         } else {
             parts.push(INDIRECT_SKY_ONLY);
         }
@@ -129,8 +140,8 @@ impl SurfaceShader {
     }
 
     /// The bindings of group 6: fog (0), ambient occlusion (1), the shadows of lamps (2, 3
-    /// and 9), the probes (4 to 8), the volume of the air (10, 11) and the reflection probes
-    /// (12 to 14).
+    /// and 9), the probes (4 to 8) and their volumes (15), the volume of the air (10, 11) and
+    /// the reflection probes (12 to 14).
     #[must_use]
     pub fn effect_entries(self) -> Vec<BindGroupLayoutEntry> {
         let mut entries = vec![entry(0, UNIFORM)];
@@ -148,6 +159,9 @@ impl SurfaceShader {
             entries.push(entry(6, texture(FILTERED, D2)));
             entries.push(entry(7, texture(FILTERED, D2)));
             entries.push(entry(8, FILTERING));
+        }
+        if self.probes && self.probe_volumes {
+            entries.push(entry(15, STORAGE));
         }
         if self.air {
             entries.push(entry(10, texture(FILTERED, D3)));
@@ -215,9 +229,9 @@ mod tests {
         SurfaceEntry::Text,
     ];
 
-    /// All 128 choices.
+    /// All 256 choices.
     fn every_key() -> impl Iterator<Item = SurfaceShader> {
-        (0..128_u8).map(|bits| SurfaceShader {
+        (0..=255_u8).map(|bits| SurfaceShader {
             sun_shadows: bits & 1 != 0,
             lamp_shadows: bits & 2 != 0,
             contact_shadows: bits & 4 != 0,
@@ -225,6 +239,7 @@ mod tests {
             probes: bits & 16 != 0,
             air: bits & 32 != 0,
             reflection_probes: bits & 64 != 0,
+            probe_volumes: bits & 128 != 0,
         })
     }
 

@@ -128,6 +128,7 @@ pub(crate) fn surface_groups(
             .map(|(maps, matrices)| (maps, matrices, samplers.shadow)),
         probes: chosen(shader.probes, made.probes.as_ref(), "probes")?
             .map(|probes| (probes, samplers.probes)),
+        probe_volumes: shader.probe_volumes,
         air: chosen(shader.air, made.air.as_ref(), "air volume")?
             .map(|(volume, sampler)| (&**volume, &**sampler)),
         reflections: chosen(

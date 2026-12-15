@@ -41,6 +41,7 @@ mod pixel_art;
 mod post_processing;
 mod probe_grid;
 mod probe_history;
+mod probe_volumes;
 mod read_once;
 mod reference;
 mod reflection_probes;

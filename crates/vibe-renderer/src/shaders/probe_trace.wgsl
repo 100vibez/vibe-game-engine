@@ -61,6 +61,7 @@ const MAX_LAMPS_PER_RAY: u32 = 64u;
 @group(0) @binding(2) var probe_light: texture_2d<f32>;
 @group(0) @binding(3) var probe_depth: texture_2d<f32>;
 @group(0) @binding(4) var probe_sampler: sampler;
+@group(0) @binding(5) var<storage, read> probe_volumes: array<ProbeVolume>;
 @group(1) @binding(0) var<storage, read> nodes: array<Node>;
 @group(1) @binding(1) var<storage, read> triangles: array<Triangle>;
 // Light that arrives (rgb) and distance (a). The distance is negative for a back.
@@ -220,12 +221,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     let ray = slot % probe_grid.rays;
-    let probe_count = u32(probe_grid.count.x * probe_grid.count.y * probe_grid.count.z);
-    let index = (probe_grid.first_probe + slot / probe_grid.rays) % probe_count;
-    let cell = cell_of_probe(index);
+    let order = (probe_grid.first_probe + slot / probe_grid.rays) % measured_probes();
+    let index = probe_in_order(order);
+    let place = probe_place(index);
     let state = probe_states[index];
     let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
-    let origin = (vec3<f32>(cell) + offset) * probe_grid.spacing;
+    let origin = probe_position(place, offset);
     // The number of this measurement of the probe chooses the turn of its rays and the lamps
     // that they look at, so that they do not depend on the frame in which it is made.
     let measured = measurement(index);
@@ -244,7 +245,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let t = triangles[hit.triangle];
     let normal = normalize(cross(t.edge1, t.edge2));
-    let position = origin + direction * hit.distance + normal * 0.002 * probe_grid.spacing;
+    let position = origin + direction * hit.distance + normal * 0.002 * place.spacing;
     let albedo = unpack4x8unorm(t.albedo).rgb;
     let seed = (index * probe_grid.rays + ray) * 31u + measured * 1013u;
     let direct = direct_light(position, normal, seed);

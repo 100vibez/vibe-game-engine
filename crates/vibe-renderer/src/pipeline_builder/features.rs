@@ -37,6 +37,8 @@ pub struct FrameFeatures {
     /// The reflection probes, from [`Self::draw_reflection_probes`] on.
     reflection_probes: Option<ReflectionProbes>,
     draws_reflection_probes: bool,
+    /// Whether surfaces read volumes of probes, from [`Self::read_probe_volumes`] on.
+    reads_probe_volumes: bool,
     /// The air between the camera and the surfaces, when a lit surface reads it.
     air: Option<AirVolume>,
     /// In the place of the surface, when no solid objects are drawn.
@@ -79,6 +81,12 @@ impl FrameFeatures {
     /// there. A scene without a probe does not pay for them (ADR-0095).
     pub fn draw_reflection_probes(&mut self) -> bool {
         !std::mem::replace(&mut self.draws_reflection_probes, true)
+    }
+
+    /// Puts the reading of volumes of probes into the shader of surfaces, and returns whether
+    /// it was not there. A scene without a volume does not pay for it (ADR-0119).
+    pub fn read_probe_volumes(&mut self) -> bool {
+        !std::mem::replace(&mut self.reads_probe_volumes, true)
     }
 
     /// Puts the pass for texts in the world into the frames that are put together from now on,
@@ -195,9 +203,11 @@ impl FrameFeatures {
     /// surfaces, and read by every lit one.
     fn update_reflection_probes(&mut self, config: &RenderConfig, solid: bool) -> SurfaceShader {
         let probes = self.draws_reflection_probes && solid;
+        let base = surface_shader(config);
         let shader = SurfaceShader {
             reflection_probes: probes,
-            ..surface_shader(config)
+            probe_volumes: base.probes && self.reads_probe_volumes,
+            ..base
         };
         set(&mut self.reflection_probes, probes.then_some(shader));
         shader
@@ -334,6 +344,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         // A version of the game delivers the same texture as the engine's.
         occlusion: config.occlusion != Occlusion::None,
         probes: config.indirect_light == IndirectLight::Probes,
+        probe_volumes: false,
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
         reflection_probes: false,
     }
