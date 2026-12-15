@@ -9,7 +9,7 @@
 
 struct AirParams {
     // The place of the picture that a column of the volume goes through is turned into a
-    // direction with this matrix: the inverse of the camera's view and projection.
+    // column with this matrix: the inverse of the camera's view and projection.
     inverse_view_proj: mat4x4<f32>,
     // The place of the camera in the world, in metres (xyz).
     camera: vec4<f32>,
@@ -47,13 +47,26 @@ fn air_at(height: f32) -> Media {
     return Media(rayleigh, mie, rayleigh + vec3<f32>(mie), extinction);
 }
 
-/// The direction of the view through the middle of a column of the volume.
-fn column_direction(column: vec2<u32>) -> vec3<f32> {
+/// A column of the volume: where it starts and the direction it goes in.
+struct Column {
+    start: vec3<f32>,
+    direction: vec3<f32>,
+}
+
+/// The column of the view through the middle of a texel of the volume. In perspective it
+/// starts at the camera. In an orthographic view the columns are parallel, along the view, and
+/// each starts on the plane of the camera, so that it holds the air between that plane and the
+/// surfaces behind it (REQ-RND-055).
+fn column_of(texel: vec2<u32>) -> Column {
     let size = vec2<f32>(params.size.xy);
-    let uv = (vec2<f32>(column) + 0.5) / size;
+    let uv = (vec2<f32>(texel) + 0.5) / size;
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    let inside = params.inverse_view_proj * vec4<f32>(ndc, 0.5, 1.0);
-    return normalize(inside.xyz / inside.w - params.camera.xyz);
+    let near = params.inverse_view_proj * vec4<f32>(ndc, 0.0, 1.0);
+    let far = params.inverse_view_proj * vec4<f32>(ndc, 1.0, 1.0);
+    let first = near.xyz / near.w;
+    let direction = normalize(far.xyz / far.w - first);
+    let start = first - direction * dot(first - params.camera.xyz, direction);
+    return Column(start, direction);
 }
 
 /// The factor that turns the light of a sun of 1 at the top of the air into the light of the
@@ -70,12 +83,13 @@ fn fill(@builtin(global_invocation_id) id: vec3<u32>) {
     if id.x >= size.x || id.y >= size.y {
         return;
     }
-    let direction = column_direction(id.xy);
+    let column = column_of(id.xy);
+    let direction = column.direction;
     let has_air = params.sun.w > 0.0;
     let sun = select(vec3<f32>(0.0, 1.0, 0.0), normalize(params.sun.xyz), has_air);
     let scale = select(0.0, sun_scale(sun), has_air);
-    // The camera above the ground at y = 0, in kilometres.
-    let start = vec3<f32>(0.0, BOTTOM + max(params.camera.y * 0.001, 0.0), 0.0);
+    // The start of the column above the ground at y = 0, in kilometres.
+    let start = vec3<f32>(0.0, BOTTOM + max(column.start.y * 0.001, 0.0), 0.0);
     let c = dot(direction, sun);
     let phases = vec2<f32>(rayleigh_phase(c), mie_phase(c));
     var light = vec3<f32>(0.0);

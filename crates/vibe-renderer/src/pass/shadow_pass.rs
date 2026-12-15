@@ -18,7 +18,7 @@ use wgpu::{
     TextureViewDescriptor, TextureViewDimension,
 };
 
-use crate::csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
+use crate::csm::{cascade_center, Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
@@ -259,7 +259,14 @@ impl Node for ShadowPass {
                 state.kept = Default::default();
             }
             state.frame = table.frame();
-            let eye = resources.camera_position;
+            // What an orthographic camera shows does not depend on how far back it stands
+            // (REQ-RND-058).
+            let bounds = table.objects().iter().map(|object| object.bounds);
+            let (view, projection) = (
+                resources.camera_view,
+                resources.camera_projection_unjittered,
+            );
+            let eye = cascade_center(view, projection, resources.camera_position, bounds);
             let cascades: Vec<_> = config
                 .reaches()
                 .into_iter()
