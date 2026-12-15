@@ -90,18 +90,21 @@ fn req_editor_100_the_bar_holds_the_menus_the_play_controls_and_the_right_side()
 
     let play = rect_of(&harness, "Play");
     let stop = rect_of(&harness, "Stop");
-    let middle = f32::midpoint(play.left(), stop.right());
+    // The last of the group (REQ-EDITOR-268).
+    let restart = rect_of(&harness, "Restart Scene");
+    assert_eq!(restart.left(), stop.right(), "Restart Scene follows Stop");
+    let middle = f32::midpoint(play.left(), restart.right());
     assert!((middle - bar.center().x).abs() <= 1.0, "centred: {middle}");
     assert!(play.left() > right_of_menus);
 
     let project = rect_of(&harness, "No project");
     let build = rect_of(&harness, BUILD);
     let settings = rect_of(&harness, "Settings");
-    for rect in [play, stop, project, build, settings] {
+    for rect in [play, stop, restart, project, build, settings] {
         assert!(in_bar(rect), "{rect:?} is in the bar {bar:?}");
     }
     assert!(
-        stop.right() < project.left(),
+        restart.right() < project.left(),
         "the project follows the play controls"
     );
     assert!(project.right() <= build.left(), "Build follows the project");
@@ -126,7 +129,7 @@ fn req_editor_101_play_pause_resume_and_stop() {
     let dir = TempDir::new().expect("temp dir");
     let empty = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
     let without_scene = harness_of(EditorShell::new(empty));
-    for label in ["Play", "Pause", "Stop"] {
+    for label in ["Play", "Pause", "Stop", "Restart Scene"] {
         assert!(is_disabled(&without_scene, label), "{label}");
         let rect = rect_of(&without_scene, label);
         assert_eq!(rect.size(), egui::vec2(30.0, 24.0), "{label}");
@@ -175,6 +178,12 @@ fn req_editor_101_the_tooltips_give_the_name_the_key_and_why() {
     click(&mut harness, "Play");
     assert!(tooltip_says(&mut harness, "Pause", "Pause (F6)"));
     assert!(tooltip_says(&mut harness, "Stop", "Stop (Shift+F5)"));
+    // Without a game in the Viewport (REQ-EDITOR-268).
+    assert!(tooltip_says(
+        &mut harness,
+        "Restart Scene",
+        "in place of a new Play"
+    ));
     assert!(tooltip_says(
         &mut harness,
         "Play",

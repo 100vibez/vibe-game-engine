@@ -48,6 +48,8 @@ pub(super) enum Action {
     PauseOrResume,
     /// Leave play mode.
     Stop,
+    /// Spawn the scene of the game in the Viewport again (REQ-EDITOR-268).
+    RestartScene,
     /// Show the pane if it is hidden, and hide it if it is shown.
     TogglePane(Pane),
     ResetLayout,
@@ -66,7 +68,7 @@ const COMMAND_ALT: Modifiers = Modifiers::COMMAND.plus(Modifiers::ALT);
 /// Every shortcut and its action. A shortcut with Shift or Alt comes before the same key
 /// without it, because egui lets a shortcut match when more modifiers are held. Quit's key
 /// is macOS's ([`Action::is_of_this_system`]).
-const SHORTCUTS: [(Modifiers, Key, Action); 22] = [
+const SHORTCUTS: [(Modifiers, Key, Action); 23] = [
     (COMMAND_ALT, Key::S, Action::SaveProject),
     (COMMAND_SHIFT, Key::N, Action::NewProject),
     (COMMAND_SHIFT, Key::O, Action::OpenProject),
@@ -83,6 +85,7 @@ const SHORTCUTS: [(Modifiers, Key, Action); 22] = [
     (Modifiers::COMMAND, Key::V, Action::Paste),
     (Modifiers::COMMAND, Key::D, Action::Duplicate),
     (Modifiers::COMMAND, Key::A, Action::SelectAll),
+    (COMMAND_SHIFT, Key::F5, Action::RestartScene),
     (Modifiers::SHIFT, Key::F5, Action::Stop),
     (Modifiers::NONE, Key::F5, Action::Play),
     (Modifiers::NONE, Key::F6, Action::PauseOrResume),
@@ -172,6 +175,7 @@ impl EditorShell {
             Action::Play => has_scene && editing && !session.game_running(),
             Action::PauseOrResume => !editing && !session.game_running(),
             Action::Stop => !editing || session.game_running(),
+            Action::RestartScene => session.can_restart_scene(),
             Action::Undo => session.can_undo() && editable,
             Action::Redo => session.can_redo() && editable,
             Action::UndoPlayChanges => session.can_undo_play_changes(),
@@ -275,6 +279,9 @@ impl EditorShell {
             Action::Stop => {
                 session.stop();
             }
+            Action::RestartScene => {
+                session.restart_scene();
+            }
             _ => {}
         }
     }
@@ -310,7 +317,13 @@ impl EditorShell {
         let mac = is_mac(ctx);
         let pressed = ctx.input_mut(|input| pressed_actions(input, typing, mac));
         for action in pressed {
-            if matches!(action, Action::Play | Action::Stop | Action::PauseOrResume) {
+            let play = [
+                Action::Play,
+                Action::Stop,
+                Action::PauseOrResume,
+                Action::RestartScene,
+            ];
+            if play.contains(&action) {
                 // Which input played or stopped the game, for the log.
                 log::info!("{action:?}: its shortcut was pressed");
             }

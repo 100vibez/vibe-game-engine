@@ -25,7 +25,7 @@ The ambient light and the fog of a scene are resources of the game's world (`Amb
 4. A setting of an edit that comes before the first frame is put over the scene's after that frame.
 5. Bloom and contact shadows turned off and on are in `RenderConfigResource` after the next frame; the output that the game set in code stays.
 6. Render settings that the renderer refuses (`RenderConfig::validate`) are a warning, and the configuration stays as it was.
-7. Both messages are lines of JSON of the form of ADR-0120; `CHANNEL_VERSION` is 5, and a hello of version 4 is refused.
+7. Both messages are lines of JSON of the form of ADR-0120; `CHANNEL_VERSION` is 5 or later (6 since REQ-CORE-025), and a hello of version 4 is refused.
 
 ## Verification
 
