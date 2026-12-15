@@ -185,6 +185,60 @@ The systems of the plugin run in the phase `Derive`, after `propagate_transforms
 | `start_waiting` | Starts each sound that waits and whose sound is now in its store, from its beginning |
 | `play_voices` | Forgets the sounds that ended or lost their source, and gives every other one its gains and speed for this frame |
 
+## Sounds computed from a description
+
+A `SoundDescription` describes a sound that the engine computes instead of reading it from a file: one voice, a wave at a pitch that can slide, jump and wave, through an envelope and a low-pass filter. Each play draws a small variation from a seed, so a repeated act does not sound the same ([REQ-AUDIO-009](../requirements/audio/REQ-AUDIO-009.md), [ADR-0118](../decisions/ADR-0118-sounds-computed-from-a-description.md)). It is not played by an `AudioSource` yet (issue #938): today `render` gives its samples, for tests, tools and pictures of the waveform.
+
+```rust
+use vibe_engine::audio::{Envelope, SoundDescription, Variation, Wave};
+
+// A jump: a square wave that rises fast and gets thinner, a little different each time.
+let jump = SoundDescription {
+    wave: Wave::Square,
+    pitch: 220.0,
+    slide: 2.5,
+    duty_slide: -0.6,
+    cutoff: Some(6000.0),
+    envelope: Envelope { attack: 0.002, decay: 0.04, sustain: 0.7, hold: 0.12, release: 0.08 },
+    vary: Variation { pitch: 1.5, slide: 0.15, length: 0.1, cutoff: 0.0 },
+    volume: 0.45,
+    ..SoundDescription::default()
+};
+// Mono samples at 48 kHz for the seed 1: the same on every machine.
+let samples: Vec<f32> = jump.render(1, 48_000);
+```
+
+| Field | Default | What it does |
+|---|---|---|
+| `wave` | `Square` | `Square`, `Triangle`, `Saw`, `Sine`, or `Noise`: a new random value at each period of the pitch, so its colour follows the pitch |
+| `duty`, `duty_slide` | 0.5, 0 | The share of the period that a square is high, from 0.05 to 0.95, and its change per second |
+| `pitch` | 440 | Hz at the start |
+| `slide` | 0 | Octaves per second |
+| `jump`, `jump_time` | 1, 0 | A factor on the pitch from `jump_time` seconds on: 1.5 is a fifth up |
+| `vibrato` | none | `depth` in semitones and `rate` in Hz |
+| `envelope` | 0.005, 0.05, 0.6, 0.1, 0.05 | `attack`, `decay` (seconds), `sustain` (a level from 0 to 1), `hold` and `release` (seconds). The sound lasts their sum |
+| `cutoff` | none | The cutoff of a resonant low-pass filter in Hz |
+| `cutoff_slide` | 0 | Octaves per second |
+| `resonance` | 0 | From 0 to 0.95: how much the filter rings at its cutoff. At 0.9 a tone there comes out 5 times louder |
+| `repeat` | none | Every so many seconds the pitch, its slide, the jump and the duty start again |
+| `volume` | 0.5 | The factor on the amplitude, at most 1 |
+| `vary` | none | The most that a play differs, up and down: `pitch` in semitones, `slide` and `length` (of the hold) as shares, `cutoff` in octaves |
+
+- **No clicks.** Attack, decay and release take at least 1 ms, the level is 0 at the first and the last sample, and the edges of the square and the saw are smoothed (band-limited), so that a high note does not fold back into low tones.
+- **The same everywhere.** The voice uses only arithmetic that IEEE 754 defines to the bit, with its own sine and power of two, not those of the system's math library: a description, a seed and a rate give the same samples on every machine.
+- **Values out of range** are kept in range: a pitch from 1 Hz to 0.45 times the rate, a duty from 0.05 to 0.95. A value that is not a finite number is taken as its default.
+- **Cost.** A voice costs about 0.5 to 2.4 ms of the processor for each second of sound, measured in the study (ADR-0118); `processor_time_of_computed_voices` in `crates/vibe-audio/tests/computed_sounds.rs` measures it again.
+
+**The parts.** The module `vibe_audio::synth` has the voice, `ComputedVoice`, and the parts that it and models of other sounds (an impact, rain, wind, fire) are built from, each one sample at a time:
+
+| Type | What it does |
+|---|---|
+| `ComputedVoice` | The samples of a description and a seed, one after the other |
+| `Noise` | Noise of a `NoiseColour`: `White`, `Pink` (the same power in every octave) or `Brown` (6 dB less each octave up), from a seed |
+| `Filter` | A resonant filter of two poles whose cutoff can move at any sample: `FilterMode::LowPass`, `HighPass` or `BandPass` |
+| `EnvelopeLevels` | The level of an `Envelope` at each sample |
+| `Mix` | The sum of a few sounds, each from its own sample and with its own gain |
+
 ## From a scene file
 
 A scene gives an entity `AudioSource` and `AudioListener` entries. A field that is left out takes its default ([REQ-AUDIO-004](../requirements/audio/REQ-AUDIO-004.md)):
@@ -202,9 +256,10 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 ## Not working yet
 
 - Only WAV and Ogg Vorbis files are read: no MP3, FLAC or Opus.
-- No sounds or music computed by the engine from a description (a wave, a pitch, an envelope, notes in patterns): every sound is a file. A proposed design is in [ADR-0118](../decisions/ADR-0118-sounds-computed-from-a-description.md).
+- A computed sound is not played yet: no `.vsound` file and no `AudioSource` that names one (issue #938), and no music of notes in patterns (issue #939). One description is one voice: no arpeggio, no high-pass or band-pass filter in a description, and no layers of voices in one description.
 - A streamed sound is read whole into memory, not in parts from the disk.
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only, and no limit on the number of sounds that play.
+- No sounds of the world made by models from what happens in the game (hits that follow the force of a contact, footsteps, rain, wind): a proposed design, with the families that stay recordings, is in [ADR-0124](../decisions/ADR-0124-sounds-of-the-world-made-by-models.md).
 - The editor does not offer the sound components in its Inspector.
 - No sound on the web.

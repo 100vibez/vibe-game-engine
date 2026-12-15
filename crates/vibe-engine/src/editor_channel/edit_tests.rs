@@ -202,7 +202,7 @@ fn req_core_022_a_game_of_version_3_is_refused() {
     let listener = GameListener::open().expect("a port");
     let variable = listener.variable().expect("the address");
     let key = variable.split_once(' ').expect("a key").1.to_owned();
-    assert_eq!(CHANNEL_VERSION, 4);
+    const { assert!(CHANNEL_VERSION > 3) };
     let old = ToEditor::Hello { version: 3, key };
     let refused = listener.check_hello(&old).expect_err("refused");
     assert!(refused.contains("version 3"), "{refused}");

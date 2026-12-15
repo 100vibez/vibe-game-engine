@@ -35,3 +35,7 @@ The render settings of a game are data of its project (REQ-RND-052). The user ch
 | 5 | `req_editor_096_a_new_project_has_the_settings_of_a_new_project` in `crates/vibe-editor/src/session/rendering.rs` |
 
 A failure to write (criterion 3) is reported by `EditorSession::set_render_choices`, checked by inspection.
+
+## Notes
+
+During Play in the Viewport a change also reaches the running game at once (REQ-EDITOR-267).

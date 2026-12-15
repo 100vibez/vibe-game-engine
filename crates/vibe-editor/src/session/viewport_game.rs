@@ -9,6 +9,7 @@ use vibe_core::WindowReport;
 use vibe_engine::editor_channel::{
     FrameGpu, FrameReceiver, FrameSet, FrameStore, GameListener, Link, Received, ToEditor, ToGame,
 };
+use vibe_engine::renderer::RenderChoices;
 use vibe_engine::EDITOR_CHANNEL;
 use vibe_scene::SceneEdit;
 
@@ -40,6 +41,9 @@ pub(super) struct ViewportGame {
     gpu: Option<FrameGpu>,
     /// The edits of the scene made before the game said hello, sent after it (ADR-0120).
     edits: Vec<SceneEdit>,
+    /// The render settings of the project changed last before the game said hello, sent
+    /// after it (REQ-EDITOR-267).
+    choices: Option<RenderChoices>,
 }
 
 impl ViewportGame {
@@ -61,6 +65,7 @@ impl ViewportGame {
             wanted_view: None,
             gpu,
             edits: Vec::new(),
+            choices: None,
         })
     }
 
@@ -129,6 +134,9 @@ impl ViewportGame {
             for edit in std::mem::take(&mut self.edits) {
                 self.send(&ToGame::Edit(edit));
             }
+            if let Some(choices) = self.choices.take() {
+                self.send(&ToGame::RenderChoices(choices));
+            }
             return Ok(());
         }
         match message {
@@ -177,6 +185,16 @@ impl ViewportGame {
             self.send(&ToGame::Edit(edit));
         } else {
             self.edits.push(edit);
+        }
+    }
+
+    /// Sends the render settings of the project to the game, or keeps the last until the
+    /// game has said hello.
+    pub(super) fn send_render_choices(&mut self, choices: RenderChoices) {
+        if self.greeted {
+            self.send(&ToGame::RenderChoices(choices));
+        } else {
+            self.choices = Some(choices);
         }
     }
 

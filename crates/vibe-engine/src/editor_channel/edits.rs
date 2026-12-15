@@ -1,5 +1,5 @@
 //! The edits of the scene that the editor sends while the game plays in its Viewport
-//! (REQ-CORE-021, REQ-CORE-022, ADR-0115, ADR-0120).
+//! (REQ-CORE-021, REQ-CORE-022, REQ-CORE-023, ADR-0115, ADR-0120).
 
 use std::collections::HashSet;
 
@@ -7,6 +7,7 @@ use uuid::Uuid;
 use vibe_core::ecs::World;
 use vibe_scene::{EditProblem, SceneEdit, SceneHandle, SceneSpawner};
 
+use crate::scene_settings::apply_edited_settings;
 use crate::scenes::{SceneState, Scenes};
 
 /// What the loop keeps of the edits: those that came before the game's scene was there, and
@@ -47,7 +48,7 @@ impl Edits {
     }
 
     /// Puts `edit` on the world, the entities that it adds into the spawn of the scene of
-    /// Play, and writes what it could not put there to the log as a warning, which the
+    /// Play and its settings of the scene into the resources (REQ-CORE-023), and writes what it could not put there to the log as a warning, which the
     /// editor shows in its Console. An entity that the world does not have is told once.
     /// Gives the warnings.
     fn apply(&mut self, world: &mut World, edit: &SceneEdit) -> Vec<String> {
@@ -58,9 +59,13 @@ impl Edits {
             if missing && !self.missing.insert(warning.entity) {
                 continue;
             }
-            let line = format!("An edit of the scene: {warning}");
+            told.push(warning.to_string());
+        }
+        let settings = apply_edited_settings(world, &edit.settings);
+        told.extend(settings.iter().map(ToString::to_string));
+        for line in &mut told {
+            *line = format!("An edit of the scene: {line}");
             log::warn!("{line}");
-            told.push(line);
         }
         told
     }

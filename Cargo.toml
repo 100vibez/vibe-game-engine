@@ -104,15 +104,22 @@ memmap2 = "0.9"
 # the tests of the workspace with full debug information, 5 GB with these settings (issue
 # #19). A backtrace still names file and line in the workspace's own code. To see variables
 # in a debugger, build with `CARGO_PROFILE_DEV_DEBUG=true`; see CONTRIBUTING.md.
+#
+# `lto = "off"`: rustc otherwise runs ThinLTO over the codegen units of each optimised crate,
+# which was most of the time of a rebuild of an engine crate (ADR-0115, step 6). Cargo applies
+# `lto` to every crate of the profile; it cannot be set for some packages only.
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+lto = "off"
 
 # Dependencies: optimised, so that tests and examples run at a usable speed, and with no
-# debug information.
+# debug information. One codegen unit each, so that each is optimised as a whole without
+# ThinLTO and a frame does the work it did with ThinLTO (ADR-0115, step 6).
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+codegen-units = 1
 
 # Optimised for speed. The symbols stay in the program, because a profiler needs them.
 [profile.release]

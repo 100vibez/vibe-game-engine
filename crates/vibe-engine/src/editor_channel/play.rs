@@ -6,13 +6,14 @@ use std::time::Duration;
 
 use vibe_core::ecs::World;
 use vibe_core::{App, CursorGrab, InputGate, WindowReport};
+use vibe_renderer::RenderChoices;
 
 use super::chosen::ChosenSender;
 use super::edits::Edits;
 use super::frames::FrameSender;
 use super::in_editor::PlayInEditor;
 use super::{link, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
-use crate::render::RenderState;
+use crate::render::{RenderConfigResource, RenderState};
 
 /// How long the loop waits for a message while it may not draw, before it looks again.
 const WAIT: Duration = Duration::from_millis(100);
@@ -157,6 +158,9 @@ impl Player {
             ToGame::Edit(edit) => {
                 self.edits.receive(world, edit);
             }
+            ToGame::RenderChoices(choices) => {
+                put_render_choices(world, &choices);
+            }
         }
     }
 
@@ -171,6 +175,20 @@ impl Player {
         }
         news.iter().all(|message| link.send(message).is_ok())
     }
+}
+
+/// Puts the render settings of the project into the configuration that the game draws with,
+/// from its next frame; settings that the renderer refuses are a warning, and the game
+/// draws as before (REQ-CORE-023). Gives the warning.
+pub(super) fn put_render_choices(world: &mut World, choices: &RenderChoices) -> Option<String> {
+    if !world.contains_resource::<RenderConfigResource>() {
+        world.insert_resource(RenderConfigResource::default());
+    }
+    let mut config = world.resource_mut::<RenderConfigResource>();
+    let refused = config.apply_choices(choices).err()?;
+    let line = format!("The render settings of the project are not used: {refused}");
+    log::warn!("{line}");
+    Some(line)
 }
 
 /// Hands the frames that are in place to the editor, waiting up to `wait` for the GPU.
