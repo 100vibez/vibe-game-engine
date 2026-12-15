@@ -28,6 +28,7 @@ pub(super) fn paint(painter: &egui::Painter, view: &View, session: &EditorSessio
     let Some(document) = session.active_document() else {
         return;
     };
+    let types = session.component_types();
     let mut markers: Vec<_> = session
         .visible_entities()
         .iter()
@@ -35,7 +36,7 @@ pub(super) fn paint(painter: &egui::Painter, view: &View, session: &EditorSessio
             let Look::Marker = entity.look else {
                 return None;
             };
-            let kind = Kind::of_entity(document.get_entity(entity.id)?);
+            let kind = Kind::of(document.get_entity(entity.id)?, types);
             let centre = view.project(entity.place.w_axis.truncate())?;
             let distance = (entity.place.w_axis.truncate() - view.camera_position).length();
             Some((distance, centre, kind, selection.contains(&entity.id)))

@@ -1,7 +1,8 @@
 //! 3D mesh thumbnail renderer.
 //!
-//! Renders GLTF/GLB meshes to thumbnail images for display in the Asset Browser.
-//! Uses a simple directional + ambient lighting shader for fast rendering.
+//! Renders GLTF/GLB meshes to thumbnail images for display in the Asset Browser: the model
+//! in the colours of its material, lit by a studio light of three lamps, on a mid-grey
+//! background, with smoothed edges (REQ-EDITOR-222).
 
 use std::path::Path;
 
@@ -15,6 +16,14 @@ mod texture;
 
 /// Size of mesh thumbnails in pixels.
 pub const MESH_THUMBNAIL_SIZE: u32 = 256;
+
+/// The background, a neutral mid-grey: linear 0.12, 38% in sRGB.
+const BACKGROUND: wgpu::Color = wgpu::Color {
+    r: 0.12,
+    g: 0.12,
+    b: 0.12,
+    a: 1.0,
+};
 
 /// Mesh thumbnail renderer.
 ///
@@ -31,14 +40,13 @@ pub struct MeshThumbnailRenderer {
     default_texture_bind_group: wgpu::BindGroup,
     /// Texture sampler.
     sampler: wgpu::Sampler,
-    /// Render target texture (RGBA8).
+    /// The picture: the samples of the drawing, resolved into one value per pixel.
     render_texture: wgpu::Texture,
-    /// View into render target.
+    /// The multisampled target that the model is drawn into.
+    samples_view: wgpu::TextureView,
+    /// View into the picture.
     render_view: wgpu::TextureView,
-    /// Depth texture.
-    #[allow(dead_code)]
-    depth_texture: wgpu::Texture,
-    /// View into depth texture.
+    /// View into the multisampled depth texture.
     depth_view: wgpu::TextureView,
     /// Buffer for reading back pixels.
     readback_buffer: wgpu::Buffer,
@@ -54,9 +62,14 @@ struct ThumbnailUniforms {
     view_proj: [[f32; 4]; 4],
     /// Base color (RGBA).
     base_color: [f32; 4],
-    /// Light direction (normalized).
-    light_dir: [f32; 4],
-    /// Flags: x = `has_texture` (0.0 or 1.0), y/z/w = unused.
+    /// The key light: the direction towards it, and its strength.
+    key: [f32; 4],
+    /// The fill light, at the other side of the camera.
+    fill: [f32; 4],
+    /// The light from behind that draws the outline.
+    rim: [f32; 4],
+    /// Flags: x = `has_texture` (0.0 or 1.0), y = the alpha below which the surface has a
+    /// hole (0.0 for none), z/w = unused.
     flags: [f32; 4],
 }
 
@@ -83,27 +96,12 @@ impl MeshThumbnailRenderer {
             &texture_bind_group_layout,
         );
 
-        // Create render target texture
-        let render_texture = setup::target_texture(
-            device,
-            "Mesh Thumbnail Render Target",
-            size,
-            wgpu::TextureFormat::Rgba8Unorm,
-            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        );
-        let render_view = render_texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-        // Create depth texture
-        let depth_texture = setup::target_texture(
-            device,
-            "Mesh Thumbnail Depth",
-            size,
-            wgpu::TextureFormat::Depth32Float,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
-        );
-        let depth_view = depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-        // Create readback buffer
+        let setup::Targets {
+            picture: render_texture,
+            picture_view: render_view,
+            samples: samples_view,
+            depth: depth_view,
+        } = setup::Targets::new(device, size);
         let readback_buffer = setup::readback_buffer(device, size);
 
         Self {
@@ -113,8 +111,8 @@ impl MeshThumbnailRenderer {
             default_texture_bind_group,
             sampler,
             render_texture,
+            samples_view,
             render_view,
-            depth_texture,
             depth_view,
             readback_buffer,
             size,

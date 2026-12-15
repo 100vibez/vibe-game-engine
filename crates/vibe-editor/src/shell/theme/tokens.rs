@@ -106,6 +106,10 @@ pub const KIND_SOUND: Color32 = STATE_PLAY;
 pub const KIND_TEXTURE: Color32 = STATE_SUCCESS;
 /// Scenes.
 pub const KIND_SCENE: Color32 = KIND_CAMERA;
+/// The things of a game: triggers, and components of the game that name no other colour.
+pub const KIND_GAMEPLAY: Color32 = hex(0xB5_D5_5B);
+/// Colliders without anything that is drawn.
+pub const KIND_PHYSICS: Color32 = hex(0x4C_CF_BF);
 /// Files of another kind.
 pub const KIND_OTHER: Color32 = TEXT_DISABLED;
 

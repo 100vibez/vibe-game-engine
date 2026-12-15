@@ -145,6 +145,23 @@ pub struct ComponentType {
     /// the field: `lux` for the illuminance of a sun.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub units: BTreeMap<String, String>,
+    /// How the editor shows an entity whose kind comes from this component: an icon and a
+    /// colour, by name (ADR-0094). Without one, the editor shows its default kind of a game.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ComponentKind>,
+}
+
+/// The kind of the entities that have a component of a game, as the editor shows it: on the
+/// entity's row in the Hierarchy and on its marker in the viewport (ADR-0094).
+///
+/// Both are names, so that the file stays readable and the editor keeps its colours readable:
+/// a name that the editor does not know gives its default.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComponentKind {
+    /// The official name of an icon of the editor's icon font, such as `door-open` or `coin`.
+    pub icon: String,
+    /// The name of a colour of a kind of the editor, such as `gameplay`, `light` or `sky`.
+    pub color: String,
 }
 
 impl ComponentType {
@@ -156,6 +173,7 @@ impl ComponentType {
             default,
             fields: BTreeMap::new(),
             units: BTreeMap::new(),
+            kind: None,
         }
     }
 
@@ -176,6 +194,17 @@ impl ComponentType {
     #[must_use]
     pub fn unit(mut self, path: &str, unit: &str) -> Self {
         self.units.insert(path.to_owned(), unit.to_owned());
+        self
+    }
+
+    /// Says that the editor shows an entity whose kind comes from this component with the
+    /// icon named `icon` on the colour of a kind named `color` (ADR-0094).
+    #[must_use]
+    pub fn shown_as(mut self, icon: &str, color: &str) -> Self {
+        self.kind = Some(ComponentKind {
+            icon: icon.to_owned(),
+            color: color.to_owned(),
+        });
         self
     }
 
@@ -287,6 +316,25 @@ mod tests {
         assert_eq!(door.default, json!({ "open": false, "speed": 0.0 }));
         let choices = vec!["Open".to_owned(), "Closed".to_owned()];
         assert_eq!(door.kind_of("state"), Some(&FieldKind::Choice { choices }));
+    }
+
+    #[test]
+    fn req_editor_220_a_type_names_the_kind_of_its_entities() {
+        let door = ComponentType::of::<Door>("Door").shown_as("door-open", "gameplay");
+        let plain = ComponentType::of::<Door>("Plain");
+        let types = ComponentTypes::new([door, plain]);
+        let text = types.to_text();
+        assert!(text.contains(r#""icon": "door-open""#), "{text}");
+        assert_eq!(
+            text.matches(r#""kind""#).count(),
+            1,
+            "left out when not set"
+        );
+        let read = ComponentTypes::from_text(&text).expect("read");
+        assert_eq!(read, types);
+        let kind = read.get("Door").and_then(|door| door.kind.as_ref());
+        assert_eq!(kind.map(|kind| kind.color.as_str()), Some("gameplay"));
+        assert_eq!(read.version, 1);
     }
 
     #[test]

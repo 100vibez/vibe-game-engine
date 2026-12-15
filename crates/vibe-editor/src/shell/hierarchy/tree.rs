@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 
 use uuid::Uuid;
-use vibe_scene::SceneDocument;
+use vibe_scene::{ComponentTypes, SceneDocument};
 
 use crate::session::EditorSession;
 
@@ -61,12 +61,12 @@ pub(super) fn show(
         drop: None,
     };
     scroll_area(ui, &mut tree);
-    drag_label(ui.ctx(), document);
+    drag_label(ui.ctx(), document, session.component_types());
 }
 
 /// While rows are dragged, a label at the pointer says what is carried: the icon and the
 /// name of the entity, or how many entities.
-fn drag_label(ctx: &egui::Context, document: &SceneDocument) {
+fn drag_label(ctx: &egui::Context, document: &SceneDocument, types: &ComponentTypes) {
     let Some(dragged) = egui::DragAndDrop::payload::<DraggedEntities>(ctx) else {
         return;
     };
@@ -80,7 +80,7 @@ fn drag_label(ctx: &egui::Context, document: &SceneDocument) {
         1 => entity.name.clone(),
         count => format!("{count} entities"),
     };
-    let kind = Kind::of_entity(entity);
+    let kind = Kind::of(entity, types);
     let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("hierarchy_drag"));
     let painter = ctx.layer_painter(layer);
     let font = egui::FontId::proportional(theme::BODY_SIZE);

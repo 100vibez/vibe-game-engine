@@ -5,6 +5,61 @@ use vibe_renderer::vertex::Vertex;
 
 use super::MeshThumbnailRenderer;
 
+/// The samples of each pixel, which smooth the edges of the model.
+const SAMPLES: u32 = 4;
+
+/// The format of the picture: its values are written with the sRGB curve, as a picture
+/// file and the screen expect them.
+const PICTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+
+/// The textures that the renderer draws into.
+pub(super) struct Targets {
+    /// The picture, one value per pixel, which is read back.
+    pub picture: wgpu::Texture,
+    pub picture_view: wgpu::TextureView,
+    /// The samples of the drawing, resolved into the picture.
+    pub samples: wgpu::TextureView,
+    /// The depth of each sample.
+    pub depth: wgpu::TextureView,
+}
+
+impl Targets {
+    /// The targets of a square picture of `size` pixels.
+    pub fn new(device: &wgpu::Device, size: u32) -> Self {
+        let view = |texture: &wgpu::Texture| texture.create_view(&Default::default());
+        let picture_usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
+        let picture = target_texture(
+            device,
+            "Mesh Thumbnail Picture",
+            (size, 1),
+            PICTURE_FORMAT,
+            picture_usage,
+        );
+        let draw = wgpu::TextureUsages::RENDER_ATTACHMENT;
+        let samples = target_texture(
+            device,
+            "Mesh Thumbnail Samples",
+            (size, SAMPLES),
+            PICTURE_FORMAT,
+            draw,
+        );
+        let depth_format = wgpu::TextureFormat::Depth32Float;
+        let depth = target_texture(
+            device,
+            "Mesh Thumbnail Depth",
+            (size, SAMPLES),
+            depth_format,
+            draw,
+        );
+        Self {
+            picture_view: view(&picture),
+            samples: view(&samples),
+            depth: view(&depth),
+            picture,
+        }
+    }
+}
+
 /// Creates the bind group layout of the camera and material uniforms (group 0).
 pub(super) fn uniform_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -144,7 +199,7 @@ pub(super) fn pipeline(
             module: shader,
             entry_point: Some("fs_main"),
             targets: &[Some(wgpu::ColorTargetState {
-                format: wgpu::TextureFormat::Rgba8Unorm,
+                format: PICTURE_FORMAT,
                 blend: Some(wgpu::BlendState::REPLACE),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -154,7 +209,9 @@ pub(super) fn pipeline(
             topology: wgpu::PrimitiveTopology::TriangleList,
             strip_index_format: None,
             front_face: wgpu::FrontFace::Ccw,
-            cull_mode: Some(wgpu::Face::Back),
+            // Both sides: a surface marked double-sided is seen from behind, and the back of
+            // a closed model is behind its front.
+            cull_mode: None,
             unclipped_depth: false,
             polygon_mode: wgpu::PolygonMode::Fill,
             conservative: false,
@@ -167,7 +224,7 @@ pub(super) fn pipeline(
             bias: wgpu::DepthBiasState::default(),
         }),
         multisample: wgpu::MultisampleState {
-            count: 1,
+            count: SAMPLES,
             mask: !0,
             alpha_to_coverage_enabled: false,
         },
@@ -176,11 +233,12 @@ pub(super) fn pipeline(
     })
 }
 
-/// Creates a square texture the renderer draws into.
-pub(super) fn target_texture(
+/// Creates a square texture of `size` pixels with `samples` samples each, which the renderer
+/// draws into.
+fn target_texture(
     device: &wgpu::Device,
     label: &str,
-    size: u32,
+    (size, samples): (u32, u32),
     format: wgpu::TextureFormat,
     usage: wgpu::TextureUsages,
 ) -> wgpu::Texture {
@@ -192,7 +250,7 @@ pub(super) fn target_texture(
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
-        sample_count: 1,
+        sample_count: samples,
         dimension: wgpu::TextureDimension::D2,
         format,
         usage,

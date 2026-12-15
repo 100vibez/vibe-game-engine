@@ -76,6 +76,8 @@ fn req_editor_090_marks_and_outlines_meet_their_contrast_targets() {
         ("sound", KIND_SOUND),
         ("texture", KIND_TEXTURE),
         ("scene", KIND_SCENE),
+        ("gameplay", KIND_GAMEPLAY),
+        ("physics", KIND_PHYSICS),
     ];
     for (mark, colour) in marks {
         assert_contrast(mark, colour, BG_PANEL, 3.0);
@@ -118,6 +120,8 @@ fn req_editor_090_the_ratios_of_the_design_page_hold() {
         (STATE_ERROR, BG_PANEL, 5.1),
         (STATE_PLAY, BG_PANEL, 7.0),
         (KIND_FOLDER, BG_PANEL, 7.7),
+        (KIND_GAMEPLAY, BG_PANEL, 10.4),
+        (KIND_PHYSICS, BG_PANEL, 9.0),
     ];
     for (a, b, ratio) in stated {
         let computed = contrast_ratio(a, b);

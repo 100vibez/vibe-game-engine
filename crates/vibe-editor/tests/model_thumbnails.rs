@@ -1,7 +1,10 @@
-//! REQ-EDITOR-064: the tile of a model in the Assets pane shows a picture of the model.
+//! REQ-EDITOR-064: the tile of a model in the Assets pane shows a picture of the model, lit
+//! by a studio light on a mid-grey background (REQ-EDITOR-222, in [`studio`]).
 //!
 //! The pictures are drawn on a real GPU or a software driver, as the window of the editor
 //! does once per frame.
+
+mod studio;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -147,7 +150,7 @@ fn cache_dir(content: &Path) -> PathBuf {
 
 /// The folder in the cache folder that keeps the pictures of models.
 fn model_pictures(content: &Path) -> PathBuf {
-    cache_dir(content).join("models-2")
+    cache_dir(content).join("models-3")
 }
 
 /// How many red pixels each row of the cached picture of `model` has, from the top. The

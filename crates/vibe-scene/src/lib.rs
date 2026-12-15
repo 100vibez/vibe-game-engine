@@ -35,8 +35,8 @@ mod world;
 pub use boxes::{AxisBox, EntityBoxes, Extent, ModelBoxes};
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use component_types::{
-    ComponentType, ComponentTypes, ComponentTypesError, FieldKind, COMPONENT_TYPES_FILE,
-    COMPONENT_TYPES_VERSION,
+    ComponentKind, ComponentType, ComponentTypes, ComponentTypesError, FieldKind,
+    COMPONENT_TYPES_FILE, COMPONENT_TYPES_VERSION,
 };
 pub use document::{SceneDocument, SCENE_FORMAT_VERSION};
 pub use entity::{ComponentData, Components, EntityData, InstanceData};

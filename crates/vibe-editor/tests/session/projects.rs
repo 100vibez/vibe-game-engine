@@ -126,7 +126,7 @@ fn req_editor_031_switching_project_replaces_the_scenes_unless_it_fails() {
     assert_eq!(session.scenes.len(), 1, "replaced by a new scene");
     assert_eq!(
         entity_names(&session),
-        ["Sun", "Sky", "Camera"],
+        ["Sun", "Sky", "Camera", "Floor"],
         "REQ-EDITOR-097"
     );
     assert_eq!(

@@ -21,6 +21,7 @@ mod import;
 mod jobs;
 mod open_scenes;
 mod opening;
+mod outline;
 mod picture;
 mod play;
 mod project;
