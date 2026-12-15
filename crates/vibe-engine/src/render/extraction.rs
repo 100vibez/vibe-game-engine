@@ -26,6 +26,7 @@ mod active_camera;
 mod between_steps;
 mod buffers;
 mod pixel_art;
+mod reflection_probes;
 mod sprites;
 mod texts;
 mod view_height;
@@ -407,6 +408,8 @@ pub(crate) struct ExtractedSceneData {
     pub skybox: Option<Skybox>,
     /// The handle of the picture of the sky, if it has one.
     pub sky_picture: Option<AssetId>,
+    /// The reflection probes, in their places.
+    pub reflection_probes: Vec<vibe_renderer::ProbePlace>,
     /// The assets that the copies name which were made in this frame. A world without the
     /// systems of the assets loads them from this list.
     pub named: Vec<Named>,
@@ -471,6 +474,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         entities,
         skybox,
         sky_picture: sky_picture.flatten(),
+        reflection_probes: reflection_probes::collect_reflection_probes(world),
         named,
         fog,
         texts,

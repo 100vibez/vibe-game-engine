@@ -10,7 +10,7 @@ use crate::gizmo::{step_text, MOVE_STEPS, ROTATE_STEPS, SCALE_STEPS};
 use crate::session::{EditorSession, ViewMode};
 use crate::shell::icons;
 use crate::shell::theme::tokens::TEXT_SECONDARY;
-use crate::shell::theme::SMALL_SIZE;
+use crate::shell::theme::{self, SMALL_SIZE};
 use crate::viewport::{AxisView, OrbitCamera, SPEED_RANGE};
 
 use super::widgets::{pill, Named};
@@ -53,7 +53,7 @@ pub(super) fn snapping_steps(response: &Response, session: &mut EditorSession) {
 }
 
 fn steps_contents(ui: &mut Ui, session: &mut EditorSession) {
-    ui.checkbox(&mut session.snapping.on, "Snap to steps");
+    theme::check_box_text(ui, &mut session.snapping.on, "Snap to steps");
     ui.separator();
     let snapping = &mut session.snapping;
     heading(ui, "Move");
@@ -230,8 +230,8 @@ pub(super) fn view_menu(ui: &mut Ui, session: &mut EditorSession) {
                 speed_contents(ui, session);
             }
             ui.separator();
-            ui.checkbox(&mut session.show_grid, "Grid");
-            ui.checkbox(&mut session.show_stats, "Statistics");
+            theme::check_box_text(ui, &mut session.show_grid, "Grid");
+            theme::check_box_text(ui, &mut session.show_stats, "Statistics");
         });
 }
 

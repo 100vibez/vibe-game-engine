@@ -68,3 +68,38 @@ fn req_editor_013_a_dragged_rotation_keeps_the_angles_as_dragged() {
     let expected = Quat::from_euler(EulerRot::XYZ, 0.0, y.to_radians(), 0.0);
     assert!(rotation.angle_between(expected) < 1e-3, "{rotation}");
 }
+
+/// REQ-EDITOR-216: one count of decimals for the row, in a narrow and in a wide pane, and
+/// the stored values keep theirs.
+#[test]
+fn req_editor_216_a_row_of_numbers_shows_one_count_of_decimals() {
+    for width in [900.0, 1600.0] {
+        let dir = TempDir::new().expect("temp dir");
+        let mut harness = shell(&dir, &["Crate"]);
+        harness.set_size(egui::vec2(width, 720.0));
+        harness.run();
+        let crate_id = super::id(&harness.state().session, "Crate");
+        let mut transform = entity(&harness, "Crate").transform.clone();
+        transform.position = glam::Vec3::new(0.0, 1.5, -16.25);
+        let session = &mut harness.state_mut().session;
+        assert!(session.set_entity_transform(crate_id, transform, None));
+        harness.run();
+        let shown: Vec<String> = ["X", "Y", "Z"]
+            .iter()
+            .map(|axis| super::value(&harness, &format!("Position {axis}")))
+            .collect();
+        assert_eq!(shown, ["0.00", "1.50", "-16.25"], "{width}");
+        let scale: Vec<String> = ["X", "Y", "Z"]
+            .iter()
+            .map(|axis| super::value(&harness, &format!("Scale {axis}")))
+            .collect();
+        assert_eq!(scale, ["1.0", "1.0", "1.0"], "{width}");
+    }
+
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = shell(&dir, &["Crate"]);
+    super::type_into_number(&mut harness, "Position X", "1.23456", egui::Key::Enter);
+    let x = entity(&harness, "Crate").transform.position.x;
+    assert!((x - 1.23456).abs() < 1e-6, "{x}");
+    assert_eq!(super::value(&harness, "Position X"), "1.235");
+}

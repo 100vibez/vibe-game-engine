@@ -395,6 +395,7 @@ fn create_targets(graph: &mut RenderGraph, plan: &FramePlan, reads: Reads) -> Fr
         lamp_shadow_maps: None,
         lamp_shadows: None,
         probes: None,
+        reflection_probes: None,
         air: None,
         occlusion: None,
         base_color: None,

@@ -108,6 +108,8 @@ pub struct FrameTargets {
     pub lamp_shadows: Option<BufferHandle>,
     /// The probes with the indirect light: their textures and their buffers.
     pub probes: Option<TextureHandle>,
+    /// The cubes of the reflection probes, with their boxes.
+    pub reflection_probes: Option<TextureHandle>,
     /// The volume of the air between the camera and the surfaces.
     pub air: Option<TextureHandle>,
     /// Ambient occlusion.

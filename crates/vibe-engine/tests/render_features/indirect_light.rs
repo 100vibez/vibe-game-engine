@@ -186,3 +186,62 @@ fn reflections_do_not_take_light_away_in_a_room() {
         }
     }
 }
+
+/// A closed room on a floor slab 1 m thick, with walls 1 m thick. Open ground lies 3 m
+/// below the slab, wide enough that the probes are about 2 m apart, so that a layer of them
+/// lies in the floor and the sky lights the space under it. The floor is smooth, so that it
+/// takes both the matt light and the mirrored sky. The camera looks from one corner of the
+/// room into the other.
+fn room_on_a_slab() -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(-3.5, 2.5, -3.5), Vec3::new(3.0, 0.0, 3.0));
+    scene.sun(sun_light().with_intensity(0.0));
+    let grey = matte(0.7, 0.7, 0.7);
+    let floor = Material {
+        roughness: 0.3,
+        ..grey.clone()
+    };
+    scene.cube(Vec3::new(0.0, -0.5, 0.0), Vec3::new(12.0, 1.0, 12.0), floor);
+    for (place, size) in [
+        (Vec3::new(0.0, -3.1, 0.0), Vec3::new(40.0, 0.2, 40.0)),
+        (Vec3::new(0.0, 3.75, 0.0), Vec3::new(12.0, 0.5, 12.0)),
+        (Vec3::new(-5.5, 1.25, 0.0), Vec3::new(1.0, 4.5, 12.0)),
+        (Vec3::new(5.5, 1.25, 0.0), Vec3::new(1.0, 4.5, 12.0)),
+        (Vec3::new(0.0, 1.25, -5.5), Vec3::new(12.0, 4.5, 1.0)),
+        (Vec3::new(0.0, 1.25, 5.5), Vec3::new(12.0, 4.5, 1.0)),
+    ] {
+        scene.cube(place, size, grey.clone());
+    }
+    scene
+}
+
+// REQ-RND-063
+#[test]
+fn the_sky_under_a_floor_does_not_light_the_foot_of_its_walls() {
+    let scene = room_on_a_slab();
+    let mut renderer = require_gpu!(renderer(&scene, true, 1.0));
+    renderer.run(SETTLED).expect("frames should render");
+    let image = renderer.render_hdr(1).expect("a frame should render");
+    scene.shoot_with(&mut renderer, "room_on_a_slab", 1);
+    let light = |place: Vec3| {
+        let (x, y) = scene.pixel(place, WIDTH, HEIGHT);
+        let pixel = image.get_pixel(x, y).0;
+        luma(Vec3::new(pixel[0], pixel[1], pixel[2]))
+    };
+    let middle = light(FLOOR);
+    assert!(middle < 0.02, "{middle} of the sky lights the closed room");
+    // Along the two walls that the camera faces, from 5 cm to 1 m away from them.
+    for away in [0.05, 0.15, 0.3, 0.5, 1.0] {
+        for along in [-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0] {
+            for place in [
+                Vec3::new(5.0 - away, 0.0, along),
+                Vec3::new(along, 0.0, 5.0 - away),
+            ] {
+                let edge = light(place);
+                assert!(
+                    edge < middle + 0.01,
+                    "the floor at {place} gets {edge}, its middle {middle}"
+                );
+            }
+        }
+    }
+}

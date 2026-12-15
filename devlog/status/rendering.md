@@ -30,6 +30,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Ambient light | | `lighting::ambient_light_brightens_everything` |
 | Light on rough surfaces keeps its energy | Metals and plastics | `lighting::white_surface_…`, and the scenes `furnace-*` of the comparison below |
 | Indirect light | Off by default. Light from the sky as far as it reaches a place, and light that bounces. Objects that move only receive it | `indirect_light::*` |
+| Reflection probes | Boxes placed by hand. Smooth surfaces in them mirror the room instead of the sky, corrected for the box; drawn when the scene or the light changes | `reflection_probes::*` |
 | Light from the sky | From the built-in gradient or an HDR picture | `lighting::metal_reflects_the_sky`, `lighting::white_surface_…`, `lighting::a_picture_…`, `lighting::a_small_sun_…` |
 | Sky background | Built-in gradient or an HDR picture, with adjustable brightness | `lighting::sky_intensity_…`, `lighting::a_picture_…`, `lighting::a_sky_that_cannot_be_loaded_…` |
 | Fog | Linear, exponential, exponential squared, height falloff | `lighting::fog_hides_distant_objects` (height falloff is not tested) |
@@ -125,7 +126,8 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 
 **Wrong result**
 
-- Objects that move do not block or reflect indirect light.
+- Objects that move do not block or reflect indirect light, and are not in reflection probes.
+- A reflection probe shows things inside its box as if they stood on its faces, and gets no sun shadows far from the camera.
 - The motion of transparent objects is not known to TAA.
 - Only four point lights or 24 spot lights cast shadows.
 - The comparison with the path tracer has no reflections in screen space, no TAA and no bloom. A mistake in how they work together with the light was found only by looking at pictures.
