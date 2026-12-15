@@ -82,7 +82,7 @@ impl ProbeGrid {
         }
     }
 
-    /// Moves the grid with the view, when it follows the view (ADR-0098). Returns whether it
+    /// Moves the grid with the view, when it follows the view (ADR-0100). Returns whether it
     /// moved.
     pub fn follow(&mut self, view: ViewLine) -> bool {
         let Some(scene) = self.follows else {
