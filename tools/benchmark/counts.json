@@ -13,7 +13,7 @@
         "buffers": 75,
         "textures": 64,
         "bind_groups": 90,
-        "pipelines": 44,
+        "pipelines": 39,
         "uploaded_bytes": 38630916
       },
       "frames": {
@@ -34,7 +34,7 @@
         "buffers": 75,
         "textures": 64,
         "bind_groups": 90,
-        "pipelines": 44,
+        "pipelines": 39,
         "uploaded_bytes": 38673172
       },
       "frames": {
@@ -55,7 +55,7 @@
         "buffers": 267,
         "textures": 256,
         "bind_groups": 154,
-        "pipelines": 44,
+        "pipelines": 39,
         "uploaded_bytes": 53261828
       },
       "frames": {
