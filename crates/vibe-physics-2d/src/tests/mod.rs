@@ -8,6 +8,7 @@
 mod falling;
 mod invalid_shapes;
 mod modifiers;
+mod segments;
 
 use glam::Vec2;
 use vibe_core::ecs::Entity;

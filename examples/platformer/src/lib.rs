@@ -2,8 +2,8 @@
 //! physics in 2D.
 //!
 //! - [`level`] puts the three layers of the tile map into the world: the clouds, the ground
-//!   and the plants, from the files in `assets/level/`. When the file of the ground is loaded,
-//!   it makes colliders from its tiles and lets the character in.
+//!   and the plants, from the files in `assets/level/`. The ground has `TileColliders`, so
+//!   the engine makes its colliders; when its file is loaded, the character comes in.
 //! - [`player`] is the character: a body of `vibe-physics-2d` that runs and jumps, and a
 //!   sprite that plays the list of frames of what it does.
 //! - [`camera`] follows the character, and stops at the edges of the level.
@@ -12,6 +12,7 @@
 //! The physics runs before them, in the phase `FixedStep`.
 
 use vibe_engine::prelude::*;
+use vibe_engine::TileCollidersPlugin;
 use vibe_physics_2d as physics;
 
 pub mod camera;
@@ -50,6 +51,7 @@ pub fn game() -> Game {
         .resource(AssetRoot::new(ASSETS))
         .render_pipeline_config(render_config())
         .plugin(physics::PhysicsPluginWithConfig::new(gravity))
+        .plugin(TileCollidersPlugin)
         .plugin(GamePlugin)
 }
 
@@ -76,7 +78,7 @@ impl Plugin for GamePlugin {
         app.add_startup_system(camera::spawn_camera);
         app.add_system(
             (
-                level::make_colliders,
+                level::let_player_in,
                 player::run_and_jump,
                 player::start_again_after_a_fall,
                 player::choose_frames,

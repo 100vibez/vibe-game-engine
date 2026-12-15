@@ -5267,6 +5267,7 @@ dependencies = [
  "vibe-core",
  "vibe-input",
  "vibe-physics",
+ "vibe-physics-2d",
  "vibe-renderer",
  "vibe-scene",
  "vibe-text",
