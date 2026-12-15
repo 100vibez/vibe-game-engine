@@ -4,13 +4,23 @@
 use std::path::{Component, Path};
 
 use uuid::Uuid;
-use vibe_scene::{ComponentData, ComponentType, ComponentTypes, COMPONENT_TYPES_FILE};
+use vibe_scene::{
+    ComponentData, ComponentRegistry, ComponentType, ComponentTypes, COMPONENT_TYPES_FILE,
+};
 
 use super::{EditorSession, NewComponent, NoticeLevel};
 
-/// The types that the engine describes: those that every game can read.
+/// The registry of the engine as the editor knows it: that of every game, and the components
+/// of the physics in 2D, which a 2D game adds (ADR-0112).
+pub(crate) fn engine_registry() -> ComponentRegistry {
+    let mut registry = vibe_engine::component_registry();
+    vibe_engine::register_physics_2d(&mut registry);
+    registry
+}
+
+/// The types that the engine describes: those that a game can read.
 pub(super) fn engine_types() -> ComponentTypes {
-    vibe_engine::component_registry().component_types()
+    engine_registry().component_types()
 }
 
 impl EditorSession {

@@ -37,5 +37,11 @@ encoder-texture-compressor = ["vibe-assets/encoder-texture-compressor"]
 # build `rapier2d` (ADR-0079, ADR-0108).
 physics-2d = ["dep:vibe-physics-2d"]
 
+# The scene files of the repository name the components of the physics in 2D, which the
+# registry of the engine has with the feature (ADR-0112).
+[[test]]
+name = "repository_scenes"
+required-features = ["physics-2d"]
+
 [lints]
 workspace = true

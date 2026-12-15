@@ -6,6 +6,7 @@ mod remake;
 #[cfg(test)]
 mod tests;
 
+use serde::{Deserialize, Serialize};
 use vibe_core::ecs::SystemOrder;
 use vibe_core::plugin::Plugin;
 use vibe_core::{App, Phase};
@@ -44,7 +45,9 @@ use vibe_core::{App, Phase};
 ///
 /// With `one_way`, the tiles are platforms solid from above only: the colliders are the upper
 /// edges of the solid tiles, each with `OneWay` of `vibe-physics-2d`.
-#[derive(Clone, Debug, PartialEq)]
+///
+/// A scene file gives a layer the component as `"TileColliders": { "friction": 0.0 }`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TileColliders {
     /// The friction of the colliders, as `Collider::friction` of `vibe-physics-2d`.
     /// Default: 0.5, that of a `Collider`.

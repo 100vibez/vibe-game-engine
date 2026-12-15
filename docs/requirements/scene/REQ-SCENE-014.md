@@ -32,7 +32,7 @@ With a report, a scene in an old shape, or a scene with a typing error, says wha
 
 ## Verification
 
-Unit tests named `req_scene_014_*` in `crates/vibe-scene/src/spawner.rs` cover criteria 1 to 3, 5 and 6, and the first part of criterion 4. They read the warnings from `SceneSpawner::spawn_reporting`. `req_scene_014_the_example_scene_spawns_without_a_warning` in `crates/vibe-scene/tests/repository_scenes.rs` covers the second part of criterion 4. Unit tests of the same prefix in `crates/vibe-scene/src/fields.rs` check how the field names of a component type are found.
+Unit tests named `req_scene_014_*` in `crates/vibe-scene/src/spawner.rs` cover criteria 1 to 3, 5 and 6, and the first part of criterion 4. They read the warnings from `SceneSpawner::spawn_reporting`. `req_scene_014_the_example_scene_spawns_without_a_warning` in `crates/vibe-engine/tests/repository_scenes.rs` covers the second part of criterion 4. Unit tests of the same prefix in `crates/vibe-scene/src/fields.rs` check how the field names of a component type are found.
 
 ## Notes
 
