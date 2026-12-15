@@ -9,15 +9,11 @@ use wgpu::{
 
 use crate::objects::create_objects_layout;
 use crate::pipeline_config::DebugVisualization;
-use crate::shader;
 use crate::vertex::Vertex;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::CountedDevice;
-
-/// Embedded overdraw debug shader source.
-pub const OVERDRAW_DEBUG_SHADER: &str = include_str!("../shaders/overdraw_debug.wgsl");
 
 struct OverdrawDebugPipeline {
     pipeline: RenderPipeline,
@@ -49,8 +45,7 @@ impl OverdrawDebugPipeline {
             immediate_size: 0,
         });
 
-        let shader_module =
-            shader::create_shader_module(device, OVERDRAW_DEBUG_SHADER, "Overdraw Debug Shader");
+        let shader_module = shader_module!(device, "overdraw_debug.wgsl", "Overdraw Debug Shader");
 
         let blend_state = wgpu::BlendState {
             color: wgpu::BlendComponent {

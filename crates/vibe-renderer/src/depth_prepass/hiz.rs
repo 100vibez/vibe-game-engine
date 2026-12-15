@@ -11,14 +11,9 @@ use wgpu::{
 };
 
 use crate::pass::KeptBindGroups;
-use crate::{shader, work::prelude::*};
+use crate::work::prelude::*;
 
 use super::{HIZ_FORMAT, HIZ_WORKGROUP_SIZE};
-
-/// Embedded HiZ reduction shader source (mip 1+).
-pub const HIZ_REDUCE_SHADER: &str = include_str!("../shaders/hiz_generate.wgsl");
-/// Embedded HiZ depth copy shader source (mip 0).
-pub const HIZ_COPY_SHADER: &str = include_str!("../shaders/hiz_copy_depth.wgsl");
 
 /// Parameters for HiZ mip generation.
 #[repr(C)]
@@ -236,10 +231,8 @@ impl HizPyramidPipeline {
             immediate_size: 0,
         });
 
-        let copy_shader =
-            shader::create_shader_module(device, HIZ_COPY_SHADER, "HiZ Copy Depth Shader");
-        let reduce_shader =
-            shader::create_shader_module(device, HIZ_REDUCE_SHADER, "HiZ Generate Shader");
+        let copy_shader = shader_module!(device, "hiz_copy_depth.wgsl", "HiZ Copy Depth Shader");
+        let reduce_shader = shader_module!(device, "hiz_generate.wgsl", "HiZ Generate Shader");
 
         let copy_pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("HiZ Copy Pipeline"),

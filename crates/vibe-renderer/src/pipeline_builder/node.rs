@@ -14,6 +14,7 @@ use crate::graph::{
     RenderPassExecutionContext, TextureHandle, TextureResource,
 };
 use crate::pass::{KeptBindGroups, NodeContext, NodeError, PassResources, TargetViews};
+use crate::shader_files;
 
 /// The textures that a pass declares, as read or written, with their names.
 pub(crate) type Declared = HashMap<TextureHandle, String>;
@@ -44,11 +45,19 @@ impl<N, R> PassParts<N, R>
 where
     R: Fn(&N, &mut NodeContext<'_>, &PassResources) -> Result<(), NodeError>,
 {
-    /// Makes the node, if this is the first time the pass runs.
-    fn make(&self, init: impl FnOnce() -> N) {
+    /// Makes the node, if this is the first time the pass runs, or again when a shader file
+    /// that it read changed in a program that reads them from the sources (REQ-RND-074).
+    fn make(&self, device: &Device, init: impl Fn() -> N)
+    where
+        N: Send + 'static,
+    {
         let mut node = self.node.lock().expect("graph pass lock poisoned");
         if node.is_none() {
-            *node = Some(init());
+            *node = Some(shader_files::made_node(
+                device, &self.name, &self.node, init,
+            ));
+        } else if let Some(made) = shader_files::remade_node(device, &self.name, &self.node, init) {
+            *node = Some(made);
         }
     }
 
@@ -91,7 +100,7 @@ where
         + 'static,
 {
     Box::new(move |ctx| {
-        parts.make(|| init(ctx));
+        parts.make(ctx.device, || init(ctx));
         parts.execute(Running {
             device: ctx.device,
             queue: ctx.queue,
@@ -111,7 +120,7 @@ where
         + 'static,
 {
     Box::new(move |ctx| {
-        parts.make(|| init(ctx));
+        parts.make(ctx.device, || init(ctx));
         parts.execute(Running {
             device: ctx.device,
             queue: ctx.queue,

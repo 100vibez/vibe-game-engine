@@ -69,21 +69,21 @@ impl SsaoPipeline {
             generate: Stage::new(
                 device,
                 "SSAO",
-                include_str!("../shaders/ssao.wgsl"),
+                &shader_file!("ssao.wgsl"),
                 WORK_FORMAT,
                 &[depth, float, uniform_type(), uniform_type()],
             ),
             blur: Stage::new(
                 device,
                 "SSAO Blur",
-                include_str!("../shaders/ssao_blur.wgsl"),
+                &shader_file!("ssao_blur.wgsl"),
                 WORK_FORMAT,
                 &[uniform_type(), float],
             ),
             upscale: Stage::new(
                 device,
                 "SSAO Upscale",
-                include_str!("../shaders/ssao_upscale.wgsl"),
+                &shader_file!("ssao_upscale.wgsl"),
                 OUTPUT_FORMAT,
                 &[uniform_type(), float, depth],
             ),
@@ -205,10 +205,7 @@ impl Stage {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
+        let module = crate::shader::create_shader_module(device, source, label);
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout: Some(&pipeline_layout),

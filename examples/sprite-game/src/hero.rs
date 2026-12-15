@@ -1,9 +1,18 @@
-//! The character: it walks where the keys say, and plays the list of its direction.
+//! The character: it walks where the keys say, plays the list of its direction, and is heard
+//! at each footfall.
 
 use vibe_engine::advanced::serde::{Deserialize, Serialize};
 use vibe_engine::prelude::*;
 
+use crate::mode::Mode;
+use crate::sound::{self, Effect};
 use crate::{field, WALK};
+
+/// Where the character stands at the start of a round: where the scene puts it.
+pub const START: Vec2 = Vec2::new(19.5, 11.0);
+
+/// The frames of a list of walking at which a foot comes down: the frames 0 and 2 of four.
+const FOOTFALLS: [usize; 2] = [0, 2];
 
 /// How near the middle of its feet comes to the left and right edge of the field, to the
 /// lower edge and to the upper edge, in units of the world: up to the trees and bushes there.
@@ -20,6 +29,10 @@ pub struct Hero {
     /// Where it looks. The scene does not have it.
     #[serde(skip)]
     pub facing: Facing,
+    /// The frame of a list of walking that the sprite showed in the last frame, to hear each
+    /// footfall once. The scene does not have it.
+    #[serde(skip)]
+    pub footfall: Option<usize>,
 }
 component!(Hero);
 
@@ -33,14 +46,23 @@ pub enum Facing {
     Right,
 }
 
-/// Moves the character, and chooses its list and its side.
+/// Moves the character, and chooses its list and its side. Only while the meadow is played;
+/// after the last star the character stands.
 pub(crate) fn walk(
-    time: Res<Time>,
+    (time, mode): (Res<Time>, Res<Mode>),
     actions: Res<InputActions>,
     (keyboard, mouse, touches): (Res<Keyboard>, Res<Mouse>, Res<Touches>),
     mut heroes: Query<(&mut Hero, &mut Transform, &mut Sprite, &mut SpriteAnimation)>,
 ) {
-    let direction = Vec2::from(actions.vector(WALK, &keyboard, &mouse, &touches));
+    if matches!(*mode, Mode::Title | Mode::Paused) {
+        return;
+    }
+    let keys = Vec2::from(actions.vector(WALK, &keyboard, &mouse, &touches));
+    let direction = if *mode == Mode::Playing {
+        keys
+    } else {
+        Vec2::ZERO
+    };
     for (mut hero, mut transform, mut sprite, mut animation) in &mut heroes {
         let way = direction * hero.speed * time.delta_secs();
         let foot = inside_field(transform.position.truncate() + way);
@@ -49,6 +71,24 @@ pub(crate) fn walk(
         hero.facing = facing(direction, hero.facing);
         sprite.mirror_x = hero.facing == Facing::Left;
         animation.play(list_of(hero.facing, direction != Vec2::ZERO));
+    }
+}
+
+/// A step is heard when a foot comes down while the character walks.
+pub(crate) fn hear_the_feet(
+    mut commands: Commands,
+    mut heroes: Query<(&mut Hero, &SpriteAnimation)>,
+) {
+    for (mut hero, animation) in &mut heroes {
+        let walks = animation.list.starts_with("walk");
+        let frame = walks.then(|| animation.frame()).flatten();
+        if frame == hero.footfall {
+            continue;
+        }
+        if frame.is_some_and(|frame| FOOTFALLS.contains(&frame)) {
+            sound::play(&mut commands, Effect::Step);
+        }
+        hero.footfall = frame;
     }
 }
 

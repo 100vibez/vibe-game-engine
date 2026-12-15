@@ -5,8 +5,8 @@ use wgpu::{
     RenderPipeline, TextureFormat, VertexState,
 };
 
+use crate::vertex::Vertex;
 use crate::work::CountedDevice;
-use crate::{shader, vertex::Vertex};
 
 /// The main render pipeline for unlit rendering.
 pub struct UnlitPipeline {
@@ -72,8 +72,7 @@ impl UnlitPipeline {
         });
 
         // Load shader
-        let shader_module =
-            shader::create_shader_module(device, shader::UNLIT_SHADER, "Unlit Shader");
+        let shader_module = shader_module!(device, "unlit.wgsl", "Unlit Shader");
 
         // Configure depth stencil state
         let depth_stencil = depth_format.map(|format| wgpu::DepthStencilState {

@@ -19,6 +19,7 @@ pub const SHADOW_SHADER: &str = include_str!("shaders/shadow.wgsl");
 /// A compiled shader module ready for use in render pipelines
 #[must_use]
 pub fn create_shader_module(device: &Device, source: &str, label: &str) -> ShaderModule {
+    crate::shader_files::note_module(label, source);
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -37,6 +38,8 @@ pub const CURVATURE: &str = include_str!("shaders/curvature.wgsl");
 /// [`TEXTURE_MAPPING`] and [`CURVATURE`].
 #[must_use]
 pub fn create_material_shader(device: &Device, source: &str, label: &str) -> ShaderModule {
-    let source = format!("{TEXTURE_MAPPING}\n{CURVATURE}\n{source}");
+    let mapping = shader_file!("texture_mapping.wgsl");
+    let curvature = shader_file!("curvature.wgsl");
+    let source = format!("{mapping}\n{curvature}\n{source}");
     create_shader_module(device, &source, label)
 }

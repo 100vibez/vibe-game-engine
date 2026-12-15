@@ -36,7 +36,6 @@ use wgpu::{
 };
 
 use crate::pass::KeptBindGroups;
-use crate::shader;
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 
 /// Embedded tone mapping shader source.
@@ -414,8 +413,7 @@ impl ToneMappingPipeline {
         });
 
         // Compile shader
-        let shader_module =
-            shader::create_shader_module(device, TONEMAPPING_SHADER, "Tone Mapping Shader");
+        let shader_module = shader_module!(device, "tonemapping.wgsl", "Tone Mapping Shader");
 
         // Create sampler
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {

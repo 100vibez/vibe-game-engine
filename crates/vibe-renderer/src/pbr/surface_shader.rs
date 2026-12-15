@@ -10,34 +10,13 @@
 //! contains the files of the chosen versions only, and its layouts their bindings only
 //! (REQ-RND-029, criterion 9). Binding numbers are fixed, so a layout may leave some out.
 
+use std::borrow::Cow;
+
 use wgpu::{BindGroupLayoutEntry, BindingType, ShaderStages};
 
-const SHARED: &str = include_str!("../shaders/surface/shared.wgsl");
-const FOG: &str = include_str!("../shaders/fog.wgsl");
-const OCTAHEDRAL: &str = include_str!("../shaders/octahedral.wgsl");
-const FORWARD: &str = include_str!("../shaders/surface/forward.wgsl");
-const DEFERRED: &str = include_str!("../shaders/surface/deferred.wgsl");
-const TEXT: &str = include_str!("../shaders/surface/text.wgsl");
-
-const SUN_CASCADES: &str = include_str!("../shaders/surface/sun_cascades.wgsl");
-const SUN_NONE: &str = include_str!("../shaders/surface/sun_none.wgsl");
-const LAMPS_SHARED_MAPS: &str = include_str!("../shaders/surface/lamps_shared_maps.wgsl");
-const LAMPS_NONE: &str = include_str!("../shaders/surface/lamps_none.wgsl");
-const CONTACT_SCREEN_SPACE: &str = include_str!("../shaders/surface/contact_screen_space.wgsl");
-const CONTACT_NONE: &str = include_str!("../shaders/surface/contact_none.wgsl");
-const OCCLUSION_SCREEN_SPACE: &str = include_str!("../shaders/surface/occlusion_screen_space.wgsl");
-const OCCLUSION_NONE: &str = include_str!("../shaders/surface/occlusion_none.wgsl");
-const INDIRECT_PROBES: &str = include_str!("../shaders/surface/indirect_probes.wgsl");
-const INDIRECT_SKY_ONLY: &str = include_str!("../shaders/surface/indirect_sky_only.wgsl");
-const AIR_VOLUME: &str = include_str!("../shaders/surface/air_volume.wgsl");
-const AIR_NONE: &str = include_str!("../shaders/surface/air_none.wgsl");
-const AIR_RANGE: &str = include_str!("../shaders/air_range.wgsl");
-const PROBES: &str = include_str!("../shaders/probes.wgsl");
-const PROBE_COMMON: &str = include_str!("../shaders/probe_common.wgsl");
-const REFLECTIONS_PROBES: &str = include_str!("../shaders/surface/reflections_probes.wgsl");
-const REFLECTIONS_NONE: &str = include_str!("../shaders/surface/reflections_none.wgsl");
 /// What reflection probes show, which the version with probes and the resolve pass of the
 /// reflections on the screen read.
+#[cfg(test)]
 pub(crate) const REFLECTION_PROBES: &str = include_str!("../shaders/reflection_probes.wgsl");
 
 /// Which version of each slot the shader of a surface contains. `false` is the version
@@ -76,40 +55,76 @@ impl SurfaceShader {
     /// entry points.
     #[must_use]
     pub fn source(self, entry: SurfaceEntry) -> String {
-        let pick = |chosen: bool, version, none| if chosen { version } else { none };
         let mut parts = vec![
-            SHARED,
-            FOG,
-            OCTAHEDRAL,
-            pick(self.sun_shadows, SUN_CASCADES, SUN_NONE),
-            pick(self.lamp_shadows, LAMPS_SHARED_MAPS, LAMPS_NONE),
-            pick(self.contact_shadows, CONTACT_SCREEN_SPACE, CONTACT_NONE),
-            pick(self.occlusion, OCCLUSION_SCREEN_SPACE, OCCLUSION_NONE),
+            shader_file!("surface/shared.wgsl"),
+            shader_file!("fog.wgsl"),
+            shader_file!("octahedral.wgsl"),
+            if self.sun_shadows {
+                shader_file!("surface/sun_cascades.wgsl")
+            } else {
+                shader_file!("surface/sun_none.wgsl")
+            },
+            if self.lamp_shadows {
+                shader_file!("surface/lamps_shared_maps.wgsl")
+            } else {
+                shader_file!("surface/lamps_none.wgsl")
+            },
+            if self.contact_shadows {
+                shader_file!("surface/contact_screen_space.wgsl")
+            } else {
+                shader_file!("surface/contact_none.wgsl")
+            },
+            if self.occlusion {
+                shader_file!("surface/occlusion_screen_space.wgsl")
+            } else {
+                shader_file!("surface/occlusion_none.wgsl")
+            },
         ];
-        if self.probes {
-            parts.extend([INDIRECT_PROBES, PROBES, PROBE_COMMON]);
-        } else {
-            parts.push(INDIRECT_SKY_ONLY);
-        }
-        if self.reflection_probes {
-            parts.extend([REFLECTIONS_PROBES, REFLECTION_PROBES]);
-        } else {
-            parts.push(REFLECTIONS_NONE);
-        }
-        if self.air {
-            parts.extend([AIR_VOLUME, AIR_RANGE]);
-        } else {
-            parts.push(AIR_NONE);
-        }
+        parts.extend(self.optional_parts());
         if entry == SurfaceEntry::Forward {
-            parts.extend([crate::shader::TEXTURE_MAPPING, crate::shader::CURVATURE]);
+            parts.extend([
+                shader_file!("texture_mapping.wgsl"),
+                shader_file!("curvature.wgsl"),
+            ]);
         }
         parts.push(match entry {
-            SurfaceEntry::Forward => FORWARD,
-            SurfaceEntry::Deferred => DEFERRED,
-            SurfaceEntry::Text => TEXT,
+            SurfaceEntry::Forward => shader_file!("surface/forward.wgsl"),
+            SurfaceEntry::Deferred => shader_file!("surface/deferred.wgsl"),
+            SurfaceEntry::Text => shader_file!("surface/text.wgsl"),
         });
         parts.concat()
+    }
+
+    /// The files of the probes, the reflection probes and the air, or of their versions
+    /// "none".
+    fn optional_parts(self) -> Vec<Cow<'static, str>> {
+        let mut parts = Vec::new();
+        if self.probes {
+            parts.extend([
+                shader_file!("surface/indirect_probes.wgsl"),
+                shader_file!("probes.wgsl"),
+                shader_file!("probe_common.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("surface/indirect_sky_only.wgsl"));
+        }
+        if self.reflection_probes {
+            parts.extend([
+                shader_file!("surface/reflections_probes.wgsl"),
+                shader_file!("reflection_probes.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("surface/reflections_none.wgsl"));
+        }
+        if self.air {
+            parts.extend([
+                shader_file!("surface/air_volume.wgsl"),
+                shader_file!("air_range.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("surface/air_none.wgsl"));
+        }
+        parts
     }
 
     /// The bindings of group 3: contact shadows (3, 4) and the shadows of the sun (6 to 8).

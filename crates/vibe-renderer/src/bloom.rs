@@ -45,7 +45,6 @@ use wgpu::{
 };
 
 use crate::pass::KeptBindGroups;
-use crate::shader;
 use crate::work::{CountedDevice, CountedPass};
 
 /// Embedded bloom shader source.
@@ -287,7 +286,7 @@ impl BloomPipeline {
         });
 
         // Compile the bloom shader
-        let shader_module = shader::create_shader_module(device, BLOOM_SHADER, "Bloom Shader");
+        let shader_module = shader_module!(device, "bloom.wgsl", "Bloom Shader");
 
         // Create downsample pipeline
         let downsample_pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
