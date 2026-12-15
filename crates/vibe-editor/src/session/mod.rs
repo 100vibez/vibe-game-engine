@@ -62,7 +62,7 @@ pub use entities::NewEntity;
 pub use game::PLAY_FOLDER;
 pub use import::Imported;
 pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
-pub(crate) use picture::{Look, Visible};
+pub(crate) use picture::{Lineage, Look, Visible};
 pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
 pub use project::{ProjectTemplate, NEW_PROJECT_START_SCENE};

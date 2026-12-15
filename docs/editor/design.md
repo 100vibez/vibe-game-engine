@@ -151,6 +151,7 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 - **Under them, at the right: the axis gizmo.** A circle of 40 points, each positive axis a filled disc with its letter, each negative a ring. A click on a disc turns the view to look along that axis; a click on the centre switches perspective and orthographic; dragging it orbits.
 - **Bottom left: statistics** (when on): frame rate and time, entities and objects drawn, resolution and backend, in Mono on black at 55%.
 - **Messages** over the picture (what it leaves out, an empty scene) sit at the bottom centre in a pill of `bg.raised`.
+- **Markers** stand for what the picture does not show (lights, cameras, sounds, triggers, probes, empty entities): the kind's icon on a disc of its colour, smaller and fainter far away, dimmed behind the scene, under the gizmo. A group of entities or the collider of a drawn thing has none. A Gizmos menu beside the grid toggle shows or hides each group and sets the icon size.
 - When the pane is narrow, the right group folds into one "View" menu before anything overlaps.
 
 ### Hierarchy
