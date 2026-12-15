@@ -3,6 +3,8 @@
 //! After transparent objects and before the texts in the world, from back to front. Sprites
 //! that follow each other with up to eight pictures together are one draw call.
 
+mod shifts;
+
 use std::sync::{Mutex, OnceLock};
 
 use bytemuck::{Pod, Zeroable};
@@ -14,9 +16,11 @@ use super::opaque_pass::HDR_FORMAT;
 use super::MOTION_VECTORS_FORMAT;
 use crate::shader;
 use crate::sprite::{
-    picture_layout, FacingAxes, SpriteFrame, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT, ROW_LAYOUT,
+    picture_layout, FacingAxes, SpriteFrame, SpriteRun, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT,
+    ROW_LAYOUT,
 };
 use crate::work::{CountedDevice, CountedPass};
+use shifts::{Shifts, SHIFT_SIZE};
 
 const SHADER: &str = concat!(
     include_str!("../shaders/fog.wgsl"),
@@ -86,6 +90,7 @@ pub struct SpritePass {
     /// first of them.
     block_pipeline: OnceLock<RenderPipeline>,
     views: Mutex<KeptUniform>,
+    shifts: Mutex<Shifts>,
 }
 
 impl SpritePass {
@@ -100,20 +105,26 @@ impl SpritePass {
             block_pipeline: OnceLock::new(),
             frame_layout,
             views: Mutex::new(views),
+            shifts: Mutex::new(Shifts::new(device)),
         }
     }
 
-    /// Writes the views of the frame, and binds them with the fog (group 0). It is asked for
-    /// also when there is nothing to draw, so that a sprite that comes and goes makes none.
+    /// Writes the views and the shifts of the frame, and binds them with the fog (group 0).
+    /// Returns the offset of the shift of each run. It is asked for also when there is nothing
+    /// to draw, so that a sprite that comes and goes makes none.
     fn frame_group(
         &self,
         ctx: &mut NodeContext<'_>,
         resources: &PassResources,
-    ) -> Result<wgpu::BindGroup, NodeError> {
+        runs: &[SpriteRun],
+    ) -> Result<(wgpu::BindGroup, Vec<u32>), NodeError> {
         let fog = &resources.scene()?.fog;
         let mut views = self.views.lock().expect("views lock poisoned");
         views.write(ctx.queue, bytemuck::bytes_of(&Views::of(resources)));
-        Ok(ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
+        let mut shifts = self.shifts.lock().expect("shifts lock poisoned");
+        let written = shifts.write((ctx.device, ctx.queue), runs);
+        let (shifts, offsets) = written.ok_or_else(|| missing("the shifts of the sprites"))?;
+        let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Sprites"),
             layout: &self.frame_layout,
             entries: &[
@@ -125,28 +136,40 @@ impl SpritePass {
                     binding: 1,
                     resource: fog.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: shifts,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(SHIFT_SIZE),
+                    }),
+                },
             ],
-        }))
+        });
+        Ok((group, offsets))
     }
 }
 
-/// The layout of group 0: the views and the fog.
+/// The layout of group 0: the views, the fog, and the shift of a run, which each draw call
+/// chooses by its offset.
 fn frame_layout(device: &Device) -> BindGroupLayout {
-    let uniform = |binding, visibility| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    };
+    let uniform =
+        |binding, visibility, size: Option<wgpu::BufferSize>| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: size.is_some(),
+                min_binding_size: size,
+            },
+            count: None,
+        };
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Sprites"),
         entries: &[
-            uniform(0, ShaderStages::VERTEX_FRAGMENT),
-            uniform(1, ShaderStages::FRAGMENT),
+            uniform(0, ShaderStages::VERTEX_FRAGMENT, None),
+            uniform(1, ShaderStages::FRAGMENT, None),
+            uniform(2, ShaderStages::VERTEX, wgpu::BufferSize::new(SHIFT_SIZE)),
         ],
     })
 }
@@ -232,6 +255,8 @@ struct Sources<'a> {
     /// Whether the frame has motion vectors.
     moves: bool,
     group: &'a wgpu::BindGroup,
+    /// The offset of the shift of each run in the group.
+    shifts: &'a [u32],
 }
 
 /// Draws each run with one call. The rows of the frame and those of each block, and the
@@ -240,7 +265,8 @@ fn draw(pass: &mut wgpu::RenderPass<'_>, sources: &Sources<'_>) -> Result<(), No
     let mut bound: Option<&wgpu::Buffer> = None;
     let mut pipeline: Option<&RenderPipeline> = None;
     let mut pictures: Option<&wgpu::BindGroup> = None;
-    for run in sources.frame.runs.iter() {
+    let mut shift: Option<u32> = None;
+    for (run, offset) in sources.frame.runs.iter().zip(sources.shifts) {
         let (rows, before, wanted) = match &run.block {
             Some(block) => {
                 let wanted = sources.block_pipeline.unwrap_or(sources.pipeline);
@@ -255,10 +281,14 @@ fn draw(pass: &mut wgpu::RenderPass<'_>, sources: &Sources<'_>) -> Result<(), No
         };
         if pipeline.is_none_or(|known| !std::ptr::eq(known, wanted)) {
             pass.set_pipeline(wanted);
-            pass.set_bind_group(0, sources.group, &[]);
             pipeline = Some(wanted);
             bound = None;
             pictures = None;
+            shift = None;
+        }
+        if shift != Some(*offset) {
+            pass.set_bind_group(0, sources.group, &[*offset]);
+            shift = Some(*offset);
         }
         if bound.is_none_or(|known| known != rows) {
             pass.set_vertex_buffer(0, rows.slice(..));
@@ -292,7 +322,7 @@ impl Node for SpritePass {
         let targets = &resources.targets;
         let hdr = targets.hdr.as_ref().ok_or_else(|| missing("hdr"))?;
         let depth = targets.depth.as_ref().ok_or_else(|| missing("depth"))?;
-        let group = self.frame_group(ctx, resources)?;
+        let (group, shifts) = self.frame_group(ctx, resources, &sprites.runs)?;
         if sprites.runs.is_empty() {
             return Ok(());
         }
@@ -330,6 +360,7 @@ impl Node for SpritePass {
             block_pipeline,
             moves,
             group: &group,
+            shifts: &shifts,
         };
         draw(&mut pass, &sources)?;
         Ok(())

@@ -24,7 +24,7 @@ use vibe_engine::scene::{
     read_setting, BuiltScene, ComponentRegistry, RuntimeScene, SceneDocument, SceneHandle,
     SceneSources, SceneSpawner, SpawnWarning, Tags,
 };
-use vibe_engine::{SpriteAnimation, TileLayer};
+use vibe_engine::{Parallax, SpriteAnimation, TileLayer};
 
 /// Writes the component of one registered name as text; `None` when the entity has none.
 pub type Writer = fn(&World, Entity) -> Option<Value>;
@@ -45,6 +45,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("DirectionalLight", text::<DirectionalLight>),
         ("Material", text::<Material>),
         ("Mesh", text::<Mesh>),
+        ("Parallax", text::<Parallax>),
         ("PixelArtView", text::<PixelArtView>),
         ("PointLight", text::<PointLight>),
         ("RigidBody", text::<RigidBodyType>),

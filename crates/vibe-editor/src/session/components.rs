@@ -1,7 +1,7 @@
 //! Adding components to an entity and removing them.
 
 use uuid::Uuid;
-use vibe_engine::{SpriteAnimation, TileLayer};
+use vibe_engine::{Parallax, SpriteAnimation, TileLayer};
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
     Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView, PointLight, Skybox,
@@ -26,6 +26,8 @@ pub enum NewComponent {
     Material,
     /// A shape or a model.
     Mesh,
+    /// Makes the sprites and tile layers of the entity follow the camera by a part.
+    Parallax,
     /// Keeps pixel art sharp in the view of the camera.
     PixelArtView,
     /// A light from one point in all directions.
@@ -50,13 +52,14 @@ pub enum NewComponent {
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Camera,
         Self::CameraExposure,
         Self::Collider,
         Self::DirectionalLight,
         Self::Material,
         Self::Mesh,
+        Self::Parallax,
         Self::PixelArtView,
         Self::PointLight,
         Self::RigidBody,
@@ -79,6 +82,7 @@ impl NewComponent {
             Self::DirectionalLight => "DirectionalLight",
             Self::Material => "Material",
             Self::Mesh => "Mesh",
+            Self::Parallax => "Parallax",
             Self::PixelArtView => "PixelArtView",
             Self::PointLight => "PointLight",
             Self::RigidBody => "RigidBody",
@@ -102,6 +106,7 @@ impl NewComponent {
             Self::DirectionalLight => ComponentData::from_value(&DirectionalLight::default()),
             Self::Material => ComponentData::from_value(&Material::default()),
             Self::Mesh => ComponentData::from_value(&Mesh::default()),
+            Self::Parallax => ComponentData::from_value(&Parallax::default()),
             Self::PixelArtView => ComponentData::from_value(&PixelArtView::default()),
             Self::PointLight => ComponentData::from_value(&PointLight::default()),
             Self::RigidBody => ComponentData::from_value(&RigidBodyType::default()),

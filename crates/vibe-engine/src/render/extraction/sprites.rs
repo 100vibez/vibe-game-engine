@@ -9,6 +9,7 @@ use vibe_core::GlobalTransform;
 use vibe_renderer::{Sprite, SpriteRow};
 
 use super::super::asset_paths;
+use super::parallax::LayerShifts;
 use super::{between_steps, with_names, DrawnPlaces};
 use crate::asset_loading::{Named, Stores};
 use crate::sprite_animation::SpriteAnimation;
@@ -210,13 +211,15 @@ pub(crate) fn collect_sprites(world: &mut World) -> ExtractedSprites {
             wrong: HashSet::new(),
         };
         let moved = DrawnPlaces::of(world);
+        let shifts = LayerShifts::of(world);
         let stores = Stores::of(world);
         let visible = query.iter(world).filter(|(_, sprite, ..)| sprite.visible);
         for (entity, sprite, global, animation) in visible {
             if waits_for_sheet(sprite, animation, (&mut *reader.pictures.names, stores)) {
                 continue;
             }
-            let place = between_steps::place_of(moved, entity, global);
+            let mut place = between_steps::place_of(moved, entity, global);
+            place.w_axis += LayerShifts::shift_of(shifts, entity).extend(0.0);
             reader.add(entity, sprite, &place);
         }
         reader.finish()

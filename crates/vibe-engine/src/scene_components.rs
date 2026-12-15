@@ -7,12 +7,13 @@ use vibe_physics::{
 };
 use vibe_scene::{ComponentRegistry, ComponentType, FieldKind};
 
+use crate::parallax::Parallax;
 use crate::sprite_animation::SpriteAnimation;
 use crate::tile_layer::TileLayer;
 
 /// The registry that a [`Game`](crate::Game) spawns its scenes with: the built-in components
-/// of the scene crate, the physics components, the sound components, the menus, what sprites play
-/// and the layers of tile maps.
+/// of the scene crate, the physics components, the sound components, the menus, what sprites play,
+/// the layers of tile maps and the layers that follow the camera.
 ///
 /// | Name in a scene | Type |
 /// |---|---|
@@ -22,6 +23,7 @@ use crate::tile_layer::TileLayer;
 /// | `Menu` | [`Menu`](crate::ui::Menu); a field that is left out takes its default |
 /// | `SpriteAnimation` | [`SpriteAnimation`]; a field that is left out takes its default |
 /// | `TileLayer` | [`TileLayer`]; a field that is left out takes its default |
+/// | `Parallax` | [`Parallax`]; a field that is left out takes its default |
 /// | `AudioSource` | [`AudioSource`]; a field that is left out takes its default |
 /// | `AudioListener` | [`AudioListener`], written `{}` |
 /// | `Velocity` | [`Velocity`]; a field that is left out takes its default |
@@ -56,6 +58,7 @@ pub fn component_registry() -> ComponentRegistry {
         .field("sheet", FieldKind::asset(&["vsheet"]))
         .field("color", FieldKind::Colour);
     registry.describe(layer);
+    registry.register_with_defaults::<Parallax>("Parallax");
     registry.extent::<Collider>(crate::world_boxes::extent_of_collider);
     registry.register_with_defaults::<AudioSource>("AudioSource");
     registry.register_with_defaults::<AudioListener>("AudioListener");

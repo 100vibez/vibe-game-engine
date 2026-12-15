@@ -17,6 +17,7 @@ fn camera(position: Vec3) -> CameraData {
         near: 0.1,
         far: 100.0,
         art_grid: None,
+        followed: None,
     }
 }
 

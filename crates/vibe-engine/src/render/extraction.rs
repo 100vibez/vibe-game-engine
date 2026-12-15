@@ -25,6 +25,7 @@ use crate::asset_loading::Named;
 mod active_camera;
 mod between_steps;
 mod buffers;
+mod parallax;
 mod pixel_art;
 mod reflection_probes;
 mod sprites;
@@ -34,6 +35,7 @@ mod unusable_view;
 pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
+pub(crate) use parallax::Followed;
 pub(crate) use pixel_art::{drawn_view, ArtGrid};
 pub(crate) use sprites::{collect_sprites, ExtractedSprites, SpriteToDraw};
 pub(crate) use texts::{
@@ -222,6 +224,8 @@ pub(crate) struct CameraData {
     pub far: f32,
     /// The grid that sprites are drawn on, if the camera keeps pixel art sharp.
     pub art_grid: Option<ArtGrid>,
+    /// The camera that a `Parallax` follows; `None` for one that a program gives, or none.
+    pub followed: Option<Followed>,
 }
 
 /// Collects the data of the camera that the frame is drawn from (see [`active_camera`]).
@@ -236,6 +240,7 @@ pub(crate) fn collect_camera_data(world: &mut World, size: (u32, u32)) -> Camera
         let data = camera_data(world, view.place, &view.camera, aspect);
         Some(CameraData {
             art_grid: view.art_grid,
+            followed: Some(Followed::new(&world_transform(world, entity))),
             ..data
         })
     });
@@ -254,6 +259,7 @@ pub(crate) fn collect_camera_data(world: &mut World, size: (u32, u32)) -> Camera
             near,
             far,
             art_grid: None,
+            followed: None,
         }
     })
 }
@@ -278,6 +284,7 @@ pub(crate) fn camera_data(
         near,
         far,
         art_grid: None,
+        followed: None,
     }
 }
 
@@ -456,6 +463,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     pixel_art::place_texts(&camera, &mut world_texts);
     let fonts = world_texts.iter().filter_map(|text| text.text.font);
     named.extend(texts.fonts().chain(fonts).map(Named::Font));
+    parallax::find_layer_shifts(world, &camera);
     let mut sprites = collect_sprites(world);
     named.extend(tiles::collect_tile_layers(world, &mut sprites));
     let pictures = sprites.pictures.iter();

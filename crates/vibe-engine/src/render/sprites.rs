@@ -9,7 +9,7 @@ use vibe_core::ecs::Entity;
 use vibe_renderer::objects::BlendOrder;
 use vibe_renderer::{
     SampledView, SpriteFrame, SpritePicture, SpritePictures, SpritePlace, SpriteRow, SpriteRun,
-    Sprites,
+    SpriteShift, Sprites,
 };
 
 use calls::draw_calls;
@@ -226,6 +226,7 @@ impl OnGpu {
                 pictures,
                 rows: call.rows,
                 block: None,
+                shift: SpriteShift::default(),
             }
         };
         calls.into_iter().map(run).collect()
@@ -278,7 +279,8 @@ impl OnGpu {
         };
         let runs = seen.into_iter().filter_map(|block| {
             let run = block.rows.run(picture(block.picture)?.alone);
-            Some((block.key, run))
+            let shift = block.shift;
+            Some((block.key, SpriteRun { shift, ..run }))
         });
         runs.collect()
     }

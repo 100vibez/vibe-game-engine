@@ -131,6 +131,19 @@ impl ArtGrid {
         (length * self.per_unit + 0.5 + BELOW_A_HALF).floor()
     }
 
+    /// A move by `along` units of the world to the right and up, rounded to whole pixels of the
+    /// art as [`Self::nearest`] rounds: a layer that is moved by the place of the camera stays
+    /// on the same pixels of the screen as the camera.
+    pub fn whole_move(&self, [right, up]: [f64; 2]) -> DVec3 {
+        let whole = |length: f64| self.whole(length) / self.per_unit;
+        self.right * whole(right) + self.up * whole(up)
+    }
+
+    /// The right and the up of the grid in the world.
+    pub fn axes(&self) -> [DVec3; 2] {
+        [self.right, self.up]
+    }
+
     /// Where a sprite is drawn whose picture, or the part of it, has `size` pixels.
     ///
     /// The place of its entity goes to the nearest crossing, as the place of the camera does. So

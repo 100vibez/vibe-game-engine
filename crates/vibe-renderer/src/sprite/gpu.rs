@@ -22,6 +22,19 @@ pub struct SpriteRun {
     /// Rows that stay on the GPU from frame to frame, such as those of a block of tiles.
     /// `None` for rows of the frame.
     pub block: Option<SpriteBlock>,
+    /// How far from their places the rows are drawn. None for most runs.
+    pub shift: SpriteShift,
+}
+
+/// How far from their places the rows of a run are drawn, in the world: the rows stay as they
+/// are on the GPU, and the shader moves them. A layer of tiles that follows the camera by a part
+/// is drawn so (REQ-RND-070).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SpriteShift {
+    /// In this frame.
+    pub now: [f32; 3],
+    /// In the frame before, for motion vectors.
+    pub before: [f32; 3],
 }
 
 /// Rows that stay on the GPU from frame to frame, apart from the rows of the frame: they are
@@ -82,6 +95,7 @@ impl SpriteBlock {
             pictures,
             rows: 0..self.count,
             block: Some(self.clone()),
+            shift: SpriteShift::default(),
         }
     }
 }

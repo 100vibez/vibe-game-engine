@@ -23,6 +23,9 @@ const SHOES: Rgba<u8> = Rgba([93, 39, 93, 255]);
 const GRASS: Rgba<u8> = Rgba([167, 240, 112, 255]);
 const BRICKS: Rgba<u8> = Rgba([178, 206, 230, 255]);
 
+/// The colour of the upper part of a cloud.
+const CLOUD: Rgba<u8> = Rgba([244, 244, 244, 255]);
+
 /// The colour of the sky.
 const SKY: Rgba<u8> = Rgba([0x73, 0xbe, 0xff, 255]);
 
@@ -44,6 +47,8 @@ fn the_pictures_of_a_walk_through_the_level() {
     assert_eq!(*start.get_pixel(470, 2), SKY);
     expect_in_view(&mut app, &start);
     expect_standing_on(&start, GRASS);
+    // The middle of the cloud in row 4, where the file puts it.
+    expect_cloud(&start, LEFT_CORNER, [5, 4]);
 
     hold(&mut app, &["ArrowRight", "Space"], 20);
     let jumping = draw(&mut app, "mid-jump").expect("a GPU");
@@ -78,21 +83,48 @@ fn the_pictures_of_a_walk_through_the_level() {
     );
     expect_in_view(&mut app, &gap);
 
-    // At the edges the camera stops, and the character is beside the middle.
+    // At the edges the camera stops, and the character is beside the middle. At the right edge
+    // the camera went 66 tiles to the right, and the clouds half as far: the cloud in row 5, 43
+    // tiles to the right of the one in row 4, is in view.
     let right_corner = Vec2::new(level::SIZE.x - LEFT_CORNER.x, LEFT_CORNER.y);
     let edges = [
-        ("left-edge", 1.5, LEFT_CORNER),
-        ("right-edge", 84.5, right_corner),
-        ("far-end", 93.5, right_corner),
+        ("left-edge", 1.5, LEFT_CORNER, [5, 4]),
+        ("right-edge", 84.5, right_corner, [48, 5]),
+        ("far-end", 93.5, right_corner, [48, 5]),
     ];
-    for (name, x, corner) in edges {
+    for (name, x, corner, cloud) in edges {
         put_player(&mut app, Vec2::new(x, 4.5));
         hold(&mut app, &[], 30);
         let picture = draw(&mut app, name).expect("a GPU");
         assert_eq!(camera(&mut app), corner, "{name}");
         expect_in_view(&mut app, &picture);
         expect_standing_on(&picture, GRASS);
+        expect_cloud(&picture, corner, cloud);
     }
+}
+
+/// Checks that the clouds are drawn as they follow a camera at `camera`: the pixel in row 10
+/// and column 8 of the tile in `column` and `row` of their file has the colour of a cloud.
+fn expect_cloud(picture: &RgbaImage, camera: Vec2, [column, row]: [i64; 2]) {
+    // In pixels of the pictures. The camera and the move of the clouds are whole pixels, halves
+    // go up; the layer is a whole number of pixels to the left and down from its corner.
+    let whole = |value: f32| (value * PIXELS_PER_UNIT + 0.5).floor() as i64;
+    let camera = [whole(camera.x), whole(camera.y)];
+    let moved = camera.map(|place| ((1.0 - level::CLOUDS) * place as f32 + 0.5).floor() as i64);
+    let start = [VIEW.0 / 2, VIEW.1 / 2].map(i64::from);
+    let back = start.map(|place| ((1.0 - level::CLOUDS) * place as f32).round() as i64);
+    let corner = [-back[0], whole(level::SIZE.y) - back[1]];
+    let left = corner[0] + moved[0] + column * 16 + 8;
+    let top = corner[1] + moved[1] - row * 16 - 10;
+    let x = left - (camera[0] - start[0]);
+    let y = (camera[1] + start[1]) - top;
+    let pixel = picture.get_pixel(x as u32, y as u32);
+    assert_eq!(*pixel, CLOUD, "the cloud at ({x}, {y}) of the view");
+}
+
+/// Where the pictures are written.
+fn folder() -> std::path::PathBuf {
+    concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/platformer").into()
 }
 
 /// Checks that the character is seen where it is, at the place of the camera now.
@@ -163,11 +195,11 @@ fn draw(app: &mut App, name: &str) -> Option<RgbaImage> {
     for (x, y, pixel) in window.enumerate_pixels() {
         assert_eq!(pixel, view.get_pixel(x / 4, y / 4), "{name}: {x}, {y}");
     }
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/platformer");
-    std::fs::create_dir_all(folder).expect("a folder for the pictures");
-    view.save(format!("{folder}/{name}.png"))
+    let folder = folder();
+    std::fs::create_dir_all(&folder).expect("a folder for the pictures");
+    view.save(folder.join(format!("{name}.png")))
         .expect("the picture is written");
-    let file = format!("{folder}/{name}-1080p.png");
+    let file = folder.join(format!("{name}-1080p.png"));
     window.save(file).expect("the picture is written");
     Some(view)
 }
@@ -190,16 +222,19 @@ fn draw_at(app: &mut App, (width, height): (u32, u32)) -> Option<RgbaImage> {
     Some(renderer.render(1).expect("a picture"))
 }
 
-/// Copies the camera, the layers of the tile map and the sprites into the world of the
-/// renderer, which runs no systems of the game.
+/// Copies the camera, the layers of the tile map with how they follow the camera, and the
+/// sprites into the world of the renderer, which runs no systems of the game.
 fn copy_shown(from: &mut World, to: &mut World) {
     let mut cameras = from.query::<(&Transform, &Camera, &PixelArtView)>();
     for (place, camera, view) in cameras.iter(from) {
         to.spawn((*place, camera.clone(), *view));
     }
-    let mut layers = from.query::<(&Transform, &TileLayer)>();
-    for (place, layer) in layers.iter(from) {
-        to.spawn((*place, layer.clone()));
+    let mut layers = from.query::<(&Transform, &TileLayer, Option<&Parallax>)>();
+    for (place, layer, far) in layers.iter(from) {
+        let layer = to.spawn((*place, layer.clone()));
+        if let Some(far) = far {
+            to.insert(layer, *far);
+        }
     }
     let mut sprites = from.query::<(&Transform, &Sprite)>();
     for (place, sprite) in sprites.iter(from) {
