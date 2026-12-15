@@ -11,7 +11,7 @@
 
 mod buffers;
 
-use buffers::{Buffers, DISPATCH_A, DISPATCH_B, DRAW};
+use buffers::{Buffers, DISPATCH_A, DISPATCH_B, DISPATCH_PIXELS, DRAW};
 
 use crate::shell::SELECTION_COLOUR;
 
@@ -22,9 +22,22 @@ const WIDTH: f32 = 2.0;
 const CLOSING: f32 = 12.0;
 /// How opaque the line is where the selection is hidden behind something else.
 const HIDDEN: f32 = 0.35;
-/// The largest radius in pixels, as `MOST` in `common.wgsl`: it sets the size of the strips
+/// The largest radius in cells, as `MOST` in `common.wgsl`: it sets the size of the strips
 /// that the workgroups keep in shared memory.
-const MOST_PIXELS: f32 = 40.0;
+const MOST_CELLS: f32 = 40.0;
+/// The largest side of a cell in pixels.
+const MOST_FACTOR: f32 = 3.0;
+/// How far in pixels the line pass looks for the mask at most, as the block of `cs_line`
+/// keeps room for.
+const MOST_REACH: f32 = 8.0;
+/// How many pixels the distance read between the cells may put the closed shape's edge
+/// further out than the mask's own pixels do, where the two meet: the cells' mask reaches
+/// up to a pixel further out.
+const CELL_MARGIN: f32 = 1.0;
+/// At and below what distance out a pixel is in the closed shape, with cells of more than a
+/// pixel: between the -0.5 of a pixel in a closed gap and the 0 of a pixel outside the mask in
+/// a cell that holds some of it.
+const INSIDE: f32 = -0.25;
 
 /// What the shaders are given, as `Outline` in `common.wgsl`.
 #[repr(C)]
@@ -32,6 +45,13 @@ const MOST_PIXELS: f32 = 40.0;
 struct OutlineUniform {
     colour: [f32; 4],
     sizes: [f32; 4],
+    grid: [f32; 4],
+}
+
+/// The side in pixels of the cells on which the closing is worked out at `scale` pixels to a
+/// point: about a point.
+fn cell_factor(scale: f32) -> u32 {
+    scale.round().clamp(1.0, MOST_FACTOR) as u32
 }
 
 impl OutlineUniform {
@@ -39,14 +59,20 @@ impl OutlineUniform {
     fn new(scale: f32, tiles: [u32; 2]) -> Self {
         // The picture is in an sRGB texture, so the shader gives linear light.
         let [r, g, b, _] = egui::Rgba::from(SELECTION_COLOUR).to_array();
+        let factor = cell_factor(scale) as f32;
         let width = (WIDTH * scale).max(1.0);
-        let radius = (CLOSING * scale)
-            .round()
-            .clamp(width.ceil() + 1.0, MOST_PIXELS);
+        let radius = (CLOSING * scale / factor).round().clamp(2.0, MOST_CELLS);
+        let reach = (width.ceil() + 1.0).min(MOST_REACH);
+        let (margin, inside) = if factor > 1.0 {
+            (CELL_MARGIN, INSIDE)
+        } else {
+            (0.0, 0.0)
+        };
         let [across, down] = tiles.map(|count| count as f32);
         Self {
             colour: [r, g, b, HIDDEN],
             sizes: [width, radius, across, down],
+            grid: [factor, reach, margin, inside],
         }
     }
 }
@@ -89,27 +115,32 @@ impl Dispatch {
 
 /// The compute passes in order: their entry in `tiles.wgsl`, how they are dispatched, and
 /// the bindings that they use.
-const PASSES: [(&str, Dispatch, &[u32]); 9] = [
-    ("cs_classify", Dispatch::Tiles, &[0, 1, 6]),
+const PASSES: [(&str, Dispatch, &[u32]); 10] = [
+    ("cs_classify", Dispatch::Tiles, &[0, 1, 6, 18]),
     ("cs_near", Dispatch::TileThreads, &[0, 6, 7, 8]),
     ("cs_arguments_a", Dispatch::Once, &[7, 8]),
-    ("cs_rows", Dispatch::Listed(DISPATCH_A), &[0, 1, 10, 14]),
+    ("cs_rows", Dispatch::Listed(DISPATCH_A), &[0, 1, 10, 14, 19]),
     (
         "cs_nearest",
         Dispatch::Listed(DISPATCH_A),
         &[0, 1, 3, 6, 11, 14],
     ),
     ("cs_near_away", Dispatch::TileThreads, &[0, 6, 7, 9]),
-    ("cs_arguments_b", Dispatch::Once, &[7, 9]),
+    ("cs_arguments_b", Dispatch::Once, &[0, 7, 9]),
     (
         "cs_away",
         Dispatch::Listed(DISPATCH_B),
         &[0, 1, 4, 6, 12, 15],
     ),
     (
-        "cs_line",
+        "cs_closing",
         Dispatch::Listed(DISPATCH_B),
-        &[0, 1, 2, 4, 5, 6, 13, 15],
+        &[0, 1, 5, 6, 15, 17],
+    ),
+    (
+        "cs_line",
+        Dispatch::Listed(DISPATCH_PIXELS),
+        &[0, 1, 2, 4, 6, 13, 15, 16],
     ),
 ];
 /// The bindings of the pass that draws the line.
@@ -139,7 +170,15 @@ impl OutlineRenderer {
         let common = include_str!("common.wgsl");
         let tiles = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Outline Tiles Shader"),
-            source: wgpu::ShaderSource::Wgsl([common, include_str!("tiles.wgsl")].concat().into()),
+            source: wgpu::ShaderSource::Wgsl(
+                [
+                    common,
+                    include_str!("tiles.wgsl"),
+                    include_str!("pixels.wgsl"),
+                ]
+                .concat()
+                .into(),
+            ),
         });
         let line = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Outline Line Shader"),
@@ -182,8 +221,9 @@ impl OutlineRenderer {
         targets: &OutlineTargets<'_>,
         scale: f32,
     ) {
-        if self.buffers.as_ref().is_none_or(|b| b.size != targets.size) {
-            self.buffers = Some(Buffers::new(device, targets.size));
+        let size = (targets.size, cell_factor(scale));
+        if self.buffers.as_ref().is_none_or(|b| b.size != size) {
+            self.buffers = Some(Buffers::new(device, size.0, size.1));
             self.groups = None;
         }
         let Some(buffers) = &self.buffers else {
@@ -203,6 +243,22 @@ impl OutlineRenderer {
             return;
         };
         self.encode(encoder, buffers, &groups.groups, targets.color);
+    }
+
+    /// Draws the line of the last [`Self::draw`] again into `color`, without working it out:
+    /// for a picture in which nothing that it depends on changed. Draws nothing before the
+    /// first.
+    pub fn redraw(&self, encoder: &mut wgpu::CommandEncoder, color: &wgpu::TextureView) {
+        let (Some(groups), Some(buffers)) = (&self.groups, &self.buffers) else {
+            return;
+        };
+        draw_line(
+            encoder,
+            &self.line,
+            &groups.groups[PASSES.len()],
+            buffers,
+            color,
+        );
     }
 
     /// The bind groups of the passes and of the line.
@@ -248,22 +304,7 @@ impl OutlineRenderer {
                 dispatch.run(&mut pass, buffers);
             }
         }
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Outline Line"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: color,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                },
-                depth_slice: None,
-            })],
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.line);
-        pass.set_bind_group(0, &groups[PASSES.len()], &[]);
-        pass.draw_indirect(&buffers.lists, DRAW);
+        draw_line(encoder, &self.line, &groups[PASSES.len()], buffers, color);
     }
 
     /// What the binding `binding` of the shaders is.
@@ -285,9 +326,37 @@ impl OutlineRenderer {
             7 => buffers.lists.as_entire_binding(),
             8 | 14 => buffers.list_a.as_entire_binding(),
             13 => texture(&buffers.line),
+            16 | 17 => texture(&buffers.closing),
+            18 | 19 => texture(&buffers.cell_mask),
             _ => buffers.list_b.as_entire_binding(),
         }
     }
+}
+
+/// The line over the tiles of list B, blended into `color` with an indirect draw.
+fn draw_line(
+    encoder: &mut wgpu::CommandEncoder,
+    pipeline: &wgpu::RenderPipeline,
+    group: &wgpu::BindGroup,
+    buffers: &Buffers,
+    color: &wgpu::TextureView,
+) {
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("Outline Line"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: color,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Load,
+                store: wgpu::StoreOp::Store,
+            },
+            depth_slice: None,
+        })],
+        ..Default::default()
+    });
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, group, &[]);
+    pass.draw_indirect(&buffers.lists, DRAW);
 }
 
 /// The bind group of `bindings` with `layout`.
@@ -353,6 +422,6 @@ mod tests {
     fn req_editor_240_the_sizes_are_those_of_the_shaders() {
         let common = include_str!("common.wgsl");
         assert!(common.contains(&format!("const TILE: i32 = {TILE};")));
-        assert!(common.contains(&format!("const MOST: i32 = {};", super::MOST_PIXELS)));
+        assert!(common.contains(&format!("const MOST: i32 = {};", super::MOST_CELLS)));
     }
 }

@@ -1,5 +1,6 @@
 // The line, drawn over the tiles of list B only (REQ-EDITOR-240): the colour of the
-// selection, as much as `tiles.wgsl` worked out that it covers each pixel.
+// selection, as much as `tiles.wgsl` worked out that it covers each pixel. A tile is 8 by 8
+// cells of `factor` by `factor` pixels.
 
 @group(0) @binding(6) var<storage, read> flags: array<vec4<u32>>;
 @group(0) @binding(15) var<storage, read> tiles_b: array<u32>;
@@ -21,7 +22,7 @@ fn vs_tile(
     let index = tiles_b[1u + instance];
     let tile = vec2<i32>(i32(index % across), i32(index / across));
     let size = vec2<i32>(textureDimensions(line));
-    let at = min((tile + CORNERS[vertex]) * TILE, size);
+    let at = min((tile + CORNERS[vertex]) * TILE * factor(), size);
     let ndc = vec2<f32>(at) / vec2<f32>(size) * 2.0 - 1.0;
     return vec4<f32>(ndc.x, -ndc.y, 0.0, 1.0);
 }

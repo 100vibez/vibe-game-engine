@@ -1,4 +1,4 @@
-// The passes that work out the distances, over tiles of 8 by 8 pixels (REQ-EDITOR-240).
+// The passes that work out the distances, over tiles of 8 by 8 cells (REQ-EDITOR-240).
 // The tiles near the mask go into list A, and those of them near a pixel far from the mask
 // into list B; the passes over pixels are dispatched for the tiles of a list only. A list
 // holds its count first, then its tiles.
@@ -13,6 +13,10 @@ struct Lists {
     b_x: u32,
     b_y: u32,
     b_z: u32,
+    // Over the pixels of the tiles of list B: `factor` squared workgroups to a tile.
+    c_x: u32,
+    c_y: u32,
+    c_z: u32,
     vertices: u32,
     instances: u32,
     first_vertex: u32,
@@ -46,7 +50,9 @@ fn cs_classify(
     }
     workgroupBarrier();
     let at = vec2<i32>(tile.xy) * TILE + vec2<i32>(local.xy);
-    if in_mask(at) {
+    let found = inside(at, cells()) && cell_in_mask(at);
+    textureStore(cell_mask_out, at, vec4<u32>(select(0u, 1u, found), 0u, 0u, 0u));
+    if found {
         atomicOr(&any_in, 1u);
     } else {
         atomicAnd(&all_in, 0u);
@@ -151,6 +157,10 @@ fn cs_arguments_b() {
     lists.b_x = min(count, WIDE);
     lists.b_y = (count + WIDE - 1u) / WIDE;
     lists.b_z = 1u;
+    let blocks = count * u32(factor() * factor());
+    lists.c_x = min(blocks, WIDE);
+    lists.c_y = (blocks + WIDE - 1u) / WIDE;
+    lists.c_z = 1u;
     lists.vertices = 6u;
     lists.instances = count;
     lists.first_vertex = 0u;
@@ -158,6 +168,10 @@ fn cs_arguments_b() {
 }
 
 @group(0) @binding(13) var line_out: texture_storage_2d<r32float, write>;
+@group(0) @binding(17) var closing_out: texture_storage_2d<r32float, write>;
+// Whether each cell has a pixel of the mask, as pass 1 found.
+@group(0) @binding(18) var cell_mask_out: texture_storage_2d<r32uint, write>;
+@group(0) @binding(19) var cell_mask: texture_2d<u32>;
 // The lists again, read only: the passes over their tiles read them, and a count read from
 // them is the same for a whole workgroup.
 @group(0) @binding(14) var<storage, read> tiles_a: array<u32>;
@@ -224,7 +238,12 @@ fn cs_rows(
     for (var k = 0; k < LOADS; k++) {
         let i = i32(thread) + 64 * k;
         if i < count {
-            strip[i] = select(0, 1, in_mask(strip_pixel(corner, i, true)));
+            let cell = strip_pixel(corner, i, true);
+        if inside(cell, cells()) {
+            strip[i] = i32(textureLoad(cell_mask, cell, 0).x);
+        } else {
+            strip[i] = 0;
+        }
         }
     }
     workgroupBarrier();
@@ -281,7 +300,7 @@ fn cs_nearest(
         }
     }
     textureStore(nearest_out, corner + local, vec4<i32>(best, 0, 0));
-    if best.x == NONE && inside(corner + local, picture()) {
+    if best.x == NONE && inside(corner + local, cells()) {
         // Every thread that writes, writes the same.
         flags[index].z = AWAY;
     }
@@ -318,49 +337,10 @@ fn cs_away(
     textureStore(away_out, corner + local, vec4<i32>(found, 0, 0, 0));
 }
 
-// Whether the selection is seen at a pixel of the mask, or hidden behind something else.
-fn is_seen(at: vec2<i32>) -> bool {
-    return textureLoad(shape, at, 0) <= textureLoad(scene, at, 0) + 1e-7;
-}
-
-// How much of a pixel the line covers, and how opaque it is there; 0 off the line. The
-// pixel is in a tile of list B, whose column strip of distances along the rows to the
-// pixels far from the mask is in `strip`.
-fn coverage(at: vec2<i32>, local: vec2<i32>) -> f32 {
-    let offset = nearest_offset(at);
-    let squared = distance_squared(offset);
-    let r = radius();
-    // In the mask, or far from it.
-    if squared == 0 || squared > r * r || !inside(at, picture()) {
-        return 0.0;
-    }
-    // Along the column, the distance to the nearest pixel far from the mask, taken
-    // outward; none within the radius means inside the closed shape.
-    var best_squared = r * r + 1;
-    for (var step = 0; step <= r && step * step < best_squared; step++) {
-        for (var side = -1; side <= 1; side += 2) {
-            let dx = strip_at(local, step * side, false);
-            if dx != NONE {
-                best_squared = min(best_squared, dx * dx + step * step);
-            }
-        }
-    }
-    if best_squared > r * r {
-        return 0.0;
-    }
-    // How far the pixel's centre is out from the closed shape: where the closing changes
-    // nothing, the distance to the mask. The shape's edge lies half a pixel out from the
-    // centres of its last pixels, so a pixel at `out` from them is covered from
-    // `out - 0.5` to `out + 0.5`.
-    let out = f32(r + 1) - sqrt(f32(best_squared));
-    let width = outline.sizes.x;
-    let alpha = clamp(out, 0.0, 1.0) * clamp(width + 1.0 - out, 0.0, 1.0);
-    return select(alpha * outline.colour.a, alpha, is_seen(at + offset));
-}
-
-// Pass 7, over list B: the line's coverage of each pixel.
+// Pass 7, over list B: the distance of each cell to the nearest cell far from the mask, up
+// to the radius and 1, along the column of distances along the rows kept in `strip`.
 @compute @workgroup_size(8, 8)
-fn cs_line(
+fn cs_closing(
     @builtin(workgroup_id) group: vec3<u32>,
     @builtin(local_invocation_index) thread: u32,
     @builtin(local_invocation_id) local3: vec3<u32>,
@@ -379,6 +359,17 @@ fn cs_line(
     }
     workgroupBarrier();
     let local = vec2<i32>(local3.xy);
-    let at = corner + local;
-    textureStore(line_out, at, vec4<f32>(coverage(at, local), 0.0, 0.0, 0.0));
+    let r = radius();
+    var best_squared = r * r + 1;
+    for (var step = 0; step <= r && step * step < best_squared; step++) {
+        for (var side = -1; side <= 1; side += 2) {
+            let dx = strip_at(local, step * side, false);
+            if dx != NONE {
+                best_squared = min(best_squared, dx * dx + step * step);
+            }
+        }
+    }
+    // None within the radius: in the closed shape.
+    let distance = select(sqrt(f32(best_squared)), f32(r + 1), best_squared > r * r);
+    textureStore(closing_out, corner + local, vec4<f32>(distance, 0.0, 0.0, 0.0));
 }

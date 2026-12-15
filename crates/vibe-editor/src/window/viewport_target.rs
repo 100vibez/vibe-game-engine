@@ -20,11 +20,24 @@ pub struct ViewportTarget {
     scene: ScenePicture,
     grid: GridRenderer,
     outline: OutlineRenderer,
+    /// What the outline was last worked out for (REQ-EDITOR-240, criterion 6).
+    outlined: Option<OutlineKey>,
     size: [u32; 2],
     textures: Textures,
     texture_id: egui::TextureId,
     /// The GPU and the backend, for the statistics (REQ-EDITOR-146).
     adapter: String,
+}
+
+/// What an outline was worked out for: the entities, the size of the picture, the pixels to
+/// a point, and the draw calls and triangles of the picture, which change when a model has
+/// been loaded.
+#[derive(PartialEq)]
+struct OutlineKey {
+    entities: Vec<uuid::Uuid>,
+    size: [u32; 2],
+    scale: u32,
+    counts: (u64, u64),
 }
 
 /// The textures of one size.
@@ -62,6 +75,7 @@ impl ViewportTarget {
             scene: ScenePicture::new(gpu, COLOR_FORMAT)?,
             grid: GridRenderer::new(&device, COLOR_FORMAT),
             outline: OutlineRenderer::new(&device, COLOR_FORMAT),
+            outlined: None,
             device,
             queue,
             size,
@@ -123,37 +137,71 @@ impl ViewportTarget {
     }
 
     /// Draws the grid and the outline of the selection over the picture of the scene.
+    ///
+    /// The outline is worked out again only when what it depends on may have changed: when
+    /// the camera, the scene, the size and the configuration are as they were for the last
+    /// picture, and the same entities are outlined at the same pixels to a point and the
+    /// picture draws as much, the last line is drawn again.
     fn draw_over(&mut self, shell: &EditorShell) {
         let session = &shell.session;
         // The outline goes around the selection and what is under it (REQ-EDITOR-221).
         let outlined = session.outlined_entities();
-        if !session.show_grid && outlined.is_empty() {
+        let scale = pixels_per_point(shell.viewport.rect, self.size);
+        let key = (!outlined.is_empty()).then(|| OutlineKey {
+            entities: outlined,
+            size: self.size,
+            scale: scale.to_bits(),
+            counts: (
+                shell.viewport.stats.draw_calls,
+                shell.viewport.stats.triangles,
+            ),
+        });
+        let unchanged = self.scene.renderer().pictures_since_change() > 1;
+        let still = key.is_some() && unchanged && self.outlined == key;
+        if !session.show_grid && key.is_none() {
+            self.outlined = None;
             return;
         }
-        let scale = pixels_per_point(shell.viewport.rect, self.size);
         // The grid is hidden by the scene, and the outline is fainter where it is.
-        self.scene.renderer().draw_depth(&self.textures.depth);
+        if session.show_grid || !still {
+            self.scene.renderer().draw_depth(&self.textures.depth);
+        }
         let mut encoder = self.encoder();
         if session.show_grid {
             self.grid
                 .update(&self.queue, &session.camera, self.size, scale);
             self.draw_grid(&mut encoder);
         }
-        if !outlined.is_empty() {
-            self.queue.submit([encoder.finish()]);
-            let shape = &self.textures.shape;
-            self.scene.renderer().draw_depth_of(shape, &outlined);
-            encoder = self.encoder();
-            let targets = OutlineTargets {
-                shape,
-                scene: &self.textures.depth,
-                color: &self.textures.color_view,
-                size: self.size,
-            };
-            let gpu = (&self.device, &self.queue);
-            self.outline.draw(gpu, &mut encoder, &targets, scale);
+        match key {
+            Some(_) if still => self.outline.redraw(&mut encoder, &self.textures.color_view),
+            Some(key) => {
+                self.queue.submit([encoder.finish()]);
+                encoder = self.encoder();
+                self.draw_outline(&mut encoder, &key.entities, scale);
+                self.outlined = Some(key);
+            }
+            None => self.outlined = None,
         }
         self.queue.submit([encoder.finish()]);
+    }
+
+    /// Works the outline of `entities` out and draws it.
+    fn draw_outline(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        entities: &[uuid::Uuid],
+        scale: f32,
+    ) {
+        let shape = &self.textures.shape;
+        self.scene.renderer().draw_depth_of(shape, entities);
+        let targets = OutlineTargets {
+            shape,
+            scene: &self.textures.depth,
+            color: &self.textures.color_view,
+            size: self.size,
+        };
+        let gpu = (&self.device, &self.queue);
+        self.outline.draw(gpu, encoder, &targets, scale);
     }
 
     fn encoder(&self) -> wgpu::CommandEncoder {

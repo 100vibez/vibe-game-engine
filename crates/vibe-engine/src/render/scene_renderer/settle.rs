@@ -49,6 +49,15 @@ impl SceneRenderer {
         &self.state.pipeline_config
     }
 
+    /// How many pictures have been drawn since the camera, the scene, the size or the
+    /// configuration last changed: 1 for the first picture after a change, 0 before any.
+    /// What a program draws over the pictures from the camera and the scene alone is the same
+    /// as for the picture before while this is more than 1.
+    #[must_use]
+    pub fn pictures_since_change(&self) -> u32 {
+        self.still.pictures
+    }
+
     /// Whether the last picture is the one that the renderer goes on drawing while nothing
     /// changes: the effects that go on over several pictures are done. They are temporal
     /// smoothing, which mixes 32 pictures, the probes of light that bounces, which measure

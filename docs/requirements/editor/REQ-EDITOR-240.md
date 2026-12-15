@@ -26,6 +26,7 @@ Editors of shipped engines draw one line of constant width around the silhouette
 3. A gap between two selected parts narrower than 24 points (twice the radius of the closing, 12 points) has no line in it; a gap wider than that has a line along each side.
 4. Where the selected surface nearest to a pixel of the line is hidden behind another mesh, the line there is drawn at 35 % of its opacity; where it is seen, at full opacity.
 5. The line has the editor's colour of the selection, and its outer edge is smoothed over a pixel.
+6. While the camera, the scene, the size of the viewport and the selection stay as they are, the line is drawn again without being worked out, and the same picture results; a change of any of them, such as a selected entity moved, moves the line with it.
 
 ## Verification
 
@@ -38,6 +39,7 @@ GPU tests with no window in `crates/vibe-editor/tests/viewport_renderer/outline.
 | 3 | `req_editor_240_a_narrow_gap_has_no_line` |
 | 4 | `req_editor_240_a_hidden_part_has_a_fainter_line`, and `req_editor_071_the_selection_has_an_outline` |
 | 5 | `req_editor_071_the_selection_has_an_outline` |
+| 6 | `req_editor_240_a_still_view_keeps_the_line_and_a_move_redraws_it` |
 
 Inspection: screenshots of the demo's Courtyard with the iron gate and a lamp selected, before and after.
 

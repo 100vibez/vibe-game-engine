@@ -12,7 +12,7 @@ use vibe_editor::viewport::AxisView;
 use vibe_scene::{SceneBuilderExt, SceneDocument};
 
 use super::{matte, shell};
-use crate::support::viewport::{save, Viewport, SIZE};
+use crate::support::viewport::{differing, save, Viewport, SIZE};
 
 /// The colour of the selection.
 const SELECTED: Rgba<u8> = Rgba([255, 160, 40, 255]);
@@ -199,5 +199,38 @@ fn req_editor_240_a_hidden_part_has_a_fainter_line() {
     assert!(
         (0.4..0.8).contains(&share),
         "{before:?} to {hidden:?}: {share}"
+    );
+}
+
+/// REQ-EDITOR-240, criterion 6: while nothing changes the line is drawn again as it was, and
+/// when the selected box moves after the picture has settled, the line moves with it.
+#[test]
+fn req_editor_240_a_still_view_keeps_the_line_and_a_move_redraws_it() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = SceneDocument::new("Scene");
+    let cube = add_box(&mut scene, Vec3::ZERO, Vec3::splat(2.0));
+    let mut shell = front_view(&dir, scene, 1.0);
+    shell.session.set_selection(vec![cube]);
+    let mut viewport = Viewport::new();
+    let (settled, _) = viewport.settle(&mut shell);
+    let again = viewport.render(&mut shell);
+    assert_eq!(differing(&settled, &again), 0, "the still picture changed");
+    let (right, row) = at(&shell, Vec3::X);
+    let (right, row) = (right.round() as u32, row as u32);
+    assert!(is_line(*again.get_pixel(right, row)), "the line before");
+
+    let document = shell.session.active_document_mut().expect("scene");
+    let entity = document.entities.iter_mut().find(|e| e.id == cube);
+    entity.expect("the box").transform.position = Vec3::X;
+    let moved = viewport.render(&mut shell);
+    save("outline_moved", &moved);
+    let (new_right, _) = at(&shell, Vec3::X * 2.0);
+    assert!(
+        is_line(*moved.get_pixel(new_right.round() as u32, row)),
+        "the line after"
+    );
+    assert!(
+        !is_line(*moved.get_pixel(right, row)),
+        "the line where the box was"
     );
 }
