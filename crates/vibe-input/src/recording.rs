@@ -291,6 +291,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes and reads a hundred thousand frames")]
     fn req_input_014_every_number_keeps_its_bits() {
         // Numbers of every size and sign, from the bits of a simple generator.
         let mut bits: u32 = 0x9E37_79B9;

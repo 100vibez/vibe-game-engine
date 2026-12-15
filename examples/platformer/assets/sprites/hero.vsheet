@@ -1,0 +1,24 @@
+# The character, looking to the right. Left is the same picture, mirrored by the game.
+picture = "sprites/hero.png"
+
+[grid]
+cell = [16, 16]
+columns = 4
+rows = 2
+
+[lists.idle]
+time = 0.5
+frames = [0, 1]
+
+[lists.run]
+time = 0.1
+frames = [2, 3, 4, 5]
+
+# Going up, and coming down.
+[lists.jump]
+time = 1.0
+frames = [6]
+
+[lists.fall]
+time = 1.0
+frames = [7]

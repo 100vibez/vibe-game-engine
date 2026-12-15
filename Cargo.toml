@@ -38,6 +38,7 @@ members = [
     "examples/ssr-demo",
     "examples/sponza-viewer",
     "examples/sprite-game",
+    "examples/platformer",
     "tools/benchmark",
     "tools/reference",
 ]

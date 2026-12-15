@@ -11,9 +11,35 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
+  # One job for each crate, so that a test that fails or does not end in one crate does not
+  # hide the tests of the others. `--no-fail-fast` does the same for the test programs of a
+  # crate. Each job has a time limit well above the time it takes.
   miri:
-    name: Miri (UB checks)
+    name: Miri (${{ matrix.crate }})
     runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Limited to the crates whose tests are pure logic. The rest touch the
+        # file system or the GPU, which Miri cannot run.
+        include:
+          - crate: vibe-ecs
+            minutes: 30
+          - crate: vibe-core
+            minutes: 60
+          - crate: vibe-input
+            minutes: 60
+          - crate: vibe-scene
+            minutes: 60
+          - crate: vibe-physics
+            minutes: 300
+    env:
+      # The job looks for undefined behaviour. Miri also gives the functions of numbers whose
+      # precision the language does not fix, such as `hypot` and `sin`, a small error that
+      # differs from call to call. That is turned off: tests of the engine check that the
+      # same input gives the same bits.
+      MIRIFLAGS: -Zmiri-deterministic-floats
     steps:
       - uses: actions/checkout@v4
 
@@ -29,11 +55,11 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.crate }}
 
-      # Limited to the crates whose tests are pure logic. The rest touch the
-      # file system or the GPU, which Miri cannot run.
       - name: cargo miri test
-        run: cargo +nightly miri test -p vibe-ecs -p vibe-core -p vibe-input -p vibe-scene -p vibe-physics
+        run: cargo +nightly miri test -p ${{ matrix.crate }} --no-fail-fast
 
   udeps:
     name: Unused deps (cargo-udeps)

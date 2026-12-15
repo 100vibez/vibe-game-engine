@@ -60,7 +60,7 @@ impl Game {
             self.asset_pack = Some(AssetPack::Files(packs.assets, packs.asset_index));
         }
         self.read_rendering(&project);
-        self.title = project.name().to_owned();
+        self.window.title = project.name().to_owned();
         self.app.insert_resource(project.asset_root());
         self.app.insert_resource(project);
         self
