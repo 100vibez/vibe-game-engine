@@ -206,5 +206,6 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 - A streamed sound is read whole into memory, not in parts from the disk.
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only, and no limit on the number of sounds that play.
+- No sounds of the world made by models from what happens in the game (hits that follow the force of a contact, footsteps, rain, wind): a proposed design, with the families that stay recordings, is in [ADR-0123](../decisions/ADR-0123-sounds-of-the-world-made-by-models.md).
 - The editor does not offer the sound components in its Inspector.
 - No sound on the web.
