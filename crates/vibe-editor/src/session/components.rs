@@ -1,7 +1,7 @@
 //! Adding components to an entity and removing them.
 
 use uuid::Uuid;
-use vibe_engine::SpriteAnimation;
+use vibe_engine::{SpriteAnimation, TileLayer};
 use vibe_physics::{Collider, RigidBodyType};
 use vibe_renderer::{
     Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView, PointLight, Skybox,
@@ -42,13 +42,15 @@ pub enum NewComponent {
     SpriteAnimation,
     /// A text in the world, at the entity.
     TextInWorld,
+    /// A layer of a tile map, at the entity.
+    TileLayer,
     /// A text on the screen.
     TextOnScreen,
 }
 
 impl NewComponent {
     /// Every choice, in the order of the Add Component menu.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Camera,
         Self::CameraExposure,
         Self::Collider,
@@ -64,6 +66,7 @@ impl NewComponent {
         Self::SpriteAnimation,
         Self::TextInWorld,
         Self::TextOnScreen,
+        Self::TileLayer,
     ];
 
     /// The name of the component in a scene file, which is also its text in the menu.
@@ -85,6 +88,7 @@ impl NewComponent {
             Self::SpriteAnimation => "SpriteAnimation",
             Self::TextInWorld => "TextInWorld",
             Self::TextOnScreen => "TextOnScreen",
+            Self::TileLayer => "TileLayer",
         }
     }
 
@@ -107,6 +111,7 @@ impl NewComponent {
             Self::SpriteAnimation => ComponentData::from_value(&SpriteAnimation::default()),
             Self::TextInWorld => ComponentData::from_value(&TextInWorld::default()),
             Self::TextOnScreen => ComponentData::from_value(&TextOnScreen::default()),
+            Self::TileLayer => ComponentData::from_value(&TileLayer::default()),
         };
         data.ok()
     }

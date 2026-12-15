@@ -1,7 +1,8 @@
-//! The field: a map of letters, and the sprites that it stands for.
+//! The field: a map of letters, and the sprites that it stands for. The grass under them is a
+//! layer of a tile map in the scene (`assets/meadow.vtiles`).
 //!
 //! The map is here and not in the scene, because a scene would need an entity with a
-//! transform and two components for each of its 960 squares.
+//! transform and two components for each tree, bush and star.
 
 use vibe_engine::prelude::*;
 
@@ -14,7 +15,8 @@ pub const SHEET: &str = "sprites/meadow.vsheet";
 /// The field from above, its far edge first.
 ///
 /// `T` tree, `P` pine, `b` bush, `B` bush with berries, `r` rock, `m` mushroom, `o` brighter
-/// grass, `d` daisies, `a` asters, `*` star, `.` grass.
+/// grass, `*` star. The daisies (`d`) and asters (`a`) are in the tiles of the ground, and here
+/// only for the reader. Every other square is grass.
 pub const MAP: [&str; 24] = [
     "T.P.T.T.P.T.P.T.T.P.T.T.P.T.T.P.T.P.T.T.",
     ".P.T.P.T.T.P.T.T.P.T.P.T.T.P.T.P.T.P.T.P",
@@ -45,15 +47,13 @@ pub const MAP: [&str; 24] = [
 /// The width and the height of the field, in units of the world. It begins at 0, 0.
 pub const SIZE: Vec2 = Vec2::new(MAP[0].len() as f32, MAP.len() as f32);
 
-/// How far behind all that stands the grass is, and the brighter grass on it.
-const GRASS_Z: f32 = -2.0;
+/// How far behind all that stands the brighter grass is. The ground is behind it, at -2.
 const BRIGHT_GRASS_Z: f32 = -1.0;
 
-/// Puts the grass and what stands on it into the world. The stars are not part of it.
+/// Puts what stands on the grass into the world. The stars are not part of it.
 pub(crate) fn grow_field(mut commands: Commands) {
     for (letter, column, row) in squares() {
         let foot = foot_of(column, row);
-        commands.spawn(sprite(ground_list(letter, column, row), foot, GRASS_Z));
         if letter == 'o' {
             commands.spawn(sprite("bright", foot, BRIGHT_GRASS_Z));
         }
@@ -114,21 +114,6 @@ fn standing_list(letter: char) -> Option<&'static str> {
         'r' => Some("rock"),
         'm' => Some("mushroom"),
         _ => None,
-    }
-}
-
-/// The list of the ground of a square. Plain grass has four pictures, mixed by the place.
-fn ground_list(letter: char, column: usize, row: usize) -> &'static str {
-    match letter {
-        'd' => return "daisies",
-        'a' => return "asters",
-        _ => {}
-    }
-    match ((column * 31) ^ (row * 57) ^ (column * row)) % 13 {
-        0..=5 => "grass",
-        6..=8 => "blades",
-        9..=11 => "more_blades",
-        _ => "tufts",
     }
 }
 

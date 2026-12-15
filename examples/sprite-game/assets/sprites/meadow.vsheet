@@ -22,31 +22,8 @@ frames = [{ cell = 8, time = 0.3 }, { cell = 9, time = 0.12 }, { cell = 10, time
 time = 0.08
 frames = [13, 14, 15]
 
-# A sprite takes its part of a sheet from a list, so what stands still is a list of one frame.
-[lists.grass]
-time = 1
-frames = [0]
-
-[lists.blades]
-time = 1
-frames = [1]
-
-[lists.more_blades]
-time = 1
-frames = [5]
-
-[lists.tufts]
-time = 1
-frames = [2]
-
-[lists.daisies]
-time = 1
-frames = [3]
-
-[lists.asters]
-time = 1
-frames = [4]
-
+# The cells 0 to 5 are the ground, in the tiles of meadow.vtiles. A sprite takes its part of a
+# sheet from a list, so what stands still is a list of one frame.
 [lists.bright]
 time = 1
 frames = ["bright"]

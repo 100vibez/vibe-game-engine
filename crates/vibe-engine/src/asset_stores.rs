@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use vibe_assets::{AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet};
+use vibe_assets::{
+    AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid,
+};
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::World;
 use vibe_text::FontFile;
@@ -30,14 +32,16 @@ pub(crate) struct Stores<'a> {
     sounds: Option<&'a Assets<Sound>>,
     streams: Option<&'a Assets<StreamedSound>>,
     sheets: Option<&'a Assets<Sheet>>,
+    tiles: Option<&'a Assets<TileGrid>>,
     model_images: Option<&'a ModelImages>,
     /// See [`AssetUses::removals`].
     removals: u64,
 }
 
 impl<'a> Stores<'a> {
-    /// The stores that a system has in its hands. Those of the sounds and the sheets are not
-    /// among them: see [`Self::with_sounds`] and [`Self::with_sheets`].
+    /// The stores that a system has in its hands. Those of the sounds, the sheets and the
+    /// tiles are not among them: see [`Self::with_sounds`], [`Self::with_sheets`] and
+    /// [`Self::with_tiles`].
     pub fn new(
         models: &'a Assets<GltfScene>,
         images: &'a Assets<EncodedImage>,
@@ -52,6 +56,7 @@ impl<'a> Stores<'a> {
             sounds: None,
             streams: None,
             sheets: None,
+            tiles: None,
             model_images: None,
             removals: 0,
         }
@@ -74,6 +79,12 @@ impl<'a> Stores<'a> {
         self
     }
 
+    /// The same stores, with that of the tiles of tile maps.
+    pub fn with_tiles(mut self, tiles: &'a Assets<TileGrid>) -> Self {
+        self.tiles = Some(tiles);
+        self
+    }
+
     /// The stores of a world. A world without them has no asset.
     pub fn of(world: &'a World) -> Self {
         Self {
@@ -84,6 +95,7 @@ impl<'a> Stores<'a> {
             sounds: world.get_resource(),
             streams: world.get_resource(),
             sheets: world.get_resource(),
+            tiles: world.get_resource(),
             model_images: world.get_resource(),
             removals: world
                 .get_resource::<AssetUses>()
@@ -126,6 +138,11 @@ impl<'a> Stores<'a> {
         find(self.sheets, id)
     }
 
+    /// The tiles of a layer of a tile map.
+    pub fn tiles(&self, id: AssetId) -> Found<&'a TileGrid> {
+        find(self.tiles, id)
+    }
+
     /// A loaded model, to give to a thread. Nothing is copied.
     pub fn shared_model(&self, id: AssetId) -> Option<Arc<GltfScene>> {
         self.models?.share(id)
@@ -141,6 +158,7 @@ impl<'a> Stores<'a> {
             Named::Sound(id) => matches!(self.sound(id), Found::Waiting),
             Named::Stream(id) => matches!(self.stream(id), Found::Waiting),
             Named::Sheet(id) => matches!(self.sheet(id), Found::Waiting),
+            Named::Tiles(id) => matches!(self.tiles(id), Found::Waiting),
         }
     }
 
@@ -154,6 +172,7 @@ impl<'a> Stores<'a> {
             Named::Sound(id) => matches!(self.sound(id), Found::Loaded(_)),
             Named::Stream(id) => matches!(self.stream(id), Found::Loaded(_)),
             Named::Sheet(id) => matches!(self.sheet(id), Found::Loaded(_)),
+            Named::Tiles(id) => matches!(self.tiles(id), Found::Loaded(_)),
         }
     }
 
@@ -175,6 +194,7 @@ impl<'a> Stores<'a> {
             Named::Sound(id) => is_new(self.sounds, id),
             Named::Stream(id) => is_new(self.streams, id),
             Named::Sheet(id) => is_new(self.sheets, id),
+            Named::Tiles(id) => is_new(self.tiles, id),
         }
     }
 
@@ -194,6 +214,7 @@ impl<'a> Stores<'a> {
             Named::Sound(id) => reason(self.sounds, id),
             Named::Stream(id) => reason(self.streams, id),
             Named::Sheet(id) => reason(self.sheets, id),
+            Named::Tiles(id) => reason(self.tiles, id),
         }
     }
 

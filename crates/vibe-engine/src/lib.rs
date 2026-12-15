@@ -85,6 +85,7 @@ mod scene_pack;
 mod scene_settings;
 mod scenes;
 mod sprite_animation;
+mod tile_layer;
 mod world_boxes;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
@@ -93,6 +94,7 @@ pub use scene_pack::{
     PackedWorld, ScenePack, ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
 };
 pub use sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
+pub use tile_layer::TileLayer;
 pub use world_boxes::model_boxes;
 
 // Re-export all engine modules
@@ -136,8 +138,10 @@ pub mod prelude {
 
     // ===== SPRITES =====
     pub use crate::assets::Sheet;
+    pub use crate::assets::{Tile, TileGrid};
     pub use crate::renderer::{PictureRect, PixelArtView, Sprite};
     pub use crate::sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
+    pub use crate::tile_layer::TileLayer;
 
     // ===== MENUS =====
     pub use crate::ui::{BoxLook, Menu, MenuLook, MenuPressed, MenuState};
@@ -176,6 +180,7 @@ pub mod prelude {
     pub use crate::asset_handles::{
         AssetPlugin, AudioSourceAssets, ColliderAssets, MaterialAssets, MenuAssets, MeshAssets,
         SkyboxAssets, SpriteAnimationAssets, SpriteAssets, TextInWorldAssets, TextOnScreenAssets,
+        TileLayerAssets,
     };
     pub use crate::asset_holds::{AssetHolds, HeldAsset};
     pub use crate::asset_loading::{AssetFailed, AssetLoaded};
@@ -294,6 +299,8 @@ mod rendering_guide {
     mod sprites {}
     #[doc = include_str!("../../../docs/rendering/sheets.md")]
     mod sheets {}
+    #[doc = include_str!("../../../docs/rendering/tile-maps.md")]
+    mod tile_maps {}
     #[doc = include_str!("../../../docs/rendering/shadows.md")]
     mod shadows {}
     #[doc = include_str!("../../../docs/rendering/ibl.md")]

@@ -2,8 +2,8 @@
 //!
 //! A store, `Assets<T>`, holds the data and the state of every asset of one kind: models
 //! (`GltfScene`), the pictures of materials (`EncodedImage`), sky pictures (`HdrImage`), fonts
-//! (`FontFile`), sounds, decoded (`Sound`) or for streaming (`StreamedSound`), and sheets
-//! (`Sheet`).
+//! (`FontFile`), sounds, decoded (`Sound`) or for streaming (`StreamedSound`), sheets
+//! (`Sheet`), and the tiles of layers of tile maps (`TileGrid`).
 //! The systems here run in the phase `Derive`, after the handle components were written. They
 //! give the file of each asset that is new to threads that read and decode it
 //! (REQ-ASSET-009), take what the threads have finished into the stores, and send an event
@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use vibe_assets::{
     AssetId, AssetNames, AssetPath, AssetReader, AssetRoot, Assets, EncodedImage, GltfScene,
-    Handle, HandleUntyped, HdrImage, LoadState, Sheet,
+    Handle, HandleUntyped, HdrImage, LoadState, Sheet, TileGrid,
 };
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{
@@ -50,6 +50,8 @@ pub(crate) enum Named {
     Stream(AssetId),
     /// A sheet of sprites, with its picture.
     Sheet(AssetId),
+    /// The tiles of a layer of a tile map.
+    Tiles(AssetId),
 }
 
 impl Named {
@@ -62,7 +64,8 @@ impl Named {
             | Self::Font(id)
             | Self::Sound(id)
             | Self::Stream(id)
-            | Self::Sheet(id) => id,
+            | Self::Sheet(id)
+            | Self::Tiles(id) => id,
         }
     }
 }
@@ -177,7 +180,7 @@ type StoresMut<'w> = (
     ResMut<'w, Assets<FontFile>>,
     ResMut<'w, ModelImages>,
     ResMut<'w, AssetUses>,
-    ResMut<'w, Assets<Sheet>>,
+    (ResMut<'w, Assets<Sheet>>, ResMut<'w, Assets<TileGrid>>),
 );
 
 /// The stores of the sounds.
@@ -205,11 +208,11 @@ pub(crate) fn load_assets(
     (mut queue, budget, reader, root): Reading<'_>,
     (mut loaded, mut failed): (EventWriter<AssetLoaded>, EventWriter<AssetFailed>),
 ) {
-    let (mut models, mut images, mut skies, mut fonts, mut model_images, mut uses, mut sheets) =
-        stores;
+    let (mut models, mut images, mut skies, mut fonts, mut model_images, mut uses, flat) = stores;
+    let (mut sheets, mut tiles) = flat;
     let wanted = take_wanted(&mut work);
     let known = Stores::new(&models, &images, &skies, &fonts).with_sounds(&sounds, &streams);
-    let known = known.with_sheets(&sheets);
+    let known = known.with_sheets(&sheets).with_tiles(&tiles);
     let has_new = wanted.iter().any(|named| known.is_new(*named));
     let mut spent = Duration::ZERO;
     if has_new || queue.is_loading() {
@@ -224,6 +227,7 @@ pub(crate) fn load_assets(
             sounds: &mut sounds,
             streams: &mut streams,
             sheets: &mut sheets,
+            tiles: &mut tiles,
             model_images: &mut model_images,
         };
         let budget = budget.get().copied().unwrap_or_default();
@@ -248,6 +252,7 @@ pub(crate) fn load_assets(
     changed |= report(&mut sounds, &mut send);
     changed |= report(&mut streams, &mut send);
     changed |= report(&mut sheets, &mut send);
+    changed |= report(&mut tiles, &mut send);
     if changed {
         work.states_changed = true;
     }

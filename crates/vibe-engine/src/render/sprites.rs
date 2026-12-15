@@ -12,6 +12,7 @@ use vibe_renderer::{
 };
 
 use super::extraction::{ArtGrid, CameraData, ExtractedSprites, SpriteToDraw};
+use super::tiles::{between_sprites, BlockToDraw, SceneTiles, Shows};
 
 /// What the sprites are drawn with, and those of the frame before.
 #[derive(Default)]
@@ -20,6 +21,8 @@ pub(super) struct SceneSprites {
     gpu: Option<OnGpu>,
     /// The sprites of the frame before from the back to the front, if it had motion vectors.
     before: Vec<(Entity, SpritePlace)>,
+    /// The blocks of the layers of tile maps.
+    pub tiles: SceneTiles,
 }
 
 struct OnGpu {
@@ -64,7 +67,8 @@ impl SceneSprites {
     /// Puts the sprites on the GPU, and returns what the pass draws. `None` before the first
     /// sprite; after the last one it is empty, so that the pass keeps its bind group.
     ///
-    /// `white` is drawn for a picture that failed. `picture` tells what there is of one.
+    /// `white` is drawn for a picture that failed. `picture` tells what there is of one; the
+    /// sprites and the blocks of tile layers whose picture is waiting are left out.
     pub fn place<'a>(
         &mut self,
         gpu: (&wgpu::Device, &wgpu::Queue),
@@ -73,7 +77,8 @@ impl SceneSprites {
         white: &SampledView<'_>,
         picture: impl Fn(AssetId) -> PictureNow<'a>,
     ) -> Option<SpriteFrame> {
-        if data.sprites.is_empty() && self.gpu.is_none() {
+        let is_empty = data.sprites.is_empty() && data.layers.is_empty();
+        if is_empty && self.gpu.is_none() {
             return None;
         }
         let on_gpu = self.gpu.get_or_insert_with(|| {
@@ -92,7 +97,13 @@ impl SceneSprites {
             picture.is_none_or(|at| !waits[at as usize])
         });
         let rows = on_gpu.rows(data, &order, camera.art_grid.as_ref());
-        let runs = on_gpu.runs(data, &order);
+        let mut runs = on_gpu.runs(data, &order);
+        self.tiles.update(gpu, &data.layers);
+        if !data.layers.is_empty() {
+            let keys = keys_of(data, &order, camera);
+            let blocks = on_gpu.blocks(data, self.tiles.visible(&data.layers, camera), &waits);
+            runs = between_sprites(runs, &keys, blocks);
+        }
         let entities = order
             .iter()
             .map(|index| data.sprites[*index as usize].entity);
@@ -198,9 +209,55 @@ impl OnGpu {
         let runs = runs.into_iter().map(|(at, rows)| SpriteRun {
             picture: picture(at),
             rows,
+            block: None,
         });
         runs.collect()
     }
+}
+
+impl OnGpu {
+    /// The runs of the blocks that the camera sees, with the pictures of their layers. Those
+    /// whose picture is not there yet are left out; one that failed is white.
+    fn blocks(
+        &self,
+        data: &ExtractedSprites,
+        seen: Vec<BlockToDraw>,
+        waits: &[bool],
+    ) -> Vec<((f32, Entity), SpriteRun)> {
+        let failed: HashMap<u32, bool> = data
+            .layers
+            .iter()
+            .map(|layer| (layer.picture, layer.picture_failed))
+            .collect();
+        let picture = |at: u32| {
+            let id = data.pictures[at as usize].id;
+            let known = self.pictures.get(&id);
+            let has_failed = failed.get(&at).copied().unwrap_or(false) || !waits[at as usize];
+            match Shows::of(known.is_some(), has_failed) {
+                Shows::Picture => known.map(|known| known.picture.clone()),
+                Shows::White => Some(self.stand_in.clone()),
+                Shows::Nothing => None,
+            }
+        };
+        let runs = seen.into_iter().filter_map(|block| {
+            let run = block.rows.run(picture(block.picture)?);
+            Some((block.key, run))
+        });
+        runs.collect()
+    }
+}
+
+/// The depth and the entity of each sprite, in their order.
+fn keys_of(data: &ExtractedSprites, order: &[u32], camera: &CameraData) -> Vec<(f32, Entity)> {
+    let blend = BlendOrder::of(&camera.view);
+    let key = |index: &u32| {
+        let sprite = &data.sprites[*index as usize];
+        (
+            blend.depth(Vec3::from(sprite.row.place.anchor)),
+            sprite.entity,
+        )
+    };
+    order.iter().map(key).collect()
 }
 
 impl KnownPicture {
