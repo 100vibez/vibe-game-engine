@@ -20,7 +20,10 @@
 //! use vibe_core::{App, GlobalTransform, Transform};
 //!
 //! let mut app = App::new();
-//! app.world_mut().insert_resource(AudioSettings { output: AudioOutputKind::Off });
+//! app.world_mut().insert_resource(AudioSettings {
+//!     output: AudioOutputKind::Off,
+//!     ..AudioSettings::default()
+//! });
 //! app.add_plugin(AudioPlugin);
 //! let world = app.world_mut();
 //! world.spawn((AudioListener::default(), Transform::default(), GlobalTransform::default()));
@@ -39,7 +42,9 @@ mod voice;
 mod volumes;
 
 pub use components::{AudioGroup, AudioListener, AudioSource, Rolloff};
-pub use output::{AudioOutput, AudioOutputKind, AudioSettings, OutputStatus};
+pub use output::{
+    AudioOutput, AudioOutputKind, AudioSettings, DeviceBuffer, OutputStatus, DEFAULT_DEVICE_BUFFER,
+};
 pub use plugin::AudioPlugin;
 pub use sound::{Sound, SoundError, StreamedSound};
 pub use spatial::{channel_gains, distance_gain, heard, pan_of, Heard, SMALLEST_MIN_DISTANCE};

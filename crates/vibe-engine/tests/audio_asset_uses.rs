@@ -53,6 +53,7 @@ fn offline() -> AudioSettings {
         output: AudioOutputKind::Offline {
             sample_rate: 48_000,
         },
+        ..AudioSettings::default()
     }
 }
 

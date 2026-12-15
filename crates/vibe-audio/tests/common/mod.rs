@@ -111,6 +111,7 @@ pub fn app(files: &[(&str, Vec<u8>)]) -> App {
     world.insert_resource(Assets::<StreamedSound>::default());
     world.insert_resource(AudioSettings {
         output: AudioOutputKind::Offline { sample_rate: RATE },
+        ..AudioSettings::default()
     });
     app.add_plugin(CorePlugin);
     app.add_plugin(AudioPlugin);
