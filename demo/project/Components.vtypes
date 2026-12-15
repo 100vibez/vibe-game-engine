@@ -437,6 +437,20 @@
       }
     },
     {
+      "name": "Surface",
+      "default": {
+        "file": ""
+      },
+      "fields": {
+        "file": {
+          "kind": "asset",
+          "extensions": [
+            "vsurface"
+          ]
+        }
+      }
+    },
+    {
       "name": "TextInWorld",
       "default": {
         "anchor": "Center",
