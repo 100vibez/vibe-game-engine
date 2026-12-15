@@ -5280,11 +5280,22 @@ version = "0.1.0"
 dependencies = [
  "glam 0.33.12",
  "log",
- "rapier2d",
  "rapier3d",
  "serde",
  "thiserror 2.0.21",
  "vibe-core",
+]
+
+[[package]]
+name = "vibe-physics-2d"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+ "log",
+ "rapier2d",
+ "serde",
+ "vibe-core",
+ "vibe-physics",
 ]
 
 [[package]]

@@ -111,7 +111,7 @@ pub use motion_vectors_pass::{MotionVectorsPass, MotionVectorsUniform, MOTION_VE
 pub use opaque_pass::{OpaquePass, HDR_FORMAT};
 pub use overdraw_debug_pass::OverdrawDebugPass;
 pub use reflection_probe_pass::ReflectionProbePass;
-pub use scale_pass::ScalePass;
+pub use scale_pass::{Framed, ScalePass};
 pub use shadow_debug_pass::ShadowDebugPass;
 pub use shadow_pass::ShadowPass;
 pub use skybox_pass::SkyboxPass;

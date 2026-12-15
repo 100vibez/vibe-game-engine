@@ -1,5 +1,4 @@
 //! Gravity scale, damping, locked axes and CCD are applied to the body (REQ-PHYS-008).
-#![cfg(feature = "3d")]
 
 mod common;
 

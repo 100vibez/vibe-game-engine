@@ -118,7 +118,44 @@ The smaller the window, the more the view can grow: it is always less than (N + 
 
 **Under the mouse.** [`CameraView`](../systems/input.md#what-is-under-the-mouse) tells the view that is drawn. The position of the mouse is the top left corner of a pixel of the screen, which can be exactly between two pixels of the art. Add half a pixel to both of its numbers to find the one that is seen.
 
-`pixels_per_unit` is 100 when it is left out, as that of a sprite. `PixelArtView` changes nothing, and the log says why, when the camera has perspective or the number is not a finite one above 0. Smoothing of edges, and an `output.scale` below 1, make the edges soft again; the view stays the same.
+`pixels_per_unit` is 100 when it is left out, as that of a sprite. `PixelArtView` changes nothing, and the log says why, when the camera has perspective or the number is not a finite one above 0. Smoothing of edges, and an `output.scale` below 1, make the edges soft again; the view stays the same. In a [fixed view](#a-view-of-a-fixed-size) the camera fits its view to the size of that view, not to the window.
+
+### A view of a fixed size
+
+`PixelArtView` keeps the art sharp while sprites are not turned. A sprite that turns, or grows by a part, still has its own pixels at any angle, and they are smaller than those of the rest. A **fixed view** draws the whole picture at a size in pixels, such as 320 × 180, and shows it as large as whole pixels allow, with a border around it ([REQ-RND-064](../requirements/rendering/REQ-RND-064.md), [ADR-0077](../decisions/ADR-0077-fixed-view.md)). Each pixel of that picture is a square of N × N pixels of the window, whatever is drawn in it:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+let config = RenderConfig {
+    smoothing: Smoothing::FixedView(FixedView::new(320, 180).with_border([0x10, 0x10, 0x18])),
+    ..RenderConfig::for_2d()
+};
+Game::new().render_pipeline_config(config).run();
+```
+
+Give the camera the height of the view in pixels of the art, here `180.0 / UNIT`, so that a pixel of the art is a pixel of the view. `PixelArtView` beside it then moves the camera and the sprites in whole pixels of the art, as above; without it they move by parts of a pixel of the view, which a turned sprite needs anyway.
+
+**What is seen.** The view is always the same, in every window. N is the largest whole number with which it fits, and the rest of the window is the border, in the middle and at whole pixels. For a view of 320 × 180:
+
+| Window | N | Border, left and right | Border, top and bottom |
+|---|---|---|---|
+| 1280 × 720 | 4 | 0 | 0 |
+| 1280 × 800 | 4 | 0 | 40 |
+| 1366 × 768 | 4 | 43 | 24 |
+| 1920 × 1080 | 6 | 0 | 0 |
+| 1920 × 1200 | 6 | 0 | 60 |
+| 2560 × 1080 | 6 | 320 | 0 |
+| 800 × 600 | 2 | 80 | 120 |
+| 300 × 100, smaller than the view | 0.56 | 61 | 0 |
+
+A window that is smaller than the view shows all of it, made smaller with a linear filter, so its pixels are not all of the same size there. `border` is a colour as a picture file stores it, black when it is not set; with `RenderConfig::for_2d` it reaches the screen as it is.
+
+**Texts and menus.** [Texts on the screen](../systems/text.md) and [menus](../systems/ui.md) are drawn at the size of the window, over the view and the border, so they stay sharp at any N. A text placed at a corner of the window is on the border when there is one. Texts in the world are part of the view and get its pixels.
+
+**Under the mouse.** `CameraView` takes and gives points of the window: `ray(mouse.position())` finds what is under the mouse, also with a border. `corner()` is where the view begins in the window and `size()` its size there, so the edges of what is seen are the rays at `corner()` and `corner() + size()`.
+
+`output.scale` has to be 1 with a fixed view, and temporal or fast smoothing cannot be chosen with it: both are versions of the same setting. The render settings of a project (`Rendering.json`) have no fixed view yet, and their smoothing replaces it.
 
 ## Sheets
 

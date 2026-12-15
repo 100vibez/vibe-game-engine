@@ -2,13 +2,15 @@
 
 use std::sync::{Arc, Mutex};
 
-use super::frame::{FrameBuilder, KeptNode, KeptPass, Version};
+use super::background::stored_to_light;
+use super::frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
 use super::FrameTargets;
 use crate::bloom::BloomSettings;
 use crate::feature::{Reads, RenderFeature};
+use crate::fixed_view::shown_in;
 use crate::fxaa::FxaaSettings;
 use crate::graph::RenderPassBuilder;
-use crate::pass::{AAPass, BloomPass, ExposurePass, ScalePass, TemporalPass, TonemapPass};
+use crate::pass::{AAPass, BloomPass, ExposurePass, Framed, ScalePass, TemporalPass, TonemapPass};
 use crate::pipeline_config::{AntiAliasingMode, AutoExposure, Tonemapping};
 
 /// Smoothing of edges, and the step from the render size to the size of the display.
@@ -68,7 +70,22 @@ fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<ScaleP
         .read(targets.hdr)
         .add_color_attachment(targets.display_hdr, None)
         .write(targets.display_hdr);
-    frame.add_into_display(pass, targets, node, |ctx| ScalePass::new(ctx.device));
+    let framed = framed(&frame.plan());
+    frame.add_into_display(pass, targets, node, move |ctx| {
+        ScalePass::new(ctx.device, framed)
+    });
+}
+
+/// Where a fixed view goes in the display, if the frame has one.
+pub(super) fn framed(plan: &FramePlan) -> Option<Framed> {
+    let border = plan.border?;
+    let picture = (plan.width, plan.height);
+    let shown = shown_in(picture, (plan.display_width, plan.display_height));
+    Some(Framed {
+        rect: [shown.corner.x, shown.corner.y, shown.size.x, shown.size.y],
+        border: border.map(stored_to_light),
+        nearest: shown.factor >= 1.0,
+    })
 }
 
 /// The exposure follows the brightness of the picture. What it measured is kept when the
@@ -319,5 +336,55 @@ impl RenderFeature for FastSmoothing {
                 settings,
             )
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::passes_of;
+    use super::super::{build_forward_plus_pipeline, RenderWorldData};
+    use super::*;
+    use crate::{FixedView, FrameFeatures, RenderConfig, Smoothing};
+
+    fn fixed(view: FixedView) -> RenderConfig {
+        RenderConfig {
+            smoothing: Smoothing::FixedView(view),
+            ..RenderConfig::for_2d()
+        }
+    }
+
+    fn plan(config: &RenderConfig, window: (u32, u32)) -> FramePlan {
+        let world = RenderWorldData {
+            target_size: window,
+            ..Default::default()
+        };
+        FrameBuilder::new(config, &world, Reads::NOTHING).0.plan()
+    }
+
+    // REQ-RND-064, criterion 1
+    #[test]
+    fn req_rnd_064_a_fixed_view_adds_one_pass_that_shows_it_with_the_nearest_pixel() {
+        let view = FixedView::new(320, 180).with_border([255, 0, 0]);
+        let passes = passes_of(&fixed(view)).expect("the frame is put together");
+        assert_eq!(passes, ["background", "scale", "tonemap"]);
+
+        let world = RenderWorldData {
+            target_size: (320, 180),
+            ..Default::default()
+        };
+        let features = &mut FrameFeatures::default();
+        let same_size = build_forward_plus_pipeline(&fixed(view), &world, features);
+        let same_size = same_size.expect("the frame is put together");
+        assert_eq!(same_size.graph.pass_count(), 2, "no pass to scale");
+
+        let shown = |window| framed(&plan(&fixed(view), window)).expect("a fixed view");
+        let wide = shown((1300, 750));
+        assert_eq!(wide.rect, [10.0, 15.0, 1280.0, 720.0]);
+        assert_eq!(wide.border, [1.0, 0.0, 0.0]);
+        assert!(wide.nearest);
+        let small = shown((160, 180));
+        assert_eq!(small.rect, [0.0, 45.0, 160.0, 90.0]);
+        assert!(!small.nearest, "a linear filter where it is made smaller");
+        assert_eq!(framed(&plan(&RenderConfig::for_2d(), (1300, 750))), None);
     }
 }

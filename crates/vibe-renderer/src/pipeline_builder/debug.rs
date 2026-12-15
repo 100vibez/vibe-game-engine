@@ -119,5 +119,8 @@ fn scale(frame: &mut FrameBuilder, targets: &FrameTargets, node: KeptNode<ScaleP
         .read(targets.hdr)
         .add_color_attachment(targets.display_hdr, None)
         .write(targets.display_hdr);
-    frame.add_into_display(pass, targets, node, |ctx| ScalePass::new(ctx.device));
+    let framed = super::post::framed(&frame.plan());
+    frame.add_into_display(pass, targets, node, move |ctx| {
+        ScalePass::new(ctx.device, framed)
+    });
 }

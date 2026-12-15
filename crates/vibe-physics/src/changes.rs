@@ -8,14 +8,9 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d as rapier;
-#[cfg(feature = "3d")]
-use rapier3d as rapier;
-
+use crate::rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyType as LibraryBodyType};
+use crate::rapier::math::Pose;
 use glam::{Quat, Vec3};
-use rapier::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyType as LibraryBodyType};
-use rapier::math::Pose;
 use vibe_core::components::Transform;
 use vibe_core::ecs::{Changed, Entity, Query, ResMut};
 

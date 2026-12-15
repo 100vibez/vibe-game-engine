@@ -3,10 +3,10 @@
 use glam::Vec2;
 use vibe_core::ecs::{world_system, SystemOrder, World};
 use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowInput};
-use vibe_renderer::CameraView;
+use vibe_renderer::{CameraView, RenderConfig, Smoothing};
 
 use super::extraction::{active_camera, drawn_view};
-use super::ScreenSize;
+use super::{RenderConfigResource, ScreenSize};
 
 /// Writes the resource [`CameraView`] at the start of every frame: how the active camera
 /// showed the world in the last picture, which is what the player sees while the frame runs.
@@ -15,6 +15,10 @@ use super::ScreenSize;
 /// There is no such resource before the first picture, while no camera is active, and in a
 /// world without [`ScreenSize`]. A system takes it as `OptionalRes<CameraView>`. One of the
 /// phase `Input` states that it runs `.after(WindowInput)`.
+///
+/// Its points are those of the window. With a [`FixedView`](vibe_renderer::FixedView) in the
+/// [`RenderConfigResource`], the view is that of the fixed size, shown in the window by its
+/// factor.
 ///
 /// [`DefaultPlugins`](crate::DefaultPlugins) adds it.
 ///
@@ -61,10 +65,32 @@ fn note_camera_view(world: &mut World) {
     }
 }
 
+/// The view of the last picture. Its size is that of the window, or of a fixed view in the
+/// configuration of the game, which is shown in the window by a factor.
 fn last_view(world: &mut World) -> Option<CameraView> {
     let size = *world.get_resource::<ScreenSize>()?;
+    let window = (size.width, size.height);
+    let config = world.get_resource::<RenderConfigResource>();
+    let fixed = config.and_then(|config| match config.0.smoothing {
+        Smoothing::FixedView(view) => Some(view),
+        _ => None,
+    });
+    let picture = fixed.map_or(window, |view| (view.width.max(1), view.height.max(1)));
     let entity = active_camera(world)?;
-    let view = drawn_view(world, entity, (size.width, size.height))?;
-    let size = Vec2::new(size.width as f32, size.height as f32);
-    Some(CameraView::new(&view.camera, view.place, size))
+    let view = drawn_view(world, entity, picture)?;
+    let size = Vec2::new(picture.0 as f32, picture.1 as f32);
+    let shown = CameraView::new(&view.camera, view.place, size);
+    Some(match fixed {
+        Some(fixed) => shown.shown_at(fixed.corner(window), fixed.factor(window)),
+        None => shown,
+    })
+}
+
+/// The size of the view that the camera draws in a window of `window` pixels: that of a fixed
+/// view, or the window's. The view of a scaled output is fitted to the window (ADR-0043).
+pub(super) fn view_size(config: &RenderConfig, window: (u32, u32)) -> (u32, u32) {
+    match config.smoothing {
+        Smoothing::FixedView(_) => config.render_size(window),
+        _ => window,
+    }
 }

@@ -18,7 +18,7 @@ use wgpu::{
     TextureViewDescriptor, TextureViewDimension,
 };
 
-use crate::csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
+use crate::csm::{cascade_center, Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
 use crate::objects::{Bounds, DrawObject, ObjectTable, SurfaceKind};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
@@ -259,12 +259,23 @@ impl Node for ShadowPass {
                 state.kept = Default::default();
             }
             state.frame = table.frame();
-            let eye = resources.camera_position;
+            let center = cascade_center(
+                resources.camera_position,
+                (
+                    &resources.camera_view,
+                    &resources.camera_projection_unjittered,
+                ),
+                (resources.camera_near, resources.camera_far),
+                table
+                    .objects()
+                    .iter()
+                    .map(|o| (o.bounds.center, o.bounds.radius)),
+            );
             let cascades: Vec<_> = config
                 .reaches()
                 .into_iter()
                 .enumerate()
-                .map(|(layer, reach)| self.update(ctx, &table, &mut state, layer, (eye, reach)))
+                .map(|(layer, reach)| self.update(ctx, &table, &mut state, layer, (center, reach)))
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);
         }

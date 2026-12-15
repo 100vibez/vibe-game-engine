@@ -1,5 +1,4 @@
 //! What the game changes after creation reaches the simulation (REQ-PHYS-004).
-#![cfg(feature = "3d")]
 
 mod common;
 
