@@ -13,11 +13,13 @@
 //! use a software structure instead of the one of a GPU driver.
 
 mod bvh;
+mod follow;
 mod grid;
 mod probes;
 mod proxy;
 
 pub use bvh::{Bvh, BvhNode, TraceTriangle};
+pub use follow::ViewLine;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
 pub use probes::{LightSources, ProbeResources, Probes};
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
