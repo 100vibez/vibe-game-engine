@@ -28,8 +28,9 @@
 //!    input, among it the focus; the game says [`ToEditor::Cursor`] when it holds the pointer
 //!    or gives it back.
 //! 6. The editor sends each change of the scene as [`ToGame::Edit`]: the entities removed and
-//!    added, and the values that changed, which the game puts on its world before its next
-//!    frame (ADR-0115, ADR-0120).
+//!    added, the values that changed, and the settings of the scene that changed, which the
+//!    game puts on its world before its next frame (ADR-0115, ADR-0120); and each change of
+//!    the project's render settings as [`ToGame::RenderChoices`].
 //! 7. The game ends when the editor closes the channel, or the editor ends the game.
 
 mod chosen;
@@ -51,6 +52,7 @@ pub(crate) use play::run_app;
 
 use serde::{Deserialize, Serialize};
 use vibe_core::WindowReport;
+use vibe_renderer::RenderChoices;
 use vibe_scene::SceneEdit;
 
 /// The environment variable with which the editor starts a game in its Viewport: the address
@@ -68,8 +70,10 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// Version 2 added [`ToGame::Stores`], [`ToGame::Shown`], [`ToGame::Refused`] and
 /// [`FrameStore::Surface`] (ADR-0112); version 3 added [`ToGame::Edit`] (ADR-0120); version
 /// 4 added the entities that an edit removes and adds (ADR-0120, step 2 of ADR-0115), which
-/// a game of version 3 would leave out without a word.
-pub const CHANNEL_VERSION: u32 = 4;
+/// a game of version 3 would leave out without a word; version 5 added the settings of the
+/// scene of an edit and [`ToGame::RenderChoices`] (step 3), which a game of version 4 would
+/// leave out, or not read.
+pub const CHANNEL_VERSION: u32 = 5;
 
 /// A message from the editor to the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -119,6 +123,12 @@ pub enum ToGame {
     /// their ids, keeping every other value (REQ-CORE-021). What it cannot use is a warning
     /// on its output.
     Edit(SceneEdit),
+    /// The render settings of the project changed in the editor: before its next frame the
+    /// game puts them into the slots of its [`RenderConfigResource`](crate::render::RenderConfigResource),
+    /// as it puts those of the project's file there when it starts, and keeps its own
+    /// features, output and debug settings (REQ-CORE-023). Settings that the renderer
+    /// refuses are a warning on its output, and the game draws as before.
+    RenderChoices(RenderChoices),
 }
 
 /// A message from the game to the editor.
@@ -156,6 +166,8 @@ pub enum ToEditor {
 mod add_remove_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(all(test, target_os = "macos"))]
 mod surface_tests;
 #[cfg(test)]

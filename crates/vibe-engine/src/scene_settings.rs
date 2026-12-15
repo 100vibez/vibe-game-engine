@@ -1,12 +1,16 @@
 //! The settings of a scene: data of the whole scene that an entity carries, which become
 //! resources of the world when the scene is spawned (REQ-RND-032).
 
+use std::collections::BTreeMap;
+
 use serde::de::DeserializeOwned;
-use vibe_core::ecs::World;
+use serde_json::Value;
+use vibe_core::ecs::{Resource, World};
 use vibe_renderer::fog::FogSettings;
 use vibe_renderer::AmbientLight;
 use vibe_scene::{
-    read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene, SceneDocument, SpawnWarning,
+    read_edited_setting, read_setting, EntityData, EntityIdMap, RuntimeEntity, RuntimeScene,
+    SceneDocument, SettingProblem, SettingWarning, SpawnWarning, SCENE_SETTINGS,
 };
 
 /// An entity of a scene that carries settings: of a text scene, or of a runtime scene.
@@ -68,7 +72,7 @@ pub(crate) fn insert_runtime_scene_settings(
 }
 
 /// The names of the settings of a scene that become resources.
-const SETTINGS: [&str; 2] = ["AmbientLight", "FogSettings"];
+const SETTINGS: [&str; 2] = SCENE_SETTINGS;
 
 /// The entities of a runtime scene that carry a setting of the scene, in their order:
 /// what [`insert_runtime_scene_settings`] reads of the scene. A thread that reads a scene
@@ -111,6 +115,46 @@ fn insert_settings<E: WithSettings>(world: &mut World, spawned: &[&E]) -> Vec<Sp
         world.insert_resource(fog);
     }
     warnings
+}
+
+/// Puts the settings of an edit of the scene into the resources of the world, as the
+/// settings of a spawned scene are put there (ADR-0120, step 3): the data of each, read by
+/// the rules of the spawn, becomes its resource; `null` removes the resource, as a scene
+/// without the setting has none. A setting that cannot be read, or that the engine does not
+/// know, is a warning and leaves its resource as it was; the others are put.
+pub(crate) fn apply_edited_settings(
+    world: &mut World,
+    settings: &BTreeMap<String, Value>,
+) -> Vec<SettingWarning> {
+    let mut warnings = Vec::new();
+    for (name, data) in settings {
+        match name.as_str() {
+            "AmbientLight" => put::<AmbientLight>(world, name, data, &mut warnings),
+            "FogSettings" => put::<FogSettings>(world, name, data, &mut warnings),
+            _ => warnings.push(SettingWarning {
+                setting: name.clone(),
+                problem: SettingProblem::Unknown,
+            }),
+        }
+    }
+    warnings
+}
+
+/// Puts the setting `name` with `data` into the world as the resource `T`, or removes it for
+/// `null`.
+fn put<T: Resource + DeserializeOwned>(
+    world: &mut World,
+    name: &str,
+    data: &Value,
+    warnings: &mut Vec<SettingWarning>,
+) {
+    if data.is_null() {
+        world.remove_resource::<T>();
+        return;
+    }
+    if let Some(setting) = read_edited_setting::<T>(name, data, warnings) {
+        world.insert_resource(setting);
+    }
 }
 
 /// The setting `name` of the first of `entities` on which it reads. Every entity's setting

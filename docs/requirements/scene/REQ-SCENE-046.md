@@ -6,7 +6,7 @@
 | Area | Scene |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #920, issue #921; ADR-0115, steps 1 and 2; ADR-0120 |
+| Source | Issue #920, issue #921, issue #922; ADR-0115, steps 1 to 3; ADR-0120 |
 | Crates | `vibe-scene`, `vibe-engine` |
 
 ## Requirement
@@ -28,3 +28,7 @@ A change of the scene in the editor reaches a running game as the values that ch
 ## Verification
 
 Unit tests `req_scene_046_*` in `crates/vibe-scene/src/edits/tests.rs`. The Viewport's moves use the comparison: the tests of `crates/vibe-engine/src/render/scene_renderer/tests.rs`.
+
+## Notes
+
+The settings of the scene (the ambient light and the fog) are not compared as components of the entity that carries them: they are in the edit's `settings`, whole (REQ-SCENE-049).

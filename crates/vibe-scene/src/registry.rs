@@ -136,8 +136,9 @@ impl ComponentRegistry {
         self.describe_builtins();
 
         // Resources of the world, which the loader of a game reads from the scene.
-        self.register_setting("AmbientLight");
-        self.register_setting("FogSettings");
+        for name in crate::SCENE_SETTINGS {
+            self.register_setting(name);
+        }
     }
 
     /// Registers a component type for serialization.

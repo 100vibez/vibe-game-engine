@@ -8,6 +8,7 @@
 | Followed by | [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md): IOSurfaces on macOS, version 2 of the channel (`Stores`, `Shown`, `Refused`), and `GameListener::open_receiver` in place of the free function `open_receiver` |
 | Followed by | [ADR-0120](ADR-0120-the-edit-message-and-what-stop-does-with-edits.md): version 3 of the channel, `Edit`: the changes of the scene made in the editor, value by value (ADR-0115, step 1) |
 | Followed by | [ADR-0120](ADR-0120-the-edit-message-and-what-stop-does-with-edits.md), step 2: version 4 of the channel, `Edit` with the entities removed and added (ADR-0115, step 2) |
+| Followed by | [ADR-0120](ADR-0120-the-edit-message-and-what-stop-does-with-edits.md), step 3: version 5 of the channel, `Edit` with the settings of the scene, and `RenderChoices` (ADR-0115, step 3) |
 
 ## Context
 
@@ -55,7 +56,7 @@ Option 1 in each.
 | `{"Taken":{"set":1,"slot":0}}`: the editor returns the frame | `{"Frame":{"set":1,"slot":0,"number":17}}`: a frame is ready |
 | | `{"Cursor":{"held":true}}`: the game holds the pointer, or gives it back (`CursorGrab`) |
 
-Later versions add to the list: version 2 (ADR-0112) `Stores`, `Shown` and `Refused` from the editor; version 3 (ADR-0120) `{"Edit":{"scene":"…","changed":[{"id":"…","set":{"PointLight":{"intensity":8.0}}}]}}` from the editor, the changes of the scene made in the editor, which the game puts on its world before its next frame; version 4 (ADR-0120, step 2) the entities that an `Edit` removes and adds, `{"Edit":{"scene":"…","removed":["…"],"added":[{"id":"…","name":"Crate"}]}}`.
+Later versions add to the list: version 2 (ADR-0112) `Stores`, `Shown` and `Refused` from the editor; version 3 (ADR-0120) `{"Edit":{"scene":"…","changed":[{"id":"…","set":{"PointLight":{"intensity":8.0}}}]}}` from the editor, the changes of the scene made in the editor, which the game puts on its world before its next frame; version 4 (ADR-0120, step 2) the entities that an `Edit` removes and adds, `{"Edit":{"scene":"…","removed":["…"],"added":[{"id":"…","name":"Crate"}]}}`; version 5 (ADR-0120, step 3) the settings of the scene that an `Edit` changes, `{"Edit":{"scene":"…","settings":{"FogSettings":{"enabled":true,"density":0.05}}}}`, and the render settings of the project, `{"RenderChoices":{"surface":"Deferred",…,"bloom":false,…}}`.
 
 The game draws nothing before the first `Size`. The editor ends a game that says another key or another version.
 

@@ -1,5 +1,6 @@
 //! The render settings of the open project, which the viewport draws with and the Project
-//! Settings change (REQ-EDITOR-095, REQ-EDITOR-096, ADR-0045).
+//! Settings change (REQ-EDITOR-095, REQ-EDITOR-096, ADR-0045), and which reach a game that
+//! plays in the Viewport (REQ-EDITOR-267).
 
 use std::path::PathBuf;
 
@@ -65,8 +66,9 @@ impl EditorSession {
     }
 
     /// Makes `choices` the render settings of the open project and writes them to its file.
-    /// The viewport draws with them from its next picture. Returns whether they were
-    /// written; a failure is reported as a notice and leaves the settings as they were.
+    /// The viewport draws with them from its next picture, and a game that plays in the
+    /// Viewport gets them at once (REQ-EDITOR-267). Returns whether they were written; a
+    /// failure is reported as a notice and leaves the settings as they were.
     pub fn set_render_choices(&mut self, choices: RenderChoices) -> bool {
         let Some(file) = self.rendering_file() else {
             return false;
@@ -75,11 +77,25 @@ impl EditorSession {
             self.notify(NoticeLevel::Error, error);
             return false;
         }
+        self.send_render_choices(&choices);
         self.rendering = ProjectRendering {
             choices,
             source: RenderSource::File,
         };
         true
+    }
+
+    /// Sends the render settings to the game of the Play: to a game in the Viewport; a game
+    /// in its own window has no channel, and a notice says that it gets them at the next
+    /// Play.
+    fn send_render_choices(&mut self, choices: &RenderChoices) {
+        if let Some(game) = self.viewport_game.as_mut() {
+            game.send_render_choices(choices.clone());
+        } else if self.plays_in_window() {
+            let message = "The game in its own window draws with the changed render settings \
+                           from the next Play";
+            self.notify(NoticeLevel::Info, message.to_owned());
+        }
     }
 
     /// Reads the render settings of the open project again, as when it was opened.

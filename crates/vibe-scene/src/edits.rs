@@ -9,6 +9,7 @@
 mod apply;
 mod between;
 mod merge_patch;
+mod settings;
 mod structure;
 
 use std::collections::BTreeMap;
@@ -19,6 +20,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
 pub use merge_patch::{apply_merge_patch, merge_patch};
+pub use settings::{
+    read_edited_setting, scene_settings, SettingProblem, SettingWarning, SCENE_SETTINGS,
+};
 
 use crate::{EntityData, SpawnProblem};
 
@@ -27,11 +31,12 @@ use crate::{EntityData, SpawnProblem};
 ///
 /// The game puts them on its world in the order of the fields: it removes the entities of
 /// `removed`, adds those of `added`, and changes those of `changed`
-/// ([`SceneSpawner::apply_edit`](crate::SceneSpawner::apply_edit)). Written as JSON, as the
-/// editor's channel carries it:
+/// ([`SceneSpawner::apply_edit`](crate::SceneSpawner::apply_edit)); then it puts the
+/// `settings` of the scene into its resources. Written as JSON, as the editor's channel
+/// carries it:
 ///
 /// ```json
-/// {"scene":"…","removed":["…"],"added":[{"id":"…","name":"Crate"}],"changed":[{"id":"…","position":[1.0,0.0,2.0]}]}
+/// {"scene":"…","removed":["…"],"added":[{"id":"…","name":"Crate"}],"changed":[{"id":"…","position":[1.0,0.0,2.0]}],"settings":{"FogSettings":{"enabled":true,"density":0.05}}}
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SceneEdit {
@@ -52,13 +57,21 @@ pub struct SceneEdit {
     /// document.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changed: Vec<EntityEdit>,
+    /// The settings of the scene that changed ([`SCENE_SETTINGS`]), by name: each with its
+    /// data after the change, whole, as the scene gives it ([`scene_settings`]); `null` when
+    /// the scene no longer has the setting. A setting that did not change is not named.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub settings: BTreeMap<String, serde_json::Value>,
 }
 
 impl SceneEdit {
     /// Whether the edit changes nothing.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.removed.is_empty() && self.added.is_empty() && self.changed.is_empty()
+        self.removed.is_empty()
+            && self.added.is_empty()
+            && self.changed.is_empty()
+            && self.settings.is_empty()
     }
 
     /// Whether the edit adds or removes entities.
@@ -184,8 +197,11 @@ pub enum EditProblem {
         /// What went wrong, as the spawner says it.
         problem: SpawnProblem,
     },
-    /// The name is a setting of the scene, such as the ambient light, not a component; a
-    /// change of a setting does not reach the running game.
+    /// The name is a setting of the scene, not a component, that the edit names as a
+    /// component of an entity: a setting that the engine does not read
+    /// ([`SCENE_SETTINGS`]), such as one that a game registered, whose change reaches the
+    /// game at the next Play. The settings that the engine reads travel in
+    /// [`SceneEdit::settings`].
     Setting(String),
     /// The component type was registered with a spawner of its own, so its data cannot be
     /// read back from the world, merged with the change, or removed by name.
@@ -266,6 +282,8 @@ fn component_problem(
     }
 }
 
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 mod structure_tests;
 #[cfg(test)]

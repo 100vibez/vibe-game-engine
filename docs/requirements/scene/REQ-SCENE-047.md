@@ -21,7 +21,7 @@ ADR-0115 decided that an edit wins for the values that it changes and the game k
 
 1. A changed field of a component is set, and the other fields keep the values that the world has, also those that the game changed; a changed scale leaves the position that the game gave.
 2. The name, the tags and the parent are set; the parent in `Parent`, `ParentId` and the `ChildrenIds` of both parents; a parent of `null` puts the entity under none; a removed component is taken from the entity.
-3. An entity that the world does not have, an unknown component, a field that the type does not have, and a setting of the scene are each a warning; the known fields and the other parts are set.
+3. An entity that the world does not have, an unknown component, a field that the type does not have, and a setting of the scene named as a component of an entity are each a warning; the known fields and the other parts are set. The settings that the engine reads travel in the edit's `settings` since REQ-SCENE-049, and the game puts them into its resources (REQ-CORE-023).
 4. An entity of an instance is found by its derived id.
 
 ## Verification
