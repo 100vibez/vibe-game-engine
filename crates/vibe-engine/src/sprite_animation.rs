@@ -17,7 +17,7 @@ pub(crate) use play::{play_sprites, show_first_frames};
 /// The engine writes `Sprite::picture` and `Sprite::rect`, and nothing else of the sprite: its
 /// size, its anchor, its colour and its mirroring are those of the game. The picture is that of
 /// the sheet, because the rectangles of a sheet mean nothing in another one. Until the sheet is
-/// loaded, the sprite shows what it has.
+/// loaded, the sprite shows the picture that it has, and one without a picture is not drawn.
 ///
 /// A list starts from its first frame when the component appears, and when [`sheet`](Self::sheet)
 /// or [`list`](Self::list) changes. A change that a system of the phase `Update` makes is seen
