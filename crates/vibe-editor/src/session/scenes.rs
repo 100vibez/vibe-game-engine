@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
-use vibe_scene::SceneDocument;
+use vibe_scene::{SceneChanges, SceneDocument};
 
 use crate::commands::Command;
 use crate::scene::{starter, OpenScene};
@@ -184,12 +184,29 @@ impl EditorSession {
         Some(if scenes.is_dir() { scenes } else { content })
     }
 
+    /// Whether the scene cannot be changed now ([`EditorSession::scene_editable`]); then a
+    /// notice says that it cannot `action`, and why.
+    pub(super) fn refused_edit(&mut self, action: &str) -> bool {
+        if self.scene_editable() {
+            return false;
+        }
+        let message = if self.plays_in_window() {
+            format!(
+                "Cannot {action} while the game plays in its own window: changes reach only a                  game in the Viewport. Stop it first"
+            )
+        } else {
+            format!("Cannot {action} during Play: stop it first")
+        };
+        self.notify(NoticeLevel::Warn, message);
+        true
+    }
+
     /// Executes a command on the active scene and records it for undo.
     ///
-    /// Returns `true` when the command ran. Refused in play mode, where the scene cannot be
-    /// changed; a notice says so.
+    /// Returns `true` when the command ran. Refused in play mode, but while the game plays
+    /// in the Viewport, which gets the change (REQ-EDITOR-261); a notice says so.
     pub fn execute_command(&mut self, command: Box<dyn Command>) -> bool {
-        if self.refused_in_play("change the scene") {
+        if self.refused_edit("change the scene") {
             return false;
         }
         self.change_active_scene(|scene| scene.execute_command(command))
@@ -197,9 +214,9 @@ impl EditorSession {
 
     /// Undoes the last command of the active scene. Returns `true` when one was undone.
     ///
-    /// Refused in play mode, like every change of the scene; a notice says so.
+    /// Refused as every change of the scene is; a notice says so.
     pub fn undo(&mut self) -> bool {
-        if self.refused_in_play("undo") {
+        if self.refused_edit("undo") {
             return false;
         }
         self.change_active_scene(OpenScene::undo)
@@ -207,24 +224,33 @@ impl EditorSession {
 
     /// Redoes the last undone command. Returns `true` when one was redone.
     ///
-    /// Refused in play mode, like every change of the scene; a notice says so.
+    /// Refused as every change of the scene is; a notice says so.
     pub fn redo(&mut self) -> bool {
-        if self.refused_in_play("redo") {
+        if self.refused_edit("redo") {
             return false;
         }
         self.change_active_scene(OpenScene::redo)
     }
 
     /// Runs `change` on the active scene and marks the scene dirty when it reports a change.
+    /// While the game plays in the Viewport, what changed is sent to it: the scene before and
+    /// after are compared entity by entity (REQ-EDITOR-261).
     fn change_active_scene(&mut self, change: impl FnOnce(&mut OpenScene) -> bool) -> bool {
+        let live = self.edits_reach_game();
         let Some(scene) = self.scenes.active_scene_mut() else {
             return false;
         };
+        let before = live.then(|| scene.document().clone());
         let changed = change(scene);
-        if changed {
-            scene.mark_dirty();
+        if !changed {
+            return false;
         }
-        changed
+        scene.mark_dirty();
+        let changes = before.map(|before| SceneChanges::between(&before, scene.document()));
+        if let Some(changes) = changes {
+            self.send_scene_changes(changes);
+        }
+        true
     }
 
     /// Whether the active scene has a command to undo.

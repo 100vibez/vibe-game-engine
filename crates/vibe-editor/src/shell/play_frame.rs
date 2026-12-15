@@ -1,5 +1,6 @@
 //! The frame of play mode around the Viewport (REQ-EDITOR-102): a line of the play colour
-//! around the pane and, on its top edge at the right, a tab that says what the game does.
+//! around the pane and, on its top edge at the right, a tab that says what the game does,
+//! and whether changes of the scene reach it (REQ-EDITOR-261).
 //! The rest of the editor keeps its colours: a tint would change the colours that the user
 //! judges.
 
@@ -31,12 +32,32 @@ pub(super) fn text(session: &EditorSession) -> Option<&'static str> {
     } else if state.is_paused() {
         "Paused"
     } else if session.game_in_viewport() {
-        "Playing"
+        "Playing · Edits reach the game"
     } else if session.game_running() {
         "Playing in the game's window"
     } else {
         "Playing"
     })
+}
+
+/// What the tab says when the pointer is over it: what happens to the changes of the scene.
+fn hover_text(session: &EditorSession) -> Option<&'static str> {
+    if session.edits_reach_game() {
+        Some(if session.preferences.play.keep_edits {
+            "Changes of the scene reach the running game. Stop keeps them; Edit > Undo \
+             Changes Made During Play takes them back"
+        } else {
+            "Changes of the scene reach the running game. Stop puts the scene back as it was \
+             before Play (Settings > Keep Edits Made During Play is off)"
+        })
+    } else if session.plays_in_window() {
+        Some(
+            "The game plays in its own window: changes of the scene reach only a game in the \
+             Viewport, so the scene is locked until Stop",
+        )
+    } else {
+        None
+    }
 }
 
 /// Draws the frame around `pane`, the rectangle of the body of the Viewport pane, and its tab
@@ -82,4 +103,7 @@ pub(super) fn show(ui: &mut Ui, pane: Rect, session: &EditorSession) {
     painter.galley(at, galley, tokens::TEXT_ON_KIND);
     let response = ui.interact(tab, ui.make_persistent_id("play_frame_tab"), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
+    if let Some(hover) = hover_text(session) {
+        response.on_hover_text(hover);
+    }
 }

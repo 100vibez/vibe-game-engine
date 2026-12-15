@@ -24,7 +24,7 @@ The entities are seen in the viewport, but their operations could be reached onl
 3. On an entity the menu has Create, Duplicate, Copy, Paste, Delete, Focus on Selection and Reset Camera. On empty space it has Create, Paste, Focus on Selection and Reset Camera.
 4. Create offers Empty Entity, Cube, Plane and Sphere, as in the Hierarchy (REQ-EDITOR-010). Duplicate, Copy, Paste and Delete do what the items of the Edit menu do.
 5. Focus on Selection does what the Focus button does (REQ-EDITOR-028) and is disabled with nothing selected. Reset Camera puts the camera where it starts, as the Home key does.
-6. Paste is disabled while nothing was copied. In play mode Create, Duplicate, Paste and Delete are disabled; Copy and the two camera items are not.
+6. Paste is disabled while nothing was copied. In play mode, while the scene cannot be changed (REQ-EDITOR-261), Create, Duplicate, Paste and Delete are disabled; Copy and the two camera items are not.
 7. Choosing an item closes the menu.
 
 ## Verification

@@ -15,14 +15,14 @@ While the editor is in play mode, playing or paused, it SHALL NOT create, open, 
 
 ## Rationale
 
-Play keeps a copy of the scene it starts in, and Stop puts that copy back into the active scene. If another scene became active meanwhile, Stop would overwrite that scene with the copy and leave the scene that was played with the changes of the play. The work in the overwritten scene would be lost without a question.
+Play keeps a copy of the scene it starts in, and Stop puts that copy back into the active scene, or keeps the changes of a Play in the Viewport and offers to take them back with that copy (REQ-EDITOR-262). If another scene became active meanwhile, Stop would overwrite that scene with the copy and leave the scene that was played with the changes of the play. The work in the overwritten scene would be lost without a question.
 
 ## Acceptance criteria
 
 1. In play mode `EditorSession::new_scene` creates no scene and `EditorSession::open_scene` returns `false` and opens or activates none. Each adds a warning for the Console that names Play.
 2. In play mode `EditorSession::open_project`, `EditorSession::switch_project` and `EditorSession::create_project` return `ProjectError::InPlayMode`, change nothing on disk or in the session, and add the same kind of warning.
 3. `EditorSession::activate_scene` and `EditorSession::close_scene` refuse in play mode (REQ-EDITOR-036).
-4. After Stop the scene that play started in holds what it held before Play, the other scenes are unchanged, and every operation above works again.
+4. After Stop the scene that play started in holds what it held before Play, or the changes made during a Play in the Viewport (REQ-EDITOR-262); the other scenes are unchanged, and every operation above works again.
 
 ## Verification
 

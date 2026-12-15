@@ -25,7 +25,7 @@ A scene entity has tags, which a game reads in the component `Tags` (`crates/vib
 4. A click on the button of a tag removes it.
 5. A game that spawns the scene gives the entity the tags in their order.
 6. Each addition and each removal is one undo step; undo of a removal puts the tag back in its place.
-7. In play mode the field and the buttons are disabled, and the session changes no tag.
+7. In play mode, while the scene cannot be changed (REQ-EDITOR-261), the field and the buttons are disabled, and the session changes no tag.
 
 ## Verification
 
