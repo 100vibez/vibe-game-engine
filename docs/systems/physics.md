@@ -55,7 +55,7 @@ The plugin runs these systems in this order, in every fixed step:
 | `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
 | `move_characters` | Moves each character by its `CharacterMotion`, and writes its `CharacterState`. See [Characters](#characters) |
 | `keep_poses_before_step` | Keeps where each body is before the step |
-| `physics_step` | Advances the Rapier world by one step |
+| `physics_step` | Advances the Rapier world by one step, and sends the collision events and `ContactImpact` |
 | `sync_transforms_to_ecs` | Writes position and rotation of dynamic and kinematic bodies into `Transform`, when they differ from what it has. For an entity with a parent it writes the pose under that parent. Scale is kept |
 | `record_step_poses` | Writes the poses before and after the step into the resource `StepPoses`, for the renderer |
 | `sync_velocities_from_rapier` | Writes the velocity of the body into `Velocity`, when it differs from what it has |
@@ -160,6 +160,8 @@ Not followed: a change of the `Transform` of a parent does not move the body or 
 | `friction` | `0.5` | Set with `.with_friction(f)` |
 | `restitution` | `0.0` | Bounciness. Set with `.with_restitution(r)` |
 | `density` | `1.0` | The body's mass is computed from this and the shape. Set with `.with_density(d)` |
+| `impact_events` | `false` | Whether a contact of this collider that starts with force sends a `ContactImpact`. Set with `.with_impact_events(threshold)` |
+| `impact_threshold` | `0.5` | The impulse in N·s above which a contact starts with force. See [Contacts that start with force](#contacts-that-start-with-force) |
 
 | `ColliderShape` | Constructor on `Collider` |
 |---|---|
@@ -177,7 +179,7 @@ Not followed: a change of the `Transform` of a parent does not move the body or 
 
 **A shape that cannot be built.** A convex hull without three points that span it, or a triangle mesh with no triangle or with an index that names no vertex, gives no collider. A warning in the log names the entity and the shape, once for each change of the component. The body of the entity is created as usual ([REQ-PHYS-012](../requirements/physics/REQ-PHYS-012.md)).
 
-**Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, friction, restitution, density and sensor switch. It stays the same collider, so a contact that exists goes on.
+**Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, friction, restitution, density, sensor switch and impacts. It stays the same collider, so a contact that exists goes on.
 
 **Without a body.** A collider whose entity has no `RigidBodyType` is placed where the entity is, and follows the `Transform` of the entity.
 
@@ -355,6 +357,43 @@ fn on_contact(mut started: EventReader<CollisionStarted>) {
 
 No event is sent for a collider whose entity is gone.
 
+### Contacts that start with force
+
+A collider with `impact_events` makes `physics_step` send a `ContactImpact` when it meets another collider with force: in the step in which the impulse between the two goes above the threshold, after a step in which it was not above it ([REQ-PHYS-032](../requirements/physics/REQ-PHYS-032.md)). Sounds of hits are built on it ([ADR-0124](../decisions/ADR-0124-sounds-of-the-world-made-by-models.md)); damage and breaking can use it too.
+
+```rust,no_run
+use vibe_engine::ecs::EventReader;
+use vibe_engine::physics::{Collider, ContactImpact};
+
+// A crate of 1 kg that reports hits above 0.5 N·s: a landing at more than about 0.3 m/s.
+let crate_collider = Collider::cuboid(0.5, 0.5, 0.5).with_impact_events(0.5);
+
+fn on_impact(mut impacts: EventReader<ContactImpact>) {
+    for impact in impacts.read() {
+        println!(
+            "{:?} hit {:?} at {} with {} N·s, at {} m/s",
+            impact.entity_a, impact.entity_b, impact.point, impact.impulse, impact.relative_speed
+        );
+    }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `entity_a`, `entity_b` | The entities of the two colliders |
+| `point` | Where they touch, in the world, after the step: at the contact of the pair that pushed hardest |
+| `normal` | The normal at that contact, of length one, from `entity_a` toward `entity_b` |
+| `impulse` | The impulse that the two gave each other along their normals in the step, in N·s, summed over all their contacts |
+| `relative_speed` | How fast the two surfaces came toward each other at `point` along `normal` before the step, in m/s, with the rotation of each body. Above zero when they came closer |
+
+**What the numbers are.** The impulse is the momentum that the contact took away in the step. A body of mass m that lands at speed v and stops gives m·v plus its weight for the step, m·g·dt: a ball of 0.52 kg that falls 2 m lands at 6.2 m/s and gives 3.34 N·s. Two balls of 1 kg that meet head on at 2 m/s each come together at 4 m/s and give 2 N·s, the momentum of one. A body that bounces gives more, as its momentum turns. The tests of REQ-PHYS-032 check the impulse against m·(v + g·dt) within 1 %, and the speed against that of a free fall within 3 %.
+
+**The threshold.** Of two colliders that ask, the lower threshold counts; a collider that does not ask has none. A threshold below zero is zero. A body at rest pushes on what it lies on with m·g·dt in every step (0.16 N·s for 1 kg at 60 steps a second). That push gives no event while it stays above the threshold, but a threshold above it keeps a body that rocks or slides on its support silent too. A pair gives a new event only after a step in which its impulse was at or below the threshold, or in which it did not touch.
+
+**One event a step for a pair.** All contacts of a pair in a step are one event, with the sum of their impulses. A box that lands on an edge, tips and falls flat gives two events: the edge (4.2 N·s for a box of 1 kg whose lowest edge falls 0.85 m, tilted by 0.4 rad), and the face (1.8 N·s), because the edge pushes less than the threshold while the box tips. A pair that slides or rolls gives no event while its impulse stays above the threshold.
+
+A sensor gives no event. The library reports the force of a pair after its solver; the engine asks it only for colliders with `impact_events`, and keeps the velocities of the bodies that are awake before the step while any collider asks.
+
 ## Queries
 
 `PhysicsWorld` is a resource. It is exported as `vibe_engine::advanced::PhysicsWorld`, and a system reads it with `Res<PhysicsWorld>`.
@@ -419,6 +458,7 @@ Its types have the names of the 3D ones and are told apart by the crate: `vibe_p
 | `PhysicsConfig` | `gravity` is a `Vec2`, (0, -9.81) by default |
 | `RayHit`, `ShapeHit`, the queries | Points and directions are `Vec2`. A shape that is cast is turned by an angle |
 | `CharacterMotion::walk`, `CharacterState::velocity` | A `Vec2`. `CharacterMotion` also has `drop` ([One-way colliders](#one-way-colliders)) |
+| `ContactImpact` | `point` and `normal` are `Vec2`; the impulse is in N·s for the masses of `density` in kg/m² |
 
 The simulation is in the plane z = 0 of each entity: a body is made from x, y and the angle about z of the entity in the world, and the write-back sets x and y of `Transform`, and its rotation to that angle about z, and keeps z and the scale. So the depth of a sprite stays what the game gave it. There are no shapes from models in 2D.
 
@@ -585,7 +625,7 @@ On one development machine, in a test build, a map of 256 × 256 tiles takes 2 t
 
 ## Not working yet
 
-- **No event reports the force of a contact.**
+- **A contact that lasts has no event of its own.** Sliding and rolling, with their speed, are not reported; `ContactImpact` is sent when a contact starts with force.
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **One-way colliders are in 2D only.**
 - **There are no joints.**

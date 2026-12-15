@@ -256,6 +256,22 @@ fn req_phys_007_every_2d_shape_and_every_default_is_read() {
     assert_eq!(world.get::<PassOneWay>(entities[0]), Some(&PassOneWay));
 }
 
+/// REQ-PHYS-032, criterion 9: a `Collider2d` has the impacts of a `Collider`.
+#[test]
+fn req_phys_032_a_2d_collider_has_the_impacts_of_a_scene_file() {
+    let mut scene = yard();
+    let collider = json!({ "shape": { "Circle": { "radius": 0.5 } }, "impact_events": true });
+    let components = &mut scene.entities[0].components;
+    components.insert("Collider2d".to_owned(), collider.into());
+    let (world, entities) = spawned(&scene);
+    let collider = world.get::<Collider>(entities[0]).expect("a collider");
+    assert!(collider.impact_events);
+    assert_eq!(collider.impact_threshold, 0.5);
+    let types = registry().component_types();
+    let described = types.get("Collider2d").expect("described");
+    assert_eq!(described.unit_of("impact_threshold"), Some("N·s"));
+}
+
 /// Criterion 8: the scene saved and read again, and the scene that is written from the
 /// spawned components, give the same components; each has a binary encoding.
 #[test]

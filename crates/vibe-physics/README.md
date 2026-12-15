@@ -9,13 +9,14 @@ The same source is built for 2D as [`vibe-physics-2d`](../vibe-physics-2d/README
 |------|------------|
 | `PhysicsPlugin`, `PhysicsPluginWithConfig` | Add the resources, the events and the systems of physics, which run in the phase `FixedStep` |
 | `RigidBodyType` | Component: makes the entity a body. `Dynamic`, `Static`, `KinematicPositionBased` or `KinematicVelocityBased` |
-| `Collider` | Component: the shape that touches others, with friction, restitution and density, or as a sensor |
+| `Collider` | Component: the shape that touches others, with friction, restitution and density, or as a sensor; it can ask for `ContactImpact` |
 | `Velocity` | Component: the velocity of the body, which a game can read and set |
 | `ExternalForce`, `ExternalImpulse` | Components: a force in every step, and a push that is applied once |
 | `GravityScale`, `Damping`, `LockedAxes`, `Ccd` | Components: how a body moves |
 | `CollisionGroups` | Component: which colliders this collider touches |
 | `CharacterController`, `CharacterMotion`, `CharacterState` | Components: a kinematic character that walks, climbs, falls, jumps and pushes; what the game asks of it; what it did. 3D only |
 | `CollisionStarted`, `CollisionStopped` | Events: two colliders began or stopped touching |
+| `ContactImpact` | Event: two colliders met with force, with the point, the normal, the impulse and the speed |
 | `PhysicsConfig` | Resource: gravity, solver iterations, pause |
 | `PhysicsWorld` | Resource: ray casts, the colliders at a point, and the Rapier sets |
 

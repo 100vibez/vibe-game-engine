@@ -1,4 +1,5 @@
-//! The step of the simulation, and the events that it sends (REQ-PHYS-001, REQ-PHYS-014).
+//! The step of the simulation, and the events that it sends (REQ-PHYS-001, REQ-PHYS-014,
+//! REQ-PHYS-032).
 
 // System functions take their parameters by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -11,12 +12,14 @@ use vibe_core::Time;
 use crate::rapier::prelude::*;
 
 use crate::config::PhysicsConfig;
-use crate::events::{CollisionStarted, CollisionStopped};
+use crate::events::{CollisionStarted, CollisionStopped, ContactImpact};
+use crate::impacts::{self, Pressed};
 use crate::world::PhysicsWorld;
 
-/// Keeps what the library reports during one step.
+/// Keeps what the library reports during one step: the collisions, and the pairs whose
+/// impulse was above their threshold.
 #[derive(Default)]
-struct Reported(Mutex<Vec<CollisionEvent>>);
+struct Reported(Mutex<Vec<CollisionEvent>>, Mutex<Vec<Pressed>>);
 
 impl EventHandler for Reported {
     fn handle_collision_event(
@@ -35,17 +38,24 @@ impl EventHandler for Reported {
         &self,
         _dt: Real,
         _bodies: &RigidBodySet,
-        _colliders: &ColliderSet,
-        _contact_pair: &ContactPair,
+        colliders: &ColliderSet,
+        contact_pair: &ContactPair,
         _total_force_magnitude: Real,
     ) {
+        let Some(pressed) = impacts::pressed(colliders, contact_pair) else {
+            return;
+        };
+        if let Ok(mut reported) = self.1.lock() {
+            reported.push(pressed);
+        }
     }
 
     fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
 /// Advances the simulation by the time of the step that is running, and sends an event for
-/// each pair of colliders that started or stopped touching.
+/// each pair of colliders that started or stopped touching, and a `ContactImpact` for each
+/// pair that met with force.
 ///
 /// `PhysicsPlugin` runs it in the phase `FixedStep`, where [`Time::delta`] is the length of
 /// the fixed step. Nothing moves while `PhysicsConfig::paused` is set; the tree that queries
@@ -56,6 +66,7 @@ pub fn physics_step(
     mut world: ResMut<PhysicsWorld>,
     mut started: EventWriter<CollisionStarted>,
     mut stopped: EventWriter<CollisionStopped>,
+    mut impacts: EventWriter<ContactImpact>,
 ) {
     if config.paused {
         // Nothing moves, but queries still find what was added or moved (REQ-PHYS-019).
@@ -69,12 +80,15 @@ pub fn physics_step(
     world.integration_parameters.dt = step;
     world.integration_parameters.num_solver_iterations = config.solver_iterations as usize;
 
+    let before = impacts::velocities_before(&world);
     let reported = Reported::default();
     advance(&mut world, config.gravity, &reported);
 
     for event in reported.0.into_inner().unwrap_or_default() {
         send(&world, event, &mut started, &mut stopped);
     }
+    let pressed = reported.1.into_inner().unwrap_or_default();
+    impacts::send(&mut world, pressed, &before, &mut impacts);
 }
 
 /// Steps the pipeline of the library by `world.integration_parameters.dt`. In 2D it passes

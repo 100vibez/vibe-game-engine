@@ -145,6 +145,7 @@ pub(crate) fn bring_collider_in_line(
         create(world, entity, (collider, groups), shape, pose(place));
         log::debug!("Created collider for entity {entity:?}");
     }
+    crate::impacts::follow(world, entity, collider);
     hold_body(world, entity, false);
 }
 

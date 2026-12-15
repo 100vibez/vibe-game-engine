@@ -1,5 +1,5 @@
-//! The fields of the physics components: the kind of a `RigidBody`, and the shape and the
-//! surface of a `Collider` (REQ-EDITOR-072).
+//! The fields of the physics components: the kind of a `RigidBody`, and the shape, the
+//! surface and the impacts of a `Collider` (REQ-EDITOR-072, REQ-PHYS-032).
 //!
 //! The values that a game reads are those of `vibe-physics`, so the choices and the defaults
 //! come from its types. A value that those types cannot read is shown as it is in the scene,
@@ -15,7 +15,7 @@ use vibe_physics::{Collider, ColliderShape, ModelShape, RigidBodyType};
 use super::components::Component;
 use super::fields::{NumberSpec, MIXED};
 use super::kinds::list as choice;
-use super::values::{same, vector};
+use super::values::{same, vector, with_unit};
 use super::words::choice_words;
 use super::Fields;
 
@@ -38,6 +38,9 @@ const SURFACE: [(&str, f64, RangeInclusive<f64>); 3] = [
     ("restitution", FINE_SPEED, 0.0..=1.0),
     ("density", DENSITY_SPEED, 0.0..=f64::MAX),
 ];
+/// The impulse above which a contact of a collider that asks for impacts starts with force.
+const IMPACT_THRESHOLD: (&str, f64, RangeInclusive<f64>) =
+    ("impact_threshold", FINE_SPEED, 0.0..=f64::MAX);
 
 /// A new value, and the drag that it belongs to.
 type Change = (Value, Option<Uuid>);
@@ -76,8 +79,8 @@ pub(super) fn rigid_body(component: &Component<'_>, fields: &mut Fields<'_>, ui:
     }
 }
 
-/// The shape of a collider with its sizes, its switch for a sensor and its surface. A field
-/// that the scene leaves out shows its default, which is what a game takes.
+/// The shape of a collider with its sizes, its switch for a sensor, its surface and its
+/// impacts. A field that the scene leaves out shows its default, which is what a game takes.
 pub(super) fn collider(
     component: &Component<'_>,
     fields: &mut Fields<'_>,
@@ -93,14 +96,17 @@ pub(super) fn collider(
     for (key, speed, range) in SURFACE {
         surface_row(component, fields, ui, (key, value_of(key)), speed, range);
     }
+    component.row(fields, ui, "impact_events", value_of("impact_events"));
+    let (key, speed, range) = IMPACT_THRESHOLD;
+    surface_row(component, fields, ui, (key, value_of(key)), speed, range);
     // What the type does not have is shown like the values of any other component.
     for (key, value) in values.iter().filter(|(key, _)| defaults.get(key).is_none()) {
         component.row(fields, ui, key, value);
     }
 }
 
-/// The row of a number of the surface. Something else than a number is shown like the value
-/// of any other component.
+/// The row of a number of the surface, with its unit when the type gives one. Something else
+/// than a number is shown like the value of any other component.
 fn surface_row(
     component: &Component<'_>,
     fields: &mut Fields<'_>,
@@ -120,8 +126,12 @@ fn surface_row(
         .mixed(component.mixed(&[key]));
     let changed = component.is_changed(key);
     let mut number = value.as_f64().unwrap_or_default();
-    let row = fields.row(ui, &label, changed, |fields, ui| {
-        fields.number_with(ui, &mut number, &spec, &name)
+    let unit = component.kind.and_then(|kind| kind.unit_of(key));
+    let row = fields.row(ui, &label, changed, |fields, ui| match unit {
+        Some(unit) => with_unit(ui, unit, |ui| {
+            fields.number_with(ui, &mut number, &spec, &name)
+        }),
+        None => fields.number_with(ui, &mut number, &spec, &name),
     });
     let Some((typed, row)) = row else {
         return;

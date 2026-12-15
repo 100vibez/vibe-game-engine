@@ -477,7 +477,7 @@ With the registry of the engine, a scene gives an entity the components of `vibe
 | Component | Data |
 |---|---|
 | `RigidBody` | `"Dynamic"`, `"Static"`, `"KinematicPositionBased"` or `"KinematicVelocityBased"` |
-| `Collider` | `shape`, and optionally `sensor`, `friction`, `restitution` and `density`. A field that is left out takes the default of `vibe_physics::Collider` |
+| `Collider` | `shape`, and optionally `sensor`, `friction`, `restitution`, `density`, `impact_events` and `impact_threshold` (N·s). A field that is left out takes the default of `vibe_physics::Collider` |
 | `CharacterController` | Optionally `max_step_height`, `max_slope_degrees`, `snap_to_ground`, `skin`, `jump_height`, `gravity_scale` and `mass`. A field that is left out takes the default of `vibe_physics::CharacterController` ([Characters](../systems/physics.md#characters), [REQ-PHYS-024](../requirements/physics/REQ-PHYS-024.md)) |
 | `Velocity` | Optionally `linear` and `angular`, three numbers each: the velocity that the body starts with |
 | `GravityScale` | A number that multiplies gravity for the body: `"GravityScale": 0.5` |
@@ -528,7 +528,7 @@ A game with the feature `physics-2d` of `vibe-engine` that calls `Game::register
 | Component | Data |
 |---|---|
 | `RigidBody2d` | As `RigidBody` |
-| `Collider2d` | `shape`, and optionally `sensor`, `friction`, `restitution` and `density`, as `Collider` |
+| `Collider2d` | `shape`, and optionally `sensor`, `friction`, `restitution`, `density`, `impact_events` and `impact_threshold`, as `Collider` |
 | `CharacterController2d` | As `CharacterController`, in the units of the game ([A character in 2D](../systems/physics.md#a-character-in-2d)) |
 | `Velocity2d` | Optionally `linear`, two numbers, and `angular`, one number in radians a second about z |
 | `GravityScale2d` | A number, as `GravityScale` |

@@ -6,7 +6,7 @@ use vibe_core::{App, Phase, PhysicsSystems, StepPoses};
 
 use crate::changes::{sync_changed_transforms, sync_changed_velocities};
 use crate::config::PhysicsConfig;
-use crate::events::{CollisionStarted, CollisionStopped};
+use crate::events::{CollisionStarted, CollisionStopped, ContactImpact};
 use crate::modifiers::{sync_body_modifiers, sync_collision_groups};
 use crate::step::physics_step;
 use crate::step_poses::{keep_poses_before_step, record_step_poses};
@@ -87,7 +87,8 @@ fn add_physics(app: &mut App) {
     app.world_mut().insert_resource(SystemsAdded);
     app.world_mut().init_resource::<StepPoses>();
     app.add_event::<CollisionStarted>()
-        .add_event::<CollisionStopped>();
+        .add_event::<CollisionStopped>()
+        .add_event::<ContactImpact>();
     let systems = (
         sync_removed_bodies,
         sync_new_bodies,
