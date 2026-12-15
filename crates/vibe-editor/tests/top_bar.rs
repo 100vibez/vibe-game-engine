@@ -316,6 +316,24 @@ fn req_editor_250_settings_chooses_play_in_a_window() {
 }
 
 #[test]
+fn req_editor_260_settings_turns_the_build_in_the_background_off() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness_of(EditorShell::new(session_with_scene(&dir)));
+    assert!(
+        harness.state().session.builds_in_background(),
+        "on by default"
+    );
+    click(&mut harness, "Settings");
+    click(&mut harness, "Build in the Background");
+    let session = &harness.state().session;
+    assert!(!session.builds_in_background());
+    let saved = vibe_editor::preferences::EditorPreferences::load_from(
+        &session.preferences_path().to_path_buf(),
+    );
+    assert!(!saved.play.build_in_background, "the choice is saved");
+}
+
+#[test]
 fn req_editor_104_settings_opens_the_settings_of_the_project() {
     let dir = TempDir::new().expect("temp dir");
     let root = project(&dir, "game", "Game");

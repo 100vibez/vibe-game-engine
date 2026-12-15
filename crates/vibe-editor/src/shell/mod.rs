@@ -228,11 +228,16 @@ impl EditorShell {
     }
 
     /// Moves the output of the program of the game to the Console, and asks for frames
-    /// while it runs, so that its lines and its end are shown without input.
+    /// while it runs, so that its lines and its end are shown without input; and follows
+    /// the build in the background (REQ-EDITOR-257).
     fn watch_game(&mut self, ctx: &egui::Context) {
         self.session.update_game();
         if self.session.game_running() {
             ctx.request_repaint_after(GAME_WATCH_INTERVAL);
+        }
+        // The sources of the game are watched on a thread that cannot wake the window.
+        if let Some(wait) = self.session.background_build_wake() {
+            ctx.request_repaint_after(wait);
         }
     }
 

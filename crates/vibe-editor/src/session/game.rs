@@ -78,8 +78,16 @@ impl EditorSession {
 
     /// Moves what the program of the game wrote to the notices, and, when it has ended,
     /// reports how and goes on: after the component types, it reads them and starts the
-    /// game for Play; after the game, it leaves play mode. Never waits for the program.
+    /// game for Play; after the game, it leaves play mode. Then follows the build in the
+    /// background, which starts when the sources changed and no program of the game runs
+    /// (REQ-EDITOR-257). Never waits for a program.
     pub fn update_game(&mut self) {
+        self.update_game_run();
+        self.update_background_build();
+    }
+
+    /// The part of [`EditorSession::update_game`] for the program of the game.
+    fn update_game_run(&mut self) {
         self.update_viewport_game();
         let Some(mut run) = self.game.take() else {
             return;
@@ -106,7 +114,7 @@ impl EditorSession {
     /// Reads the lines of a program for the task that runs, and moves those that a
     /// terminal keeps to the notices, apart from the messages of Cargo in a build. The
     /// lines of a diagnostic on the error output become one notice (REQ-EDITOR-089).
-    fn show_lines(&mut self, run: &mut GameRun, lines: Vec<GameLine>) {
+    pub(super) fn show_lines(&mut self, run: &mut GameRun, lines: Vec<GameLine>) {
         let mut kept = Vec::with_capacity(lines.len());
         for line in lines {
             match self.read_task_line(&line) {
@@ -187,8 +195,10 @@ impl EditorSession {
         Some(file)
     }
 
-    /// Starts `command` for `purpose`, with a notice that says what it does.
+    /// Starts `command` for `purpose`, with a notice that says what it does. A build in the
+    /// background stops first (REQ-EDITOR-258).
     pub(super) fn start_run(&mut self, command: Command, purpose: Purpose, doing: &str) -> bool {
+        self.yield_background_build(matches!(purpose, Purpose::Compile(_)));
         let program = command.get_program().to_string_lossy().into_owned();
         match GameProcess::start(command) {
             Ok(process) => {
@@ -210,6 +220,26 @@ impl EditorSession {
         }
     }
 
+    /// Goes on with `process`, the build in the background, for `purpose`, as if the session
+    /// had started it: the lines that it wrote so far are read first, so that the progress
+    /// and the Console are as for a build of its own (REQ-EDITOR-258).
+    pub(super) fn adopt_run(
+        &mut self,
+        process: GameProcess,
+        lines: Vec<GameLine>,
+        purpose: Purpose,
+    ) {
+        let message = "Play waits for the build in the background";
+        self.notify(NoticeLevel::Info, message);
+        let mut run = GameRun {
+            work: Work::Program(process),
+            purpose,
+            diagnostics: DiagnosticJoiner::default(),
+        };
+        self.show_lines(&mut run, lines);
+        self.game = Some(run);
+    }
+
     /// Runs `work` on files on a thread of its own for `purpose`, as a program of the game
     /// runs: [`EditorSession::update_game`] goes on when it is done. Returns whether the
     /// thread started; when it did not, the notice says why.
@@ -218,6 +248,7 @@ impl EditorSession {
         work: impl FnOnce() -> Result<(), String> + Send + 'static,
         purpose: Purpose,
     ) -> bool {
+        self.yield_background_build(false);
         match FileWork::start("build files", work) {
             Ok(files) => {
                 let work = Work::Files(files);
