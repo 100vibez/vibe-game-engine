@@ -162,6 +162,7 @@
           1.0,
           1.0
         ],
+        "curvature_widens_highlights": false,
         "emissive": [
           0.0,
           0.0,

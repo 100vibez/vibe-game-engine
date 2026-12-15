@@ -34,10 +34,10 @@ Measured with `vibe-reference -- highlights` on the engine, against the referenc
 ## Verification
 
 - Criteria 1 to 5: `cargo run --release -p vibe-reference -- highlights limits` on the RTX 2080 Super. It draws each panel with a roughness texture, which gets the spread, and with the roughness of the material as today. Results in the last section of `devlog/research/study-normal-spread.md`. On 2026-12-15: A missed on 2 panels, B on 1, C on 13, D on 2, E on none.
-- Criterion 6: `vibe-benchmark sponza`, against the commit before.
-- Criterion 7: `req_rnd_057_curvature_leaves_a_flat_surface_as_it_is` in `crates/vibe-engine/tests/render_features/highlights.rs`, with deferred and forward drawing; and `scripts/same_pictures.sh`, in which only pictures with a normal map and a roughness texture change.
-- Criterion 8: `req_rnd_057_deferred_and_forward_widen_alike` in the same file.
-- Criterion 9: `vibe-reference -- textures` and `vibe-benchmark sponza --first-start`.
+- Criterion 6: `vibe-benchmark sponza`, against the commit before, five runs of each in turn after one that does not count. On 2026-12-15 on the RTX 2080 Super: median 5.58 ms before and 5.43 ms after. Met.
+- Criterion 7: `req_rnd_057_curvature_leaves_a_flat_surface_as_it_is` in `crates/vibe-engine/tests/render_features/highlights.rs`, with deferred and forward drawing; and `scripts/same_pictures.sh`, in which only pictures with a normal map and a roughness texture change. On 2026-12-15, 29 of the 32 pictures were equal byte for byte; Sponza and the two `materials` scenes changed. Met.
+- Criterion 8: `req_rnd_057_deferred_and_forward_widen_alike` in the same file. Met.
+- Criterion 9: `vibe-reference -- textures` and `vibe-benchmark sponza --first-start`. On 2026-12-15: the textures of Sponza take 1,678 MB, as before; roughness 43.34 dB on average and 39.36 dB at worst; both pictures within 1% and FLIP 0.02. The first start on this machine took 76.9 s and 75.6 s for the textures before, and 82.0 s and 71.5 s after: within what varies from run to run. Criterion 8 of REQ-RND-025 is set on an Apple M5, which is not measured here.
 - The spread itself: the tests of `crates/vibe-assets/src/gpu_texture/spread/tests.rs` and the tests marked REQ-RND-057 in `crates/vibe-assets/src/gpu_texture/importer/tests.rs`.
 
 ## Notes
