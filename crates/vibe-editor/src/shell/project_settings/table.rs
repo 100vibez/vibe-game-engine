@@ -109,7 +109,13 @@ pub(super) fn categories() -> Vec<Category> {
         Category {
             name: "Post-processing",
             icon: icons::CAMERA,
-            settings: vec![smoothing(), exposure(), bloom(), tonemapping()],
+            settings: vec![
+                smoothing(),
+                exposure(),
+                local_exposure(),
+                bloom(),
+                tonemapping(),
+            ],
         },
     ]
 }
@@ -261,6 +267,17 @@ fn exposure() -> Setting {
         hint: "How bright the picture is made: as the camera sets it, or adapting to the light.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.exposure, &EXPOSURE),
         copy: |from, to| to.exposure = from.exposure,
+        shown: always,
+    }
+}
+
+fn local_exposure() -> Setting {
+    Setting {
+        name: "Local exposure",
+        hint: "Parts far brighter than the rest, such as a daylit window seen from a room, \
+               are made darker so that they keep their detail.",
+        draw: |ui, name, choices| switch(ui, name, &mut choices.local_exposure),
+        copy: |from, to| to.local_exposure = from.local_exposure,
         shown: always,
     }
 }
