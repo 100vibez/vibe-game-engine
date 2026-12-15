@@ -1,7 +1,7 @@
 //! Where the probes are.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{IVec3, Mat4, Vec3};
+use glam::{IVec3, Vec3};
 
 use super::follow::{first_cell, ViewLine};
 
@@ -11,6 +11,8 @@ pub const PROBES_PER_FRAME: u32 = 1024;
 pub const RAYS_PER_PROBE: u32 = 96;
 /// Number of probes that a grid has at most.
 pub const MAX_PROBES: u32 = 4096;
+/// The bits of the epoch that a probe keeps in its state, as in `probe_common.wgsl`.
+const EPOCH_MASK: u32 = 0x0fff_ffff;
 /// How often each probe is measured before the grid rests.
 const ROUNDS: u32 = 100;
 /// Largest distance between probes. Scenes that would need a larger one get a grid that
@@ -25,12 +27,18 @@ pub struct ProbeGridUniform {
     pub first_cell: [i32; 3],
     pub spacing: f32,
     pub count: [i32; 3],
-    pub _padding: u32,
+    /// The epoch in which the scene of the rays changed last. Probes that were measured
+    /// before it begin anew.
+    pub scene_epoch: u32,
     pub first_probe: u32,
     pub update_count: u32,
     pub rays: u32,
     pub epoch: u32,
-    pub rotation: [[f32; 4]; 4],
+    /// Probes measured since the scene of the rays changed, before this frame.
+    pub measured: u32,
+    /// The first probe measured after the scene of the rays changed.
+    pub scene_first: u32,
+    pub _padding: [u32; 2],
 }
 
 /// Size and place of a grid.
@@ -111,17 +119,33 @@ impl ProbeGrid {
 #[derive(Debug, Clone, Default)]
 pub struct Schedule {
     next: u32,
-    frame: u32,
     epoch: u32,
+    /// The epoch in which the scene changed last.
+    scene_epoch: u32,
+    /// Probes measured since then, and the first of them.
+    measured: u32,
+    scene_first: u32,
     /// Frames until everything is measured well enough.
     left: u32,
 }
 
 impl Schedule {
-    /// Measures everything again, because the light or the scene changed.
+    /// Measures everything again, because the light changed. The probes go on from what they
+    /// measured, but follow the new light quickly.
     pub fn restart(&mut self, probes: u32) {
         self.epoch = self.epoch.wrapping_add(1);
         self.resume(probes);
+    }
+
+    /// Measures everything anew, because the scene of the rays changed. Each probe forgets
+    /// its place, its light and its depths when it is measured next, so that the probes of a
+    /// scene end the same, whichever scenes they saw before: those of content that was still
+    /// arriving, in whatever order and at whatever time it arrived (issue #892).
+    pub fn begin_anew(&mut self, probes: u32) {
+        self.restart(probes);
+        self.scene_epoch = self.epoch;
+        self.measured = 0;
+        self.scene_first = self.next;
     }
 
     /// Measures again after the grid moved. The probes of the cells that came into the grid
@@ -154,31 +178,21 @@ impl Schedule {
             first_cell: grid.first_cell.to_array(),
             spacing: grid.spacing,
             count: grid.count.to_array(),
-            _padding: 0,
+            scene_epoch: self.scene_epoch & EPOCH_MASK,
             first_probe: self.next,
             update_count,
             rays: RAYS_PER_PROBE,
             epoch: self.epoch,
-            rotation: self.rotation().to_cols_array_2d(),
+            measured: self.measured,
+            scene_first: self.scene_first,
+            _padding: [0; 2],
         };
         if update_count > 0 {
             self.left -= 1;
-            self.frame = self.frame.wrapping_add(1);
             self.next = (self.next + update_count) % probes;
+            self.measured = self.measured.wrapping_add(update_count);
         }
         uniform
-    }
-
-    /// Another turn for each frame, spread evenly. The last column is a number for the
-    /// random choices of the shader.
-    fn rotation(&self) -> Mat4 {
-        let part = |step: f32| (self.frame as f32 * step).fract() * std::f32::consts::TAU;
-        // Irrational steps that fill the space evenly (Roberts 2018).
-        let mut rotation = Mat4::from_rotation_x(part(0.819_172_5))
-            * Mat4::from_rotation_y(part(0.671_043_6))
-            * Mat4::from_rotation_z(part(0.549_700_5));
-        rotation.w_axis.x = self.frame as f32;
-        rotation
     }
 }
 
@@ -256,10 +270,40 @@ mod tests {
         assert_eq!(schedule.next_frame(&grid).epoch, before);
     }
 
+    // REQ-RND-071: the measurements of each probe are counted from the change of the scene,
+    // whatever the light does, so that its rays keep turning while the light changes in
+    // every frame.
+    #[test]
+    fn measurements_are_counted_from_the_change_of_the_scene() {
+        let grid = ProbeGrid::for_scene(
+            Vec3::ZERO,
+            Vec3::new(36.0, 16.0, 22.0),
+            ViewLine::at(Vec3::ZERO),
+        );
+        let mut schedule = Schedule::default();
+        schedule.begin_anew(grid.probes());
+        for _ in 0..3 {
+            schedule.next_frame(&grid);
+        }
+        schedule.restart(grid.probes());
+        let after_light = schedule.next_frame(&grid);
+        assert_eq!(after_light.measured, 3 * PROBES_PER_FRAME);
+        assert_eq!(after_light.scene_first, 0);
+        assert_ne!(after_light.epoch, after_light.scene_epoch);
+
+        schedule.begin_anew(grid.probes());
+        let after_scene = schedule.next_frame(&grid);
+        assert_eq!(after_scene.measured, 0);
+        assert_eq!(after_scene.scene_first, after_scene.first_probe);
+        assert_eq!(after_scene.epoch, after_scene.scene_epoch);
+    }
+
     #[test]
     fn the_uniform_has_the_layout_of_the_shader() {
-        assert_eq!(std::mem::size_of::<ProbeGridUniform>(), 112);
-        assert_eq!(std::mem::offset_of!(ProbeGridUniform, rotation), 48);
+        assert_eq!(std::mem::size_of::<ProbeGridUniform>(), 64);
+        assert_eq!(std::mem::offset_of!(ProbeGridUniform, scene_epoch), 28);
+        assert_eq!(std::mem::offset_of!(ProbeGridUniform, epoch), 44);
+        assert_eq!(std::mem::offset_of!(ProbeGridUniform, measured), 48);
     }
 
     #[test]

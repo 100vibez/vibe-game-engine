@@ -224,10 +224,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let index = (probe_grid.first_probe + slot / probe_grid.rays) % probe_count;
     let cell = cell_of_probe(index);
     let state = probe_states[index];
-    let offset = select(vec3<f32>(0.0), state.offset, all(state.cell == cell));
+    let offset = select(state.offset, vec3<f32>(0.0), begins_anew(state, index));
     let origin = (vec3<f32>(cell) + offset) * probe_grid.spacing;
+    // The number of this measurement of the probe chooses the turn of its rays and the lamps
+    // that they look at, so that they do not depend on the frame in which it is made.
+    let measured = measurement(index);
 
-    let direction = ray_direction(ray);
+    let direction = ray_direction(ray, ray_turn(measured));
     let hit = trace(origin, direction, FAR, false);
     if hit.distance >= FAR {
         rays[slot] = vec4<f32>(textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb, FAR);
@@ -243,7 +246,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let normal = normalize(cross(t.edge1, t.edge2));
     let position = origin + direction * hit.distance + normal * 0.002 * probe_grid.spacing;
     let albedo = unpack4x8unorm(t.albedo).rgb;
-    let direct = direct_light(position, normal, slot * 31u + probe_grid.first_probe * 1013u + u32(probe_grid.rotation[3].x));
+    let seed = (index * probe_grid.rays + ray) * 31u + measured * 1013u;
+    let direct = direct_light(position, normal, seed);
     // What the probes measured before brings light that has bounced more often.
     let bounced = light_from_probes(position, normal, -direction, normal, normal);
     let light = t.emissive * lighting.exposure + albedo * (direct / PI + bounced.first);
