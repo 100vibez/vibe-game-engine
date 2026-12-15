@@ -33,6 +33,8 @@ struct ProbeState {
 const PROBE_LIGHT_SIZE: f32 = 8.0;
 const PROBE_DEPTH_SIZE: f32 = 16.0;
 const PROBE_COLUMNS: u32 = 64u;
+// The distance of the back of a face that a probe lies on, as a ray stores it.
+const TOUCHING: f32 = 1e-6;
 
 /// The cell that a probe stands for, while the grid is where it is. Cells keep their place
 /// in the buffers while the grid moves with the camera.

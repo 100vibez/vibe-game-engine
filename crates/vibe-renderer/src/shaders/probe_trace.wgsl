@@ -89,6 +89,10 @@ fn box_distance(node: Node, origin: vec3<f32>, inverse: vec3<f32>, limit: f32) -
 }
 
 /// What a ray hits first. With `any_hit`, it stops at the first triangle that it finds.
+///
+/// A triangle at distance 0 counts, as in the ray tracing of GPUs, where a ray finds what lies
+/// between its smallest and its largest distance, both included: a probe that lies on a face
+/// sees it (ADR-0107).
 fn trace(origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool) -> Hit {
     var hit = Hit(limit, 0u, false);
     var found = false;
@@ -110,7 +114,7 @@ fn trace(origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool) -> 
                 let v = dot(direction, q) / det;
                 let distance = dot(t.edge2, q) / det;
                 if abs(det) > 1e-12 && u >= 0.0 && v >= 0.0 && u + v <= 1.0
-                    && distance > 0.0 && distance < hit.distance {
+                    && distance >= 0.0 && distance < hit.distance {
                     hit = Hit(distance, i, det < 0.0);
                     found = true;
                     if any_hit {
@@ -230,8 +234,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     if hit.is_back {
-        // The probe is inside of something, or sees the inside of it.
-        rays[slot] = vec4<f32>(0.0, 0.0, 0.0, -hit.distance);
+        // The probe is inside of something, or sees the inside of it. A back at distance 0
+        // keeps its sign.
+        rays[slot] = vec4<f32>(0.0, 0.0, 0.0, -max(hit.distance, TOUCHING));
         return;
     }
     let t = triangles[hit.triangle];
