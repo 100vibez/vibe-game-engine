@@ -18,7 +18,7 @@ pub struct AddAssetToSceneCommand {
     asset_path: String,
     /// Position in world space where the entity should be placed.
     position: [f32; 3],
-    /// Created entity data (stored after execution for undo).
+    /// The entities that the first execution created, for undo and for redo.
     created_entities: Vec<EntityData>,
 }
 
@@ -62,18 +62,19 @@ impl Command for AddAssetToSceneCommand {
         &self.description
     }
 
+    /// Creates the entities the first time; a redo adds the same entities again, with the
+    /// same ids, so that the steps after it still find them (REQ-EDITOR-266).
     fn execute(&mut self, scene: &mut SceneDocument) -> bool {
-        let Some(entity) = self.create_mesh_entity() else {
-            return false;
-        };
-        let entities = vec![entity];
-
-        // Add all entities to the scene
-        for entity in &entities {
+        if self.created_entities.is_empty() {
+            let Some(entity) = self.create_mesh_entity() else {
+                return false;
+            };
+            self.created_entities = vec![entity];
+        }
+        for entity in &self.created_entities {
             scene.add_entity(entity.clone());
         }
 
-        self.created_entities = entities;
         log::info!(
             "Added {} entities from asset '{}'",
             self.created_entities.len(),
@@ -134,6 +135,34 @@ mod tests {
         assert!(cmd.undo(&mut scene));
         assert_eq!(scene.entity_count(), 0);
         assert!(scene.get_entity(entity_id).is_none());
+    }
+
+    #[test]
+    fn req_editor_266_redo_of_a_creation_adds_the_same_entity() {
+        let mut scene = SceneDocument::new("Test Scene");
+        let mut cmd = CreateEntityCommand::new("New".to_string());
+        assert!(cmd.execute(&mut scene));
+        let first = scene.entities[0].id;
+
+        assert!(cmd.undo(&mut scene));
+        assert!(cmd.execute(&mut scene), "redo");
+        let ids: Vec<Uuid> = scene.entities.iter().map(|e| e.id).collect();
+        assert_eq!(ids, [first]);
+    }
+
+    #[test]
+    fn req_editor_266_redo_of_a_dropped_model_adds_the_same_entity() {
+        let mut scene = SceneDocument::new("Test Scene");
+        let mut cmd = AddAssetToSceneCommand::new("Content/Models/crate.glb", [1.0, 0.0, 2.0]);
+        assert!(cmd.execute(&mut scene));
+        let first = scene.entities[0].clone();
+
+        assert!(cmd.undo(&mut scene));
+        assert!(scene.entities.is_empty());
+        assert!(cmd.execute(&mut scene), "redo");
+        assert_eq!(scene.entities.len(), 1);
+        assert_eq!(scene.entities[0].id, first.id);
+        assert_eq!(scene.entities[0].components, first.components);
     }
 
     #[test]

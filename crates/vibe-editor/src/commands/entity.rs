@@ -18,7 +18,7 @@ pub struct CreateEntityCommand {
     entity_name: String,
     /// The components that the new entity starts with.
     components: Components,
-    /// The created entity data (stored after execution for undo).
+    /// The entity that the first execution created, for undo and for redo.
     created_entity: Option<EntityData>,
 }
 
@@ -46,13 +46,15 @@ impl Command for CreateEntityCommand {
         &self.description
     }
 
+    /// Creates the entity the first time; a redo adds the same entity again, with the same
+    /// id, so that the steps after it still find it (REQ-EDITOR-266).
     fn execute(&mut self, scene: &mut SceneDocument) -> bool {
-        let mut entity = EntityData::new(&self.entity_name);
-        entity.components = self.components.clone();
-
-        let created = entity.clone();
-        scene.add_entity(entity);
-        self.created_entity = Some(created);
+        let entity = self.created_entity.get_or_insert_with(|| {
+            let mut entity = EntityData::new(&self.entity_name);
+            entity.components = self.components.clone();
+            entity
+        });
+        scene.add_entity(entity.clone());
 
         log::info!("Created entity: {}", self.entity_name);
         true
