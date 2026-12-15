@@ -11,8 +11,8 @@ use crate::graph::{
     DepthAttachmentDesc, RenderPassBuilder, RenderPassExecutionContext, TextureHandle,
 };
 use crate::pass::{
-    DepthPrepass, GBufferPass, IndirectLightPass, LocalShadowPass, OpaquePass, ShadowPass,
-    SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
+    DepthPrepass, GBufferPass, IndirectLightPass, LocalShadowPass, OpaquePass, ReflectionProbePass,
+    ShadowPass, SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
 };
 use crate::pbr::SurfaceShader;
 use crate::ssao::SsaoSettings;
@@ -119,6 +119,38 @@ impl RenderFeature for Probes {
             IndirectLightPass::new(ctx.device)
         });
         targets.probes = Some(probes);
+    }
+}
+
+/// Reflection probes: boxes whose surroundings are drawn from their middle when the scene or
+/// the light changes (ADR-0095). Chosen from the frame in which a scene first has one.
+pub(super) struct ReflectionProbes {
+    /// The shader of the surfaces of the frame, which the probes are drawn with.
+    settings: SurfaceShader,
+    passes: KeptPass<ReflectionProbePass, SurfaceShader>,
+}
+
+version!(ReflectionProbes, SurfaceShader);
+
+impl RenderFeature for ReflectionProbes {
+    fn name(&self) -> &'static str {
+        "reflection probes"
+    }
+
+    fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
+        let probes = frame.declare_texture("reflection_probes");
+        let t = &*targets;
+        let read = [t.shadow_maps, t.lamp_shadow_maps, t.probes];
+        let pass = RenderPassBuilder::new("reflection_probes")
+            .read_many(read.into_iter().flatten())
+            .write(probes);
+        let pass = read_light_buffers(pass, t);
+        let shader = self.settings;
+        let node = self.passes.node(frame.plan(), &shader);
+        frame.add_kept(pass, targets, node, move |ctx| {
+            ReflectionProbePass::new(ctx.device, ctx.queue, shader)
+        });
+        targets.reflection_probes = Some(probes);
     }
 }
 
@@ -338,9 +370,15 @@ fn gbuffer_made(frame: &mut FrameBuilder, t: &FrameTargets) -> bool {
         .all(|(input, made)| frame.need("opaque", input, made).is_some())
 }
 
-/// The textures of the sun, the lamps and the probes, which surfaces read to be lit.
-pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 4] {
-    [t.shadow_maps, t.lamp_shadow_maps, t.probes, t.air]
+/// The textures of the sun, the lamps, the probes and the air, which surfaces read to be lit.
+pub(super) fn lights(t: &FrameTargets) -> [Option<TextureHandle>; 5] {
+    [
+        t.shadow_maps,
+        t.lamp_shadow_maps,
+        t.probes,
+        t.reflection_probes,
+        t.air,
+    ]
 }
 
 /// The buffers that say how the shadow maps are read.
@@ -389,6 +427,7 @@ impl RenderFeature for ScreenSpaceReflections {
         let (width, height) = (frame.plan().width, frame.plan().height);
         let pass = RenderPassBuilder::new("ssr")
             .read_many([t.hdr, t.depth, normals, roughness, hiz])
+            .read_many(t.reflection_probes)
             .write(t.hdr);
         let node = self.passes.node(frame.plan(), &settings);
         frame.add_kept(pass, targets, node, move |ctx| {

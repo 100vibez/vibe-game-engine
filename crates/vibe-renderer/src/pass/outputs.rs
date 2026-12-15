@@ -7,6 +7,7 @@ use wgpu::{Buffer, Sampler, TextureView};
 
 use crate::gi::ProbeResources;
 use crate::graph::TextureHandle;
+use crate::reflection_probes::Reflections;
 
 /// What the passes of one frame make for the passes after them.
 ///
@@ -24,6 +25,9 @@ pub struct PassOutputs {
     pub lamp_shadows: Option<Arc<Buffer>>,
     /// The probes with the indirect light. Made by the pass of indirect light.
     pub probes: Option<ProbeResources>,
+    /// What the reflection probes show, once one can be read. Made by the pass of the
+    /// reflection probes.
+    pub reflections: Option<Reflections>,
     /// The volume of the air between the camera and the surfaces, and the sampler that reads
     /// it. Made by the pass of the air.
     pub air: Option<(Arc<TextureView>, Arc<Sampler>)>,

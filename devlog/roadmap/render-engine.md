@@ -103,7 +103,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 
 - [x] Light probes that measure indirect light with rays.
 - [ ] Objects that move as part of the rays.
-- [ ] Reflection probes.
+- [x] Reflection probes: boxes placed by hand, drawn when the scene changes (#763, ADR-0095).
 - [ ] Fog with light and shadows in it.
 - [ ] A physical atmosphere, and refraction. No source was studied yet.
 

@@ -9,6 +9,7 @@ use wgpu::{BindGroup, BindGroupLayout, Buffer, Sampler, TextureView};
 
 use crate::gi::ProbeResources;
 use crate::pbr::{fog_bind_group, shadow_bind_group, FrameEffects, ShadowInputs, SurfaceShader};
+use crate::reflection_probes::Reflections;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{NodeError, PassResources};
@@ -37,6 +38,7 @@ struct Delivered {
     occlusion: Option<Arc<TextureView>>,
     probes: Option<ProbeResources>,
     air: Option<(Arc<TextureView>, Arc<Sampler>)>,
+    reflections: Option<Reflections>,
 }
 
 /// The value of a chosen version, or `None` for one that is not chosen.
@@ -78,6 +80,7 @@ impl Delivered {
             occlusion: occlusion(resources, shader.occlusion)?,
             probes: outputs.probes.clone(),
             air: outputs.air.clone(),
+            reflections: outputs.reflections.clone(),
         })
     }
 }
@@ -127,6 +130,11 @@ pub(crate) fn surface_groups(
             .map(|probes| (probes, samplers.probes)),
         air: chosen(shader.air, made.air.as_ref(), "air volume")?
             .map(|(volume, sampler)| (&**volume, &**sampler)),
+        reflections: chosen(
+            shader.reflection_probes,
+            made.reflections.as_ref(),
+            "reflection probes",
+        )?,
     };
     Ok([
         shadow_bind_group(groups, layouts.shadows, &shadows, "Surface Shadows"),

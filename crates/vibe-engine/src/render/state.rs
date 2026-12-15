@@ -27,6 +27,7 @@ use vibe_renderer::{
 
 pub(super) mod counts;
 mod material_textures;
+mod reflection_probes;
 mod scene_objects;
 mod sky;
 mod sprites;
@@ -445,8 +446,9 @@ impl RenderState {
         {
             let mut table = self.objects.write().expect("object table lock poisoned");
             // The camera, its moving objects, the maps of the sun twice (still and moving
-            // objects), and one for each layer that the other lights can get.
-            let lists = 2 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
+            // objects), one for each layer that the other lights can get, and a side of a
+            // reflection probe.
+            let lists = 3 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
             table.begin_frame(&self.context.device, lists);
             pass_resources.camera_lists = Arc::new(table.camera_lists(
                 &self.context.queue,
@@ -456,6 +458,7 @@ impl RenderState {
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
         pass_resources.light_version = light_version(&lighting, self.sky.version);
+        pass_resources.reflection_probes = self.reflection_probes(scene_data);
         pass_resources.sprites = self.sprites(scene_data, stores);
 
         // Store current frame's camera matrices for next frame's motion vectors
@@ -583,6 +586,9 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.world_text.clone_from(&source.world_text);
     target.camera_lists = Arc::clone(&source.camera_lists);
     target.light_version = source.light_version;
+    target
+        .reflection_probes
+        .clone_from(&source.reflection_probes);
     target.camera_view = source.camera_view;
     target.camera_projection = source.camera_projection;
     target.camera_projection_unjittered = source.camera_projection_unjittered;
@@ -643,28 +649,4 @@ fn frame_settings(config: &RenderConfig) -> FrameSettings {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use vibe_renderer::AntiAliasingMode;
-
-    #[test]
-    fn frame_settings_smooth_edges_as_the_configuration_says() {
-        let mut config = RenderConfig::default();
-        config.smoothing = Smoothing::Fast(vibe_renderer::FxaaSettings::default());
-        assert_eq!(
-            frame_settings(&config).anti_aliasing,
-            AntiAliasingMode::FXAA
-        );
-        config.smoothing = Smoothing::Temporal;
-        assert_eq!(frame_settings(&config).anti_aliasing, AntiAliasingMode::TAA);
-    }
-
-    #[test]
-    fn frame_settings_take_the_cascades_of_the_shadows_of_the_sun() {
-        let mut config = RenderConfig::default();
-        let cascades = QualityTier::Low.csm_config();
-        config.sun_shadows = SunShadows::Cascades(cascades);
-
-        assert_eq!(frame_settings(&config).cascades, cascades);
-    }
-}
+mod tests;
