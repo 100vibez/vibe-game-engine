@@ -77,7 +77,7 @@ fn items(ui: &mut egui::Ui, session: &EditorSession, on_entity: bool) -> Option<
             choice = Some(value);
         }
     };
-    let editing = session.play_state().is_editing();
+    let editing = session.scene_editable();
     ui.menu_button("Create", |ui| {
         for kind in NewEntity::ALL {
             item(ui, editing, kind.label(), Choice::Create(kind));

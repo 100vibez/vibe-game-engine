@@ -25,6 +25,7 @@ mod add_component;
 mod background;
 #[cfg(unix)]
 mod cargo;
+mod live_edits;
 mod progress;
 #[cfg(target_os = "macos")]
 mod shared_frames;

@@ -178,7 +178,7 @@ enum Shown {
 pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut InspectorState) {
     state.text_drawn = false;
     let mut actions = Vec::new();
-    let editing = session.play_state().is_editing();
+    let editable = session.scene_editable();
     // The pane draws to its edges, so that the headers of sections span it; rows keep the
     // inner margin of a pane.
     let margin = egui::vec2(tokens::PANE_MARGIN_X, tokens::PANE_MARGIN_Y);
@@ -191,9 +191,9 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut I
         Shown::Asset(path) => empty::asset(&mut ui, &path),
         Shown::Entities(view) => {
             let mut fields = Fields::new(state, &mut actions, session, &view);
-            // In play mode the session refuses every change, so the fields are shown
-            // disabled.
-            ui.add_enabled_ui(editing, |ui| fields.view(ui, &view));
+            // While the scene cannot be changed, during a Play that does not show the game
+            // in the Viewport, the session refuses every change: the fields are disabled.
+            ui.add_enabled_ui(editable, |ui| fields.view(ui, &view));
         }
     }
     // A field that is no longer drawn has lost the focus: apply what was typed in it.

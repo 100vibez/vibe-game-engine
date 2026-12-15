@@ -1,6 +1,7 @@
 //! How Play shows the game: in the Viewport or in a window of its own, and the keys that take
-//! the input back from a game in the Viewport (REQ-EDITOR-250, REQ-EDITOR-252); and whether
-//! the game is built in the background (REQ-EDITOR-260).
+//! the input back from a game in the Viewport (REQ-EDITOR-250, REQ-EDITOR-252); whether
+//! the game is built in the background (REQ-EDITOR-260); and whether Stop keeps the edits
+//! made during Play (REQ-EDITOR-262).
 
 use serde::{Deserialize, Serialize};
 
@@ -22,6 +23,9 @@ pub struct PlayPreferences {
     /// The editor builds the game in the background a second after its sources change, so
     /// that Play finds it built (REQ-EDITOR-260).
     pub build_in_background: bool,
+    /// Stop keeps the changes of the scene made while the game played in the Viewport; off,
+    /// Stop puts the scene back as it was before Play (REQ-EDITOR-262).
+    pub keep_edits: bool,
 }
 
 impl Default for PlayPreferences {
@@ -30,6 +34,7 @@ impl Default for PlayPreferences {
             in_window: false,
             release_keys: DEFAULT_RELEASE_KEYS.to_owned(),
             build_in_background: true,
+            keep_edits: true,
         }
     }
 }
@@ -113,6 +118,16 @@ mod tests {
         let read: PlayPreferences = serde_json::from_str(r#"{"in_window":true}"#).expect("read");
         assert!(read.in_window);
         assert_eq!(read.release_keys, DEFAULT_RELEASE_KEYS);
+    }
+
+    #[test]
+    fn req_editor_262_stop_keeps_the_edits_by_default() {
+        assert!(PlayPreferences::default().keep_edits);
+        let read: PlayPreferences = serde_json::from_str("{}").expect("read");
+        assert!(read.keep_edits, "preferences of before keep the edits");
+        let off = r#"{"keep_edits":false}"#;
+        let read: PlayPreferences = serde_json::from_str(off).expect("read");
+        assert!(!read.keep_edits);
     }
 
     #[test]

@@ -70,11 +70,12 @@ impl EditorSession {
     /// of [`EditorSession::gizmo_entities`] when `entity` is one of them.
     ///
     /// Until [`EditorSession::end_transform_drag`], [`EditorSession::drag_transform`] changes
-    /// the transforms directly, with no undo step. Refused in play mode and when the entity
-    /// does not exist. A drag that is still open is ended first. Returns `true` when the drag
-    /// started.
+    /// the transforms directly, with no undo step, and sends them to a game in the Viewport
+    /// at each frame of the drag (REQ-EDITOR-261). Refused when the scene cannot be changed
+    /// ([`EditorSession::scene_editable`]) and when the entity does not exist. A drag that is
+    /// still open is ended first. Returns `true` when the drag started.
     pub fn begin_transform_drag(&mut self, entity: Uuid) -> bool {
-        if self.play_state.is_play_mode() {
+        if !self.scene_editable() {
             return false;
         }
         self.end_transform_drag();
@@ -115,12 +116,15 @@ impl EditorSession {
         let Some(entity) = document.get_entity_mut(lead.id) else {
             return false;
         };
+        let mut moves = vec![(lead.id, entity.transform)];
         entity.transform = transform;
         for follower in &before[1..] {
             if let Some(entity) = document.get_entity_mut(follower.id) {
+                moves.push((follower.id, entity.transform));
                 entity.transform = with_same_change(follower, &lead, &transform);
             }
         }
+        self.send_drag(&moves);
         true
     }
 
@@ -173,11 +177,14 @@ impl EditorSession {
         let Some(document) = self.active_document_mut() else {
             return true;
         };
+        let mut moves = Vec::with_capacity(drag.before.len());
         for dragged in drag.before {
             if let Some(entity) = document.get_entity_mut(dragged.id) {
+                moves.push((dragged.id, entity.transform));
                 entity.transform = dragged.transform;
             }
         }
+        self.send_drag(&moves);
         true
     }
 
@@ -240,11 +247,11 @@ impl EditorSession {
     /// undo step.
     ///
     /// The scene stores the path relative to the folder of the open project, so `path` has to
-    /// be inside it. Refused in play mode, when no scene or no project is open, and for a file
+    /// be inside it. Refused when the scene cannot be changed
+    /// ([`EditorSession::scene_editable`]), when no scene or no project is open, and for a file
     /// outside the project folder; a notice says why. Returns `true` when the entity was added.
     pub fn add_model(&mut self, path: &Path, position: Vec3) -> bool {
-        if self.play_state.is_play_mode() {
-            self.notify(NoticeLevel::Warn, "Cannot add a model during Play");
+        if self.refused_edit("add a model") {
             return false;
         }
         if self.active_document().is_none() {
