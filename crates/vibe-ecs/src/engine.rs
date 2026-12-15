@@ -82,5 +82,5 @@ impl EngineWorld for World {
 /// that the engine would not write, such as one with a cycle or with an entity that is gone.
 #[must_use]
 pub fn children_by_hand(children: Vec<Entity>) -> Children {
-    Children(children)
+    Children::from_list(children)
 }
