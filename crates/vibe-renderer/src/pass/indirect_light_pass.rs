@@ -138,8 +138,13 @@ impl Node for IndirectLightPass {
             state
                 .probes
                 .measure(ctx.bind_groups, ctx.queue, ctx.encoder, &frame, &sources);
-        } else if scene_changed {
-            state.probes.disable(ctx.queue);
+        } else {
+            // A scene without surfaces has no probes, so what was left to measure of the
+            // scene before is not measured any more (issue #791).
+            state.schedule.stop();
+            if scene_changed {
+                state.probes.disable(ctx.queue);
+            }
         }
 
         resources.outputs.borrow_mut().probes = Some(state.probes.resources().clone());

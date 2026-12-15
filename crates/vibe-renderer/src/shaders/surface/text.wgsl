@@ -190,7 +190,7 @@ fn fs_lit(in: GlyphVertex) -> GlyphPixel {
     let place = text_places[in.row].to_world;
     var surface: Surface;
     surface.position = in.world_position;
-    surface.viewer = normalize(camera.camera_position.xyz - in.world_position);
+    surface.viewer = toward_viewer(in.world_position);
     let normal = normalize(cross(place[0].xyz, place[1].xyz));
     surface.normal = select(-normal, normal, dot(normal, surface.viewer) > 0.0);
     surface.flat_normal = surface.normal;
@@ -210,6 +210,6 @@ fn fs_shining(in: GlyphVertex) -> GlyphPixel {
     // A luminance, as the glow of a material, so the exposure of the camera applies to it.
     let light = color.rgb * text_places[in.row].params.x * lighting.exposure;
     let seen = through_air(light, air_between(in.world_position));
-    let foggy = apply_fog(seen, in.world_position, camera.camera_position.xyz);
+    let foggy = apply_fog(seen, in.world_position, eye_of(in.world_position));
     return glyph_pixel(in, min(foggy, vec3<f32>(MAX_LIGHT)), color.a);
 }

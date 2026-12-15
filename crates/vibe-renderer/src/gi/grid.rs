@@ -114,6 +114,11 @@ impl Schedule {
         self.left = ROUNDS * probes.div_ceil(PROBES_PER_FRAME);
     }
 
+    /// Measures nothing more: there are no probes, because the scene has no surfaces.
+    pub fn stop(&mut self) {
+        self.left = 0;
+    }
+
     /// Whether nothing has to be measured.
     #[must_use]
     pub fn rests(&self) -> bool {

@@ -321,3 +321,51 @@ fn req_editor_170_the_viewport_shows_the_sky_of_a_new_scene() {
         assert!(blues <= 2, "row {part}: {pixels:?}");
     }
 }
+
+/// The pictures within which the viewport settles on a new scene: the probes measure at most
+/// 4096 probes 100 times, 1024 in a picture, so for at most 400 pictures when the new scene has
+/// surfaces; then the 32 of temporal smoothing, and room for the scene of the probes' rays,
+/// which is prepared on another thread.
+const SETTLES_WITHIN: u32 = 480;
+
+/// REQ-EDITOR-095, criterion 3: File > New Scene while the probes of the scene before still
+/// measure gives a picture that settles within [`SETTLES_WITHIN`] pictures and stays settled,
+/// so that an idle editor draws nothing (issue #791); and so does that scene with a floor.
+#[test]
+fn req_editor_095_a_new_scene_settles_while_the_probes_measured() {
+    let dir = TempDir::new().expect("temp dir");
+    let root = crate::support::project(&dir, "game", "Game");
+    let mut session = session(&dir);
+    session.open_project(&root).expect("the project opens");
+    let floor_and_box = with_floor_and_box(new_scene(&mut session));
+    *session.active_document_mut().expect("a scene") = floor_and_box;
+    let mut shell = EditorShell::new(session);
+    shell.viewport.size_px = SIZE;
+    let mut viewport = Viewport::new();
+    for _ in 0..5 {
+        assert!(viewport.draw(&mut shell), "the probes measure");
+    }
+
+    shell.session.new_daylight_scene();
+    assert_settles(&mut viewport, &mut shell);
+    // With a floor of 200 m, which the probes measure, too.
+    let scene = shell.session.active_document_mut().expect("a scene");
+    let floor = scene.spawn_plane().scale(200.0, 1.0, 200.0);
+    floor.material(matte(ALBEDO, ALBEDO, ALBEDO)).build();
+    assert_settles(&mut viewport, &mut shell);
+}
+
+/// Fails unless the viewport settles within [`SETTLES_WITHIN`] pictures and then stays settled.
+fn assert_settles(viewport: &mut Viewport, shell: &mut EditorShell) {
+    let mut pictures = 1;
+    while viewport.draw(shell) {
+        pictures += 1;
+        assert!(
+            pictures <= SETTLES_WITHIN,
+            "not settled after {pictures} pictures"
+        );
+    }
+    for picture in 0..100 {
+        assert!(!viewport.draw(shell), "unsettled again at {picture}");
+    }
+}

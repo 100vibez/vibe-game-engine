@@ -102,7 +102,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     out.uv = mapped.uv;
 
     // Calculate view direction (from surface to camera)
-    out.view_direction = normalize(camera.camera_position.xyz - out.world_position);
+    out.view_direction = toward_viewer(out.world_position);
 
     out.row = row;
     return out;

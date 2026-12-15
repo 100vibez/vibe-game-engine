@@ -11,7 +11,8 @@ fn air_between(position: vec3<f32>) -> Air {
     let ndc = clip.xy / max(clip.w, 1e-6);
     let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     let size = vec3<f32>(textureDimensions(air_volume));
-    let distance = length(position - camera.camera_position.xyz) * 0.001;
+    // From the camera, or from the plane of an orthographic camera along its view.
+    let distance = length(position - eye_of(position)) * 0.001;
     let last = air_slice_distance(u32(size.z) - 1u, u32(size.z));
     let within = min(distance, last);
     // Each half of the volume is read between the middles of its own texels only.
