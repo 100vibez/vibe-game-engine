@@ -37,8 +37,8 @@ pub use console_log::{ConsoleLog, CONSOLE_LEVELS};
 pub use dialogs::{FilePicker, FileRequest};
 pub use layout::{LayoutPreset, Pane};
 pub use theme::install_theme;
-pub use viewport::ViewportStats;
 pub(crate) use viewport::SELECTION_COLOUR;
+pub use viewport::{DrawnMarker, MarkerLink, ViewportStats};
 
 /// How often the shell looks at the program of the game while it runs.
 const GAME_WATCH_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
@@ -56,6 +56,9 @@ pub struct ViewportLink {
     pub rect: egui::Rect,
     /// What the window measures for the statistics of the pane (REQ-EDITOR-146).
     pub stats: ViewportStats,
+    /// The markers that the pane drew, and how much of each the scene hides
+    /// (REQ-EDITOR-157).
+    pub markers: MarkerLink,
 }
 
 impl Default for ViewportLink {
@@ -65,6 +68,7 @@ impl Default for ViewportLink {
             size_px: [0, 0],
             rect: egui::Rect::NOTHING,
             stats: ViewportStats::default(),
+            markers: MarkerLink::default(),
         }
     }
 }

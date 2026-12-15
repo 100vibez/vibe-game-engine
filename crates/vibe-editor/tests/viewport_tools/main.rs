@@ -8,6 +8,7 @@ mod group;
 mod hierarchy;
 mod keys;
 mod local_axes;
+mod markers;
 mod menu;
 mod no_gizmo;
 mod overlays;

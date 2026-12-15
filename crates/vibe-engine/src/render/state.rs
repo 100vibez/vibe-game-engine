@@ -386,6 +386,9 @@ impl RenderState {
                 &scene_data.lights.point,
                 &scene_data.lights.spot,
                 scene_data.camera.position,
+                // The view of an orthographic camera, whose rays are parallel.
+                (scene_data.camera.projection.w_axis.w != 0.0)
+                    .then(|| scene_data.camera.view.row(2).truncate()),
             );
         }
 

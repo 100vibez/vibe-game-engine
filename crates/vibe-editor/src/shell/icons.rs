@@ -27,6 +27,8 @@ pub const COLLIDER: char = '\u{e6ce}';
 pub const RIGID_BODY: char = '\u{e5e4}';
 /// A source of sound: `speaker-high`.
 pub const AUDIO_SOURCE: char = '\u{e44a}';
+/// A reflection probe: `sphere`.
+pub const REFLECTION_PROBE: char = '\u{ee66}';
 /// A character: `person-simple-run`.
 pub const CHARACTER: char = '\u{e730}';
 /// A door or a trigger: `door`.
@@ -155,6 +157,8 @@ pub const STATISTICS: char = '\u{e150}';
 pub const LIT: char = '\u{e474}';
 /// Frame the selection: `crosshair`.
 pub const FOCUS: char = '\u{e1d6}';
+/// The markers of what draws nothing: the Gizmos menu: `shapes`.
+pub const MARKERS: char = '\u{ec5e}';
 
 // Rows and fields
 
@@ -235,7 +239,7 @@ pub const CONSOLE: char = '\u{eae8}';
 pub const SELECT_HINT: char = '\u{e7c8}';
 
 /// Every icon: the name of its constant, its official name, and its code point.
-pub const ALL: [(&str, &str, char); 100] = [
+pub const ALL: [(&str, &str, char); 102] = [
     ("MESH", "cube", MESH),
     ("DIRECTIONAL_LIGHT", "sun", DIRECTIONAL_LIGHT),
     ("POINT_LIGHT", "lightbulb", POINT_LIGHT),
@@ -245,6 +249,7 @@ pub const ALL: [(&str, &str, char); 100] = [
     ("COLLIDER", "bounding-box", COLLIDER),
     ("RIGID_BODY", "atom", RIGID_BODY),
     ("AUDIO_SOURCE", "speaker-high", AUDIO_SOURCE),
+    ("REFLECTION_PROBE", "sphere", REFLECTION_PROBE),
     ("CHARACTER", "person-simple-run", CHARACTER),
     ("DOOR", "door", DOOR),
     ("EMPTY", "crosshair-simple", EMPTY),
@@ -303,6 +308,7 @@ pub const ALL: [(&str, &str, char); 100] = [
     ("STATISTICS", "chart-bar", STATISTICS),
     ("LIT", "sun-dim", LIT),
     ("FOCUS", "crosshair", FOCUS),
+    ("MARKERS", "shapes", MARKERS),
     ("VISIBLE", "eye", VISIBLE),
     ("HIDDEN", "eye-closed", HIDDEN),
     ("LOCKED", "lock-simple", LOCKED),

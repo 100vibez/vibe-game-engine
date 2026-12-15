@@ -84,7 +84,6 @@ fn test_cameras(scene: &mut SceneDocument) {
     let custom_camera = Camera {
         projection: Projection::Perspective {
             fov: 75.0_f32.to_radians(),
-            aspect: 16.0 / 9.0,
             near: 0.01,
             far: 2000.0,
         },

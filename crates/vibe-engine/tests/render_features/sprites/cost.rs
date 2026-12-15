@@ -10,7 +10,7 @@ use vibe_engine::renderer::{PictureRect, RenderConfig, Smoothing, Sprite};
 
 const PASS: &str = "sprites";
 /// The bytes of a sprite in the buffer.
-const ROW: u64 = 68;
+const ROW: u64 = 72;
 
 fn counts(renderer: &mut HeadlessRenderer) -> FrameCounts {
     renderer.run(1).expect("a frame should render");
@@ -64,7 +64,7 @@ fn change<T: vibe_engine::ecs::Component>(
     counts(&mut stage.renderer)
 }
 
-// REQ-RND-045, criteria 3 and 5
+// REQ-RND-045, criteria 3 and 5; REQ-RND-067, criteria 2 and 3
 #[test]
 fn req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice() {
     let mut stage = require_gpu!(stage(Smoothing::None));
@@ -74,7 +74,8 @@ fn req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice() {
         let sprite = Sprite::new(picture).with_pixels_per_unit(1.0);
         stage.add(sprite, at(z * 10.0, 0.0, z))
     };
-    // From the back to the front: ten red ones, one blue, ten red ones.
+    // From the back to the front: ten red ones, one blue, ten red ones. Two pictures are one
+    // draw call.
     let first = add("red.png", -20.0);
     (1..10).for_each(|z| _ = add("red.png", z as f32 - 20.0));
     add("blue.png", -10.0);
@@ -83,7 +84,7 @@ fn req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice() {
     assert!(has_pass(&mut stage.renderer));
 
     let with = counts(&mut stage.renderer);
-    assert_eq!(with.draw_calls, without.draw_calls + 3);
+    assert_eq!(with.draw_calls, without.draw_calls + 1);
     assert_eq!(with.triangles, without.triangles + 2 * 21);
     assert_eq!(with.uploaded_bytes, without.uploaded_bytes);
     let made = |counts: &FrameCounts| {
@@ -92,13 +93,14 @@ fn req_rnd_045_neighbours_are_one_draw_call_and_nothing_is_sent_twice() {
     };
     assert_eq!(made(&with), 0);
 
-    // A sprite that moves, and one that shows another part, send rows and make nothing.
+    // A sprite that moves, and one that shows another part, send their own row and make
+    // nothing.
     let moved = change::<Transform>(&mut stage, first, |place| place.position.y += 5.0);
     let part = change::<Sprite>(&mut stage, first, |sprite| {
         sprite.rect = Some(PictureRect::new(4, 4, 4, 4));
     });
     for counts in [&moved, &part] {
-        assert_eq!(counts.uploaded_bytes, without.uploaded_bytes + 21 * ROW);
+        assert_eq!(counts.uploaded_bytes, without.uploaded_bytes + ROW);
         assert_eq!((made(counts), counts.draw_calls), (0, with.draw_calls));
     }
 

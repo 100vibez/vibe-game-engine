@@ -3,12 +3,14 @@
 use std::sync::Arc;
 
 use vibe_assets::gpu_texture::TextureContent;
-use vibe_assets::{AssetId, EncodedImage};
+use vibe_assets::AssetId;
 use vibe_renderer::{create_material_texture_bind_group, Material};
 
 use super::RenderState;
 use crate::asset_loading::{Found, Named, Stores};
-use crate::render::textures::{MaterialTextures, PictureSource, TextureId, MATERIAL_CONTENTS};
+use crate::render::textures::{
+    MaterialTextures, Picture, PictureSource, TextureId, MATERIAL_CONTENTS,
+};
 
 impl RenderState {
     /// Asks the threads for the textures of a material that are pictures in files of their
@@ -29,13 +31,56 @@ impl RenderState {
         let mut waits = false;
         let textures_of = textures.into_iter().zip(MATERIAL_CONTENTS);
         for ((id, content), path) in textures_of.zip(paths) {
-            let Some(id @ TextureId::File(asset)) = id else {
-                continue;
-            };
             let name = path.as_deref().unwrap_or("texture");
-            waits |= self.ask_for_texture((id, name), content, stores.image(asset), asset);
+            waits |= match id {
+                Some(TextureId::File(asset)) => {
+                    self.ask_for_texture((TextureId::File(asset), name), content, stores, asset)
+                }
+                Some(id @ TextureId::Spread(Picture::File(roughness), Picture::File(normals))) => {
+                    self.ask_for_spread((id, name), [roughness, normals], stores)
+                }
+                _ => false,
+            };
         }
         waits
+    }
+
+    /// Asks the threads for the roughness of a material with the spread of its normal map,
+    /// if both pictures are loaded. Returns whether the texture is not there yet and can still
+    /// come.
+    fn ask_for_spread(
+        &mut self,
+        (id, name): (TextureId, &str),
+        files: [AssetId; 2],
+        stores: Stores<'_>,
+    ) -> bool {
+        let mut sources = [None, None];
+        for (source, file) in sources.iter_mut().zip(files) {
+            match stores.image(file) {
+                Found::Loaded(image) => *source = Some(PictureSource::File(image.clone())),
+                Found::Waiting => {
+                    self.copies.waits.for_asset(Named::Image(file));
+                    return true;
+                }
+                Found::Failed => return false,
+            }
+        }
+        let [Some(roughness), Some(normals)] = sources else {
+            return false;
+        };
+        let makers = &mut self.copies.makers;
+        self.textures
+            .request_spread(makers, (id, name), roughness, normals);
+        self.wait_for(id, TextureContent::MetallicRoughness)
+    }
+
+    /// Whether a texture is being made, and the frame waits for it.
+    fn wait_for(&mut self, id: TextureId, content: TextureContent) -> bool {
+        if !self.textures.is_making(id, content) {
+            return false;
+        }
+        self.copies.waits.for_copy();
+        true
     }
 
     /// Asks the threads for one texture of a picture, if the picture is loaded. Returns
@@ -44,10 +89,10 @@ impl RenderState {
         &mut self,
         (id, name): (TextureId, &str),
         content: TextureContent,
-        picture: Found<&EncodedImage>,
+        stores: Stores<'_>,
         asset: AssetId,
     ) -> bool {
-        let image = match picture {
+        let image = match stores.image(asset) {
             Found::Loaded(image) => image,
             Found::Waiting => {
                 self.copies.waits.for_asset(Named::Image(asset));
@@ -59,11 +104,7 @@ impl RenderState {
         let makers = &mut self.copies.makers;
         self.textures
             .request(makers, (id, name), &[content], source);
-        if !self.textures.is_making(id, content) {
-            return false;
-        }
-        self.copies.waits.for_copy();
-        true
+        self.wait_for(id, content)
     }
 
     /// Gets or creates the bind group of a material. `textures` says which textures it shows.

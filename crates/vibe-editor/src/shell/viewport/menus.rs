@@ -1,7 +1,7 @@
 //! The menus of the controls of the viewport: the steps of snapping (REQ-EDITOR-141), the
 //! camera speed (REQ-EDITOR-142), the projection (REQ-EDITOR-144) with the 2D mode
 //! (REQ-EDITOR-148), the view mode (REQ-EDITOR-145), and the View menu that holds all of the
-//! right side when the pane is narrow (REQ-EDITOR-140).
+//! right side when the pane is narrow (REQ-EDITOR-140), with the Gizmos menu (REQ-EDITOR-158).
 
 use egui::{Popup, Response, RichText, Ui};
 use vibe_renderer::RenderConfig;
@@ -13,6 +13,7 @@ use crate::shell::theme::tokens::TEXT_SECONDARY;
 use crate::shell::theme::{self, SMALL_SIZE};
 use crate::viewport::{AxisView, OrbitCamera, SPEED_RANGE};
 
+use super::gizmos_menu;
 use super::widgets::{pill, Named};
 
 /// The speeds offered as buttons in the menu of the camera speed, in m/s.
@@ -213,7 +214,7 @@ fn view_mode_contents(ui: &mut Ui, session: &mut EditorSession) {
 pub(super) fn view_menu(ui: &mut Ui, session: &mut EditorSession) {
     let named = Named {
         name: "View",
-        tooltip: "View mode, projection or 2D, camera speed, grid and statistics",
+        tooltip: "View mode, projection or 2D, camera speed, markers, grid and statistics",
     };
     let response = pill(ui, Some(icons::VIEWPORT), "View", true, named);
     Popup::menu(&response)
@@ -229,6 +230,8 @@ pub(super) fn view_menu(ui: &mut Ui, session: &mut EditorSession) {
                 ui.separator();
                 speed_contents(ui, session);
             }
+            ui.separator();
+            gizmos_menu::contents(ui, session);
             ui.separator();
             theme::check_box_text(ui, &mut session.show_grid, "Grid");
             theme::check_box_text(ui, &mut session.show_stats, "Statistics");

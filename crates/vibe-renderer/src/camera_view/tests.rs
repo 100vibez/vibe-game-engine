@@ -4,7 +4,7 @@ const SIZE: Vec2 = Vec2::new(1600.0, 900.0);
 
 fn cameras() -> [(&'static str, Camera); 2] {
     [
-        ("deep", Camera::perspective(60.0, 1.0, 0.5, 200.0)),
+        ("deep", Camera::perspective(60.0, 0.5, 200.0)),
         ("flat", Camera::orthographic(9.0, 0.5, 200.0)),
     ]
 }
@@ -38,7 +38,7 @@ fn req_rnd_042_the_edges_of_the_picture_are_the_edges_of_the_view() {
     assert!(corner.direction.abs_diff_eq(Vec3::NEG_Z, 1e-6));
 
     // 90 degrees high, so the view is as high as twice the depth.
-    let deep = CameraView::new(&Camera::perspective(90.0, 1.0, 0.5, 200.0), eye, SIZE);
+    let deep = CameraView::new(&Camera::perspective(90.0, 0.5, 200.0), eye, SIZE);
     let corner = deep.ray(SIZE);
     let on_plane = corner.meets_plane(Vec3::ZERO, Vec3::Z);
     let expected = Vec3::new(1.0 + 10.0 * 16.0 / 9.0, 2.0 - 10.0, 0.0);

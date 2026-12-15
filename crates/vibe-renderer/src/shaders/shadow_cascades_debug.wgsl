@@ -21,9 +21,8 @@ struct CsmUniform {
 }
 
 struct DebugDepthParams {
-    near: f32,
-    far: f32,
-    _padding: vec2<f32>,
+    // From a place on the screen and its depth back to the world
+    screen_to_world: mat4x4<f32>,
 };
 
 @group(0) @binding(0) var depth_texture: texture_depth_2d;
@@ -51,11 +50,6 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOut {
     return out;
 }
 
-fn linearize_depth(depth: f32, near: f32, far: f32) -> f32 {
-    // WebGPU depth range is [0, 1].
-    return (near * far) / (far - depth * (far - near));
-}
-
 fn cascade_color(index: u32) -> vec3<f32> {
     if index == 0u {
         return vec3<f32>(1.0, 0.2, 0.2);
@@ -72,14 +66,17 @@ fn cascade_color(index: u32) -> vec3<f32> {
     return vec3<f32>(0.6, 0.6, 0.6);
 }
 
-fn cascade_index(view_depth: f32) -> u32 {
-    let count = max(csm.cascade_count, 1u);
-    for (var i = 0u; i < count; i = i + 1u) {
-        if view_depth <= csm.cascades[i].reach {
+/// The finest map of the sun that contains a place, as `sun_reaches` in
+/// `surface/sun_cascades.wgsl` chooses it, for every kind of camera. 4 when none does.
+fn cascade_index(world_pos: vec3<f32>) -> u32 {
+    for (var i = 0u; i < csm.cascade_count; i = i + 1u) {
+        let clip = (csm.cascades[i].light_view_proj * vec4<f32>(world_pos, 1.0)).xyz;
+        let end = 1.0 - 2.0 * csm.cascades[i].texel_size * f32(csm.pcf_kernel_size);
+        if max(abs(clip.x), abs(clip.y)) < end && clip.z < 1.0 {
             return i;
         }
     }
-    return count - 1u;
+    return 4u;
 }
 
 @fragment
@@ -91,8 +88,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         i32(in.uv.y * f32(dims.y))
     );
     let depth = textureLoad(depth_texture, clamp(coord, vec2<i32>(0), max_coord), 0);
-    let view_depth = linearize_depth(depth, params.near, params.far);
-    let idx = cascade_index(view_depth);
+    let ndc = vec4<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, depth, 1.0);
+    let place = params.screen_to_world * ndc;
+    let idx = cascade_index(place.xyz / place.w);
     let color = cascade_color(idx);
     return vec4<f32>(color, 1.0);
 }

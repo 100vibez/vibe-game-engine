@@ -62,6 +62,20 @@ impl MipChain {
     }
 }
 
+/// The full size of an image, with the channels that the GPU needs.
+#[must_use]
+pub(super) fn full_size(
+    (width, height): (u32, u32),
+    rgba: &[u8],
+    content: TextureContent,
+) -> Level {
+    Level {
+        width,
+        height,
+        pixels: kept_channels(rgba, content),
+    }
+}
+
 /// Takes the channels that the GPU needs.
 fn kept_channels(rgba: &[u8], content: TextureContent) -> Vec<u8> {
     let pixels = rgba.as_chunks::<4>().0.iter();

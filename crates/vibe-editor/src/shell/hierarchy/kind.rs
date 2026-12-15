@@ -2,6 +2,7 @@
 //! (REQ-EDITOR-110), the kinds that a game names for its components among them
 //! (REQ-EDITOR-220, ADR-0094).
 
+use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use egui::Color32;
@@ -43,6 +44,10 @@ pub(crate) enum Kind {
     Spot,
     Ambient,
     Sky,
+    /// A reflection probe.
+    Probe,
+    /// A source or a listener of sound.
+    Sound,
     Character,
     /// A collider that is a sensor: a door, a trigger, an exit.
     Trigger,
@@ -67,10 +72,10 @@ impl Kind {
         colour: tokens::KIND_GAMEPLAY,
     };
 
-    /// The kind of `entity`: the first that applies of camera, light, sky, character, the
-    /// kind that a component of the game names, trigger, instance of a scene, mesh,
-    /// component of the game, collider, empty. `types` are the component types that the
-    /// editor knows; a type that is not one of the engine's is the game's.
+    /// The kind of `entity`: the first that applies of camera, light, sky, reflection probe,
+    /// sound, character, the kind that a component of the game names, trigger, instance of a
+    /// scene, mesh, component of the game, collider, empty. `types` are the component types
+    /// that the editor knows; a type that is not one of the engine's is the game's.
     pub(crate) fn of(entity: &EntityData, types: &ComponentTypes) -> Self {
         let has = |name: &str| entity.components.contains_key(name);
         if has("Camera") {
@@ -81,6 +86,12 @@ impl Kind {
         }
         if has("Skybox") {
             return Self::Sky;
+        }
+        if has("ReflectionProbe") {
+            return Self::Probe;
+        }
+        if has("AudioSource") || has("AudioListener") {
+            return Self::Sound;
         }
         if has("CharacterController") {
             return Self::Character;
@@ -124,6 +135,8 @@ impl Kind {
             Self::Spot => icons::SPOT_LIGHT,
             Self::Ambient => icons::LIT,
             Self::Sky => icons::SKY,
+            Self::Probe => icons::REFLECTION_PROBE,
+            Self::Sound => icons::AUDIO_SOURCE,
             Self::Character => icons::CHARACTER,
             Self::Trigger => icons::DOOR,
             Self::Scene => icons::SCENE,
@@ -139,7 +152,8 @@ impl Kind {
         match self {
             Self::Camera => tokens::KIND_CAMERA,
             Self::Sun | Self::Lamp | Self::Spot | Self::Ambient => tokens::KIND_LIGHT,
-            Self::Sky => tokens::KIND_SKY,
+            Self::Sky | Self::Probe => tokens::KIND_SKY,
+            Self::Sound => tokens::KIND_SOUND,
             Self::Character => tokens::KIND_CHARACTER,
             Self::Scene => tokens::KIND_SCENE,
             Self::Mesh => tokens::KIND_MESH,
@@ -157,8 +171,18 @@ fn engine_types() -> &'static ComponentTypes {
     TYPES.get_or_init(|| vibe_engine::component_registry().component_types())
 }
 
+/// The names of the components that the engine registers, made once: also those whose
+/// fields it does not describe, such as `RigidBody`.
+fn engine_names() -> &'static HashSet<String> {
+    static NAMES: OnceLock<HashSet<String>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        let registry = vibe_engine::component_registry();
+        registry.registered_names().map(str::to_owned).collect()
+    })
+}
+
 /// Whether the collider of `entity` is a sensor: it reports what enters it and stops nothing.
-fn is_sensor(entity: &EntityData) -> bool {
+pub(crate) fn is_sensor(entity: &EntityData) -> bool {
     let collider = entity.components.get("Collider");
     let sensor = collider.and_then(|data| data.get("sensor"));
     sensor.and_then(serde_json::Value::as_bool).unwrap_or(false)
@@ -167,12 +191,12 @@ fn is_sensor(entity: &EntityData) -> bool {
 /// The names of the components of `entity` that are not the engine's, in the order of
 /// their names.
 fn game_components(entity: &EntityData) -> impl Iterator<Item = &str> {
-    let engine = engine_types();
+    let (names, types) = (engine_names(), engine_types());
     entity
         .components
         .keys()
         .map(String::as_str)
-        .filter(|name| engine.get(name).is_none())
+        .filter(|name| !names.contains(*name) && types.get(name).is_none())
 }
 
 /// The kind that the first component of the game of `entity` that names one names.
@@ -224,8 +248,14 @@ mod tests {
         assert_eq!(kind(&[("PointLight", json!({}))]), Kind::Lamp);
         assert_eq!(kind(&[("SpotLight", json!({}))]), Kind::Spot);
         assert_eq!(kind(&[("Skybox", json!({}))]), Kind::Sky);
+        assert_eq!(kind(&[("ReflectionProbe", json!({}))]), Kind::Probe);
+        assert_eq!(kind(&[("AudioSource", json!({}))]), Kind::Sound);
+        assert_eq!(kind(&[("AudioListener", json!({}))]), Kind::Sound);
         assert_eq!(kind(&[("Mesh", json!({}))]), Kind::Mesh);
         assert_eq!(kind(&[("Collider", json!({}))]), Kind::Collider);
+        // The engine registers a rigid body without describing its fields.
+        let body = [("Collider", json!({})), ("RigidBody", json!("Fixed"))];
+        assert_eq!(kind(&body), Kind::Collider);
         assert_eq!(kind(&[]), Kind::Empty);
     }
 
@@ -257,6 +287,8 @@ mod tests {
             Kind::Spot,
             Kind::Ambient,
             Kind::Sky,
+            Kind::Probe,
+            Kind::Sound,
             Kind::Character,
             Kind::Trigger,
             Kind::Scene,

@@ -15,7 +15,7 @@ use vibe_core::ecs::{DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
     fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
-    Lighting, Material, Mesh, MeshSource, PointLight, Projection, Skybox, SpotLight,
+    Lighting, Material, Mesh, MeshSource, PointLight, Skybox, SpotLight,
 };
 
 use super::asset_paths::{self, TextureIds};
@@ -30,7 +30,7 @@ mod reflection_probes;
 mod sprites;
 mod texts;
 mod tiles;
-mod view_height;
+mod unusable_view;
 pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
 pub(crate) use buffers::{FrameBuffers, FrameData};
@@ -268,10 +268,9 @@ pub(crate) fn camera_data(
     camera: &Camera,
     aspect: f32,
 ) -> CameraData {
-    view_height::warn_if_unusable(world, &camera.projection);
+    unusable_view::warn_if_unusable(world, &camera.projection);
     let (_, rotation, position) = place.to_scale_rotation_translation();
-    let (Projection::Perspective { near, far, .. } | Projection::Orthographic { near, far, .. }) =
-        camera.projection;
+    let (near, far) = camera.projection.planes();
     CameraData {
         view: Mat4::from_rotation_translation(rotation, position).inverse(),
         projection: camera.projection_matrix(aspect),

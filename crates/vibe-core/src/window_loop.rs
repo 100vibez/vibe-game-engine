@@ -168,11 +168,7 @@ impl ApplicationHandler for AppRunner {
                 .cloned()
                 .unwrap_or_default();
 
-            // Create window attributes
-            let window_attributes = Window::default_attributes()
-                .with_title(config.title.clone())
-                .with_inner_size(winit::dpi::LogicalSize::new(config.width, config.height))
-                .with_resizable(config.resizable);
+            let window_attributes = config.attributes();
 
             // Create the window
             let window = event_loop

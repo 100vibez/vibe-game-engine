@@ -3,26 +3,20 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use wgpu::{BindGroup, BindGroupLayout, Device, Queue, VertexAttribute};
+use wgpu::{Device, Queue, VertexAttribute};
 
-use super::{SpritePlace, SpriteRow};
+use super::pictures::PictureGroups;
+use super::{SpritePicture, SpritePictures, SpritePlace, SpriteRow};
 use crate::kept_buffer::KeptBuffer;
 use crate::work::prelude::*;
 
-/// A picture that sprites show, bound for the pass.
-#[derive(Clone, Debug)]
-pub struct SpritePicture {
-    pub(crate) group: BindGroup,
-    /// Whether it is read pixel by pixel. Otherwise colours between pixels are mixed.
-    pub(crate) nearest: bool,
-}
-
-/// Sprites that follow each other in the order and show the same picture. They are drawn with
-/// one draw call.
+/// Sprites that follow each other in the order and show no more than
+/// [`PICTURES_PER_DRAW`](super::PICTURES_PER_DRAW) pictures together. They are drawn with one
+/// draw call.
 #[derive(Clone, Debug)]
 pub struct SpriteRun {
-    /// What they show.
-    pub picture: SpritePicture,
+    /// What they show. [`SpriteRow::picture`] names one of them.
+    pub pictures: SpritePictures,
     /// Their rows: in the rows of the frame, or in `block`.
     pub rows: Range<u32>,
     /// Rows that stay on the GPU from frame to frame, such as those of a block of tiles.
@@ -80,11 +74,12 @@ impl SpriteBlock {
         self.count == 0
     }
 
-    /// The run that draws all its rows with a picture.
+    /// The run that draws all its rows with pictures. Its rows show the first, unless their
+    /// [`SpriteRow::picture`] says otherwise.
     #[must_use]
-    pub fn run(&self, picture: SpritePicture) -> SpriteRun {
+    pub fn run(&self, pictures: SpritePictures) -> SpriteRun {
         SpriteRun {
-            picture,
+            pictures,
             rows: 0..self.count,
             block: Some(self.clone()),
         }
@@ -103,44 +98,32 @@ pub struct SpriteFrame {
 
 /// Puts sprites on the GPU.
 pub struct Sprites {
-    layout: BindGroupLayout,
+    groups: PictureGroups,
     rows: KeptBuffer,
     before: KeptBuffer,
 }
 
 impl Sprites {
-    /// Makes what every picture is bound with.
+    /// Makes what the pictures are bound with.
     #[must_use]
     pub fn new(device: &Device) -> Self {
         Self {
-            layout: picture_layout(device),
+            groups: PictureGroups::new(device),
             rows: KeptBuffer::new("Sprites", wgpu::BufferUsages::VERTEX),
             before: KeptBuffer::new("Sprites Before", wgpu::BufferUsages::VERTEX),
         }
     }
 
-    /// Binds a picture, whose colours are multiplied by their transparency.
+    /// Binds pictures for one draw call, in this order: a [`SpriteRow::picture`] is the place
+    /// of its picture in `pictures`. The same pictures in the same order give the same group
+    /// while a frame of the last 60 asked for it.
+    ///
+    /// # Panics
+    ///
+    /// Without a picture, or with more than [`PICTURES_PER_DRAW`](super::PICTURES_PER_DRAW).
     #[must_use]
-    pub fn picture(
-        &self,
-        device: &Device,
-        view: &wgpu::TextureView,
-        sampler: &wgpu::Sampler,
-        nearest: bool,
-    ) -> SpritePicture {
-        let resources = [
-            wgpu::BindingResource::TextureView(view),
-            wgpu::BindingResource::Sampler(sampler),
-        ];
-        let entries = (0..).zip(resources);
-        let entries = entries.map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource });
-        let entries: Vec<_> = entries.collect();
-        let group = device.make_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Sprite Picture"),
-            layout: &self.layout,
-            entries: &entries,
-        });
-        SpritePicture { group, nearest }
+    pub fn pictures(&mut self, device: &Device, pictures: &[SpritePicture]) -> SpritePictures {
+        self.groups.get(device, pictures)
     }
 
     /// Takes the sprites of a frame, from the back to the front, and returns what the pass
@@ -148,7 +131,8 @@ impl Sprites {
     /// vectors. `None` before the first sprite. `runs` can draw [`SpriteBlock`]s between the
     /// rows of the frame.
     ///
-    /// Nothing is sent when the rows are those of the frame before.
+    /// Only the rows that differ from those of the frame before are sent. Groups of pictures
+    /// that were not asked for in the last 60 frames are dropped.
     pub fn place(
         &mut self,
         (device, queue): (&Device, &Queue),
@@ -156,10 +140,14 @@ impl Sprites {
         before: Option<&[SpritePlace]>,
         runs: Vec<SpriteRun>,
     ) -> Option<SpriteFrame> {
-        self.rows.write(device, queue, bytemuck::cast_slice(rows));
+        const ROW: usize = std::mem::size_of::<SpriteRow>();
+        const PLACE: usize = std::mem::size_of::<SpritePlace>();
+        self.groups.forget_unused();
+        self.rows
+            .write_rows::<ROW>(device, queue, bytemuck::cast_slice(rows));
         if let Some(before) = before {
             let before = bytemuck::cast_slice(before);
-            self.before.write(device, queue, before);
+            self.before.write_rows::<PLACE>(device, queue, before);
         }
         let moves = before.is_some();
         if self.rows.buffer.is_none() && runs.is_empty() {
@@ -173,35 +161,11 @@ impl Sprites {
     }
 }
 
-/// The layout of the group of a picture: the texture and its sampler.
-pub(crate) fn picture_layout(device: &Device) -> BindGroupLayout {
-    let entry = |binding, visibility, ty| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility,
-        ty,
-        count: None,
-    };
-    let texture = wgpu::BindingType::Texture {
-        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-        view_dimension: wgpu::TextureViewDimension::D2,
-        multisampled: false,
-    };
-    let sampler = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Sprite Picture"),
-        entries: &[
-            // The size of a sprite follows from that of its picture.
-            entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT, texture),
-            entry(1, wgpu::ShaderStages::FRAGMENT, sampler),
-        ],
-    })
-}
-
 /// How the shader reads a [`SpriteRow`].
 pub(crate) const ROW_LAYOUT: wgpu::VertexBufferLayout<'static> =
     instances::<SpriteRow>(&wgpu::vertex_attr_array![
         0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 3 => Float32x2, 4 => Uint16x4,
-        5 => Float32x4
+        5 => Float32x4, 6 => Uint32
     ]);
 
 /// How the shader reads the [`SpritePlace`] of the frame before.
@@ -214,7 +178,7 @@ pub(crate) const BLOCK_PLACE_LAYOUT: wgpu::VertexBufferLayout<'static> =
     instances::<SpriteRow>(&BEFORE_ATTRIBUTES);
 
 const BEFORE_ATTRIBUTES: [VertexAttribute; 3] = wgpu::vertex_attr_array![
-    6 => Float32x3, 7 => Float32x3, 8 => Float32x3
+    7 => Float32x3, 8 => Float32x3, 9 => Float32x3
 ];
 
 const fn instances<T>(attributes: &[VertexAttribute]) -> wgpu::VertexBufferLayout<'_> {

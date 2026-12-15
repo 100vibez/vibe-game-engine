@@ -32,7 +32,7 @@
 
 use crate::asset_pack::AssetPack;
 use crate::convenience::DefaultPlugins;
-use crate::core::{App, Plugin, WindowConfig};
+use crate::core::{App, Plugin, WindowConfig, WindowTheme};
 use crate::open_worlds::{add_worlds, do_scene_and_world_requests};
 use crate::packed_scenes::{PackedScenes, ScenePackSource};
 use crate::render::setup_renderer;
@@ -79,9 +79,8 @@ pub enum SceneSource {
 /// created in the editor defining most of the content.
 pub struct Game {
     app: App,
-    title: String,
-    width: u32,
-    height: u32,
+    /// The window, unless the game gives a [`WindowConfig`] of its own.
+    window: WindowConfig,
     initial_scene: Option<SceneSource>,
     pipeline_config: Option<RenderConfig>,
     /// The render settings of the project, which go over `pipeline_config` (ADR-0045).
@@ -103,9 +102,7 @@ impl Game {
     pub fn new() -> Self {
         Self {
             app: App::new(),
-            title: "Vibe Game".to_string(),
-            width: 1280,
-            height: 720,
+            window: WindowConfig::new("Vibe Game", 1280, 720),
             initial_scene: None,
             pipeline_config: None,
             render_choices: None,
@@ -117,14 +114,21 @@ impl Game {
 
     /// Sets the window title.
     pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = title.into();
+        self.window.title = title.into();
         self
     }
 
     /// Sets the window size.
     pub fn window_size(mut self, width: u32, height: u32) -> Self {
-        self.width = width;
-        self.height = height;
+        self.window.width = width;
+        self.window.height = height;
+        self
+    }
+
+    /// Sets the colours of the title bar and the borders of the window (REQ-CORE-018). The
+    /// system's own by default; a game with a dark picture asks for [`WindowTheme::Dark`].
+    pub fn window_theme(mut self, theme: WindowTheme) -> Self {
+        self.window.theme = theme;
         self
     }
 
@@ -334,8 +338,9 @@ impl Game {
     /// (ADR-0042).
     ///
     /// A [`WindowConfig`] that the game gave with [`Game::resource`] is kept as it is, for
-    /// example to turn vertical sync off; [`Game::title`] and [`Game::window_size`] then do
-    /// not apply. Without one, the window has the title and size of the builder.
+    /// example to turn vertical sync off; [`Game::title`], [`Game::window_size`] and
+    /// [`Game::window_theme`] then do not apply. Without one, the window has the title, size
+    /// and theme of the builder.
     #[must_use]
     pub fn into_app(mut self) -> App {
         self.start_scene_from(std::env::var_os(START_SCENE));
@@ -343,13 +348,7 @@ impl Game {
         let config = self.take_render_config();
         // Configure the window, unless the game did
         if self.app.world().get_resource::<WindowConfig>().is_none() {
-            self.app.insert_resource(WindowConfig {
-                title: self.title,
-                width: self.width,
-                height: self.height,
-                resizable: true,
-                vsync: true,
-            });
+            self.app.insert_resource(std::mem::take(&mut self.window));
         }
 
         // The assets come from the pack, read against the root that the game named

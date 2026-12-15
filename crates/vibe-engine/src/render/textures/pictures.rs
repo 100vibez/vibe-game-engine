@@ -1,0 +1,89 @@
+//! What a texture of a material shows, and where the bytes of its pictures are.
+
+use std::sync::Arc;
+
+use vibe_assets::{AssetId, EncodedImage, GltfScene, PictureSettings};
+
+use super::MaterialTextures;
+
+/// A picture: in a file of its own, or inside the file of a model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(in crate::render) enum Picture {
+    /// A picture in a file of its own, by its handle.
+    File(AssetId),
+    /// A picture of a model, by the handle of the model and the index of the image in it.
+    InModel(AssetId, usize),
+}
+
+/// What a texture shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(in crate::render) enum TextureId {
+    /// A picture in a file of its own, by its handle.
+    File(AssetId),
+    /// A picture of a model, by the handle of the model and the index of the image in it.
+    InModel(AssetId, usize),
+    /// The roughness of the first picture, whose smaller sizes have the spread of the normal
+    /// map in the second (ADR-0098).
+    Spread(Picture, Picture),
+}
+
+impl TextureId {
+    /// The roughness of `roughness` with the spread of `normals`, if both are one picture.
+    pub(in crate::render) fn spread(roughness: Self, normals: Self) -> Option<Self> {
+        Some(Self::Spread(roughness.picture()?, normals.picture()?))
+    }
+
+    /// The picture of a texture that shows one.
+    fn picture(self) -> Option<Picture> {
+        match self {
+            Self::File(asset) => Some(Picture::File(asset)),
+            Self::InModel(model, image) => Some(Picture::InModel(model, image)),
+            Self::Spread(..) => None,
+        }
+    }
+
+    /// The pictures that the texture is made from.
+    pub(in crate::render) fn pictures(self) -> [Option<Picture>; 2] {
+        match self {
+            Self::Spread(roughness, normals) => [Some(roughness), Some(normals)],
+            _ => [self.picture(), None],
+        }
+    }
+}
+
+/// The textures of a material whose pictures are files of their own, in the order of
+/// [`MaterialTextures`]. The roughness gets the spread of the normal map when both are there.
+pub(in crate::render) fn of_files(files: [Option<AssetId>; 5]) -> MaterialTextures {
+    let mut textures = files.map(|file| file.map(TextureId::File));
+    if let (Some(roughness), Some(normals)) = (textures[1], textures[2]) {
+        textures[1] = TextureId::spread(roughness, normals);
+    }
+    textures
+}
+
+/// Where the bytes of a picture are. A thread keeps it while it makes the textures; nothing
+/// is copied for that.
+pub(in crate::render) enum PictureSource {
+    /// A picture of the store.
+    File(EncodedImage),
+    /// A picture inside the file of a model: the model, and the index of the texture.
+    InModel(Arc<GltfScene>, usize),
+}
+
+impl PictureSource {
+    /// The bytes of the picture, as its file has them.
+    pub(super) fn bytes(&self) -> &[u8] {
+        match self {
+            Self::File(picture) => picture.bytes(),
+            Self::InModel(scene, texture) => &scene.textures[*texture].data,
+        }
+    }
+
+    /// How textures are made from the picture and read.
+    pub(super) fn settings(&self) -> PictureSettings {
+        match self {
+            Self::File(picture) => picture.settings(),
+            Self::InModel(scene, _) => scene.picture_settings,
+        }
+    }
+}

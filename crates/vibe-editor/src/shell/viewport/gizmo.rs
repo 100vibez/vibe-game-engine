@@ -258,6 +258,11 @@ impl GizmoState {
     }
 }
 
+/// Where the centre of the gizmo of this frame is in the pane, when one is shown.
+pub(super) fn centre(view: &View, session: &EditorSession) -> Option<egui::Pos2> {
+    view.project(Gizmo::current(session)?.position())
+}
+
 /// Whether Escape was pressed in this frame; the key press is used up.
 fn escape_pressed(ui: &egui::Ui) -> bool {
     ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))

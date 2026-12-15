@@ -9,8 +9,12 @@
 //! Falls back to ~/.vibe-editor/preferences.json if the platform-specific
 //! directory cannot be determined.
 
+mod markers;
+
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+
+pub use markers::{IconSize, MarkerGroup, MarkerPreferences};
 
 /// Maximum number of recent files to track.
 const MAX_RECENT_FILES: usize = 10;
@@ -237,6 +241,10 @@ pub struct EditorPreferences {
     /// `None` until the editor first exits.
     #[serde(default)]
     pub pane_layout: Option<serde_json::Value>,
+
+    /// Which markers the viewport shows, and how large (REQ-EDITOR-158).
+    #[serde(default)]
+    pub markers: MarkerPreferences,
 }
 
 impl Default for EditorPreferences {
@@ -250,6 +258,7 @@ impl Default for EditorPreferences {
             auto_save_interval_secs: 300, // 5 minutes
             project: ProjectPreferences::default(),
             pane_layout: None,
+            markers: MarkerPreferences::default(),
         }
     }
 }

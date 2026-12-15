@@ -105,5 +105,5 @@ fn req_rnd_044_colours_and_rectangles_stay_in_their_limits() {
 
 #[test]
 fn req_rnd_045_a_row_is_small() {
-    assert_eq!(std::mem::size_of::<SpriteRow>(), 68);
+    assert_eq!(std::mem::size_of::<SpriteRow>(), 72);
 }
