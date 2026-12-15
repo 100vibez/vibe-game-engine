@@ -51,15 +51,18 @@ fn level(dir: &TempDir) -> EditorSession {
     session
 }
 
-fn harness(dir: &TempDir) -> Harness<'static, EditorShell> {
-    let mut harness = Harness::builder()
+/// The editor with the level open; with a renderer only for a snapshot, which needs a GPU.
+fn harness(dir: &TempDir, drawn: bool) -> Harness<'static, EditorShell> {
+    let mut builder = Harness::builder()
         .with_size(egui::vec2(1280.0, 720.0))
-        .with_context_setup(install_theme)
-        .renderer(crate::support::painter::renderer())
-        .build_ui_state(
-            |ui, shell: &mut EditorShell| shell.ui(ui),
-            EditorShell::new(level(dir)),
-        );
+        .with_context_setup(install_theme);
+    if drawn {
+        builder = builder.renderer(crate::support::painter::renderer());
+    }
+    let mut harness = builder.build_ui_state(
+        |ui, shell: &mut EditorShell| shell.ui(ui),
+        EditorShell::new(level(dir)),
+    );
     harness.run();
     harness
 }
@@ -67,7 +70,7 @@ fn harness(dir: &TempDir) -> Harness<'static, EditorShell> {
 #[test]
 fn req_editor_110_the_layers_and_the_sprites_of_a_level_have_kinds_of_their_own() {
     let dir = TempDir::new().expect("temp dir");
-    let mut harness = harness(&dir);
+    let mut harness = harness(&dir, false);
     let kinds = [
         ("Clouds", "Kind Tile Layer"),
         ("Plants", "Kind Tile Layer"),
@@ -86,6 +89,15 @@ fn req_editor_110_the_layers_and_the_sprites_of_a_level_have_kinds_of_their_own(
             "{name} is of the kind {kind}"
         );
     }
+}
+
+#[test]
+fn req_editor_110_the_layers_of_a_level_match_the_snapshot() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut harness = harness(&dir, true);
+    let ground = id(&harness.state().session, "Ground");
+    harness.state_mut().session.set_selection(vec![ground]);
+    harness.run();
     harness.remove_cursor();
     harness.run();
     harness.snapshot("hierarchy_layers");
