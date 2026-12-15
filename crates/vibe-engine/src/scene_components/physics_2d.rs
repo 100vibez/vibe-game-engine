@@ -6,8 +6,8 @@
 
 use glam::Vec2;
 use vibe_physics_2d::{
-    Ccd, Collider, ColliderShape, CollisionGroups, Damping, ExternalForce, GravityScale,
-    LockedAxes, RigidBodyType, Velocity,
+    Ccd, CharacterController, Collider, ColliderShape, CollisionGroups, Damping, ExternalForce,
+    GravityScale, LockedAxes, OneWay, PassOneWay, RigidBodyType, Velocity,
 };
 use vibe_scene::{AxisBox, ComponentRegistry, ComponentType, Extent};
 
@@ -29,10 +29,14 @@ mod tests;
 /// |---|---|
 /// | `RigidBody2d` | `vibe_physics_2d::RigidBodyType` |
 /// | `Collider2d` | `vibe_physics_2d::Collider`; a field that is left out takes its default |
-/// | `Velocity2d`, `Damping2d`, `LockedAxes2d`, `CollisionGroups2d`, `ExternalForce2d` | The type of `vibe_physics_2d` without `2d`; a field that is left out takes its default |
+/// | `CharacterController2d`, `Velocity2d`, `Damping2d`, `LockedAxes2d`, `CollisionGroups2d`, `ExternalForce2d` | The type of `vibe_physics_2d` without `2d`; a field that is left out takes its default |
 /// | `GravityScale2d` | `vibe_physics_2d::GravityScale`, written as a number |
 /// | `Ccd2d` | `vibe_physics_2d::Ccd`, `"Disabled"` or `"Enabled"` |
+/// | `OneWay` | `vibe_physics_2d::OneWay`; a field that is left out takes its default |
+/// | `PassOneWay` | `vibe_physics_2d::PassOneWay`, written `{}` |
 /// | `TileColliders` | [`TileColliders`]; a field that is left out takes its default |
+///
+/// `OneWay`, `PassOneWay` and `TileColliders` have no 3D type, and keep their names.
 ///
 /// A `Collider2d` adds the rectangle of its shape to the box of its entity, with no depth.
 ///
@@ -54,11 +58,14 @@ pub fn register_physics_2d(registry: &mut ComponentRegistry) {
     registry.describe(ComponentType::of::<Ccd>("Ccd2d"));
     registry.register_with_defaults::<Collider>("Collider2d");
     registry.extent::<Collider>(extent_of_collider);
+    registry.register_with_defaults::<CharacterController>("CharacterController2d");
     registry.register_with_defaults::<Velocity>("Velocity2d");
     registry.register_with_defaults::<Damping>("Damping2d");
     registry.register_with_defaults::<LockedAxes>("LockedAxes2d");
     registry.register_with_defaults::<CollisionGroups>("CollisionGroups2d");
     registry.register_with_defaults::<ExternalForce>("ExternalForce2d");
+    registry.register_with_defaults::<OneWay>("OneWay");
+    registry.register_with_defaults::<PassOneWay>("PassOneWay");
     registry.register_with_defaults::<TileColliders>("TileColliders");
 }
 

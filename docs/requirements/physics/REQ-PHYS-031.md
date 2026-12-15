@@ -40,3 +40,5 @@ Tests named `req_phys_031_*`: criteria 1 to 6 in `crates/vibe-physics-2d/src/tes
 The rule reads where the body is along the normal, so a body on the edge of a platform, which touches it with a corner, stands on it. A body that is partly in a one-way collider passes through it, also towards the solid side.
 
 Ray and shape casts of `PhysicsWorld` see one-way colliders from every side.
+
+**In a game (issue #902).** `examples/platformer` has a layer of planks with `TileColliders` and `one_way`. Its character jumps up through them and lands on them, and drops through them when the jump key is pressed with the down key held (`it_jumps_up_through_the_planks_and_lands_on_them` and `down_and_jump_drop_through_the_planks_and_jump_elsewhere` in `examples/platformer/tests/play/moves.rs`). A scene file names the components `OneWay` and `PassOneWay` (REQ-PHYS-007).

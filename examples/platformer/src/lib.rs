@@ -1,12 +1,13 @@
 //! A small platformer in pixel art: a character runs and jumps over a level of tiles, with
 //! physics in 2D.
 //!
-//! - The scene, `assets/level.vscene`, has the three layers of the tile map: the clouds, the
-//!   ground and the plants, from the files in `assets/level/`. The ground has
-//!   `TileColliders`, so the engine makes its colliders.
+//! - The scene, `assets/level.vscene`, has the four layers of the tile map: the clouds, the
+//!   ground, the planks and the plants, from the files in `assets/level/`. The ground and the
+//!   planks have `TileColliders`, so the engine makes their colliders; those of the planks
+//!   are solid only from above.
 //! - [`level`] lets the character in when the tiles of the ground are loaded.
-//! - [`player`] is the character: a body of `vibe-physics-2d` that runs and jumps, and a
-//!   sprite that plays the list of frames of what it does.
+//! - [`player`] is the character: a character of `vibe-physics-2d` that runs, jumps and drops
+//!   through the planks, and a sprite that plays the list of frames of what it does.
 //! - [`camera`] follows the character, and stops at the edges of the level.
 //!
 //! All systems of the game run in the phase `Update`, one after the other ([`GamePlugin`]).
@@ -28,6 +29,9 @@ pub const RUN: &str = "Run";
 
 /// The name of the action that jumps.
 pub const JUMP: &str = "Jump";
+
+/// The name of the action that, held while the character jumps, drops it through the planks.
+pub const DOWN: &str = "Down";
 
 /// The size of the picture that the game draws, in pixels of its pictures: 30 × 16.875 tiles.
 /// A window of 1920 × 1080 shows each of its pixels as a square of 4 × 4 pixels.
@@ -91,10 +95,10 @@ impl Plugin for GamePlugin {
     }
 }
 
-/// Binds the keys: the arrows, or A, D and W, or the space bar to jump.
+/// Binds the keys: the arrows, or A, D, W and S, or the space bar to jump.
 fn bind_keys(mut actions: ResMut<InputActions>) {
     use vibe_engine::input::ActionBindings;
-    use KeyCode::{ArrowLeft, ArrowRight, ArrowUp, Space, A, D, W};
+    use KeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Space, A, D, S, W};
 
     let run = ActionBindings::new()
         .with_axis(ArrowLeft, ArrowRight)
@@ -105,4 +109,6 @@ fn bind_keys(mut actions: ResMut<InputActions>) {
         .with_key(ArrowUp)
         .with_key(W);
     actions.add_action(JUMP, jump);
+    let down = ActionBindings::new().with_key(ArrowDown).with_key(S);
+    actions.add_action(DOWN, down);
 }

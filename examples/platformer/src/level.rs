@@ -1,7 +1,8 @@
-//! The level: three layers of a tile map, in the scene `assets/level.vscene`. The engine
-//! makes the colliders of the ground from its tiles, because the ground has
-//! [`TileColliders`]. The clouds are far away: they go by at half the speed of the level
-//! ([`CLOUDS`]).
+//! The level: four layers of a tile map, in the scene `assets/level.vscene`. The engine
+//! makes the colliders of the ground and of the planks from their tiles, because both layers
+//! have [`TileColliders`]; those of the planks are solid only from above
+//! (`TileColliders::one_way`). The clouds are far away: they go by at half the speed of the
+//! level ([`CLOUDS`]).
 
 use vibe_engine::prelude::*;
 use vibe_engine::TileColliders;
@@ -16,9 +17,9 @@ pub const SIZE: Vec2 = Vec2::new(96.0, 20.0);
 /// the `Parallax` of the clouds in `assets/level.vscene`.
 pub const CLOUDS: f32 = 0.5;
 
-/// Lets the character in once the tiles of the ground are loaded. The engine made their
-/// colliders in the frame in which they were loaded, so the character does not fall through
-/// a ground that is not there yet.
+/// Lets the character in once the tiles of every layer with colliders are loaded. The engine
+/// made their colliders in the frame in which they were loaded, so the character does not
+/// fall through a ground that is not there yet.
 pub(crate) fn let_player_in(
     mut commands: Commands,
     grids: Res<Assets<TileGrid>>,
@@ -29,7 +30,7 @@ pub(crate) fn let_player_in(
         return;
     }
     let loaded = |files: &TileLayerAssets| files.map().is_some_and(|map| grids.contains(&map));
-    if ground.iter().any(loaded) {
+    if !ground.is_empty() && ground.iter().all(loaded) {
         player::spawn(&mut commands);
     }
 }
@@ -85,7 +86,7 @@ mod tests {
     fn every_layer_has_the_size_of_the_level() {
         let layers = layers();
         let names: Vec<&str> = layers.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, ["Clouds", "Ground", "Plants"]);
+        assert_eq!(names, ["Clouds", "Ground", "Planks", "Plants"]);
         for (name, map) in layers {
             let path = format!("{}/{map}", crate::ASSETS);
             let text = std::fs::read_to_string(&path).expect("the file of the layer");

@@ -67,8 +67,27 @@ impl OneWay {
 /// partly in a one-way collider goes on through it.
 ///
 /// A character can also ask for one drop with `CharacterMotion::drop`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+///
+/// A scene file writes it `{}`, as other components without fields.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "NoFields", into = "NoFields")]
 pub struct PassOneWay;
+
+/// How [`PassOneWay`] is written: an object without fields.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct NoFields {}
+
+impl From<NoFields> for PassOneWay {
+    fn from(_: NoFields) -> Self {
+        Self
+    }
+}
+
+impl From<PassOneWay> for NoFields {
+    fn from(_: PassOneWay) -> Self {
+        Self {}
+    }
+}
 
 vibe_core::component!(OneWay);
 vibe_core::component!(PassOneWay);

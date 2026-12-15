@@ -59,6 +59,7 @@ pub fn hold(app: &mut App, keys: &[&str], frames: u64) {
 pub struct Seen {
     /// The middle of its body.
     pub place: Vec2,
+    /// Whether the controller found it on the ground in the last step.
     pub stands: bool,
     pub sprite: Sprite,
     pub list: String,
@@ -74,11 +75,16 @@ impl Seen {
 /// The character, once it is in the level.
 pub fn player(app: &mut App) -> Option<Seen> {
     let world = app.world_mut();
-    let mut players = world.query::<(&Transform, &Player, &Sprite, &SpriteAnimation)>();
-    let (place, player, sprite, animation) = players.iter(world).next()?;
+    let mut players = world.query_filtered::<(
+        &Transform,
+        &physics::CharacterState,
+        &Sprite,
+        &SpriteAnimation,
+    ), With<Player>>();
+    let (place, state, sprite, animation) = players.iter(world).next()?;
     Some(Seen {
         place: place.position.truncate(),
-        stands: player.stands,
+        stands: state.grounded,
         sprite: sprite.clone(),
         list: animation.list.clone(),
     })
@@ -92,11 +98,15 @@ pub fn seen(app: &mut App) -> Seen {
 /// Puts the character somewhere, at rest.
 pub fn put_player(app: &mut App, place: Vec2) {
     let world = app.world_mut();
-    let mut players =
-        world.query_filtered::<(&mut Transform, &mut physics::Velocity), With<Player>>();
-    for (mut transform, mut velocity) in players.iter_mut(world) {
+    let mut players = world.query_filtered::<(
+        &mut Transform,
+        &mut physics::CharacterMotion,
+        &mut physics::CharacterState,
+    ), With<Player>>();
+    for (mut transform, mut motion, mut state) in players.iter_mut(world) {
         transform.position = place.extend(0.0);
-        *velocity = physics::Velocity::default();
+        *motion = physics::CharacterMotion::default();
+        state.vertical_speed = 0.0;
     }
 }
 

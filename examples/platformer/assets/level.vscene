@@ -29,6 +29,19 @@
       }
     },
     {
+      "id": "80200000-0000-0000-0000-000000000025",
+      "name": "Planks",
+      "transform": {
+        "position": [0.0, 20.0, -1.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "components": {
+        "TileLayer": { "map": "level/planks.vtiles", "sheet": "sprites/tiles.vsheet" },
+        "TileColliders": { "friction": 0.0, "one_way": true }
+      }
+    },
+    {
       "id": "80200000-0000-0000-0000-000000000030",
       "name": "Plants",
       "transform": {

@@ -11,6 +11,12 @@ use vibe_scene::{ComponentKind, ComponentTypes, EntityData};
 use super::super::icons;
 use super::super::theme::tokens;
 
+/// The components that make an entity a character, in 3D and in 2D (ADR-0116).
+pub(crate) const CHARACTERS: [&str; 2] = ["CharacterController", "CharacterController2d"];
+
+/// The components that give an entity a collider, in 3D and in 2D (ADR-0116).
+pub(crate) const COLLIDERS: [&str; 2] = ["Collider", "Collider2d"];
+
 /// The names of the light components, with the kind of each.
 const LIGHTS: [(&str, Kind); 4] = [
     ("DirectionalLight", Kind::Sun),
@@ -49,7 +55,7 @@ pub(crate) enum Kind {
     /// A source or a listener of sound.
     Sound,
     Character,
-    /// A collider that is a sensor: a door, a trigger, an exit.
+    /// A collider of 3D or 2D that is a sensor: a door, a trigger, an exit.
     Trigger,
     /// An instance of another scene.
     Scene,
@@ -60,7 +66,7 @@ pub(crate) enum Kind {
         icon: char,
         colour: Color32,
     },
-    /// An entity with a collider and nothing that is drawn.
+    /// An entity with a collider of 3D or 2D and nothing that is drawn.
     Collider,
     Empty,
 }
@@ -93,7 +99,7 @@ impl Kind {
         if has("AudioSource") || has("AudioListener") {
             return Self::Sound;
         }
-        if has("CharacterController") {
+        if CHARACTERS.iter().any(|name| has(name)) {
             return Self::Character;
         }
         if let Some(named) = named_by_the_game(entity, types) {
@@ -104,7 +110,7 @@ impl Kind {
             (entity.instance.is_some(), Self::Scene),
             (has("Mesh"), Self::Mesh),
             (game_components(entity).next().is_some(), Self::GAME),
-            (has("Collider"), Self::Collider),
+            (COLLIDERS.iter().any(|name| has(name)), Self::Collider),
         ];
         ordered
             .into_iter()
@@ -181,11 +187,14 @@ fn engine_names() -> &'static HashSet<String> {
     })
 }
 
-/// Whether the collider of `entity` is a sensor: it reports what enters it and stops nothing.
+/// Whether a collider of `entity`, of 3D or 2D, is a sensor: it reports what enters it and
+/// stops nothing.
 pub(crate) fn is_sensor(entity: &EntityData) -> bool {
-    let collider = entity.components.get("Collider");
-    let sensor = collider.and_then(|data| data.get("sensor"));
-    sensor.and_then(serde_json::Value::as_bool).unwrap_or(false)
+    let colliders = COLLIDERS
+        .iter()
+        .filter_map(|name| entity.components.get(*name));
+    let sensor = |data: &vibe_scene::ComponentData| data.get("sensor")?.as_bool();
+    colliders.filter_map(sensor).any(|sensor| sensor)
 }
 
 /// The names of the components of `entity` that are not the engine's, in the order of
@@ -257,6 +266,24 @@ mod tests {
         let body = [("Collider", json!({})), ("RigidBody", json!("Fixed"))];
         assert_eq!(kind(&body), Kind::Collider);
         assert_eq!(kind(&[]), Kind::Empty);
+    }
+
+    #[test]
+    fn req_editor_110_a_collider_and_a_character_of_2d_have_the_kinds_of_3d() {
+        let wall = [("Collider2d", json!({})), ("RigidBody2d", json!("Fixed"))];
+        assert_eq!(kind(&wall), Kind::Collider);
+        let platform = [("Collider2d", json!({})), ("OneWay", json!({}))];
+        assert_eq!(kind(&platform), Kind::Collider);
+        let player = [
+            ("CharacterController2d", json!({})),
+            ("Collider2d", json!({})),
+            ("PassOneWay", json!({})),
+        ];
+        assert_eq!(kind(&player), Kind::Character);
+        let exit = [("Collider2d", json!({ "sensor": true }))];
+        assert_eq!(kind(&exit), Kind::Trigger);
+        let drawn = [("Collider2d", json!({})), ("Mesh", json!({}))];
+        assert_eq!(kind(&drawn), Kind::Mesh);
     }
 
     #[test]

@@ -26,6 +26,7 @@ GRASS = [(167, 240, 112), (56, 183, 100), (37, 113, 121)]
 DIRT = [(148, 92, 56), (110, 62, 40), (176, 118, 72)]
 STONE = [(148, 176, 194), (86, 108, 134), (51, 60, 87)]
 WOOD = [(205, 140, 80), (150, 90, 50), (93, 39, 93)]
+PLANK_TOP = (236, 186, 120)
 CLOUD = [(244, 244, 244), (200, 222, 240)]
 FLOWER = [(239, 125, 87), (255, 205, 117)]
 
@@ -151,6 +152,19 @@ def crate(x, y):
     return WOOD[0]
 
 
+def planks(x, y):
+    """A board at the top of the cell, which the character stands on and jumps through. Its
+    dark brown is not the purple of the crates, which is also that of the shoes."""
+    if y == 0:
+        return PLANK_TOP
+    if y == 4:
+        return DIRT[1]
+    if y < 4:
+        nail = y == 2 and x in (2, 13)
+        return DIRT[1] if nail else WOOD[1] if x == 15 else WOOD[0]
+    return None
+
+
 def tuft(x, y):
     blades = {(4, 12), (5, 11), (5, 10), (7, 13), (8, 11), (8, 10), (8, 9), (11, 12), (10, 11)}
     if y >= 14 and 3 <= x <= 12:
@@ -235,7 +249,7 @@ TILES = [
     grass, grass_end, dirt, dirt_side,
     bricks, crate, flag_top, flag_foot,
     tuft, flower, bush, sign,
-    cloud_end, cloud_middle, nothing, nothing,
+    cloud_end, cloud_middle, planks, nothing,
 ]
 
 

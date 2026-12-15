@@ -11,6 +11,7 @@ use vibe_scene::EntityData;
 use super::several::{View, ENABLED};
 use super::words::words;
 use super::{tags, Action, Fields, TextTarget};
+use crate::shell::hierarchy::{CHARACTERS, COLLIDERS};
 use crate::shell::icons;
 use crate::shell::theme::check_box;
 use crate::shell::theme::{self, tokens};
@@ -136,9 +137,11 @@ pub(super) fn kind_of(entity: &EntityData) -> (char, egui::Color32, String) {
     }
 }
 
-/// The kind of an entity by the components of the engine.
+/// The kind of an entity by the components of the engine. A character and a collider of 2D
+/// have the kinds of 3D.
 fn engine_kind(entity: &EntityData) -> (char, egui::Color32, &'static str) {
     let has = |name: &str| entity.components.contains_key(name);
+    let any = |names: &[&str]| names.iter().any(|name| has(name));
     if has("Camera") {
         (icons::CAMERA, tokens::KIND_CAMERA, "Camera")
     } else if has("DirectionalLight") {
@@ -149,13 +152,13 @@ fn engine_kind(entity: &EntityData) -> (char, egui::Color32, &'static str) {
         (icons::SPOT_LIGHT, tokens::KIND_LIGHT, "Light")
     } else if has("Skybox") {
         (icons::SKY, tokens::KIND_SKY, "Sky")
-    } else if has("CharacterController") {
+    } else if any(&CHARACTERS) {
         (icons::CHARACTER, tokens::KIND_CHARACTER, "Character")
     } else if has("Mesh") {
         (icons::MESH, tokens::KIND_MESH, "Mesh")
     } else if has("Sprite") {
         (icons::TEXTURE, tokens::KIND_TEXTURE, "Sprite")
-    } else if has("Collider") {
+    } else if any(&COLLIDERS) {
         (icons::COLLIDER, tokens::STATE_SUCCESS, "Collider")
     } else if entity.components.is_empty() {
         (icons::EMPTY, tokens::KIND_OTHER, "Empty")
