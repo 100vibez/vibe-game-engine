@@ -72,7 +72,11 @@ impl From<winit::event::TouchPhase> for TouchPhase {
 ///     .send_event(WindowReport::Key { key: KeyCode::Space, pressed: true });
 /// app.update();
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq)]
+///
+/// A game that the editor plays in its Viewport has no window: the editor sends the reports
+/// over its channel, written as JSON, for example `{"Key":{"key":"W","pressed":true}}`
+/// (REQ-INPUT-019).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum WindowReport {
     /// A key went down or up. A key that is held is reported once, not again for each time
     /// that the system repeats it.
