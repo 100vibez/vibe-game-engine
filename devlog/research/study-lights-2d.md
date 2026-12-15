@@ -5,7 +5,7 @@
 | State | Done as a study of sources and of the code. Nothing was built or measured: section 6 says what the first step measures |
 | Started | 2026-12-15, issue #800 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md), decision 9 and example 5 of [ADR-0014](../../docs/decisions/ADR-0014-2d-games.md) |
-| Leads to | [ADR-0075](../../docs/decisions/ADR-0075-lights-in-2d.md) (proposed). No requirement yet: section 8 names the ones that the steps need |
+| Leads to | [ADR-0078](../../docs/decisions/ADR-0078-lights-in-2d.md) (proposed). No requirement yet: section 8 names the ones that the steps need |
 
 ## Questions
 
@@ -168,7 +168,7 @@ Nothing was measured. The comparison is made from the sources and the code, agai
 
 ## 7. Result
 
-The decision is proposed in [ADR-0075](../../docs/decisions/ADR-0075-lights-in-2d.md). In short:
+The decision is proposed in [ADR-0078](../../docs/decisions/ADR-0078-lights-in-2d.md). In short:
 
 - **Candidate A with L1 and N1.** A sprite can be lit. It is then drawn by a second pipeline of the sprite pass, whose shader is that of surfaces with the sprite's place and normal, as lit text is. The lamps, the sun and the ambient light of the scene light it; a normal map is an optional second picture with the same cells.
 - **Shadows in the plane later,** after a study of their own, as a version of the slot "Shadows of lamps".

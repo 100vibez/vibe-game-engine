@@ -1,4 +1,4 @@
-# ADR-0075: A sprite can be lit by the lights of the scene, in the sprite pass, with an optional normal map; shadows in the plane come after a study of their own
+# ADR-0078: A sprite can be lit by the lights of the scene, in the sprite pass, with an optional normal map; shadows in the plane come after a study of their own
 
 | Field | Value |
 |---|---|
