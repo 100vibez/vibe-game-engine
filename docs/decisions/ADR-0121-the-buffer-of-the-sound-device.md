@@ -36,14 +36,14 @@ The machine was measured idle, with 8 and 16 busy threads in the program of the 
 
 | Buffer | Frames per call | To the first pull: median, 90 %, max | Call to device, median | Request to sound, median | Gaps (all runs) |
 |---|---|---|---|---|---|
-| The system's | 512 | 4.4, 8.9, 10 ms | 32 ms | 36 ms | 0 |
-| 128 | 128 | 1.5, 2.3, 2.6 ms | 7.9 ms | 9 ms | 3 |
-| 256 | 256 | 2.5, 4.3, 5.0 ms | 15.9 ms | 18 ms | 3 |
+| The system's | 512 | 4.4, 8.9, 178 ms | 32 ms | 36 ms | 0 |
+| 128 | 128 | 1.5, 2.3, 2.6 ms | 7.9 ms | 9 ms | 2 |
+| 256 | 256 | 2.5, 4.3, 5.0 ms | 15.9 ms | 18 ms | 2 |
 | **512** | 512 | 4.4, 8.4, 9.8 ms | 31.9 ms | **36 ms** | **0** |
 | 1024 | 1024 | 13, 19, 20 ms | 63.9 ms | 77 ms | 1 |
 | 2048, before | 2048 | 29, 39, 42 ms | 127.9 ms | 157 ms | 0 |
 
-- RUNS_NOTE
+- Eight runs of every size: idle twice, 8 threads, 16 threads twice, the build, and the build with 8 threads twice; the first three over 5 s of silence, the others over 10 s. The table gives the medians of an idle run; under load they moved by less than 1 ms.
 - The first request after the device opens waited up to 178 ms for its first pull with the system's size; with a fixed size it did not.
 - The delay to the device is three buffers at every size, as the study found.
 - The gaps of 128 and 256 frames were each one call of 8 to 10 ms, with an underrun that the driver reported, under load. The one gap with 1024 frames (21 ms) had no underrun with it; 512 frames had none in any run.
@@ -56,7 +56,7 @@ The machine was measured idle, with 8 and 16 busy threads in the program of the 
 | A. Keep rodio's 2048 frames | 157 ms | 0 | A sound is heard 9 frames late |
 | B. 1024 frames | 77 ms | 1 | Still 4 to 5 frames late |
 | **C. 512 frames, and a game chooses another size** | **36 ms** | **0** | Less margin for a slow machine or many streamed sounds; a game that has gaps chooses 1024 |
-| D. 256 frames | 18 ms | 3 | Gaps under load, with silence alone |
+| D. 256 frames | 18 ms | 2 | Gaps under load, with silence alone |
 | E. The size that the system chooses | 36 ms here | 0 | It is what each system and each setting of PipeWire says, which rodio found badly wrong on some systems; the first sound waited 178 ms |
 
 ### The names of the setting

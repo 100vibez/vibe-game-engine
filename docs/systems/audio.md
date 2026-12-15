@@ -170,9 +170,9 @@ Measured on Linux (PipeWire 1.6 through its ALSA plugin, 48 kHz), idle and with 
 
 | Buffer | From the request to the first pull, median | From the device thread to the device | From the request to the sound | Gaps under load |
 |---|---|---|---|---|
-| 256 | 2.5 ms | 16 ms | 18 ms | GAPS256 |
+| 256 | 2.5 ms | 16 ms | 18 ms | 2 in 8 runs |
 | **512, the default** | 4.4 ms | 32 ms | **36 ms**, about two frames at 60 frames a second | none |
-| 1024 | 13 ms | 64 ms | 77 ms | GAPS1024 |
+| 1024 | 13 ms | 64 ms | 77 ms | 1 in 8 runs |
 | 2048, what the engine asked for before | 29 ms | 128 ms | 157 ms | none |
 
 macOS and Windows are not measured yet (issue #954): their defaults follow what their systems do. The test is ignored by default, as it needs a sound device; `cargo test -p vibe-audio --test latency -- --ignored --nocapture` runs it, and `VIBE_AUDIO_LOAD=8` adds eight busy threads.

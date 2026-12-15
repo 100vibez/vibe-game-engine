@@ -222,6 +222,14 @@ fn quantile(sorted: &[f64], at: f64) -> f64 {
     sorted[index]
 }
 
+/// Computes until `stop` is set.
+fn spin(stop: &AtomicBool) {
+    let mut x = 1_u64;
+    while !stop.load(Ordering::Relaxed) {
+        x = std::hint::black_box(x.wrapping_mul(6_364_136_223_846_793_005));
+    }
+}
+
 /// Busy threads that load the machine until they are stopped.
 struct Load {
     stop: Arc<AtomicBool>,
@@ -234,12 +242,7 @@ impl Load {
         let threads = (0..threads)
             .map(|_| {
                 let stop = stop.clone();
-                std::thread::spawn(move || {
-                    let mut x = 1_u64;
-                    while !stop.load(Ordering::Relaxed) {
-                        x = std::hint::black_box(x.wrapping_mul(6_364_136_223_846_793_005));
-                    }
-                })
+                std::thread::spawn(move || spin(&stop))
             })
             .collect();
         Self { stop, threads }
