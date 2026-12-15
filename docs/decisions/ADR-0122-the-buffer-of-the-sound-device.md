@@ -1,4 +1,4 @@
-# ADR-0121: The sound device is asked for a buffer of 512 frames, and a game can choose its size
+# ADR-0122: The sound device is asked for a buffer of 512 frames, and a game can choose its size
 
 | Field | Value |
 |---|---|

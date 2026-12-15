@@ -1,5 +1,5 @@
 //! The latency of the sound device for each size of its buffer, and its gaps under load
-//! (issue #940, ADR-0121). Ignored by default: it needs a sound device, takes about two minutes
+//! (issue #940, ADR-0122). Ignored by default: it needs a sound device, takes about two minutes
 //! and plays silence. Run it with
 //!
 //! ```text

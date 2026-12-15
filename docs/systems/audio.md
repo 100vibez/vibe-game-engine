@@ -148,7 +148,7 @@ The output is opened when the first `AudioSource` appears, so an app without sou
 
 **Without a sound device**, as in CI, the engine runs, plays nothing, and the log says once: "No sound is played: there is no sound output" ([REQ-AUDIO-005](../requirements/audio/REQ-AUDIO-005.md)). `AudioOutput::status` is then `None`.
 
-**The buffer of the device.** The device thread asks the engine for a buffer of samples at a time, and the driver keeps about three buffers queued, so a sound is heard some buffers after the frame that starts it. `AudioSettings::device_buffer` chooses the size ([REQ-AUDIO-008](../requirements/audio/REQ-AUDIO-008.md), [ADR-0121](../decisions/ADR-0121-the-buffer-of-the-sound-device.md)):
+**The buffer of the device.** The device thread asks the engine for a buffer of samples at a time, and the driver keeps about three buffers queued, so a sound is heard some buffers after the frame that starts it. `AudioSettings::device_buffer` chooses the size ([REQ-AUDIO-008](../requirements/audio/REQ-AUDIO-008.md), [ADR-0122](../decisions/ADR-0122-the-buffer-of-the-sound-device.md)):
 
 | `DeviceBuffer` | What it does |
 |---|---|
