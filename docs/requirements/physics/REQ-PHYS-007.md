@@ -35,7 +35,7 @@ Tests named `req_phys_007_*` in `crates/vibe-physics-2d/src/tests/`, which `crat
 - Criterion 3: the manifest `crates/vibe-physics-2d/Cargo.toml` has no `[features]`, and the tests of criteria 1, 2, 4 and 5 are in the library, so the test job of CI runs them. Checked by inspection and by the run of the job.
 - Criterion 4: the tests in `modifiers.rs`. Criteria 1 to 6 of REQ-PHYS-008 have a test each (2 and 3 share one); 8 has one; 10 is checked in the test of a body made after its components, and 9 in the test of removed components.
 - Criterion 5: the tests in `invalid_shapes.rs`. They also try a polygon of two points and one of three points on a line.
-- Criterion 6: `req_phys_007_the_systems_of_2d_run_after_those_of_3d` in `falling.rs`. It fails without the groups of [ADR-0104](../../decisions/ADR-0104-the-order-of-physics-in-2d-and-3d.md), with the 12 pairs of issue #847. `it_runs_and_jumps_onto_a_platform` in `examples/platformer/tests/play/moves.rs` asserts the same for a game with both crates.
+- Criterion 6: `req_phys_007_the_systems_of_2d_run_after_those_of_3d` in `falling.rs`. It fails without the groups of [ADR-0105](../../decisions/ADR-0105-the-order-of-physics-in-2d-and-3d.md), with the 12 pairs of issue #847. `it_runs_and_jumps_onto_a_platform` in `examples/platformer/tests/play/moves.rs` asserts the same for a game with both crates.
 
 ## Notes
 
@@ -47,4 +47,4 @@ Criterion 7 of REQ-PHYS-008 (a fast body with CCD stops at a thin wall) is not p
 
 **In a game (issue #802).** `examples/platformer` runs on the 2D crate beside the 3D one that `Game` adds: a dynamic character on static boxes that the game makes from a tile map. Its tests in `examples/platformer/tests/play/moves.rs` show the character falling onto the ground and jumping onto a platform. The engine has no colliders from tile maps and no character controller in 2D yet; the example makes both in its own code.
 
-**The order (issue #847).** The two crates share one source, and neither depends on the other, so the order is stated through a group of `vibe-core` that both can name, `PhysicsSystems`, with a value for each dimension ([ADR-0104](../../decisions/ADR-0104-the-order-of-physics-in-2d-and-3d.md)). Before, the 12 pairs of systems with no order between them did not change the results, as each simulation has its own bodies, but an app that checks its order could not pass.
+**The order (issue #847).** The two crates share one source, and neither depends on the other, so the order is stated through a group of `vibe-core` that both can name, `PhysicsSystems`, with a value for each dimension ([ADR-0105](../../decisions/ADR-0105-the-order-of-physics-in-2d-and-3d.md)). Before, the 12 pairs of systems with no order between them did not change the results, as each simulation has its own bodies, but an app that checks its order could not pass.

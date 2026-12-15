@@ -110,14 +110,14 @@ fn add_physics(app: &mut App) {
 }
 
 /// Puts the systems of physics in the group of their dimension. Those of 2D run after those
-/// of 3D: both write `Transform` and `StepPoses` (ADR-0104).
+/// of 3D: both write `Transform` and `StepPoses` (ADR-0105).
 #[cfg(dim3)]
 fn in_group(systems: OrderedSystems) -> OrderedSystems {
     systems.in_group(PhysicsSystems::Dim3)
 }
 
 /// Puts the systems of physics in the group of their dimension. Those of 2D run after those
-/// of 3D: both write `Transform` and `StepPoses` (ADR-0104).
+/// of 3D: both write `Transform` and `StepPoses` (ADR-0105).
 #[cfg(dim2)]
 fn in_group(systems: OrderedSystems) -> OrderedSystems {
     systems
