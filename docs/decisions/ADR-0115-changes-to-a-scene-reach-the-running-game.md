@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. For the maintainer to decide: the questions are at the end |
+| Status | Accepted by the maintainer on 2026-12-15, with every recommendation of the questions at the end. Steps 1 to 7 are #920 to #926 |
 | Date | 2026-12-15 |
 | Serves | Issue #864 (study), asked with [ADR-0076](ADR-0076-play-in-the-viewport.md). Would change what Play does with the scene ([ADR-0033](ADR-0033-play-starts-the-program-of-the-game.md), "Play" and "Stop"; REQ-EDITOR-029, REQ-EDITOR-044) |
 
@@ -147,9 +147,9 @@ An entity that the game removed is not there: the edit does nothing to it, and t
 4. **Reading the shaders from the sources in development.** A program built in the `dev` profile, started by the editor with a variable that names the folder of the shaders, reads each shader from there and makes its pipelines again when a file changes; a shipped game keeps the shaders that are in the program. A change of a shader then needs no build.
 5. **A scripting language** for the game's systems. A decision of its own, outside this study.
 
-## Decision (proposed)
+## Decision
 
-Option 1 for what an edit carries, option 1 for how the game finds an entity, option 1 for which wins, option 1 for Stop, option 1 for assets, option 1 for the game's values as a later step, and options 1 and 4 for code. Not 7.2 and 7.3: the risks of ADR-0076 hold for every game, and the edits of a scene, which are what changes most often, need no code.
+Accepted by the maintainer on 2026-12-15 as proposed: option 1 for what an edit carries, option 1 for how the game finds an entity, option 1 for which wins, option 1 for Stop, option 1 for assets, option 1 for the game's values as a later step, and options 1 and 4 for code. Not 7.2 and 7.3: the risks of ADR-0076 hold for every game, and the edits of a scene, which are what changes most often, need no code.
 
 - **A new message `ToGame::Edit`** carries the changes of one undo step, in the form of option 1.1, with the scene's id: `Added` (entities, with the instances they put in), `Removed` (ids), and `Changed` (an id and its parts). Version 3 of the channel. The game applies an `Edit` between two frames, as it applies `Size`, through the registry of the scene crate: set and remove a component by name, spawn into the spawn of the scene of Play, despawn with the children. A part that the game cannot use (a type it does not have, data it cannot read) is a warning on its output, which the Console shows; the rest of the edit applies.
 - **Undo, Redo and a gizmo drag** send their changes in the same way: a drag sends the transform at each frame of the drag.
@@ -160,7 +160,7 @@ Option 1 for what an edit carries, option 1 for how the game finds an entity, op
 - **Assets**: the editor looks at the times of the files of the project's content twice a second while a game plays in the Viewport, and sends `ToGame::AssetChanged` with the path; the game reads the file again into the same handle, and the renderer drops its GPU copy of the asset.
 - **The build**: `lto = "off"` in the `dev` profile, once the frame times of the demo show what it costs; the shaders read from the sources in development (option 7.4). Not the engine as a dynamic library, not the linker of LLVM, not Cranelift, not the parallel front end: each was measured above and gives nothing that `lto = "off"` does not, or makes a change longer.
 
-The work in steps, each its own issue and pull request. Steps 1 to 5 need no build when the scene changes; steps 6 and 7 make a build shorter:
+The work in steps, each its own issue and pull request (#920 to #926 in this order). Steps 1 to 5 need no build when the scene changes; steps 6 and 7 make a build shorter:
 
 1. **Edits during Play** of transforms, values of components, enabled, names and tags: the message, the comparison in the editor, the application in the game, Play that keeps the scene editable, and the choice of the user at Stop.
 2. **Entities added and removed** during Play, parents and instances among them.
@@ -182,6 +182,8 @@ Later, each its own study: the game's values in the editor with a command that k
 - The game's values in the editor, keeping them in the scene, and reloading code are not given by these steps.
 
 ## Questions for the maintainer
+
+Answered on 2026-12-15: yes to each recommendation below.
 
 1. **Edits made during Play stay in the scene at Stop** (option 4.1), or are thrown away as today (4.2)? Recommended: 4.1. The game runs in its own process and the editor edits the scene, not the game; a tuning that vanishes at Stop is work lost, and the editors that throw edits away tint themselves so that the user remembers it. The user who wants them gone has one Undo step and the preference below.
 2. **An edit wins for the values that it changes**, and the game keeps the rest (option 3.1)? Recommended: yes; the whole entity (3.2) makes a body jump back when its colour changes.
