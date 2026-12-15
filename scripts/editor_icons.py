@@ -83,6 +83,7 @@ ICONS = [
     ("TRANSFORM", "arrows-out-cardinal", "The transform of an entity"),
     ("SCRIPT", "file-code", "Code of the game"),
     ("TAG", "tag", "A tag"),
+    ("TILE_LAYER", "grid-nine", "A layer of tiles"),
     "Kinds that a game names for its components (ADR-0094)",
     ("GAME_COMPONENT", "puzzle-piece", "A component of the game that names no kind of its own"),
     ("DOOR_OPEN", "door-open", "A door that opens"),

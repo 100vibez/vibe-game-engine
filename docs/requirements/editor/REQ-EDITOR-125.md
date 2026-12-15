@@ -19,7 +19,7 @@ The Inspector started with a Name label and field, an Enabled check box on its o
 
 ## Acceptance criteria
 
-1. The first row has the Enabled box, the icon of the kind of the entity in the colour of its kind (camera, light, sky, character, mesh, sprite, collider, empty, or another entity), and the name as a field over the rest of the row.
+1. The first row has the Enabled box, the icon of the kind of the entity in the colour of its kind (camera, light, sky, character, mesh, sprite, tile layer, collider, empty, or another entity), and the name as a field over the rest of the row.
 2. Under it the kind is written in words; its tooltip has the id of the entity.
 3. The tags are chips under the name, each with a button that removes it, followed by a short field that adds one.
 4. With nothing selected, or no scene, the pane shows the select icon in a circle, "Nothing selected" and "Select an entity in the Viewport or the Hierarchy to see and change its components."
@@ -30,7 +30,7 @@ The Inspector started with a Name label and field, an Enabled check box on its o
 |---|---|
 | 2, 3 | `req_editor_125_the_header_has_the_kind_with_the_id_and_the_tags` in `crates/vibe-editor/tests/inspector/grid.rs`; `req_editor_077_*` in `crates/vibe-editor/tests/game_components/tags.rs` |
 | 4 | `req_editor_011_*` in `crates/vibe-editor/tests/inspector/main.rs`; the snapshot `tests/snapshots/default_layout.png` |
-| 1 | Inspection of screenshots of the editor with the demo project |
+| 1 | Inspection of screenshots of the editor with the demo project; the tile layer and the sprite in `req_editor_110_the_layers_and_the_sprites_of_a_level_have_kinds_of_their_own` in `crates/vibe-editor/tests/hierarchy/layers.rs` |
 
 ## Notes
 

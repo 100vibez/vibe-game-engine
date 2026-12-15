@@ -14,8 +14,9 @@ use super::super::theme::tokens;
 /// The components that make an entity a character, in 3D and in 2D (ADR-0116).
 pub(crate) const CHARACTERS: [&str; 2] = ["CharacterController", "CharacterController2d"];
 
-/// The components that give an entity a collider, in 3D and in 2D (ADR-0116).
-pub(crate) const COLLIDERS: [&str; 2] = ["Collider", "Collider2d"];
+/// The components that give an entity a collider, in 3D and in 2D (ADR-0116), and colliders
+/// of the solid tiles of its tile layer.
+pub(crate) const COLLIDERS: [&str; 3] = ["Collider", "Collider2d", "TileColliders"];
 
 /// The names of the light components, with the kind of each.
 const LIGHTS: [(&str, Kind); 4] = [
@@ -60,6 +61,10 @@ pub(crate) enum Kind {
     /// An instance of another scene.
     Scene,
     Mesh,
+    /// A picture in 2D.
+    Sprite,
+    /// A layer of tiles in 2D.
+    TileLayer,
     /// An entity whose kind comes from a component of the game: the icon and the colour
     /// that the game names for it, or [`Kind::GAME`].
     Game {
@@ -80,7 +85,7 @@ impl Kind {
 
     /// The kind of `entity`: the first that applies of camera, light, sky, reflection probe,
     /// sound, character, the kind that a component of the game names, trigger, instance of a
-    /// scene, mesh, component of the game, collider, empty. `types` are the component types
+    /// scene, mesh, sprite, tile layer, component of the game, collider, empty. `types` are the component types
     /// that the editor knows; a type that is not one of the engine's is the game's.
     pub(crate) fn of(entity: &EntityData, types: &ComponentTypes) -> Self {
         let has = |name: &str| entity.components.contains_key(name);
@@ -109,6 +114,8 @@ impl Kind {
             (is_sensor(entity), Self::Trigger),
             (entity.instance.is_some(), Self::Scene),
             (has("Mesh"), Self::Mesh),
+            (has("Sprite"), Self::Sprite),
+            (has("TileLayer"), Self::TileLayer),
             (game_components(entity).next().is_some(), Self::GAME),
             (COLLIDERS.iter().any(|name| has(name)), Self::Collider),
         ];
@@ -147,6 +154,8 @@ impl Kind {
             Self::Trigger => icons::DOOR,
             Self::Scene => icons::SCENE,
             Self::Mesh => icons::MESH,
+            Self::Sprite => icons::TEXTURE,
+            Self::TileLayer => icons::TILE_LAYER,
             Self::Game { icon, .. } => icon,
             Self::Collider => icons::COLLIDER,
             Self::Empty => icons::EMPTY,
@@ -163,6 +172,7 @@ impl Kind {
             Self::Character => tokens::KIND_CHARACTER,
             Self::Scene => tokens::KIND_SCENE,
             Self::Mesh => tokens::KIND_MESH,
+            Self::Sprite | Self::TileLayer => tokens::KIND_TEXTURE,
             Self::Trigger => tokens::KIND_GAMEPLAY,
             Self::Game { colour, .. } => colour,
             Self::Collider => tokens::KIND_PHYSICS,
@@ -287,6 +297,27 @@ mod tests {
     }
 
     #[test]
+    fn req_editor_110_a_sprite_and_a_tile_layer_have_kinds_of_their_own() {
+        assert_eq!(kind(&[("Sprite", json!({}))]), Kind::Sprite);
+        let walking = [("Sprite", json!({})), ("SpriteAnimation", json!({}))];
+        assert_eq!(kind(&walking), Kind::Sprite);
+        let clouds = [("TileLayer", json!({})), ("Parallax", json!({}))];
+        assert_eq!(kind(&clouds), Kind::TileLayer);
+        let ground = [("TileLayer", json!({})), ("TileColliders", json!({}))];
+        assert_eq!(kind(&ground), Kind::TileLayer, "what is drawn comes first");
+        assert_eq!(kind(&[("TileColliders", json!({}))]), Kind::Collider);
+        let player = [("Sprite", json!({})), ("CharacterController2d", json!({}))];
+        assert_eq!(kind(&player), Kind::Character);
+        let coin = [("Sprite", json!({})), ("Pickup", json!({}))];
+        assert_eq!(kind(&coin), Kind::Sprite, "as a mesh");
+        let drawn = [("Mesh", json!({})), ("Sprite", json!({}))];
+        assert_eq!(kind(&drawn), Kind::Mesh);
+        assert_eq!(Kind::Sprite.icon(), icons::TEXTURE);
+        assert_eq!(Kind::TileLayer.icon(), icons::TILE_LAYER);
+        assert_eq!(Kind::TileLayer.colour(), tokens::KIND_TEXTURE);
+    }
+
+    #[test]
     fn req_editor_110_a_character_a_trigger_and_a_component_of_the_game() {
         let player = [
             ("CharacterController", json!({})),
@@ -320,6 +351,8 @@ mod tests {
             Kind::Trigger,
             Kind::Scene,
             Kind::Mesh,
+            Kind::Sprite,
+            Kind::TileLayer,
             Kind::GAME,
             Kind::Collider,
             Kind::Empty,
