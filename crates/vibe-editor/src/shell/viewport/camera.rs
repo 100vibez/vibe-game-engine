@@ -1,8 +1,14 @@
 //! The camera controls: Alt and a drag with the left, middle or right button orbits, pans or
 //! zooms, and the wheel zooms, as in the old interface (REQ-EDITOR-004); the right button
-//! without Alt flies (REQ-EDITOR-142).
+//! without Alt flies (REQ-EDITOR-142). In the 2D mode the camera does not turn or fly: the
+//! drags that would turn it pan it in the plane, and the wheel zooms around the pointer
+//! (REQ-EDITOR-148).
+
+use glam::Vec2;
 
 use crate::viewport::OrbitCamera;
+
+use super::View;
 
 /// Camera orbit per point of pointer movement, in radians.
 const ORBIT_SENSITIVITY: f32 = 0.01;
@@ -32,6 +38,35 @@ pub(super) fn input(ui: &egui::Ui, response: &egui::Response, camera: &mut Orbit
         if scroll != 0.0 {
             camera.zoom(scroll / SCROLL_POINTS_PER_LINE, SCROLL_ZOOM_SENSITIVITY);
         }
+    }
+}
+
+/// Moves the camera of the 2D mode by the drag and the wheel of this frame over the viewport:
+/// a drag with the middle or the right button, or with Alt and the left, pans, so that the
+/// plane follows the pointer; Alt and the right button, and the wheel, zoom.
+pub(super) fn input_2d(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    view: &View,
+    camera: &mut OrbitCamera,
+) {
+    let delta = response.drag_delta();
+    let alt = ui.input(|input| input.modifiers.alt);
+    let pans = response.dragged_by(egui::PointerButton::Middle)
+        || (response.dragged_by(egui::PointerButton::Secondary) && !alt)
+        || (response.dragged_by(egui::PointerButton::Primary) && alt);
+    if pans {
+        camera.pan_in_plane(Vec2::new(delta.x, delta.y), view.rect.height());
+    } else if alt && response.dragged_by(egui::PointerButton::Secondary) {
+        camera.zoom(delta.y, DRAG_ZOOM_SENSITIVITY);
+    }
+    let Some(pointer) = response.hover_pos() else {
+        return;
+    };
+    let scroll = ui.input(|input| input.smooth_scroll_delta.y);
+    if scroll != 0.0 {
+        let at = view.ray(pointer).origin.truncate();
+        camera.zoom_in_plane(scroll / SCROLL_POINTS_PER_LINE, SCROLL_ZOOM_SENSITIVITY, at);
     }
 }
 

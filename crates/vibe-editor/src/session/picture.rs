@@ -1,5 +1,5 @@
-//! What the picture of the viewport shows: the entities with a mesh, those without, and what
-//! the renderer could not draw.
+//! What the picture of the viewport shows: the entities with a mesh or a sprite, those
+//! without, and what the renderer could not draw.
 //!
 //! The session knows no renderer. The code that draws the picture tells it what is missing
 //! ([`EditorSession::report_picture`]), and the rest comes from the scene.
@@ -11,9 +11,10 @@ use glam::{Mat4, Vec3};
 use serde::Deserialize;
 use uuid::Uuid;
 use vibe_assets::AssetPath;
-use vibe_renderer::{Material, Mesh, MeshSource, Ray};
+use vibe_renderer::{Material, Mesh, MeshSource, Ray, Sprite};
 use vibe_scene::{EntityData, SceneDocument};
 
+use crate::shapes::SpriteRect;
 use crate::world_transform::{places, world_matrix};
 
 use super::{EditorSession, NoticeLevel};
@@ -61,6 +62,8 @@ pub(crate) enum Look {
     /// The engine draws its mesh. Whether the material of the entity shows both sides of it,
     /// when it has one.
     Mesh(MeshSource, Option<bool>),
+    /// The engine draws its sprite (REQ-EDITOR-148).
+    Sprite(Box<Sprite>),
     /// The engine draws nothing for it.
     Marker,
 }
@@ -157,7 +160,7 @@ impl EditorSession {
         });
         let markers = self.play_state.is_editing();
         shown
-            .filter(|entity| markers || matches!(entity.look, Look::Mesh(..)))
+            .filter(|entity| markers || !matches!(entity.look, Look::Marker))
             .collect()
     }
 
@@ -179,8 +182,23 @@ impl EditorSession {
         shape.hit(ray, entity.place, *both_sides)
     }
 
+    /// The rectangle in which the engine draws the sprite of an entity, if it draws one
+    /// (REQ-EDITOR-148).
+    pub(crate) fn sprite_rect(&mut self, entity: &Visible) -> Option<SpriteRect> {
+        let Look::Sprite(sprite) = &entity.look else {
+            return None;
+        };
+        let folder = self.asset_folder();
+        let picture = match (&sprite.rect, &sprite.picture) {
+            (None, Some(name)) => self.shapes.picture_size(name, &folder),
+            _ => None,
+        };
+        SpriteRect::new(sprite, &entity.place, picture)
+    }
+
     /// The ball around each selected entity, as its centre and its radius in the world:
-    /// around the bounds of its mesh, or around a cube of one unit when it has none.
+    /// around the bounds of its mesh or the rectangle of its sprite, or around a cube of one
+    /// unit when it has neither.
     pub(super) fn selected_spheres(&mut self) -> Vec<(Vec3, f32)> {
         let Some(document) = self.active_document() else {
             return Vec::new();
@@ -191,18 +209,27 @@ impl EditorSession {
             .filter_map(|&id| mesh_and_place(document, id))
             .collect();
         let folder = self.asset_folder();
-        let sphere = |(source, place): (Option<MeshSource>, Mat4)| {
+        let sphere = |(source, visible): (Option<MeshSource>, Visible)| {
+            if let Some(rect) = self.sprite_rect(&visible) {
+                return rect.sphere();
+            }
             let shape = source.and_then(|source| self.shapes.of(&source, &folder));
             let bounds = shape.map(|shape| shape.bounds()).unwrap_or_default();
-            bounds.sphere(place)
+            bounds.sphere(visible.place)
         };
         selected.into_iter().map(sphere).collect()
     }
 }
 
-fn mesh_and_place(document: &SceneDocument, id: Uuid) -> Option<(Option<MeshSource>, Mat4)> {
+/// The mesh of an entity, and the entity at its place, with its sprite when it has one and
+/// no mesh.
+fn mesh_and_place(document: &SceneDocument, id: Uuid) -> Option<(Option<MeshSource>, Visible)> {
     let place = world_matrix(document, id)?;
-    Some((mesh_of(document.get_entity(id)?), place))
+    let entity = document.get_entity(id)?;
+    let mesh = mesh_of(entity);
+    let sprite = mesh.is_none().then(|| sprite_of(entity)).flatten();
+    let look = sprite.map_or(Look::Marker, Look::Sprite);
+    Some((mesh, Visible { id, place, look }))
 }
 
 fn left_out_text(count: usize) -> String {
@@ -221,7 +248,7 @@ fn look_of(entity: &EntityData, unreadable: &HashSet<&str>) -> Look {
         MeshSource::Asset(path) => !unreadable.contains(AssetPath::new(path.as_str()).as_str()),
     });
     let Some(source) = drawn else {
-        return Look::Marker;
+        return sprite_of(entity).map_or(Look::Marker, Look::Sprite);
     };
     // The engine shows both sides of what one can see through.
     let both_sides = material.map(|material| {
@@ -233,6 +260,13 @@ fn look_of(entity: &EntityData, unreadable: &HashSet<&str>) -> Look {
         alpha_cutoff.is_none() && base_color.w < 1.0
     });
     Look::Mesh(source, both_sides)
+}
+
+/// The sprite of an entity, if it has one that is visible.
+fn sprite_of(entity: &EntityData) -> Option<Box<Sprite>> {
+    let data = entity.components.get("Sprite")?;
+    let sprite = Sprite::deserialize(data.as_json()).ok()?;
+    sprite.visible.then(|| Box::new(sprite))
 }
 
 fn mesh_of(entity: &EntityData) -> Option<MeshSource> {

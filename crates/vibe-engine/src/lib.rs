@@ -148,7 +148,7 @@ pub mod prelude {
 
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderConfigResource};
-    pub use crate::renderer::{AntiAliasingMode, RenderConfig, Tonemapping};
+    pub use crate::renderer::{AntiAliasingMode, FixedView, RenderConfig, Smoothing, Tonemapping};
 
     // ===== LIGHTING =====
     pub use crate::renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};

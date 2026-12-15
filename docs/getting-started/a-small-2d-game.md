@@ -18,16 +18,20 @@ Walk with the arrow keys or W, A, S and D. When every star is found, Enter start
 
 ## The frame
 
-`RenderConfig::for_2d()` draws no 3D objects and shows the colours of the pictures as they are in their files ([A 2D game](../rendering/overview.md#a-2d-game)):
+`RenderConfig::for_2d()` draws no 3D objects and shows the colours of the pictures as they are in their files ([A 2D game](../rendering/overview.md#a-2d-game)). The game draws a picture of 320 × 180 pixels and shows it as large as whole pixels allow, with black around it, so that every pixel of the pictures is a square of the same size in any window ([A view of a fixed size](../rendering/sprites.md#a-view-of-a-fixed-size)):
 
 ```rust,no_run
 use vibe_engine::prelude::*;
 
+let config = RenderConfig {
+    smoothing: Smoothing::FixedView(FixedView::new(320, 180)),
+    ..RenderConfig::for_2d()
+};
 Game::new()
     .title("Fallen Stars")
     .resource(AssetRoot::new("assets"))
     .scene("assets/meadow.vscene")
-    .render_pipeline_config(RenderConfig::for_2d())
+    .render_pipeline_config(config)
     .run();
 ```
 
@@ -58,7 +62,7 @@ There is no list for left: the game mirrors the picture of right. A second file,
 
 ## What is in the scene, and what is not
 
-The scene has what is there once. The camera shows 180 pixels of the pictures from top to bottom, and `PixelArtView` keeps each of them a square at every size of the window:
+The scene has what is there once. The camera shows 180 pixels of the pictures from top to bottom, one for each pixel of the view, and `PixelArtView` moves it and the sprites in whole pixels of the pictures:
 
 ```json
 "Camera": { "projection": { "Orthographic": { "height": 11.25, "near": 0.1, "far": 100.0 } } },
@@ -197,15 +201,15 @@ fn show_score(score: Res<Score>, mut texts: Query<(&Name, &mut TextOnScreen)>) {
 
 ## The camera
 
-The camera is put at exactly the place of the character, so the character stays on the same pixels of the screen while the meadow moves. At the edges of the field it stops. For that the game has to know how much is seen, which depends on the window. [`CameraView`](../systems/input.md#what-is-under-the-mouse) knows it:
+The camera is put at exactly the place of the character, so the character stays on the same pixels of the screen while the meadow moves. At the edges of the field it stops. For that the game has to know how much is seen. [`CameraView`](../systems/input.md#what-is-under-the-mouse) knows it, so the system does not depend on how the frame is drawn:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
 
 /// The width and the height of what the camera shows, in units of the world.
 fn shown_size(view: &CameraView) -> Vec2 {
-    let corner = view.ray(Vec2::ZERO).origin;
-    let other_corner = view.ray(view.size()).origin;
+    let corner = view.ray(view.corner()).origin;
+    let other_corner = view.ray(view.corner() + view.size()).origin;
     (other_corner - corner).truncate().abs()
 }
 ```
