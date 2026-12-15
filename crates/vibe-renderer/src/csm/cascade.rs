@@ -2,10 +2,11 @@
 
 use glam::camera::rh::proj::directx;
 use glam::camera::rh::view::look_to_mat4;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::culling::Frustum;
+use crate::objects::Bounds;
 
 /// Maximum number of shadow cascades supported.
 pub const MAX_CASCADES: usize = 4;
@@ -156,6 +157,45 @@ pub(crate) fn cascade_center(
         near
     };
     view.inverse().transform_point3(Vec3::NEG_Z * depth)
+}
+
+/// How many times further than the settings say the cascades of a camera reach
+/// (REQ-RND-072, ADR-0117). It is 1 for a camera in the scene.
+///
+/// A camera with perspective that is further from the box of every object than the first
+/// cascade reaches would waste the cascades on the air around it. It gets the cascades of a
+/// camera that stands as far as the first cascade reaches, scaled with its distance: the
+/// first cascade then reaches the nearest object, and a shadow texel covers as many pixels
+/// at each distance as it does for that camera. A single cascade, which reaches as far as
+/// the settings say, is scaled from half of that, so that it reaches beyond the nearest
+/// object. An orthographic camera shows the same from anywhere along its axis, and its
+/// pixels are equally large everywhere: its cascades reach at least to the corners of its
+/// picture. Neither reaches beyond the far plane, unless the settings already do.
+/// `objects` are the bounds of all objects in the world.
+pub(crate) fn reach_scale(
+    config: &CsmConfig,
+    (eye, projection): (Vec3, &Mat4),
+    far: f32,
+    objects: impl IntoIterator<Item = Bounds>,
+) -> f32 {
+    let distance = config.shadow_distance;
+    let Some(&first) = config.reaches().first() else {
+        return 1.0;
+    };
+    let wanted = if projection.z_axis.w != 0.0 {
+        let nearest = objects
+            .into_iter()
+            .map(|bounds| bounds.box_distance(eye))
+            .fold(f32::INFINITY, f32::min);
+        nearest / first.min(distance / 2.0)
+    } else {
+        // An orthographic projection maps half of the picture's width and height to 1.
+        let corner = Vec2::new(projection.x_axis.x, projection.y_axis.y).recip();
+        corner.length() / distance
+    };
+    // Without objects, there is nothing to reach.
+    let wanted = if wanted.is_finite() { wanted } else { 1.0 };
+    wanted.min(far / distance).max(1.0)
 }
 
 /// A shadow map of the sun, around a place.
@@ -320,6 +360,112 @@ mod tests {
             cascade_center(eye, (&view, &projection), (0.1, 1000.0), shown),
             eye
         );
+    }
+
+    /// The floor of a new scene of the editor, 2000 m wide with its top at 0, and boxes on it
+    /// up to 4 m high.
+    fn floor_with_boxes() -> [Bounds; 3] {
+        let slab = |center: Vec3, size: Vec3| Bounds {
+            center,
+            radius: size.length() / 2.0,
+            half_size: size / 2.0,
+        };
+        [
+            slab(Vec3::new(0.0, -0.05, 0.0), Vec3::new(2000.0, 0.1, 2000.0)),
+            slab(Vec3::new(10.0, 2.0, -10.0), Vec3::new(3.0, 4.0, 3.0)),
+            slab(Vec3::new(-8.0, 1.5, -6.0), Vec3::new(10.0, 3.0, 0.5)),
+        ]
+    }
+
+    /// The distance from `eye` to the nearest box of `floor_with_boxes`.
+    fn nearest(eye: Vec3) -> f32 {
+        floor_with_boxes()
+            .map(|bounds| bounds.box_distance(eye))
+            .into_iter()
+            .fold(f32::INFINITY, f32::min)
+    }
+
+    fn scale_at(config: &CsmConfig, eye: Vec3, orthographic: bool) -> f32 {
+        let (_, projection) = camera(eye, orthographic);
+        reach_scale(config, (eye, &projection), 1000.0, floor_with_boxes())
+    }
+
+    // REQ-RND-072, criterion 1
+    #[test]
+    fn a_camera_near_the_scene_keeps_the_reaches_of_the_settings() {
+        for config in [CsmConfig::low(), CsmConfig::medium(), CsmConfig::high()] {
+            let first = config.reaches()[0].min(config.shadow_distance / 2.0);
+            for height in [0.5, 1.7, first] {
+                let eye = Vec3::new(3.0, height, 4.0);
+                assert_eq!(scale_at(&config, eye, false), 1.0, "{height}");
+            }
+            // Inside the box of an object, and beside a wall.
+            let beside = Vec3::new(-8.0, 2.0, -5.75 + 0.5 * first);
+            for eye in [Vec3::new(10.0, 3.0, -10.0), beside] {
+                assert_eq!(scale_at(&config, eye, false), 1.0, "{eye}");
+            }
+        }
+    }
+
+    // REQ-RND-072, criterion 2
+    #[test]
+    fn the_first_cascade_of_a_high_camera_reaches_the_nearest_object() {
+        // The distances of the sun of the Courtyard and of a new scene.
+        for shadow_distance in [40.0, 50.0] {
+            let config = CsmConfig {
+                shadow_distance,
+                ..CsmConfig::high()
+            };
+            for height in [15.0, 30.0, 60.0] {
+                let eye = Vec3::new(0.0, height, 0.0);
+                let scale = scale_at(&config, eye, false);
+                let reaches: Vec<f32> = config.reaches().iter().map(|r| r * scale).collect();
+                let nearest = nearest(eye);
+                assert!((reaches[0] - nearest).abs() < 1e-3, "{height}: {reaches:?}");
+                // The ground straight below and 1.5 times as far away has shadows.
+                assert!(reaches[3] > 1.5 * height, "{height}: {reaches:?}");
+            }
+        }
+    }
+
+    // REQ-RND-072, criterion 2
+    #[test]
+    fn a_single_cascade_of_a_high_camera_reaches_beyond_the_nearest_object() {
+        let config = CsmConfig::low();
+        let eye = Vec3::new(0.0, 104.0, 0.0);
+        let reach = config.reaches()[0] * scale_at(&config, eye, false);
+        assert!((reach - 2.0 * nearest(eye)).abs() < 1e-3, "{reach}");
+    }
+
+    // REQ-RND-072, criterion 3
+    #[test]
+    fn cascades_reach_no_further_than_the_far_plane() {
+        let config = CsmConfig {
+            shadow_distance: 50.0,
+            ..CsmConfig::high()
+        };
+        let eye = Vec3::new(0.0, 5000.0, 0.0);
+        assert_eq!(scale_at(&config, eye, false), 1000.0 / 50.0);
+        // Settings that reach further already are kept.
+        let far = CsmConfig {
+            shadow_distance: 2000.0,
+            ..config
+        };
+        assert_eq!(scale_at(&far, eye, false), 1.0);
+    }
+
+    // REQ-RND-072, criterion 4
+    #[test]
+    fn the_cascades_of_an_orthographic_camera_reach_the_corners_of_its_picture() {
+        // The picture of `camera` is 16 × 9 units, 9.18 from its middle to a corner.
+        let corner = Vec2::new(8.0, 4.5).length();
+        let short = CsmConfig {
+            shadow_distance: 4.0,
+            ..CsmConfig::high()
+        };
+        let scale = scale_at(&short, Vec3::new(0.0, 0.0, 200.0), true);
+        assert!((scale * 4.0 - corner).abs() < 1e-3, "{scale}");
+        assert_eq!(scale_at(&CsmConfig::high(), Vec3::Z * 200.0, true), 1.0);
     }
 
     #[test]

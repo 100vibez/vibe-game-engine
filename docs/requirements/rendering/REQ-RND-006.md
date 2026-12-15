@@ -42,4 +42,6 @@ Two places on the view axis were considered for the centre of the cascades of an
 
 Fitting a sphere instead of a box covers more area with the same number of texels, so shadows become slightly less sharp.
 
+How far the cascades reach from their centre, for a camera far from every object and for an orthographic camera whose picture is wider than the shadow distance, is [REQ-RND-072](REQ-RND-072.md).
+
 The centre of the cascades of an orthographic camera follows the objects. When the nearest object that the view shows moves along the view axis, or another one becomes the nearest, the centre moves with it, and a cascade is drawn again once the centre has moved by a tenth of its reach ([REQ-RND-018](REQ-RND-018.md)), as when a perspective camera moves.

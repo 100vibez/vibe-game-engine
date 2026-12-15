@@ -16,7 +16,8 @@ use crate::common::*;
 type Change = (&'static str, fn(&mut RenderConfig));
 
 /// A shiny floor, things that stand on it and near each other, a glowing ball, thin bars,
-/// and lamps that cast shadows.
+/// a long rail whose shadow runs across the borders between the sun's cascades, and lamps
+/// that cast shadows.
 fn scene() -> TestScene {
     let mut scene = TestScene::new(Vec3::new(1.5, 2.5, 7.0), Vec3::new(0.0, 0.6, 0.0));
     let floor = scene.doc.spawn_plane().scale(60.0, 1.0, 60.0);
@@ -37,6 +38,8 @@ fn scene() -> TestScene {
         0.6,
         glowing(Vec3::new(1.0, 0.7, 0.3), 12.0),
     );
+    let rail = Vec3::new(0.06, 0.06, 25.0);
+    scene.cube(Vec3::new(2.2, 0.3, -7.5), rail, matte(0.5, 0.5, 0.5));
     for i in 0..6 {
         let x = -2.5 + i as f32 * 0.25;
         let bar = Vec3::new(0.04, 1.6, 0.04);
