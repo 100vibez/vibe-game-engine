@@ -79,7 +79,7 @@ fn dig(mut layers: Query<&mut TileLayer>) {
 
 ## What it costs
 
-The renderer cuts a layer into blocks of 16 × 16 tiles. Each block is made once, kept on the GPU and drawn with one call; blocks outside the view are not drawn. A changed tile makes its block again: 256 rows of 68 bytes, whatever the size of the map. A world without layers does no work for them.
+The renderer cuts a layer into blocks of 16 × 16 tiles. Each block is made once, kept on the GPU and drawn with one call; blocks outside the view are not drawn. A changed tile makes its block again: 256 rows of 72 bytes, whatever the size of the map. A world without layers does no work for them.
 
 A map of 256 × 256 tiles, of which 50 blocks are in view, takes about 0.1 ms more in a frame than none on one development machine, also with a tile changed in each frame. [REQ-RND-065](../requirements/rendering/REQ-RND-065.md) has the numbers.
 
