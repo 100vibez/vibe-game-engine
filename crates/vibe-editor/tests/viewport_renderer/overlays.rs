@@ -1,4 +1,4 @@
-//! What the viewport draws over the picture of the scene (REQ-EDITOR-071).
+//! What the viewport draws over the picture of the scene (REQ-EDITOR-071, REQ-EDITOR-221).
 
 use glam::{Vec3, Vec4Swizzles};
 use image::{Rgba, RgbaImage};
@@ -178,6 +178,46 @@ fn req_editor_071_the_selection_has_an_outline() {
     // In play mode it stays.
     assert!(shell.session.play());
     assert_eq!(differing(&marked, &viewport.render(&mut shell)), 0);
+}
+
+/// REQ-EDITOR-221: a parent without a mesh is outlined with the ball under it, as the `Gate`
+/// of the demo's courtyard with its model; a hidden child is not.
+#[test]
+fn req_editor_221_a_parent_is_outlined_with_the_meshes_under_it() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = SceneDocument::new("Scene");
+    let gate = scene.spawn("Gate").position(0.0, 0.0, 0.0).build();
+    let model = scene.spawn_sphere().parent(gate).uniform_scale(2.0);
+    let model = model.material(matte(0.3, 0.5, 0.8)).build();
+    let mut shell = shell(&dir, scene);
+    let mut viewport = Viewport::new();
+    let plain = viewport.render(&mut shell);
+    shell.session.set_selection(vec![gate]);
+    let marked = viewport.render(&mut shell);
+    save("after_parent_outline", &marked);
+
+    // Every pixel that changed is of the line of the selection, around the ball. The marker
+    // of the gate is drawn over this picture by the interface, not into it.
+    let changed = changed_to_the_selection(&plain, &marked);
+    assert!(changed.len() > 200, "an outline: {} pixels", changed.len());
+    let (x, y) = pixel(&shell.session, Vec3::ZERO);
+    let radii = changed
+        .iter()
+        .map(|(px, py, _)| (*px as f32 - x as f32).hypot(*py as f32 - y as f32));
+    let (least, most) = radii.fold((f32::MAX, 0.0_f32), |(a, b), r| (a.min(r), b.max(r)));
+    assert!(
+        least > 20.0 && most < least * 1.2,
+        "around the ball: {least} to {most}"
+    );
+
+    shell.session.set_hidden(model, true);
+    let hidden = viewport.render(&mut shell);
+    shell.session.set_hidden(model, false);
+    let close = |a: Rgba<u8>| a.0.iter().zip(SELECTED.0).all(|(a, b)| a.abs_diff(b) <= 1);
+    assert!(
+        hidden.pixels().all(|pixel| !close(*pixel)),
+        "a hidden child is not outlined"
+    );
 }
 
 #[test]

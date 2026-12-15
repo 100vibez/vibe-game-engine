@@ -125,8 +125,9 @@ impl ViewportTarget {
     /// Draws the grid and the outline of the selection over the picture of the scene.
     fn draw_over(&mut self, shell: &EditorShell) {
         let session = &shell.session;
-        let selection = session.selection();
-        if !session.show_grid && selection.is_empty() {
+        // The outline goes around the selection and what is under it (REQ-EDITOR-221).
+        let outlined = session.outlined_entities();
+        if !session.show_grid && outlined.is_empty() {
             return;
         }
         let scale = pixels_per_point(shell.viewport.rect, self.size);
@@ -138,10 +139,10 @@ impl ViewportTarget {
                 .update(&self.queue, &session.camera, self.size, scale);
             self.draw_grid(&mut encoder);
         }
-        if !selection.is_empty() {
+        if !outlined.is_empty() {
             self.queue.submit([encoder.finish()]);
             let shape = &self.textures.shape;
-            self.scene.renderer().draw_depth_of(shape, selection);
+            self.scene.renderer().draw_depth_of(shape, &outlined);
             encoder = self.encoder();
             let targets = OutlineTargets {
                 shape,

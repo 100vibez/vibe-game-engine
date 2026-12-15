@@ -110,6 +110,7 @@ fn contents(
         collapsed: &state.collapsed,
         search: &search,
         flags: session.view_flags(),
+        types: session.component_types(),
     };
     let rows = rows::rows(document, &filter);
     tree::show(ui, session, state, &rows, &mut actions);

@@ -55,7 +55,7 @@ Contrast is the WCAG 2.2 ratio against the surface named. Targets: 4.5:1 for tex
 | `kind.folder` | `#D9A54A` | Folder icons | 7.7:1 |
 | `text.on-kind` | `#111214` (`bg.base`) | Text on a colour of a kind | 7.1:1 or more on each colour of a kind |
 
-Icons of a kind take a colour of their kind, each at least 3:1 on `bg.panel` (`kind.mesh` blue `#7FB0FF`, `kind.light` `state.warning`, `kind.camera` violet `#B48CF0`, `kind.sky` cyan `#6CC4E8`, `kind.character` `state.success`, `kind.material` pink `#E88BC4`, `kind.sound` `state.play`, `kind.texture` `state.success`, `kind.scene` the violet of cameras, `kind.other` `text.disabled`). The colour helps a glance; the icon's shape carries the meaning.
+Icons of a kind take a colour of their kind, each at least 3:1 on `bg.panel` (`kind.mesh` blue `#7FB0FF`, `kind.light` `state.warning`, `kind.camera` violet `#B48CF0`, `kind.sky` cyan `#6CC4E8`, `kind.character` `state.success`, `kind.material` pink `#E88BC4`, `kind.sound` `state.play`, `kind.texture` `state.success`, `kind.scene` the violet of cameras, `kind.gameplay` lime `#B5D55B` for triggers and the components of a game, `kind.physics` teal `#4CCFBF` for colliders, `kind.other` `text.disabled`). The colour helps a glance; the icon's shape carries the meaning. A game names the icon and the colour of the kind of its own components, from the icons of the editor and these colours ([ADR-0094](../decisions/ADR-0094-the-kind-of-a-component-of-a-game.md)).
 
 The selection outline in the viewport stays orange (`#FFA028`), which reads on both sky and ground; the gizmo keeps the axis colours.
 

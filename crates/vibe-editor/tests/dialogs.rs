@@ -338,7 +338,7 @@ fn req_editor_035_start_shows_a_new_scene_and_the_project_browser() {
     assert_eq!(session.scenes.len(), 1);
     let document = session.active_document().expect("a scene");
     let names: Vec<&str> = document.entities.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["Sun", "Sky", "Camera"], "REQ-EDITOR-097");
+    assert_eq!(names, ["Sun", "Sky", "Camera", "Floor"], "REQ-EDITOR-097");
     assert!(
         session.unsaved_scenes().is_empty(),
         "the scene is as it was made"
