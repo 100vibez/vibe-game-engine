@@ -10,7 +10,6 @@ use std::process::Command;
 
 use crate::diagnostics::DiagnosticJoiner;
 use crate::game_process::{GameLine, GameProcess, GameStream};
-use crate::project_build::take_cargo_messages;
 
 use super::activity::{Outcome, Seen};
 use super::build::BuildStep;
@@ -125,7 +124,7 @@ impl EditorSession {
         }
         match &mut run.purpose {
             Purpose::Build(step) => kept = step.take_messages(kept),
-            Purpose::Compile(compile) => kept = take_cargo_messages(&mut compile.built, kept),
+            Purpose::Compile(compile) => kept = compile.take_messages(kept),
             _ => {}
         }
         for line in kept {

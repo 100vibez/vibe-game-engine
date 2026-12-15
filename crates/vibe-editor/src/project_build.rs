@@ -8,6 +8,7 @@
 //! it built (ADR-0033).
 
 mod files;
+mod shaders;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -19,6 +20,7 @@ use crate::game_process::{GameLine, GameStream};
 pub use files::{
     copy_program, is_inside, prepare_staging, staging_folder, swap_in, write_build_project,
 };
+pub use shaders::{give_shader_sources, shader_sources_of};
 
 /// The folder of the build in the folder of the project.
 pub const BUILD_FOLDER: &str = "Build";

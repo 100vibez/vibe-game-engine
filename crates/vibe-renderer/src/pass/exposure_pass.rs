@@ -63,8 +63,8 @@ impl ExposurePass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = include_str!("../shaders/exposure.wgsl");
-        let module = shader::create_shader_module(device, source, "Exposure");
+        let source = shader_file!("exposure.wgsl");
+        let module = shader::create_shader_module(device, &source, "Exposure");
         let pipeline = |entry_point| {
             device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry_point),

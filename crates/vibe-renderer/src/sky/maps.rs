@@ -9,6 +9,7 @@ use wgpu::{BindGroup, Buffer, Device, Queue, Sampler, TextureFormat, TextureView
 
 use crate::brdf_lut::{f32_to_f16, BrdfLut};
 use crate::pbr::{create_ibl_bind_group, create_ibl_bind_group_layout};
+use crate::shader_files::{self, Record};
 use crate::work::{CountedDevice, CountedQueue};
 
 mod cube_map;
@@ -215,6 +216,8 @@ pub struct SkyMaps {
     groups: Option<Groups>,
     /// Tells the cube maps of the sky apart, which are made again for another size.
     sky_number: u64,
+    /// The shader files of the pipelines.
+    shaders: Record,
 }
 
 impl SkyMaps {
@@ -258,7 +261,8 @@ impl SkyMaps {
             &mirrored.view,
             &map_sampler,
         );
-        let pipelines = Pipelines::new(device);
+        let (pipelines, shaders) =
+            shader_files::made(device, "sky maps", || Pipelines::new(device));
         let air = AirTables::new(device, queue, &pipelines, &matt.view);
         let table = tables::table(device, "Sky Seen from the Ground", TABLE_SIZE);
         let params = device.make_buffer(&wgpu::BufferDescriptor {
@@ -271,6 +275,7 @@ impl SkyMaps {
             params,
             groups: None,
             sky_number: next_number(),
+            shaders,
             air,
             pipelines,
             picture_sampler: sampler(wgpu::AddressMode::Repeat),
@@ -294,6 +299,21 @@ impl SkyMaps {
             self.sky_number = next_number();
         }
         self.draw(device, queue, source);
+    }
+
+    /// Makes the pipelines and the tables of the air again when a shader file that they read
+    /// changed, in a program that reads its shaders from the sources (REQ-RND-074). Returns
+    /// whether they were made again: the maps are then to be drawn again ([`Self::update`]).
+    pub fn follow_shaders(&mut self, device: &Device, queue: &Queue) -> bool {
+        let make = || Pipelines::new(device);
+        let Some(pipelines) = shader_files::remade(device, "sky maps", &mut self.shaders, make)
+        else {
+            return false;
+        };
+        self.air = AirTables::new(device, queue, &pipelines, &self.matt.view);
+        self.pipelines = pipelines;
+        self.groups = None;
+        true
     }
 
     /// The sky itself.

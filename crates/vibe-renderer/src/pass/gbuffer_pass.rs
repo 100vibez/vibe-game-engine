@@ -47,9 +47,6 @@ pub const EMISSIVE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Depth format used for the GBuffer pass.
 pub const GBUFFER_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 
-/// Embedded GBuffer shader source.
-pub const GBUFFER_SHADER: &str = include_str!("../shaders/gbuffer.wgsl");
-
 struct GBufferPipeline {
     single_sided: RenderPipeline,
     /// For surfaces that are visible from both sides.
@@ -92,7 +89,8 @@ impl GBufferPipeline {
             immediate_size: 0,
         });
 
-        let shader_module = shader::create_material_shader(device, GBUFFER_SHADER, "GBuffer");
+        let shader_module =
+            shader::create_material_shader(device, &shader_file!("gbuffer.wgsl"), "GBuffer");
 
         // Deferred lighting needs two more pictures.
         let formats = [

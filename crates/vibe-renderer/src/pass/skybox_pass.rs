@@ -23,11 +23,8 @@ impl SkyboxPass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = concat!(
-            include_str!("../shaders/sky_table.wgsl"),
-            include_str!("../shaders/skybox.wgsl")
-        );
-        let module = shader::create_shader_module(device, source, "Skybox");
+        let source = [shader_file!("sky_table.wgsl"), shader_file!("skybox.wgsl")].concat();
+        let module = shader::create_shader_module(device, &source, "Skybox");
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Skybox"),
             layout: Some(&pipeline_layout),

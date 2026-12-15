@@ -34,7 +34,6 @@ use wgpu::{
 };
 
 use crate::objects::{create_objects_layout, DrawObject};
-use crate::shader;
 use crate::vertex::Vertex;
 
 use super::kept_bind_groups::KeptBindGroups;
@@ -43,8 +42,6 @@ use crate::work::CountedDevice;
 
 /// Depth format used for the prepass.
 pub const DEPTH_PREPASS_FORMAT: TextureFormat = TextureFormat::Depth32Float;
-/// Embedded depth prepass shader source.
-pub const DEPTH_PREPASS_SHADER: &str = include_str!("../shaders/depth_prepass.wgsl");
 
 struct DepthPrepassPipeline {
     single_sided: RenderPipeline,
@@ -78,8 +75,7 @@ impl DepthPrepassPipeline {
             immediate_size: 0,
         });
 
-        let shader_module =
-            shader::create_shader_module(device, DEPTH_PREPASS_SHADER, "Depth Prepass Shader");
+        let shader_module = shader_module!(device, "depth_prepass.wgsl", "Depth Prepass Shader");
 
         let create = |double_sided: bool| {
             device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {

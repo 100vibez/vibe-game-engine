@@ -115,7 +115,12 @@ impl SceneSky {
         };
         let is_here = |id| !matches!(stores.sky(id), Found::Waiting);
         let arrived = self.waiting && picture.is_some_and(is_here);
-        if wanted == self.shown && !arrived && self.maps.is_some() {
+        // A changed shader file, when the game reads them from the sources (REQ-RND-074).
+        let remade = self
+            .maps
+            .as_mut()
+            .is_some_and(|m| m.follow_shaders(device, queue));
+        if wanted == self.shown && !arrived && self.maps.is_some() && !remade {
             return;
         }
         let source = match &wanted {
