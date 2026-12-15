@@ -23,8 +23,9 @@ use winit::window::{CursorGrabMode, Window};
 ///
 /// [`App`](crate::App) adds the resource, a system of the phase `Input` that reads the focus
 /// and the keys from what the window reported, and a system of the phase `Collect` that tells
-/// the window. Without a window, only the state changes. While the cursor is grabbed, the
-/// motion of the mouse is in `Mouse::raw_delta` of `vibe-input`.
+/// the window. Without a window, only the state changes. While the cursor is grabbed, and
+/// only then, the window hands the motion of the mouse over, into `Mouse::raw_delta` of
+/// `vibe-input` (REQ-INPUT-018).
 #[derive(Debug, Clone)]
 pub struct CursorGrab {
     /// The game asked for the grab, and nothing gave the cursor back since.
