@@ -4,8 +4,8 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-15 |
-| Serves | Issue #920, step 1 of [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md); REQ-SCENE-046, REQ-SCENE-047, REQ-CORE-021, REQ-EDITOR-261, REQ-EDITOR-262. Issue #921, step 2: REQ-SCENE-048, REQ-CORE-022, REQ-EDITOR-264 ("Step 2: entities added and removed") |
-| Follows | [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) and [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md): version 3 of the channel, and version 4 with step 2 |
+| Serves | Issue #920, step 1 of [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md); REQ-SCENE-046, REQ-SCENE-047, REQ-CORE-021, REQ-EDITOR-261, REQ-EDITOR-262. Issue #921, step 2: REQ-SCENE-048, REQ-CORE-022, REQ-EDITOR-264 ("Step 2: entities added and removed"). Issue #922, step 3: REQ-SCENE-049, REQ-CORE-023, REQ-EDITOR-267 ("Step 3: the settings of the scene and the render settings of the project") |
+| Follows | [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) and [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md): version 3 of the channel, version 4 with step 2, and version 5 with step 3 |
 
 ## Context
 
@@ -58,7 +58,7 @@ Option 1 in each.
   | `{"Edit":{"scene":"…","changed":[{"id":"…","position":[1.0,0.0,2.0],"set":{"PointLight":{"intensity":8.0}}}]}}` | the changes of one undo step, an undo, a redo, or a frame of a gizmo drag |
 
 - **The comparison** is `SceneEdit::between(before, after)` in the scene crate (named `SceneChanges::between` in step 1, which gave the added and removed entities beside the edit): the entities that the spawner spawns of each, by id. An entity spawned in both gives an `EntityEdit` of the parts that differ (`EntityEdit::between`); one spawned only after is `added`, only before `removed`; an instance of another scene file is both. `EntityEdit::of_transform` gives the edit of a frame of a drag, for the dragged entities only. The editor's Viewport (`SceneRenderer::show`) uses the same comparison for its moves.
-- **The application** is `SceneSpawner::apply_edit`, through the registry of the world: an entity by its id in `EntityIdMap`, an entity of an instance by its derived id; the name, the tags, the parent (with `ParentId` and `ChildrenIds` as the spawner links them), each part of the transform, and each component: its data in the world, as its type writes it, patched and read again with `ComponentRegistry::spawn_reporting`, with the `EntityIdMap` of the world for its `EntityRef`s; a removal by `ComponentRegistry::remove_component`. `ComponentRegistry::component_value` and `ComponentRegistry::is_writable` are new. What cannot be applied is an `EditWarning` and the rest applies: an entity that is not in the world (once per entity in the game's output), a parent that is not, an unknown component, data that the type cannot read, a field that it does not have, a setting of the scene (step 3), and a type that cannot be read back.
+- **The application** is `SceneSpawner::apply_edit`, through the registry of the world: an entity by its id in `EntityIdMap`, an entity of an instance by its derived id; the name, the tags, the parent (with `ParentId` and `ChildrenIds` as the spawner links them), each part of the transform, and each component: its data in the world, as its type writes it, patched and read again with `ComponentRegistry::spawn_reporting`, with the `EntityIdMap` of the world for its `EntityRef`s; a removal by `ComponentRegistry::remove_component`. `ComponentRegistry::component_value` and `ComponentRegistry::is_writable` are new. What cannot be applied is an `EditWarning` and the rest applies: an entity that is not in the world (once per entity in the game's output), a parent that is not, an unknown component, data that the type cannot read, a field that it does not have, a setting of the scene named as a component (since step 3 the settings that the engine reads travel apart, see "Step 3"), and a type that cannot be read back.
 - **A field whose value after is `null` inside an object** is removed by a merge patch (RFC 7386, section 1); the type then reads it as a field that is left out, which for an `Option` is `None`. The components of the engine write no `null` but for an `Option` that is `None`.
 - **Entities added, removed, enabled and disabled** were not sent in step 1, and the editor said in the Console that the running game shows them from the next Play. Step 2 sends them: see "Step 2: entities added and removed".
 - **The editor** compares the scene before and after each change that goes through `EditorSession::execute_command`, `undo` and `redo`, while the game plays in the Viewport, and sends the edit; a gizmo drag sends the transforms of the dragged entities at each frame of the drag, and its end records one undo step, which sends nothing more. The game applies an `Edit` between two frames, as it applies `Size`.
@@ -71,7 +71,7 @@ Option 1 in each.
 - Undo during Play goes back to the start of the Play, not further; after Stop, Undo goes on into the steps of before Play.
 - Enabling or disabling an entity, adding, removing, duplicating and pasting reach the game since step 2.
 - The gizmo is not drawn over the game in the Viewport (REQ-EDITOR-250, criterion 3), so during Play an entity is moved with the fields of the Inspector, whose drag sends at each frame as a gizmo drag does. A gizmo over the game would need the game's camera in the editor.
-- The settings of the scene (ambient light, fog) are warnings in the game until step 3.
+- The settings of the scene (ambient light, fog) were warnings in the game until step 3, which sends them in the edit's `settings`.
 - `ToGame` has a variant more; a change of `SceneEdit` changes `CHANNEL_VERSION`.
 
 ## Step 2: entities added and removed
@@ -123,3 +123,61 @@ Option 1 in each.
 - A change of the changes that an instance makes to its source now reaches the game too, value by value.
 - A game that changed to another scene no longer gets added entities; their warning says why.
 - Edits of a scene file that the game put in as an instance, which would reach every instance, remain a study of ADR-0115.
+
+## Step 3: the settings of the scene and the render settings of the project
+
+Issue #922. Checked on `feat/921-live-add-remove` at 40f8595a (pull request #962, step 2, not yet merged), on top of `develop` at ed75a622. What the code gives:
+
+- **The settings of a scene are components of an entity in the file, and resources in the game.** The built-in registry names `AmbientLight` and `FogSettings` as settings (`register_setting`); the spawner leaves them out of the entity, and the game puts each into a resource of its world from the first spawned entity of the scene's own entities on which it reads (`insert_scene_settings`, `crates/vibe-engine/src/scene_settings.rs`; the same for a runtime scene). No other name is a setting of the engine. A game may register a setting of its own, which its own code reads.
+- **Step 1 compared a setting as a component of its entity**, and the game answered with `EditProblem::Setting`: "a change of it reaches the game at the next Play". Removing or disabling the entity that carries the settings left the resources as they were.
+- **The renderer reads the resources at each frame** (`extract_scene_data`): no ambient light without the resource, and the fog's settings when it is there.
+- **The render settings of the project** are `RenderChoices` in `Config/Rendering.json` (ADR-0045). A game puts them into the slots of the configuration of its code with `RenderChoices::apply_to` when it starts (`Game::take_render_config`), which keeps the game's features, the output and the debug settings. The game draws with `RenderConfigResource`, and builds its frame again at the next frame when it changed (`render_frame`). The Project Settings write the file at each change (`EditorSession::set_render_choices`), and the editor's Viewport draws with the defaults and a note when the renderer refuses the choices (`RenderConfig::validate`).
+
+### Options considered
+
+**How a setting of the scene travels.**
+
+1. **Whole, in a field `settings` of the edit**: for each setting of the scene that differs, its data after the change as the scene gives it (the first spawned entity of the scene's own that has it), `null` when the scene has none. The comparison takes the settings out of the changes of the entities. The game reads each by the rules of the spawn and puts it into its resource, or removes the resource for `null`.
+2. **As a merge patch in the change of its entity**, as step 1 had it, merged into the resource by the game. The game would have to know which entity gives the resource; when that entity is removed or disabled, the setting of the next one is data that the game does not have.
+3. **A message of its own** (`ToGame::Settings`). ADR-0115 decided that the settings travel in `Edit`; and a deleted entity with the settings, or its Undo, would be two messages for one step.
+
+**Which settings.**
+
+1. **Those that the engine reads**, `SCENE_SETTINGS` of the scene crate, which the built-in registry registers as settings. A setting that a game registered stays a change of its entity, and the game warns that it reaches it at the next Play, as in step 1: its code read it when it spawned the scene, and the engine cannot put it anywhere.
+2. **Every setting of the registry of the game.** The editor does not have it: it knows the game's components from `Components.vtypes` (ADR-0028), which does not say which names are settings, and the engine could not apply them.
+
+**How the render settings travel.**
+
+1. **`ToGame::RenderChoices` with the choices whole**, which the game puts into the slots of its `RenderConfigResource` with `apply_to`, as it does with the file when it starts. Choices that the renderer refuses are a warning, and the game draws as before.
+2. **A message that tells the game to read the file again.** The game reads a file between two frames; a game started without the project's folder, or with the editor's choices not yet written, would read other choices.
+3. **The whole `RenderConfig`.** The editor does not know the features that the game added in code, nor its output; they would be lost.
+
+**Choices that the renderer refuses.** The editor's Viewport draws them with the engine's defaults and says so; the game keeps what it draws with and writes a warning, which the Console shows: a running game whose frame changes to the defaults would show a frame that the user did not choose.
+
+**A game in a window of its own** has no channel. A change of the render settings is written to the file, and a notice says that the game gets it at the next Play.
+
+**The version of the channel.** A game of version 4 reads an edit with `settings` and leaves them out without a word, while the editor no longer warns about it; and it cannot read `RenderChoices`, which it writes to its log as a line that is not a message. So the version is 5, and the editor refuses a game of version 4, which Play builds anew.
+
+### Decision
+
+Option 1 in each.
+
+- **`SceneEdit::settings`**, a map from the name of a setting to its data whole or `null`, left out of the JSON when empty, after `changed`; the game applies it after the entities:
+
+  | From the editor (`ToGame`) | |
+  |---|---|
+  | `{"Edit":{"scene":"…","settings":{"FogSettings":{"enabled":true,"density":0.05},"AmbientLight":null}}}` | the settings of the scene that a change changed |
+  | `{"RenderChoices":{"surface":"Deferred",…,"bloom":false,…}}` | the render settings of the project, whole |
+
+- **The comparison**: `SceneEdit::between` and `between_with_instances` take the names of `SCENE_SETTINGS` out of `set` and `remove` of each changed entity, leave out an entity that changed nothing else, and compare `scene_settings` of the documents before and after (their own entities, not those of instances). An added entity keeps its data whole, settings among them, as the spawner leaves them out.
+- **The game**: `Edits::apply` puts the edit on the world, then the settings (`apply_edited_settings`): `read_edited_setting` reads each with the rules of `read_setting`; a field that the type does not have, data that it cannot read and a name that the engine does not know are each a `SettingWarning`, written as "An edit of the scene: …". `ToGame::RenderChoices` goes through `RenderConfigResource::apply_choices`, which validates the configuration before it takes it.
+- **The editor**: `EditorSession::set_render_choices` sends the choices to the game in the Viewport, or keeps the last until the game's hello; with the game in its own window it gives the notice.
+- **`CHANNEL_VERSION` is 5.**
+
+### Consequences
+
+- The fog, the ambient light and the frame of the renderer (bloom, shadows, smoothing, exposure, tonemapping) can be tuned in the game's picture during Play; a change is in the next frame, with no build.
+- Deleting or disabling the entity that carries the settings takes them from the game, as a Play would.
+- A setting that a game registered still reaches the game at the next Play.
+- Render settings that the renderer refuses are drawn differently in the editor's Viewport (the defaults) and in the game (as before); both say so.
+- The Inspector has no way to add the fog or the ambient light to an entity of a scene that has neither (they are settings, not components that the Add Component menu offers); a scene file that has them can be changed. That is outside this step.

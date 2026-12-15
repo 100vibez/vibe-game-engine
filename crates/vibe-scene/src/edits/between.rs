@@ -21,8 +21,20 @@ impl SceneEdit {
     /// [`SceneEdit::removed`], in the order of the document before. An instance whose scene
     /// changed is both: the running game spawns it again. The entities that an instance
     /// puts in are not looked at; [`SceneEdit::between_with_instances`] does.
+    ///
+    /// The settings of the scene ([`SCENE_SETTINGS`](super::SCENE_SETTINGS)) are not
+    /// changes of an entity: those that differ are in [`SceneEdit::settings`], whole, as
+    /// [`scene_settings`](super::scene_settings) gives them.
     #[must_use]
     pub fn between(before: &SceneDocument, after: &SceneDocument) -> Self {
+        let mut edit = Self::between_entities(before, after);
+        edit.take_settings(before, after);
+        edit
+    }
+
+    /// The comparison of [`SceneEdit::between`], with the settings of the scene left in the
+    /// changes of the entities that carry them.
+    fn between_entities(before: &SceneDocument, after: &SceneDocument) -> Self {
         let old: HashMap<Uuid, &EntityData> = spawned(before);
         let mut edit = Self {
             scene: after.id,
@@ -59,7 +71,8 @@ impl SceneEdit {
     /// derived ids, and one that is removed takes them along; a change of an instance's
     /// changes to its source (REQ-SCENE-020) is a change of the entities that it puts in;
     /// and an instance whose scene changed keeps its entity and changes the entities under
-    /// it.
+    /// it. The settings of the scene are those of its own entities, as
+    /// [`SceneEdit::between`] gives them.
     ///
     /// # Errors
     ///
@@ -70,9 +83,10 @@ impl SceneEdit {
         after: &SceneDocument,
         sources: &SceneSources,
     ) -> Result<Self, SceneError> {
-        let before = put_in(before, sources)?;
-        let after = put_in(after, sources)?;
-        Ok(Self::between(&before, &after))
+        let (put_before, put_after) = (put_in(before, sources)?, put_in(after, sources)?);
+        let mut edit = Self::between_entities(&put_before, &put_after);
+        edit.take_settings(before, after);
+        Ok(edit)
     }
 }
 

@@ -26,7 +26,7 @@ The spawn of the scene of Play is the spawn of the scene that was given to `Game
 3. A disabled entity is removed, and enabled again it is back with the values of the scene.
 4. A child of a removed parent goes with it, and so does an entity that the game made under it.
 5. An added instance brings the entities that it puts in, by their derived ids, each under its parent.
-6. `CHANNEL_VERSION` is 4, and a hello of version 3 is refused with a message that says to build the game.
+6. `CHANNEL_VERSION` is 4 or later (5 since REQ-CORE-023), and a hello of version 3 is refused with a message that says to build the game.
 
 ## Verification
 

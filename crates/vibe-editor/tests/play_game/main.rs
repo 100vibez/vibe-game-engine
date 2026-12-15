@@ -27,6 +27,7 @@ mod background;
 mod cargo;
 mod live_edits;
 mod live_entities;
+mod live_settings;
 mod progress;
 #[cfg(target_os = "macos")]
 mod shared_frames;

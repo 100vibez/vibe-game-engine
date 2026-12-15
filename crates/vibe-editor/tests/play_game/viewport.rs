@@ -33,6 +33,10 @@ const INPUTS: &str = "inputs.txt";
 /// The file into which the games write each edit of the scene, as a line of JSON.
 pub(super) const EDITS: &str = "edits.txt";
 
+/// The file into which the games write the render settings that they get, each as a line of
+/// JSON.
+pub(super) const RENDER_CHOICES: &str = "render_choices.txt";
+
 // The programs of the game. Run as tests of their own, they do nothing.
 
 /// Plays for the Viewport until the editor closes the channel.
@@ -65,10 +69,11 @@ fn connect() -> Option<Link<ToEditor, ToGame>> {
 
 /// Answers the editor as a game does: frames of [`COLOUR`] at each size, a new frame each
 /// time the last was taken; each report of input on a line of [`INPUTS`], each edit on a line
-/// of [`EDITS`].
+/// of [`EDITS`], and the render settings on a line of [`RENDER_CHOICES`].
 fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
     let mut inputs = std::fs::File::create(INPUTS).expect("the file of the inputs");
     let mut edits = std::fs::File::create(EDITS).expect("the file of the edits");
+    let mut choices = std::fs::File::create(RENDER_CHOICES).expect("the file of the choices");
     let mut frames = None;
     loop {
         let message = match link.receive(PATIENCE) {
@@ -92,6 +97,10 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             ToGame::Taken { slot, .. } => hand_over(link, frames.as_ref(), 1 - slot),
             ToGame::Input(report) => {
                 writeln!(inputs, "{report:?}").expect("written");
+            }
+            ToGame::RenderChoices(got) => {
+                let line = serde_json::to_string(&got).expect("the choices are written");
+                writeln!(choices, "{line}").expect("written");
             }
             ToGame::Edit(edit) => {
                 let line = serde_json::to_string(&edit).expect("the edit is written");
