@@ -79,6 +79,7 @@ impl Axes {
             anchor: [0.5; 2],
             rect: rect.map(|number| u16::try_from(number).unwrap_or(u16::MAX)),
             color,
+            picture: 0,
         }
     }
 }

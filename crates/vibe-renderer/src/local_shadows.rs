@@ -3,6 +3,7 @@
 //! Every shadow-casting spot light uses one layer of a depth texture array, and
 //! every point light uses six, one for each direction. Layers go to the lights
 //! nearest to the camera first; lights that get none are drawn without shadows.
+//! For an orthographic camera, nearest is nearest to the line of its view.
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -59,11 +60,16 @@ impl LocalShadowUniform {
 ///
 /// `lamps` has the point lights first and then the spot lights, in the same order. It gets
 /// the number of each light's first layer plus one, or zero for no shadow.
+///
+/// Layers go first to the lights nearest to the camera: to its position in perspective, and
+/// to the line of its view for an orthographic camera, whose view is `parallel`. How far back
+/// such a camera stands then changes nothing (REQ-RND-058).
 pub fn assign_local_shadows(
     lamps: &mut [LampUniform],
     point_lights: &[(Vec3, PointLight)],
     spot_lights: &[(Vec3, SpotLight)],
     camera_position: Vec3,
+    parallel: Option<Vec3>,
 ) -> Vec<Mat4> {
     enum Caster {
         Point(usize),
@@ -81,11 +87,13 @@ pub fn assign_local_shadows(
         .filter(|(_, (_, light))| light.cast_shadows)
         .map(|(index, (position, _))| (*position, Caster::Spot(index)));
     let mut casters: Vec<_> = points.chain(spots).collect();
-    casters.sort_by(|(a, _), (b, _)| {
-        camera_position
-            .distance_squared(*a)
-            .total_cmp(&camera_position.distance_squared(*b))
-    });
+    let distance = |place: Vec3| match parallel {
+        Some(along) => (place - camera_position)
+            .reject_from(along)
+            .length_squared(),
+        None => camera_position.distance_squared(place),
+    };
+    casters.sort_by(|(a, _), (b, _)| distance(*a).total_cmp(&distance(*b)));
 
     let mut matrices = Vec::new();
     for (position, caster) in casters {
@@ -175,7 +183,7 @@ mod tests {
         let spot = SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 5.0, 0.5).with_shadows(true);
         let spots = [(Vec3::X * 2.0, spot)];
         let mut lamps = lamps(&points, &spots);
-        let matrices = assign_local_shadows(&mut lamps, &points, &spots, Vec3::ZERO);
+        let matrices = assign_local_shadows(&mut lamps, &points, &spots, Vec3::ZERO, None);
 
         assert_eq!(matrices.len(), 7);
         assert_eq!(lamps[0].color[3], 0.0);
@@ -200,10 +208,43 @@ mod tests {
             })
             .collect();
         let mut lamps = lamps(&points, &[]);
-        let matrices = assign_local_shadows(&mut lamps, &points, &[], Vec3::ZERO);
+        let matrices = assign_local_shadows(&mut lamps, &points, &[], Vec3::ZERO, None);
 
         assert_eq!(matrices.len(), MAX_LOCAL_SHADOW_LAYERS);
         assert_eq!(lamps[0].color[3], 0.0);
         assert_eq!(lamps[5].color[3], 1.0);
+    }
+
+    // REQ-RND-058, criterion 8
+    #[test]
+    fn req_rnd_058_an_orthographic_camera_gives_the_same_lights_layers_from_any_distance() {
+        // Six point lights for four places: two in the middle of the view, deep in the scene,
+        // and four to the side, near the camera.
+        let places = [
+            Vec3::new(0.0, 0.0, -20.0),
+            Vec3::new(1.0, 0.0, -25.0),
+            Vec3::new(6.0, 0.0, 3.0),
+            Vec3::new(-6.0, 0.0, 3.0),
+            Vec3::new(0.0, 6.0, 3.0),
+            Vec3::new(0.0, -6.0, 3.0),
+        ];
+        let light = PointLight::new(Vec3::ONE, 5.0).with_shadows(true);
+        let points = places.map(|place| (place, light.clone()));
+        let layers = |back: f32| {
+            let mut lamps = lamps(&points, &[]);
+            let eye = Vec3::Z * back;
+            assign_local_shadows(&mut lamps, &points, &[], eye, Some(Vec3::Z));
+            lamps
+                .iter()
+                .map(|lamp| lamp.color[3] > 0.0)
+                .collect::<Vec<_>>()
+        };
+        let near = layers(10.0);
+        assert_eq!(
+            &near[..2],
+            [true, true],
+            "the middle of the view comes first"
+        );
+        assert_eq!(layers(500.0), near);
     }
 }

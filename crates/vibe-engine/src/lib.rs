@@ -64,6 +64,10 @@ pub mod ui;
 // Re-export commonly used render types
 pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSettings, RenderState};
 
+// The channel to the editor, for a game that it plays in its Viewport (ADR-0103)
+pub mod editor_channel;
+pub use editor_channel::EDITOR_CHANNEL;
+
 // Game builder for scene-driven development
 mod game;
 pub use game::write_render_choices;

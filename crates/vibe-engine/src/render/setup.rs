@@ -12,8 +12,9 @@ use vibe_core::{PendingResize, Phase};
 use crate::asset_loading::Stores;
 use crate::asset_queue::{AssetBudget, AssetQueue};
 use crate::core::WindowHandle;
+use crate::editor_channel::{PlayInEditor, FRAME_FORMAT};
 
-use super::extraction::extract_scene_data;
+use super::extraction::{extract_scene_data, ExtractedSceneData};
 use super::state::RenderState;
 
 mod surface_watch;
@@ -24,7 +25,9 @@ const HIDDEN_FRAME: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// Sets up the render graph-based renderer for the Game builder.
 ///
-/// This replaces `setup_auto_render` with a modular render graph approach.
+/// This replaces `setup_auto_render` with a modular render graph approach. The renderer
+/// draws into the window, or, for a game that the editor plays in its Viewport, into the
+/// frames that it hands to the editor (REQ-CORE-019).
 pub fn setup_renderer(app: &mut crate::core::App) {
     let mut render_initialized = false;
     let mut surface_watch = SurfaceWatch::default();
@@ -35,50 +38,115 @@ pub fn setup_renderer(app: &mut crate::core::App) {
     app.add_system_in(Phase::Draw, move |world: &mut World| {
         // Initialize renderer on first frame
         if !render_initialized {
-            if let Some(window_handle) = world.get_resource::<WindowHandle>() {
-                let config = world
-                    .get_resource::<RenderConfigResource>()
-                    .cloned()
-                    .unwrap_or_default();
-                let textures = world
-                    .get_resource::<TextureSettings>()
-                    .cloned()
-                    .unwrap_or_default();
-                let vsync = world
-                    .get_resource::<vibe_core::WindowConfig>()
-                    .is_none_or(|window| window.vsync);
-                match RenderState::new(window_handle.window(), config.0, &textures) {
-                    Ok(mut state) => {
-                        state.context.set_vsync(vsync);
-                        world.insert_resource(state);
-                        render_initialized = true;
-                        log::info!("RenderGraph-based renderer initialized");
-                    }
-                    Err(e) => {
-                        log::error!("Failed to initialize renderer: {}", e);
-                        return;
-                    }
-                }
-            }
+            render_initialized = start_renderer(world);
             return;
         }
-
-        // Handle resize from window events
-        if let Some(pending_resize) = world.get_resource::<PendingResize>().copied() {
-            let (width, height) = (pending_resize.0, pending_resize.1);
-            if width > 0 && height > 0 {
-                if let Some(mut state) = world.get_resource_mut::<RenderState>() {
-                    log::debug!("Handling resize to {}x{}", width, height);
-                    state.context.resize(width, height);
-                    state.resize(width, height);
-                }
-            }
-            world.remove_resource::<PendingResize>();
-        }
-
-        // Render frame
+        resize_if_asked(world);
         render_frame(world, &mut surface_watch);
     });
+}
+
+/// Makes the renderer, for the window or for the editor's frames, once there is one of them.
+/// Returns whether it was made.
+fn start_renderer(world: &mut World) -> bool {
+    let config = world
+        .get_resource::<RenderConfigResource>()
+        .cloned()
+        .unwrap_or_default();
+    let textures = world
+        .get_resource::<TextureSettings>()
+        .cloned()
+        .unwrap_or_default();
+    let made = if let Some(window_handle) = world.get_resource::<WindowHandle>() {
+        let vsync = world
+            .get_resource::<vibe_core::WindowConfig>()
+            .is_none_or(|window| window.vsync);
+        RenderState::new(window_handle.window(), config.0, &textures).map(|mut state| {
+            state.context.set_vsync(vsync);
+            state
+        })
+    } else if let Some(size) = world
+        .get_resource::<PlayInEditor>()
+        .and_then(PlayInEditor::size)
+    {
+        state_without_window(size, config.0, &textures)
+    } else {
+        return false;
+    };
+    match made {
+        Ok(state) => {
+            world.insert_resource(state);
+            log::info!("RenderGraph-based renderer initialized");
+            true
+        }
+        Err(e) => {
+            log::error!("Failed to initialize renderer: {}", e);
+            false
+        }
+    }
+}
+
+/// A render state without a window, that draws pictures of the size `size` in the format of
+/// the editor's frames.
+fn state_without_window(
+    (width, height): (u32, u32),
+    config: vibe_renderer::RenderConfig,
+    textures: &TextureSettings,
+) -> Result<RenderState, String> {
+    let context = pollster::block_on(vibe_renderer::RenderContext::new_headless(width, height));
+    let mut context = context.map_err(|e| format!("Failed to create render context: {e}"))?;
+    context.surface_config.format = FRAME_FORMAT;
+    RenderState::from_context(context, config, textures)
+}
+
+/// Follows a new size of the window, or of the editor's Viewport.
+fn resize_if_asked(world: &mut World) {
+    let Some(PendingResize(width, height)) = world.get_resource::<PendingResize>().copied() else {
+        return;
+    };
+    world.remove_resource::<PendingResize>();
+    if width == 0 || height == 0 {
+        return;
+    }
+    if let Some(mut state) = world.get_resource_mut::<RenderState>() {
+        log::debug!("Handling resize to {}x{}", width, height);
+        state.context.resize(width, height);
+        state.resize(width, height);
+    }
+}
+
+/// What a frame draws into: the texture of the window's surface, or a frame for the editor.
+enum Target {
+    Surface(wgpu::SurfaceTexture),
+    Frame(wgpu::Texture),
+}
+
+impl Target {
+    fn texture(&self) -> &wgpu::Texture {
+        match self {
+            Self::Surface(output) => &output.texture,
+            Self::Frame(texture) => texture,
+        }
+    }
+
+    /// Shows the picture in the window. A frame for the editor is handed over afterwards.
+    fn present(self, queue: &wgpu::Queue) {
+        if let Self::Surface(output) = self {
+            queue.present(output);
+        }
+    }
+}
+
+/// What a frame draws, taken from the world before the render state leaves it.
+struct FrameWork {
+    pipeline_config: Option<RenderConfigResource>,
+    /// The frame for the editor, when the game plays in its Viewport.
+    handed: Option<wgpu::Texture>,
+    window: Option<WindowHandle>,
+    scene_data: ExtractedSceneData,
+    delta_time: f32,
+    capture_request: Option<RenderCaptureRequest>,
+    copy_budget: std::time::Duration,
 }
 
 /// Renders a frame using the render graph pipeline.
@@ -94,55 +162,112 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
             .map_or(&state.pipeline_config, |c| &c.0);
         view_size(config, state.dimensions())
     };
-
+    let (slot, handed) = match editor_frame(world) {
+        Ok(handed) => handed.unzip(),
+        Err(error) => {
+            log::error!("No frame for the editor: {error}");
+            return;
+        }
+    };
     let window = world.get_resource::<WindowHandle>().cloned();
     note_display(world, window.as_ref());
-
-    let scene_data = extract_scene_data(world, size);
-    let delta_time = world
-        .get_resource::<vibe_core::Time>()
-        .map(|t| t.delta_secs())
-        .unwrap_or(0.016);
-
-    let capture_request = world.get_resource::<RenderCaptureRequest>().cloned();
-    let copy_budget = copy_budget(world);
-
+    let work = FrameWork {
+        pipeline_config,
+        handed,
+        window,
+        scene_data: extract_scene_data(world, size),
+        delta_time: world
+            .get_resource::<vibe_core::Time>()
+            .map_or(0.016, |t| t.delta_secs()),
+        capture_request: world.get_resource::<RenderCaptureRequest>().cloned(),
+        copy_budget: copy_budget(world),
+    };
     // The render state leaves the world while it draws, so that it can read the stores of
     // the assets.
     let captured = world.resource_scope(|world, mut render_state: Mut<RenderState>| {
-        let render_state = &mut *render_state;
-        if let Some(config) = pipeline_config {
-            if render_state.update_pipeline_config(config.0) {
-                render_state.rebuild_pipeline();
-            }
-        }
-
-        let output = acquire_texture(render_state, window.as_ref(), surface_watch)?;
-        let view = output
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-
-        let stores = Stores::of(world);
-        render_state.take_copies_within(copy_budget);
-        if let Err(err) = render_state.render_graph_frame(&view, &scene_data, stores, delta_time) {
-            log::warn!("Render graph execution error: {}", err);
-        }
-        note_copies(world, render_state.pending_copies());
-        note_undecoded(world, render_state.take_undecoded());
-
-        let frame = render_state.frame_index();
-        let wanted = capture_request.filter(|request| request.should_capture(frame));
-        let captured = wanted.map(|request| capture(render_state, &output.texture, &request));
-
-        render_state.context.queue.present(output);
-        render_state.next_frame();
-        captured
+        draw(world, &mut render_state, work, surface_watch)
     });
-
+    if let Some(slot) = slot {
+        hand_over(world, slot);
+    }
     if captured == Some(true) {
-        if let Some(mut resource) = world.get_resource_mut::<RenderCaptureRequest>() {
-            resource.captured = true;
+        note_captured(world);
+    }
+}
+
+/// Draws the frame of `work` with `render_state`, and shows it in the window. Returns whether
+/// the picture of a request was written, if one was asked for in this frame.
+fn draw(
+    world: &mut World,
+    render_state: &mut RenderState,
+    work: FrameWork,
+    surface_watch: &mut SurfaceWatch,
+) -> Option<bool> {
+    if let Some(config) = work.pipeline_config {
+        if render_state.update_pipeline_config(config.0) {
+            render_state.rebuild_pipeline();
         }
+    }
+    let output = match work.handed {
+        Some(texture) => Target::Frame(texture),
+        None => {
+            let window = work.window.as_ref();
+            Target::Surface(acquire_texture(render_state, window, surface_watch)?)
+        }
+    };
+    let view = output
+        .texture()
+        .create_view(&wgpu::TextureViewDescriptor::default());
+
+    let stores = Stores::of(world);
+    render_state.take_copies_within(work.copy_budget);
+    let drawn = render_state.render_graph_frame(&view, &work.scene_data, stores, work.delta_time);
+    if let Err(err) = drawn {
+        log::warn!("Render graph execution error: {}", err);
+    }
+    note_copies(world, render_state.pending_copies());
+    note_undecoded(world, render_state.take_undecoded());
+
+    let frame = render_state.frame_index();
+    let wanted = work
+        .capture_request
+        .filter(|request| request.should_capture(frame));
+    let captured = wanted.map(|request| capture(render_state, output.texture(), &request));
+
+    output.present(&render_state.context.queue);
+    render_state.next_frame();
+    captured
+}
+
+/// Notes that the picture of the request was written.
+fn note_captured(world: &mut World) {
+    if let Some(mut resource) = world.get_resource_mut::<RenderCaptureRequest>() {
+        resource.captured = true;
+    }
+}
+
+/// The frame for the editor that this frame draws into, and its slot; `None` for a game
+/// with a window.
+fn editor_frame(world: &mut World) -> Result<Option<(u32, wgpu::Texture)>, String> {
+    if !world.contains_resource::<PlayInEditor>() {
+        return Ok(None);
+    }
+    world.resource_scope(|world, mut play: Mut<PlayInEditor>| {
+        let state = world.get_resource::<RenderState>().ok_or("no renderer")?;
+        play.target(&state.context.device, state.dimensions())
+            .map(Some)
+    })
+}
+
+/// Hands the frame of `slot`, which this frame drew, over to the editor.
+fn hand_over(world: &mut World, slot: u32) {
+    let handed = world.resource_scope(|world, mut play: Mut<PlayInEditor>| {
+        let state = world.resource::<RenderState>();
+        let (device, queue) = (&state.context.device, &state.context.queue);
+        play.hand_over(device, queue, slot)
+    });
+    if let Err(error) = handed {
+        log::error!("The frame cannot be handed to the editor: {error}");
     }
 }
 
@@ -159,7 +284,13 @@ fn copy_budget(world: &World) -> std::time::Duration {
 /// Writes the scale of the display and the size of the picture of this frame into the world.
 /// Both are read in every frame: the window can move to another display.
 fn note_display(world: &mut World, window: Option<&WindowHandle>) {
-    let scale_factor = window.map_or(1.0, |handle| handle.window().scale_factor() as f32);
+    let scale_factor = match window {
+        Some(handle) => handle.window().scale_factor() as f32,
+        // The scale of the editor, for a game that it plays in its Viewport.
+        None => world
+            .get_resource::<PlayInEditor>()
+            .map_or(1.0, PlayInEditor::scale),
+    };
     DisplayScale(scale_factor).put_into(world);
     let size = world
         .get_resource::<RenderState>()

@@ -81,7 +81,6 @@
     "crates/vibe-assets/src/gltf_loader/tests.rs": 1,
     "crates/vibe-assets/src/gpu_texture/importer.rs": 1,
     "crates/vibe-assets/src/registry.rs": 3,
-    "crates/vibe-engine/src/render/setup.rs": 3,
     "crates/vibe-input/src/action.rs": 9,
     "crates/vibe-renderer/src/gi/proxy.rs": 1,
     "crates/vibe-renderer/src/graph/compiler.rs": 16,

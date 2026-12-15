@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use xxhash_rust::xxh3::{xxh3_128, xxh3_64};
 
-use super::{ktx2_file, normal_angle, GpuTexture, MipChain, TextureContent, TextureEncoder};
+use super::mipmaps::full_size;
+use super::{ktx2_file, normal_angle, widen, GpuTexture, MipChain, TextureContent, TextureEncoder};
 use crate::texture::{Texture, TextureError, TextureLoader};
 use crate::{NormalGreen, PictureCompression, PictureSettings};
 
@@ -101,6 +102,58 @@ impl TextureImporter {
                 })
             })
             .collect())
+    }
+
+    /// Prepares a roughness texture whose smaller sizes get the spread of the directions of
+    /// the normal map of the same material (ADR-0098). Each source comes with the settings of
+    /// its picture. When the sizes do not fit, the texture is that of [`Self::import`], and
+    /// the log says why.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if an image cannot be decoded.
+    pub fn import_roughness(
+        &self,
+        name: &str,
+        (roughness, settings): (&[u8], PictureSettings),
+        normals: &[u8],
+    ) -> Result<GpuTexture, TextureError> {
+        let content = TextureContent::MetallicRoughness;
+        let file = self.roughness_file(roughness, normals, settings);
+        if let Some(kept) = file
+            .as_ref()
+            .and_then(|file| read_kept(file, content, settings))
+        {
+            return Ok(kept);
+        }
+        let image = TextureLoader::load_from_bytes(roughness)?;
+        let mut chain = MipChain::new(image.size(), image.data(), content);
+        if settings.generate_mips {
+            let normals = TextureLoader::load_from_bytes(normals)?;
+            let full = full_size(normals.size(), normals.data(), TextureContent::Normal);
+            if let Err(mismatch) = widen(&mut chain, &full) {
+                log::info!("Roughness '{name}' gets no spread of its normal map: {mismatch}");
+            }
+        }
+        let (texture, is_final) = self.compress(name, chain, settings);
+        if let Some(file) = file.filter(|_| is_final) {
+            self.keep(&file, &texture);
+        }
+        Ok(texture)
+    }
+
+    /// The file of a roughness texture with the spread of a normal map, if files are used.
+    fn roughness_file(
+        &self,
+        roughness: &[u8],
+        normals: &[u8],
+        settings: PictureSettings,
+    ) -> Option<PathBuf> {
+        let content = [TextureContent::MetallicRoughness];
+        let plain = self.files(roughness, &content, settings).pop().flatten()?;
+        let stem = plain.file_stem()?.to_string_lossy().into_owned();
+        let with = format!("{stem}-spread-of-{:032x}.ktx2", xxh3_128(normals));
+        Some(plain.with_file_name(with))
     }
 
     /// What compresses a picture with these settings.

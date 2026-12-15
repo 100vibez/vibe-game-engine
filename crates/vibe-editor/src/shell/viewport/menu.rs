@@ -3,6 +3,7 @@
 use crate::session::{EditorSession, NewEntity};
 
 use super::super::actions::copy_entities;
+use super::markers::MarkerLink;
 use super::{pick, View};
 
 /// What the context menu remembers while it is open.
@@ -30,14 +31,14 @@ impl MenuState {
     pub(super) fn show(
         &mut self,
         response: &egui::Response,
-        view: &View,
+        (view, markers): (&View, &MarkerLink),
         session: &mut EditorSession,
     ) {
         if session.active_document().is_none() {
             return;
         }
         if response.secondary_clicked() {
-            self.on_entity = select_under_pointer(response, view, session);
+            self.on_entity = select_under_pointer(response, (view, markers), session);
         }
         let mut choice = None;
         let on_entity = self.on_entity;
@@ -52,13 +53,13 @@ impl MenuState {
 /// there is an entity under the pointer.
 fn select_under_pointer(
     response: &egui::Response,
-    view: &View,
+    (view, markers): (&View, &MarkerLink),
     session: &mut EditorSession,
 ) -> bool {
     let Some(position) = response.interact_pointer_pos() else {
         return false;
     };
-    let Some(entity) = pick::entity_at(position, view, session) else {
+    let Some(entity) = pick::entity_at(position, view, session, markers) else {
         return false;
     };
     if !session.selection().contains(&entity) {

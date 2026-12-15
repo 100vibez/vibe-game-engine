@@ -165,7 +165,6 @@ pub(crate) fn lens() -> Camera {
     Camera {
         projection: Projection::Perspective {
             fov: 0.9,
-            aspect: 1.0,
             near: 0.2,
             far: 300.0,
         },

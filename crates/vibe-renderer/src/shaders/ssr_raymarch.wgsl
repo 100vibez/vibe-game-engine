@@ -68,6 +68,33 @@ fn reconstruct_view_position(uv: vec2<f32>, depth: f32) -> vec3<f32> {
     return view_pos.xyz / view_pos.w;
 }
 
+/// Whether the camera draws in orthographic projection: its rays are parallel.
+fn is_orthographic() -> bool {
+    return camera.projection[3].w != 0.0;
+}
+
+/// The direction in view space from a place towards the camera that sees it: towards the
+/// camera's position in perspective, and against the view of an orthographic camera, whose
+/// rays are parallel and do not depend on how far back it stands (REQ-RND-058).
+fn toward_viewer(view_pos: vec3<f32>) -> vec3<f32> {
+    if is_orthographic() {
+        return vec3<f32>(0.0, 0.0, 1.0);
+    }
+    return normalize(-view_pos);
+}
+
+/// How far a ray starts from its surface, so that it does not hit that surface. In perspective a
+/// pixel covers more of the surface further away, so the offset grows with the distance. An
+/// orthographic camera has the offset of a perspective camera of 60 degrees that sees the
+/// same height, at every distance.
+fn start_offset(view_pos: vec3<f32>) -> f32 {
+    if is_orthographic() {
+        let height = 2.0 / camera.projection[1].y;
+        return max(0.02, 0.004 * height * 0.5 / tan(radians(30.0)));
+    }
+    return max(0.02, -view_pos.z * 0.004);
+}
+
 /// Converts a depth buffer value to the distance from the camera plane.
 fn view_distance(depth: f32) -> f32 {
     let z = camera.inv_projection[2].z * depth + camera.inv_projection[3].z;
@@ -265,12 +292,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let view_pos = reconstruct_view_position(uv, depth);
 
     // Reflection direction
-    let view_dir = normalize(-view_pos);
+    let view_dir = toward_viewer(view_pos);
     let reflect_dir = reflect(-view_dir, normal_vs);
 
-    // Offset the start to avoid self-intersection. Pixels cover more of the
-    // surface further away, so the offset grows with distance.
-    let ray_start_vs = view_pos + normal_vs * max(0.02, -view_pos.z * 0.004);
+    let ray_start_vs = view_pos + normal_vs * start_offset(view_pos);
     let ray_end_vs = ray_start_vs + reflect_dir * params.max_distance;
 
     // Project to clip space

@@ -22,7 +22,7 @@ mod setup;
 mod sprites;
 mod state;
 #[cfg(test)]
-mod test_gpu;
+pub(crate) mod test_gpu;
 mod text;
 mod texture_settings;
 mod texture_upload;

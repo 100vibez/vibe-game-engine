@@ -29,7 +29,6 @@ fn floor_scene(height: f32, down: f32, albedo: f32) -> SceneDocument {
 fn floor_under(sky: &Skybox, height: f32, down: f32, albedo: f32) -> SceneDocument {
     let projection = Projection::Perspective {
         fov: NARROW.to_radians(),
-        aspect: WIDTH as f32 / HEIGHT as f32,
         near: 1.0,
         far: 100_000.0,
     };

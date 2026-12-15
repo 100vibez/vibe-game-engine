@@ -50,7 +50,31 @@ With 100 pixels for a unit, a picture of some hundred pixels is some units large
 - Sprites are drawn after all transparent objects and before the [texts in the world](../systems/text.md#text-in-the-world). A window of glass in front of a sprite does not tint it, and a text behind a sprite is drawn over it.
 - Two sprites that cross are drawn one over the other.
 
-Neighbours in this order with the same picture are one draw call. So a world is fastest when the sprites of one depth share one sheet.
+Neighbours in this order are one draw call while they show no more than eight pictures together. So a world is fastest when the sprites of one depth come from a few sheets. See [Many sprites](#many-sprites).
+
+## Many sprites
+
+Tens of thousands of sprites can move in every frame, as the bullets of a shooter do.
+
+- In every frame, each visible sprite is read from the world, sorted and compared with the frame before. Only the rows of the sprites that changed are sent to the GPU, 72 bytes each. A sprite that stands still sends nothing.
+- Sprites that follow each other in the order of drawing are one draw call while they show no more than eight pictures together. Eight sheets that alternate at one depth are one call; a ninth picture starts the next one. The order of drawing stays that of [What is in front](#what-is-in-front).
+- More pictures that alternate at one depth cost a draw call for every eight sprites. Put the frames of a character or of the bullets on one sheet, and choose them with `rect`.
+- A sprite that is not `visible` costs nothing on the GPU.
+
+What a frame takes on one development machine (Intel Core i7-9700K, GeForce RTX 2080 SUPER, Linux; release build, 480 × 270 pixels, bullets of 8 × 8 pixels that all move; [REQ-RND-067](../requirements/rendering/REQ-RND-067.md)):
+
+| Bullets | One picture | Eight pictures |
+|---|---|---|
+| 1,000 | 0.39 ms | 0.42 ms |
+| 10,000 | 1.13 ms | 1.28 ms |
+| 50,000 | 4.70 ms | 5.32 ms |
+
+Most of it is the CPU reading and sorting the sprites; the GPU draws 50,000 in 0.22 ms. To measure it on another machine:
+
+```bash
+CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+    cargo test --release -p vibe-engine --all-features --test render_features -- --ignored --nocapture many_bullets
+```
 
 ## Pixel art
 

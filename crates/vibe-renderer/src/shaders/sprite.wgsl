@@ -13,12 +13,30 @@ struct SpriteViews {
     camera_position: vec4<f32>,
     // Size of the target (xy)
     target_size: vec4<f32>,
+    // Towards the camera along its view (xyz), and 1 for an orthographic camera (w)
+    toward_viewer: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> views: SpriteViews;
 @group(0) @binding(1) var<uniform> fog: FogParams;
-@group(1) @binding(0) var picture: texture_2d<f32>;
-@group(1) @binding(1) var picture_sampler: sampler;
+// The pictures of the draw call, and their samplers. A sprite names one by its place. NOTE: The
+// number must match PICTURES_PER_DRAW in sprite/pictures.rs!
+@group(1) @binding(0) var picture0: texture_2d<f32>;
+@group(1) @binding(1) var picture1: texture_2d<f32>;
+@group(1) @binding(2) var picture2: texture_2d<f32>;
+@group(1) @binding(3) var picture3: texture_2d<f32>;
+@group(1) @binding(4) var picture4: texture_2d<f32>;
+@group(1) @binding(5) var picture5: texture_2d<f32>;
+@group(1) @binding(6) var picture6: texture_2d<f32>;
+@group(1) @binding(7) var picture7: texture_2d<f32>;
+@group(1) @binding(8) var sampler0: sampler;
+@group(1) @binding(9) var sampler1: sampler;
+@group(1) @binding(10) var sampler2: sampler;
+@group(1) @binding(11) var sampler3: sampler;
+@group(1) @binding(12) var sampler4: sampler;
+@group(1) @binding(13) var sampler5: sampler;
+@group(1) @binding(14) var sampler6: sampler;
+@group(1) @binding(15) var sampler7: sampler;
 
 // The brightest light that the HDR picture can hold.
 const MAX_LIGHT: f32 = 65504.0;
@@ -38,13 +56,15 @@ struct Sprite {
     // Left, top, width and height in the picture. A width of 0 is the whole picture
     @location(4) rect: vec4<u32>,
     @location(5) color: vec4<f32>,
+    // Which picture of the draw call it shows
+    @location(6) picture: u32,
 }
 
 // Where the sprite was in the frame before. NOTE: It must match SpritePlace in sprite/row.rs!
 struct SpriteBefore {
-    @location(6) right: vec3<f32>,
-    @location(7) down: vec3<f32>,
-    @location(8) place: vec3<f32>,
+    @location(7) right: vec3<f32>,
+    @location(8) down: vec3<f32>,
+    @location(9) place: vec3<f32>,
 }
 
 struct SpriteVertex {
@@ -57,6 +77,7 @@ struct SpriteVertex {
     @location(3) @interpolate(flat) part: vec4<f32>,
     // The smallest version that may be read (x), and 1 to read pixel by pixel (y)
     @location(4) @interpolate(flat) reading: vec2<f32>,
+    @location(5) @interpolate(flat) picture: u32,
 }
 
 struct MovingVertex {
@@ -71,6 +92,7 @@ struct MovingVertex {
     // Place on the screen now and in the frame before: x, y and w
     @location(6) now: vec3<f32>,
     @location(7) before: vec3<f32>,
+    @location(8) @interpolate(flat) picture: u32,
 }
 
 struct MovingPixel {
@@ -78,8 +100,50 @@ struct MovingPixel {
     @location(1) motion: vec2<f32>,
 }
 
+/// The size of a version of a picture of the draw call.
+fn picture_size(picture: u32, version: u32) -> vec2<u32> {
+    switch picture {
+        case 0u: { return textureDimensions(picture0, version); }
+        case 1u: { return textureDimensions(picture1, version); }
+        case 2u: { return textureDimensions(picture2, version); }
+        case 3u: { return textureDimensions(picture3, version); }
+        case 4u: { return textureDimensions(picture4, version); }
+        case 5u: { return textureDimensions(picture5, version); }
+        case 6u: { return textureDimensions(picture6, version); }
+        default: { return textureDimensions(picture7, version); }
+    }
+}
+
+/// How many versions a picture of the draw call has.
+fn picture_versions(picture: u32) -> u32 {
+    switch picture {
+        case 0u: { return textureNumLevels(picture0); }
+        case 1u: { return textureNumLevels(picture1); }
+        case 2u: { return textureNumLevels(picture2); }
+        case 3u: { return textureNumLevels(picture3); }
+        case 4u: { return textureNumLevels(picture4); }
+        case 5u: { return textureNumLevels(picture5); }
+        case 6u: { return textureNumLevels(picture6); }
+        default: { return textureNumLevels(picture7); }
+    }
+}
+
+/// Reads a picture of the draw call with its sampler.
+fn picture_read(picture: u32, place: vec2<f32>, version: f32) -> vec4<f32> {
+    switch picture {
+        case 0u: { return textureSampleLevel(picture0, sampler0, place, version); }
+        case 1u: { return textureSampleLevel(picture1, sampler1, place, version); }
+        case 2u: { return textureSampleLevel(picture2, sampler2, place, version); }
+        case 3u: { return textureSampleLevel(picture3, sampler3, place, version); }
+        case 4u: { return textureSampleLevel(picture4, sampler4, place, version); }
+        case 5u: { return textureSampleLevel(picture5, sampler5, place, version); }
+        case 6u: { return textureSampleLevel(picture6, sampler6, place, version); }
+        default: { return textureSampleLevel(picture7, sampler7, place, version); }
+    }
+}
+
 fn size_of(sprite: Sprite) -> vec2<f32> {
-    return vec2<f32>(select(sprite.rect.zw, textureDimensions(picture), sprite.rect.z == 0u));
+    return vec2<f32>(select(sprite.rect.zw, picture_size(sprite.picture, 0u), sprite.rect.z == 0u));
 }
 
 /// The smallest version of the picture in which no pixel holds something of both sides of an
@@ -92,8 +156,8 @@ fn smallest_version(first: u32, end: u32, size: u32) -> u32 {
     return countTrailingZeros(first | end | size);
 }
 
-/// The corner of a quad. The first six vertices are for pictures whose colours are mixed, and
-/// the next six for those that are read pixel by pixel.
+/// The corner of a quad. The vertices come in sixes: the number of the six has one bit for
+/// each picture of the draw call, which is set for one that is read pixel by pixel.
 fn corner_of(index: u32) -> vec2<f32> {
     var corners = array<u32, 6>(0u, 1u, 2u, 1u, 3u, 2u);
     let quad = corners[index % 6u];
@@ -101,7 +165,7 @@ fn corner_of(index: u32) -> vec2<f32> {
 }
 
 fn vertex_at(index: u32, sprite: Sprite, corner: vec2<f32>) -> SpriteVertex {
-    let size = textureDimensions(picture);
+    let size = picture_size(sprite.picture, 0u);
     let whole = sprite.rect.z == 0u;
     let first = select(sprite.rect.xy, vec2<u32>(0u), whole);
     // Outside the picture, the pixels at its edge go on.
@@ -109,7 +173,7 @@ fn vertex_at(index: u32, sprite: Sprite, corner: vec2<f32>) -> SpriteVertex {
     let end = clamp(first + select(sprite.rect.zw, size, whole), start + 1u, size);
     let versions = min(
         min(smallest_version(start.x, end.x, size.x), smallest_version(start.y, end.y, size.y)),
-        textureNumLevels(picture) - 1u,
+        picture_versions(sprite.picture) - 1u,
     );
     let local = (corner - sprite.anchor) * size_of(sprite);
     let world = sprite.place + sprite.right * local.x + sprite.down * local.y;
@@ -120,7 +184,9 @@ fn vertex_at(index: u32, sprite: Sprite, corner: vec2<f32>) -> SpriteVertex {
     out.world_position = world;
     out.color = sprite.color;
     out.part = vec4<f32>(vec2<f32>(start), vec2<f32>(end));
-    out.reading = vec2<f32>(f32(versions), select(0.0, 1.0, index >= 6u));
+    let nearest = ((index / 6u) >> sprite.picture) & 1u;
+    out.reading = vec2<f32>(f32(versions), f32(nearest));
+    out.picture = sprite.picture;
     return out;
 }
 
@@ -166,6 +232,7 @@ fn vs_moving(
     out.color = drawn.color;
     out.part = drawn.part;
     out.reading = drawn.reading;
+    out.picture = drawn.picture;
     out.corner = corner;
     out.now = (views.now * vec4<f32>(drawn.world_position, 1.0)).xyw;
     out.before = (views.before * vec4<f32>(was, 1.0)).xyw;
@@ -180,25 +247,36 @@ fn version_of(right: vec2<f32>, down: vec2<f32>, reading: vec2<f32>) -> f32 {
     return select(version, floor(version + 0.5), reading.y > 0.0);
 }
 
-/// The colour at a place in one version of the picture. Only pixels of `part` are read.
-fn color_in(version: f32, texel: vec2<f32>, part: vec4<f32>) -> vec4<f32> {
-    let size = vec2<f32>(textureDimensions(picture));
+/// The colour at a place in one version of a picture. Only pixels of `part` are read.
+fn color_in(picture: u32, version: f32, texel: vec2<f32>, part: vec4<f32>) -> vec4<f32> {
+    let size = vec2<f32>(picture_size(picture, 0u));
     // Half a pixel of this version. Closer to an edge, the sampler mixes in what is beside it.
-    let half_pixel = 0.5 * size / vec2<f32>(textureDimensions(picture, u32(version)));
+    let half_pixel = 0.5 * size / vec2<f32>(picture_size(picture, u32(version)));
     let margin = min(half_pixel, (part.zw - part.xy) * 0.5);
     let inside = min(max(texel, part.xy + margin), part.zw - margin);
-    return textureSampleLevel(picture, picture_sampler, inside / size, version);
+    return picture_read(picture, inside / size, version);
 }
 
-/// The colour at a place in the picture, mixed from the two versions around `version`.
-fn color_at(version: f32, texel: vec2<f32>, part: vec4<f32>) -> vec4<f32> {
+/// The colour at a place in a picture, mixed from the two versions around `version`.
+fn color_at(picture: u32, version: f32, texel: vec2<f32>, part: vec4<f32>) -> vec4<f32> {
     let larger = floor(version);
-    let color = color_in(larger, texel, part);
+    let color = color_in(picture, larger, texel, part);
     let share = version - larger;
     if share < ROUNDING {
         return color;
     }
-    return mix(color, color_in(larger + 1.0, texel, part), share);
+    return mix(color, color_in(picture, larger + 1.0, texel, part), share);
+}
+
+/// Where the ray of the camera that sees a place starts: the camera's position in perspective,
+/// and the point of the plane of an orthographic camera behind the place (REQ-RND-058).
+fn eye_of(place: vec3<f32>) -> vec3<f32> {
+    let eye = views.camera_position.xyz;
+    if views.toward_viewer.w == 0.0 {
+        return eye;
+    }
+    let back = views.toward_viewer.xyz;
+    return place + back * dot(eye - place, back);
 }
 
 /// The light of a pixel, from the colour of the picture at it.
@@ -206,14 +284,15 @@ fn light_of(stored: vec4<f32>, color: vec4<f32>, world_position: vec3<f32>) -> v
     let alpha = stored.a * color.a;
     // The colour without its transparency, for the fog.
     let own = stored.rgb / max(stored.a, 1e-6) * color.rgb;
-    let foggy = apply_fog(own, world_position, views.camera_position.xyz);
+    let foggy = apply_fog(own, world_position, eye_of(world_position));
     return vec4<f32>(min(foggy, vec3<f32>(MAX_LIGHT)) * alpha, alpha);
 }
 
 @fragment
 fn fs_sprite(in: SpriteVertex) -> @location(0) vec4<f32> {
     let version = version_of(dpdx(in.texel), dpdy(in.texel), in.reading);
-    return light_of(color_at(version, in.texel, in.part), in.color, in.world_position);
+    let stored = color_at(in.picture, version, in.texel, in.part);
+    return light_of(stored, in.color, in.world_position);
 }
 
 /// Whether a place is in the sprite. `corner` is 0 to 1 there.
@@ -233,13 +312,14 @@ fn fs_moving(in: MovingVertex) -> MovingPixel {
     let version = version_of(right, down, in.reading);
     var stored = vec4<f32>(0.0);
     if is_inside(in.corner) {
-        stored = color_at(version, in.texel, in.part);
+        stored = color_at(in.picture, version, in.texel, in.part);
     }
     var seen = stored.a * in.color.a > 0.0;
     for (var i = 0; i < 9 && !seen; i++) {
         let step = vec2<f32>(f32(i % 3 - 1), f32(i / 3 - 1));
         if is_inside(in.corner + corner_right * step.x + corner_down * step.y) {
-            let near = color_at(version, in.texel + right * step.x + down * step.y, in.part);
+            let place = in.texel + right * step.x + down * step.y;
+            let near = color_at(in.picture, version, place, in.part);
             seen = near.a * in.color.a > 0.0;
         }
     }

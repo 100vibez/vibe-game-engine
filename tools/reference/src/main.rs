@@ -42,6 +42,9 @@ fn run(names: &[String]) -> Result<(), String> {
     if names == ["highlights"] {
         return highlights::run();
     }
+    if names == ["highlights", "limits"] {
+        return highlights::check_engine();
+    }
     if names == ["highlights", "candidates"] {
         return highlights::compare_candidates();
     }

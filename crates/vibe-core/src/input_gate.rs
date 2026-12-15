@@ -1,6 +1,7 @@
 //! What of the input of the window reaches the game: the keys only while the window has the
 //! focus, and the motion of the mouse only while the window also holds the cursor
-//! (REQ-INPUT-018).
+//! (REQ-INPUT-018). A game that the editor plays in its Viewport gets its input through the
+//! same gate (REQ-INPUT-019).
 
 use crate::{CursorGrab, World};
 use crate::{InputSource, WindowReport};
@@ -13,7 +14,12 @@ use crate::{InputSource, WindowReport};
 /// only while the window has the focus and holds the cursor ([`CursorGrab`]), which a game
 /// asks for when the player clicks into the window. The keys count only while the window has
 /// the focus.
-pub(crate) struct InputGate {
+///
+/// The window loop of [`App::run`](crate::App::run) has one. A program that runs an app
+/// without a window, and gets the reports from elsewhere, hands them over through one too: the
+/// loop of a game that the editor plays in its Viewport does, with the reports that the editor
+/// sends, among them the focus.
+pub struct InputGate {
     /// The window has the focus. A window has it until it says otherwise, as for
     /// [`CursorGrab`].
     focused: bool,
@@ -27,7 +33,7 @@ impl Default for InputGate {
 
 impl InputGate {
     /// Whether `report` reaches the game, while the cursor is held (`grabbed`) or not.
-    pub(crate) fn passes(&self, report: &WindowReport, grabbed: bool) -> bool {
+    fn passes(&self, report: &WindowReport, grabbed: bool) -> bool {
         match report {
             WindowReport::RawMotion { .. } => self.focused && grabbed,
             WindowReport::Key { .. } => self.focused,
@@ -35,9 +41,12 @@ impl InputGate {
         }
     }
 
-    /// Notes the focus that `report` gives, and hands it over to `world` when it passes.
-    /// Returns whether it passed.
-    pub(crate) fn admit(&mut self, world: &mut World, report: WindowReport) -> bool {
+    /// Notes the focus that `report` gives, and hands it over to `world` when it passes, as
+    /// an event that the systems of the next frame read. Returns whether it passed.
+    ///
+    /// Nothing of the input is handed over while a recording plays in place of the devices
+    /// ([`InputSource`]); a new size still is.
+    pub fn admit(&mut self, world: &mut World, report: WindowReport) -> bool {
         if let WindowReport::Focused(focused) = report {
             self.focused = focused;
         }

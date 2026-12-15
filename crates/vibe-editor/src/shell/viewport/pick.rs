@@ -7,7 +7,8 @@ use vibe_renderer::Ray;
 
 use crate::session::{EditorSession, Look, Visible};
 
-use super::{markers, View};
+use super::markers::{self, MarkerLink};
+use super::View;
 
 /// The farthest along the ray a dropped model is placed on the ground.
 const MAX_GROUND_DISTANCE: f32 = 100.0;
@@ -22,12 +23,15 @@ const DROP_DISTANCE: f32 = 5.0;
 ///
 /// A sprite is hit anywhere in its rectangle and counts at the depth of its entity, as the
 /// engine orders sprites (REQ-EDITOR-148). Of two at the same depth, the later entity is
-/// drawn in front, and is the one hit.
+/// drawn in front, and is the one hit. A marker, at the size it has on the screen
+/// (REQ-EDITOR-157), counts at the depth of its entity too.
 pub(super) fn entity_at(
     point: egui::Pos2,
     view: &View,
     session: &mut EditorSession,
+    markers: &MarkerLink,
 ) -> Option<Uuid> {
+    let on_markers = markers::under(point, view, session, markers);
     let ray = view.ray(point);
     let entities = session.pickable_entities();
     let depth = |entity: &Visible| (entity.place.w_axis.truncate() - ray.origin).dot(ray.direction);
@@ -38,7 +42,7 @@ pub(super) fn entity_at(
                 .sprite_rect(entity)
                 .filter(|rect| rect.is_hit(&ray))
                 .map(|_| depth(entity)),
-            Look::Marker => markers::is_under(point, view, entity).then(|| depth(entity)),
+            Look::Marker => on_markers.contains(&entity.id).then(|| depth(entity)),
         };
         Some((distance?, entity.id))
     });

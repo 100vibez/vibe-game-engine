@@ -5,13 +5,16 @@
 //! holds the rows of a frame, which [`SpritePass`](crate::pass::SpritePass) draws.
 
 mod gpu;
+mod pictures;
 mod row;
 
 use glam::Vec4;
 use serde::{Deserialize, Serialize};
 
-pub(crate) use gpu::{picture_layout, BLOCK_PLACE_LAYOUT, PLACE_LAYOUT, ROW_LAYOUT};
-pub use gpu::{SpriteBlock, SpriteFrame, SpritePicture, SpriteRun, Sprites};
+pub use gpu::{SpriteBlock, SpriteFrame, SpriteRun, Sprites};
+pub(crate) use gpu::{BLOCK_PLACE_LAYOUT, PLACE_LAYOUT, ROW_LAYOUT};
+pub(crate) use pictures::picture_layout;
+pub use pictures::{SpritePicture, SpritePictures, PICTURES_PER_DRAW};
 pub use row::{SpritePlace, SpriteRow};
 
 /// A picture in the world, or a part of one, at the place of its entity.

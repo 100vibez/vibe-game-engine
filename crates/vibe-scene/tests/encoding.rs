@@ -173,7 +173,7 @@ fn req_scene_027_the_bytes_carry_no_names() {
 /// asked here.
 #[test]
 fn req_scene_027_every_built_in_component_goes_through_the_encoding() {
-    let camera = Camera::perspective(50.0, 1.5, 0.2, 400.0);
+    let camera = Camera::perspective(50.0, 0.2, 400.0);
     let textured = Material {
         base_color_texture: Some("textures/stone.png".to_owned()),
         ..Default::default()

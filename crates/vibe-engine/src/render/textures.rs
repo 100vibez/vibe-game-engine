@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use glam::Vec3;
 use vibe_assets::gpu_texture::{GpuTexture, TextureContent, TextureImporter};
-use vibe_assets::{AssetId, EncodedImage, GltfScene, PictureSettings, TextureEdges, TextureFilter};
+use vibe_assets::{PictureSettings, TextureEdges, TextureFilter};
 use vibe_renderer::work::{CountedDevice, WorkCounter};
 use vibe_renderer::{create_material_sampler, SampledView};
 
@@ -14,40 +14,10 @@ use super::copies::{Made, Makers};
 use super::texture_upload::{LevelData, Uploads};
 use super::TextureSettings;
 
-/// The picture that a texture shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(super) enum TextureId {
-    /// A picture in a file of its own, by its handle.
-    File(AssetId),
-    /// A picture of a model, by the handle of the model and the index of the image in it.
-    InModel(AssetId, usize),
-}
+mod pictures;
+mod spread;
 
-/// Where the bytes of a picture are. A thread keeps it while it makes the textures; nothing
-/// is copied for that.
-pub(super) enum PictureSource {
-    /// A picture of the store.
-    File(EncodedImage),
-    /// A picture inside the file of a model: the model, and the index of the texture.
-    InModel(Arc<GltfScene>, usize),
-}
-
-impl PictureSource {
-    fn bytes(&self) -> &[u8] {
-        match self {
-            Self::File(picture) => picture.bytes(),
-            Self::InModel(scene, texture) => &scene.textures[*texture].data,
-        }
-    }
-
-    /// How textures are made from the picture and read.
-    fn settings(&self) -> PictureSettings {
-        match self {
-            Self::File(picture) => picture.settings(),
-            Self::InModel(scene, _) => scene.picture_settings,
-        }
-    }
-}
+pub(super) use pictures::{of_files, Picture, PictureSource, TextureId};
 
 /// The textures of a material: base colour, metallic and roughness, normal, emissive and
 /// occlusion.
@@ -436,6 +406,7 @@ fn make(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vibe_assets::AssetId;
 
     // REQ-RND-026, criterion 2
     #[test]

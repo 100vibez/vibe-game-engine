@@ -6,6 +6,7 @@
 mod egui_painter;
 mod file_picker;
 mod gpu;
+mod marker_depth;
 mod outline;
 mod scene_picture;
 mod viewport_target;

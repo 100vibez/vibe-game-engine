@@ -17,6 +17,7 @@ mod importer;
 mod ktx2_file;
 mod mipmaps;
 mod quality;
+mod spread;
 
 #[cfg(feature = "encoder-block-compression")]
 pub use encoders::block_compression_encoder::{
@@ -28,6 +29,7 @@ pub use encoders::{EncodeError, TextureEncoder};
 pub use importer::TextureImporter;
 pub use mipmaps::{Level, MipChain};
 pub use quality::normal_angle;
+pub use spread::{widen, Mismatch};
 
 /// What the channels of a texture mean. It decides how the texture is made smaller,
 /// and in which format the GPU keeps it.

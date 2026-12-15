@@ -22,12 +22,11 @@ pub const SHADOW_DEBUG_SHADER: &str = include_str!("../shaders/shadow_debug.wgsl
 pub const SHADOW_CASCADES_DEBUG_SHADER: &str =
     include_str!("../shaders/shadow_cascades_debug.wgsl");
 
+/// From a place on the screen and its depth back to the world, for the view of the cascades.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct DebugDepthParams {
-    near: f32,
-    far: f32,
-    _padding: [f32; 2],
+    screen_to_world: [[f32; 4]; 4],
 }
 
 struct ShadowAtlasDebugPipeline {
@@ -342,10 +341,9 @@ impl Node for ShadowDebugPass {
             pass.set_bind_group(0, &bind_group, &[]);
             pass.draw_counted(0..3, 0..1);
         } else if let (Some(depth_view), Some(csm_uniform)) = (depth_view, csm_uniform) {
+            let view_proj = resources.camera_projection * resources.camera_view;
             let params = DebugDepthParams {
-                near: resources.camera_near,
-                far: resources.camera_far,
-                _padding: [0.0; 2],
+                screen_to_world: view_proj.inverse().to_cols_array_2d(),
             };
             ctx.queue
                 .upload_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));

@@ -26,7 +26,6 @@ impl View {
         transform.rotation = self.rotation;
         camera.projection = Projection::Perspective {
             fov: self.fov,
-            aspect: 16.0 / 9.0,
             near: 0.1,
             far: 1000.0,
         };
