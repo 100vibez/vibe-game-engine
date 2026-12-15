@@ -199,21 +199,7 @@ impl FrameFeatures {
             &mut self.contact_shadows,
             (sun.is_some() && contact).then_some(()),
         );
-        let shader = self.update_reflection_probes(config, deferred.is_some());
-        // Deferred lighting reads the light of the volumes from a pass before it (ADR-0119).
-        let screen = deferred == Some(true) && shader.probe_volumes;
-        set(&mut self.volume_light, screen.then_some(()));
-        let solid = SurfaceShader {
-            volume_light: screen,
-            ..shader
-        };
-        set(
-            &mut self.surface_light,
-            deferred.map(|deferred| SurfaceSettings {
-                deferred,
-                shader: solid,
-            }),
-        );
+        let shader = self.update_surface_light(config, deferred);
         set(&mut self.reflections, config.ssr_settings());
         let transparent = config.transparent == Transparent::SortedBlended;
         // The occlusion belongs to the surfaces behind transparent objects.
@@ -225,6 +211,28 @@ impl FrameFeatures {
         let world_text = self.draws_world_text.then_some(blended);
         set(&mut self.world_text, world_text);
         self.update_air(config);
+    }
+
+    /// The lighting of solid surfaces, and the pass before it that reads the probes of a scene
+    /// with volumes for deferred lighting (ADR-0119). Returns the shader of the other surfaces.
+    fn update_surface_light(
+        &mut self,
+        config: &RenderConfig,
+        deferred: Option<bool>,
+    ) -> SurfaceShader {
+        let shader = self.update_reflection_probes(config, deferred.is_some());
+        let screen = deferred == Some(true) && shader.probe_volumes;
+        set(&mut self.volume_light, screen.then_some(()));
+        let solid = SurfaceShader {
+            volume_light: screen,
+            ..shader
+        };
+        let settings = deferred.map(|deferred| SurfaceSettings {
+            deferred,
+            shader: solid,
+        });
+        set(&mut self.surface_light, settings);
+        shader
     }
 
     /// The reflection probes, when a scene has had one and solid surfaces are drawn, and the

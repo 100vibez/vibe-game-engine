@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-15 |
-| Serves | REQ-RND-073, REQ-RND-020. Issue #893, found in #854 (pull request #891) |
+| Serves | REQ-RND-073, REQ-RND-020. Issue #893, found in #854 (pull request #891); the reading in a pass of its own, issue #1004 |
 
 ## Context
 
@@ -89,31 +89,60 @@ Option 1 of each.
 - **The component** `ProbeVolume { half_size, spacing }` is in `vibe-renderer` (`gi/volumes.rs`). It is registered and described in `vibe-scene`, so that scene files and the editor's Inspector have it. The spacing is clamped to 0.25 m to 2.5 m. The default is a box of 10 m with probes 1 m apart, 2197 probes.
 - **Layout** (`VolumeLayout::lay_out`): the volumes are taken nearest the camera's view line first, at most 8 and 4096 probes. Their probes follow the grid's 4096 places in the buffers, the nearest volume first. The layout stays while the same volumes are taken. A change of a volume, or of which are taken, makes every probe begin anew, as a change of the scene does (ADR-0116).
 - **Reading** (`light_from_probes` in `probes_volumes.wgsl`): the volumes are read densest first, then smallest. A volume's weight is `probe_volume_weight` (`probe_common.wgsl`). A loop finds the first two volumes that cover the place, without reading probes. The first takes `weight × trust` of the light, where `trust` is 0 when none of its eight probes is usable. The second, or the grid when there is no second, takes its weight of what is left. At most two sets of eight probes are read, outside of the loop. Where two volumes and the grid meet, the grid's part is left to the sky; boxes placed as rooms seldom overlap that way.
-- **Only scenes with volumes read them.** As with reflection probes (ADR-0095), the first volume of a scene puts the frame together again with a surface shader that reads volumes (`SurfaceShader::probe_volumes`). Without one, surfaces use `probes_grid.wgsl`, which reads the grid with the code of before. The rays of the probes always read volumes.
+- **Only scenes with volumes read them.** As with reflection probes (ADR-0095), the first volume of a scene puts the frame together again with the reading of volumes. Without one, surfaces use `probes_grid.wgsl`, which reads the grid with the code of before. The rays of the probes always read volumes.
+- **The deferred lighting does not read the probes of a scene with volumes** (issue #1004). A compute pass after the G-buffer, `volume_light` (`volume_light.wgsl`), finds the light of the probes, volumes and grid, at every second pixel in each direction, and brings it to each pixel. The deferred lighting reads it with one load (`surface/probes_screen.wgsl`, `SurfaceShader::volume_light`). Transparent objects, texts in the world, reflection probes and a frame with forward lighting read the volumes in their shaders (`SurfaceShader::probe_volumes`).
+  - Three kernels read the samples one after the other, each with one cage that the compiler knows: the first volume, the second, and the grid for what is left. The second and the grid read a sample's light so far first, and stop when it needs nothing more.
+  - A sample keeps the two lights times their shares in RGB9E5 and the sum of the shares in a half float, 12 bytes (`rgb9e5.wgsl`).
+  - `upsample` weights the four samples around a pixel by their closeness, by how far they lie off the plane of the pixel's surface, and by how far their surfaces face another way. A pixel that no sample is like takes the nearest sample.
+  - The light of probes changes slowly over a surface, and the deferred lighting computed it at every pixel. Reading it at a quarter of the pixels is the usual practice for diffuse light from probes and other low-frequency indirect light.
 - **The volumes are a storage buffer**, `ProbeResources::volumes`, bound to the surfaces only when they read them. A first version kept them in the grid's uniform, after its 64 bytes: read with a loop index, they made every lit pixel slower by about 1.4 ms at 2560 × 1440, also where no volume was near.
 - **Measuring** (`Schedule`, `probe_update.wgsl`, `probe_trace.wgsl`): one turn over the volumes' probes and then the grid's. Each probe has its own place and spacing (`probe_place`). Relocation and the limit of the depths use the probe's own spacing.
 - **The demo's Room** gets a volume the size of its inside, 0.75 m apart, 17 × 8 × 17 = 2312 probes. The attic stays: it is the house.
+
+## Why the reading moved out of the surface shader (issue #1004)
+
+With the reading in the surface shader, a frame of the Room with its volume took 1.7 to 2.7 ms longer. The figures of registers and occupancy of the shaders could not be read: Xcode's `metal` compiler is there, but no tool of the command line reports them. So the cause was found by elimination. Each step timed the passes on their own (`measure_passes`, the median of 25 frames each), or whole frames with two renderers in turn, as below:
+
+| Version | What changes | Result |
+|---|---|---|
+| The surface shader reads volumes; the volume moved 200 m away | No pixel reads a volume | +1.40 to 1.48 ms a frame |
+| The same shader, told that there are no volumes (`volume_count` 0) | The code of volumes is there, but not entered | −0.30 to +0.40 ms |
+| A constant index in place of the loop's; the first volume loaded outside the loop; the volumes in a storage buffer | — | +1.4 to 2.8 ms (the machine was busier) |
+| The reading moved to a compute pass at each pixel, one kernel that reads a volume or the grid, chosen at run time | Volume 200 m away | `opaque` −2.80 ms, the pass +4.07 ms |
+| The same pass, with only the read of the grid in it | — | the pass +3.20 ms |
+| Three kernels, each with one known cage, at each pixel | Volume in the Room | `opaque` −2.58 ms, the pass +3.64 ms; a frame +0.95 ms |
+| This decision: the three kernels at every second pixel, and `upsample` | Volume in the Room | `opaque` −3.40 ms, the pass +3.02 ms; a frame −0.29 to −0.39 ms |
+
+What this shows:
+- Reading eight probes at each pixel takes about 3 ms of the deferred lighting at 2560 × 1440.
+- A read whose cage is chosen at run time, or a kernel that can read either a volume or the grid, takes about 1.4 ms more, also for a pixel that reads only the grid. The extra is the same whether the volume is in view or 200 m away, and it goes away when that code is not entered.
+- So the cost was in the kind of code that reads probes, not in the volume's probes, and not in the work per pixel. Register pressure that lowers how many pixels run at once is the likely mechanism, but it is not measured.
 
 ## Consequences
 
 - In the room of the test of REQ-RND-073, criterion 5, the floor in front of the window differs from the calculated sky through the window by 18.5 % on average with the volume, and by 43.3 % with the grid alone. Near the window, the grid alone lit the floor 2.3 times as bright as calculated. Probes 0.5 m or 1 m apart give 18.0 % and 13.8 %. The rest is that a probe 0.25 m to 0.75 m above the floor sees more of the window than the floor does.
 - Under a ceiling 20 cm thick with nothing above it, the cornice and the ceiling of a closed room get at most 5 × 10⁻⁵ of the sky with the volume, and up to 2.2 × 10⁻³ with the grid alone. The Room without its attic shows no wedges.
 - An open floor across the border of a volume keeps the light of the sky alone within 0.7 %, without a step (REQ-RND-073, criterion 3).
-- Cost at rest, on an Apple M5 at 2560 × 1440, whole frames by the clock, two renderers of the same view of the demo's Room drawing frame by frame in turn, one with the Room's volume and one without, the median of 600 frames each; the machine was shared with other work, and two equal renderers differed by −0.06 to 0.13 ms:
+- **Cost.** Measured on an Apple M5 at 2560 × 1440:
+  - Method: whole frames by the clock, two renderers of the same view of the demo's Room drawing frame by frame in turn, one with the Room's volume and one without, the median of 600 frames each.
+  - The machine was shared with other work. Two equal renderers differed by −0.17 to 0.13 ms.
 
-  | Version | View | Without | With | Difference |
-  |---|---|---|---|---|
-  | Volumes in the grid's uniform, one loop that reads probes | Front | 22.7 to 23.2 ms | 24.0 to 24.5 ms | 1.28 to 1.33 ms |
-  | The same, the volume moved 200 m away, so that no pixel is in it | Front | 23.7 to 23.9 ms | 25.2 to 25.3 ms | 1.40 to 1.48 ms |
-  | The same, the shader told that there is no volume | Front | 46.3 to 50.1 ms | 46.3 to 50.2 ms | −0.30 to 0.40 ms |
-  | This decision: a storage buffer, two reads outside of the loop, a shader without volumes for the scene without them | Front | 23.2 to 36.3 ms | 25.2 to 38.6 ms | 1.65 to 2.65 ms |
+  | View | Without | With | Difference |
+  |---|---|---|---|
+  | Front, at rest | 21.2 to 24.9 ms | 20.9 to 24.6 ms | −0.39 to −0.29 ms |
+  | Window corner, at rest | 21.8 to 21.9 ms | 21.4 to 21.5 ms | −0.42 to −0.39 ms |
+  | Orbiting about the middle of the room | 26.1 to 28.9 ms | 25.7 to 28.3 ms | −0.57 to −0.33 ms |
 
-  The volume costs more than a reflection probe at rest (0.3 ms, REQ-RND-062), and more than the eight probes of ADR-0097 cost (0.85 ms). Where the time goes is not settled: it stays with a volume that covers no pixel, which reads no probe of the volume, and goes when the shader is told that there is no volume. A follow-up issue is to find it. A pixel inside a volume reads eight probes, as with the grid alone; one in the band at a volume's border reads sixteen.
+  - With the volume, a frame of the Room is a little faster than without: the deferred lighting reads no probe, and the pass reads them at a quarter of the pixels.
+  - One round of each of the corner and the orbit, in which other work made every frame 10 ms longer, measured +3.1 and +4.2 ms. They are left out of the ranges.
+- **The pictures of the Room.** Against the reading at each pixel, the release demo at frame 900 differs by 0.02 % to 0.04 % on average, and by up to 57 to 75 of 255 at single pixels along edges. No new edge or halo shows.
+- **The tests of REQ-RND-073 measure the same as at each pixel:** 18.3 % at the window, at most 5.2 × 10⁻⁵ of the sky at the cornice, and no seam.
 - A frame that measures still measures 1024 probes. The Room's scene rests after 600 frames, before 400: ⌈(grid + 2312) / 1024⌉ × 100, with between 3072 and 3832 probes in its grid. A lamp switched on reaches every probe within 6 frames, before 4.
 - Memory: 5.6 KB for each place of a volume's probe, in steps of 1024 places (5.8 MB). The buffers do not shrink while the renderer lives. When they grow, every probe begins anew in them.
-- Scenes without a volume: the same pictures (`scripts/same_pictures.sh`), with the surface shader of before. The probes have one buffer more, the volumes' 512 B.
+- Scenes without a volume: the same pictures (`scripts/same_pictures.sh`), with the surface shader of before. The probes have one buffer more, the volumes' 512 B. A scene with volumes and deferred lighting has two more: the light of each pixel and of each sample, 12 bytes each (44 MB and 11 MB at 2560 × 1440).
 - Limits:
   - Volumes are boxes aligned with the world's axes; the entity's rotation is not used.
   - A volume that reaches through a thin wall into the next room brings that room's probes into the band at its border.
   - The editor does not draw the boxes yet, as for reflection probes.
   - Volumes that change, or a camera that changes which volumes are taken when there are more than fit, make every probe begin anew.
+  - With forward lighting, and for transparent objects and texts in the world, the volumes are read in the surface shader, and cost more there.

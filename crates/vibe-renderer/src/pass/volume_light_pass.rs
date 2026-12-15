@@ -14,8 +14,8 @@ use super::node::{NodeContext, NodeError, PassResources};
 
 /// Bytes of a pixel of the result: the two lights in RGB9E5, and their share in a half float.
 const PIXEL_BYTES: u64 = 12;
-/// Bytes before the pixels: their number in a row.
-const HEADER_BYTES: u64 = 4;
+/// Bytes before the pixels: their number in a row and in a column.
+const HEADER_BYTES: u64 = 8;
 /// Pixels along each side of a workgroup, as in `volume_light.wgsl`.
 const GROUP: u32 = 8;
 /// The entry points that read the samples, in the order in which they run.
@@ -115,18 +115,7 @@ impl VolumeLightPass {
                 targets.samples.as_entire_binding(),
             ]),
         });
-        let probes = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
-            label: Some("Volume Light Probes"),
-            layout: &self.probes_layout,
-            entries: &entries([
-                probes.grid.as_entire_binding(),
-                probes.states.as_entire_binding(),
-                wgpu::BindingResource::TextureView(&probes.light),
-                wgpu::BindingResource::TextureView(&probes.depth),
-                wgpu::BindingResource::Sampler(&self.sampler),
-                probes.volumes.as_entire_binding(),
-            ]),
-        });
+        let probes = self.probes_group(ctx.bind_groups, &probes);
         let mut pass = ctx
             .encoder
             .begin_compute_pass(&wgpu::ComputePassDescriptor {
@@ -143,6 +132,28 @@ impl VolumeLightPass {
         pass.set_pipeline(&self.upsample);
         pass.dispatch_workgroups(size.width.div_ceil(GROUP), size.height.div_ceil(GROUP), 1);
         Ok(Some(targets.light))
+    }
+}
+
+impl VolumeLightPass {
+    /// The group of the probes: the grid, the states, the pictures and the volumes.
+    fn probes_group(
+        &self,
+        groups: &mut super::kept_bind_groups::KeptBindGroups,
+        probes: &crate::gi::ProbeResources,
+    ) -> wgpu::BindGroup {
+        groups.get(&wgpu::BindGroupDescriptor {
+            label: Some("Volume Light Probes"),
+            layout: &self.probes_layout,
+            entries: &entries([
+                probes.grid.as_entire_binding(),
+                probes.states.as_entire_binding(),
+                wgpu::BindingResource::TextureView(&probes.light),
+                wgpu::BindingResource::TextureView(&probes.depth),
+                wgpu::BindingResource::Sampler(&self.sampler),
+                probes.volumes.as_entire_binding(),
+            ]),
+        })
     }
 }
 
@@ -167,7 +178,7 @@ fn light_buffer(
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    queue.upload_buffer(&buffer, 0, bytemuck::bytes_of(&width));
+    queue.upload_buffer(&buffer, 0, bytemuck::cast_slice(&[width, height]));
     Arc::new(buffer)
 }
 

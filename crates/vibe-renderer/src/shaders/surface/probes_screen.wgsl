@@ -6,6 +6,7 @@
 // The same as `VolumeLight` of `volume_light.wgsl`.
 struct VolumeLight {
     width: u32,
+    height: u32,
     words: array<u32>,
 }
 
@@ -19,7 +20,8 @@ struct ProbeLight {
 }
 
 /// The light of the probes at the pixel of the surface. The arguments are those that the pass
-/// used for the same pixel.
+/// used for the same pixel; the pixel is found from the place, which the deferred lighting
+/// found from the middle of the pixel.
 fn light_from_probes(
     position: vec3<f32>,
     normal: vec3<f32>,
@@ -27,7 +29,10 @@ fn light_from_probes(
     first: vec3<f32>,
     second: vec3<f32>,
 ) -> ProbeLight {
-    let pixel = vec2<u32>(surface_pixel);
+    let clip = camera.view_proj * vec4<f32>(position, 1.0);
+    let size = vec2<f32>(f32(volume_light.width), f32(volume_light.height));
+    let uv = vec2<f32>(clip.x, -clip.y) / clip.w * 0.5 + 0.5;
+    let pixel = vec2<u32>(clamp(floor(uv * size), vec2<f32>(0.0), size - 1.0));
     let word = (pixel.y * volume_light.width + pixel.x) * 3u;
     let trust = unpack2x16float(volume_light.words[word + 2u]).x;
     if trust <= 0.0 {

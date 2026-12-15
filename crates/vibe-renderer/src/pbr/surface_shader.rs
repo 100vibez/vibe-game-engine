@@ -107,15 +107,19 @@ impl SurfaceShader {
         if !self.probes {
             return vec![shader_file!("surface/indirect_sky_only.wgsl")];
         }
-        let mut parts = vec![shader_file!("surface/indirect_probes.wgsl")];
         if self.volume_light {
-            parts.extend([
+            return vec![
+                shader_file!("surface/indirect_probes.wgsl"),
                 shader_file!("surface/probes_screen.wgsl"),
                 shader_file!("rgb9e5.wgsl"),
-            ]);
-            return parts;
+            ];
         }
-        parts.push(shader_file!("surface/probe_bindings.wgsl"));
+        // The bindings come first, as they did before the version of the pass `volume_light`,
+        // so that the shader of a scene without volumes is the same.
+        let mut parts = vec![
+            shader_file!("surface/probe_bindings.wgsl"),
+            shader_file!("surface/indirect_probes.wgsl"),
+        ];
         if self.probe_volumes {
             parts.extend([
                 shader_file!("surface/indirect_probe_volumes.wgsl"),

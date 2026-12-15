@@ -87,6 +87,12 @@ impl Delivered {
     }
 }
 
+/// The light of the probes at each pixel, when `shader` reads it in place of the probes.
+fn volume_light(shader: SurfaceShader, made: &Delivered) -> Result<Option<&Buffer>, NodeError> {
+    let reads = shader.probes && shader.volume_light;
+    chosen(reads, made.volume_light.as_deref(), "volume light")
+}
+
 /// Groups 3 and 6 for `shader`, from what the frame has made.
 pub(crate) fn surface_groups(
     groups: &mut KeptBindGroups,
@@ -131,11 +137,7 @@ pub(crate) fn surface_groups(
         probes: chosen(shader.probes, made.probes.as_ref(), "probes")?
             .map(|probes| (probes, samplers.probes)),
         probe_volumes: shader.probe_volumes && !shader.volume_light,
-        volume_light: chosen(
-            shader.probes && shader.volume_light,
-            made.volume_light.as_deref(),
-            "volume light",
-        )?,
+        volume_light: volume_light(shader, &made)?,
         air: chosen(shader.air, made.air.as_ref(), "air volume")?
             .map(|(volume, sampler)| (&**volume, &**sampler)),
         reflections: chosen(

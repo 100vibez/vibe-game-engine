@@ -47,27 +47,19 @@ fn light_from_probes(
     let first_place = oct_encode(first);
     let second_place = oct_encode(second);
     let both = any(first != second);
+    // The first two volumes that cover the place. Only their weights are computed here, so
+    // that the probes are read outside of the loop.
     let count = min(probe_grid.volume_count, MAX_PROBE_VOLUMES);
     let covering = covering_volumes(position);
     let chosen = covering.chosen;
     let weights = covering.weights;
-    // Each read has a cage made where it is read, so that the compiler can fold what it knows
-    // of it: a read with a cage chosen at run time costs a third more (ADR-0119).
-    if chosen.x == count {
-        return light_in_cage(grid_cage(), position, normal, to_viewer, first_place, second_place, both);
-    }
-    let near = light_in_cage(volume_cage(probe_volumes[chosen.x]), position, normal, to_viewer, first_place, second_place, both);
+    let near = light_in_cage(cage_of(chosen.x), position, normal, to_viewer, first_place, second_place, both);
     let share = weights.x * near.trust;
-    if share >= 1.0 {
+    if chosen.x == count || share >= 1.0 {
         return near;
     }
     // At the border: the next volume, or the grid.
-    var next: ProbeLight;
-    if chosen.y < count {
-        next = light_in_cage(volume_cage(probe_volumes[chosen.y]), position, normal, to_viewer, first_place, second_place, both);
-    } else {
-        next = light_in_cage(grid_cage(), position, normal, to_viewer, first_place, second_place, both);
-    }
+    let next = light_in_cage(cage_of(chosen.y), position, normal, to_viewer, first_place, second_place, both);
     let next_share = (1.0 - share) * weights.y * next.trust;
     let trust = share + next_share;
     if trust <= 0.0 {
@@ -76,4 +68,12 @@ fn light_from_probes(
     let first_light = (share * near.first + next_share * next.first) / trust;
     let second_light = (share * near.second + next_share * next.second) / trust;
     return ProbeLight(first_light, second_light, trust);
+}
+
+/// The probes of volume `v`, or of the grid when there is no such volume.
+fn cage_of(v: u32) -> ProbeCage {
+    if v < min(probe_grid.volume_count, MAX_PROBE_VOLUMES) {
+        return volume_cage(probe_volumes[v]);
+    }
+    return grid_cage();
 }

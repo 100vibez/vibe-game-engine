@@ -29,8 +29,9 @@ struct CameraUniform {
 // sum of the lights read times their shares, `pack_rgb9e5`), and the sum of the shares with
 // whether a second volume covers the pixel (`pack2x16float`).
 struct VolumeLight {
-    // Pixels in a row.
+    // Pixels in a row and in a column.
     width: u32,
+    height: u32,
     words: array<u32>,
 }
 
