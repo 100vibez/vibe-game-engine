@@ -12,7 +12,7 @@
 //!
 //! | Phase | Systems |
 //! |---|---|
-//! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye; a player in an exit changes the scene |
+//! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye in the world and the player still; a player in an exit changes the scene |
 //! | `FixedStep`, before physics | Picking up, dropping and throwing; carrying; the doors move |
 //! | `FixedStep`, after physics | The plates find whether something is on them |
 

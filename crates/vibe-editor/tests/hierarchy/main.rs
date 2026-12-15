@@ -7,6 +7,7 @@ mod context_menu;
 mod flags;
 mod header;
 mod keys;
+mod layers;
 mod order;
 mod rows;
 mod search;

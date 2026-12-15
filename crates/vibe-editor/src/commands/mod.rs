@@ -12,6 +12,7 @@
 //! - `hierarchy` - Hierarchy commands (reparent, move, paste)
 //! - `values` - Command that sets the Enabled flag, transform and components of an entity
 //! - `asset` - Asset-related commands
+//! - `replace` - The command that puts another version of the whole scene in place
 //! - `history` - Command history for undo/redo
 //!
 //! # Example
@@ -34,6 +35,7 @@ mod asset;
 mod entity;
 mod hierarchy;
 mod history;
+mod replace;
 mod trait_def;
 mod transform_drag;
 mod values;
@@ -58,3 +60,6 @@ pub use values::{EntityValues, SetEntityValuesCommand};
 
 // Re-export asset commands
 pub use asset::AddAssetToSceneCommand;
+
+// Re-export the command that replaces the whole scene
+pub use replace::ReplaceSceneCommand;

@@ -4,7 +4,8 @@
 //!
 //! The games are this test program, started again with one of the tests `program_*` below.
 //! They speak the channel as a game made with `Game` does, but make their frames on the CPU,
-//! and write each report of input that they get into `inputs.txt` in the project.
+//! and write each report of input that they get into `inputs.txt` in the project, and each
+//! edit of the scene into `edits.txt` (`live_edits.rs`).
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -28,6 +29,9 @@ const COLOUR: [u8; 4] = [200, 40, 30, 255];
 
 /// The file into which the games write the input, in their working folder: the project.
 const INPUTS: &str = "inputs.txt";
+
+/// The file into which the games write each edit of the scene, as a line of JSON.
+pub(super) const EDITS: &str = "edits.txt";
 
 // The programs of the game. Run as tests of their own, they do nothing.
 
@@ -60,9 +64,11 @@ fn connect() -> Option<Link<ToEditor, ToGame>> {
 }
 
 /// Answers the editor as a game does: frames of [`COLOUR`] at each size, a new frame each
-/// time the last was taken; each report of input on a line of [`INPUTS`].
+/// time the last was taken; each report of input on a line of [`INPUTS`], each edit on a line
+/// of [`EDITS`].
 fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
     let mut inputs = std::fs::File::create(INPUTS).expect("the file of the inputs");
+    let mut edits = std::fs::File::create(EDITS).expect("the file of the edits");
     let mut frames = None;
     loop {
         let message = match link.receive(PATIENCE) {
@@ -86,6 +92,10 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             ToGame::Taken { slot, .. } => hand_over(link, frames.as_ref(), 1 - slot),
             ToGame::Input(report) => {
                 writeln!(inputs, "{report:?}").expect("written");
+            }
+            ToGame::Edit(edit) => {
+                let line = serde_json::to_string(&edit).expect("the edit is written");
+                writeln!(edits, "{line}").expect("written");
             }
             // Its frames are in a file, which the editor copies and returns at once.
             ToGame::Stores(_) | ToGame::Shown { .. } | ToGame::Refused { .. } => {}
@@ -152,7 +162,13 @@ fn wait_for_input(session: &EditorSession, text: &str) {
 /// A session that plays `program` in the Viewport, told a size, up to the game's first
 /// report of input: the focus.
 fn playing(dir: &TempDir, program: &str) -> EditorSession {
-    let mut session = session_playing_with(dir, Some(program));
+    let session = session_playing_with(dir, Some(program));
+    play_in_viewport(session)
+}
+
+/// Plays the scene of `session` in the Viewport, told a size, up to the game's first report of
+/// input: the focus.
+pub(super) fn play_in_viewport(mut session: EditorSession) -> EditorSession {
     assert!(session.play());
     wait_until(&mut session, |s, _| s.game_in_viewport());
     session.set_game_view([64, 32], 2.0);

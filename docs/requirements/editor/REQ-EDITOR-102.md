@@ -15,12 +15,12 @@ In play mode the Viewport pane SHALL have a frame of `state.play` with a tab tha
 
 ## Rationale
 
-In play mode the scene cannot be changed and Stop puts it back as it was. A user who looks at the Viewport, not at the top bar, has to see that at once; the editors of shipped engines mark play mode around the view. The game plays in the Viewport (ADR-0076), or in a window of its own when the preferences say so (REQ-EDITOR-250), so the tab also says when it is played elsewhere. The whole editor is not tinted: a tint changes the colours that the user judges in the picture.
+In play mode the scene cannot be changed and Stop puts it back as it was, but while the game plays in the Viewport, whose changes reach the game and stay (REQ-EDITOR-261, REQ-EDITOR-262). A user who looks at the Viewport, not at the top bar, has to see that at once; the editors of shipped engines mark play mode around the view. The game plays in the Viewport (ADR-0076), or in a window of its own when the preferences say so (REQ-EDITOR-250), so the tab also says when it is played elsewhere. The whole editor is not tinted: a tint changes the colours that the user judges in the picture.
 
 ## Acceptance criteria
 
 1. In play mode a line of 2 points of `state.play` runs inside the edges of the Viewport pane, over the picture; while editing there is none.
-2. Above the right end of the frame, in the pane's tab strip, a tab of `state.play` shows in `text.on-kind` the icon of Play (Pause while paused) and says "Starting the game" while the game is built and started, "Playing in the game's window" while the program of the game runs in a window of its own, "Playing" while the game plays in the Viewport and in play mode without a program, and "Paused" while paused. Its text is a label that assistive tools read.
+2. Above the right end of the frame, in the pane's tab strip, a tab of `state.play` shows in `text.on-kind` the icon of Play (Pause while paused) and says "Starting the game" while the game is built and started, "Playing in the game's window" while the program of the game runs in a window of its own, "Playing · Edits reach the game" while the game plays in the Viewport (REQ-EDITOR-261), "Playing" in play mode without a program, and "Paused" while paused. Its text is a label that assistive tools read.
 3. Nothing else of the editor changes its colours in play mode.
 
 ## Verification

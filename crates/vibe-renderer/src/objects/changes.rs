@@ -40,7 +40,7 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
         let [across, down, mode, _] = row.texture_mapping;
         [row.base_color[3], a, b, c, d, across, down, mode].map(f32::to_bits)
     });
-    let Bounds { center, radius } = object.bounds;
+    let Bounds { center, radius, .. } = object.bounds;
     Look {
         mesh_and_material: object.batch_key(),
         place: center.extend(radius).to_array().map(f32::to_bits),

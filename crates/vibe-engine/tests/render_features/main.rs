@@ -53,6 +53,7 @@ mod shadow_maps;
 mod shadows;
 mod sky_table;
 mod sprites;
+mod sun_shadow_reach;
 mod temporal;
 mod text_in_world;
 mod text_on_screen;

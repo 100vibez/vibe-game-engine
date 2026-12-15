@@ -32,6 +32,8 @@ pub(super) enum Action {
     Exit,
     Undo,
     Redo,
+    /// Take back every change of the scene made during the last Play (REQ-EDITOR-262).
+    UndoPlayChanges,
     Copy,
     Paste,
     Duplicate,
@@ -149,8 +151,10 @@ impl EditorShell {
         let session = &self.session;
         let has_scene = session.active_document().is_some();
         let has_selection = !session.selection().is_empty();
-        // In play mode the scene cannot be changed, and the active scene stays.
+        // In play mode the active scene stays; the scene can be changed while the game plays
+        // in the Viewport (REQ-EDITOR-261).
         let editing = session.play_state().is_editing();
+        let editable = session.scene_editable();
         match action {
             // A program of the game belongs to the project that is open.
             Action::NewProject | Action::OpenProject => editing && !session.game_running(),
@@ -163,15 +167,17 @@ impl EditorShell {
             }
             Action::RunBuild => session.has_build() && editing && !session.game_running(),
             Action::SaveScene | Action::SaveSceneAs | Action::SelectAll => has_scene,
-            Action::CloseScene | Action::CreateEmpty => has_scene && editing,
+            Action::CloseScene => has_scene && editing,
+            Action::CreateEmpty => has_scene && editable,
             Action::Play => has_scene && editing && !session.game_running(),
             Action::PauseOrResume => !editing && !session.game_running(),
             Action::Stop => !editing || session.game_running(),
-            Action::Undo => session.can_undo() && editing,
-            Action::Redo => session.can_redo() && editing,
+            Action::Undo => session.can_undo() && editable,
+            Action::Redo => session.can_redo() && editable,
+            Action::UndoPlayChanges => session.can_undo_play_changes(),
             Action::Copy => has_selection,
-            Action::Duplicate | Action::Delete => has_selection && editing,
-            Action::Paste => has_scene && editing && !session.clipboard().is_empty(),
+            Action::Duplicate | Action::Delete => has_selection && editable,
+            Action::Paste => has_scene && editable && !session.clipboard().is_empty(),
             Action::Exit
             | Action::TogglePane(_)
             | Action::ResetLayout
@@ -216,6 +222,9 @@ impl EditorShell {
             }
             Action::Redo => {
                 self.session.redo();
+            }
+            Action::UndoPlayChanges => {
+                self.session.undo_play_changes();
             }
             Action::Copy => copy_entities(&mut self.session, ctx),
             Action::Paste => {

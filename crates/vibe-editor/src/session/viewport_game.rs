@@ -10,6 +10,7 @@ use vibe_engine::editor_channel::{
     FrameGpu, FrameReceiver, FrameSet, FrameStore, GameListener, Link, Received, ToEditor, ToGame,
 };
 use vibe_engine::EDITOR_CHANNEL;
+use vibe_scene::SceneEdit;
 
 use super::{EditorSession, NoticeLevel};
 
@@ -37,6 +38,8 @@ pub(super) struct ViewportGame {
     wanted_view: Option<([u32; 2], f32)>,
     /// The GPU that shows the frames, for frames that the game shares with it (ADR-0112).
     gpu: Option<FrameGpu>,
+    /// The edits of the scene made before the game said hello, sent after it (ADR-0120).
+    edits: Vec<SceneEdit>,
 }
 
 impl ViewportGame {
@@ -57,6 +60,7 @@ impl ViewportGame {
             view: None,
             wanted_view: None,
             gpu,
+            edits: Vec::new(),
         })
     }
 
@@ -122,6 +126,9 @@ impl ViewportGame {
             self.send(&ToGame::Stores(stores));
             let focus = WindowReport::Focused(self.has_input);
             self.send(&ToGame::Input(focus));
+            for edit in std::mem::take(&mut self.edits) {
+                self.send(&ToGame::Edit(edit));
+            }
             return Ok(());
         }
         match message {
@@ -161,6 +168,15 @@ impl ViewportGame {
                 Ok(())
             }
             Err(error) => Err(format!("Cannot show the game: {error}")),
+        }
+    }
+
+    /// Sends an edit of the scene to the game, or keeps it until the game has said hello.
+    pub(super) fn send_edit(&mut self, edit: SceneEdit) {
+        if self.greeted {
+            self.send(&ToGame::Edit(edit));
+        } else {
+            self.edits.push(edit);
         }
     }
 
