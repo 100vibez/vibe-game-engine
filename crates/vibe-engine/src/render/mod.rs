@@ -27,6 +27,7 @@ mod text;
 mod texture_settings;
 mod texture_upload;
 mod textures;
+mod tiles;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
 pub use camera_view::CameraViewPlugin;

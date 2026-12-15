@@ -23,14 +23,79 @@ pub struct SpritePicture {
 pub struct SpriteRun {
     /// What they show.
     pub picture: SpritePicture,
-    /// Their rows.
+    /// Their rows: in the rows of the frame, or in `block`.
     pub rows: Range<u32>,
+    /// Rows that stay on the GPU from frame to frame, such as those of a block of tiles.
+    /// `None` for rows of the frame.
+    pub block: Option<SpriteBlock>,
+}
+
+/// Rows that stay on the GPU from frame to frame, apart from the rows of the frame: they are
+/// sent when they are made and when they change, and not with every frame. The tiles of a tile
+/// map are kept so, a block of them in each.
+///
+/// Where it was in the frame before is where it is now: for motion vectors it stands still,
+/// and only the camera moves.
+#[derive(Clone, Debug)]
+pub struct SpriteBlock {
+    pub(crate) buffer: wgpu::Buffer,
+    count: u32,
+}
+
+impl SpriteBlock {
+    /// Sends rows to the GPU. `None` without rows.
+    #[must_use]
+    pub fn new((device, queue): (&Device, &Queue), rows: &[SpriteRow]) -> Option<Self> {
+        let count = u32::try_from(rows.len()).ok().filter(|count| *count > 0)?;
+        let buffer = device.make_buffer(&wgpu::BufferDescriptor {
+            label: Some("Sprite Block"),
+            size: std::mem::size_of_val(rows) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.upload_buffer(&buffer, 0, bytemuck::cast_slice(rows));
+        Some(Self { buffer, count })
+    }
+
+    /// Sends other rows: into the same buffer when they are as many, or else into a new one.
+    /// `None` without rows.
+    #[must_use]
+    pub fn rewrite(self, (device, queue): (&Device, &Queue), rows: &[SpriteRow]) -> Option<Self> {
+        if rows.len() != self.count as usize {
+            return Self::new((device, queue), rows);
+        }
+        queue.upload_buffer(&self.buffer, 0, bytemuck::cast_slice(rows));
+        Some(self)
+    }
+
+    /// The number of rows.
+    #[must_use]
+    pub fn len(&self) -> u32 {
+        self.count
+    }
+
+    /// Whether it has no rows. It always has some.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.count == 0
+    }
+
+    /// The run that draws all its rows with a picture.
+    #[must_use]
+    pub fn run(&self, picture: SpritePicture) -> SpriteRun {
+        SpriteRun {
+            picture,
+            rows: 0..self.count,
+            block: Some(self.clone()),
+        }
+    }
 }
 
 /// The sprites of a frame, as [`SpritePass`](crate::pass::SpritePass) draws them.
 #[derive(Clone, Debug)]
 pub struct SpriteFrame {
-    pub(crate) rows: wgpu::Buffer,
+    /// `None` while no sprite of a frame has had a row, as when all are tiles.
+    pub(crate) rows: Option<wgpu::Buffer>,
     /// Where each sprite was in the frame before. Only for a frame with motion vectors.
     pub(crate) before: Option<wgpu::Buffer>,
     pub(crate) runs: Arc<[SpriteRun]>,
@@ -80,7 +145,8 @@ impl Sprites {
 
     /// Takes the sprites of a frame, from the back to the front, and returns what the pass
     /// draws. `before` has the place of each in the frame before, if the frame has motion
-    /// vectors. `None` before the first sprite.
+    /// vectors. `None` before the first sprite. `runs` can draw [`SpriteBlock`]s between the
+    /// rows of the frame.
     ///
     /// Nothing is sent when the rows are those of the frame before.
     pub fn place(
@@ -96,8 +162,11 @@ impl Sprites {
             self.before.write(device, queue, before);
         }
         let moves = before.is_some();
+        if self.rows.buffer.is_none() && runs.is_empty() {
+            return None;
+        }
         Some(SpriteFrame {
-            rows: self.rows.buffer.clone()?,
+            rows: self.rows.buffer.clone(),
             before: self.before.buffer.clone().filter(|_| moves),
             runs: runs.into(),
         })
@@ -137,9 +206,16 @@ pub(crate) const ROW_LAYOUT: wgpu::VertexBufferLayout<'static> =
 
 /// How the shader reads the [`SpritePlace`] of the frame before.
 pub(crate) const PLACE_LAYOUT: wgpu::VertexBufferLayout<'static> =
-    instances::<SpritePlace>(&wgpu::vertex_attr_array![
-        6 => Float32x3, 7 => Float32x3, 8 => Float32x3
-    ]);
+    instances::<SpritePlace>(&BEFORE_ATTRIBUTES);
+
+/// How the shader reads the place of a row of a [`SpriteBlock`] as that of the frame before:
+/// a row begins with its place.
+pub(crate) const BLOCK_PLACE_LAYOUT: wgpu::VertexBufferLayout<'static> =
+    instances::<SpriteRow>(&BEFORE_ATTRIBUTES);
+
+const BEFORE_ATTRIBUTES: [VertexAttribute; 3] = wgpu::vertex_attr_array![
+    6 => Float32x3, 7 => Float32x3, 8 => Float32x3
+];
 
 const fn instances<T>(attributes: &[VertexAttribute]) -> wgpu::VertexBufferLayout<'_> {
     wgpu::VertexBufferLayout {

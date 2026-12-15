@@ -29,6 +29,7 @@ mod pixel_art;
 mod reflection_probes;
 mod sprites;
 mod texts;
+mod tiles;
 mod view_height;
 pub(crate) use active_camera::active_camera;
 use between_steps::DrawnPlaces;
@@ -39,6 +40,7 @@ pub(crate) use texts::{
     collect_texts, collect_world_texts, ExtractedMenu, ExtractedText, ExtractedTexts,
     ExtractedWorldText, SceneText,
 };
+pub(crate) use tiles::{load_tile_assets, LayerToDraw};
 
 /// Data needed to render an entity.
 ///
@@ -455,7 +457,8 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     pixel_art::place_texts(&camera, &mut world_texts);
     let fonts = world_texts.iter().filter_map(|text| text.text.font);
     named.extend(texts.fonts().chain(fonts).map(Named::Font));
-    let sprites = collect_sprites(world);
+    let mut sprites = collect_sprites(world);
+    named.extend(tiles::collect_tile_layers(world, &mut sprites));
     let pictures = sprites.pictures.iter();
     named.extend(pictures.map(|picture| Named::Image(picture.id)));
     let fog = world

@@ -55,6 +55,7 @@
 - [Materials](rendering/materials.md)
 - [Sprites](rendering/sprites.md)
 - [Sheets and Frame Lists](rendering/sheets.md)
+- [Tile Maps](rendering/tile-maps.md)
 - [Feature Matrix](rendering/feature-matrix.md)
 - [Renderer Design](rendering/design.md)
 

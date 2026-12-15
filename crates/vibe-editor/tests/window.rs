@@ -191,8 +191,9 @@ fn minimised_window_autosaves() -> Result<(), Failed> {
     Ok(())
 }
 
-/// The title of the window after a run that opened the project `Game` with a new scene.
-const PROJECT_TITLE: &str = "Vibe Editor - Game - Untitled Scene";
+/// The title of the window after a run that opened the project `Game` with its start scene
+/// `Main`, which a new project has and opens (REQ-EDITOR-203).
+const PROJECT_TITLE: &str = "Vibe Editor - Game - Main";
 
 fn window_shows_the_title_of_the_project_and_the_scene() -> Result<(), Failed> {
     let dir = tempfile::TempDir::new()?;

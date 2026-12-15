@@ -288,6 +288,26 @@
       }
     },
     {
+      "name": "ReflectionProbe",
+      "default": {
+        "border": 0.5,
+        "half_size": [
+          5.0,
+          5.0,
+          5.0
+        ]
+      },
+      "fields": {
+        "half_size": {
+          "kind": "vector"
+        }
+      },
+      "units": {
+        "border": "m",
+        "half_size": "m"
+      }
+    },
+    {
       "name": "Skybox",
       "default": {
         "illuminance": 0.0,
@@ -534,6 +554,41 @@
             "BottomLeft",
             "Bottom",
             "BottomRight"
+          ]
+        }
+      }
+    },
+    {
+      "name": "TileLayer",
+      "default": {
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "map": "",
+        "sheet": "",
+        "tile_size": [
+          1.0,
+          1.0
+        ],
+        "visible": true
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        },
+        "map": {
+          "kind": "asset",
+          "extensions": [
+            "vtiles"
+          ]
+        },
+        "sheet": {
+          "kind": "asset",
+          "extensions": [
+            "vsheet"
           ]
         }
       }
