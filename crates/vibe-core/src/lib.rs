@@ -14,7 +14,7 @@
 //! and schedule. Add the [`CorePlugin`] to get essential engine systems:
 //!
 //! ```no_run
-//! use vibe_core::{App, CorePlugin, WindowConfig};
+//! use vibe_core::{App, CorePlugin, WindowConfig, WindowTheme};
 //!
 //! let mut app = App::new();
 //! app.add_plugin(CorePlugin)
@@ -24,6 +24,7 @@
 //!        height: 1080,
 //!        resizable: true,
 //!        vsync: true,
+//!        theme: WindowTheme::System,
 //!    });
 //! app.run();
 //! ```
@@ -63,7 +64,7 @@ pub use key_code::KeyCode;
 pub use plugin::Plugin;
 pub use step_poses::{Pose, StepPoses};
 pub use time::Time;
-pub use window::WindowConfig;
+pub use window::{WindowConfig, WindowTheme};
 pub use window_handle::WindowHandle;
 pub use window_report::{InputSource, MouseButton, TouchPhase, WindowReport};
 

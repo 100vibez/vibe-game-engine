@@ -84,6 +84,7 @@ pub fn game(project: Project) -> Game {
         None => Game::new(),
     };
     game.project(project)
+        .window_theme(WindowTheme::Dark)
         .resource(actions)
         .register_component::<Player>("Player")
         .register_component::<Pickup>("Pickup")
