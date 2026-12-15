@@ -111,7 +111,7 @@ With the reading in the surface shader, a frame of the Room with its volume took
 | The reading moved to a compute pass at each pixel, one kernel that reads a volume or the grid, chosen at run time | Volume 200 m away | `opaque` −2.80 ms, the pass +4.07 ms |
 | The same pass, with only the read of the grid in it | — | the pass +3.20 ms |
 | Three kernels, each with one known cage, at each pixel | Volume in the Room | `opaque` −2.58 ms, the pass +3.64 ms; a frame +0.95 ms |
-| This decision: the three kernels at every second pixel, and `upsample` | Volume in the Room | `opaque` −3.40 ms, the pass +3.02 ms; a frame −0.29 to −0.39 ms |
+| This decision: the three kernels at every second pixel, and `upsample` | Volume in the Room | `opaque` −2.77 ms, the pass +2.58 ms; a frame −0.29 to −0.49 ms |
 
 What this shows:
 - Reading eight probes at each pixel takes about 3 ms of the deferred lighting at 2560 × 1440.
@@ -125,18 +125,20 @@ What this shows:
 - An open floor across the border of a volume keeps the light of the sky alone within 0.7 %, without a step (REQ-RND-073, criterion 3).
 - **Cost.** Measured on an Apple M5 at 2560 × 1440:
   - Method: whole frames by the clock, two renderers of the same view of the demo's Room drawing frame by frame in turn, one with the Room's volume and one without, the median of 600 frames each.
-  - The machine was shared with other work. Two equal renderers differed by −0.17 to 0.13 ms.
+  - The machine was shared with other work. Two equal renderers differed by −0.05 to 0.00 ms.
 
   | View | Without | With | Difference |
   |---|---|---|---|
-  | Front, at rest | 21.2 to 24.9 ms | 20.9 to 24.6 ms | −0.39 to −0.29 ms |
-  | Window corner, at rest | 21.8 to 21.9 ms | 21.4 to 21.5 ms | −0.42 to −0.39 ms |
-  | Orbiting about the middle of the room | 26.1 to 28.9 ms | 25.7 to 28.3 ms | −0.57 to −0.33 ms |
+  | Front, at rest | 21.0 to 23.5 ms | 20.7 to 23.0 ms | −0.49 to −0.29 ms |
+  | Window corner, at rest | 23.6 to 28.7 ms | 23.1 to 28.3 ms | −0.45 to −0.38 ms |
+  | Orbiting about the middle of the room | 24.1 to 24.3 ms | 23.6 to 23.8 ms | −0.53 to −0.47 ms |
 
+  - Timed on their own, the passes of the front view give `opaque` −2.77 ms and `volume_light` +2.58 ms.
   - With the volume, a frame of the Room is a little faster than without: the deferred lighting reads no probe, and the pass reads them at a quarter of the pixels.
-  - One round of each of the corner and the orbit, in which other work made every frame 10 ms longer, measured +3.1 and +4.2 ms. They are left out of the ranges.
+  - Some rounds are left out of the ranges, because other work made every frame 8 to 25 ms longer: one of the corner (+2.15 ms) and one of the orbit (−0.15 ms).
 - **The pictures of the Room.** Against the reading at each pixel, the release demo at frame 900 differs by 0.02 % to 0.04 % on average, and by up to 57 to 75 of 255 at single pixels along edges. No new edge or halo shows.
 - **The tests of REQ-RND-073 measure the same as at each pixel:** 18.3 % at the window, at most 5.2 × 10⁻⁵ of the sky at the cornice, and no seam.
+- **Scenes without volumes keep their shaders to the byte.** The rays of the probes read volumes with the code of before. A first version of this change gave their reading one call for each cage, which changed one picture of `scripts/same_pictures.sh` by one step at single pixels.
 - A frame that measures still measures 1024 probes. The Room's scene rests after 600 frames, before 400: ⌈(grid + 2312) / 1024⌉ × 100, with between 3072 and 3832 probes in its grid. A lamp switched on reaches every probe within 6 frames, before 4.
 - Memory: 5.6 KB for each place of a volume's probe, in steps of 1024 places (5.8 MB). The buffers do not shrink while the renderer lives. When they grow, every probe begins anew in them.
 - Scenes without a volume: the same pictures (`scripts/same_pictures.sh`), with the surface shader of before. The probes have one buffer more, the volumes' 512 B. A scene with volumes and deferred lighting has two more: the light of each pixel and of each sample, 12 bytes each (44 MB and 11 MB at 2560 × 1440).

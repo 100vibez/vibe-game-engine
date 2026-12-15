@@ -46,7 +46,7 @@ Walls much thinner than the spacing are a documented limit of probes. The publis
 | 6 | Picture test `req_rnd_073_no_sky_leaks_at_the_cornice_of_a_thin_ceiling` in the same file, on the GPU |
 | 7 | `scripts/same_pictures.sh`, every byte equal. The version of the surface shader is chosen in `crates/vibe-renderer/src/pipeline_builder/features.rs`; `crates/vibe-renderer/src/pbr/surface_shader.rs` tests that every version is valid and binds what it reads |
 | 8 | By inspection of `ProbeResources` in `crates/vibe-renderer/src/gi/probes.rs` |
-| 9 | Measured by hand, as ADR-0119 describes: −0.42 to −0.29 ms at rest from the front and from the window corner, −0.57 to −0.33 ms while orbiting |
+| 9 | Measured by hand, as ADR-0119 describes: −0.49 to −0.29 ms at rest from the front and from the window corner, −0.53 to −0.47 ms while orbiting |
 
 Criteria 5 and 6 are measured against the scene's grid alone, so that each test also shows that it can see the fault. On an Apple M5, the floor in front of the window differs by 18.5 % on average with the volume and by 43.3 % with the grid alone. Near the window, the grid alone lights the floor 2.3 times as bright as calculated. The cornice gets at most 5 × 10⁻⁵ of the sky with the volume, and 1.4 × 10⁻³ to 2.2 × 10⁻³ with the grid alone.
 
@@ -58,6 +58,6 @@ For deferred lighting, a pass `volume_light` now does the reading:
 - three kernels, each with one known cage;
 - at every second pixel in each direction, then brought to each pixel with weights for its plane and its normal.
 
-The deferred lighting reads the result with one load, and a frame of the Room is 0.3 to 0.6 ms faster with the volume than without it.
+The deferred lighting reads the result with one load, and a frame of the Room is 0.3 to 0.5 ms faster with the volume than without it.
 
 The rest of the difference at the window is that of every probe: a probe measures the light where it stands, 0.25 m to 0.75 m above the floor. Near the window it sees more of the window than the floor does. A volume half as far apart (0.5 m) does not change it (18.0 %).
