@@ -19,6 +19,7 @@ mod notifications;
 mod pane_tabs;
 mod panes;
 mod play_frame;
+mod play_input;
 mod project_settings;
 mod saved_layout;
 mod scene_tabs;
@@ -59,6 +60,11 @@ pub struct ViewportLink {
     /// The markers that the pane drew, and how much of each the scene hides
     /// (REQ-EDITOR-157).
     pub markers: MarkerLink,
+    /// The texture that holds the newest frame of a game that Play shows in the Viewport
+    /// (REQ-EDITOR-250).
+    pub game_texture: Option<egui::TextureId>,
+    /// When the frames of the game were shown, for the statistics.
+    pub game_stats: ViewportStats,
 }
 
 impl Default for ViewportLink {
@@ -69,6 +75,8 @@ impl Default for ViewportLink {
             rect: egui::Rect::NOTHING,
             stats: ViewportStats::default(),
             markers: MarkerLink::default(),
+            game_texture: None,
+            game_stats: ViewportStats::default(),
         }
     }
 }
@@ -81,6 +89,8 @@ pub struct EditorShell {
     pub viewport: ViewportLink,
     tree: Tree<Pane>,
     viewport_state: viewport::ViewportState,
+    /// Where the input goes while a game plays in the Viewport.
+    play_input: play_input::PlayInput,
     hierarchy: hierarchy::HierarchyState,
     assets: assets::AssetsState,
     inspector: inspector::InspectorState,
@@ -104,6 +114,7 @@ impl EditorShell {
             viewport: ViewportLink::default(),
             tree,
             viewport_state: viewport::ViewportState::default(),
+            play_input: play_input::PlayInput::default(),
             hierarchy: hierarchy::HierarchyState::default(),
             assets: assets::AssetsState::default(),
             inspector: inspector::InspectorState::default(),
@@ -118,9 +129,12 @@ impl EditorShell {
     /// Draws the whole editor into `ui`, or only the welcome window while it is shown.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        self.watch_game(&ctx);
+        // Before the shortcuts: the keys of a game that has the input are not the editor's.
+        self.play_input
+            .route(&ctx, &mut self.session, self.viewport.rect);
         self.shortcuts(&ctx);
         self.autosave(&ctx);
-        self.watch_game(&ctx);
         self.watch_background_work(&ctx);
         if self.dialogs.welcome_shown() {
             self.collect_notices();

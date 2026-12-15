@@ -1,0 +1,302 @@
+//! The game that Play shows in the Viewport (ADR-0076, ADR-0103): the editor's end of the
+//! channel, the frames that the game hands over, and which of the two has the input
+//! (REQ-EDITOR-250 to REQ-EDITOR-253).
+
+use std::process::Command;
+
+use vibe_core::WindowReport;
+use vibe_engine::editor_channel::{
+    open_receiver, FrameReceiver, FrameStore, GameListener, Link, Received, ToEditor, ToGame,
+};
+use vibe_engine::EDITOR_CHANNEL;
+
+use super::{EditorSession, NoticeLevel};
+
+/// The editor's end of a game in the Viewport.
+pub(super) struct ViewportGame {
+    listener: GameListener,
+    /// The channel, once the game connected and said hello with the key.
+    link: Option<Link<ToGame, ToEditor>>,
+    /// Whether the link said hello with the key.
+    greeted: bool,
+    /// The frames of the set that the game made last.
+    receiver: Option<Box<dyn FrameReceiver>>,
+    /// The newest frame that the game handed over and the Viewport has not shown: its set and
+    /// slot.
+    waiting: Option<(u32, u32)>,
+    /// How many frames were shown.
+    shown: u64,
+    /// The game has the pointer and the keys; otherwise the editor has them.
+    has_input: bool,
+    /// The game asked to hold the pointer.
+    holds_pointer: bool,
+    /// The size of the Viewport in pixels and its pixels to a point, as the game was told.
+    view: Option<([u32; 2], f32)>,
+    /// The size that the game is to be told.
+    wanted_view: Option<([u32; 2], f32)>,
+}
+
+impl ViewportGame {
+    /// Listens for the game, and sets the variable of the channel on `command`.
+    fn start(command: &mut Command) -> std::io::Result<Self> {
+        let listener = GameListener::open()?;
+        command.env(EDITOR_CHANNEL, listener.variable()?);
+        Ok(Self {
+            listener,
+            link: None,
+            greeted: false,
+            receiver: None,
+            waiting: None,
+            shown: 0,
+            has_input: true,
+            holds_pointer: false,
+            view: None,
+            wanted_view: None,
+        })
+    }
+
+    /// Sends `message`, if the game is connected. A channel that closed is seen when the
+    /// game's process ends.
+    fn send(&mut self, message: &ToGame) {
+        if let Some(link) = self.link.as_mut().filter(|_| self.greeted) {
+            if let Err(error) = link.send(message) {
+                log::debug!("The game did not get {message:?}: {error}");
+            }
+        }
+    }
+
+    /// Takes the game's connection, if it came, and its messages. Returns what the user is to
+    /// be told: a game that cannot be shown.
+    fn update(&mut self) -> Vec<(NoticeLevel, String)> {
+        let mut notices = Vec::new();
+        if self.link.is_none() {
+            match self.listener.accept() {
+                Ok(link) => self.link = link,
+                Err(error) => notices.push((NoticeLevel::Error, error.to_string())),
+            }
+        }
+        while let Some(message) = self.next_message() {
+            if let Err(problem) = self.follow(message) {
+                notices.push((NoticeLevel::Error, problem));
+            }
+        }
+        self.tell_view();
+        notices
+    }
+
+    /// The next message of the game, if one came.
+    fn next_message(&mut self) -> Option<ToEditor> {
+        match self.link.as_ref()?.try_receive() {
+            Received::Message(message) => Some(message),
+            Received::Nothing | Received::Closed => None,
+        }
+    }
+
+    /// Follows one message of the game.
+    fn follow(&mut self, message: ToEditor) -> Result<(), String> {
+        if !self.greeted {
+            if let Err(problem) = self.listener.check_hello(&message) {
+                // Not the game: the editor waits for its game.
+                self.link = None;
+                return Err(problem);
+            }
+            self.greeted = true;
+            let focus = WindowReport::Focused(self.has_input);
+            self.send(&ToGame::Input(focus));
+            return Ok(());
+        }
+        match message {
+            ToEditor::Frames(frames) => {
+                self.waiting = None;
+                self.receiver = None;
+                let receiver = open_receiver(&frames);
+                let receiver = receiver.map_err(|e| format!("Cannot show the game: {e}"))?;
+                self.receiver = Some(receiver);
+            }
+            ToEditor::Frame { set, slot, .. } => {
+                // A frame that was not shown in time is taken, so that the game goes on.
+                if let Some((set, slot)) = self.waiting.replace((set, slot)) {
+                    self.send(&ToGame::Taken { set, slot });
+                }
+            }
+            ToEditor::Cursor { held } => self.holds_pointer = held,
+            ToEditor::Hello { .. } => {}
+        }
+        Ok(())
+    }
+
+    /// Tells the game the size of the Viewport, when it changed.
+    fn tell_view(&mut self) {
+        let Some(wanted) = self.wanted_view else {
+            return;
+        };
+        if !self.greeted || self.view == Some(wanted) {
+            return;
+        }
+        let ([width, height], scale) = wanted;
+        self.send(&ToGame::Size {
+            width,
+            height,
+            scale,
+        });
+        self.view = Some(wanted);
+    }
+
+    /// Gives the input to the game, or back to the editor, and tells the game.
+    fn set_input(&mut self, to_game: bool) {
+        if self.has_input == to_game {
+            return;
+        }
+        self.has_input = to_game;
+        self.send(&ToGame::Input(WindowReport::Focused(to_game)));
+        if !to_game {
+            self.send(&ToGame::Input(WindowReport::PointerLeft));
+        }
+    }
+
+    /// Shows the newest frame with `show`, takes it, and gives what `show` gave.
+    fn show<T>(
+        &mut self,
+        show: impl FnOnce(&mut dyn FrameReceiver, u32) -> Result<T, String>,
+    ) -> Option<Result<T, String>> {
+        let (set, slot) = self.waiting.take()?;
+        // Taken also when the frames could not be opened, which was told once, so that the
+        // game goes on.
+        let shown = self
+            .receiver
+            .as_mut()
+            .map(|receiver| show(receiver.as_mut(), slot));
+        self.send(&ToGame::Taken { set, slot });
+        let shown = shown?;
+        if shown.is_ok() {
+            self.shown += 1;
+        }
+        Some(shown)
+    }
+}
+
+impl EditorSession {
+    /// Whether Play shows the game in the Viewport: in play mode, with a program of the game
+    /// that was started for the Viewport and not in a window of its own (REQ-EDITOR-250).
+    #[must_use]
+    pub fn game_in_viewport(&self) -> bool {
+        self.viewport_game.is_some()
+    }
+
+    /// Whether the game in the Viewport has the pointer and the keys. The editor has them
+    /// otherwise, and without a game in the Viewport (REQ-EDITOR-251).
+    #[must_use]
+    pub fn game_has_input(&self) -> bool {
+        self.viewport_game
+            .as_ref()
+            .is_some_and(|game| game.has_input)
+    }
+
+    /// Whether the game in the Viewport holds the pointer: it has the input and asked for
+    /// the pointer to be hidden and kept in the Viewport.
+    #[must_use]
+    pub fn game_holds_pointer(&self) -> bool {
+        let game = self.viewport_game.as_ref();
+        game.is_some_and(|game| game.has_input && game.holds_pointer)
+    }
+
+    /// Whether the Viewport has shown a frame of the game.
+    #[must_use]
+    pub fn game_frame_shown(&self) -> bool {
+        self.viewport_game
+            .as_ref()
+            .is_some_and(|game| game.shown > 0)
+    }
+
+    /// Gives the pointer and the keys to the game in the Viewport, or back to the editor
+    /// (REQ-EDITOR-251, REQ-EDITOR-252). Without a game in the Viewport it does nothing.
+    pub fn set_game_input(&mut self, to_game: bool) {
+        if let Some(game) = self.viewport_game.as_mut() {
+            game.set_input(to_game);
+        }
+    }
+
+    /// Sends a report of input to the game in the Viewport, while it has the input; the
+    /// pointer's place is in pixels from the top left corner of the Viewport.
+    pub fn send_game_input(&mut self, report: WindowReport) {
+        if let Some(game) = self.viewport_game.as_mut().filter(|game| game.has_input) {
+            game.send(&ToGame::Input(report));
+        }
+    }
+
+    /// Tells the game in the Viewport the size of the Viewport in pixels and its pixels to a
+    /// point, when they changed. A size with no area is kept out.
+    pub fn set_game_view(&mut self, size: [u32; 2], scale: f32) {
+        let Some(game) = self.viewport_game.as_mut() else {
+            return;
+        };
+        if !size.contains(&0) {
+            game.wanted_view = Some((size, scale));
+            game.tell_view();
+        }
+    }
+
+    /// Shows the newest frame of the game in the Viewport with `show`, which makes the frame
+    /// of a slot a picture of the window, such as with [`FrameReceiver::show`] on its GPU, and
+    /// gives what `show` gave; `None` when no new frame came since the last call. The frame is
+    /// taken, and the first frame ends the start of Play (REQ-EDITOR-250).
+    pub fn show_game_frame<T>(
+        &mut self,
+        show: impl FnOnce(&mut dyn FrameReceiver, u32) -> Result<T, String>,
+    ) -> Option<T> {
+        let shown = self.viewport_game.as_mut()?.show(show)?;
+        match shown {
+            Ok(picture) => {
+                self.game_shown();
+                Some(picture)
+            }
+            Err(error) => {
+                log::warn!("A frame of the game cannot be shown: {error}");
+                None
+            }
+        }
+    }
+
+    /// Starts listening for a game that Play shows in the Viewport, and gives `command` the
+    /// channel. Returns `false`, with a notice, when no channel can be had.
+    pub(super) fn listen_for_viewport_game(&mut self, command: &mut Command) -> bool {
+        match ViewportGame::start(command) {
+            Ok(game) => {
+                self.viewport_game = Some(game);
+                true
+            }
+            Err(error) => {
+                let message = format!("Cannot open the channel to the game: {error}");
+                self.notify(NoticeLevel::Error, message.clone());
+                self.fail_task(message);
+                false
+            }
+        }
+    }
+
+    /// Takes the connection and the messages of the game in the Viewport.
+    pub(super) fn update_viewport_game(&mut self) {
+        let Some(game) = self.viewport_game.as_mut() else {
+            return;
+        };
+        for (level, message) in game.update() {
+            self.notify(level, message);
+        }
+    }
+
+    /// Closes the channel to the game in the Viewport, which ends a game that still runs, and
+    /// removes the file of its frames, which a game that crashed leaves behind.
+    pub(super) fn end_viewport_game(&mut self) {
+        let Some(game) = self.viewport_game.take() else {
+            return;
+        };
+        let frames = game
+            .receiver
+            .as_ref()
+            .map(|receiver| receiver.set().store.clone());
+        drop(game);
+        if let Some(FrameStore::File { path, .. }) = frames {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
