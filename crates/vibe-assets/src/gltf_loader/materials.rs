@@ -96,8 +96,13 @@ pub struct GltfMaterial {
     /// Roughness factor (0.0 = smooth, 1.0 = rough).
     pub roughness: f32,
 
-    /// Emissive color (RGB).
+    /// Emissive color (RGB), each component from 0 to 1.
     pub emissive: [f32; 3],
+
+    /// The factor of the extension `KHR_materials_emissive_strength`, which multiplies
+    /// [`Self::emissive`] and has no unit. 1 without the extension. The unit of the product is
+    /// [`GltfScene::emissive_luminance`](super::GltfScene::emissive_luminance) (REQ-RND-059).
+    pub emissive_strength: f32,
 
     /// Strength of the normal texture.
     pub normal_scale: f32,
@@ -134,6 +139,7 @@ impl Default for GltfMaterial {
             metallic: 1.0,
             roughness: 1.0,
             emissive: [0.0, 0.0, 0.0],
+            emissive_strength: 1.0,
             normal_scale: 1.0,
             occlusion_strength: 1.0,
             double_sided: false,
@@ -172,6 +178,7 @@ pub(super) fn parse_material(material: &gltf::Material) -> GltfMaterial {
         metallic: pbr.metallic_factor(),
         roughness: pbr.roughness_factor(),
         emissive: material.emissive_factor(),
+        emissive_strength: material.emissive_strength().unwrap_or(1.0),
         normal_scale: normal
             .as_ref()
             .map_or(1.0, gltf::material::NormalTexture::scale),
@@ -199,6 +206,25 @@ pub(super) fn parse_material(material: &gltf::Material) -> GltfMaterial {
         emissive_texture_index: material
             .emissive_texture()
             .and_then(|info| usable("emissive", info.texture(), info.tex_coord())),
+    }
+}
+
+/// The luminance in cd/m² of an emissive value of 1 in the files of glTF 2.0
+/// (the specification, "Materials", "Emissive Parameter").
+pub const GLTF_EMISSIVE_LUMINANCE: f32 = 1.0;
+
+/// The luminance in cd/m² of an emissive value of 1 in the files of the glTF exporter of
+/// Blender. It writes the strength of emission of Blender, a radiance in its watts, without
+/// converting it, and converts the watts of its lights with 683 lm/W (ADR-0040, section 5).
+pub const BLENDER_EMISSIVE_LUMINANCE: f32 = 683.0;
+
+/// The luminance in cd/m² of an emissive value of 1 in a file written by `generator`, the
+/// program that the file names in `asset.generator` (REQ-RND-059).
+#[must_use]
+pub fn emissive_luminance(generator: Option<&str>) -> f32 {
+    match generator {
+        Some(name) if name.starts_with("Khronos glTF Blender I/O") => BLENDER_EMISSIVE_LUMINANCE,
+        _ => GLTF_EMISSIVE_LUMINANCE,
     }
 }
 

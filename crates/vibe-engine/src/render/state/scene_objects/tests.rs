@@ -40,6 +40,7 @@ fn triangle() -> GltfScene {
         materials: Vec::new(),
         textures: Vec::new(),
         picture_settings: Default::default(),
+        emissive_luminance: 1.0,
     }
 }
 

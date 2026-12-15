@@ -7,7 +7,7 @@ use std::path::Path;
 
 use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
-    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, PictureSettings, Sheet,
+    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, Sheet,
 };
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Resource, World};
@@ -39,13 +39,17 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
     match named {
         Named::Model(_) => {
             let mut scene = GltfLoader::load_with(reader, file).map_err(|err| err.to_string())?;
-            scene.picture_settings = picture_settings(reader, file);
+            let settings = import_settings(reader, file);
+            scene.picture_settings = settings.picture();
+            if let Some(luminance) = emissive_luminance(&settings, file) {
+                scene.emissive_luminance = luminance;
+            }
             Ok(Content::Model(scene))
         }
         Named::Image(_) => {
             let image = EncodedImage::new(bytes()?);
             let image = image.map_err(|err| err.to_string())?;
-            let settings = picture_settings(reader, file);
+            let settings = import_settings(reader, file).picture();
             Ok(Content::Image(image.with_settings(settings)))
         }
         Named::Sky(_) => {
@@ -74,15 +78,28 @@ pub(crate) fn read_sheet(bytes: &[u8]) -> Result<Sheet, String> {
     Sheet::parse(text).map_err(|err| err.to_string())
 }
 
-/// How textures are made from the pictures of a file and read, by the settings beside it
+/// The import settings beside a file, such as how textures are made from its pictures
 /// (REQ-RND-038, REQ-RND-041). Settings that cannot be read do not keep the asset from being
 /// loaded.
-fn picture_settings(reader: &AssetReader, file: &str) -> PictureSettings {
+fn import_settings(reader: &AssetReader, file: &str) -> ImportSettings {
     let settings = ImportSettings::beside(reader, file).unwrap_or_else(|err| {
         log::error!("The import settings of '{file}' are not used: {err}");
         None
     });
-    settings.unwrap_or_default().picture()
+    settings.unwrap_or_default()
+}
+
+/// The luminance of an emissive value of 1 in a model, if its settings give one that can be
+/// used (REQ-RND-059).
+fn emissive_luminance(settings: &ImportSettings, file: &str) -> Option<f32> {
+    let luminance = settings.emissive_luminance?;
+    if luminance.is_finite() && luminance >= 0.0 {
+        return Some(luminance);
+    }
+    log::error!(
+        "The emissive luminance {luminance} of '{file}' is not used: it is not a luminance"
+    );
+    None
 }
 
 /// Loads assets into the stores of a world that has no systems. A world without the stores
@@ -346,4 +363,25 @@ pub(crate) fn used_textures(scene: &GltfScene) -> Vec<usize> {
 pub(crate) fn name_under(root: &AssetRoot, file: &Path) -> String {
     let name = file.strip_prefix(root.folder()).unwrap_or(file);
     name.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REQ-RND-059, criterion 4
+    #[test]
+    fn only_a_luminance_is_taken_from_the_settings() {
+        let with = |luminance| ImportSettings {
+            emissive_luminance: luminance,
+            ..Default::default()
+        };
+        let taken = |luminance| emissive_luminance(&with(luminance), "lamp.gltf");
+        assert_eq!(taken(Some(250.0)), Some(250.0));
+        assert_eq!(taken(Some(0.0)), Some(0.0));
+        assert_eq!(taken(None), None);
+        assert_eq!(taken(Some(-1.0)), None);
+        assert_eq!(taken(Some(f32::NAN)), None);
+        assert_eq!(taken(Some(f32::INFINITY)), None);
+    }
 }

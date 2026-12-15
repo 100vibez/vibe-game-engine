@@ -12,7 +12,7 @@
 //!
 //! | Phase | Systems |
 //! |---|---|
-//! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a player in an exit changes the scene |
+//! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye; a player in an exit changes the scene |
 //! | `FixedStep`, before physics | Picking up, dropping and throwing; carrying; the doors move |
 //! | `FixedStep`, after physics | The plates find whether something is on them |
 
@@ -29,8 +29,10 @@ pub mod components;
 mod exit;
 pub mod player;
 mod puzzle;
+pub mod view;
 
 pub use components::{Door, LevelExit, Pickup, Player, PlayerState, PressurePlate};
+pub use view::FixedView;
 
 /// The project folder of the demo in this repository, where the crate was built.
 pub const PROJECT_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../project");
@@ -69,16 +71,19 @@ pub fn project_folder(mut arguments: impl Iterator<Item = OsString>) -> PathBuf 
 /// The game on a project, as the demo runs it: its components, its systems and the
 /// bindings of the project (`Config/Bindings.json`) over the defaults. It draws with the
 /// render settings of the project (`Config/Rendering.json`, ADR-0045), which the editor's
-/// viewport draws with too. It warns in the log
-/// when the fetched content is missing ([`missing_content`]).
+/// viewport draws with too. It warns in the log when the fetched content is missing
+/// ([`missing_content`]), and holds the view that `VIBE_DEMO_VIEW` names ([`FixedView`]).
 #[must_use]
 pub fn game(project: Project) -> Game {
     if let Some(missing) = missing_content(&project) {
         log::warn!("{missing}");
     }
     let actions = bindings::bindings_of(&project);
-    Game::new()
-        .project(project)
+    let game = match FixedView::from_environment() {
+        Some(view) => Game::new().resource(view),
+        None => Game::new(),
+    };
+    game.project(project)
         .resource(actions)
         .register_component::<Player>("Player")
         .register_component::<Pickup>("Pickup")
@@ -99,6 +104,7 @@ impl Plugin for DemoPlugin {
                 player::set_up_players,
                 player::set_up_pickups,
                 player::steer_players,
+                view::hold_fixed_view,
                 player::grab_cursor,
                 exit::leave_by_exits,
             )

@@ -1,0 +1,557 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "name": "AlwaysLoaded",
+      "default": {}
+    },
+    {
+      "name": "AudioListener",
+      "default": {}
+    },
+    {
+      "name": "AudioSource",
+      "default": {
+        "autoplay": true,
+        "group": "Effects",
+        "looped": false,
+        "max_distance": 500.0,
+        "min_distance": 1.0,
+        "pitch": 1.0,
+        "rolloff": "Inverse",
+        "sound": "",
+        "spatial": true,
+        "streamed": false,
+        "volume": 1.0
+      }
+    },
+    {
+      "name": "Camera",
+      "default": {
+        "is_active": true,
+        "projection": {
+          "Perspective": {
+            "aspect": 1.7777777910232544,
+            "far": 1000.0,
+            "fov": 60.000003814697266,
+            "near": 0.10000000149011612
+          }
+        }
+      }
+    },
+    {
+      "name": "CameraExposure",
+      "default": {
+        "ev100": 15.0
+      },
+      "units": {
+        "ev100": "EV100"
+      }
+    },
+    {
+      "name": "CharacterController",
+      "default": {
+        "gravity_scale": 1.0,
+        "jump_height": 1.0,
+        "mass": 100.0,
+        "max_slope_degrees": 45.0,
+        "max_step_height": 0.30000001192092896,
+        "skin": 0.019999999552965164,
+        "snap_to_ground": 0.30000001192092896
+      }
+    },
+    {
+      "name": "Collider",
+      "default": {
+        "density": 1.0,
+        "friction": 0.5,
+        "restitution": 0.0,
+        "sensor": false,
+        "shape": {
+          "Sphere": {
+            "radius": 0.5
+          }
+        }
+      }
+    },
+    {
+      "name": "CollisionGroups",
+      "default": {
+        "filters": 4294967295,
+        "memberships": 4294967295
+      }
+    },
+    {
+      "name": "Damping",
+      "default": {
+        "angular": 0.0,
+        "linear": 0.0
+      }
+    },
+    {
+      "name": "DirectionalLight",
+      "default": {
+        "cast_shadows": false,
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "direction": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "intensity": 1.0,
+        "shadow_bias": 0.0020000000949949026,
+        "shadow_distance": 50.0,
+        "shadow_resolution": 2048
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        },
+        "direction": {
+          "kind": "vector"
+        }
+      },
+      "units": {
+        "intensity": "lux",
+        "shadow_distance": "m"
+      }
+    },
+    {
+      "name": "ExternalForce",
+      "default": {
+        "force": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "torque": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "InLayer",
+      "default": {
+        "name": ""
+      }
+    },
+    {
+      "name": "LockedAxes",
+      "default": {
+        "rotation_x": false,
+        "rotation_y": false,
+        "rotation_z": false,
+        "translation_x": false,
+        "translation_y": false,
+        "translation_z": false
+      }
+    },
+    {
+      "name": "Material",
+      "default": {
+        "ao_strength": 1.0,
+        "base_color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissive": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "emissive_intensity": 1.0,
+        "metallic": 0.0,
+        "normal_scale": 1.0,
+        "roughness": 0.5,
+        "texture_mapping": "Mesh",
+        "uv_scale": [
+          1.0,
+          1.0
+        ]
+      },
+      "fields": {
+        "ao_texture": {
+          "kind": "asset",
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "bmp",
+            "tga"
+          ]
+        },
+        "base_color": {
+          "kind": "colour"
+        },
+        "base_color_texture": {
+          "kind": "asset",
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "bmp",
+            "tga"
+          ]
+        },
+        "emissive": {
+          "kind": "colour"
+        },
+        "emissive_texture": {
+          "kind": "asset",
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "bmp",
+            "tga"
+          ]
+        },
+        "metallic_roughness_texture": {
+          "kind": "asset",
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "bmp",
+            "tga"
+          ]
+        },
+        "normal_texture": {
+          "kind": "asset",
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "bmp",
+            "tga"
+          ]
+        },
+        "texture_mapping": {
+          "kind": "choice",
+          "choices": [
+            "Mesh",
+            "Box"
+          ]
+        }
+      },
+      "units": {
+        "emissive_intensity": "cd/m²"
+      }
+    },
+    {
+      "name": "Mesh",
+      "default": {
+        "source": {
+          "Primitive": "Cube"
+        }
+      }
+    },
+    {
+      "name": "PixelArtView",
+      "default": {
+        "pixels_per_unit": 100.0
+      }
+    },
+    {
+      "name": "PointLight",
+      "default": {
+        "cast_shadows": false,
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "intensity": 1.0,
+        "range": 10.0
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        }
+      },
+      "units": {
+        "intensity": "cd",
+        "range": "m"
+      }
+    },
+    {
+      "name": "Skybox",
+      "default": {
+        "illuminance": 0.0,
+        "intensity": 1.0,
+        "picture": null,
+        "rotation": 0.0
+      },
+      "fields": {
+        "picture": {
+          "kind": "asset",
+          "extensions": [
+            "hdr"
+          ]
+        }
+      },
+      "units": {
+        "illuminance": "lux",
+        "intensity": "×",
+        "rotation": "°"
+      }
+    },
+    {
+      "name": "SpotLight",
+      "default": {
+        "cast_shadows": false,
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "direction": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "inner_angle": 0.39269909262657166,
+        "intensity": 1.0,
+        "outer_angle": 0.5235987901687622,
+        "range": 10.0
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        },
+        "direction": {
+          "kind": "vector"
+        }
+      },
+      "units": {
+        "inner_angle": "rad",
+        "intensity": "cd",
+        "outer_angle": "rad",
+        "range": "m"
+      }
+    },
+    {
+      "name": "Sprite",
+      "default": {
+        "anchor": [
+          0.5,
+          0.5
+        ],
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "mirror_x": false,
+        "mirror_y": false,
+        "picture": null,
+        "pixels_per_unit": 100.0,
+        "rect": null,
+        "visible": true
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        },
+        "picture": {
+          "kind": "asset",
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "bmp",
+            "tga"
+          ]
+        }
+      }
+    },
+    {
+      "name": "SpriteAnimation",
+      "default": {
+        "list": "",
+        "looped": true,
+        "paused": false,
+        "sheet": "",
+        "speed": 1.0
+      },
+      "fields": {
+        "sheet": {
+          "kind": "asset",
+          "extensions": [
+            "vsheet"
+          ]
+        }
+      }
+    },
+    {
+      "name": "TextInWorld",
+      "default": {
+        "anchor": "Center",
+        "facing": "Entity",
+        "hidden_by_objects": true,
+        "light": "Scene",
+        "look": {
+          "align": "Left",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "font": null,
+          "outline": null,
+          "shadow": null,
+          "size": 20.0,
+          "width": null
+        },
+        "text": "",
+        "units": "World",
+        "visible": true
+      },
+      "fields": {
+        "anchor": {
+          "kind": "choice",
+          "choices": [
+            "TopLeft",
+            "Top",
+            "TopRight",
+            "Left",
+            "Center",
+            "Right",
+            "BottomLeft",
+            "Bottom",
+            "BottomRight"
+          ]
+        },
+        "facing": {
+          "kind": "choice",
+          "choices": [
+            "Entity",
+            "Camera"
+          ]
+        },
+        "look.align": {
+          "kind": "choice",
+          "choices": [
+            "Left",
+            "Center",
+            "Right",
+            "Justified"
+          ]
+        },
+        "look.color": {
+          "kind": "colour"
+        },
+        "look.font": {
+          "kind": "asset",
+          "extensions": [
+            "ttf",
+            "otf"
+          ]
+        },
+        "units": {
+          "kind": "choice",
+          "choices": [
+            "World",
+            "Screen"
+          ]
+        }
+      }
+    },
+    {
+      "name": "TextOnScreen",
+      "default": {
+        "look": {
+          "align": "Left",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "font": null,
+          "outline": null,
+          "shadow": null,
+          "size": 20.0,
+          "width": null
+        },
+        "offset": [
+          0.0,
+          0.0
+        ],
+        "order": 0,
+        "place": "TopLeft",
+        "text": "",
+        "visible": true
+      },
+      "fields": {
+        "look.align": {
+          "kind": "choice",
+          "choices": [
+            "Left",
+            "Center",
+            "Right",
+            "Justified"
+          ]
+        },
+        "look.color": {
+          "kind": "colour"
+        },
+        "look.font": {
+          "kind": "asset",
+          "extensions": [
+            "ttf",
+            "otf"
+          ]
+        },
+        "offset": {
+          "kind": "vector"
+        },
+        "place": {
+          "kind": "choice",
+          "choices": [
+            "TopLeft",
+            "Top",
+            "TopRight",
+            "Left",
+            "Center",
+            "Right",
+            "BottomLeft",
+            "Bottom",
+            "BottomRight"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Velocity",
+      "default": {
+        "angular": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "linear": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ]
+}

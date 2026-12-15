@@ -11,7 +11,10 @@ use thiserror::Error;
 
 use crate::{AssetReader, PictureSettings};
 
-pub use materials::{GltfAlphaMode, GltfMaterial, GltfTexture};
+pub use materials::{
+    emissive_luminance, GltfAlphaMode, GltfMaterial, GltfTexture, BLENDER_EMISSIVE_LUMINANCE,
+    GLTF_EMISSIVE_LUMINANCE,
+};
 
 /// Error type for GLTF loading operations.
 #[derive(Debug, Error)]
@@ -90,6 +93,12 @@ pub struct GltfScene {
     /// How textures are made from the pictures inside the file and read. The loader gives the
     /// defaults. The engine sets what the import settings of the file say.
     pub picture_settings: PictureSettings,
+
+    /// The luminance in cd/m² of an emissive value of 1 in this file: the emissive colour
+    /// times the strength of a material times this is the luminance of its glow. The loader
+    /// gives the value of the program that wrote the file ([`emissive_luminance`]). The engine
+    /// sets what the import settings of the file say (REQ-RND-059).
+    pub emissive_luminance: f32,
 }
 
 /// GLTF file loader.
@@ -262,6 +271,7 @@ impl GltfLoader {
             materials,
             textures,
             picture_settings: PictureSettings::default(),
+            emissive_luminance: emissive_luminance(document.as_json().asset.generator.as_deref()),
         })
     }
 
