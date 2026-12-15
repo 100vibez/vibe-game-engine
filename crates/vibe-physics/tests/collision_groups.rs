@@ -1,5 +1,4 @@
 //! Collision groups decide which colliders touch (REQ-PHYS-009).
-#![cfg(feature = "3d")]
 
 mod common;
 

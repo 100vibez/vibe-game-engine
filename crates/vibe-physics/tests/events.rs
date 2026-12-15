@@ -1,5 +1,4 @@
 //! Collision events are sent, delivered once and dropped (REQ-PHYS-001, REQ-PHYS-014).
-#![cfg(feature = "3d")]
 
 use glam::Vec3;
 use std::time::Duration;

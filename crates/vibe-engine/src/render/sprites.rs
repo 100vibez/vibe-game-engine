@@ -24,7 +24,7 @@ pub(super) struct SceneSprites {
 
 struct OnGpu {
     sprites: Sprites,
-    /// White, for a sprite whose picture is not there.
+    /// White, for a sprite without a picture, and for one whose picture failed.
     stand_in: SpritePicture,
     pictures: HashMap<AssetId, KnownPicture>,
 }
@@ -44,6 +44,15 @@ pub(super) struct PictureTexture<'a> {
     pub is_nearest: bool,
 }
 
+/// A picture that a sprite names, as the renderer has it now.
+pub(super) enum PictureNow<'a> {
+    There(PictureTexture<'a>),
+    /// Its file is read, or its texture is made. Its sprites are not drawn.
+    Waiting,
+    /// It will not come. Its sprites are white, so that the fault is seen.
+    Failed,
+}
+
 impl SceneSprites {
     /// Forgets the pictures whose assets are gone.
     pub fn forget_pictures(&mut self, is_loaded: impl Fn(AssetId) -> bool) {
@@ -55,14 +64,14 @@ impl SceneSprites {
     /// Puts the sprites on the GPU, and returns what the pass draws. `None` before the first
     /// sprite; after the last one it is empty, so that the pass keeps its bind group.
     ///
-    /// `white` is drawn for a picture that `texture` does not have.
+    /// `white` is drawn for a picture that failed. `picture` tells what there is of one.
     pub fn place<'a>(
         &mut self,
         gpu: (&wgpu::Device, &wgpu::Queue),
         (data, camera): (&ExtractedSprites, &CameraData),
         has_motion: bool,
         white: &SampledView<'_>,
-        texture: impl Fn(AssetId) -> Option<PictureTexture<'a>>,
+        picture: impl Fn(AssetId) -> PictureNow<'a>,
     ) -> Option<SpriteFrame> {
         if data.sprites.is_empty() && self.gpu.is_none() {
             return None;
@@ -75,9 +84,13 @@ impl SceneSprites {
                 pictures: HashMap::new(),
             }
         });
-        on_gpu.bind_new(gpu.0, data, texture);
+        let waits = on_gpu.bind_new(gpu.0, data, picture);
 
-        let order = order_of(&data.sprites, &camera.view);
+        let mut order = order_of(&data.sprites, &camera.view);
+        order.retain(|index| {
+            let picture = data.sprites[*index as usize].picture;
+            picture.is_none_or(|at| !waits[at as usize])
+        });
         let rows = on_gpu.rows(data, &order, camera.art_grid.as_ref());
         let runs = on_gpu.runs(data, &order);
         let entities = order
@@ -94,19 +107,22 @@ impl SceneSprites {
 }
 
 impl OnGpu {
-    /// Binds the pictures that are shown for the first time.
+    /// Binds the pictures that are shown for the first time. Returns for each picture of the
+    /// frame whether its sprites have to wait for it.
     fn bind_new<'a>(
         &mut self,
         device: &wgpu::Device,
         data: &ExtractedSprites,
-        texture: impl Fn(AssetId) -> Option<PictureTexture<'a>>,
-    ) {
-        for picture in &data.pictures {
-            if self.pictures.contains_key(&picture.id) {
-                continue;
+        picture: impl Fn(AssetId) -> PictureNow<'a>,
+    ) -> Vec<bool> {
+        let mut bind = |id: AssetId| {
+            if self.pictures.contains_key(&id) {
+                return false;
             }
-            let Some(texture) = texture(picture.id) else {
-                continue;
+            let texture = match picture(id) {
+                PictureNow::There(texture) => texture,
+                PictureNow::Waiting => return true,
+                PictureNow::Failed => return false,
             };
             let SampledView { view, sampler } = texture.view;
             let known = KnownPicture {
@@ -116,8 +132,11 @@ impl OnGpu {
                 size: texture.size,
                 is_reported: false,
             };
-            self.pictures.insert(picture.id, known);
-        }
+            self.pictures.insert(id, known);
+            false
+        };
+        let pictures = data.pictures.iter();
+        pictures.map(|picture| bind(picture.id)).collect()
     }
 
     /// The rows of the sprites in their order, on the grid of the camera if it has one.
@@ -169,7 +188,7 @@ impl OnGpu {
             }
         }
         let is_there = |at: &u32| shown[*at as usize].is_some();
-        // Sprites without a picture, and those that wait for one, all show the white one.
+        // Sprites without a picture, and those whose picture failed, all show the white one.
         let picture_at = |index: u32| data.sprites[index as usize].picture.filter(is_there);
         let runs = runs_of(order.iter().map(|index| picture_at(*index)));
         let picture = |at: Option<u32>| {

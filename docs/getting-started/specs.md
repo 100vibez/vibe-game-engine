@@ -31,7 +31,8 @@ Of the project that the ECS library belongs to, only that one crate is used. The
 | `vibe-core` | App loop, plugins, phases of the frame, time, transforms, hierarchy, window | |
 | `vibe-input` | Keyboard, mouse and touch state, written by `InputPlugin` from the reports of the window | `vibe-core` |
 | `vibe-renderer` | Renderer, lights, materials, meshes, drawing of text | `vibe-core`, `vibe-text` |
-| `vibe-physics` | Rapier integration | `vibe-core` |
+| `vibe-physics` | Rapier integration, 3D | `vibe-core` |
+| `vibe-physics-2d` | Rapier integration, 2D, from the same source | `vibe-core` |
 | `vibe-scene` | Scene documents, the entity builder, spawning | `vibe-core`, `vibe-renderer` |
 | `vibe-assets` | Texture and glTF loading, asset identifiers, asset packs | `vibe-core` |
 | `vibe-audio` | Sounds and music, volumes, sound placed in the world | `vibe-core`, `vibe-assets` |

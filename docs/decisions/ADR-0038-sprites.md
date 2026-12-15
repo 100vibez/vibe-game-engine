@@ -65,7 +65,9 @@ The price: a picture that a material and a sprite both show is on the GPU twice.
 
 ### What is drawn when something is missing
 
-Without its picture a sprite shows white times its colour, as a material does. The size of a picture that is not there is not known, so a sprite without a rectangle is then one pixel large.
+A sprite without a picture, or whose picture failed, shows white times its colour, as a material does. The size of a picture that is not there is not known, so a sprite without a rectangle is then one pixel large.
+
+**Changed on 2026-12-15 (#788).** A sprite that waits for its picture was white too. A game then started with white dots, which no player should see, so it is not drawn until the picture is there. The same is so for a sprite that gets its picture from a sheet.
 
 A rectangle outside the picture shows the pixels at the edge. It cannot be refused where the row is made, because the size of the picture is not known there. The renderer compares the two when the texture is there, and writes one warning for each picture.
 

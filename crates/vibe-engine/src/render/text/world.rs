@@ -46,12 +46,12 @@ struct Placed {
 
 impl FrameText {
     /// Puts the texts in the world on the GPU, and returns what the pass draws. `None` before the
-    /// first text; after the last one it is empty, so that the pass keeps its bind groups. `display_height` is that of the display in pixels.
+    /// first text; after the last one it is empty, so that the pass keeps its bind groups. `view_height` is that of the view in pixels.
     pub(in crate::render) fn place_in_world(
         &mut self,
         gpu: Gpu<'_>,
         data: &ExtractedSceneData,
-        display_height: u32,
+        view_height: u32,
         stores: Stores<'_>,
     ) -> Option<WorldTextFrame> {
         self.forget_removed_fonts(gpu.0, stores);
@@ -61,7 +61,7 @@ impl FrameText {
         let view = View {
             camera: &data.camera,
             order: BlendOrder::of(&data.camera.view),
-            unit: data.texts.scale / display_height.max(1) as f32,
+            unit: data.texts.scale / view_height.max(1) as f32,
         };
         let mut placed = Vec::with_capacity(data.world_texts.len());
         for text in &data.world_texts {

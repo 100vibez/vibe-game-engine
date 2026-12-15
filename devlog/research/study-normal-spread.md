@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | Compared in two rounds. Candidate 5 is the best that can be built and misses two limits, so the **maintainer decides**, see [Results of the second round](#results-of-the-second-round). Nothing of the renderer is changed |
+| State | Compared in two rounds. The maintainer chose candidate 5 as a first step, with limits A and C missed: ADR-0075 and REQ-RND-057 |
 | Started | 2026-12-14, issue #759 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md), [ADR-0007](../../docs/decisions/ADR-0007-rendering-standards.md) |
 

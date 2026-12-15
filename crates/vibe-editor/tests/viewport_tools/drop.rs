@@ -12,7 +12,7 @@ use super::{assert_near, click_button, drag, harness, screen, transform, Shell};
 
 /// A project in `dir` whose content folder holds `robot.glb`, the scene `level.vscene` and
 /// `notes.txt`.
-fn project_session(dir: &TempDir) -> EditorSession {
+pub(super) fn project_session(dir: &TempDir) -> EditorSession {
     let root = dir.path().join("demo");
     ProjectState::create(&root, "Demo").expect("project is created");
     let content = root.join("Content");
@@ -37,7 +37,7 @@ fn write_scene(dir: &TempDir, path: &Path) {
 }
 
 /// The centre of the tile of the Assets pane called `name`.
-fn tile_centre(harness: &Shell, name: &str) -> egui::Pos2 {
+pub(super) fn tile_centre(harness: &Shell, name: &str) -> egui::Pos2 {
     harness
         .query_all_by_label(name)
         .map(|node| node.rect())

@@ -7,13 +7,8 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d as rapier;
-#[cfg(feature = "3d")]
-use rapier3d as rapier;
-
-use rapier::dynamics::{LockedAxes as LibraryLockedAxes, RigidBody};
-use rapier::geometry::{Group, InteractionGroups, InteractionTestMode};
+use crate::rapier::dynamics::{LockedAxes as LibraryLockedAxes, RigidBody};
+use crate::rapier::geometry::{Group, InteractionGroups, InteractionTestMode};
 use vibe_core::ecs::{Changed, Component, Entity, Query, RemovedComponents, ResMut};
 
 use crate::components::{Ccd, CollisionGroups, Damping, GravityScale, LockedAxes};
@@ -98,7 +93,7 @@ fn set_ccd(body: &mut RigidBody, ccd: Option<&Ccd>) {
     body.enable_ccd(matches!(ccd, Some(Ccd::Enabled)));
 }
 
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 fn set_locked_axes(body: &mut RigidBody, locked: Option<&LockedAxes>) {
     let mut axes = LibraryLockedAxes::empty();
     if let Some(locked) = locked {
@@ -140,7 +135,7 @@ fn set_locked_axes(body: &mut RigidBody, locked: Option<&LockedAxes>) {
     body.set_locked_axes(axes, true);
 }
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 fn set_locked_axes(body: &mut RigidBody, locked: Option<&LockedAxes>) {
     let mut axes = LibraryLockedAxes::empty();
     if let Some(locked) = locked {

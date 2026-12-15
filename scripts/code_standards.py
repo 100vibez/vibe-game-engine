@@ -88,7 +88,10 @@ def lint_violations():
         lint = (diagnostic.get("code") or {}).get("code")
         if lint in LINTS and diagnostic["spans"]:
             span = diagnostic["spans"][0]
-            seen.add((LINTS[lint], span["file_name"], span["line_start"], span["column_start"]))
+            # `vibe-physics-2d` is built from the source of `vibe-physics` and names its files
+            # as `crates/vibe-physics-2d/../vibe-physics/src/...`: one file, one name.
+            file = os.path.normpath(span["file_name"])
+            seen.add((LINTS[lint], file, span["line_start"], span["column_start"]))
     counts = {rule: {} for rule in LINTS.values()}
     for rule, file, _, _ in seen:
         counts[rule][file] = counts[rule].get(file, 0) + 1

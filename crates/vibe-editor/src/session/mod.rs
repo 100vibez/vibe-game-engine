@@ -32,6 +32,7 @@ mod scenes;
 mod task_toasts;
 mod tasks;
 mod toasts;
+mod two_d;
 mod types_record;
 mod values;
 mod view_flags;
@@ -68,6 +69,7 @@ pub use scenes::{SaveOutcome, UnsavedScene};
 pub(crate) use tasks::clock;
 pub use tasks::{TaskId, TaskStatus, QUIET_TIME};
 pub use toasts::{PostedToast, Toast, ToastId, ToastLevel, ToastLink, TOAST_LIFE};
+pub use two_d::{VIEW_2D, VIEW_KEY};
 pub use view_mode::ViewMode;
 
 /// How important a [`Notice`] is.
@@ -103,8 +105,10 @@ impl Notice {
 pub struct EditorSession {
     /// The open scenes, each with its selection and undo history.
     pub scenes: SceneManager,
-    /// The camera of the 3D viewport.
+    /// The camera of the viewport, that of the mode of the active scene (REQ-EDITOR-148).
     pub camera: OrbitCamera,
+    /// The camera of the other mode, as it was when the mode changed.
+    other_camera: Option<OrbitCamera>,
     /// The active transform tool.
     pub gizmo_mode: GizmoMode,
     /// Whether the handles of the gizmo follow the world or the entity.
@@ -186,6 +190,7 @@ impl EditorSession {
         Self {
             scenes: SceneManager::new(),
             camera: OrbitCamera::default(),
+            other_camera: None,
             gizmo_mode: GizmoMode::Translate,
             gizmo_space: GizmoSpace::World,
             show_grid: true,

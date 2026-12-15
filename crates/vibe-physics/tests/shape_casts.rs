@@ -1,6 +1,5 @@
 //! A shape that is moved in a straight line gives the first collider it touches
 //! (REQ-PHYS-018).
-#![cfg(feature = "3d")]
 
 mod common;
 

@@ -48,6 +48,6 @@ Alternatives:
 
 Criterion 4: the library does not check that an index names a vertex, so the engine checks every index before it builds the mesh.
 
-**As built (issue #306).** A `Collider` that changes to a shape that cannot be built loses the collider it had, with the same warning. The warning is written once for each change of the component. The 2D code for `ConvexPolygon` is written in the same way and compiles, but no test runs it. It was criterion 9 of this requirement, and since the acceptance of ADR-0014 (2026-12-13) it is criterion 5 of [REQ-PHYS-007](REQ-PHYS-007.md).
+**As built (issue #306).** A `Collider` that changes to a shape that cannot be built loses the collider it had, with the same warning. The warning is written once for each change of the component. The same for `ConvexPolygon` in 2D was criterion 9 of this requirement. Since the acceptance of ADR-0014 (2026-12-13) it is criterion 5 of [REQ-PHYS-007](REQ-PHYS-007.md), tested since #633.
 
 Criterion 8 is a case of REQ-PHYS-004.

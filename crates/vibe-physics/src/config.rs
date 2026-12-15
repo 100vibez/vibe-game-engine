@@ -2,9 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 use glam::Vec2;
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 use glam::Vec3;
 
 /// Global physics configuration.
@@ -15,9 +15,9 @@ use glam::Vec3;
 #[serde(deny_unknown_fields)]
 pub struct PhysicsConfig {
     /// Gravity vector.
-    #[cfg(all(feature = "2d", not(feature = "3d")))]
+    #[cfg(dim2)]
     pub gravity: Vec2,
-    #[cfg(feature = "3d")]
+    #[cfg(dim3)]
     pub gravity: Vec3,
 
     /// Number of solver iterations (higher = more accurate, slower).
@@ -31,9 +31,9 @@ vibe_core::resource!(PhysicsConfig);
 impl Default for PhysicsConfig {
     fn default() -> Self {
         Self {
-            #[cfg(all(feature = "2d", not(feature = "3d")))]
+            #[cfg(dim2)]
             gravity: Vec2::new(0.0, -9.81),
-            #[cfg(feature = "3d")]
+            #[cfg(dim3)]
             gravity: Vec3::new(0.0, -9.81, 0.0),
             solver_iterations: 4,
             paused: false,
@@ -49,7 +49,7 @@ impl PhysicsConfig {
     }
 
     /// Sets the gravity vector.
-    #[cfg(all(feature = "2d", not(feature = "3d")))]
+    #[cfg(dim2)]
     #[must_use]
     pub fn with_gravity(mut self, gravity: Vec2) -> Self {
         self.gravity = gravity;
@@ -57,7 +57,7 @@ impl PhysicsConfig {
     }
 
     /// Sets the gravity vector.
-    #[cfg(feature = "3d")]
+    #[cfg(dim3)]
     #[must_use]
     pub fn with_gravity(mut self, gravity: Vec3) -> Self {
         self.gravity = gravity;
@@ -79,9 +79,9 @@ mod tests {
     #[test]
     fn test_default_config() {
         let config = PhysicsConfig::default();
-        #[cfg(all(feature = "2d", not(feature = "3d")))]
+        #[cfg(dim2)]
         assert_eq!(config.gravity, Vec2::new(0.0, -9.81));
-        #[cfg(feature = "3d")]
+        #[cfg(dim3)]
         assert_eq!(config.gravity, Vec3::new(0.0, -9.81, 0.0));
         assert_eq!(config.solver_iterations, 4);
         assert!(!config.paused);
