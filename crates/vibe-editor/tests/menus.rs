@@ -293,7 +293,7 @@ fn req_editor_041_shift_makes_the_project_shortcuts_of_n_and_o() {
     assert!(harness.query_by_label("New Project").is_none());
 
     press(&mut harness, command_shift, Key::O);
-    harness.get_by_label("Open Project");
+    harness.get_by_label("Recent Projects");
     assert!(picker.requests().is_empty(), "no file dialog for a scene");
 }
 
@@ -488,7 +488,7 @@ fn req_editor_043_the_keys_do_nothing_while_typing_or_in_a_dialog() {
     let tool = press_e_over_the_viewport(&mut harness);
     assert_eq!(tool, GizmoMode::Translate, "a dialog is open");
     press(&mut harness, Modifiers::NONE, Key::Escape);
-    assert!(harness.query_by_label("Open Project").is_none());
+    assert!(harness.query_by_label("Recent Projects").is_none());
     let tool = press_e_over_the_viewport(&mut harness);
     assert_eq!(tool, GizmoMode::Rotate, "the dialog is closed");
 }

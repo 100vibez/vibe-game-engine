@@ -61,6 +61,7 @@ pub use open_scenes::{open_scenes_file, OPEN_SCENES_FILE};
 pub(crate) use picture::{Look, Visible};
 pub use picture::{PictureReport, UnreadableFile};
 pub use play::{PlayState, SavedPlayState};
+pub use project::ProjectTemplate;
 pub use rendering::{viewport_config, RenderSource};
 pub use scenes::{SaveOutcome, UnsavedScene};
 pub(crate) use tasks::clock;
@@ -271,6 +272,13 @@ impl EditorSession {
         }
     }
 
+    /// Removes the project in `path` from the recent projects and saves the list. The
+    /// project's folder is not touched.
+    pub fn forget_recent_project(&mut self, path: &Path) {
+        self.recent_projects.remove_project(path);
+        self.save_recent_projects();
+    }
+
     /// Saves the list of recent projects to disk.
     pub fn save_recent_projects(&self) {
         let path = recent_projects_path(&self.preferences_path, &self.preferences);
@@ -300,16 +308,11 @@ fn recent_projects_path(preferences_path: &Path, preferences: &EditorPreferences
         .join(&preferences.project.recent_projects_path)
 }
 
-/// Loads the recent projects and drops the ones that no longer exist.
+/// Loads the recent projects. Those whose folder is gone stay: the project browser shows
+/// them as missing, and the user removes them (REQ-EDITOR-202).
 fn load_recent_projects(path: &Path) -> RecentProjectsManager {
     match RecentProjectsManager::load(path) {
-        Ok(mut manager) => {
-            let pruned = manager.prune_missing();
-            if pruned > 0 {
-                log::info!("Pruned {pruned} missing projects from recent list");
-            }
-            manager
-        }
+        Ok(manager) => manager,
         Err(e) => {
             log::debug!("Could not load recent projects: {e}");
             RecentProjectsManager::default()

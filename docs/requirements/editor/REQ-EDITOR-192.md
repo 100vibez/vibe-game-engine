@@ -21,7 +21,7 @@ A project was read and its content scanned on the interface thread: a large proj
 
 1. A project that is read within half a second opens before the next frame, as before.
 2. A project that is not read after half a second is listed as "Open Project", at "Reading the project" and then "Scanning the assets", with "Cancel Open Project"; the open scenes stay until it is read, and are then replaced as for an opening at once. Cancel leaves the open project as it is.
-3. A project that fails to open posts the toast "Opening <folder> failed" with the reason as its line and "Show in Console" to the line "Failed to open project: <reason>" of the Console. One that fails in the background also shows the project browser with "Could not open <folder>: <reason>", and an empty scene when none is open.
+3. A project that fails to open posts the toast "Opening <folder> failed" with the reason as its line and "Show in Console" to the line "Failed to open project: <reason>" of the Console. One that fails in the background also shows the project browser with "Could not open <folder>: <reason>": as the welcome window when no project and no scene is open (REQ-EDITOR-200). A browser that started the opening waits for it, with a spinner and "Opening <folder>…" in its footer.
 4. Play started while a project was read in the background stops the opening, with the same toast.
 
 ## Verification

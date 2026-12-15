@@ -196,6 +196,14 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 - A toolbar with the search, toggles per level with their counts, Clear, and "Clear on Play".
 - A click on a row that names a file opens it.
 
+### Project browser
+
+- **One browser, two places.** At start without a project it is the welcome window: it fills the editor's window, centred on `bg.base`, with no panes behind it and nothing to cancel. File > Open Project and New Project show the same browser as a dialog over the editor, with Cancel.
+- **The side** (224 points, `bg.base`): the editor's mark in a tile of `accent.fill`, its name and version, and two pages, Recent Projects and New Project, as items of 32 points; the page shown is `bg.active` with its icon in `accent`.
+- **Recent Projects:** a search field and Open Other... over the list. Each project is a row of 56 points: a picture of 36 points (its initials on a colour of a kind, until a project has a picture of its own), the name in Inter Medium, the folder under it in Small text cut in its middle, when it was last opened at the right, and on hover a button that removes it from the list. The first row is selected when the browser opens; the arrows, Home and End choose, Enter opens, Delete removes. A project whose folder is gone is grey with "Missing" in `state.warning` and cannot be opened.
+- **New Project:** the templates as two cards side by side (Empty; Sun and Sky), the chosen one with an outline of `accent` and a tick; the name and the location in a column of labels; the folder that Create makes.
+- **The footer** of a page: at the left what the keys do, the reason an action failed in `state.error`, or a spinner and the project that opens; at the right Cancel and the page's primary button (Open, Create) in `accent.fill`, the one that Enter takes.
+
 ### Notifications and progress
 
 - **Long work** (building, compiling the game, importing, thumbnails, a save or the opening of a project that takes longer than half a second) shows in the status bar: a spinner icon, the stage in words, the units done of the planned ("112 / 240"), a bar of 140 points in `accent`, the time so far and a cancel button. Several tasks show the first and a count; a click opens a list of all of them. This is where issue #659 puts the progress of Play and Build.
@@ -217,7 +225,7 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 
 | Where | Title | Hint |
 |---|---|---|
-| Editor, no project | "No project open" | New Project, Open Project and the recent projects as buttons |
+| Editor, no project | The welcome window ("Project browser"); with no recent project, "No recent projects" | "Create a project, or open one from its folder.", with Open Other... and New Project... |
 | Viewport, no scene | "No scene open" | "Open a scene from Assets or create one with File > New Scene" |
 | Hierarchy, empty scene | "This scene is empty" | "Add an entity with + or drop a model from Assets" |
 | Inspector, nothing selected | "Nothing selected" | "Select an entity in the Viewport or the Hierarchy to see and change its components." |

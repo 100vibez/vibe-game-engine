@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-035 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Verified |
+| Status | Superseded |
 | Source | Issue #74; `docs/decisions/ADR-0002-editor-ui-toolkit.md` |
 | Crates | `vibe-editor` |
 
@@ -29,5 +29,7 @@ The old interface does the same, but starts with no scene at all when no project
 Tests with `egui_kittest` in `crates/vibe-editor/tests/dialogs.rs`, named `req_editor_035_*`, call `EditorShell::start`, as `window::run` does. `req_editor_005_window_presents_frames` in `crates/vibe-editor/tests/window.rs` runs it in a real window.
 
 ## Notes
+
+Superseded by [REQ-EDITOR-200](REQ-EDITOR-200.md) (issue #792): without a project the editor no longer starts with a new scene behind the browser, but with the browser alone, as a welcome window.
 
 The editor has no preferences dialog, in the old interface or here; `project.auto_load_last_project` is changed by editing the preferences file while the editor is closed.
