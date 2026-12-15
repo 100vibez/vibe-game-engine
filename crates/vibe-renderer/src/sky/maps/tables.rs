@@ -113,7 +113,8 @@ impl AirTables {
     }
 }
 
-fn table(device: &Device, label: &str, [width, height]: [u32; 2]) -> Texture {
+/// A table of `width` × `height` texels that is drawn and then read.
+pub(super) fn table(device: &Device, label: &str, [width, height]: [u32; 2]) -> Texture {
     device.make_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {

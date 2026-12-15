@@ -1,6 +1,7 @@
 // Draws the sky into the faces of cube maps, and filters it for the light on surfaces.
 //
-// The sky without a picture is that of `atmosphere.wgsl`, which is put before this file.
+// The sky without a picture is that of `atmosphere.wgsl`, which is put before this file with
+// `sky_table.wgsl`.
 //
 // Sources: Karis 2013 (SIGGRAPH course) for the filtered map, and Křivánek
 // and Colbert 2008 (*GPU-Based Importance Sampling*) for taking each sample from a smaller
@@ -94,6 +95,16 @@ fn fs_sky(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     // Not more than the maps can hold.
     return vec4<f32>(min(light * params.intensity, vec3<f32>(65504.0)), 1.0);
+}
+
+/// The table of the sky seen from the ground (`sky_table.wgsl`), for the sky without a
+/// picture and with a sun: the same light as `fs_sky` gives its direction.
+@fragment
+fn fs_table(in: VertexOutput) -> @location(0) vec4<f32> {
+    let towards = normalize(params.sun.xyz);
+    let direction = table_direction_of(table_place(in.place), towards);
+    let light = sky_light(direction, params.sun) * params.intensity;
+    return vec4<f32>(min(light, vec3<f32>(65504.0)), 1.0);
 }
 
 /// The place in a table that a fragment fills: from 0 to 1, with 0 at the top left.

@@ -111,6 +111,10 @@ impl SkyboxUniform {
     /// Shows the disc of a sun in the direction `towards`, which gives the illuminance
     /// `illuminance` on a surface that faces it. The disc has the size of the sun seen from
     /// the earth, so its radiance is the illuminance divided by its solid angle.
+    ///
+    /// A sun belongs to the sky without a picture: with one, the background shows that sky
+    /// from its table seen from the ground ([`crate::SkyMaps::sky_table`]), not from its cube
+    /// map.
     #[must_use]
     pub fn with_sun(mut self, towards: Vec3, illuminance: f32) -> Self {
         let towards = towards.normalize_or_zero();

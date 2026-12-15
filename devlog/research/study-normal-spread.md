@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | Compared. No candidate meets all limits, so the **maintainer decides** how it goes on, see [Results](#results). Nothing of the renderer is changed |
+| State | Compared in two rounds. Candidate 5 is the best that can be built and misses two limits, so the **maintainer decides**, see [Results of the second round](#results-of-the-second-round). Nothing of the renderer is changed |
 | Started | 2026-12-14, issue #759 |
 | Rule | [ADR-0005](../../docs/decisions/ADR-0005-choosing-rendering-techniques.md), [ADR-0007](../../docs/decisions/ADR-0007-rendering-standards.md) |
 
@@ -265,3 +265,114 @@ Corrections of the model on the way. The numbers of the earlier runs were seen, 
 | 1 | **Look for one more candidate with the same limits** (proposed) | Candidate 1 shows what is left: the tails. A highlight of two parts, or a smaller spread for smooth surfaces, can be tried in the same model within a day. The G-buffer has room for one roughness, which a candidate has to respect. The stored spread is the same, so nothing is lost | Sparks stay until then |
 | 2 | Build candidate 1 as a step | Most sparks and half of the error are gone | Smooth surfaces get haze, and limit C stays missed and open |
 | 3 | Build candidate 1 for rough surfaces only, for example from 0.3 | No haze where it was seen | Smooth surfaces, which sparkle most, stay as they are. The border would be a new choice without a source |
+
+## Second round: the haze
+
+#785 was merged without another wish, so the first way is taken. The limits A to E, the panels and the reference are those of section 3. This part was written and pushed before the two candidates were drawn.
+
+### Why there is haze
+
+The width of a highlight is the sum of the two widths, but its shape is not that of a wider GGX. Far from the middle, a GGX falls slowly (its tail), and the directions of the bumps have no such tail. The tail of the sum is that of the narrow GGX of the material, and a wider GGX has a wider tail as well.
+
+| Source | Read |
+|---|---|
+| d'Eon: [*Student-T and Beyond*](https://research.nvidia.com/labs/rtr/student-beyond/publications/student-t.pdf), SIGGRAPH 2023 Talks | All of the two pages |
+| Thompson, Cox, Hastings: the pseudo-Voigt profile, 1987 | **Not read.** Only as [Beyer and others](https://arxiv.org/pdf/2106.08388) describe it |
+
+d'Eon writes a GGX as a sum of Beckmann distributions of all widths: the one with `alpha² / t` has the weight `e^-t`. A Beckmann is a Gaussian in slopes, and two Gaussians become one whose width is the sum. So the true shape is known:
+
+```
+D(slope) = integral over t of  e^-t  Beckmann(slope, alpha² / t + spread)
+```
+
+For `alpha² = 0.01` and a spread of 0.02 it was checked against a direct convolution in slopes, and is the same within 0.1%. Calculated for `alpha² = 0.0001` and a spread of 0.0025, which is the surface with roughness 0.1 and slope 0.05:
+
+| Square of the slope, in widths | One wider GGX, part of the true value | Two parts (candidate 5) |
+|---|---|---|
+| 0 | 1.08 | 1.08 |
+| 1 | 0.70 | 1.01 |
+| 3 | 1.08 | 0.87 |
+| 10 | **10.8** | 0.47 |
+| 30 | **28.5** | 1.10 |
+
+### Candidates
+
+`a = alpha² + spread`, with the spread of candidate 1.
+
+| | Candidate | Shape |
+|---|---|---|
+| 4 | **The integral** | As above, summed numerically. Too slow for a game. It shows the best that one number for the spread can reach |
+| 5 | **Two parts** | `k GGX(a) + (1 - k) Beckmann(a)`, with `k = alpha² / a` |
+
+5 is our own, built as spectroscopy does it for a peak with a tail that is blurred by one without (the pseudo-Voigt profile): a sum of both shapes with the same width. `k` is not fitted: it is the number for which the far tail is the true one, `alpha² / (pi slope⁴)`. Without a spread `k` is 1, and the surface is drawn as today, bit for bit.
+
+Both use `a` for the part of the facets that is hidden.
+
+**What 5 needs in the engine:** a second number in the G-buffer. `Rgba8Unorm` of roughness and reflectance has room, because the reflectance follows from the base colour and the metalness, which are stored too. It also costs one more `exp` for each light. The model stores both numbers with 8 bits.
+
+### What follows from each result
+
+| Result | What is done |
+|---|---|
+| 5 meets A to E | 5 is proposed, with the place of the spread as the next question |
+| 4 meets them and 5 does not | A closer fit to 4 is looked for |
+| Neither does | One number for the spread cannot meet these limits. The study says which are missed by 4, and the maintainer decides whether the better of 1 and 5 is built as a step |
+
+### Results of the second round
+
+Measured on 2026-12-15 as the first round, twice with the same numbers. Candidates 0 to 3b gave the numbers of the first round again. Panels that miss a limit, of 20 (A to D) and of 4 (E):
+
+| Candidate | A, brightness | B, brightest | C, FLIP | D, flicker | E, close by | Mean FLIP | Mean difference |
+|---|---|---|---|---|---|---|---|
+| 0, today | 10 | 13 | - | 18 | - | 0.36 | 1.00 |
+| 1, one wider GGX | 2 | 1 | 13 | 2 | 0 | 0.38 | 0.49 |
+| 4, the integral | 2 | 1 | 9 | 2 | 0 | 0.22 | 0.47 |
+| 5, two parts | 5 | 1 | 9 | 2 | 0 | 0.23 | 0.49 |
+
+**The last row of the plan applies: neither meets all limits.** The limits stay.
+
+![The second round side by side](pictures/normal-spread-second-round.png)
+
+*From left to right: the reference, the engine, then candidates 1, 4 and 5. The rows are those of the first picture.*
+
+- **The haze is gone.** Candidate 1 is worse than today on 8 panels in FLIP. 4 is on none, and 5 on one, by 0.003.
+- **5 is nearly as good as the exact shape.** So a closer fit has little left to win.
+- **Limit C cannot be reached with one number for the spread.** The exact shape misses it on the same 9 panels, all at 4 to 16 texels. One number takes the directions of a texel for an even cloud. With few bumps in a pixel the true ones are a few separate directions, and the reference has a grain that no smooth highlight has.
+- **5 gives up to 18% too much light** on 5 panels, where 4 gives up to 13%. Today it is up to 67%.
+- **True glints are lost too.** On the surface with roughness 0.1 and slope 0.2, the brightest pixel falls to 0.28 of the reference at 8 texels. 1 and 4 do the same. No limit asks for this.
+- **B and D are missed at one texel for each pixel only,** where the full map is read and nothing is added. That is the part that the sizes of a texture cannot repair.
+
+At 1 texel, 4 and 5 are the same as today. At 2 and more:
+
+| Roughness | Slope | Texels | Brightness 1 / 4 / 5 | Brightest 1 / 4 / 5 | FLIP 0 / 1 / 4 / 5 | Flicker 1 / 4 / 5 | 5 misses |
+|---|---|---|---|---|---|---|---|
+| 0.1 | 0.05 | 2 | 0.97 / 0.97 / 0.97 | 0.87 / 0.80 / 0.90 | 0.13 / 0.58 / 0.10 / 0.13 | 1.06 / 1.09 / 1.18 | - |
+| 0.1 | 0.05 | 4 | 0.94 / 0.98 / 0.97 | 0.85 / 0.75 / 0.89 | 0.24 / 0.77 / 0.17 / 0.22 | 0.78 / 0.86 / 0.92 | C |
+| 0.1 | 0.05 | 8 | 0.96 / 1.02 / 1.02 | 0.75 / 0.68 / 0.78 | 0.37 / 0.82 / 0.23 / 0.27 | 0.62 / 0.70 / 0.74 | C |
+| 0.1 | 0.05 | 16 | 0.93 / 1.01 / 1.01 | 0.65 / 0.61 / 0.68 | 0.45 / 0.80 / 0.24 / 0.26 | 0.41 / 0.49 / 0.51 | C |
+| 0.1 | 0.2 | 2 | 1.00 / 1.07 / 1.07 | 0.70 / 0.66 / 0.76 | 0.46 / 0.75 / 0.37 / 0.35 | 0.97 / 1.14 / 1.18 | - |
+| 0.1 | 0.2 | 4 | 0.95 / 1.11 / 1.12 | 0.50 / 0.54 / 0.58 | 0.66 / 0.67 / 0.53 / 0.52 | 0.63 / 0.78 / 0.80 | AC |
+| 0.1 | 0.2 | 8 | 0.92 / 1.13 / 1.14 | 0.27 / 0.27 / 0.28 | 0.82 / 0.49 / 0.48 / 0.48 | 0.48 / 0.57 / 0.58 | AC |
+| 0.1 | 0.2 | 16 | 0.84 / 1.05 / 1.06 | 0.32 / 0.32 / 0.33 | 0.90 / 0.32 / 0.32 / 0.33 | 0.28 / 0.32 / 0.33 | - |
+| 0.2 | 0.1 | 2 | 0.98 / 1.00 / 1.01 | 1.07 / 0.99 / 1.08 | 0.17 / 0.22 / 0.13 / 0.16 | 1.10 / 1.09 / 1.17 | - |
+| 0.2 | 0.1 | 4 | 0.96 / 1.02 / 1.04 | 1.00 / 0.87 / 1.01 | 0.31 / 0.33 / 0.21 / 0.25 | 0.87 / 0.89 / 0.99 | C |
+| 0.2 | 0.1 | 8 | 0.94 / 1.03 / 1.07 | 0.81 / 0.67 / 0.82 | 0.46 / 0.36 / 0.25 / 0.27 | 0.70 / 0.73 / 0.83 | C |
+| 0.2 | 0.1 | 16 | 0.90 / 1.01 / 1.05 | 0.92 / 0.78 / 0.94 | 0.59 / 0.33 / 0.21 / 0.22 | 0.47 / 0.49 / 0.56 | - |
+| 0.3 | 0.2 | 2 | 1.01 / 1.03 / 1.06 | 1.02 / 0.97 / 1.02 | 0.16 / 0.16 / 0.14 / 0.15 | 1.12 / 1.09 / 1.19 | - |
+| 0.3 | 0.2 | 4 | 1.02 / 1.09 / 1.15 | 0.93 / 0.83 / 0.93 | 0.26 / 0.22 / 0.22 / 0.22 | 0.94 / 0.90 / 1.04 | AC |
+| 0.3 | 0.2 | 8 | 1.00 / 1.09 / 1.18 | 0.89 / 0.74 / 0.90 | 0.35 / 0.21 / 0.22 / 0.23 | 0.80 / 0.73 / 0.89 | AC |
+| 0.3 | 0.2 | 16 | 0.94 / 1.03 / 1.13 | 0.94 / 0.77 / 0.94 | 0.41 / 0.16 / 0.13 / 0.16 | 0.53 / 0.47 / 0.57 | A |
+| 0.5 | 0.2 | 2 | 1.01 / 1.01 / 1.03 | 0.99 / 0.96 / 0.99 | 0.06 / 0.05 / 0.06 / 0.06 | 1.05 / 1.00 / 1.06 | - |
+| 0.5 | 0.2 | 4 | 1.04 / 1.03 / 1.08 | 0.98 / 0.95 / 0.98 | 0.10 / 0.08 / 0.09 / 0.10 | 0.96 / 0.85 / 0.96 | C |
+| 0.5 | 0.2 | 8 | 1.05 / 1.03 / 1.12 | 0.97 / 0.89 / 0.97 | 0.14 / 0.08 / 0.08 / 0.11 | 0.93 / 0.74 / 0.90 | AC |
+| 0.5 | 0.2 | 16 | 1.03 / 0.99 / 1.10 | 1.02 / 0.89 / 1.03 | 0.13 / 0.06 / 0.04 / 0.08 | 0.70 / 0.53 / 0.65 | AC |
+
+### To decide
+
+| | Way on | For | Against |
+|---|---|---|---|
+| 1 | **Build candidate 5 as a step** (proposed) | Where a smaller size is read, the brightest pixel is at most 1.08 of the reference, and not up to 56 times. The error is halved, there is no haze, and nothing changes close by | Limits A and C stay missed and open. It needs a second number in the G-buffer, and the spread stored with the texture. The frame time is not measured yet (limit F) |
+| 2 | Build candidate 1 as a step | One number in the G-buffer, as today | The haze |
+| 3 | Build nothing now | No work | Sparks stay |
+
+If 5 is built, a decision record and a requirement come first. The requirement takes the limits as they are, and names A and C as missed.
