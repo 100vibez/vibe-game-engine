@@ -44,13 +44,14 @@ impl Pipelines {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = concat!(
-            include_str!("../../shaders/atmosphere.wgsl"),
-            include_str!("../../shaders/sky_table.wgsl"),
-            include_str!("../../shaders/sky_maps.wgsl"),
-            include_str!("../../shaders/cube_filter.wgsl")
-        );
-        let module = shader::create_shader_module(device, source, "Sky Maps");
+        let source = [
+            shader_file!("atmosphere.wgsl"),
+            shader_file!("sky_table.wgsl"),
+            shader_file!("sky_maps.wgsl"),
+            shader_file!("cube_filter.wgsl"),
+        ]
+        .concat();
+        let module = shader::create_shader_module(device, &source, "Sky Maps");
         let pipeline = |entry_point| {
             device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(entry_point),

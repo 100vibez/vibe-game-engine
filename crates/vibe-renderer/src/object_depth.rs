@@ -11,7 +11,7 @@ use wgpu::{BindGroup, Buffer, BufferUsages, Device, Queue, RenderPipeline, Textu
 use crate::culling::Frustum;
 use crate::objects::{create_objects_layout, DrawObject, ObjectTable, SurfaceKind};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
-use crate::shader::{create_material_shader, SHADOW_SHADER};
+use crate::shader::create_material_shader;
 use crate::texture_utils::DefaultTextures;
 use crate::vertex::Vertex;
 use crate::work::{CountedDevice, CountedQueue};
@@ -163,7 +163,8 @@ fn create_camera_layout(device: &Device) -> wgpu::BindGroupLayout {
 /// A pipeline with the shader of the shadow maps, which writes the depth of what a light
 /// sees. Here a camera is in the place of the light.
 fn create_pipeline(device: &Device, layout: &wgpu::PipelineLayout, kind: Kind) -> RenderPipeline {
-    let module = create_material_shader(device, SHADOW_SHADER, "Object Depth Shader");
+    let module =
+        create_material_shader(device, &shader_file!("shadow.wgsl"), "Object Depth Shader");
     let vertex = if kind.masked { "vs_masked" } else { "vs_main" };
     device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Object Depth Pipeline"),

@@ -198,6 +198,12 @@ The build shows as **Background Build** in the task list of the status bar, with
 
 **Settings > Build in the Background** turns it off and on; it is on at first, and the choice is kept in the preferences (`play.build_in_background`).
 
+### Shaders while the game plays
+
+A game that Play built in the `dev` profile reads the renderer's shaders from the sources it was built from, `crates/vibe-renderer/src/shaders/` of the engine's workspace, instead of the copies in its program ([ADR-0121](../decisions/ADR-0121-shaders-read-from-the-sources-pass-by-pass.md)). Save a change of a shader while the game plays, and the game draws with it a tenth to a quarter of a second later: it makes again only the passes that read the file, without a build and without starting again. A pass that is made again starts what it keeps over, such as the history of temporal anti-aliasing or the measured exposure.
+
+A shader with a mistake does not stop the game: the Console shows one error with the file, the line, the column and the compiler's message, and the game draws on with the shaders that it had until the file changes again. The build in the background waits while the game runs and builds the changed shaders into the program after Stop. Play gives the game the folder in the variable `VIBE_SHADER_SOURCES`; a game built in `release`, such as the one of File > Build, ignores it and keeps the shaders of its program.
+
 **Update Game Components**, under the list of **Add Component** in the Inspector, runs the program to write `Components.vtypes` again without playing, also when Play would find them up to date, for example after a change of the components of the game, and the list then offers the new types. Stop ends it, for example when a build takes too long.
 
 Stop ends the program and, on Unix, the programs that it started, such as Cargo's compilers. Every game made with `Game` honours `VIBE_START_SCENE`; the programs that a game starts inherit it.

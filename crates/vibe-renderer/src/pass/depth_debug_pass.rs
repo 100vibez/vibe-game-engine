@@ -6,14 +6,10 @@ use wgpu::{
 };
 
 use crate::pipeline_config::DebugVisualization;
-use crate::shader;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass};
-
-/// Embedded depth debug shader source.
-pub const DEPTH_DEBUG_SHADER: &str = include_str!("../shaders/depth_debug.wgsl");
 
 struct DepthDebugPipeline {
     pipeline: RenderPipeline,
@@ -42,7 +38,7 @@ impl DepthDebugPipeline {
             immediate_size: 0,
         });
 
-        let shader = shader::create_shader_module(device, DEPTH_DEBUG_SHADER, "Depth Debug Shader");
+        let shader = shader_module!(device, "depth_debug.wgsl", "Depth Debug Shader");
 
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Depth Debug Pipeline"),

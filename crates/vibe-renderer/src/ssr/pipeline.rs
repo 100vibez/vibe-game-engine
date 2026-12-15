@@ -8,13 +8,10 @@ use wgpu::{
 };
 
 use crate::pass::KeptBindGroups;
-use crate::{shader, work::prelude::*};
+use crate::work::prelude::*;
 
 use super::uniforms::{SsrCameraParams, SsrParams};
 use super::{SsrSettings, SSR_WORKGROUP_SIZE};
-
-/// Embedded SSR ray march shader source.
-pub const SSR_RAYMARCH_SHADER: &str = include_str!("../shaders/ssr_raymarch.wgsl");
 
 /// SSR output textures for hit positions and confidence mask.
 pub struct SsrOutputTextures {
@@ -267,8 +264,7 @@ impl SsrPipeline {
         });
 
         // Create shader module
-        let shader =
-            shader::create_shader_module(device, SSR_RAYMARCH_SHADER, "SSR Raymarch Shader");
+        let shader = shader_module!(device, "ssr_raymarch.wgsl", "SSR Raymarch Shader");
 
         // Create compute pipeline
         let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {

@@ -10,14 +10,10 @@ use wgpu::{
 };
 
 use crate::pipeline_config::DebugVisualization;
-use crate::shader;
 
 use super::kept_bind_groups::KeptBindGroups;
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
-
-/// Embedded HiZ debug shader source.
-pub const HIZ_DEBUG_SHADER: &str = include_str!("../shaders/hiz_debug.wgsl");
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -66,7 +62,7 @@ impl HizDebugPipeline {
             immediate_size: 0,
         });
 
-        let shader = shader::create_shader_module(device, HIZ_DEBUG_SHADER, "HiZ Debug Shader");
+        let shader = shader_module!(device, "hiz_debug.wgsl", "HiZ Debug Shader");
 
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("HiZ Debug Pipeline"),

@@ -68,6 +68,9 @@ pub use render::{setup_renderer, DebugOverlay, FlyCameraPlugin, FlyCameraSetting
 pub mod editor_channel;
 pub use editor_channel::EDITOR_CHANNEL;
 
+// Shaders read from the sources in development (ADR-0115, option 7.4)
+pub use vibe_renderer::shader_files::SHADER_SOURCES;
+
 // Game builder for scene-driven development
 mod game;
 pub use game::write_render_choices;

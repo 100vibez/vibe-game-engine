@@ -47,7 +47,7 @@ use wgpu::{
 };
 
 use crate::pass::KeptBindGroups;
-use crate::{shader, work::prelude::*};
+use crate::work::prelude::*;
 
 /// Embedded FXAA shader source.
 pub const FXAA_SHADER: &str = include_str!("shaders/fxaa.wgsl");
@@ -379,7 +379,7 @@ impl FxaaPipeline {
         });
 
         // Compile the FXAA shader
-        let shader_module = shader::create_shader_module(device, FXAA_SHADER, "FXAA Shader");
+        let shader_module = shader_module!(device, "fxaa.wgsl", "FXAA Shader");
 
         // Create the render pipeline
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {

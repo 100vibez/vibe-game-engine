@@ -104,10 +104,7 @@ impl BlitPipeline {
         });
 
         // Create shader module
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Blit Shader"),
-            source: wgpu::ShaderSource::Wgsl(BLIT_SHADER.into()),
-        });
+        let shader = shader_module!(device, "blit.wgsl", "Blit Shader");
 
         // Create render pipeline
         let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
