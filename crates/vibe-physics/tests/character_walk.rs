@@ -1,6 +1,5 @@
 //! A character walks at the wanted velocity, slides along walls, and climbs steps and
 //! slopes up to its limits (REQ-PHYS-020, REQ-PHYS-021).
-#![cfg(feature = "3d")]
 
 mod character;
 mod common;

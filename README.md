@@ -71,6 +71,7 @@ vibe-game-engine/
 │   ├── vibe-core/          # ECS, game loop, transforms, time
 │   ├── vibe-renderer/      # WebGPU rendering, PBR, post-processing
 │   ├── vibe-physics/       # Rapier3D physics integration
+│   ├── vibe-physics-2d/    # Rapier2D physics, from the source of vibe-physics
 │   ├── vibe-audio/         # Sounds, music, sound placed in 3D
 │   ├── vibe-input/         # Keyboard, mouse, touch
 │   ├── vibe-assets/        # GLTF loading, texture management

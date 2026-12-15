@@ -3,10 +3,7 @@
 use std::collections::HashMap;
 use vibe_core::ecs::Entity;
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
-use rapier2d::prelude::*;
-#[cfg(feature = "3d")]
-use rapier3d::prelude::*;
+use crate::rapier::prelude::*;
 
 /// The physics world resource containing all Rapier state.
 pub struct PhysicsWorld {
@@ -38,6 +35,8 @@ pub struct PhysicsWorld {
 
     // The bodies that the step can move, and where they were before it (REQ-PHYS-003).
     pub(crate) before_step: Vec<crate::step_poses::BeforeStep>,
+    // The entities that the last step recorded in `vibe_core::StepPoses`.
+    pub(crate) recorded: Vec<Entity>,
 }
 vibe_core::resource!(PhysicsWorld);
 
@@ -70,6 +69,7 @@ impl PhysicsWorld {
             seen: HashMap::new(),
             seen_velocities: HashMap::new(),
             before_step: Vec::new(),
+            recorded: Vec::new(),
         }
     }
 

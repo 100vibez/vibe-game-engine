@@ -2,9 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 use glam::Vec2;
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 use glam::Vec3;
 
 // =============================================================================
@@ -30,7 +30,7 @@ pub enum RigidBodyType {
 // 2D Components
 // =============================================================================
 
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+#[cfg(dim2)]
 mod dim2 {
     use super::{Deserialize, Serialize, Vec2};
 
@@ -251,7 +251,7 @@ mod dim2 {
 // 3D Components
 // =============================================================================
 
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 mod dim3 {
     use super::{Deserialize, Serialize, Vec3};
 
@@ -543,17 +543,16 @@ pub enum Ccd {
     Enabled,
 }
 
-// Re-export dimension-specific types
-// When both features are enabled, prefer 3d (since it's the default)
-#[cfg(all(feature = "2d", not(feature = "3d")))]
+// The types of the dimension that the crate is built for.
+#[cfg(dim2)]
 pub use dim2::*;
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 pub use dim3::*;
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 pub use model_shape::{CookError, CookedShape, MeshOfModel, ModelShape, ModelShapeState};
 
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 mod collider_shape;
-#[cfg(feature = "3d")]
+#[cfg(dim3)]
 mod model_shape;
 mod stored;
