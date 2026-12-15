@@ -1,4 +1,4 @@
-//! Pictures in the world (REQ-RND-044, REQ-RND-045).
+//! Pictures in the world (REQ-RND-044, REQ-RND-045), and layers of tile maps (REQ-RND-058).
 
 mod cost;
 mod motion;
@@ -7,5 +7,7 @@ mod pictures;
 mod place;
 mod sheet;
 mod stage;
+mod tile_cost;
+mod tiles;
 
 pub use stage::picture;

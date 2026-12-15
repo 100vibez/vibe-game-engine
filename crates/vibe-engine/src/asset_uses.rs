@@ -10,7 +10,7 @@ use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet};
+use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid};
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Entity, OptionalRes, Res, ResMut};
 use vibe_core::Time;
@@ -67,6 +67,7 @@ pub(crate) struct StoresMut<'a> {
     pub sounds: &'a mut Assets<Sound>,
     pub streams: &'a mut Assets<StreamedSound>,
     pub sheets: &'a mut Assets<Sheet>,
+    pub tiles: &'a mut Assets<TileGrid>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -80,6 +81,7 @@ impl StoresMut<'_> {
             Named::Sound(id) => self.sounds.load_state(&Handle::new(id)),
             Named::Stream(id) => self.streams.load_state(&Handle::new(id)),
             Named::Sheet(id) => self.sheets.load_state(&Handle::new(id)),
+            Named::Tiles(id) => self.tiles.load_state(&Handle::new(id)),
         }
     }
 
@@ -92,6 +94,7 @@ impl StoresMut<'_> {
             Named::Sound(id) => self.sounds.discard(id),
             Named::Stream(id) => self.streams.discard(id),
             Named::Sheet(id) => self.sheets.discard(id),
+            Named::Tiles(id) => self.tiles.discard(id),
         };
     }
 }
@@ -239,7 +242,7 @@ type Stores<'w> = (
     ResMut<'w, Assets<FontFile>>,
     ResMut<'w, ModelImages>,
     (ResMut<'w, Assets<Sound>>, ResMut<'w, Assets<StreamedSound>>),
-    ResMut<'w, Assets<Sheet>>,
+    (ResMut<'w, Assets<Sheet>>, ResMut<'w, Assets<TileGrid>>),
 );
 
 /// Removes the assets that nothing has used for the wait of [`AssetRemovalWait`].
@@ -255,9 +258,8 @@ pub(crate) fn remove_unused(
     if !uses.has_unused() {
         return;
     }
-    let (mut models, mut images, mut skies, mut fonts, mut model_images, sounds, mut sheets) =
-        stores;
-    let (mut sounds, mut streams) = sounds;
+    let (mut models, mut images, mut skies, mut fonts, mut model_images, sounds, flat) = stores;
+    let ((mut sounds, mut streams), (mut sheets, mut tiles)) = (sounds, flat);
     let wait = wait.get().copied().unwrap_or_default().0;
     let now = time.elapsed();
     let state = |named| match named {
@@ -268,6 +270,7 @@ pub(crate) fn remove_unused(
         Named::Sound(id) => sounds.load_state(&Handle::new(id)),
         Named::Stream(id) => streams.load_state(&Handle::new(id)),
         Named::Sheet(id) => sheets.load_state(&Handle::new(id)),
+        Named::Tiles(id) => tiles.load_state(&Handle::new(id)),
     };
     if !uses.has_due(now, wait, state) {
         return;
@@ -280,6 +283,7 @@ pub(crate) fn remove_unused(
         sounds: &mut sounds,
         streams: &mut streams,
         sheets: &mut sheets,
+        tiles: &mut tiles,
         model_images: &mut model_images,
     };
     uses.remove_unused(now, wait, &mut stores);

@@ -122,7 +122,7 @@ The smaller the window, the more the view can grow: it is always less than (N + 
 
 ## Sheets
 
-A **sheet** is a picture with many small ones. `rect` chooses one, and a system can change it in every frame: that costs no more than moving the sprite. A [sheet file](sheets.md) gives them names and times, and `SpriteAnimation` plays them.
+A **sheet** is a picture with many small ones. `rect` chooses one, and a system can change it in every frame: that costs no more than moving the sprite. A [sheet file](sheets.md) gives them names and times, and `SpriteAnimation` plays them. The cells of a sheet are also the tiles of a [tile map](tile-maps.md), which draws a whole level from one entity for each layer.
 
 Nothing of the cells beside a `rect` shows at its edges, however the picture is read. No empty pixels are needed between the cells. Two things are worth knowing:
 

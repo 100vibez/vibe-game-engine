@@ -220,6 +220,7 @@ After the scene is lit.
 |---|---|---|---|
 | Sprites | Parts of a sheet, drawn together in one call | ✅&nbsp;Yes | A component, sorted by depth. ADR-0038 |
 | Frame lists of sprites | Times for each frame, from a text file | ✅&nbsp;Yes | `SpriteAnimation`, [Sheets and Frame Lists](sheets.md). ADR-0044 |
+| Tile maps | Layers of a grid in a file, drawn in blocks that are made again only when a tile changes | ✅&nbsp;Yes | `TileLayer`, [Tile Maps](tile-maps.md). ADR-0081. Animated tiles and a painter in the editor are later steps |
 
 ## Tools and checking
 

@@ -1,13 +1,13 @@
 //! The marks on entities whose assets are not all loaded (REQ-ASSET-007).
 
-use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet};
+use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid};
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
 use vibe_text::FontFile;
 
 use crate::asset_handles::{
     AudioSourceAssets, MaterialAssets, MenuAssets, MeshAssets, SkyboxAssets, SpriteAnimationAssets,
-    SpriteAssets, TextInWorldAssets, TextOnScreenAssets,
+    SpriteAssets, TextInWorldAssets, TextOnScreenAssets, TileLayerAssets,
 };
 use crate::asset_loading::{AssetHandles, AssetWork, Named};
 
@@ -18,7 +18,7 @@ use crate::asset_loading::{AssetHandles, AssetWork, Named};
 ///
 /// An asset that failed does not count: see [`FailedAssets`]. A model is loaded when the
 /// pictures that its file names are loaded or failed, so an entity waits for them with its
-/// model. It is the same with a sheet and its picture.
+/// model. It is the same with a sheet and its picture, also that of a tile layer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WaitingForAssets;
 vibe_core::component!(WaitingForAssets);
@@ -36,6 +36,7 @@ type Handles<'a> = (
     Option<&'a MaterialAssets>,
     Option<&'a SpriteAssets>,
     Option<&'a SpriteAnimationAssets>,
+    Option<&'a TileLayerAssets>,
     Option<&'a SkyboxAssets>,
     Option<&'a TextOnScreenAssets>,
     Option<&'a TextInWorldAssets>,
@@ -59,7 +60,7 @@ type Stores<'w> = (
     Res<'w, Assets<FontFile>>,
     Res<'w, Assets<Sound>>,
     Res<'w, Assets<StreamedSound>>,
-    Res<'w, Assets<Sheet>>,
+    (Res<'w, Assets<Sheet>>, Res<'w, Assets<TileGrid>>),
 );
 
 /// Keeps the marks of the entities in step with the states of their assets.
@@ -113,11 +114,12 @@ pub(crate) fn mark_entities(
 
 /// Calls `each` with every asset that the handle components of an entity name.
 fn each_named(handles: Handles<'_>, each: &mut dyn FnMut(Named)) {
-    let (mesh, material, sprite, animation, sky, text, world_text, menu, sound) = handles;
+    let (mesh, material, sprite, animation, tiles, sky, text, world_text, menu, sound) = handles;
     mesh.inspect(|handles| handles.named(each));
     material.inspect(|handles| handles.named(each));
     sprite.inspect(|handles| handles.named(each));
     animation.inspect(|handles| handles.named(each));
+    tiles.inspect(|handles| handles.named(each));
     sky.inspect(|handles| handles.named(each));
     text.inspect(|handles| handles.named(each));
     world_text.inspect(|handles| handles.named(each));
@@ -133,7 +135,7 @@ fn with_handles((entity, handles, ..): Marked<'_>) -> Option<Entity> {
 }
 
 fn state_of(
-    (models, images, skies, fonts, sounds, streams, sheets): &Stores<'_>,
+    (models, images, skies, fonts, sounds, streams, (sheets, tiles)): &Stores<'_>,
     named: Named,
 ) -> LoadState {
     match named {
@@ -144,5 +146,6 @@ fn state_of(
         Named::Sound(id) => sounds.load_state(&Handle::new(id)),
         Named::Stream(id) => streams.load_state(&Handle::new(id)),
         Named::Sheet(id) => sheets.load_state(&Handle::new(id)),
+        Named::Tiles(id) => tiles.load_state(&Handle::new(id)),
     }
 }

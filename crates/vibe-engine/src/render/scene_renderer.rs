@@ -19,7 +19,9 @@ use vibe_scene::{
     SpawnWarning,
 };
 
-use super::extraction::{camera_data, collect_camera_data, extract_from, ExtractedSceneData};
+use super::extraction::{
+    camera_data, collect_camera_data, extract_from, load_tile_assets, ExtractedSceneData,
+};
 use super::state::RenderState;
 use super::{ScreenSize, TextureSettings};
 use crate::asset_loading::{self, Named, Stores};
@@ -208,10 +210,12 @@ impl SceneRenderer {
 
     /// Reads the world for a frame. The world has no systems, so what the systems of a game
     /// do before a frame is drawn happens here: the transforms, the first frame of what sprites
-    /// play, and loading the assets that are new.
+    /// play, the tiles and sheets of the layers of tile maps, and loading the assets that are
+    /// new.
     fn read_world(&mut self) -> ExtractedSceneData {
         compute_global_transforms(&mut self.world);
         self.named.extend(show_first_frames(&mut self.world));
+        self.named.extend(load_tile_assets(&mut self.world));
         let aspect = self.state.aspect_ratio();
         let camera = match &self.view {
             Some((place, camera)) => camera_data(&mut self.world, *place, camera, aspect),

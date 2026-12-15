@@ -2,9 +2,9 @@
 //!
 //! The guide `docs/getting-started/a-small-2d-game.md` explains how the parts fit.
 //!
-//! - The scene, `assets/meadow.vscene`, has what is there once: the camera, the character and
-//!   the two texts.
-//! - The map in [`field`] has what repeats: the grass, the trees and the stars.
+//! - The scene, `assets/meadow.vscene`, has what is there once: the camera, the character, the
+//!   ground and the two texts. The ground is a layer of a tile map, `assets/meadow.vtiles`.
+//! - The map in [`field`] has what stands on the ground: the trees, the bushes and the stars.
 //!
 //! All systems run in the phase `Update`, one after the other ([`GamePlugin`]).
 

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
-    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, PictureSettings, Sheet,
+    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, PictureSettings, Sheet, TileGrid,
 };
 use vibe_audio::{Sound, StreamedSound};
 use vibe_core::ecs::{Resource, World};
@@ -25,6 +25,7 @@ pub(crate) enum Content {
     Sound(Sound),
     Stream(StreamedSound),
     Sheet(Sheet),
+    Tiles(TileGrid),
 }
 
 /// An asset whose file names pictures. It becomes loaded after them.
@@ -65,6 +66,13 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
             sound.map_err(|err| err.to_string())
         }
         Named::Sheet(_) => read_sheet(&bytes()?).map(Content::Sheet),
+        Named::Tiles(_) => {
+            let bytes = bytes()?;
+            let text = std::str::from_utf8(&bytes).map_err(|_| "the file is not text in UTF-8")?;
+            TileGrid::parse(text)
+                .map(Content::Tiles)
+                .map_err(|err| err.to_string())
+        }
     }
 }
 
@@ -106,6 +114,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     let mut sounds: Assets<Sound> = take(world);
     let mut streams: Assets<StreamedSound> = take(world);
     let mut sheets: Assets<Sheet> = take(world);
+    let mut tiles: Assets<TileGrid> = take(world);
     let mut model_images: ModelImages = take(world);
     let mut loader = Loader {
         reader: reader.unwrap_or_default(),
@@ -118,28 +127,28 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
         sounds: &mut sounds,
         streams: &mut streams,
         sheets: &mut sheets,
+        tiles: &mut tiles,
         model_images: &mut model_images,
     };
     for named in wanted {
         loader.load(named);
     }
-    // Nothing reads the changes of a world without systems.
-    models.take_changes();
-    images.take_changes();
-    skies.take_changes();
-    fonts.take_changes();
-    sounds.take_changes();
-    streams.take_changes();
-    sheets.take_changes();
     world.insert_resource(names);
-    world.insert_resource(models);
-    world.insert_resource(images);
-    world.insert_resource(skies);
-    world.insert_resource(fonts);
-    world.insert_resource(sounds);
-    world.insert_resource(streams);
-    world.insert_resource(sheets);
+    give_back(world, models);
+    give_back(world, images);
+    give_back(world, skies);
+    give_back(world, fonts);
+    give_back(world, sounds);
+    give_back(world, streams);
+    give_back(world, sheets);
+    give_back(world, tiles);
     world.insert_resource(model_images);
+}
+
+/// Puts a store back into a world without systems, where nothing reads its changes.
+fn give_back<T: Send + Sync + 'static>(world: &mut World, mut store: Assets<T>) {
+    store.take_changes();
+    world.insert_resource(store);
 }
 
 /// Sets pictures that the renderer could not decode to failed, in a world that has no
@@ -172,6 +181,7 @@ pub(crate) struct Loader<'a> {
     pub sounds: &'a mut Assets<Sound>,
     pub streams: &'a mut Assets<StreamedSound>,
     pub sheets: &'a mut Assets<Sheet>,
+    pub tiles: &'a mut Assets<TileGrid>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -196,7 +206,11 @@ impl Loader<'_> {
     pub fn begin(&mut self, named: Named) -> Option<String> {
         let stores = Stores::new(self.models, self.images, self.skies, self.fonts);
         let stores = stores.with_sounds(self.sounds, self.streams);
-        if !stores.with_sheets(self.sheets).is_new(named) {
+        if !stores
+            .with_sheets(self.sheets)
+            .with_tiles(self.tiles)
+            .is_new(named)
+        {
             return None;
         }
         self.set_state(named, LoadState::Loading);
@@ -235,6 +249,9 @@ impl Loader<'_> {
             }
             Ok(Content::Stream(sound)) => {
                 self.streams.insert_with_id(named.id(), sound);
+            }
+            Ok(Content::Tiles(grid)) => {
+                self.tiles.insert_with_id(named.id(), grid);
             }
             Ok(Content::Model(scene)) => {
                 let images = self.images_of(named.id(), &scene);
@@ -307,6 +324,7 @@ impl Loader<'_> {
             Named::Sound(id) => self.sounds.set_load_state(&Handle::new(id), state),
             Named::Stream(id) => self.streams.set_load_state(&Handle::new(id), state),
             Named::Sheet(id) => self.sheets.set_load_state(&Handle::new(id), state),
+            Named::Tiles(id) => self.tiles.set_load_state(&Handle::new(id), state),
         }
     }
 
@@ -320,6 +338,7 @@ impl Loader<'_> {
             Named::Font(_) => "font",
             Named::Sound(_) | Named::Stream(_) => "sound",
             Named::Sheet(_) => "sheet",
+            Named::Tiles(_) => "tiles",
         };
         log::error!("Failed to load the {kind} '{file}': {reason}");
         self.set_state(named, LoadState::Failed(reason));

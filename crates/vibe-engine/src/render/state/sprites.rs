@@ -35,10 +35,11 @@ impl RenderState {
         }
     }
 
-    /// Puts the sprites of this frame on the GPU. With the first one, the frame is put
-    /// together again with the pass that draws them.
+    /// Puts the sprites and the layers of tile maps of this frame on the GPU. With the first
+    /// one, the frame is put together again with the pass that draws them.
     pub(super) fn sprites(&mut self, data: &ExtractedSceneData) -> Option<SpriteFrame> {
-        if !data.sprites.sprites.is_empty() && self.features.draw_sprites() {
+        let has_any = !data.sprites.sprites.is_empty() || !data.sprites.layers.is_empty();
+        if has_any && self.features.draw_sprites() {
             self.rebuild_pipeline();
         }
         let textures = &self.textures;
@@ -50,12 +51,17 @@ impl RenderState {
                 is_nearest: textures.is_nearest(id),
             })
         };
+        // The renderer could not make its texture.
+        let is_lost = |id| {
+            let id = TextureId::File(id);
+            textures.knows(id, CONTENT) && textures.sampled(id, CONTENT).is_none()
+        };
         self.sprites.place(
             (&self.context.device, &self.context.queue),
             (&data.sprites, &data.camera),
             self.graph_pipeline.resources.motion_vectors.is_some(),
             &self.default_textures.material_views().base_color,
-            texture,
+            (texture, is_lost),
         )
     }
 }

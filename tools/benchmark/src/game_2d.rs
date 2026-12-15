@@ -11,6 +11,7 @@ use vibe_engine::prelude::AssetQueue;
 use vibe_engine::render::{HeadlessRenderer, ScreenSize};
 use vibe_engine::renderer::{Camera, PixelArtView, Sprite, TextOnScreen};
 use vibe_engine::scene::SceneDocument;
+use vibe_engine::TileLayer;
 
 /// Frames of 1/60 s that the game runs before the picture.
 const FRAMES: u32 = 40;
@@ -51,14 +52,18 @@ fn started((width, height): (u32, u32)) -> Result<App, String> {
     Err("the files of the 2D game did not finish loading".to_string())
 }
 
-/// Copies the camera, the sprites and the texts from one world into another, in the order of
-/// the first. The renderer without a window draws a world of its own and runs no systems.
+/// Copies the camera, the layers of tile maps, the sprites and the texts from one world into
+/// another, in the order of the first. The renderer without a window draws a world of its own and runs no systems.
 fn copy_shown(from: &mut World, to: &mut World) {
     use vibe_engine::core::Transform;
 
     let mut cameras = from.query::<(&Transform, &Camera, &PixelArtView)>();
     for (place, camera, view) in cameras.iter(from) {
         to.spawn((*place, camera.clone(), *view));
+    }
+    let mut layers = from.query::<(&Transform, &TileLayer)>();
+    for (place, layer) in layers.iter(from) {
+        to.spawn((*place, layer.clone()));
     }
     let mut sprites = from.query::<(&Transform, &Sprite)>();
     for (place, sprite) in sprites.iter(from) {
