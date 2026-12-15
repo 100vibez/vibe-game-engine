@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "guid": "d59014e1-7df6-4bb0-a0e6-8df93aa257e4",
+  "source_path": "sprites/hero.png",
+  "type": "texture2d",
+  "import": {
+    "filter": "nearest",
+    "generate_mips": false,
+    "compression": "none"
+  }
+}

@@ -292,11 +292,17 @@ Tools:
 
 **Tool:** `miri` (nightly)
 
-The nightly workflow runs Miri on `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`:
+The nightly workflow runs Miri on `vibe-ecs`, `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`. Each crate has a job of its own with a time limit, so that a test that fails or does not end in one crate does not hide the tests of the others:
 
 ```bash
-cargo +nightly miri test -p vibe-core -p vibe-input -p vibe-scene -p vibe-physics
+MIRIFLAGS=-Zmiri-deterministic-floats cargo +nightly miri test -p <crate> --no-fail-fast
 ```
+
+The job looks for undefined behaviour. Miri also gives the functions of numbers whose precision the language does not fix, such as `hypot` and `sin`, a small error that differs from call to call. The setting turns that off, because tests of the engine check that the same input gives the same bits.
+
+A test that Miri cannot run says so with its reason, `#[cfg_attr(miri, ignore = "...")]`: a test that writes or reads a file, one that measures time, and one that takes hours under Miri. A file of tests that all do so has `#![cfg(not(miri))]`.
+
+All `unsafe` code of these crates is in `vibe-ecs`. The other four run under Miri for the code that they call.
 
 The `unsafe` in `vibe-renderer` (the window surface) needs a GPU and a window, which Miri cannot run.
 
@@ -480,7 +486,7 @@ After each merge to `develop` also the documentation tests and `vibe-benchmark c
 
 ### 10.2 Scheduled / Nightly Jobs
 
-- `cargo +nightly miri test`, for `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`
+- `cargo +nightly miri test`, for `vibe-ecs`, `vibe-core`, `vibe-input`, `vibe-scene` and `vibe-physics`, each in a job of its own (section 7.3)
 - `cargo +nightly udeps --all-targets`
 - Every test, every two hours (section 7.7)
 - Coverage with `cargo llvm-cov` (section 9)

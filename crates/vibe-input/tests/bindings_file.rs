@@ -1,5 +1,10 @@
 //! A game reads the bindings of the player from a file, over its own, and keeps its own when
 //! the file is missing or bad, with the reason in the log (REQ-INPUT-012).
+//!
+//! Every test writes or reads a file, which Miri does not allow, so they are not built under
+//! Miri.
+
+#![cfg(not(miri))]
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};

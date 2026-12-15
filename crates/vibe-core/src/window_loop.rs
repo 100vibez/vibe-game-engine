@@ -2,8 +2,9 @@
 //! (REQ-CORE-013). It changes nothing else in the world.
 
 use crate::ecs::{Commands, EventReader};
+use crate::input_gate::InputGate;
+use crate::WindowReport;
 use crate::{App, KeyCode, MouseButton, PendingResize, TouchPhase, WindowConfig, WindowHandle};
-use crate::{InputSource, WindowReport, World};
 use std::collections::HashSet;
 use std::sync::Arc;
 use winit::{
@@ -24,6 +25,7 @@ pub(crate) fn run(app: App) {
         window: None,
         window_initialized: false,
         keys: KeyReports::default(),
+        gate: InputGate::default(),
     };
 
     event_loop
@@ -65,16 +67,6 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
         _ => return None,
     };
     Some(report)
-}
-
-/// Hands a report over to the world, unless it is input and a recording plays in place of the
-/// devices (REQ-INPUT-015).
-fn hand_over(world: &mut World, report: WindowReport) {
-    let held = world.get_resource::<InputSource>() == Some(&InputSource::Recording);
-    if held && report.is_input() {
-        return;
-    }
-    world.send_event(report);
 }
 
 /// What an event of a device is as a report for the world, if it is one.
@@ -154,6 +146,15 @@ struct AppRunner {
     window: Option<Arc<Window>>,
     window_initialized: bool,
     keys: KeyReports,
+    /// Lets the motion of the mouse and the keys through only while the game may read them.
+    gate: InputGate,
+}
+
+impl AppRunner {
+    /// Hands a report over to the world, when the gate lets it through (REQ-INPUT-018).
+    fn admit(&mut self, report: WindowReport) {
+        self.gate.admit(self.app.world_mut(), report);
+    }
 }
 
 impl ApplicationHandler for AppRunner {
@@ -223,7 +224,7 @@ impl ApplicationHandler for AppRunner {
                     synthetic: is_synthetic,
                 };
                 if let Some(report) = self.keys.report_of(change) {
-                    hand_over(self.app.world_mut(), report);
+                    self.admit(report);
                 }
             }
             event => {
@@ -231,7 +232,7 @@ impl ApplicationHandler for AppRunner {
                     self.keys.focus_lost();
                 }
                 if let Some(report) = report_of(&event) {
-                    hand_over(self.app.world_mut(), report);
+                    self.admit(report);
                 }
             }
         }
@@ -244,7 +245,7 @@ impl ApplicationHandler for AppRunner {
         event: DeviceEvent,
     ) {
         if let Some(report) = device_report_of(&event) {
-            hand_over(self.app.world_mut(), report);
+            self.admit(report);
         }
     }
 
@@ -259,6 +260,8 @@ impl ApplicationHandler for AppRunner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input_gate::hand_over;
+    use crate::InputSource;
     use winit::keyboard::{KeyCode as WindowKey, NativeKeyCode};
 
     /// A key that a person pressed or released.

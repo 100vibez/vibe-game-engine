@@ -1,0 +1,84 @@
+# Platformer
+
+A small platformer in pixel art: a character runs and jumps over a level of tiles, with
+physics in 2D. It is example 1 of [ADR-0014](../../docs/decisions/ADR-0014-2d-games.md), kept
+small to learn from.
+
+The level is 96 tiles long and 20 high. On the way to the flag at the far end are platforms of
+bricks at three heights, three gaps, stairs of crates up and down, and a hill of two steps.
+
+```bash
+cargo run -p platformer
+```
+
+Run with the left and right arrows, or A and D. Jump with the space bar, the up arrow or W. A
+fall into a gap puts the character back at the start.
+
+## How it is made
+
+| Part | Where | More about it |
+|---|---|---|
+| The frame: 480 × 270 pixels, shown as large as whole pixels allow: 4 times in a window of 1920 × 1080, 8 times in 3840 × 2160 | `render_config` in `src/lib.rs` | [A view of a fixed size](../../docs/rendering/sprites.md#a-view-of-a-fixed-size) |
+| The level: clouds, ground and plants, three layers of a tile map | `assets/level/*.vtiles`, put into the world by `src/level.rs` | [Tile Maps](../../docs/rendering/tile-maps.md) |
+| The colliders of the ground | `blocks` in `src/level.rs` | [Physics in 2D](../../docs/systems/physics.md#physics-in-2d) |
+| The character: a dynamic body that runs and jumps, and a sprite that plays `idle`, `run`, `jump` and `fall` | `src/player.rs`, `assets/sprites/hero.vsheet` | [Sheets and Frame Lists](../../docs/rendering/sheets.md) |
+| The camera, which follows the character to the edges of the level | `src/camera.rs` | [Pixel art](../../docs/rendering/sprites.md#pixel-art) |
+| The pictures | `assets/sprites/*.png`, drawn by `draw_pictures.py` | |
+
+There is no scene file: the game puts the camera, the layers and the character into the world
+in code. The scene format has no 2D physics components yet, and the character comes only when
+the ground has its colliders.
+
+**Physics.** The game depends on `vibe-physics-2d` and adds its plugin with a gravity of 30
+units a second squared, three times that of the earth, so that a jump is short. One unit is one
+tile of 16 pixels. The character is a dynamic body whose rotation is locked. The game sets its
+speed to the left and the right from the keys in each frame, and its speed upwards when it
+jumps. Whether it stands is a short cast of a box under its feet (`PhysicsWorld::shape_cast`).
+Nothing rubs: the colliders have no friction, so the speed is what the keys say.
+
+**Colliders from tiles.** The engine has no colliders for a tile map yet. When the tiles of the
+ground are loaded, `make_colliders` in `src/level.rs` reads them from `Assets<TileGrid>`,
+joins the solid tiles of each row that touch into one box, lets a box grow down while the row
+below has a box of the same columns, and makes one static collider for each box. The 444 tiles
+of the ground are 21 boxes, and the character does not catch on seams between tiles.
+
+**The camera.** The physics moves the body in fixed steps, and the picture shows it between
+two steps. The camera reads where the body is drawn (`StepPoses::drawn`) and goes there, so
+the character stays on the same pixels of the screen while it runs.
+
+## The pictures
+
+`draw_pictures.py` draws both pictures, pixel by pixel, with Python alone. They belong to the
+example. After a change to the script, run it again:
+
+```bash
+python3 examples/platformer/draw_pictures.py
+```
+
+| Picture | Cells of 16 × 16 pixels |
+|---|---|
+| `hero.png` | 0 and 1 stand, 2 to 5 run, 6 jumps, 7 falls. The character looks to the right; the game mirrors it to the left |
+| `tiles.png` | 0 grass, 1 the end of the grass, 2 dirt, 3 the edge of the dirt, 4 bricks, 5 a crate, 6 and 7 the upper and the lower half of the flag, 8 a tuft, 9 a flower, 10 a bush, 11 a sign, 12 the end of a cloud, 13 its middle. The levels mirror 1, 3 and 12 for the other side (`1x`) |
+
+## Tests
+
+```bash
+cargo test -p platformer
+```
+
+`tests/play/` plays the game without a window, with recorded keys: the character falls and
+lands, runs and jumps onto a platform, cannot jump in the air, and starts again after a fall;
+the ground has a collider for each box of its tiles; the camera sees 30 × 16.875 units in every
+window. `picture.rs` walks through the level and draws seven moments on the GPU, at 480 × 270
+and in a window of 1920 × 1080. It checks that the window shows each pixel of the view as a
+square of 4 × 4, that the character is in view, and that the pixel under its shoes is the top
+row of the grass or the bricks. It writes the pictures to `target/platformer/`; without a GPU
+it is skipped.
+
+## What the engine does not have yet
+
+- Colliders from the tiles of a layer, and a controller for characters in 2D (the
+  `CharacterController` of 3D has no 2D form). The example makes both in its own code.
+- 2D physics components in scene files, so the game builds its world in code.
+- Platforms that are solid only from above, and layers that move slower than the level for
+  depth. The example does without them.
