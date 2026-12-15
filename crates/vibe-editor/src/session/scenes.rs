@@ -57,14 +57,15 @@ impl EditorSession {
     }
 
     /// Creates a new scene, lets `fill` add its first entities, and makes it active. The
-    /// camera of the viewport goes back to the view it starts with (REQ-EDITOR-170).
+    /// camera of the viewport goes back to the view it starts with (REQ-EDITOR-170), in the
+    /// mode of the scene (REQ-EDITOR-148).
     fn create_scene(&mut self, fill: impl FnOnce(&mut SceneDocument)) {
         if self.refused_in_play("create a scene") {
             return;
         }
-        self.camera.reset();
         let scene = self.scenes.new_scene_with(fill);
         let name = scene.display_name().to_string();
+        self.reset_cameras();
         self.notify(NoticeLevel::Info, format!("Created new scene: {name}"));
     }
 

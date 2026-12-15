@@ -1,4 +1,4 @@
-//! Tests of the tools of the Viewport pane with no window (REQ-EDITOR-024 to REQ-EDITOR-030); its controls, camera and snapping (REQ-EDITOR-140 to REQ-EDITOR-146) are in [`controls`], [`camera`] and [`snapping`], the drops from the Assets pane (REQ-EDITOR-030) in [`drop`].
+//! Tests of the tools of the Viewport pane with no window (REQ-EDITOR-024 to REQ-EDITOR-030); its controls, camera and snapping (REQ-EDITOR-140 to REQ-EDITOR-146) are in [`controls`], [`camera`] and [`snapping`], the drops from the Assets pane (REQ-EDITOR-030) in [`drop`], the 2D mode (REQ-EDITOR-148) in [`two_d`].
 //!
 //! Points of the scene are found on screen with the session's camera. With the default camera an entity at the origin gets a gizmo 1.5 units long: its X arrow runs from (0, 0, 0) to (1.5, 0, 0) and its rings have a radius of 1.2.
 mod camera;
@@ -12,6 +12,7 @@ mod menu;
 mod no_gizmo;
 mod overlays;
 mod snapping;
+mod two_d;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, SnapshotOptions};
