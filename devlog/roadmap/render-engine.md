@@ -138,7 +138,7 @@ A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-ch
 - [x] Compressed textures. [Done](../research/study-texture-compression.md), measured on a GPU with 8 GB too. The picture limit that was missed there is met since #344 (#181)
 - [ ] Casting rays, indirect light and denoising. [First round](../research/study-rays-and-indirect-light.md) on an Apple M5, and the rays on an RTX 2080 Super (#184, #364). The maintainer rejected its pictures, so the limits of REQ-RND-028 are withdrawn and a second round is open (#201)
 - [ ] Reflections and many lights, with the same rays
-- [ ] Sparkling highlights of normal maps. [Compared](../research/study-normal-spread.md) in two rounds. The best candidate that can be built is chosen as a first step, with two limits missed: ADR-0075, REQ-RND-057 (#759)
+- [ ] Sparkling highlights of normal maps. [Compared](../research/study-normal-spread.md) in two rounds. To be built as the large commercial renderers do it: ADR-0098, REQ-RND-057 (#759)
 
 ## During all steps
 
