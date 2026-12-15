@@ -1,26 +1,21 @@
 //! The program of a game, which the editor starts for Play and to write the component types
 //! (ADR-0033).
 //!
-//! [`game_command`] makes the command from the section `[game]` of the project file, and
-//! [`GameProcess`] runs it. Its output is read on two threads, one per stream, and handed
+//! [`program_command`] makes the command that runs the built program of a game, and
+//! [`GameProcess`] runs it, as it runs Cargo when Cargo builds the program. Its output is read on two threads, one per stream, and handed
 //! over through a channel; nothing here waits for the program, except
 //! [`GameProcess::stop`], which ends it first.
 //!
 //! On Unix the program runs in a process group of its own, and Stop ends the whole group:
-//! `cargo run` replaces itself with the game, but while it builds, Cargo's compilers and
-//! build scripts are its children, and ending Cargo alone would leave them running. On
-//! Windows Cargo puts its children in a job object that ends with it.
+//! while Cargo builds, its compilers and build scripts are its children, and ending Cargo
+//! alone would leave them running. On Windows Cargo puts its children in a job object that
+//! ends with it.
 
-use std::ffi::OsString;
 use std::io::Read;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::time::{Duration, Instant};
-
-use vibe_assets::project::{GameConfig, GameConfigError, GameProgram};
-
-use crate::cargo_output::show_cargo_progress;
 
 /// How long Stop lets the program end after it was asked to, before it is killed.
 #[cfg(unix)]
@@ -76,43 +71,18 @@ impl GameLine {
     }
 }
 
-/// The command that runs the game that `game` names, for the project in the folder `root`.
+/// The command that runs `program`, the built program of a game, for the project in the
+/// folder `root`: the game gets the folder of the project, made absolute, as its first
+/// argument, then `arguments`, and runs in the folder of the project.
 ///
-/// A Cargo package is run with `cargo run --package <package>`, and with `--bin` and
-/// `--manifest-path` when the section names them; `cargo` is the program that the
-/// environment variable `CARGO` names, or else `cargo` on the path. Cargo writes its
-/// progress line also into the pipe ([`show_cargo_progress`]). A built program is run
-/// as it is. The game gets the folder of the project as its first argument, then the
-/// arguments of the section, and runs in the folder of the project.
-///
-/// # Errors
-///
-/// The error of [`GameConfig::program_in`] when the section does not name one program.
-pub fn game_command(root: &Path, game: &GameConfig) -> Result<Command, GameConfigError> {
+/// A Cargo package is built first, and its program is the one that Cargo says it built
+/// (`crate::project_build::cargo_build_command`, ADR-0033).
+#[must_use]
+pub fn program_command(root: &Path, program: &Path, arguments: &[String]) -> Command {
     let root = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
-    let mut command = match game.program_in(&root)? {
-        GameProgram::Cargo {
-            package,
-            bin,
-            manifest,
-        } => {
-            let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-            let mut command = Command::new(cargo);
-            command.args(["run", "--package", &package]);
-            if let Some(bin) = bin {
-                command.args(["--bin", &bin]);
-            }
-            if let Some(manifest) = manifest {
-                command.arg("--manifest-path").arg(manifest);
-            }
-            command.arg("--");
-            show_cargo_progress(&mut command);
-            command
-        }
-        GameProgram::Built(program) => Command::new(program),
-    };
-    command.arg(&root).args(&game.arguments).current_dir(&root);
-    Ok(command)
+    let mut command = Command::new(program);
+    command.arg(&root).args(arguments).current_dir(&root);
+    command
 }
 
 /// A running program of a game, with its output.
@@ -364,52 +334,18 @@ mod tests {
     }
 
     #[test]
-    fn req_editor_078_a_package_is_run_by_cargo_in_the_project() {
-        let root = root();
-        let game = GameConfig {
-            bin: Some("play".to_owned()),
-            manifest: Some("../Cargo.toml".to_owned()),
-            arguments: vec!["--fast".to_owned()],
-            ..GameConfig::cargo("one")
-        };
-        let command = game_command(&root, &game).expect("a command");
-        let expected = [
-            "run".to_owned(),
-            "--package".to_owned(),
-            "one".to_owned(),
-            "--bin".to_owned(),
-            "play".to_owned(),
-            "--manifest-path".to_owned(),
-            text(&root.join("../Cargo.toml")),
-            "--".to_owned(),
-            text(&root),
-            "--fast".to_owned(),
-        ];
-        assert_eq!(arguments(&command), expected);
-        assert_eq!(command.get_current_dir(), Some(root.as_path()));
-        let program = command.get_program().to_string_lossy();
-        assert!(program.contains("cargo"), "{program}");
-        let when = crate::cargo_output::tests::env_of(&command, "CARGO_TERM_PROGRESS_WHEN");
-        assert_eq!(when.as_deref(), Some("always"), "REQ-EDITOR-085");
-    }
-
-    #[test]
     fn req_editor_078_a_built_program_is_run_with_the_project_folder_first() {
         let root = root();
-        let game = GameConfig {
-            arguments: vec!["--fast".to_owned()],
-            ..GameConfig::built("Build/one")
-        };
-        let command = game_command(&root, &game).expect("a command");
-        assert_eq!(command.get_program(), root.join("Build/one").as_os_str());
+        let program = root.join("Build/one");
+        let command = program_command(&root, &program, &["--fast".to_owned()]);
+        assert_eq!(command.get_program(), program.as_os_str());
         assert_eq!(arguments(&command), [text(&root), "--fast".to_owned()]);
-        assert!(game_command(&root, &GameConfig::default()).is_err());
+        assert_eq!(command.get_current_dir(), Some(root.as_path()));
     }
 
     #[test]
     fn req_editor_078_a_relative_project_folder_is_made_absolute() {
-        let command = game_command(Path::new("games/one"), &GameConfig::built("one"));
-        let command = command.expect("a command");
+        let command = program_command(Path::new("games/one"), Path::new("/one"), &[]);
         assert_eq!(command.get_current_dir(), Some(root().as_path()));
         assert_eq!(arguments(&command), [text(&root())]);
     }

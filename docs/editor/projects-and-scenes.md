@@ -150,7 +150,7 @@ These buttons in the middle of the [top bar](user-interface.md#top-bar), and the
 
 | Button | What happens |
 |---|---|
-| Play | Takes a copy of the active scene, its selection and the camera. Play turns orange and cannot be pressed again, and an orange frame around the viewport says "Playing". When the project names the program of its game, Play writes the scene as it is, saved or not, into `.vibe/Play/` of the project, runs the program to write `Components.vtypes`, and then runs it on that scene |
+| Play | Takes a copy of the active scene, its selection and the camera. Play turns orange and cannot be pressed again, and an orange frame around the viewport says "Playing". When the project names the program of its game, Play writes the scene as it is, saved or not, into `.vibe/Play/` of the project, has Cargo build a package, runs the program to write `Components.vtypes` when the program changed since it last wrote them, and then runs it on that scene |
 | Pause | Pause turns orange and the frame says "Paused"; a second click resumes. Disabled while the program of the game runs: it cannot be paused from the editor |
 | Stop | Ends the program of the game, puts the copy back and returns to editing: the frame goes away |
 
@@ -158,12 +158,14 @@ The project file names the program in its section `[game]`, either a Cargo packa
 
 ```toml
 [game]
-package = "vibe-demo"        # run with `cargo run --package vibe-demo`
+package = "vibe-demo"        # built with `cargo build --package vibe-demo`, then started
 # bin = "vibe-demo"          # the program of the package, when it has several
 # manifest = "../Cargo.toml" # when the project is not inside the package's workspace
 # program = "Build/MyGame"   # or a built program, against the folder of the project
 # arguments = ["--windowed"] # given to the game after the folder of the project
 ```
+
+For a package, Cargo builds the game once per Play, in its `dev` profile, and the editor starts the program that Cargo says it built; nothing is built when nothing changed. The editor keeps in `.vibe/ComponentTypesProgram.json` which program last wrote `Components.vtypes`, and runs it to write them again only when that program or the file changed.
 
 The game gets the folder of the project as its first argument and runs in that folder. It starts on the scene that the environment variable `VIBE_START_SCENE` names, which a game made with `Game` does by itself. Every line that the program writes is shown in the Console after `game: `, errors and warnings in their colours, and so is its end: a game that fails to build or crashes is reported there, and the editor goes on. When the game ends by itself, play mode ends. Without a `[game]` section Play runs nothing, and says so in the Console.
 
@@ -181,7 +183,7 @@ When the build or the game fails, a toast says "Play failed" with the first erro
 
 File > Build, Run Build and Write Component Types show their progress in the same way. The Build button of the top bar shows a spinner and a bar while the build runs; a click on it lists the tasks.
 
-**File > Write Component Types** runs the program to write `Components.vtypes` again without playing, for example after a change of the components of the game, and the Inspector then offers the new types. Stop ends it, for example when a build takes too long.
+**File > Write Component Types** runs the program to write `Components.vtypes` again without playing, also when Play would find them up to date, for example after a change of the components of the game, and the Inspector then offers the new types. Stop ends it, for example when a build takes too long.
 
 Stop ends the program and, on Unix, the programs that it started, such as Cargo's compilers. Every game made with `Game` honours `VIBE_START_SCENE`; the programs that a game starts inherit it.
 

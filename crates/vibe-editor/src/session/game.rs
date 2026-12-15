@@ -1,22 +1,20 @@
 //! Play runs the program of the game on the open scene, and the program writes the
-//! component types (REQ-EDITOR-078 to REQ-EDITOR-081, ADR-0033).
+//! component types (REQ-EDITOR-078 to REQ-EDITOR-081, ADR-0033). How the program is built
+//! and started is in `game_start.rs`.
 //!
 //! The program runs while the editor goes on: [`EditorSession::update_game`], called once
 //! a frame, moves its output to the notices and goes on when it has ended.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::SystemTime;
-
-use vibe_assets::project::GameProgram;
-use vibe_engine::{BUILD_PACKS, REPORT_SHOWN, START_SCENE, WRITE_COMPONENT_TYPES};
-use vibe_scene::COMPONENT_TYPES_FILE;
 
 use crate::diagnostics::DiagnosticJoiner;
-use crate::game_process::{game_command, GameLine, GameProcess, GameStream};
+use crate::game_process::{GameLine, GameProcess, GameStream};
+use crate::project_build::take_cargo_messages;
 
-use super::activity::{Outcome, Seen, Stage, Task};
+use super::activity::{Outcome, Seen};
 use super::build::BuildStep;
+use super::game_start::{Compile, WriteTypes};
 use super::work::{FileWork, Work};
 
 use super::game_notices::{error_entry_notice, game_line_notice};
@@ -31,13 +29,10 @@ const UNTITLED_FILE: &str = "Untitled.vscene";
 /// What a run of the program of the game is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Purpose {
-    /// Writing the component types into `file`, which was last changed at `before`; then
-    /// playing the scene file `then_play`, when Play asked for the types.
-    Types {
-        file: PathBuf,
-        before: Option<SystemTime>,
-        then_play: Option<PathBuf>,
-    },
+    /// Cargo builds the package of the game, for Play or for the component types.
+    Compile(Box<Compile>),
+    /// The program writes the component types; then Play plays its scene.
+    Types(Box<WriteTypes>),
     /// Playing the scene that Play wrote.
     Play,
     /// A step of a build of the project (ADR-0034).
@@ -81,22 +76,6 @@ impl EditorSession {
         Some(std::path::absolute(&file).unwrap_or(file))
     }
 
-    /// Runs the program of the game to write the component types of the project
-    /// ([`COMPONENT_TYPES_FILE`]), and reads them again when it ends well.
-    ///
-    /// Returns `true` when the program started. It does not while a program of the game
-    /// runs or in play mode, or when the project names no program; each is a notice.
-    /// [`EditorSession::stop`] ends it.
-    pub fn write_component_types(&mut self) -> bool {
-        if !self.play_state.is_editing() || self.game.is_some() {
-            let message = "Cannot write the component types during Play or while the game runs";
-            self.notify(NoticeLevel::Warn, message);
-            return false;
-        }
-        self.begin_task(Task::ComponentTypes, Stage::Compiling);
-        self.start_types_run(None)
-    }
-
     /// Moves what the program of the game wrote to the notices, and, when it has ended,
     /// reports how and goes on: after the component types, it reads them and starts the
     /// game for Play; after the game, it leaves play mode. Never waits for the program.
@@ -135,8 +114,10 @@ impl EditorSession {
                 Seen::GameShown => self.game_shown(),
             }
         }
-        if let Purpose::Build(step) = &mut run.purpose {
-            kept = step.take_messages(kept);
+        match &mut run.purpose {
+            Purpose::Build(step) => kept = step.take_messages(kept),
+            Purpose::Compile(compile) => kept = take_cargo_messages(&mut compile.built, kept),
+            _ => {}
         }
         for line in kept {
             if line.stream == GameStream::Output {
@@ -154,27 +135,6 @@ impl EditorSession {
         if let Some(text) = run.diagnostics.flush() {
             self.notices.push(error_entry_notice(text));
         }
-    }
-
-    /// Starts the game for Play: writes the active scene, then runs the program to write
-    /// the component types, which starts the game when it ends well. Returns `false` when
-    /// play mode must not start: the scene or the program failed. A project that names no
-    /// program, or no project, plays without a game, with a warning.
-    pub(super) fn start_game_for_play(&mut self) -> bool {
-        let names_program = self
-            .project
-            .as_ref()
-            .is_some_and(|p| p.descriptor.game.is_some());
-        if !names_program {
-            let message = "Play does not run the game: the project names no program ([game])";
-            self.notify(NoticeLevel::Warn, message);
-            return true;
-        }
-        let Some(scene) = self.write_play_scene() else {
-            return false;
-        };
-        self.begin_task(Task::Play, Stage::Compiling);
-        self.start_types_run(Some(scene))
     }
 
     /// Ends the program of the game, if one runs, and the programs that it started, and
@@ -206,7 +166,7 @@ impl EditorSession {
 
     /// Writes the active scene, as it is, into [`EditorSession::play_scene_file`], and
     /// gives that file.
-    fn write_play_scene(&mut self) -> Option<PathBuf> {
+    pub(super) fn write_play_scene(&mut self) -> Option<PathBuf> {
         let (Some(file), Some(scene)) = (self.play_scene_file(), self.active_document()) else {
             return None;
         };
@@ -224,77 +184,6 @@ impl EditorSession {
             return None;
         }
         Some(file)
-    }
-
-    /// Runs the program with [`WRITE_COMPONENT_TYPES`] set to the file of the project;
-    /// then plays `then_play`, when it is a scene.
-    fn start_types_run(&mut self, then_play: Option<PathBuf>) -> bool {
-        let Some((mut command, root)) = self.game_command() else {
-            self.fail_task("The project names no program of the game that can be run");
-            return false;
-        };
-        if self.game_is_cargo_package() {
-            self.enter_cargo_stage(Stage::Compiling, Stage::WritingTypes);
-        } else {
-            self.enter_stage(Stage::WritingTypes);
-        }
-        let file = root.join(COMPONENT_TYPES_FILE);
-        command.env(WRITE_COMPONENT_TYPES, &file);
-        command.env_remove(START_SCENE);
-        command.env_remove(BUILD_PACKS);
-        command.env_remove(REPORT_SHOWN);
-        let before = modified(&file);
-        let purpose = Purpose::Types {
-            file,
-            before,
-            then_play,
-        };
-        self.start_run(command, purpose, "Writing the component types")
-    }
-
-    /// Runs the program with [`START_SCENE`] set to `scene`, which Play wrote.
-    fn start_play_run(&mut self, scene: &Path) -> bool {
-        let Some((mut command, _)) = self.game_command() else {
-            return false;
-        };
-        command.env(START_SCENE, scene);
-        command.env(REPORT_SHOWN, "1");
-        command.env_remove(WRITE_COMPONENT_TYPES);
-        command.env_remove(BUILD_PACKS);
-        self.enter_stage(Stage::Starting);
-        self.start_run(command, Purpose::Play, "Starting the game")
-    }
-
-    /// Whether the project names a Cargo package as the program of its game, which Cargo
-    /// builds before it runs it.
-    fn game_is_cargo_package(&self) -> bool {
-        let Some(project) = self.project.as_ref() else {
-            return false;
-        };
-        let game = project.descriptor.game.as_ref();
-        let program = game.and_then(|game| game.program_in(&project.root).ok());
-        matches!(program, Some(GameProgram::Cargo { .. }))
-    }
-
-    /// The command of the program that the project names, and the folder of the project,
-    /// made absolute. A project without a program, or with a section that names none, is
-    /// a notice.
-    fn game_command(&mut self) -> Option<(Command, PathBuf)> {
-        let project = self.project.as_ref();
-        let Some((root, game)) = project.and_then(|p| Some((&p.root, p.descriptor.game.as_ref()?)))
-        else {
-            let message = "The project names no program of the game ([game])";
-            self.notify(NoticeLevel::Warn, message);
-            return None;
-        };
-        let root = std::path::absolute(root).unwrap_or_else(|_| root.clone());
-        match game_command(&root, game) {
-            Ok(command) => Some((command, root)),
-            Err(error) => {
-                self.notify(NoticeLevel::Error, format!("Cannot run the game: {error}"));
-                None
-            }
-        }
     }
 
     /// Starts `command` for `purpose`, with a notice that says what it does.
@@ -349,55 +238,11 @@ impl EditorSession {
     /// Reports the end of a run, and goes on with what comes after it.
     fn finish_run(&mut self, purpose: Purpose, failure: Option<String>) {
         match purpose {
-            Purpose::Types {
-                file,
-                before,
-                then_play,
-            } => self.finish_types(&file, before, then_play, failure),
+            Purpose::Compile(compile) => self.finish_compile(*compile, failure),
+            Purpose::Types(types) => self.finish_types(*types, failure),
             Purpose::Play => self.finish_play(failure),
             Purpose::Build(step) => self.finish_build_step(*step, failure),
             Purpose::RunBuild => self.finish_run_of_build(failure),
-        }
-    }
-
-    /// After the run that wrote the component types: reads them, and plays `then_play`.
-    fn finish_types(
-        &mut self,
-        file: &Path,
-        before: Option<SystemTime>,
-        then_play: Option<PathBuf>,
-        failure: Option<String>,
-    ) {
-        if let Some(failure) = failure {
-            let message = format!(
-                "Cannot write the component types: the program of the game ended with \
-                 {failure}. It may have failed to build; see the lines above"
-            );
-            self.notify(NoticeLevel::Error, message);
-            let reason = if self.task_stage() == Some(Stage::Compiling) {
-                format!("The game did not compile: Cargo ended with {failure}")
-            } else {
-                format!("The program of the game ended with {failure}")
-            };
-            self.fail_task(reason);
-            if then_play.is_some() {
-                self.stop();
-            }
-            return;
-        }
-        let written = self.report_types(file, before);
-        let Some(scene) = then_play else {
-            if written {
-                self.end_task(Outcome::Done(
-                    "Wrote the component types of the game".into(),
-                ));
-            } else {
-                self.fail_task("The program of the game ended without writing the types");
-            }
-            return;
-        };
-        if self.play_state.is_play_mode() && !self.start_play_run(&scene) {
-            self.stop();
         }
     }
 
@@ -431,27 +276,4 @@ impl EditorSession {
             }
         }
     }
-
-    /// Reads the component types again after a program that ended well, and says whether
-    /// it wrote `file`: whether the file exists and changed since `before`. Returns whether
-    /// it did.
-    fn report_types(&mut self, file: &Path, before: Option<SystemTime>) -> bool {
-        let after = modified(file);
-        if after.is_none() || after == before {
-            let message = format!(
-                "The program of the game ended without writing {}: does it run Game::run?",
-                file.display()
-            );
-            self.notify(NoticeLevel::Warn, message);
-            return false;
-        }
-        self.read_game_component_types();
-        self.notify(NoticeLevel::Info, "Wrote the component types of the game");
-        true
-    }
-}
-
-/// When `file` was last changed, if it exists.
-fn modified(file: &Path) -> Option<SystemTime> {
-    std::fs::metadata(file).and_then(|m| m.modified()).ok()
 }

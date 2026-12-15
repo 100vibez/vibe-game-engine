@@ -22,10 +22,10 @@ use std::process::Command;
 use vibe_assets::project::{GameConfig, GameProgram, Project, ProjectPacks};
 use vibe_engine::{BUILD_PACKS, REPORT_SHOWN, START_SCENE, WRITE_COMPONENT_TYPES};
 
-use crate::game_process::{game_command, GameLine, GameStream};
+use crate::game_process::{program_command, GameLine};
 use crate::project_build::{
-    build_folder, built_program, cargo_build_command, copy_program, is_inside, prepare_staging,
-    program_of, staging_folder, swap_in, write_build_project, BuiltProgram,
+    build_folder, cargo_build_command, copy_program, is_inside, prepare_staging, program_of,
+    staging_folder, swap_in, take_cargo_messages, write_build_project, BuiltProgram, Profile,
 };
 
 use super::activity::{Outcome, Stage, Task};
@@ -109,15 +109,7 @@ impl BuildStep {
         let Self::Program { built, .. } = self else {
             return lines;
         };
-        let mut shown = Vec::with_capacity(lines.len());
-        for line in lines {
-            if line.stream == GameStream::Output && line.text.starts_with('{') {
-                built.extend(built_program(&line.text));
-            } else {
-                shown.push(line);
-            }
-        }
-        shown
+        take_cargo_messages(built, lines)
     }
 
     /// Removes what the build made so far, after it was stopped. The work of the step has
@@ -214,20 +206,25 @@ impl EditorSession {
             self.notify(NoticeLevel::Warn, message);
             return false;
         };
-        match game_command(build.root(), &game) {
-            Ok(mut command) => {
-                command.env_remove(START_SCENE);
-                command.env_remove(WRITE_COMPONENT_TYPES);
-                command.env_remove(BUILD_PACKS);
-                command.env(REPORT_SHOWN, "1");
-                self.begin_task(Task::RunBuild, Stage::Starting);
-                self.start_run(command, Purpose::RunBuild, "Running the build")
+        let program = match game.program_in(build.root()) {
+            Ok(GameProgram::Built(program)) => program,
+            Ok(GameProgram::Cargo { package, .. }) => {
+                let message = format!("Cannot run the build: it names the package {package}");
+                self.notify(NoticeLevel::Error, message);
+                return false;
             }
             Err(error) => {
                 self.notify(NoticeLevel::Error, format!("Cannot run the build: {error}"));
-                false
+                return false;
             }
-        }
+        };
+        let mut command = program_command(build.root(), &program, &game.arguments);
+        command.env_remove(START_SCENE);
+        command.env_remove(WRITE_COMPONENT_TYPES);
+        command.env_remove(BUILD_PACKS);
+        command.env(REPORT_SHOWN, "1");
+        self.begin_task(Task::RunBuild, Stage::Starting);
+        self.start_run(command, Purpose::RunBuild, "Running the build")
     }
 
     /// Goes on with a build after the work of `step` ended, with `failure` when it did not
@@ -326,8 +323,13 @@ impl EditorSession {
                 manifest,
             } => (package, bin, manifest),
         };
-        let mut command =
-            cargo_build_command(&plan.root, &package, bin.as_deref(), manifest.as_deref());
+        let mut command = cargo_build_command(
+            &plan.root,
+            &package,
+            bin.as_deref(),
+            manifest.as_deref(),
+            Profile::Release,
+        );
         command.env_remove(REPORT_SHOWN);
         self.enter_stage(Stage::Compiling);
         let step = BuildStep::Program {
@@ -364,14 +366,7 @@ impl EditorSession {
     /// Step 4: the copy of the program writes the packs.
     fn start_packs(&mut self, plan: BuildPlan, program: String) -> bool {
         let copy = plan.staging.join(&program);
-        let config = GameConfig {
-            arguments: plan.game.arguments.clone(),
-            ..GameConfig::built(copy.to_string_lossy())
-        };
-        let mut command = match game_command(&plan.root, &config) {
-            Ok(command) => command,
-            Err(error) => return self.build_failed(&plan, &error.to_string()),
-        };
+        let mut command = program_command(&plan.root, &copy, &plan.game.arguments);
         command.env(BUILD_PACKS, &plan.staging);
         command.env_remove(START_SCENE);
         command.env_remove(WRITE_COMPONENT_TYPES);
