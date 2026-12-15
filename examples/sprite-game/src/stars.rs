@@ -1,10 +1,12 @@
-//! The stars: the character takes them, the score counts them, and all of them end the game.
+//! The stars: the character takes them, the score counts them, and all of them end the round.
 
 use vibe_engine::ecs::EventReader;
 use vibe_engine::prelude::*;
 
 use crate::field::{self, depth, sprite};
-use crate::{hero::Hero, START_AGAIN};
+use crate::hero::Hero;
+use crate::mode::Mode;
+use crate::sound::{self, Effect};
 
 /// The size of what touches, from the middle of the lower edge of a sprite, in units of the
 /// world: the feet and the skirt of the character, and a star without its points.
@@ -15,6 +17,10 @@ const STAR_SIZE: Vec2 = Vec2::new(0.7, 0.7);
 pub struct Star;
 component!(Star);
 
+/// A star, or the spark that is left of one: what a new round takes away.
+pub struct StarSprite;
+component!(StarSprite);
+
 /// How many stars the character has, and how many there were.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Score {
@@ -24,7 +30,7 @@ pub struct Score {
 resource!(Score);
 
 impl Score {
-    /// Whether the game is over.
+    /// Whether every star is taken.
     #[must_use]
     pub fn is_complete(&self) -> bool {
         self.taken == self.all
@@ -36,43 +42,41 @@ pub(crate) fn drop_stars(mut commands: Commands, mut score: ResMut<Score>) {
     put_stars(&mut commands, &mut score);
 }
 
-/// Starts the game again when it is over and its key goes down. The character goes on from
-/// where it is.
-pub(crate) fn start_again(
-    mut commands: Commands,
-    mut score: ResMut<Score>,
-    actions: Res<InputActions>,
-    (keyboard, mouse, touches): (Res<Keyboard>, Res<Mouse>, Res<Touches>),
-) {
-    if score.is_complete() && actions.just_pressed(START_AGAIN, &keyboard, &mouse, &touches) {
-        put_stars(&mut commands, &mut score);
-    }
-}
-
-fn put_stars(commands: &mut Commands, score: &mut Score) {
+/// Puts every star of the map into the world, and counts from 0.
+pub(crate) fn put_stars(commands: &mut Commands, score: &mut Score) {
     *score = Score::default();
     for foot in field::stars() {
-        commands.spawn((Star, sprite("star", foot, depth(foot.y))));
+        commands.spawn((Star, StarSprite, sprite("star", foot, depth(foot.y))));
         score.all += 1;
     }
 }
 
-/// Takes the stars that the character touches. What is left of one is a spark.
+/// Takes the stars that the character touches, each with a chime. What is left of one is a
+/// spark. The last star ends the round, with a call of its own.
 pub(crate) fn take_stars(
     mut commands: Commands,
-    mut score: ResMut<Score>,
+    (mut score, mut mode): (ResMut<Score>, ResMut<Mode>),
     heroes: Query<&Transform, With<Hero>>,
     mut stars: Query<(Entity, &Transform, &mut SpriteAnimation), With<Star>>,
 ) {
     let Some(hero) = heroes.single() else {
         return;
     };
+    if *mode != Mode::Playing {
+        return;
+    }
     let hero = Area::on(hero.position.truncate(), HERO_SIZE);
     for (entity, star, mut animation) in &mut stars {
         if hero.overlaps(Area::on(star.position.truncate(), STAR_SIZE)) {
             commands.remove::<Star>(entity);
             animation.play_once("spark");
             score.taken += 1;
+            if score.is_complete() {
+                *mode = Mode::AllFound;
+                sound::play(&mut commands, Effect::AllStars);
+            } else {
+                sound::play(&mut commands, Effect::Star);
+            }
         }
     }
 }
@@ -84,17 +88,18 @@ pub(crate) fn remove_sparks(mut commands: Commands, mut ended: EventReader<Sprit
     }
 }
 
-/// Writes the score, and shows the message when the game is over.
-pub(crate) fn show_score(score: Res<Score>, mut texts: Query<(&Name, &mut TextOnScreen)>) {
-    if !score.is_changed() {
+/// Writes the score. It is not shown on the title screen.
+pub(crate) fn show_score(
+    (score, mode): (Res<Score>, Res<Mode>),
+    mut texts: Query<(&Name, &mut TextOnScreen)>,
+) {
+    if !score.is_changed() && !mode.is_changed() {
         return;
     }
-    for (name, mut text) in &mut texts {
-        match name.as_str() {
-            "Score" => text.text = format!("Stars {} / {}", score.taken, score.all),
-            "Message" => text.visible = score.is_complete(),
-            _ => {}
-        }
+    let found = texts.iter_mut().find(|(name, _)| name.as_str() == "Score");
+    if let Some((_, mut text)) = found {
+        text.text = format!("Stars {} / {}", score.taken, score.all);
+        text.visible = *mode != Mode::Title;
     }
 }
 
