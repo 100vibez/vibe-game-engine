@@ -10,12 +10,21 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use wgpu::util::DeviceExt;
 
+use vibe_renderer::Projection;
+
 use crate::shell::theme::tokens::{AXIS_X, AXIS_Y, AXIS_Z};
 use crate::viewport::OrbitCamera;
 
-/// How much nearer than it is the grid counts, as a share of the distance, so that it is
-/// seen on a floor that lies in its plane.
+/// How much nearer than it is the grid counts in perspective, as a share of the distance, so
+/// that it is seen on a floor that lies in its plane. The depth of a perspective picture loses
+/// precision with the square of the distance, so the margin grows with it.
 const LIFT: f32 = 0.002;
+/// How much nearer than it is the grid counts in orthographic projection, in metres. There
+/// the depth is a linear function of the distance and as precise near as far: what the grid
+/// works out and what the floor's triangles give differ by the rounding of 32-bit floats, a
+/// few hundredths of a millimetre at a kilometre. Two millimetres hold the floor's grid
+/// without gaps, and hide it under anything thicker (issue #817).
+const ORTHOGRAPHIC_LIFT: f32 = 0.002;
 /// The colour of a minor line, every metre, in linear light with its opacity.
 const MINOR: [f32; 4] = [0.8, 0.8, 0.8, 0.24];
 /// The colour of a major line, every ten metres.
@@ -122,7 +131,20 @@ impl GridUniform {
             major: MAJOR,
             sizes: [minor, major, axis, GIVE_WAY * scale],
             horizon: [HORIZON[0] * scale, HORIZON[1] * scale, 0.0, 0.0],
-            frame: [width, height, camera.near * LIFT, 0.0],
+            frame: [width, height, depth_lift(camera), 0.0],
+        }
+    }
+}
+
+/// How much the grid's depth is taken down, in the units of the clip space's z, so that it
+/// is nearer by [`LIFT`] of its distance in perspective and by [`ORTHOGRAPHIC_LIFT`] in
+/// orthographic projection. The shader divides it by the clip space's w, which is the
+/// distance in perspective and 1 in orthographic projection.
+fn depth_lift(camera: &OrbitCamera) -> f32 {
+    match camera.lens().projection {
+        Projection::Perspective { near, .. } => near * LIFT,
+        Projection::Orthographic { near, far, .. } => {
+            ORTHOGRAPHIC_LIFT / (far - near).max(f32::EPSILON)
         }
     }
 }
@@ -298,6 +320,49 @@ mod tests {
             );
             assert!(widths[0] <= widths[1] && widths[1] <= widths[2]);
         }
+    }
+
+    /// The depth that the shader writes for a point of the grid, as `fs_main` works it out.
+    fn grid_depth(camera: &OrbitCamera, point: Vec3) -> f32 {
+        let grid = GridUniform::new(camera, [300, 200], 1.0);
+        let clip = camera.view_projection_matrix(1.5) * point.extend(1.0);
+        (clip.z - grid.frame[2]) / clip.w
+    }
+
+    /// The depth of a point as the scene's triangles give it.
+    fn scene_depth(camera: &OrbitCamera, point: Vec3) -> f32 {
+        let clip = camera.view_projection_matrix(1.5) * point.extend(1.0);
+        clip.z / clip.w
+    }
+
+    /// REQ-EDITOR-180, criterion 7: in orthographic projection the grid counts 2 millimetres
+    /// nearer than it is, from close and from far, and in perspective 0.2 % of its distance:
+    /// something a centimetre above its plane is in front of it in the Top and Front views.
+    #[test]
+    fn req_editor_180_the_grid_is_lifted_by_millimetres_in_orthographic_projection() {
+        for (view, up) in [(AxisView::Top, Vec3::Y), (AxisView::Front, Vec3::Z)] {
+            for distance in [2.0, 65.0, 600.0] {
+                let mut camera = orthographic(view);
+                // Off the origin, in the plane of the grid.
+                let flat = |v: Vec3| v - up * v.dot(up);
+                camera.target = flat(Vec3::new(3.0, 1.0, -2.0));
+                camera.distance = distance;
+                let point = camera.target + flat(Vec3::new(1.5, 0.5, 0.5));
+                let grid = grid_depth(&camera, point);
+                let lifted = scene_depth(&camera, point + up * ORTHOGRAPHIC_LIFT);
+                let error = (grid - lifted).abs() / (lifted - scene_depth(&camera, point));
+                assert!(error < 0.01, "{view:?} from {distance} m: {error}");
+                let above = scene_depth(&camera, point + up * 0.01);
+                assert!(above < grid, "{view:?} from {distance} m");
+            }
+        }
+        let camera = OrbitCamera::default();
+        let point = Vec3::new(1.0, 0.0, -1.0);
+        let distance = camera.position().distance(point);
+        let toward = (camera.position() - point).normalize();
+        let lifted = scene_depth(&camera, point + toward * distance * LIFT);
+        let grid = grid_depth(&camera, point);
+        assert!((grid - lifted).abs() < 1e-6, "{grid} and {lifted}");
     }
 
     /// REQ-EDITOR-180, criterion 4: the lines on the axes have the colours of the axes.
