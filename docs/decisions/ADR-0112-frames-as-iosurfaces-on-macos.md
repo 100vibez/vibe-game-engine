@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-15 |
-| Serves | Issue #860, step 3 of [ADR-0076](ADR-0076-play-in-the-viewport.md). Adds to [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) |
+| Serves | Issue #860, step 3 of [ADR-0076](ADR-0076-play-in-the-viewport.md), and issue #903, the dependencies in `Cargo.lock`. Adds to [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) |
 
 ## Context
 
@@ -15,7 +15,7 @@ What exists, checked on `develop` at 544460fd:
 - The channel of ADR-0103, version 1: the game makes its frames with `FileFrameSender` (`crates/vibe-engine/src/editor_channel/file_frames/`), the editor opens them with the free function `open_receiver`. The editor returns each frame with `Taken` as soon as it showed it: `FileFrameReceiver::show` copies the frame into a texture of its own.
 - The pacing of #887 (`crates/vibe-engine/src/editor_channel/in_editor.rs`): the game draws into a slot that the editor does not have, and starts a frame only while fewer than three of its frames are read back or wait for the editor.
 - `wgpu` 31: `wgpu_hal::metal::Device::texture_from_raw` takes a `Retained<ProtocolObject<dyn MTLTexture>>` of `objc2` and an `MTLTextureType` of `objc2-metal`; `wgpu::Device::create_texture_from_hal` wraps the result. `wgpu::hal` is public in `wgpu`; `wgpu-hal` does not re-export `objc2` or `objc2-metal`.
-- `objc2`, `objc2-metal`, `objc2-io-surface` and `objc2-foundation` are in `Cargo.lock` through `wgpu-hal`. A dependency of `vibe-engine` on any of them adds a line to its entry in `Cargo.lock` (tried: `objc2-metal 0.3.2`), which CLAUDE.md gives an issue of its own.
+- `objc2` 0.6.5, `objc2-core-foundation`, `objc2-io-surface` and `objc2-metal` 0.3.2 are in `Cargo.lock` through `wgpu-hal`, and `mach2` 0.6.0, which declares the functions of Mach and of the bootstrap server, through `cpal`. A dependency of `vibe-engine` on them adds lines to its entry in `Cargo.lock`, and no package; a change of `Cargo.lock` has an issue of its own (CLAUDE.md), here #903.
 
 ## Options considered
 
@@ -27,8 +27,8 @@ What exists, checked on `develop` at 544460fd:
 
 ### How the code reaches Metal and IOSurface
 
-1. **Declarations of the C functions of the system**, in the crate: IOSurface, Core Foundation, Mach and the runtime of Objective-C (`objc_msgSend` with the type of each method). The types of `objc2` that `texture_from_raw` takes are reached by inference, as the pointer and the number that they are (both `#[repr(transparent)]`). No change of `Cargo.lock`.
-2. **The crates `objc2`, `objc2-metal` and `objc2-io-surface`** as dependencies of `vibe-engine` on macOS: typed wrappers, less `unsafe`, and the types of `texture_from_raw` by name. Lines in `Cargo.lock`, an issue of its own (CLAUDE.md).
+1. **The crates `objc2`, `objc2-core-foundation`, `objc2-io-surface`, `objc2-metal` and `mach2`** as dependencies of `vibe-engine` on macOS: typed wrappers, the types of `texture_from_raw` by name, and `unsafe` only where the crates mark a call so. Five lines in the entry of `vibe-engine` in `Cargo.lock`.
+2. **Declarations of the C functions of the system**, in the crate: IOSurface, Core Foundation, Mach and the runtime of Objective-C (`objc_msgSend` with the type of each method), and the types of `objc2` that `texture_from_raw` takes reached by inference, as the pointer and the number that they are. No change of `Cargo.lock`, but about 30 foreign functions and twice the `unsafe` code. The first form of the pull request did this.
 
 ### How the editor gives a frame back
 
@@ -67,7 +67,12 @@ A game of version 1 is refused by the version, as ADR-0103 says. Frames through 
 
 **The interface.** `FrameSender` gets `offered` and `refused`, `FrameReceiver` gets `returned` and `close`; the game's `ChosenSender` picks the sender of each set. The editor's end: `GameListener::stores` gives the kinds that it can open on a GPU, `GameListener::open_receiver` opens a set (in place of the free function `open_receiver`), and `FrameGpu` names the GPU without the session naming `wgpu` (REQ-EDITOR-001). The session's names: `set_game_gpu`, which the window calls with its GPU, and `game_frames_shared`.
 
-**The code** is in `crates/vibe-engine/src/editor_channel/surface_frames/`, only on macOS: `surface.rs` (IOSurface and Core Foundation), `mach.rs` (the service, the message), `metal.rs` (the textures). Each `unsafe` block is small and says what holds. Option 2 of "How the code reaches Metal and IOSurface" can replace the declarations when `Cargo.lock` takes the crates under an issue of its own; the behaviour stays.
+**The code** is in `crates/vibe-engine/src/editor_channel/surface_frames/`, only on macOS: `surface.rs` (IOSurface and Core Foundation), `mach.rs` (the service, the message), `metal.rs` (the textures). Each `unsafe` block is small and says what holds.
+
+**The dependencies** (issue #903), under `[target.'cfg(target_os = "macos")'.dependencies]` of `vibe-engine`, at the versions in `Cargo.lock` and with the features that the code needs: `mach2` 0.6.0; `objc2` 0.6.5 (`std`); `objc2-core-foundation` 0.3.2 (`CFDictionary`, `CFNumber`, `CFString`); `objc2-io-surface` 0.3.2 (`IOSurfaceRef`, `objc2`, `objc2-core-foundation`); `objc2-metal` 0.3.2 (`MTLDevice`, `MTLPixelFormat`, `MTLResource`, `MTLTexture`). `cargo tree` shows no new package, and `Cargo.lock` changes only in the list of the dependencies of `vibe-engine`. Two features would have added an edge to the entry of another crate, so the code does without them:
+
+- `objc2-metal/objc2-io-surface`, which has `newTextureWithDescriptor:iosurface:plane:`: the message is sent with `objc2::msg_send!`, with the types of the crates.
+- `objc2-io-surface/libc`, which has `IOSurfaceCreateMachPort` and `IOSurfaceLookupFromMachPort`: the two functions are declared, with the crate's `IOSurfaceRef`.
 
 ## Measurements
 
@@ -92,7 +97,7 @@ The same runs without the fetched content, at a load of 5.5 to 11.9, gave the sa
 
 ## Consequences
 
-- No new dependency and no change of `Cargo.lock`; about 1,000 lines of macOS code in `vibe-engine`, with `unsafe` blocks for the functions of the system (CONTRIBUTING.md 3.2 lists them).
-- An upgrade of `wgpu` checks `texture_from_raw`: the types are reached by inference, so a change of its signature to other types of the same size would still build. The test of the pixels across two processes (REQ-CORE-020) catches it.
+- Five crates that `Cargo.lock` has already become dependencies of `vibe-engine` on macOS; no new package. An upgrade of `wgpu` that moves `wgpu-hal` to other versions of them moves these too, at the same time: `texture_from_raw` takes their types.
+- About 780 lines of macOS code in `vibe-engine`, with 23 places of `unsafe` (blocks, the two `unsafe impl` of `Surface` and the declaration of two functions), against 47 with the declarations of option 2; CONTRIBUTING.md 3.2 lists the folder.
 - The editor holds five surfaces of the game's size, and the game five; at 1790 × 1048 that is 7.5 MB each, as the four buffers of the file store and its texture were.
 - Windows and Linux keep frames through a file until step 4.

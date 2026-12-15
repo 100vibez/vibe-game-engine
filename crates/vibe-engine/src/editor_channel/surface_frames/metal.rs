@@ -1,43 +1,18 @@
 //! Makes an IOSurface a texture of a `wgpu` device of Metal: an `MTLTexture` made by
 //! `newTextureWithDescriptor:iosurface:plane:`, wrapped with
-//! `wgpu_hal::metal::Device::texture_from_raw` (ADR-0076, "What `wgpu` 31 offers").
-//!
-//! The messages of Objective-C are sent through the runtime's C interface, declared here: the
-//! crates that wrap Metal are in `Cargo.lock` only through `wgpu-hal`, not as dependencies of
-//! this crate (ADR-0112). The types of those crates that `texture_from_raw` takes are reached
-//! by inference, as the pointer and the number that they are.
+//! `wgpu_hal::metal::Device::texture_from_raw` (ADR-0076, "What `wgpu` 31 offers"), through
+//! the types of `objc2` and `objc2-metal` (ADR-0112).
 
-use std::ffi::{c_char, c_void, CStr};
-use std::ptr::NonNull;
-
+use objc2::msg_send;
+use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
+use objc2_metal::{
+    MTLDevice, MTLPixelFormat, MTLTexture, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage,
+};
 use wgpu::hal::api::Metal;
 
 use super::surface::Surface;
 use crate::editor_channel::FRAME_FORMAT;
-
-/// `MTLPixelFormatRGBA8Unorm_sRGB`, the format of the frames.
-const PIXEL_FORMAT: usize = 71;
-/// `MTLTextureType2D`.
-const TEXTURE_2D: usize = 2;
-/// `MTLTextureUsageShaderRead`.
-const USAGE_SHADER_READ: usize = 0x1;
-/// `MTLTextureUsageRenderTarget`.
-const USAGE_RENDER_TARGET: usize = 0x4;
-/// `MTLTextureUsagePixelFormatView`: a view of `Rgba8Unorm` can be made of the texture.
-const USAGE_PIXEL_FORMAT_VIEW: usize = 0x10;
-
-/// An object of Objective-C, by its pointer.
-type Object = *mut c_void;
-/// A selector of Objective-C.
-type Selector = *const c_void;
-
-#[link(name = "objc")]
-extern "C" {
-    fn objc_getClass(name: *const c_char) -> Object;
-    fn sel_registerName(name: *const c_char) -> Selector;
-    fn objc_msgSend();
-    fn objc_release(object: Object);
-}
 
 /// Who uses a texture: the game draws into it, the editor shows it.
 #[derive(Clone, Copy)]
@@ -47,10 +22,11 @@ pub(super) enum Use {
 }
 
 impl Use {
-    fn metal(self) -> usize {
+    fn metal(self) -> MTLTextureUsage {
         match self {
-            Self::Draw => USAGE_RENDER_TARGET | USAGE_SHADER_READ,
-            Self::Show => USAGE_SHADER_READ | USAGE_PIXEL_FORMAT_VIEW,
+            Self::Draw => MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead,
+            // A view of `Rgba8Unorm` is made of it, for egui.
+            Self::Show => MTLTextureUsage::ShaderRead | MTLTextureUsage::PixelFormatView,
         }
     }
 
@@ -62,54 +38,21 @@ impl Use {
     }
 }
 
-/// Sends the message `selector` without arguments to `receiver`, and gives the answer of the
-/// type `R`.
-///
-/// # Safety
-///
-/// `receiver` is a valid object that answers `selector`, whose method takes no argument and
-/// gives `R`, as the types of C say.
-unsafe fn send0<R>(receiver: Object, selector: &CStr) -> R {
-    // SAFETY: `objc_msgSend` is called with the signature of the method, as the runtime
-    // requires; the caller vouches for it.
-    unsafe {
-        let method: unsafe extern "C" fn(Object, Selector) -> R =
-            std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-        method(receiver, sel_registerName(selector.as_ptr()))
-    }
-}
-
-/// Sends the message `selector` with one `NSUInteger` to `receiver`, which gives nothing.
-///
-/// # Safety
-///
-/// `receiver` is a valid object that answers `selector`, whose method takes one
-/// `NSUInteger` and gives nothing.
-unsafe fn send_number(receiver: Object, selector: &CStr, number: usize) {
-    // SAFETY: as in `send0`.
-    unsafe {
-        let method: unsafe extern "C" fn(Object, Selector, usize) =
-            std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-        method(receiver, sel_registerName(selector.as_ptr()), number);
-    }
-}
-
-/// The Metal device of `device`, if its backend is Metal, by its pointer, and what `with`
-/// gives for it.
-fn with_metal<T>(device: &wgpu::Device, with: impl FnOnce(Object) -> T) -> Option<T> {
-    // SAFETY: the device of the backend is only read while the guard lives.
+/// What `with` gives for the Metal device of `device`, if its backend is Metal.
+fn with_metal<T>(
+    device: &wgpu::Device,
+    with: impl FnOnce(&ProtocolObject<dyn MTLDevice>) -> T,
+) -> Option<T> {
+    // SAFETY: the device of the backend is only read while the guard lives, and no handle
+    // of it is kept.
     let hal = unsafe { device.as_hal::<Metal>() }?;
-    let raw = std::ptr::from_ref(&**hal.raw_device());
-    Some(with(raw.cast_mut().cast()))
+    Some(with(hal.raw_device()))
 }
 
 /// The registry id of the GPU of `device`, the same in every process (`MTLDevice.registryID`),
 /// when its backend is Metal.
 pub(in crate::editor_channel) fn registry_id(device: &wgpu::Device) -> Option<u64> {
-    // SAFETY: an `MTLDevice` answers `registryID` with an `uint64_t`.
-    with_metal(device, |metal| unsafe {
-        send0::<u64>(metal, c"registryID")
-    })
+    with_metal(device, |metal| metal.registryID())
 }
 
 /// Makes `surface` a texture of `device`, for `usage`. The texture keeps the surface.
@@ -120,21 +63,20 @@ pub(super) fn texture(
 ) -> Result<wgpu::Texture, String> {
     let (width, height) = surface.size();
     let raw = with_metal(device, |metal| new_texture(metal, surface, usage))
-        .ok_or("the GPU's backend is not Metal")??;
+        .ok_or("the GPU's backend is not Metal")?
+        .ok_or("Metal made no texture of the IOSurface")?;
     let copy_size = wgpu::hal::CopyExtent {
         width,
         height,
         depth: 1,
     };
-    // SAFETY: `raw` holds one reference to a new `MTLTexture`, which `texture_from_raw` owns
-    // from now on; the type that it takes, `Retained<ProtocolObject<dyn MTLTexture>>` of
-    // `objc2`, is `#[repr(transparent)]` over the pointer to the object. The texture is of
-    // `FRAME_FORMAT`, 2D, with one layer and one level, as the descriptor said.
+    // SAFETY: the texture is an `MTLTexture` of 2D, of `FRAME_FORMAT`, with one layer and one
+    // level, as `new_texture` described it.
     let hal_texture = unsafe {
         wgpu::hal::metal::Device::texture_from_raw(
-            same_layout(raw),
+            raw,
             FRAME_FORMAT,
-            same_layout(TEXTURE_2D),
+            MTLTextureType::Type2D,
             1,
             1,
             copy_size,
@@ -154,55 +96,35 @@ pub(super) fn texture(
     })
 }
 
-/// A new `MTLTexture` of `metal` over `surface`, holding one reference.
-fn new_texture(metal: Object, surface: &Surface, usage: Use) -> Result<NonNull<c_void>, String> {
+/// A new `MTLTexture` of `metal` over `surface`, for `usage`.
+fn new_texture(
+    metal: &ProtocolObject<dyn MTLDevice>,
+    surface: &Surface,
+    usage: Use,
+) -> Option<Retained<ProtocolObject<dyn MTLTexture>>> {
     let (width, height) = surface.size();
-    // SAFETY: the class is Metal's, which `wgpu-hal` links; `alloc` and `init` make a new
-    // descriptor with one reference, and its setters take an `NSUInteger`.
-    let texture = unsafe {
-        let class = objc_getClass(c"MTLTextureDescriptor".as_ptr());
-        let descriptor: Object = send0(send0::<Object>(class, c"alloc"), c"init");
-        if descriptor.is_null() {
-            return Err("no texture descriptor of Metal".to_owned());
-        }
-        send_number(descriptor, c"setTextureType:", TEXTURE_2D);
-        send_number(descriptor, c"setPixelFormat:", PIXEL_FORMAT);
-        send_number(descriptor, c"setWidth:", width as usize);
-        send_number(descriptor, c"setHeight:", height as usize);
-        send_number(descriptor, c"setUsage:", usage.metal());
-        let texture = new_texture_with(metal, descriptor, surface);
-        objc_release(descriptor);
-        texture
-    };
-    NonNull::new(texture).ok_or_else(|| "Metal made no texture of the IOSurface".to_owned())
-}
-
-/// `[metal newTextureWithDescriptor:descriptor iosurface:surface plane:0]`.
-///
-/// # Safety
-///
-/// `metal` is an `MTLDevice` and `descriptor` an `MTLTextureDescriptor`.
-unsafe fn new_texture_with(metal: Object, descriptor: Object, surface: &Surface) -> Object {
-    // SAFETY: the method takes an object, an `IOSurfaceRef` and an `NSUInteger`, and gives a
-    // new texture with one reference, or null; the caller vouches for the objects.
+    let descriptor = MTLTextureDescriptor::new();
+    descriptor.setTextureType(MTLTextureType::Type2D);
+    descriptor.setPixelFormat(MTLPixelFormat::RGBA8Unorm_sRGB);
+    descriptor.setUsage(usage.metal());
+    // SAFETY: the size is that of the surface, which the system made, so Metal accepts it.
     unsafe {
-        let method: unsafe extern "C" fn(Object, Selector, Object, *mut c_void, usize) -> Object =
-            std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-        let selector = sel_registerName(c"newTextureWithDescriptor:iosurface:plane:".as_ptr());
-        method(metal, selector, descriptor, surface.as_ptr(), 0)
+        descriptor.setWidth(width as usize);
+        descriptor.setHeight(height as usize);
     }
-}
-
-/// `value` as the type `T` that the caller wants, which has the same layout.
-///
-/// # Safety
-///
-/// `T` is `#[repr(transparent)]` over the type of `value`, and `value` is a valid `T`.
-unsafe fn same_layout<T, V>(value: V) -> T {
-    const { assert!(std::mem::size_of::<T>() == std::mem::size_of::<V>()) };
-    let value = std::mem::ManuallyDrop::new(value);
-    // SAFETY: the sizes are equal, and the caller vouches for the layout.
-    unsafe { std::mem::transmute_copy(&*value) }
+    // SAFETY: `newTextureWithDescriptor:iosurface:plane:` of `MTLDevice` takes a descriptor,
+    // an `IOSurfaceRef` and an `NSUInteger`, and gives a new texture or nil. The surface has
+    // one plane, 0, of the size and the 4 bytes a pixel that the descriptor says.
+    // `objc2-metal` has the method only with its feature `objc2-io-surface`, which would add
+    // an edge to its entry in `Cargo.lock` (issue #903).
+    unsafe {
+        msg_send![
+            metal,
+            newTextureWithDescriptor: &*descriptor,
+            iosurface: surface.surface(),
+            plane: 0usize
+        ]
+    }
 }
 
 /// The descriptor of a texture of the frames at `width` × `height`.

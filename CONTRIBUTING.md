@@ -50,7 +50,9 @@ The crates are listed in `CLAUDE.md`, section "Crate Structure".
   `crates/vibe-ecs/` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)), the
   creation of the window surface in `crates/vibe-renderer/src/context.rs`, and the frames of a
   game that the editor shows as IOSurfaces on macOS, in
-  `crates/vibe-engine/src/editor_channel/surface_frames/`
+  `crates/vibe-engine/src/editor_channel/surface_frames/`: calls of `objc2-metal`,
+  `objc2-io-surface` and `mach2` that those crates mark unsafe, and two functions of IOSurface
+  that they do not cover without other features
   ([ADR-0112](docs/decisions/ADR-0112-frames-as-iosurfaces-on-macos.md))
 - No tool enforces this; review does
 - Unsafe usage must include:

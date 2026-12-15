@@ -301,6 +301,10 @@ impl EditorShell {
         let mac = is_mac(ctx);
         let pressed = ctx.input_mut(|input| pressed_actions(input, typing, mac));
         for action in pressed {
+            if matches!(action, Action::Play | Action::Stop | Action::PauseOrResume) {
+                // Which input played or stopped the game, for the log.
+                log::info!("{action:?}: its shortcut was pressed");
+            }
             self.perform(ctx, action);
         }
     }
