@@ -1,7 +1,8 @@
 //! A view that stays where it is put, for pictures of the game (REQ-DEMO-001).
 //!
 //! `VIBE_DEMO_VIEW=<x>,<y>,<z>,<tx>,<ty>,<tz>` puts the eye of the player at the first point
-//! and turns it towards the second, in each frame, whatever the mouse does. With the
+//! and turns it towards the second, in each frame, whatever the mouse and the keys do. The
+//! view then stays in the world, not under the player, and the player stands still. With the
 //! engine's `VIBE_RENDER_CAPTURE_PATH` and `VIBE_RENDER_CAPTURE_FRAME`, a picture of a level
 //! is the same each time:
 //!
@@ -11,6 +12,7 @@
 //!     VIBE_RENDER_CAPTURE_FRAME=120 ../../target/release/vibe-demo
 //! ```
 
+use vibe_engine::ecs::Mut;
 use vibe_engine::prelude::*;
 
 use crate::components::PlayerState;
@@ -68,27 +70,49 @@ impl FixedView {
     }
 }
 
-/// Puts the view of each player at the fixed view, after the player has turned it. The
-/// view is a child of the player, which does not turn, so its place is the eye less the
-/// place of the player.
+/// Holds the view of each player at the fixed view, after the player has turned it, and
+/// keeps the player still.
+///
+/// The view leaves the player and stays in the world where the fixed view puts it. Under
+/// the player it would be drawn where the player is drawn, between its last two fixed steps
+/// (REQ-PHYS-003): a little apart from the eye whenever the player moves, by an amount that
+/// depends on the length of the frames. The player does not walk, jump, pick up or throw,
+/// so that keys that reach the window do not change the level that the picture shows.
 pub(crate) fn hold_fixed_view(
     fixed: Option<Res<FixedView>>,
-    players: Query<(&Transform, &PlayerState), Without<Camera>>,
-    mut views: Query<&mut Transform, With<Camera>>,
+    mut commands: Commands,
+    mut players: Query<(&mut PlayerState, &mut CharacterMotion)>,
+    mut views: Query<(Entity, &mut Transform, Option<&Parent>), With<Camera>>,
 ) {
     let Some(fixed) = fixed else {
         return;
     };
-    for (player, state) in players.iter() {
-        let Some(mut view) = state.view.and_then(|view| views.get_mut(view)) else {
+    let rotation = fixed.rotation();
+    for (mut state, mut motion) in players.iter_mut() {
+        hold_still(&mut state, &mut motion);
+        let Some((view, mut transform, parent)) = state.view.and_then(|view| views.get_mut(view))
+        else {
             continue;
         };
-        let position = fixed.eye - player.position;
-        let rotation = fixed.rotation();
-        if view.position != position || view.rotation != rotation {
-            view.position = position;
-            view.rotation = rotation;
+        if parent.is_some() {
+            commands.remove_parent(view);
         }
+        if transform.position != fixed.eye || transform.rotation != rotation {
+            transform.position = fixed.eye;
+            transform.rotation = rotation;
+        }
+    }
+}
+
+/// Takes back what the player asked for in this frame: a walk, a jump, a use and a throw.
+fn hold_still(state: &mut Mut<PlayerState>, motion: &mut Mut<CharacterMotion>) {
+    if motion.walk != Vec3::ZERO || motion.jump {
+        motion.walk = Vec3::ZERO;
+        motion.jump = false;
+    }
+    if state.wants_use || state.wants_throw {
+        state.wants_use = false;
+        state.wants_throw = false;
     }
 }
 
