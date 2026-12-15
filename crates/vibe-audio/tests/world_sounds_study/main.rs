@@ -1,5 +1,5 @@
 //! The study of issue #973: sounds of the world made by models (impacts, rain). Its
-//! decision record is ADR-0123; the sounds themselves are made by the Python prototype in
+//! decision record is ADR-0124; the sounds themselves are made by the Python prototype in
 //! `tools/sound-study/`.
 //!
 //! These are measures, not tests of the engine: every test here is ignored and is run by

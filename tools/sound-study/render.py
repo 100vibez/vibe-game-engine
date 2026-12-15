@@ -8,7 +8,7 @@ writes a page to listen to them.
 
 Output: `target/world-sounds/` of the repository; open `target/world-sounds/index.html`.
 Standard library only; ffmpeg draws the pictures when it is found. A seed gives the same
-samples again. Decision record: docs/decisions/ADR-0123-sounds-of-the-world-made-by-models.md.
+samples again. Decision record: docs/decisions/ADR-0124-sounds-of-the-world-made-by-models.md.
 """
 
 import array

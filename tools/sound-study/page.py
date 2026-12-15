@@ -29,11 +29,13 @@ details img { display: block; max-width: 100%; margin: .3em 0; }
 
 INTRO = """
 <p>Sounds made by models, for issue #973. Each is computed from a seed by the Python
-prototype in <code>tools/sound-study/</code>; the decision record is ADR-0123. Listen with
+prototype in <code>tools/sound-study/</code>; the decision record is ADR-0124. Listen with
 headphones or good speakers, at one volume for the whole page.</p>
-<p>Levels: the three forces of one material share one gain, so soft is quieter than hard as
-it would be in a game. Every other file is scaled on its own to a peak of -1.5 dBFS, or
-lower for the steady sounds (rain, wind, fire, stream). Nothing here is a recording.</p>
+<p>Levels: the files of one group share one gain, so that their levels compare: the three
+forces of one material (soft is quieter than hard, as it would be in a game), the light and
+the heavy rain, the shot outdoors and in a room. Every other file is scaled on its own to a
+peak of -1.5 dBFS, or lower for the steady sounds (stream, wind, fire). Nothing here is a
+recording.</p>
 <p>What to judge: does it sound like the thing, would it pass in a game beside recordings,
 do the three versions in one file differ enough, and which family is worth building.</p>
 """
