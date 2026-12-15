@@ -49,6 +49,7 @@ The plugin runs these systems in this order, in every fixed step:
 | `sync_new_colliders` | Creates a Rapier collider for each entity that gained `Collider`, and updates the collider of an entity whose `Collider` changed. See [Collider](#collider) |
 | `sync_body_modifiers` | Writes `GravityScale`, `Damping`, `LockedAxes` and `Ccd` that were added, changed or removed |
 | `sync_collision_groups` | Writes `CollisionGroups` that were added, changed or removed |
+| `sync_one_way` | 2D only: reads `OneWay` and `PassOneWay` for the step. See [One-way colliders](#one-way-colliders) |
 | `sync_changed_transforms` | Moves the body or the collider of an entity whose `Transform` the game changed, and resizes its collider. See [Changes by the game](#changes-by-the-game) |
 | `sync_changed_velocities` | Gives a body the `Velocity` that the game changed |
 | `apply_forces` | Applies `ExternalForce` and `ExternalImpulse` |
@@ -313,7 +314,7 @@ A game sets `CharacterMotion` in any phase; the steps read it until it changes. 
 
 **What it touches.** A sensor notices a character, also a sensor without a body: the collider of a character takes part in pairs with every kind of body. A character passes through sensors. A collider made in the same step as the character is seen by it from the next step. A character in a scene file has the entries `RigidBody`, `Collider` and `CharacterController` ([REQ-PHYS-024](../requirements/physics/REQ-PHYS-024.md)).
 
-Not done yet: a character is not carried by a moving platform that it stands on, has no limit of force when it pushes, and cannot crouch or swim. `vibe-physics-2d` has no characters.
+Not done yet: a character is not carried by a moving platform that it stands on, has no limit of force when it pushes, and cannot crouch or swim. `vibe-physics-2d` has the same controller ([A character in 2D](#a-character-in-2d)).
 
 ## Configuration
 
@@ -417,8 +418,9 @@ Its types have the names of the 3D ones and are told apart by the crate: `vibe_p
 | `LockedAxes` | `translation_x`, `translation_y`, `rotation` |
 | `PhysicsConfig` | `gravity` is a `Vec2`, (0, -9.81) by default |
 | `RayHit`, `ShapeHit`, the queries | Points and directions are `Vec2`. A shape that is cast is turned by an angle |
+| `CharacterMotion::walk`, `CharacterState::velocity` | A `Vec2`. `CharacterMotion` also has `drop` ([One-way colliders](#one-way-colliders)) |
 
-The simulation is in the plane z = 0 of each entity: a body is made from x, y and the angle about z of the entity in the world, and the write-back sets x and y of `Transform`, and its rotation to that angle about z, and keeps z and the scale. So the depth of a sprite stays what the game gave it. There are no characters and no shapes from models in 2D.
+The simulation is in the plane z = 0 of each entity: a body is made from x, y and the angle about z of the entity in the world, and the write-back sets x and y of `Transform`, and its rotation to that angle about z, and keeps z and the scale. So the depth of a sprite stays what the game gave it. There are no shapes from models in 2D.
 
 A game that mixes 2D and 3D adds both plugins:
 
@@ -450,6 +452,72 @@ The systems of each crate are in a group of `vibe_core::PhysicsSystems`: `Dim3` 
 `vibe-engine` does not re-export the 2D crate, so a game that does not use it does not build `rapier2d`. A game that wants it depends on `vibe-physics-2d`. The tests are in `crates/vibe-physics-2d/src/tests/` ([REQ-PHYS-007](../requirements/physics/REQ-PHYS-007.md)).
 
 The example `examples/platformer` is a small game with it: a character that runs and jumps on the colliders of a tile map.
+
+### A character in 2D
+
+The [character controller](#characters) is in the 2D crate too, the same code built for 2D ([REQ-PHYS-030](../requirements/physics/REQ-PHYS-030.md), [ADR-0113](../decisions/ADR-0113-a-character-and-one-way-colliders-in-2d.md)). A character is an entity with `RigidBodyType::KinematicPositionBased`, a `Collider` (a capsule or a box) and a `CharacterController`. The game sets `CharacterMotion` and reads `CharacterState`; it walks, climbs steps and slopes, falls, jumps, follows the ground down and pushes dynamic bodies by the rules of 3D. Up is +Y; `walk` is a `Vec2` whose part along Y is not used.
+
+```rust,ignore
+use vibe_engine::prelude::*;
+use vibe_physics_2d::{CharacterController, CharacterMotion, CharacterState, Collider, RigidBodyType};
+
+fn spawn_player(mut commands: Commands) {
+    commands.spawn((
+        Transform::from_xyz(2.0, 3.0, 0.0),
+        RigidBodyType::KinematicPositionBased,
+        Collider::cuboid(0.3125, 0.4375),
+        // Tiles of 1: steps, snap, skin and jump in tiles, not in metres.
+        CharacterController {
+            max_step_height: 0.25,
+            snap_to_ground: 0.25,
+            skin: 0.01,
+            jump_height: 3.0,
+            ..CharacterController::default()
+        },
+    ));
+}
+
+fn steer(keyboard: Res<Keyboard>, mut players: Query<(&mut CharacterMotion, &CharacterState)>) {
+    for (mut motion, state) in &mut players {
+        let right = f32::from(u8::from(keyboard.pressed(KeyCode::ArrowRight)));
+        let left = f32::from(u8::from(keyboard.pressed(KeyCode::ArrowLeft)));
+        motion.walk = Vec2::new(6.0 * (right - left), 0.0);
+        // A jump is used when the character stands; the state says whether it does.
+        if state.grounded && keyboard.just_pressed(KeyCode::Space) {
+            motion.jump = true;
+        }
+    }
+}
+```
+
+The defaults of `CharacterController` are in metres, for a person of 1.8 m (ADR-0025). A game with other units sets the step height, the snap, the skin and the jump height to its scale. As in 3D, the character walks at the speed it is given at once, also in the air, and is not carried by a moving platform.
+
+### One-way colliders
+
+A collider with `OneWay` is solid from one side only ([REQ-PHYS-031](../requirements/physics/REQ-PHYS-031.md), [ADR-0113](../decisions/ADR-0113-a-character-and-one-way-colliders-in-2d.md)): a platform that a character jumps through from below and stands on from above.
+
+```rust,ignore
+use vibe_physics_2d::{Collider, OneWay, RigidBodyType};
+
+commands.spawn((
+    Transform::from_xyz(4.0, 3.0, 0.0),
+    RigidBodyType::Static,
+    Collider::cuboid(2.0, 0.125),
+    // The solid side is the side of +Y of the entity: what is over it stands on it.
+    OneWay::default(),
+));
+```
+
+The rule is the same for dynamic bodies and characters: the collider holds a body that is wholly on the side that `OneWay::normal` points to, within 1 cm; from below, from the side, or partly in it, the body passes through. The normal is in the frame of the entity and turns with it, so `OneWay::new(Vec2::X)` is a wall that holds what comes from the right. Any shape can be one-way, also `Segments`. A body that falls fast onto a one-way collider is held as by any fixed collider, and one that rises fast through it is not slowed.
+
+To drop through a platform:
+
+- A character asks for `CharacterMotion::drop`. The next step uses it, as `jump`: when the character stands on one-way ground it falls through it, and `drop` is set back to `false` either way.
+- Any body or character with `PassOneWay` is held by no one-way collider. When the game removes it, a body that is partly in a one-way collider goes on through it.
+
+`TileColliders::default().one_way()` makes a layer of platforms: its colliders are only the upper edges of its solid tiles, each with `OneWay`.
+
+Ray and shape casts of `PhysicsWorld` hit one-way colliders from every side.
 
 ### Colliders from tile maps
 
@@ -511,6 +579,7 @@ On one development machine, in a test build, a map of 256 × 256 tiles takes 2 t
 - **No event reports the force of a contact.**
 - **A body or a collider does not follow the parent of its entity.** A changed `Transform` of a parent moves the picture of a child, not its body or its collider.
 - **The scene registry has no 2D components**, so a scene file cannot give an entity 2D physics yet.
-- **No character controller in 2D.** `examples/platformer` moves its character in its own code.
+- **`examples/platformer` does not use the character controller of 2D yet.** It moves a dynamic box in its own code.
+- **One-way colliders are in 2D only.**
 - **There are no joints.**
 - **`point_intersections` takes no filter**, and there is no query for every collider on a ray or in a shape.

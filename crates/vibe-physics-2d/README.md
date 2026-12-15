@@ -6,7 +6,11 @@ It is the source of [`vibe-physics`](../vibe-physics/README.md), built for two d
 `rapier2d` ([ADR-0079](../../docs/decisions/ADR-0079-physics-in-2d-beside-3d.md)). The types have
 the names of the 3D crate, with 2D values: `Collider::circle`, `Velocity { linear: Vec2,
 angular: f32 }`, `LockedAxes { translation_x, translation_y, rotation }`, a `Vec2` of gravity in
-`PhysicsConfig`. There are no characters and no shapes from models.
+`PhysicsConfig`, a `Vec2` in `CharacterMotion::walk`. There are no shapes from models.
+
+It also has what 3D has not: colliders solid from one side only, `OneWay` and `PassOneWay`, for
+platforms that a body or a character jumps through from below and stands on from above
+([ADR-0113](../../docs/decisions/ADR-0113-a-character-and-one-way-colliders-in-2d.md)).
 
 The simulation is in the plane of x and y. A body writes x, y and its angle about z into the
 `Transform` of its entity, and keeps z and the scale, so a sprite stays at the depth the game gave it.

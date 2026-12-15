@@ -1,15 +1,14 @@
 //! The system that moves the characters in the fixed step, with the kinematic character
-//! controller of Rapier (REQ-PHYS-020 to REQ-PHYS-023, ADR-0025).
+//! controller of Rapier (REQ-PHYS-020 to REQ-PHYS-023, REQ-PHYS-030, ADR-0025, ADR-0113).
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
-use glam::Vec3;
-use rapier3d::control::{CharacterCollision, CharacterLength, KinematicCharacterController};
-use rapier3d::dynamics::{RigidBodyHandle, RigidBodyType as LibraryBodyType};
-use rapier3d::geometry::{ActiveCollisionTypes, InteractionGroups, SharedShape};
-use rapier3d::math::Pose;
-use rapier3d::pipeline::{QueryFilter, QueryPipeline};
+use crate::rapier::control::{CharacterCollision, CharacterLength, KinematicCharacterController};
+use crate::rapier::dynamics::{RigidBodyHandle, RigidBodyType as LibraryBodyType};
+use crate::rapier::geometry::{ActiveCollisionTypes, InteractionGroups, SharedShape};
+use crate::rapier::math::Pose;
+use crate::rapier::pipeline::{QueryFilter, QueryPipeline};
 use vibe_core::ecs::{Commands, DetectChanges, Entity, Mut, Query, Ref, Res, ResMut};
 use vibe_core::Time;
 
@@ -17,6 +16,7 @@ use super::components::{CharacterController, CharacterMotion, CharacterState};
 use super::ground::{ground_under, Ground};
 use super::push::push;
 use super::stairs::step_up;
+use super::{across, Vector};
 use crate::config::PhysicsConfig;
 use crate::world::PhysicsWorld;
 
@@ -71,7 +71,10 @@ pub fn move_characters(
             continue;
         };
         let wish = motion.as_deref().copied().unwrap_or_default();
+        #[cfg(dim3)]
         let before = state.as_deref().copied().unwrap_or_default();
+        #[cfg(dim2)]
+        let (body, before) = crate::one_way::drop_through(&world, body, &wish, state.as_deref());
         let gravity = config.gravity.y * controller.gravity_scale;
         let step = Step {
             controller: &controller,
@@ -91,7 +94,7 @@ fn finish(
     commands: &mut Commands,
 ) {
     match motion {
-        Some(mut motion) if motion.jump => motion.jump = false,
+        Some(mut motion) if asks_once(&motion) => forget_once(&mut motion),
         Some(_) => {}
         None => commands.insert(entity, CharacterMotion::default()),
     }
@@ -102,14 +105,38 @@ fn finish(
     }
 }
 
+/// Whether the motion asks for something that one step uses: a jump, or a drop.
+fn asks_once(motion: &CharacterMotion) -> bool {
+    #[cfg(dim2)]
+    let drop = motion.drop;
+    #[cfg(dim3)]
+    let drop = false;
+    motion.jump || drop
+}
+
+/// Sets back what one step used.
+fn forget_once(motion: &mut CharacterMotion) {
+    motion.jump = false;
+    #[cfg(dim2)]
+    {
+        motion.drop = false;
+    }
+}
+
 /// The body of a character in the library, and what the queries need of it.
-struct Body {
+pub(crate) struct Body {
     handle: RigidBodyHandle,
-    shape: SharedShape,
+    pub(crate) shape: SharedShape,
     groups: InteractionGroups,
     /// Where the body goes in the step when the character does not move: where it is, or
     /// where the game put it.
-    start: Pose,
+    pub(crate) start: Pose,
+    /// No one-way collider holds the character in this step (`PassOneWay`, or a drop).
+    #[cfg(dim2)]
+    pub(crate) pass: bool,
+    /// The character drops through the one-way ground under it in this step.
+    #[cfg(dim2)]
+    pub(crate) drop: bool,
 }
 
 impl Body {
@@ -131,6 +158,10 @@ impl Body {
             shape: collider.shared_shape().clone(),
             groups: collider.collision_groups(),
             start,
+            #[cfg(dim2)]
+            pass: world.passing.contains(&handle),
+            #[cfg(dim2)]
+            drop: false,
         })
     }
 
@@ -144,7 +175,7 @@ impl Body {
     }
 
     /// The pose after a move.
-    fn moved(&self, translation: Vec3) -> Pose {
+    fn moved(&self, translation: Vector) -> Pose {
         Pose::from_parts(self.start.translation + translation, self.start.rotation)
     }
 }
@@ -168,20 +199,21 @@ impl Step<'_> {
         before: CharacterState,
     ) -> CharacterState {
         let (rise, speed) = self.vertical(wish, &before);
-        let walk = Vec3::new(wish.walk.x, 0.0, wish.walk.z) * self.length;
+        #[cfg(dim2)]
+        let rise = crate::one_way::drop_rise(body, rise, self.skin());
+        let walk = across(wish.walk) * self.length;
         let library = self.library_controller();
         let mut hits = Vec::new();
-        let (moved, ground) = {
-            let queries = queries(world, body);
-            self.travel(&queries, body, (walk, rise), &before, (&library, &mut hits))
-        };
+        let (moved, ground) = with_queries(world, body, |queries| {
+            self.travel(queries, body, (walk, rise), &before, (&library, &mut hits))
+        });
         let (translation, state) = self.settle(world, (rise, speed), moved, ground);
         if let Some(moving) = world.bodies.get_mut(body.handle) {
             moving.set_next_kinematic_translation(body.start.translation + translation);
         }
         let mass = self.controller.mass;
         if mass > 0.0 {
-            let velocity = Vec3::new(wish.walk.x, speed, wish.walk.z);
+            let velocity = across(wish.walk) + Vector::Y * speed;
             push((&mut world.bodies, &world.colliders), &hits, velocity, mass);
         }
         state
@@ -192,12 +224,12 @@ impl Step<'_> {
         &self,
         queries: &QueryPipeline,
         body: &Body,
-        (walk, rise): (Vec3, f32),
+        (walk, rise): (Vector, f32),
         before: &CharacterState,
         (library, hits): (&KinematicCharacterController, &mut Vec<CharacterCollision>),
-    ) -> (Vec3, Option<Ground>) {
+    ) -> (Vector, Option<Ground>) {
         let shape = body.shape.as_ref();
-        let wanted = walk + Vec3::Y * rise;
+        let wanted = walk + Vector::Y * rise;
         let moved = library
             .move_shape(self.length, queries, shape, &body.start, wanted, |hit| {
                 hits.push(hit);
@@ -219,15 +251,15 @@ impl Step<'_> {
         &self,
         queries: &QueryPipeline,
         body: &Body,
-        (walk, rise): (Vec3, f32),
+        (walk, rise): (Vector, f32),
         before: &CharacterState,
-        moved: Vec3,
-    ) -> Option<(Vec3, Option<Ground>)> {
+        moved: Vector,
+    ) -> Option<(Vector, Option<Ground>)> {
         let height = self.controller.max_step_height;
         if !before.grounded || rise != 0.0 || height <= 0.0 {
             return None;
         }
-        let progress = |translation: Vec3| Vec3::new(translation.x, 0.0, translation.z).dot(walk);
+        let progress = |translation: Vector| across(translation).dot(walk);
         let wanted = walk.length_squared();
         if wanted <= 0.0 || progress(moved) >= 0.99 * wanted {
             return None;
@@ -282,9 +314,9 @@ impl Step<'_> {
         &self,
         world: &PhysicsWorld,
         (rise, speed): (f32, f32),
-        moved: Vec3,
+        moved: Vector,
         ground: Option<Ground>,
-    ) -> (Vec3, CharacterState) {
+    ) -> (Vector, CharacterState) {
         let mut translation = moved;
         let mut state = CharacterState::default();
         match ground {
@@ -321,13 +353,13 @@ impl Step<'_> {
     }
 
     /// Whether the character can stand on ground with this normal.
-    fn walkable(&self, normal: Vec3) -> bool {
+    fn walkable(&self, normal: Vector) -> bool {
         let limit = self
             .controller
             .max_slope_degrees
             .clamp(0.0, 90.0)
             .to_radians();
-        normal.dot(Vec3::Y) >= limit.cos() - 1.0e-4
+        normal.dot(Vector::Y) >= limit.cos() - 1.0e-4
     }
 
     fn skin(&self) -> f32 {
@@ -342,7 +374,7 @@ impl Step<'_> {
             .clamp(0.0, 90.0)
             .to_radians();
         KinematicCharacterController {
-            up: Vec3::Y,
+            up: Vector::Y,
             offset: CharacterLength::Absolute(self.skin()),
             slide: true,
             // The system climbs steps on its own (`stairs.rs`).
@@ -356,12 +388,22 @@ impl Step<'_> {
     }
 }
 
-/// The queries of a character over the colliders of the world.
-fn queries<'a>(world: &'a PhysicsWorld, body: &Body) -> QueryPipeline<'a> {
-    world.broad_phase.as_query_pipeline(
+/// Runs `with` on the queries of a character over the colliders of the world. In 2D they
+/// see a one-way collider only where it holds the character (`crate::one_way`).
+fn with_queries<R>(world: &PhysicsWorld, body: &Body, with: impl FnOnce(&QueryPipeline) -> R) -> R {
+    #[cfg(dim2)]
+    let holds = crate::one_way::Holds::character(world, body);
+    #[cfg(dim2)]
+    let admits = |handle, collider: &_| holds.admits(handle, collider);
+    #[cfg(dim2)]
+    let filter = body.filter().predicate(&admits);
+    #[cfg(dim3)]
+    let filter = body.filter();
+    let queries = world.broad_phase.as_query_pipeline(
         world.narrow_phase.query_dispatcher(),
         &world.bodies,
         &world.colliders,
-        body.filter(),
-    )
+        filter,
+    );
+    with(&queries)
 }

@@ -70,6 +70,18 @@ pub fn physics_step(
     world.integration_parameters.num_solver_iterations = config.solver_iterations as usize;
 
     let reported = Reported::default();
+    advance(&mut world, config.gravity, &reported);
+
+    for event in reported.0.into_inner().unwrap_or_default() {
+        send(&world, event, &mut started, &mut stopped);
+    }
+}
+
+/// Steps the pipeline of the library by `world.integration_parameters.dt`. In 2D it passes
+/// the hook of the one-way colliders (`crate::one_way`).
+fn advance(world: &mut PhysicsWorld, gravity: crate::rapier::math::Vector, reported: &Reported) {
+    #[cfg(dim2)]
+    let step = world.integration_parameters.dt;
     let PhysicsWorld {
         physics_pipeline,
         integration_parameters,
@@ -82,10 +94,22 @@ pub fn physics_step(
         multibody_joints,
         soft_bodies,
         ccd_solver,
+        #[cfg(dim2)]
+        one_way,
+        #[cfg(dim2)]
+        passing,
         ..
-    } = &mut *world;
+    } = world;
+    #[cfg(dim2)]
+    let hooks = crate::one_way::OneWayHooks {
+        normals: one_way,
+        passing,
+        step,
+    };
+    #[cfg(dim3)]
+    let hooks = ();
     physics_pipeline.step(
-        config.gravity,
+        gravity,
         integration_parameters,
         island_manager,
         broad_phase,
@@ -96,13 +120,9 @@ pub fn physics_step(
         multibody_joints,
         soft_bodies,
         ccd_solver,
-        &(),
-        &reported,
+        &hooks,
+        reported,
     );
-
-    for event in reported.0.into_inner().unwrap_or_default() {
-        send(&world, event, &mut started, &mut stopped);
-    }
 }
 
 /// Sends the event of the engine for one report of the library. A collider whose entity is

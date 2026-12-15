@@ -41,11 +41,17 @@ use vibe_core::{App, Phase};
 ///
 /// A layer whose tiles are not all solid is two layers: one for the walls, with this
 /// component, and one for what is drawn in front of them or behind them.
+///
+/// With `one_way`, the tiles are platforms solid from above only: the colliders are the upper
+/// edges of the solid tiles, each with `OneWay` of `vibe-physics-2d`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TileColliders {
     /// The friction of the colliders, as `Collider::friction` of `vibe-physics-2d`.
     /// Default: 0.5, that of a `Collider`.
     pub friction: f32,
+    /// Only the upper edges of the solid tiles are colliders, and they hold only what is
+    /// over them (`vibe_physics_2d::OneWay`). Default: `false`.
+    pub one_way: bool,
 }
 vibe_core::component!(TileColliders);
 
@@ -53,6 +59,7 @@ impl Default for TileColliders {
     fn default() -> Self {
         Self {
             friction: vibe_physics_2d::Collider::default().friction,
+            one_way: false,
         }
     }
 }
@@ -62,6 +69,13 @@ impl TileColliders {
     #[must_use]
     pub fn with_friction(mut self, friction: f32) -> Self {
         self.friction = friction;
+        self
+    }
+
+    /// Makes the tiles platforms solid from above only.
+    #[must_use]
+    pub fn one_way(mut self) -> Self {
+        self.one_way = true;
         self
     }
 }

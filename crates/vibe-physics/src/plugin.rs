@@ -94,10 +94,11 @@ fn add_physics(app: &mut App) {
         sync_new_colliders,
         sync_body_modifiers,
         sync_collision_groups,
+        #[cfg(dim2)]
+        crate::one_way::sync_one_way,
         sync_changed_transforms,
         sync_changed_velocities,
         apply_forces,
-        #[cfg(dim3)]
         crate::character::move_characters,
         keep_poses_before_step,
         physics_step,

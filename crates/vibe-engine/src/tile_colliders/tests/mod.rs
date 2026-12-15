@@ -1,4 +1,5 @@
-//! The tests of REQ-PHYS-029: colliders of the physics in 2D from the tiles of a layer.
+//! The tests of REQ-PHYS-029: colliders of the physics in 2D from the tiles of a layer, and
+//! of tiles that are solid from above only (REQ-PHYS-031).
 //!
 //! They are tests of the library, so that the test job of every pull request runs them. The
 //! tiles are put into `Assets<TileGrid>` by the test, in place of a file.
@@ -6,6 +7,7 @@
 mod changes;
 mod cost;
 mod landing;
+mod one_way;
 mod order;
 mod outline;
 
