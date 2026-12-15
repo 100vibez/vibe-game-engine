@@ -1,0 +1,114 @@
+//! The channel between the editor and a game that it plays in its Viewport (ADR-0076, step 2;
+//! ADR-0103).
+//!
+//! The editor starts the game with the environment variable [`EDITOR_CHANNEL`]. A game made
+//! with [`Game`](crate::Game) then opens no window: it connects to the editor, draws its
+//! frames at the size of the Viewport into frames that it hands to the editor, and reads its
+//! input from the channel (REQ-CORE-019, REQ-INPUT-019).
+//!
+//! The channel is a TCP connection on the loopback address. Each message is one line of JSON,
+//! [`ToGame`] from the editor and [`ToEditor`] from the game. The pictures do not go through
+//! the channel: they go through the frames of [`FrameSet`], which the channel only names.
+//!
+//! A conversation, from the start:
+//!
+//! 1. The game connects to the address of [`EDITOR_CHANNEL`] and says [`ToEditor::Hello`],
+//!    with the key of the variable.
+//! 2. The editor says [`ToGame::Size`], the size of its Viewport. The game draws nothing
+//!    before it knows the size.
+//! 3. The game makes its frames, says [`ToEditor::Frames`], draws, and says
+//!    [`ToEditor::Frame`] for each frame that is ready.
+//! 4. The editor answers each [`ToEditor::Frame`] with [`ToGame::Taken`], also one that it does
+//!    not show. The game draws its next frame only after that: the editor's frames pace the
+//!    game.
+//! 5. The editor sends the input of the Viewport as [`ToGame::Input`] while the game has the
+//!    input, among it the focus; the game says [`ToEditor::Cursor`] when it holds the pointer
+//!    or gives it back.
+//! 6. The game ends when the editor closes the channel, or the editor ends the game.
+
+mod file_frames;
+mod frames;
+mod link;
+mod play;
+
+pub use file_frames::FileFrameReceiver;
+pub(crate) use file_frames::FileFrameSender;
+pub use frames::{open_receiver, FrameReceiver, FrameSet, FrameStore, FRAME_FORMAT};
+pub use link::{GameListener, Link, Received};
+pub(crate) use play::{run_app, PlayInEditor};
+
+use serde::{Deserialize, Serialize};
+use vibe_core::WindowReport;
+
+/// The environment variable with which the editor starts a game in its Viewport: the address
+/// of the editor's end of the channel and a key, with a space between, such as
+/// `127.0.0.1:50123 5f0c…`.
+///
+/// Every game made with [`Game`](crate::Game) honours it, as it does
+/// [`START_SCENE`](crate::START_SCENE): [`Game::run`](crate::Game::run) then opens no window.
+/// A game that cannot reach the editor ends with the exit code 1.
+pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
+
+/// The version of the messages of the channel. The game says it in [`ToEditor::Hello`]; the
+/// editor ends a game that speaks another version, built with another version of the engine.
+pub const CHANNEL_VERSION: u32 = 1;
+
+/// A message from the editor to the game.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ToGame {
+    /// The size of the Viewport, in pixels of the display, and how many pixels of the display
+    /// make a point of the editor's interface. The game draws at this size.
+    Size {
+        /// The width, in pixels.
+        width: u32,
+        /// The height, in pixels.
+        height: u32,
+        /// The pixels to a point: 2 on most Mac displays.
+        scale: f32,
+    },
+    /// Input of the Viewport, as the game's window would report it. The pointer's place is
+    /// in pixels from the top left corner of the Viewport.
+    Input(WindowReport),
+    /// The editor has taken the frame in `slot` of the set `set`, and does not need the game
+    /// to keep it any more.
+    Taken {
+        /// The number of the set of frames.
+        set: u32,
+        /// The frame of the set.
+        slot: u32,
+    },
+}
+
+/// A message from the game to the editor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ToEditor {
+    /// The first message: the game's version of the channel, and the key of
+    /// [`EDITOR_CHANNEL`], which shows that the editor started it.
+    Hello {
+        /// [`CHANNEL_VERSION`] of the game.
+        version: u32,
+        /// The key of the environment variable.
+        key: String,
+    },
+    /// The game made a new set of frames, for a new size. Every later [`ToEditor::Frame`] is
+    /// one of this set, until the next.
+    Frames(FrameSet),
+    /// A frame is ready in `slot` of the set `set`.
+    Frame {
+        /// The number of the set of frames.
+        set: u32,
+        /// The frame of the set.
+        slot: u32,
+        /// The number of the frame, counted from the first frame of the game.
+        number: u64,
+    },
+    /// The game holds the pointer, hidden and kept in the Viewport, or gives it back
+    /// ([`CursorGrab`](vibe_core::CursorGrab)).
+    Cursor {
+        /// Whether it holds the pointer.
+        held: bool,
+    },
+}
+
+#[cfg(test)]
+mod tests;

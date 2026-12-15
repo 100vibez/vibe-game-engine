@@ -128,7 +128,7 @@ The work in steps, each its own issue and pull request:
 4. DirectX 12 on Windows and Vulkan on Linux.
 5. The build in the background (4.3).
 
-The public names, the environment variable of decision 3 and the form of the messages of the channel are chosen in step 2's pull request; the maintainer left them to the recommendation.
+The public names, the environment variable of decision 3 and the form of the messages of the channel are chosen in step 2's pull request; the maintainer left them to the recommendation. They are in [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md).
 
 Also asked by the maintainer:
 
