@@ -10,6 +10,7 @@ use vibe_core::ecs::World;
 use vibe_text::FontFile;
 
 use crate::asset_loading::{ModelImages, Named};
+use crate::asset_reload::AssetReloads;
 use crate::asset_uses::AssetUses;
 
 /// What the renderer finds for an asset in the stores.
@@ -36,6 +37,8 @@ pub(crate) struct Stores<'a> {
     model_images: Option<&'a ModelImages>,
     /// See [`AssetUses::removals`].
     removals: u64,
+    /// The assets read again because their files changed (REQ-ASSET-029).
+    reloads: Option<&'a AssetReloads>,
 }
 
 impl<'a> Stores<'a> {
@@ -59,6 +62,7 @@ impl<'a> Stores<'a> {
             tiles: None,
             model_images: None,
             removals: 0,
+            reloads: None,
         }
     }
 
@@ -100,6 +104,7 @@ impl<'a> Stores<'a> {
             removals: world
                 .get_resource::<AssetUses>()
                 .map_or(0, AssetUses::removals),
+            reloads: world.get_resource(),
         }
     }
 
@@ -179,6 +184,17 @@ impl<'a> Stores<'a> {
     /// Changes with every frame in which an asset was removed from its store.
     pub fn removals(&self) -> u64 {
         self.removals
+    }
+
+    /// Changes with each file whose assets were read again (REQ-ASSET-029).
+    pub fn reloads(&self) -> u64 {
+        self.reloads.map_or(0, AssetReloads::count)
+    }
+
+    /// The assets read again after the count `seen` of [`Self::reloads`].
+    pub fn reloaded_since(&self, seen: u64) -> Vec<AssetId> {
+        self.reloads
+            .map_or_else(Vec::new, |reloads| reloads.since(seen))
     }
 
     /// Whether nothing has tried to load an asset yet.

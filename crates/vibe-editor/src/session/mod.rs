@@ -16,6 +16,7 @@ mod build;
 mod clipboard;
 mod component_types;
 mod components;
+mod content_watch;
 mod entities;
 mod game;
 mod game_notices;

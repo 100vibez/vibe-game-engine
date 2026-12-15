@@ -49,6 +49,7 @@ mod asset_loading;
 mod asset_marks;
 mod asset_pack;
 mod asset_queue;
+mod asset_reload;
 mod asset_stores;
 mod asset_uses;
 mod convenience;
