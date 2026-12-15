@@ -27,7 +27,7 @@ Frames through a file cost a copy into a buffer on the game's GPU, a write and a
 6. A new size makes a new set of IOSurfaces of that size.
 7. The game makes its frames through a file when IOSurfaces are not offered, when only a file is offered, when the editor's GPU is another, and after the editor refused a set (`Refused`).
 8. The editor drops IOSurfaces that come with another key.
-9. The messages are lines of JSON in the form of ADR-0112, of `CHANNEL_VERSION` 2.
+9. The messages are lines of JSON in the form of ADR-0112, of `CHANNEL_VERSION` 2 or later (version 3 adds `Edit`, ADR-0119).
 
 ## Verification
 

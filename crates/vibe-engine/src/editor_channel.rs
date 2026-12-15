@@ -27,9 +27,12 @@
 //! 5. The editor sends the input of the Viewport as [`ToGame::Input`] while the game has the
 //!    input, among it the focus; the game says [`ToEditor::Cursor`] when it holds the pointer
 //!    or gives it back.
-//! 6. The game ends when the editor closes the channel, or the editor ends the game.
+//! 6. The editor sends each change of the scene as [`ToGame::Edit`]: the values that changed,
+//!    which the game puts on its entities before its next frame (ADR-0115, ADR-0119).
+//! 7. The game ends when the editor closes the channel, or the editor ends the game.
 
 mod chosen;
+mod edits;
 mod file_frames;
 mod frames;
 mod in_editor;
@@ -47,6 +50,7 @@ pub(crate) use play::run_app;
 
 use serde::{Deserialize, Serialize};
 use vibe_core::WindowReport;
+use vibe_scene::SceneEdit;
 
 /// The environment variable with which the editor starts a game in its Viewport: the address
 /// of the editor's end of the channel and a key, with a space between, such as
@@ -61,8 +65,8 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// editor ends a game that speaks another version, built with another version of the engine.
 ///
 /// Version 2 added [`ToGame::Stores`], [`ToGame::Shown`], [`ToGame::Refused`] and
-/// [`FrameStore::Surface`] (ADR-0112).
-pub const CHANNEL_VERSION: u32 = 2;
+/// [`FrameStore::Surface`] (ADR-0112); version 3 added [`ToGame::Edit`] (ADR-0119).
+pub const CHANNEL_VERSION: u32 = 3;
 
 /// A message from the editor to the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -106,6 +110,10 @@ pub enum ToGame {
         /// The number of the set of frames.
         set: u32,
     },
+    /// The scene changed in the editor: the game puts exactly the values that changed on the
+    /// entities that have their ids, before its next frame, and keeps every other value
+    /// (REQ-CORE-021). What it cannot use is a warning on its output.
+    Edit(SceneEdit),
 }
 
 /// A message from the game to the editor.
@@ -139,6 +147,8 @@ pub enum ToEditor {
     },
 }
 
+#[cfg(test)]
+mod edit_tests;
 #[cfg(all(test, target_os = "macos"))]
 mod surface_tests;
 #[cfg(test)]

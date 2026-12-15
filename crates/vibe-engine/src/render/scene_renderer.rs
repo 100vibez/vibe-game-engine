@@ -15,8 +15,8 @@ use vibe_renderer::fog::FogSettings;
 use vibe_renderer::graph::PassTime;
 use vibe_renderer::{AmbientLight, Camera, ObjectDepth, RenderConfig, RenderContext};
 use vibe_scene::{
-    EntityData, EntityIdMap, SceneDocument, SceneError, SceneHandle, SceneSources, SceneSpawner,
-    SpawnWarning,
+    EntityData, EntityEdit, EntityIdMap, SceneDocument, SceneError, SceneHandle, SceneSources,
+    SceneSpawner, SpawnWarning,
 };
 
 use super::camera_view::view_size;
@@ -261,43 +261,27 @@ fn show(
 }
 
 /// The places in the scene of the entities whose transform is another than before. `None`
-/// when something else changed too, so that the scene has to be spawned again.
+/// when something else changed too, so that the scene has to be spawned again. The entities
+/// are compared as an edit of a running game compares them (`EntityEdit::between`).
 fn moved_entities(before: &SceneDocument, after: &SceneDocument) -> Option<Vec<usize>> {
     if before.id != after.id || before.entities.len() != after.entities.len() {
         return None;
     }
     let mut moved = Vec::new();
     for (index, (before, after)) in before.entities.iter().zip(&after.entities).enumerate() {
-        if !is_same_but_place(before, after) {
+        let same_entity = before.id == after.id
+            && before.enabled == after.enabled
+            && before.instance == after.instance;
+        if !same_entity {
             return None;
         }
-        if !is_same_place(&before.transform, &after.transform) {
-            moved.push(index);
+        match EntityEdit::between(before, after) {
+            None => {}
+            Some(edit) if edit.moves_only() => moved.push(index),
+            Some(_) => return None,
         }
     }
     Some(moved)
-}
-
-/// Whether two entities can differ only in their transform.
-fn is_same_but_place(a: &EntityData, b: &EntityData) -> bool {
-    let same_components = || {
-        let pairs = a.components.iter().zip(&b.components);
-        a.components.len() == b.components.len()
-            && pairs
-                .into_iter()
-                .all(|((a, a_data), (b, b_data))| a == b && a_data.as_json() == b_data.as_json())
-    };
-    a.id == b.id
-        && a.parent == b.parent
-        && a.enabled == b.enabled
-        && a.name == b.name
-        && a.tags == b.tags
-        && a.instance == b.instance
-        && same_components()
-}
-
-fn is_same_place(a: &Transform, b: &Transform) -> bool {
-    a.position == b.position && a.rotation == b.rotation && a.scale == b.scale
 }
 
 /// Gives the spawned entity the transform of the scene. An entity that is not enabled has
