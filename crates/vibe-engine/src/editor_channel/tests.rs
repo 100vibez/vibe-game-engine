@@ -212,6 +212,34 @@ fn cube_scene() -> SceneDocument {
     doc
 }
 
+/// The editor returns the frame of `slot` of the first set.
+fn taken(slot: u32) -> ToGame {
+    ToGame::Taken { set: 1, slot }
+}
+
+/// The game draws two more frames while the first waits for the editor, and no fourth before
+/// the editor returns one; gives the slot of the frame after that.
+fn three_frames_unshown_at_most(editor: &mut Link<ToGame, ToEditor>, slot: u32) -> u32 {
+    let mut slots = vec![slot];
+    for _ in 0..2 {
+        let ToEditor::Frame { set: 1, slot, .. } = next(editor) else {
+            panic!("another frame of the set");
+        };
+        assert!(!slots.contains(&slot), "another slot");
+        slots.push(slot);
+    }
+    let quiet = Duration::from_millis(300);
+    assert_eq!(editor.receive(quiet), Received::Nothing, "three wait");
+    editor.send(&taken(slots[0])).expect("sent");
+    let ToEditor::Frame { set: 1, slot, .. } = next(editor) else {
+        panic!("a frame after the editor returned one");
+    };
+    for shown in &slots[1..] {
+        editor.send(&taken(*shown)).expect("sent");
+    }
+    slot
+}
+
 /// The editor's end of the test below: asks for frames, checks them and closes the channel.
 fn play_as_editor(listener: &GameListener) -> std::path::PathBuf {
     let mut editor = accept(listener);
@@ -236,22 +264,11 @@ fn play_as_editor(listener: &GameListener) -> std::path::PathBuf {
     let corner = &pixels[..4];
     assert_ne!(middle, corner, "the cube is in the middle");
 
-    // No frame before the editor took the last one.
-    assert_eq!(
-        editor.receive(Duration::from_millis(300)),
-        Received::Nothing
-    );
-    editor.send(&ToGame::Taken { set: 1, slot }).expect("sent");
-    assert!(matches!(next(&editor), ToEditor::Frame { set: 1, .. }));
+    let third = three_frames_unshown_at_most(&mut editor, slot);
 
     // A new size makes new frames.
     editor.send(&size(32, 16)).expect("sent");
-    editor
-        .send(&ToGame::Taken {
-            set: 1,
-            slot: 1 - slot,
-        })
-        .expect("sent");
+    editor.send(&taken(third)).expect("sent");
     let ToEditor::Frames(resized) = next(&editor) else {
         panic!("the frames of the new size");
     };

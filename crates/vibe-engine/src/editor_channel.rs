@@ -18,9 +18,10 @@
 //!    before it knows the size.
 //! 3. The game makes its frames, says [`ToEditor::Frames`], draws, and says
 //!    [`ToEditor::Frame`] for each frame that is ready.
-//! 4. The editor answers each [`ToEditor::Frame`] with [`ToGame::Taken`], also one that it does
-//!    not show. The game draws its next frame only after that: the editor's frames pace the
-//!    game.
+//! 4. The editor shows one frame on each of its frames, the oldest that waits, and returns it
+//!    with [`ToGame::Taken`]. The game draws into a slot that the editor does not have, while
+//!    at most two of its finished frames wait for the editor: the editor's frames pace the
+//!    game, as a display paces a game in its own window.
 //! 5. The editor sends the input of the Viewport as [`ToGame::Input`] while the game has the
 //!    input, among it the focus; the game says [`ToEditor::Cursor`] when it holds the pointer
 //!    or gives it back.
@@ -28,14 +29,16 @@
 
 mod file_frames;
 mod frames;
+mod in_editor;
 mod link;
 mod play;
 
 pub use file_frames::FileFrameReceiver;
 pub(crate) use file_frames::FileFrameSender;
 pub use frames::{open_receiver, FrameReceiver, FrameSet, FrameStore, FRAME_FORMAT};
+pub(crate) use in_editor::PlayInEditor;
 pub use link::{GameListener, Link, Received};
-pub(crate) use play::{run_app, PlayInEditor};
+pub(crate) use play::run_app;
 
 use serde::{Deserialize, Serialize};
 use vibe_core::WindowReport;
@@ -69,8 +72,8 @@ pub enum ToGame {
     /// Input of the Viewport, as the game's window would report it. The pointer's place is
     /// in pixels from the top left corner of the Viewport.
     Input(WindowReport),
-    /// The editor has taken the frame in `slot` of the set `set`, and does not need the game
-    /// to keep it any more.
+    /// The editor returns the frame in `slot` of the set `set`: it showed it, or it will not,
+    /// because the game made a new set, and does not read it any more.
     Taken {
         /// The number of the set of frames.
         set: u32,

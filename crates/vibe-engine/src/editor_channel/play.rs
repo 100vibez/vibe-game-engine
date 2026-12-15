@@ -7,7 +7,9 @@ use vibe_core::ecs::World;
 use vibe_core::{App, CursorGrab, InputGate, WindowReport};
 
 use super::frames::FrameSender;
-use super::{FileFrameSender, FrameSet, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
+use super::in_editor::PlayInEditor;
+use super::{FileFrameSender, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
+use crate::render::RenderState;
 
 /// How long the loop waits for a message while it may not draw, before it looks again.
 const WAIT: Duration = Duration::from_millis(100);
@@ -16,128 +18,9 @@ const WAIT: Duration = Duration::from_millis(100);
 /// which makes the renderer; so that a renderer that cannot draw does not keep a core busy.
 const WAIT_AFTER_NOTHING: Duration = Duration::from_millis(10);
 
-/// A game that the editor plays in its Viewport, in place of a window: the size and the scale
-/// that the editor said, the frames that the renderer draws into, and whether the editor has
-/// taken the last one.
-///
-/// The loop of [`run`] inserts it; the renderer draws into its frames when it is there.
-pub(crate) struct PlayInEditor {
-    sender: Box<dyn FrameSender>,
-    /// The size of the Viewport, in pixels, until the editor said none.
-    size: Option<(u32, u32)>,
-    /// The pixels to a point of the editor.
-    scale: f32,
-    /// The set of frames that the renderer draws into.
-    frames: Option<FrameSet>,
-    /// The slot of the next frame.
-    next_slot: u32,
-    /// The frame that was handed over and that the editor has not taken: its set and slot.
-    waiting: Option<(u32, u32)>,
-    /// How many frames were handed over.
-    handed: u64,
-    /// The messages for the editor that the loop has not sent yet.
-    outbox: Vec<ToEditor>,
-}
-vibe_core::resource!(PlayInEditor);
-
-impl PlayInEditor {
-    pub(crate) fn new(sender: Box<dyn FrameSender>) -> Self {
-        Self {
-            sender,
-            size: None,
-            scale: 1.0,
-            frames: None,
-            next_slot: 0,
-            waiting: None,
-            handed: 0,
-            outbox: Vec::new(),
-        }
-    }
-
-    /// The size of the Viewport, in pixels, once the editor said it.
-    pub(crate) fn size(&self) -> Option<(u32, u32)> {
-        self.size
-    }
-
-    /// How many pixels of the display make a point of the editor.
-    pub(crate) fn scale(&self) -> f32 {
-        self.scale
-    }
-
-    /// Whether the game may draw a frame: it knows the size, and the editor has taken the
-    /// last frame.
-    fn may_draw(&self) -> bool {
-        self.size.is_some() && self.waiting.is_none()
-    }
-
-    /// Follows a new size of the Viewport. A size with no area is kept out: the renderer
-    /// keeps the last one.
-    fn resize(&mut self, width: u32, height: u32, scale: f32) {
-        if width > 0 && height > 0 {
-            self.size = Some((width, height));
-        }
-        if scale.is_finite() && scale > 0.0 {
-            self.scale = scale;
-        }
-    }
-
-    /// The editor took the frame of `slot` of the set `set`.
-    fn taken(&mut self, set: u32, slot: u32) {
-        if self.waiting == Some((set, slot)) {
-            self.waiting = None;
-        }
-    }
-
-    /// The texture of the next frame, and its slot. A new set of frames is made first when
-    /// the renderer draws at another size than the set has, and announced to the editor.
-    pub(crate) fn target(
-        &mut self,
-        device: &wgpu::Device,
-        (width, height): (u32, u32),
-    ) -> Result<(u32, wgpu::Texture), String> {
-        let fits = self
-            .frames
-            .as_ref()
-            .is_some_and(|frames| (frames.width, frames.height) == (width, height));
-        if !fits {
-            let number = self.frames.as_ref().map_or(1, |frames| frames.set + 1);
-            let frames = self.sender.make(device, (width, height), number)?;
-            self.outbox.push(ToEditor::Frames(frames.clone()));
-            self.frames = Some(frames);
-            self.next_slot = 0;
-        }
-        let slot = self.next_slot;
-        let texture = self.sender.target(slot).ok_or("no frames were made")?;
-        Ok((slot, texture))
-    }
-
-    /// Hands the frame of `slot`, drawn and submitted, over to the editor.
-    pub(crate) fn hand_over(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        slot: u32,
-    ) -> Result<(), String> {
-        self.sender.hand_over(device, queue, slot)?;
-        self.handed_over(slot);
-        Ok(())
-    }
-
-    /// Notes that the frame of `slot` was handed over, and tells the editor.
-    fn handed_over(&mut self, slot: u32) {
-        let Some(frames) = &self.frames else {
-            return;
-        };
-        self.waiting = Some((frames.set, slot));
-        self.outbox.push(ToEditor::Frame {
-            set: frames.set,
-            slot,
-            number: self.handed,
-        });
-        self.handed += 1;
-        self.next_slot = (slot + 1) % frames.slots.max(1);
-    }
-}
+/// How long the loop waits for the GPU, and then for the editor, in turns, while it may not
+/// start a frame and frames are being read back.
+const STEP: Duration = Duration::from_millis(1);
 
 /// Runs `app`: for the editor, when [`EDITOR_CHANNEL`] names its channel, or in a window of
 /// its own.
@@ -188,13 +71,25 @@ pub(super) struct Player {
 }
 
 impl Player {
-    /// Takes the messages that came, and runs a frame when the game may draw one. Returns
-    /// `false` once the channel is closed.
+    /// Hands the frames that are in place to the editor, takes the messages that came, and
+    /// runs a frame when the game may start one. Returns `false` once the channel is closed.
+    ///
+    /// The GPU reads a frame back while the game runs its next frame. While the game may not
+    /// start a frame, the loop waits for the GPU and for the editor in turns.
     fn step(&mut self, app: &mut App, link: &mut Link<ToEditor, ToGame>) -> bool {
-        let wait = match play(app.world()).may_draw() {
-            true if self.idle => WAIT_AFTER_NOTHING,
-            true => Duration::ZERO,
-            false => WAIT,
+        let may_draw = play(app.world()).may_draw();
+        let gpu_wait = if may_draw { Duration::ZERO } else { STEP };
+        collect(app.world_mut(), gpu_wait);
+        if !self.send_news(app.world_mut(), link) {
+            return false;
+        }
+        let play_now = play(app.world());
+        let wait = match (play_now.may_draw(), play_now.reading_back()) {
+            (true, _) if self.idle => WAIT_AFTER_NOTHING,
+            (true, _) => Duration::ZERO,
+            // The GPU and the editor are waited for in turns, so that neither is missed.
+            (false, true) => STEP,
+            (false, false) => WAIT,
         };
         let mut received = link.receive(wait);
         loop {
@@ -208,9 +103,9 @@ impl Player {
         if !play(app.world()).may_draw() {
             return true;
         }
-        let handed = play(app.world()).handed;
+        let started = play(app.world()).started;
         app.update();
-        self.idle = play(app.world()).handed == handed;
+        self.idle = play(app.world()).started == started;
         self.send_news(app.world_mut(), link)
     }
 
@@ -246,83 +141,23 @@ impl Player {
     }
 }
 
+/// Hands the frames that are in place to the editor, waiting up to `wait` for the GPU.
+fn collect(world: &mut World, wait: Duration) {
+    let collected = world.resource_scope(|world, mut play: vibe_core::ecs::Mut<PlayInEditor>| {
+        let Some(state) = world.get_resource::<RenderState>() else {
+            return Ok(());
+        };
+        play.collect(&state.context.device, wait)
+    });
+    if let Err(error) = collected {
+        log::error!("A frame cannot be handed to the editor: {error}");
+    }
+}
+
 fn play(world: &World) -> &PlayInEditor {
     world.resource::<PlayInEditor>()
 }
 
 fn play_mut(world: &mut World) -> vibe_core::ecs::Mut<'_, PlayInEditor> {
     world.resource_mut::<PlayInEditor>()
-}
-
-#[cfg(test)]
-pub(super) mod tests {
-    use super::*;
-
-    /// Frames that are never drawn: for the rules of the loop, without a GPU.
-    pub(crate) struct NoFrames;
-
-    impl FrameSender for NoFrames {
-        fn make(&mut self, _: &wgpu::Device, _: (u32, u32), _: u32) -> Result<FrameSet, String> {
-            Err("no GPU".to_owned())
-        }
-        fn target(&self, _: u32) -> Option<wgpu::Texture> {
-            None
-        }
-        fn hand_over(&mut self, _: &wgpu::Device, _: &wgpu::Queue, _: u32) -> Result<(), String> {
-            Ok(())
-        }
-    }
-
-    fn with_frames(slots: u32) -> PlayInEditor {
-        let mut play = PlayInEditor::new(Box::new(NoFrames));
-        play.frames = Some(FrameSet {
-            set: 3,
-            width: 8,
-            height: 4,
-            slots,
-            store: super::super::FrameStore::File {
-                path: "frames".into(),
-                row_bytes: 256,
-            },
-        });
-        play
-    }
-
-    #[test]
-    fn req_core_019_nothing_is_drawn_before_the_editor_says_the_size() {
-        let mut play = PlayInEditor::new(Box::new(NoFrames));
-        assert!(!play.may_draw());
-        play.resize(0, 0, 2.0);
-        assert!(!play.may_draw(), "a size with no area is not one");
-        play.resize(640, 360, 2.0);
-        assert!(play.may_draw());
-        assert_eq!((play.size(), play.scale()), (Some((640, 360)), 2.0));
-    }
-
-    #[test]
-    fn req_core_019_the_next_frame_waits_until_the_editor_took_the_last() {
-        let mut play = with_frames(2);
-        play.resize(8, 4, 1.0);
-        play.handed_over(0);
-        assert!(!play.may_draw());
-        assert_eq!(
-            play.outbox,
-            [ToEditor::Frame {
-                set: 3,
-                slot: 0,
-                number: 0
-            }]
-        );
-        play.taken(3, 1);
-        play.taken(2, 0);
-        assert!(
-            !play.may_draw(),
-            "another slot or set is not the last frame"
-        );
-        play.taken(3, 0);
-        assert!(play.may_draw());
-        assert_eq!(play.next_slot, 1, "the next frame goes into the next slot");
-        play.handed_over(1);
-        assert_eq!(play.next_slot, 0, "and round");
-    }
 }

@@ -68,14 +68,22 @@ pub(crate) trait FrameSender: Send + Sync {
     /// of the set; `None` before a set was made.
     fn target(&self, slot: u32) -> Option<wgpu::Texture>;
 
-    /// Hands the frame of `slot`, which was drawn and submitted, over to the editor: when this
-    /// returns, the editor can take it.
-    fn hand_over(
+    /// Starts handing the frame of `slot`, which was drawn and submitted, over to the editor,
+    /// without waiting for the GPU. [`FrameSender::finished`] says when it is in place.
+    fn submit(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         slot: u32,
     ) -> Result<(), String>;
+
+    /// The slots whose frames are in place for the editor since the last call, waiting up to
+    /// `wait` for the GPU to finish the oldest frame first.
+    fn finished(
+        &mut self,
+        device: &wgpu::Device,
+        wait: std::time::Duration,
+    ) -> Result<Vec<u32>, String>;
 }
 
 /// The editor's end of a way of passing frames: makes a frame that the game handed over a
