@@ -168,6 +168,8 @@ The work in steps, each its own issue and pull request (#920 to #926 in this ord
 4. **Restart Scene.**
 5. **Assets read again** when their file changes.
 6. **`lto = "off"` in the `dev` profile**, with the frame times of the demo before and after (a change of the root `Cargo.toml`, its own issue).
+
+   *Done (#925), with one codegen unit for each dependency.* Cargo applies `lto` to every crate of a profile and refuses it in `[profile.dev.package]`, so `lto = "off"` also took ThinLTO from the dependencies: the demo did 3.3 to 3.8 % more CPU work in a frame of the Courtyard, and the editor 5.2 to 5.6 % more, in instructions retired per frame. With `codegen-units = 1` for the dependencies (`[profile.dev.package."*"]`), each is optimised as a whole without ThinLTO, and the work of a frame is what it was: 0.0 % (Courtyard), −0.7 % (Room) and +1.4 % (editor), within the spread of ±3 % between rounds. The time between frames did not change beyond its noise; it is held by vertical sync at 16.7, 33 or 50 ms, whichever the GPU's other users allow. A change of `vibe-engine` builds in 1.35 s instead of 2.93 s (medians of 5, at a load of 30 to 37), of `vibe-renderer` in 2.28 s instead of 2.43 s, a shader in 2.26 s instead of 2.44 s, the game in 0.68 s instead of 0.73 s. A build of every crate takes 82 to 105 s instead of 110 to 117 s, with 30 % less CPU time. Method and every run: `devlog/research/study-build-time.md`, "Step 6".
 7. **Shaders from the sources** in development.
 
 Later, each its own study: the game's values in the editor with a command that keeps them (option 6); edits that reach a game in its own window (it would connect to the channel for the edits only); edits of a scene that the game put in as an instance, which reach every instance.
