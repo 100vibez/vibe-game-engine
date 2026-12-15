@@ -19,14 +19,14 @@ What cpal 0.18, under rodio, does with a size of the buffer:
 | System | What the size sets | Out of range |
 |---|---|---|
 | Linux, ALSA | The period of the device; the buffer is two periods. On a machine with PipeWire, the ALSA device `default` is PipeWire's, which adds about one period of its own | An error, from the range that the device reports |
-| macOS, CoreAudio | The I/O buffer of the device (`kAudioDevicePropertyBufferFrameSize`). The system's own default is 512 frames | An error, from the range that the device reports |
+| macOS, CoreAudio | The I/O buffer of the device (`kAudioDevicePropertyBufferFrameSize`). The system's own default is usually 512 frames | An error, from the range that the device reports |
 | Windows, WASAPI in shared mode | Only the ring buffer. The device thread is called once per period of the device, usually 10 ms (480 frames at 48 kHz), whatever size is asked for | None: any size is taken |
 
 The size that the system chooses (`BufferSize::Default` of cpal) was, on the machine measured, 512 frames per call.
 
 ## Measurement
 
-One Linux machine: 8 cores, 15 GB, PipeWire 1.6.9 at 48 kHz (quantum 1024, from 32 to 2048), reached through cpal's ALSA host and PipeWire's ALSA plugin; the output of a laptop. `latency_of_each_device_buffer` in `crates/vibe-audio/tests/latency.rs` opens the device for each size as the engine does, and measures:
+One Linux machine: 8 cores, 15 GB, PipeWire 1.6.9 at 48 kHz (quantum 1024, from 32 to 2048), reached through cpal's ALSA host and PipeWire's ALSA plugin. `latency_of_each_device_buffer` in `crates/vibe-audio/tests/latency.rs` opens the device for each size as the engine does, and measures:
 
 - **To the first pull**: from `Mixer::add`, which the engine calls in the frame in which a sound starts, to the first pull of the new sound by the device thread, for 40 requests at random times.
 - **Call to device**: over 10 s of silence through cpal directly with the same size, the delay that the driver reports from each call of the device thread to the moment its samples are played.
@@ -72,7 +72,7 @@ The machine was measured idle, with 8 and 16 busy threads in the program of the 
 
 1. **The device is asked for 512 frames by default on Linux and macOS, and for 1024 on Windows and other systems** (`DEFAULT_DEVICE_BUFFER`, option C).
    - Linux by the measurement above: 36 ms from the request to the sound instead of 157 ms, and no gap in any run.
-   - macOS: not measured. 512 frames is the system's own default, which every program of the system uses.
+   - macOS: not measured. 512 frames is the usual default of the system itself.
    - Windows: not measured. The device thread is called once per period of 10 ms whatever the size, and the size is the ring buffer: 512 frames would be about one period, with no margin; 1024 frames are two. Issue #954 measures both systems.
 2. **A game chooses the size** with `AudioSettings::device_buffer` (option 1): `DeviceBuffer::Frames(n)` or `DeviceBuffer::System`, the size that the system chooses. `Frames(0)` is the system's size.
 3. **A size that the device does not take** gives the size that the system chooses, and the log says once: "The sound device does not take a buffer of N frames (the reason); it gets the size that the system chooses". When that fails too, the engine opens the device as before, with rodio's choice of size and devices.
