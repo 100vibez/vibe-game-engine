@@ -113,7 +113,8 @@ fn req_rnd_045_a_sprite_that_moves_leaves_no_trail() {
             let (behind, lost) = require_gpu!(trail(view, &standing(lines()), moved));
             println!("{view:?}, {name}: {behind} behind, {lost} lost");
             assert!(behind < 0.01, "{view:?}, {name}: {behind} is behind");
-            // Measured: 0.05, and 0.5 when the pass does not draw the motion.
+            // Measured: 0.030 to 0.035; 0.049 to 0.056 when the motion is drawn only one pixel
+            // around the sprite (#898), and 0.5 when the pass does not draw it.
             assert!(lost < 0.15, "{view:?}, {name}: {lost} is lost");
         }
     }
@@ -172,7 +173,7 @@ fn req_rnd_045_a_sprite_leaves_no_more_trail_than_a_solid_surface_while_the_came
         let sprite = require_gpu!(trail(view, &standing(lines()), around(view, by_game)));
         let solid = require_gpu!(trail(view, &solid_lines, around(view, Some(FACING_Z))));
         println!("{view:?}: sprite {sprite:?}, solid quad {solid:?} (behind, lost)");
-        // Measured: 0.00008 behind without perspective and 0.00012 with it, 0.00012 and
+        // Measured: 0.00005 behind without perspective and 0.00007 with it, 0.00012 and
         // 0.00016 for the quad; 0.017 to 0.021 for both when the wall is taken from a settled
         // frame, since the light of the wall lags while the camera turns (#880).
         let (behind, solid_behind) = (sprite.0, solid.0);
@@ -180,6 +181,14 @@ fn req_rnd_045_a_sprite_leaves_no_more_trail_than_a_solid_surface_while_the_came
         assert!(
             behind < solid_behind + 0.0002,
             "{view:?}: {behind} is behind the sprite, {solid_behind} behind the quad"
+        );
+        // Measured: 0.0035 for the sprite, 0.008 for the quad; 0.042 to 0.045 for the sprite
+        // when its motion is drawn only one pixel around it, since temporal anti-aliasing then
+        // takes the motion of the wall for pixels at the edges of its lines (#898).
+        let (lost, solid_lost) = (sprite.1, solid.1);
+        assert!(
+            lost < 0.01 && lost < solid_lost + 0.002,
+            "{view:?}: the sprite lacks {lost} of its light, the quad {solid_lost}"
         );
     }
 }
@@ -194,8 +203,9 @@ fn req_rnd_068_a_sprite_that_faces_the_camera_leaves_no_trail() {
             let facing_lines = standing(lines().with_facing(facing));
             let (behind, lost) = require_gpu!(trail(view, &facing_lines, around(view, None)));
             println!("{view:?}, {facing:?}: {behind} behind, {lost} lost; by the game {by_game:?}");
-            // Measured: 0.00008 to 0.00012 behind, also by the game; 0.042 to 0.045 lost, and
-            // 0.075 in #879 when the place before is turned with the axes of this frame.
+            // Measured: 0.00005 to 0.00007 behind, also by the game; 0.0035 lost (0.042 to
+            // 0.045 before #898), and 0.075 in #879 when the place before is turned with the
+            // axes of this frame.
             assert!(behind < 0.001, "{view:?}, {facing:?}: {behind} is behind");
             assert!(
                 (behind - by_game.0).abs() < 0.002,
