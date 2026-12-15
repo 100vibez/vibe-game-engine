@@ -39,16 +39,7 @@ fn weights(volume: &VolumeLayout, places: &[Vec3]) -> Option<Vec<f32>> {
         buffer(bytemuck::cast_slice(&points), wgpu::BufferUsages::STORAGE),
         buffer(&vec![0; size as usize], storage),
     ];
-    let source = [ENTRY, include_str!("../../shaders/probe_common.wgsl")].concat();
-    let module = crate::shader::create_shader_module(device, &source, "Volume Weights");
-    let pipeline = device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-        label: None,
-        layout: None,
-        module: &module,
-        entry_point: Some("main"),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
-        cache: None,
-    });
+    let pipeline = pipeline(device);
     let entries: Vec<_> = (0..)
         .zip(&buffers)
         .map(|(binding, buffer)| wgpu::BindGroupEntry {
@@ -69,6 +60,20 @@ fn weights(volume: &VolumeLayout, places: &[Vec3]) -> Option<Vec<f32>> {
         pass.dispatch_workgroups(places.len() as u32, 1, 1);
     }
     Some(read_back(device, queue, encoder, &buffers[2]))
+}
+
+/// The pipeline of `ENTRY`, with the shared part of the probes.
+fn pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
+    let source = [ENTRY, include_str!("../../shaders/probe_common.wgsl")].concat();
+    let module = crate::shader::create_shader_module(device, &source, "Volume Weights");
+    device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: None,
+        layout: None,
+        module: &module,
+        entry_point: Some("main"),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        cache: None,
+    })
 }
 
 /// The floats of `buffer`, after the work of `encoder`.

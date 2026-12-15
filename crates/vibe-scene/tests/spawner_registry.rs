@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use vibe_core::ecs::*;
 use vibe_renderer::{
-    Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, ReflectionProbe, Skybox,
-    SpotLight, Sprite, TextInWorld, TextOnScreen,
+    Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, ProbeVolume,
+    ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_scene::{
     ComponentData, ComponentRegistry, EntityIdMap, SceneBuilderExt, SceneDocument, SceneSpawner,
@@ -97,6 +97,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
         ("DirectionalLight", json!({})),
         ("PixelArtView", json!({})),
         ("PointLight", json!({})),
+        ("ProbeVolume", json!({})),
         ("ReflectionProbe", json!({})),
         ("SpotLight", json!({})),
         ("Skybox", json!({})),
@@ -123,6 +124,8 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     assert!(world.get::<PointLight>(entity(lamp)).is_some());
     let probe = world.get::<ReflectionProbe>(entity(lamp));
     assert_eq!(probe, Some(&ReflectionProbe::default()));
+    let volume = world.get::<ProbeVolume>(entity(lamp));
+    assert_eq!(volume, Some(&ProbeVolume::default()));
     assert!(world.get::<SpotLight>(entity(lamp)).is_some());
     assert!(world.get::<Skybox>(entity(lamp)).is_some());
     assert_eq!(world.get::<Sprite>(entity(lamp)), Some(&Sprite::default()));
@@ -148,6 +151,7 @@ fn assert_built_in_names() {
             "Mesh",
             "PixelArtView",
             "PointLight",
+            "ProbeVolume",
             "ReflectionProbe",
             "Skybox",
             "SpotLight",
