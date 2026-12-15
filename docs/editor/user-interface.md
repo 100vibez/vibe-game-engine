@@ -138,13 +138,13 @@ At the top right:
 | Control | Action |
 |---|---|
 | View mode | Lit, or a view of the renderer's work: Depth, Shadow Cascades (when the sun casts shadows) and Overdraw |
-| Projection | Perspective, Orthographic, or a view along an axis: Top, Bottom, Front, Back, Right, Left |
-| Camera speed | The speed at which the camera flies, 0.1 to 100 m/s |
+| Projection | Perspective, Orthographic, or a view along an axis: Top, Bottom, Front, Back, Right, Left; or [2D](#2d-mode) |
+| Camera speed | The speed at which the camera flies, 0.1 to 100 m/s. Not in the 2D mode |
 | Grid, Statistics | Show or hide the grid (on at the start) and the statistics (off at the start) |
 
 When the pane is too narrow for both sides, the controls of the right side are in one View menu.
 
-Under them, the axis gizmo shows the axes of the world as the camera sees them: a click on the end of an axis looks along it from that side, a click on its centre switches between perspective and orthographic, and a drag on it orbits the camera.
+Under them, the axis gizmo shows the axes of the world as the camera sees them: a click on the end of an axis looks along it from that side, a click on its centre switches between perspective and orthographic, and a drag on it orbits the camera. It is not shown in the 2D mode.
 
 The statistics, at the bottom left, are measured while they show: the frames per second and the time between them, the entities of the scene, the draw calls and triangles of the last picture, the size of the picture in pixels, and the GPU and its backend. While they show, the editor draws frame after frame.
 
@@ -156,7 +156,19 @@ The camera orbits around a focus point, and can be panned and zoomed. With the r
 
 In orthographic projection the picture shows as much of the scene at the focus point as perspective does, and the wheel changes how much.
 
-Focus, with F or the Focus button, makes the centre of the selected entities the focus point, at a distance that shows all of them. It does not change the direction from which the camera looks. Reset Camera, with Home or in the context menu, puts the camera back where it is when the editor starts, 10 units from the origin. The distance to the focus point can be between 0.5 and 500 units. All scenes share one camera.
+Focus, with F or the Focus button, makes the centre of the selected entities the focus point, at a distance that shows all of them. It does not change the direction from which the camera looks. Reset Camera, with Home or in the context menu, puts the camera back where it is when the editor starts, 10 units from the origin. The distance to the focus point can be between 0.5 and 500 units. All scenes in 3D share one camera, and all scenes in 2D another.
+
+### 2D mode
+
+A scene of a 2D game is seen from the front in the 2D mode: choose **2D** at the end of the projection menu, where the pill then says "2D". Choosing Perspective, Orthographic or a view along an axis goes back to 3D. The mode belongs to the scene: it is saved in the scene's file (as `"editor_view": "2d"` in its `metadata`, which a game does not read), so the scene opens in 2D for everyone who opens it, and each scene tab shows its own mode. Switching marks the scene as changed and is not a step of undo. It cannot be switched during Play.
+
+- The camera is orthographic and looks along -Z, with X to the right and Y up. It does not turn or fly. Drag with the middle or the right button, or with Alt and the left button, to pan: the scene follows the pointer. The wheel zooms around the point under the pointer; Alt with the right button zooms too. Home puts it back over the origin, and F brings the selection into view. A scene opens in 2D over the place of its active camera, as high as that camera's view.
+- The grid lies in the plane of X and Y, with the X axis red and the Y axis green.
+- The 3D camera waits as it was: going back to 3D shows the scene from where you left it. The first time, the 2D camera starts in front of the point the 3D camera looked at.
+- A model dropped from the Assets pane lands on the plane Z = 0 under the pointer.
+- The [gizmo](entity-operations.md#in-the-2d-mode) has the handles of the plane.
+
+The camera stands 20 units in front of the distance it shows, as in the orthographic views, so what is more than about 20 units in front of Z = 0 can be cut off when you zoom in close.
 
 ### Selecting
 
@@ -169,7 +181,7 @@ A right click opens the context menu. On an entity that is not selected it selec
 | An entity | Create, Duplicate, Copy, Paste, Delete, Focus on Selection, Reset Camera |
 | Empty space | Create, Paste, Focus on Selection, Reset Camera |
 
-A click with Alt held does not select. The click follows the shape of the mesh as it is drawn. A disabled entity, and an entity below one, cannot be selected in the viewport. The contents of an instance of another scene cannot be selected; the entity of the instance has a marker.
+A click with Alt held does not select. The click follows the shape of the mesh as it is drawn. A sprite is selected anywhere in its rectangle, also where its picture is transparent; where sprites overlap, the one drawn in front is selected. A selected sprite is marked by its rectangle in orange. A disabled entity, and an entity below one, cannot be selected in the viewport. The contents of an instance of another scene cannot be selected; the entity of the instance has a marker.
 
 ## Hierarchy
 
