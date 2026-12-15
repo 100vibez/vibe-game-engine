@@ -34,16 +34,30 @@ pub enum Way {
     SizesAndSum,
     /// 3b: 1 and 2b.
     SizesAndMean,
+    /// 4: the spread of 1, with the true shape of the widened highlight.
+    Integral,
+    /// 5: the spread of 1, with a part that has the tail of the material and one without.
+    TwoParts,
+}
+
+/// The shape of a highlight.
+#[derive(Clone, Copy)]
+enum Shape {
+    Ggx,
+    Integral,
+    TwoParts,
 }
 
 impl Way {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Today,
         Self::Sizes,
         Self::Sum,
         Self::Mean,
         Self::SizesAndSum,
         Self::SizesAndMean,
+        Self::Integral,
+        Self::TwoParts,
     ];
 
     pub fn name(self) -> &'static str {
@@ -54,17 +68,27 @@ impl Way {
             Self::Mean => "2b",
             Self::SizesAndSum => "3a",
             Self::SizesAndMean => "3b",
+            Self::Integral => "4",
+            Self::TwoParts => "5",
         }
     }
 
     fn has_sizes(self) -> bool {
-        matches!(self, Self::Sizes | Self::SizesAndSum | Self::SizesAndMean)
+        !matches!(self, Self::Today | Self::Sum | Self::Mean)
+    }
+
+    fn shape(self) -> Shape {
+        match self {
+            Self::Integral => Shape::Integral,
+            Self::TwoParts => Shape::TwoParts,
+            _ => Shape::Ggx,
+        }
     }
 
     /// Factor of the variance between pixels.
     fn shader(self) -> f32 {
         match self {
-            Self::Today | Self::Sizes => 0.0,
+            Self::Today | Self::Sizes | Self::Integral | Self::TwoParts => 0.0,
             Self::Sum | Self::SizesAndSum => 2.0,
             Self::Mean | Self::SizesAndMean => 1.0,
         }
@@ -123,9 +147,16 @@ impl<'a> Model<'a> {
         let down = at(x, y | 1).0 - at(x, y & !1).0;
         let variance = PIXEL_VARIANCE * (across.length_squared() + down.length_squared());
         square += (way.shader() * variance).min(MOST_ADDED);
-        let roughness = stored(square.min(1.0).powf(0.25));
-        let square = roughness.max(MIN_ROUGHNESS).powi(4);
-        reflected(normal, (eye - place(pixel)).normalize(), square)
+        let stored = |square: f32| {
+            let roughness = stored(square.min(1.0).powf(0.25));
+            roughness.max(MIN_ROUGHNESS).powi(4)
+        };
+        let facets = Facets {
+            material: stored(self.panel.roughness.powi(4)),
+            all: stored(square),
+            shape: way.shape(),
+        };
+        reflected(normal, (eye - place(pixel)).normalize(), &facets)
     }
 
     /// The normal and the spread at a place of the panel, mixed from four texels.
@@ -209,9 +240,61 @@ fn stored(roughness: f32) -> f32 {
     (roughness * 255.0 - 0.5).ceil() / 255.0
 }
 
+/// How the facets of a surface are turned.
+struct Facets {
+    /// The square of alpha of the material.
+    material: f32,
+    /// The same with the spread.
+    all: f32,
+    shape: Shape,
+}
+
+impl Facets {
+    /// The part of the facets that is turned to a direction, whose cosine to the normal is
+    /// `middle`.
+    fn turned(&self, middle: f32) -> f32 {
+        let Self { material, all, .. } = *self;
+        let spread = all - material;
+        match self.shape {
+            Shape::Integral if spread > 0.0 => {
+                let step = INTEGRAL_END / INTEGRAL_STEPS as f32;
+                let part = |i: u32| {
+                    // Closer steps at the start, which is the tail.
+                    let root = (i as f32 + 0.5) * step;
+                    let t = root * root;
+                    (-t).exp() * beckmann(middle, material / t + spread) * 2.0 * root * step
+                };
+                (0..INTEGRAL_STEPS).map(part).sum()
+            }
+            Shape::TwoParts => {
+                let tail = material / all;
+                tail * ggx(middle, all) + (1.0 - tail) * beckmann(middle, all)
+            }
+            _ => ggx(middle, all),
+        }
+    }
+}
+
+/// The integral of candidate 4 goes over the root of `t`, from 0 to this number.
+const INTEGRAL_END: f32 = 4.5;
+const INTEGRAL_STEPS: u32 = 400;
+
+/// `distribution_ggx` of the shader. `square` is the square of alpha.
+fn ggx(middle: f32, square: f32) -> f32 {
+    let denominator = middle * middle * (square - 1.0) + 1.0;
+    square / (std::f32::consts::PI * denominator * denominator)
+}
+
+/// The same for the distribution of Beckmann, whose slopes are a Gaussian.
+fn beckmann(middle: f32, square: f32) -> f32 {
+    let cosine = (middle * middle).max(1e-6);
+    let slope = (1.0 - cosine) / cosine;
+    (-slope / square).exp() / (std::f32::consts::PI * square * cosine * cosine)
+}
+
 /// The light of the sun that a black surface reflects to the camera, as `shared.wgsl`
-/// calculates it. `square` is the square of alpha.
-fn reflected(normal: Vec3, viewer: Vec3, square: f32) -> f32 {
+/// calculates it.
+fn reflected(normal: Vec3, viewer: Vec3, facets: &Facets) -> f32 {
     let sun = -panel::SUN.normalize();
     let half = (viewer + sun).normalize();
     let facing = normal.dot(sun);
@@ -220,13 +303,12 @@ fn reflected(normal: Vec3, viewer: Vec3, square: f32) -> f32 {
     }
     let seen = normal.dot(viewer).max(1e-4);
     let middle = normal.dot(half).max(0.0);
-    let denominator = middle * middle * (square - 1.0) + 1.0;
-    let facets = square / (std::f32::consts::PI * denominator * denominator);
+    let square = facets.all;
     let light = facing * (seen * seen * (1.0 - square) + square).sqrt();
     let view = seen * (facing * facing * (1.0 - square) + square).sqrt();
     let open = 0.5 / (light + view).max(1e-6);
     let fresnel = F0 + (1.0 - F0) * (1.0 - half.dot(viewer).clamp(0.0, 1.0)).powi(5);
-    facets * open * fresnel * facing * panel::IRRADIANCE
+    facets.turned(middle) * open * fresnel * facing * panel::IRRADIANCE
 }
 
 #[cfg(test)]
@@ -242,6 +324,40 @@ mod tests {
         let mean = tilted.map(|to| (to * 0.1).extend(1.0).normalize());
         let mean = mean.iter().sum::<Vec3>() / 4.0;
         assert!((spread(mean) - 0.01).abs() < 2e-4, "{}", spread(mean));
+    }
+
+    /// Each shape turns all facets somewhere: their areas, seen from above, add up to 1.
+    #[test]
+    fn the_shapes_keep_all_facets() {
+        for shape in [Shape::Ggx, Shape::Integral, Shape::TwoParts] {
+            let facets = Facets {
+                material: 0.01,
+                all: 0.05,
+                shape,
+            };
+            let count = 100_000;
+            // Even steps of the square of the cosine.
+            let area = (0..count).map(|i| {
+                let middle = ((i as f64 + 0.5) / f64::from(count)).sqrt();
+                f64::from(facets.turned(middle as f32)) * std::f64::consts::PI / f64::from(count)
+            });
+            let area: f64 = area.sum();
+            assert!((area - 1.0).abs() < 0.01, "{area}");
+        }
+    }
+
+    #[test]
+    fn two_parts_without_a_spread_are_the_highlight_of_today() {
+        let today = |shape| Facets {
+            material: 0.01,
+            all: 0.01,
+            shape,
+        };
+        for middle in [0.5, 0.9, 0.99, 1.0] {
+            let all = [Shape::Ggx, Shape::Integral, Shape::TwoParts];
+            let [ggx, integral, parts] = all.map(|shape| today(shape).turned(middle));
+            assert_eq!((integral, parts), (ggx, ggx));
+        }
     }
 
     #[test]
