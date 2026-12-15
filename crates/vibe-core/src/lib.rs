@@ -60,7 +60,7 @@ pub use components::{
 pub use core_plugin::CorePlugin;
 pub use cursor_grab::CursorGrab;
 pub use fixed_time::FixedTime;
-pub use frame::{Phase, StartOfFrame, WindowInput};
+pub use frame::{Phase, PhysicsSystems, StartOfFrame, WindowInput};
 pub use key_code::KeyCode;
 pub use plugin::Plugin;
 pub use step_poses::{Pose, StepPoses};

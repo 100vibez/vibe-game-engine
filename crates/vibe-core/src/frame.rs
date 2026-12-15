@@ -55,6 +55,20 @@ crate::system_group!(StartOfFrame);
 pub struct WindowInput;
 crate::system_group!(WindowInput);
 
+/// The systems of physics, in the phase [`Phase::FixedStep`], one group for each crate of
+/// physics: `vibe-physics` puts its systems in `Dim3`, `vibe-physics-2d` in `Dim2`. Both
+/// write [`Transform`](crate::Transform) and [`StepPoses`](crate::StepPoses), so the
+/// systems of 2D run after those of 3D in an app with both (ADR-0104). A system of that
+/// phase that reads what a step gave states `.after` the group of its crate.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PhysicsSystems {
+    /// The systems of `vibe-physics`.
+    Dim3,
+    /// The systems of `vibe-physics-2d`. They run after those of `Dim3`.
+    Dim2,
+}
+crate::system_group!(PhysicsSystems);
+
 /// The systems of every phase.
 #[derive(Default)]
 pub(crate) struct Frame {

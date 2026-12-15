@@ -1,8 +1,8 @@
 //! Physics plugin for Vibe engine.
 
-use vibe_core::ecs::SystemOrder;
+use vibe_core::ecs::{OrderedSystems, SystemOrder};
 use vibe_core::plugin::Plugin;
-use vibe_core::{App, Phase, StepPoses};
+use vibe_core::{App, Phase, PhysicsSystems, StepPoses};
 
 use crate::changes::{sync_changed_transforms, sync_changed_velocities};
 use crate::config::PhysicsConfig;
@@ -21,6 +21,9 @@ use crate::world::PhysicsWorld;
 /// results to the components. It also keeps the poses before and after the step in
 /// [`StepPoses`], which the renderer draws a mix of. So the simulation advances by the fixed step of the engine
 /// (`vibe_core::FixedTime`), whatever the rate of the display.
+///
+/// The systems are in the group of their crate, [`PhysicsSystems`]: in an app with the
+/// plugins of `vibe-physics` and `vibe-physics-2d`, those of 2D run after those of 3D.
 ///
 /// A `PhysicsConfig` or a `PhysicsWorld` that the app has already is kept.
 ///
@@ -85,28 +88,41 @@ fn add_physics(app: &mut App) {
     app.world_mut().init_resource::<StepPoses>();
     app.add_event::<CollisionStarted>()
         .add_event::<CollisionStopped>();
-    app.add_system_in(
-        Phase::FixedStep,
-        (
-            sync_removed_bodies,
-            sync_new_bodies,
-            sync_new_colliders,
-            sync_body_modifiers,
-            sync_collision_groups,
-            sync_changed_transforms,
-            sync_changed_velocities,
-            apply_forces,
-            #[cfg(dim3)]
-            crate::character::move_characters,
-            keep_poses_before_step,
-            physics_step,
-            sync_transforms_to_ecs,
-            record_step_poses,
-            sync_velocities_from_rapier,
-        )
-            .chain(),
+    let systems = (
+        sync_removed_bodies,
+        sync_new_bodies,
+        sync_new_colliders,
+        sync_body_modifiers,
+        sync_collision_groups,
+        sync_changed_transforms,
+        sync_changed_velocities,
+        apply_forces,
+        #[cfg(dim3)]
+        crate::character::move_characters,
+        keep_poses_before_step,
+        physics_step,
+        sync_transforms_to_ecs,
+        record_step_poses,
+        sync_velocities_from_rapier,
     );
+    app.add_system_in(Phase::FixedStep, in_group(systems.chain()));
     log::info!("PhysicsPlugin initialized");
+}
+
+/// Puts the systems of physics in the group of their dimension. Those of 2D run after those
+/// of 3D: both write `Transform` and `StepPoses` (ADR-0104).
+#[cfg(dim3)]
+fn in_group(systems: OrderedSystems) -> OrderedSystems {
+    systems.in_group(PhysicsSystems::Dim3)
+}
+
+/// Puts the systems of physics in the group of their dimension. Those of 2D run after those
+/// of 3D: both write `Transform` and `StepPoses` (ADR-0104).
+#[cfg(dim2)]
+fn in_group(systems: OrderedSystems) -> OrderedSystems {
+    systems
+        .in_group(PhysicsSystems::Dim2)
+        .after(PhysicsSystems::Dim3)
 }
 
 #[cfg(test)]
