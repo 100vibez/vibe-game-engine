@@ -8,12 +8,12 @@ use serde_json::{Number, Value};
 use vibe_scene::FieldKind;
 
 use super::axes::{self, Letters};
-use super::check::check_box;
 use super::components::{Component, NUMBER_SPEED, WHOLE_NUMBER_SPEED};
 use super::fields::{NumberSpec, MIXED};
 use super::kinds::{self, Change};
 use super::several::differences;
 use super::{Fields, TextTarget};
+use crate::shell::theme::check_box;
 use crate::shell::theme::{self, tokens};
 
 impl Component<'_> {
@@ -82,7 +82,10 @@ impl Component<'_> {
             }
             Value::Array(items) if !items.is_empty() && items.iter().all(Value::is_number) => {
                 let numbers: Vec<f64> = items.iter().filter_map(Value::as_f64).collect();
-                let spec = NumberSpec::new(NUMBER_SPEED);
+                let mut spec = NumberSpec::new(NUMBER_SPEED);
+                if items.iter().all(|item| item.is_i64() || item.is_u64()) {
+                    spec.decimals = Some(0);
+                }
                 let elements = self.mixed_elements(path, numbers.len());
                 let change = vector(fields, ui, name, &numbers, &spec, &elements)?;
                 Some(kinds::keep_whole(value, change))
@@ -212,7 +215,9 @@ fn number_field(
         return Some((Number::from(whole), change.drag));
     }
     let mut real = number.as_f64().unwrap_or_default();
-    let spec = NumberSpec::new(NUMBER_SPEED).mixed(mixed);
+    let spec = NumberSpec::new(NUMBER_SPEED)
+        .mixed(mixed)
+        .decimals_for(&[real]);
     let change = fields.number_with(ui, &mut real, &spec, name)?;
     Some((Number::from_f64(real)?, change.drag))
 }

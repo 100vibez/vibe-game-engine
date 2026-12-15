@@ -16,6 +16,7 @@ use super::components::Component;
 use super::fields::{NumberSpec, MIXED};
 use super::kinds::list as choice;
 use super::values::{same, vector};
+use super::words::choice_words;
 use super::Fields;
 
 /// The name of the component with the kind of a body in a scene.
@@ -57,11 +58,12 @@ pub(super) fn rigid_body(component: &Component<'_>, fields: &mut Fields<'_>, ui:
     let shown = if component.mixed(&[]) {
         MIXED.to_owned()
     } else {
-        name_of(current).unwrap_or_else(|| current.to_string())
+        name_of(current).map_or_else(|| current.to_string(), |name| choice_words(&name))
     };
     let changed = !same(current, &data(&RigidBodyType::default()));
+    let shown_kinds: Vec<String> = kinds.iter().map(|kind| choice_words(kind)).collect();
     let row = fields.row(ui, "Type", changed, |_, ui| {
-        choice(ui, "Rigid Body Type", &shown, &kinds)
+        choice(ui, "Rigid Body Type", &shown, &shown_kinds)
     });
     let Some((chosen, row)) = row else {
         return;
@@ -115,7 +117,8 @@ fn surface_row(
     let name = format!("Collider {label}");
     let spec = NumberSpec::new(speed)
         .range(range)
-        .mixed(component.mixed(&[key]));
+        .mixed(component.mixed(&[key]))
+        .decimals_for(&[value.as_f64().unwrap_or_default()]);
     let changed = component.is_changed(key);
     let mut number = value.as_f64().unwrap_or_default();
     let row = fields.row(ui, &label, changed, |fields, ui| {
@@ -145,16 +148,16 @@ fn shape_rows(
     let parts = parts.filter(|_| known.is_some());
     let mixed_kind = component.mixed(&["shape"]) && !same_kind(component, parts);
     let shown = match parts {
-        _ if mixed_kind => MIXED,
-        Some((name, _)) => name.as_str(),
-        None => "Unknown",
+        _ if mixed_kind => MIXED.to_owned(),
+        Some((name, _)) => choice_words(name),
+        None => "Unknown".to_owned(),
     };
 
     let shapes = new_shapes();
-    let names: Vec<String> = shapes.iter().map(|(name, _)| name.clone()).collect();
+    let names: Vec<String> = shapes.iter().map(|(name, _)| choice_words(name)).collect();
     let changed = component.is_changed("shape");
     let row = fields.row(ui, "Shape", changed, |_, ui| {
-        choice(ui, "Collider Shape", shown, &names)
+        choice(ui, "Collider Shape", &shown, &names)
     });
     let mut change = None;
     if let Some((chosen, row)) = row {
@@ -305,7 +308,8 @@ fn real(
     name: &str,
 ) -> Option<Change> {
     let mut number = value.as_f64()?;
-    let change = fields.number_with(ui, &mut number, spec, name)?;
+    let spec = spec.clone().decimals_for(&[number]);
+    let change = fields.number_with(ui, &mut number, &spec, name)?;
     Some((Value::from(number), change.drag))
 }
 

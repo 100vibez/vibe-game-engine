@@ -1,6 +1,6 @@
 //! Tests of the editor's theme: its tokens and their contrast (REQ-EDITOR-090), its type
 //! (REQ-EDITOR-091), its icons (REQ-EDITOR-092) and the style of egui's widgets
-//! (REQ-EDITOR-093).
+//! (REQ-EDITOR-093). The theme's own widgets are tested in `theme_widgets.rs`.
 
 use std::path::{Path, PathBuf};
 
@@ -20,7 +20,7 @@ fn themed_context() -> egui::Context {
     ctx
 }
 
-fn assert_contrast(name: &str, a: Color32, b: Color32, at_least: f32) {
+pub(crate) fn assert_contrast(name: &str, a: Color32, b: Color32, at_least: f32) {
     let ratio = contrast_ratio(a, b);
     assert!(ratio >= at_least, "{name}: {ratio:.2} < {at_least}");
 }
@@ -133,7 +133,7 @@ fn req_editor_090_the_ratios_of_the_design_page_hold() {
 }
 
 /// The source files of the interface, outside the theme, which defines the colours.
-fn interface_sources() -> Vec<PathBuf> {
+pub(crate) fn interface_sources() -> Vec<PathBuf> {
     let shell = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/shell");
     let mut files = Vec::new();
     let mut folders = vec![shell.clone()];

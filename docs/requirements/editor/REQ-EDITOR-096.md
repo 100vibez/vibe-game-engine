@@ -31,7 +31,7 @@ The render settings of a game are data of its project (REQ-RND-052). The user ch
 |---|---|
 | 1 | `req_editor_096_project_settings_need_a_project` in `crates/vibe-editor/tests/project_settings.rs`, with `egui_kittest` |
 | 2, 3 | `req_editor_096_a_change_in_the_window_is_written_to_the_file` in the same file, and `req_editor_096_a_change_is_written_and_drawn` in `crates/vibe-editor/src/session/rendering.rs` |
-| 4 | By inspection of `crates/vibe-editor/src/shell/project_settings.rs`: the window shows the error of `RenderConfig::validate` |
+| 4 | By inspection of `crates/vibe-editor/src/shell/project_settings/mod.rs`: the window shows the error of `RenderConfig::validate` |
 | 5 | `req_editor_096_a_new_project_has_the_settings_of_a_new_project` in `crates/vibe-editor/src/session/rendering.rs` |
 
 A failure to write (criterion 3) is reported by `EditorSession::set_render_choices`, checked by inspection.
