@@ -21,7 +21,7 @@ Editors of shipped engines draw one line of constant width around the silhouette
 
 ## Acceptance criteria
 
-1. The line is 2 points wide outside the selection's edge: 2 pixels at 1 pixel to a point and 4 at 2, within half a pixel, measured across a straight edge.
+1. The line is 2 points wide outside the selection's edge: 2 pixels at 1 pixel to a point and 4 at 2, within half a pixel, measured across a straight edge along the pixels, and within a third of a pixel across an edge at 20 degrees, from what it covers of each pixel.
 2. The pixels of the selection are those of the picture without a selection, also those of a bar 2 pixels wide: a thin part is not filled in.
 3. A gap between two selected parts narrower than 24 points (twice the radius of the closing, 12 points) has no line in it; a gap wider than that has a line along each side.
 4. Where the selected surface nearest to a pixel of the line is hidden behind another mesh, the line there is drawn at 35 % of its opacity; where it is seen, at full opacity.
@@ -34,7 +34,7 @@ GPU tests with no window in `crates/vibe-editor/tests/viewport_renderer/outline.
 
 | Criterion | Test |
 |---|---|
-| 1 | `req_editor_240_the_line_is_two_points_wide`, at 1 and 2 pixels to a point |
+| 1 | `req_editor_240_the_line_is_two_points_wide` and `req_editor_240_the_line_is_two_points_wide_on_a_slanted_edge`, at 1 and 2 pixels to a point |
 | 2 | `req_editor_240_a_thin_bar_is_not_filled` |
 | 3 | `req_editor_240_a_narrow_gap_has_no_line` |
 | 4 | `req_editor_240_a_hidden_part_has_a_fainter_line`, and `req_editor_071_the_selection_has_an_outline` |

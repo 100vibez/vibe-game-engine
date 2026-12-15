@@ -13,22 +13,55 @@ const BLOCK: i32 = 8 + 2 * 8;
 // Whether each pixel of the block and around it is in the mask.
 var<workgroup> block_mask: array<u32, BLOCK * BLOCK>;
 
-// How far the pixel `at` is out from the closed shape, in pixels between pixel centres:
-// the distance to the cells far from the mask, read between the centres of the four nearest
-// cells. A cell's centre `F` cells out from the closed shape lies `factor * (F - 1/2)`
-// pixels out from its edge, and a pixel's centre half a pixel more than its edge.
-fn out_of_closed_shape(at: vec2<i32>) -> f32 {
-    let f = f32(factor());
-    let place = (vec2<f32>(at) + 0.5) / f - 0.5;
-    let low = vec2<i32>(floor(place));
-    let part = place - vec2<f32>(low);
+// The distance of the cell `at` to the nearest cell of the mask, up to the radius and 1.
+fn cell_mask_distance(at: vec2<i32>) -> f32 {
+    let r = radius();
+    let squared = distance_squared(nearest_offset(clamp(at, vec2<i32>(0), cells() - 1)));
+    return select(sqrt(f32(squared)), f32(r + 1), squared > r * r);
+}
+
+// The place of the pixel `at` among the centres of the cells: the cell below and left of it,
+// and how far it is towards the next ones.
+fn place_among_cells(at: vec2<i32>) -> vec4<f32> {
+    let place = (vec2<f32>(at) + 0.5) / f32(factor()) - 0.5;
+    return vec4<f32>(floor(place), place - floor(place));
+}
+
+// A value of the cells, read at the pixel between the centres of the four nearest cells.
+fn between_cells(place: vec4<f32>, a: f32, b: f32, c: f32, d: f32) -> f32 {
+    return mix(mix(a, b, place.z), mix(c, d, place.z), place.w);
+}
+
+// How far the pixel `at` is out from the closed shape in cells: its distance to the cells
+// far from the mask, read between the centres of the four nearest cells, from the radius
+// and 1.
+fn cells_out_of_closed_shape(at: vec2<i32>) -> f32 {
+    let place = place_among_cells(at);
+    let low = vec2<i32>(place.xy);
     let a = closing_distance(low);
     let b = closing_distance(low + vec2<i32>(1, 0));
     let c = closing_distance(low + vec2<i32>(0, 1));
     let d = closing_distance(low + vec2<i32>(1, 1));
-    let distance = mix(mix(a, b, part.x), mix(c, d, part.x), part.y);
-    let cells_out = f32(radius() + 1) - distance;
-    return f * (cells_out - 0.5) + 0.5;
+    return f32(radius() + 1) - between_cells(place, a, b, c, d);
+}
+
+// How far the pixel `at` is out from the mask in cells, read the same way.
+fn cells_out_of_mask(at: vec2<i32>) -> f32 {
+    let place = place_among_cells(at);
+    let low = vec2<i32>(place.xy);
+    let a = cell_mask_distance(low);
+    let b = cell_mask_distance(low + vec2<i32>(1, 0));
+    let c = cell_mask_distance(low + vec2<i32>(0, 1));
+    let d = cell_mask_distance(low + vec2<i32>(1, 1));
+    return between_cells(place, a, b, c, d);
+}
+
+// How far the pixel `at` is out from the closed shape, in pixels between pixel centres, as
+// the cells give it. A cell's centre `F` cells out from the shape lies `factor * (F - 1/2)`
+// pixels out from its edge, and a pixel's centre half a pixel more than its edge.
+fn out_of_closed_shape(at: vec2<i32>) -> f32 {
+    let f = f32(factor());
+    return f * (cells_out_of_closed_shape(at) - 0.5) + 0.5;
 }
 
 // A pixel of the mask in the cell `cell` of the mask.
@@ -73,9 +106,28 @@ fn coverage(at: vec2<i32>, here: vec2<i32>, side: i32, cells_out: f32) -> f32 {
                 }
             }
         }
-        out += outline.grid.z;
+        // How much nearer the closing brings the shape's edge than the mask, as the cells
+        // give it: 0 where it changes nothing.
+        let closer = f32(f) * max(cells_out_of_mask(at) - cells_out_of_closed_shape(at), 0.0);
         if to_mask <= h * h {
-            out = min(sqrt(f32(to_mask)), out);
+            // The exact distance to the mask, less that: where the closing changes nothing,
+            // the line is that of the pixels.
+            out = sqrt(f32(to_mask)) - closer;
+        } else if closer > 0.5 {
+            // Across a closed gap, further from the mask than the line reaches.
+            out += outline.grid.z;
+        } else {
+            // Further from the mask than the line reaches, and the closing changes nothing.
+            return 0.0;
+        }
+    } else {
+        // The cells are the pixels: the exact distance to the mask, where the closing does
+        // not bring the shape's edge nearer. The distance to the far cells alone measures to
+        // their centres, which lie from r to r + 1 out, and reads up to a pixel more.
+        let offset = nearest_offset(at);
+        let squared = distance_squared(offset);
+        if squared <= radius() * radius() {
+            out = min(out, sqrt(f32(squared)));
         }
     }
     let width = outline.sizes.x;

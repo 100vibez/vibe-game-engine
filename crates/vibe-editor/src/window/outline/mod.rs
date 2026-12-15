@@ -33,7 +33,7 @@ const MOST_REACH: f32 = 8.0;
 /// How many pixels the distance read between the cells may put the closed shape's edge
 /// further out than the mask's own pixels do, where the two meet: the cells' mask reaches
 /// up to a pixel further out.
-const CELL_MARGIN: f32 = 1.0;
+const CELL_MARGIN: f32 = 0.5;
 /// At and below what distance out a pixel is in the closed shape, with cells of more than a
 /// pixel: between the -0.5 of a pixel in a closed gap and the 0 of a pixel outside the mask in
 /// a cell that holds some of it.
