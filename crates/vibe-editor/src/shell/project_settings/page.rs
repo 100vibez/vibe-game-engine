@@ -121,9 +121,8 @@ fn section(
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let name = format!("Reset {}", category.name);
             if reset_button(ui, &name).clicked() {
-                for index in rows {
-                    (category.settings[*index].copy)(defaults, choices);
-                }
+                let settings = rows.iter().map(|index| &category.settings[*index]);
+                settings.for_each(|setting| (setting.copy)(defaults, choices));
             }
         });
     });
