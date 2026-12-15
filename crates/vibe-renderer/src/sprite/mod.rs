@@ -45,9 +45,10 @@ pub struct Sprite {
     /// The picture, as the path of its file. How it is read, and whether it has smaller
     /// versions, is in the settings beside the file.
     ///
-    /// A sprite without a picture shows its colour alone. So does one whose picture is not
-    /// loaded yet or failed, like the texture of a [`Material`](crate::Material). Without a
-    /// [`rect`](Self::rect), it is then one pixel large.
+    /// A sprite whose picture is not loaded yet is not drawn. One without a picture shows its
+    /// colour alone, and so does one whose picture failed, like the texture of a
+    /// [`Material`](crate::Material). Without a [`rect`](Self::rect), it is then one pixel
+    /// large.
     pub picture: Option<String>,
     /// The part of the picture that is shown. `None` for the whole picture.
     ///

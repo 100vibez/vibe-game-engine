@@ -6,7 +6,7 @@ use vibe_renderer::SpriteFrame;
 use super::super::extraction::{ExtractedSceneData, ExtractedSprites};
 use super::RenderState;
 use crate::asset_loading::{Found, Stores};
-use crate::render::sprites::PictureTexture;
+use crate::render::sprites::{PictureNow, PictureTexture};
 use crate::render::textures::{PictureSource, TextureId};
 
 /// What the textures of sprites hold. They are blended, and the colours below transparent
@@ -15,7 +15,7 @@ const CONTENT: TextureContent = TextureContent::PremultipliedColor;
 
 impl RenderState {
     /// Asks the threads for the textures of the pictures that sprites show, if the pictures
-    /// are loaded. Until a texture is there, its sprites show a white one, as a material does.
+    /// are loaded.
     pub(super) fn ask_for_sprite_pictures(
         &mut self,
         sprites: &ExtractedSprites,
@@ -37,31 +37,43 @@ impl RenderState {
 
     /// Puts the sprites and the layers of tile maps of this frame on the GPU. With the first
     /// one, the frame is put together again with the pass that draws them.
-    pub(super) fn sprites(&mut self, data: &ExtractedSceneData) -> Option<SpriteFrame> {
+    pub(super) fn sprites(
+        &mut self,
+        data: &ExtractedSceneData,
+        stores: Stores<'_>,
+    ) -> Option<SpriteFrame> {
         let has_any = !data.sprites.sprites.is_empty() || !data.sprites.layers.is_empty();
         if has_any && self.features.draw_sprites() {
             self.rebuild_pipeline();
         }
         let textures = &self.textures;
-        let texture = |id| {
-            let id = TextureId::File(id);
-            Some(PictureTexture {
-                view: textures.sampled(id, CONTENT)?,
-                size: textures.size(id, CONTENT)?,
-                is_nearest: textures.is_nearest(id),
-            })
-        };
-        // The renderer could not make its texture.
-        let is_lost = |id| {
-            let id = TextureId::File(id);
-            textures.knows(id, CONTENT) && textures.sampled(id, CONTENT).is_none()
+        let picture = |file| {
+            let id = TextureId::File(file);
+            let found = (textures.sampled(id, CONTENT), textures.size(id, CONTENT));
+            if let (Some(view), Some(size)) = found {
+                let is_nearest = textures.is_nearest(id);
+                return PictureNow::There(PictureTexture {
+                    view,
+                    size,
+                    is_nearest,
+                });
+            }
+            let has_failed = matches!(stores.image(file), Found::Failed);
+            if has_failed || textures.knows(id, CONTENT) {
+                PictureNow::Failed
+            } else {
+                PictureNow::Waiting
+            }
         };
         self.sprites.place(
             (&self.context.device, &self.context.queue),
             (&data.sprites, &data.camera),
             self.graph_pipeline.resources.motion_vectors.is_some(),
             &self.default_textures.material_views().base_color,
-            (texture, is_lost),
+            picture,
         )
     }
 }
+
+#[cfg(test)]
+mod tests;

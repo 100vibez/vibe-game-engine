@@ -15,7 +15,7 @@ Checked on `develop` at 88f4228d:
 - A sheet ([ADR-0044](ADR-0044-sheets-and-frame-lists.md)) is a text file with a picture, a grid of cells, named rectangles and lists of frames. A cell is numbered from the upper left, row by row.
 - A row of the sprite pass is 68 bytes: the place of the quad (its right and down edges and its anchor in the world), the rectangle of the picture and the colour. The pass sorts rows by depth from far to near, and draws one run of rows for each picture (`SpriteRun`). All rows of a frame are in one buffer that is written again in each frame in which a sprite changed.
 - The extraction reads sprites from the world into one list. Assets are loaded by name; an entity waits (`WaitingForAssets`) until what it names is there (ADR-0013).
-- PR #805 (open) sets the rule for sprites whose picture is not there: nothing is drawn while the file is read or its texture is made; a picture that failed is drawn white.
+- #805 set the rule for sprites whose picture is not there: nothing is drawn while the file is read or its texture is made; a picture that failed is drawn white.
 
 ## Options considered
 
@@ -80,7 +80,7 @@ Measured (see Cost) with 8, 16, 32 and 64 tiles in each direction. **Recommendat
 
 ### 8. What is not loaded and what is wrong
 
-Following the rule of PR #805 for sprites (not merged when this was written, and followed here in the code of the layers):
+Following the rule of #805 for sprites, which the layers share:
 
 - A layer whose tiles or sheet are not loaded is not drawn. The entity has `WaitingForAssets` until the tiles, the sheet and the picture of the sheet are there, and `FailedAssets` when one of them failed.
 - A layer whose picture is not there yet is not drawn. A picture that failed is drawn white, as for a sprite.

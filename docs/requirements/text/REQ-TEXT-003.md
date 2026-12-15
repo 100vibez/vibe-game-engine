@@ -20,7 +20,7 @@ Characters cannot be placed one by one: Arabic letters join, accents move, Hebre
 ## Acceptance criteria
 
 1. Latin, Greek, Cyrillic, Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and Korean text is arranged correctly, also when several of them are in one line.
-2. A text breaks into lines at a given width, and can be aligned to the left, the centre, the right or both sides.
+2. A text breaks into lines at a given width, and can be aligned to the left, the centre, the right or both sides. Without a width, the lines are aligned in the width of the longest one.
 3. Parts of a text can have another colour, size, weight or font.
 4. The size that is reported is the size that is drawn.
 5. A text that does not fit can be cut off with an ellipsis.

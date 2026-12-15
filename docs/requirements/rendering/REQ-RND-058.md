@@ -45,4 +45,4 @@ Unit tests are in `crates/vibe-engine/src/render/tiles/tests.rs` and `crates/vib
 
 ## Notes
 
-The rule for pictures that are not there is that of PR #805 for sprites, which was open when this was written. A layer that moves makes all its blocks again (ADR-0081, "Cost"). The ground of `examples/sprite-game` is a layer.
+The rule for pictures that are not there is that of sprites (#805, REQ-RND-044 criterion 6). A layer that moves makes all its blocks again (ADR-0081, "Cost"). The ground of `examples/sprite-game` is a layer.
