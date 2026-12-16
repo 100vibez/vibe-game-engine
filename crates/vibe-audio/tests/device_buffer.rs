@@ -62,6 +62,7 @@ fn req_audio_008_a_buffer_that_the_device_does_not_take_gives_the_size_of_the_sy
     let (app, sounds) = opened(AudioSettings {
         output: AudioOutputKind::Device,
         device_buffer: DeviceBuffer::Frames(TOO_LARGE),
+        ..AudioSettings::default()
     });
     assert_eq!(output(&app).status(), OutputStatus::Device);
     assert!(sounds.iter().all(|sound| output(&app).is_playing(*sound)));

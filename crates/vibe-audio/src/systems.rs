@@ -9,6 +9,7 @@ use vibe_core::ecs::{
 use vibe_core::GlobalTransform;
 
 use crate::components::{AudioListener, AudioSource, Request};
+use crate::limit::Rank;
 use crate::output::{AudioOutput, AudioSettings, Said};
 use crate::sound::{Sound, StreamedSound};
 use crate::sounds::{Found, Play, SoundStores};
@@ -91,8 +92,9 @@ type Stores<'w> = (
 type Ready = (Entity, Play, bool);
 
 /// Starts each sound that was asked to play and whose sound is loaded now, from its
-/// beginning, paused if the game paused it while it waited. A sound that failed or cannot be
-/// loaded, and one whose entity lost its source, no longer waits.
+/// beginning, paused if the game paused it while it waited, within the limit on voices. A
+/// sound that failed or cannot be loaded, one whose entity lost its source, and one that the
+/// limit does not start no longer waits.
 ///
 /// The sounds that start in one frame start in the order of their entities, so that each
 /// computed sound gets the same seed in every run of the same input.
@@ -144,17 +146,41 @@ pub(crate) fn start_waiting(
     }
     ready.sort_unstable_by_key(|(entity, ..)| *entity);
     let ear = ear_of(&listeners, &mut output.said);
+    start_ready(output, ready, |entity| {
+        let (source, transform) = sources.get(entity)?;
+        Some((source, gains_of(source, transform, ear, &volumes)))
+    });
+}
+
+/// Starts the sounds that are ready, in their order, within the limit on voices: the sounds
+/// that give way to them fade out, and those that the limit refuses do not start.
+/// `heard` gives the source of an entity and its gains.
+fn start_ready<'a>(
+    output: &mut AudioOutput,
+    ready: Vec<Ready>,
+    heard: impl Fn(Entity) -> Option<(&'a AudioSource, (f32, f32))>,
+) {
+    let mut starts = Vec::with_capacity(ready.len());
     for (entity, play, paused) in ready {
-        let Some((source, transform)) = sources.get(entity) else {
-            continue;
-        };
-        let gains = gains_of(source, transform, ear, &volumes);
-        output.start(entity, source, (play, paused), gains);
+        if let Some((source, gains)) = heard(entity) {
+            starts.push((entity, source, (play, paused), gains));
+        }
+    }
+    let ranks: Vec<Rank> = starts
+        .iter()
+        .map(|(_, source, _, gains)| Rank::of(source, *gains))
+        .collect();
+    let chosen = output.make_room(&ranks);
+    for ((entity, source, play, gains), chosen) in starts.into_iter().zip(chosen) {
+        if chosen {
+            output.start(entity, source, play, gains);
+        }
     }
 }
 
-/// Forgets the sounds that ended or whose entity lost its source, and gives every other one
-/// its gains and its speed for this frame.
+/// Forgets the sounds that ended or whose entity lost its source, and the sounds that gave
+/// way and have faded out, and gives every other one its gains, its speed and its rank for
+/// this frame.
 pub(crate) fn play_voices(
     mut output: ResMut<AudioOutput>,
     volumes: Res<AudioVolumes>,
@@ -170,16 +196,17 @@ pub(crate) fn play_voices(
         }
         keep
     });
+    output.fading.retain(|voice| !voice.player.empty());
     let mut unheard = false;
     for (entity, voice) in &mut output.voices {
         let Some((source, transform)) = sources.get(*entity) else {
             continue;
         };
         unheard |= source.spatial && ear.is_none();
-        voice
-            .controls
-            .set(gains_of(source, transform, ear, &volumes));
+        let gains = gains_of(source, transform, ear, &volumes);
+        voice.controls.set(gains);
         voice.controls.set_speed(speed_of(source.pitch));
+        voice.rank = Rank::of(source, gains);
     }
     if unheard && !std::mem::replace(&mut output.said.no_listener, true) {
         log::warn!("A sound placed in the world plays, and no entity has an AudioListener: it is not heard");

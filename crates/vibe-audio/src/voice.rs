@@ -5,7 +5,7 @@
 //! moves gives no clicks.
 
 use std::num::NonZero;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -65,13 +65,14 @@ impl Source for Samples {
     }
 }
 
-/// The gains of the left and the right channel of a voice and its speed, which the engine
-/// writes and the thread of the device reads.
+/// The gains of the left and the right channel of a voice, its speed, and whether it fades
+/// out, which the engine writes and the thread of the device reads.
 #[derive(Debug)]
 pub(crate) struct Controls {
     left: AtomicU32,
     right: AtomicU32,
     speed: AtomicU32,
+    fading: AtomicBool,
 }
 
 impl Controls {
@@ -80,7 +81,17 @@ impl Controls {
             left: AtomicU32::new(gains.0.to_bits()),
             right: AtomicU32::new(gains.1.to_bits()),
             speed: AtomicU32::new(speed.to_bits()),
+            fading: AtomicBool::new(false),
         }
+    }
+
+    /// Fades the voice out over [`FADE_TIME`], after which it ends.
+    pub(crate) fn fade_out(&self) {
+        self.fading.store(true, Ordering::Relaxed);
+    }
+
+    fn is_fading(&self) -> bool {
+        self.fading.load(Ordering::Relaxed)
     }
 
     pub(crate) fn set_speed(&self, speed: f32) {
@@ -117,6 +128,11 @@ pub(crate) const STEREO: ChannelCount = match NonZero::new(2) {
 /// The time in which a gain moves about two thirds of the way to a new value.
 const GAIN_TIME: f32 = 0.005;
 
+/// The time in which a voice that gives way to another fades from its level to silence, in
+/// a straight line: long enough that the end is no click, short enough that the voice is
+/// soon free.
+const FADE_TIME: f32 = 0.005;
+
 /// One playing sound: the samples of its file, made stereo, with the gains of [`Controls`].
 pub(crate) struct Voice {
     inner: Box<dyn Source + Send>,
@@ -131,6 +147,10 @@ pub(crate) struct Voice {
     gains: (f32, f32),
     /// The share of the way to the new gains that each frame goes.
     step: f32,
+    /// The frames of the fade out, and how many of them were given. The factor of a frame
+    /// is 1 until the voice gives way, then goes down to 0 in a straight line.
+    fade_frames: u32,
+    faded: u32,
     right: f32,
     /// Whether the left sample of the frame was given and the right one is next.
     in_frame: bool,
@@ -157,6 +177,8 @@ impl Voice {
             controls,
             gains,
             step: (1.0 / (GAIN_TIME * file_rate.get() as f32)).min(1.0),
+            fade_frames: ((FADE_TIME * file_rate.get() as f32).round() as u32).max(1),
+            faded: 0,
             right: 0.0,
             in_frame: false,
             given: 0,
@@ -164,8 +186,17 @@ impl Voice {
         }
     }
 
-    /// Reads the next frame of the file and gives its left sample, or `None` at the end.
+    /// Reads the next frame of the file and gives its left sample, or `None` at the end or
+    /// when the fade out is over.
     fn next_frame(&mut self) -> Option<f32> {
+        let mut fade = 1.0;
+        if self.controls.is_fading() {
+            self.faded += 1;
+            if self.faded >= self.fade_frames {
+                return None;
+            }
+            fade = 1.0 - self.faded as f32 / self.fade_frames as f32;
+        }
         let first = self.inner.next()?;
         let second = if self.channels > 1 {
             self.inner.next().unwrap_or(0.0)
@@ -183,8 +214,8 @@ impl Voice {
         let target = self.controls.get();
         self.gains.0 += (target.0 - self.gains.0) * self.step;
         self.gains.1 += (target.1 - self.gains.1) * self.step;
-        self.right = right * self.gains.1;
-        Some(left * self.gains.0)
+        self.right = right * self.gains.1 * fade;
+        Some(left * self.gains.0 * fade)
     }
 }
 
@@ -267,6 +298,25 @@ mod tests {
         let samples = Samples::new(decoded(vec![1.0, 0.0], 2), false);
         let voice = Voice::new(Box::new(samples), true, controls);
         assert_eq!(voice.collect::<Vec<_>>(), [0.5, 0.5]);
+    }
+
+    #[test]
+    fn a_voice_that_fades_out_goes_down_in_a_straight_line_and_ends() {
+        let controls = Arc::new(Controls::new((1.0, 1.0), 1.0));
+        // 1000 frames a second: the fade takes 5 frames.
+        let samples = Samples::new(decoded(vec![1.0; 100], 1), true);
+        let mut voice = Voice::new(Box::new(samples), false, controls.clone());
+        assert_eq!(voice.next(), Some(1.0));
+        assert_eq!(voice.next(), Some(1.0));
+        controls.fade_out();
+        let rest: Vec<f32> = voice.by_ref().step_by(2).collect();
+        let expected = [0.8, 0.6, 0.4, 0.2];
+        assert_eq!(rest.len(), expected.len(), "{rest:?}");
+        for (got, want) in rest.iter().zip(expected) {
+            assert!((got - want).abs() < 1e-5, "{rest:?}");
+        }
+        assert_eq!(voice.next(), None);
+        assert_eq!(voice.current_span_len(), Some(0));
     }
 
     #[test]

@@ -11,6 +11,7 @@ use vibe_core::ecs::Entity;
 
 use crate::components::AudioSource;
 use crate::computed::Computed;
+use crate::limit::{admit, Held, Rank};
 use crate::sounds::Play;
 use crate::synth::random::Random;
 use crate::systems::speed_of;
@@ -66,16 +67,38 @@ impl Default for DeviceBuffer {
     }
 }
 
+/// The most sounds that play at once by default. Measured on a desktop processor of 2018, in
+/// release: 32 voices of the dearest sound, hits on metal at their start, take the device
+/// thread about a quarter of the time of each buffer of 512 frames; 32 files about a
+/// twentieth (REQ-AUDIO-012, `docs/systems/audio.md`).
+pub const DEFAULT_MAX_VOICES: usize = 32;
+
 /// The settings of the sound output. A game that wants another than the default inserts it
 /// as a resource before the first sound appears.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AudioSettings {
     /// Where the sounds go.
     pub output: AudioOutputKind,
     /// The buffer of the sound device, for the output `Device`.
     pub device_buffer: DeviceBuffer,
+    /// The most sounds that play at once, paused ones too. When a sound starts and all are
+    /// taken, the weakest gives way and fades out within 5 ms: the lowest
+    /// [`priority`](AudioSource::priority), then the quietest as heard, then the oldest. Music
+    /// never gives way. A new sound that would be the weakest does not start. 0 plays
+    /// nothing. Default: [`DEFAULT_MAX_VOICES`].
+    pub max_voices: usize,
 }
 vibe_core::resource!(AudioSettings);
+
+impl Default for AudioSettings {
+    fn default() -> Self {
+        Self {
+            output: AudioOutputKind::default(),
+            device_buffer: DeviceBuffer::default(),
+            max_voices: DEFAULT_MAX_VOICES,
+        }
+    }
+}
 
 /// The state of the sound output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,6 +142,10 @@ impl Mixing {
 pub(crate) struct Playing {
     pub player: Player,
     pub controls: Arc<Controls>,
+    /// What decides whether it keeps its voice, as of the last frame.
+    pub rank: Rank,
+    /// When it started: a smaller number is older.
+    started: u64,
 }
 
 /// The sound output and the sounds that play. The engine keeps it as a resource.
@@ -129,6 +156,13 @@ pub struct AudioOutput {
     status: OutputStatus,
     mixing: Option<Mixing>,
     pub(crate) voices: HashMap<Entity, Playing>,
+    /// The sounds that gave way and fade out. Each is kept until it ends, as dropping its
+    /// player would cut it.
+    pub(crate) fading: Vec<Playing>,
+    /// The most sounds that play at once, from the settings.
+    max_voices: usize,
+    /// The number of sounds started: the age of the next one.
+    started: u64,
     /// The entities whose sound was asked to play and is not loaded yet, each with whether
     /// the game paused it while it waited.
     pub(crate) waiting: HashMap<Entity, bool>,
@@ -156,6 +190,9 @@ impl Default for AudioOutput {
             status: OutputStatus::NotOpen,
             mixing: None,
             voices: HashMap::new(),
+            fading: Vec::new(),
+            max_voices: DEFAULT_MAX_VOICES,
+            started: 0,
             waiting: HashMap::new(),
             unplayable: HashSet::new(),
             said: Said::default(),
@@ -180,7 +217,8 @@ impl AudioOutput {
             .is_some_and(|voice| !voice.player.empty() && !voice.player.is_paused())
     }
 
-    /// The number of sounds that play or are paused.
+    /// The number of sounds that play or are paused, at most
+    /// [`AudioSettings::max_voices`]. The sounds that gave way and fade out are not counted.
     #[must_use]
     pub fn voices(&self) -> usize {
         self.voices.len()
@@ -210,6 +248,7 @@ impl AudioOutput {
         if self.status != OutputStatus::NotOpen {
             return;
         }
+        self.max_voices = settings.max_voices;
         let (status, mixing) = match settings.output {
             AudioOutputKind::Device => open_device(buffer_size(settings.device_buffer)),
             AudioOutputKind::Offline { sample_rate } => offline(sample_rate),
@@ -228,9 +267,43 @@ impl AudioOutput {
         }
     }
 
+    /// Decides which of the sounds of `ranks` start, by the limit on voices, and fades out
+    /// the sounds that give way to them. Gives for each whether it starts.
+    pub(crate) fn make_room(&mut self, ranks: &[Rank]) -> Vec<bool> {
+        let held = self
+            .voices
+            .iter()
+            .filter(|(_, voice)| !voice.player.empty())
+            .map(|(entity, voice)| Held {
+                entity: Some(*entity),
+                rank: voice.rank,
+                started: voice.started,
+            })
+            .collect();
+        let admission = admit(held, ranks, self.max_voices);
+        for entity in admission.give_way {
+            self.give_way(entity);
+        }
+        admission.start
+    }
+
+    /// Fades out the sound of an entity, which gives its voice to another. A paused sound is
+    /// silent and stops at once.
+    fn give_way(&mut self, entity: Entity) {
+        let Some(voice) = self.voices.remove(&entity) else {
+            return;
+        };
+        if voice.player.is_paused() {
+            voice.player.stop();
+            return;
+        }
+        voice.controls.fade_out();
+        self.fading.push(voice);
+    }
+
     /// Starts what a source plays for an entity, or holds it paused. A sound of the entity
     /// that plays is stopped. A computed sound gets the seed of the source, or the next seed
-    /// of the output.
+    /// of the output. The limit on voices is not checked: [`make_room`](Self::make_room) is.
     pub(crate) fn start(
         &mut self,
         entity: Entity,
@@ -260,7 +333,16 @@ impl AudioOutput {
         }
         player.append(voice);
         mixing.mixer().add(queue);
-        self.voices.insert(entity, Playing { player, controls });
+        let started = self.started;
+        self.started += 1;
+        let rank = Rank::of(source, gains);
+        let playing = Playing {
+            player,
+            controls,
+            rank,
+            started,
+        };
+        self.voices.insert(entity, playing);
     }
 
     /// Stops the sound of an entity, or forgets that it waits to play.
