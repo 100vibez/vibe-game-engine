@@ -22,18 +22,58 @@ The [Features](docs/getting-started/features.md) page of the book lists what wor
 
 ## Technology Stack
 
-| Component | Technology |
-|-----------|------------|
-| Language | Rust |
-| Graphics | WebGPU via `wgpu` |
-| ECS | A library behind `vibe_core::ecs` |
-| Math | `glam` |
-| Windowing | `winit` |
-| Physics | `rapier3d`, and `rapier2d` for 2D |
-| Audio | `rodio`, with `lewton` and `hound` |
-| Assets | `gltf`, `image` |
-| Text | `cosmic-text` |
-| Editor interface | `egui` |
+The libraries that the engine, the editor and the tools use directly, with the versions that their manifests require. `Cargo.lock` holds the exact versions in use; the root `Cargo.toml` says why each one is there.
+
+**Language and platform**
+
+| Part | Technology | Version |
+|---|---|---|
+| Language | Rust, the stable toolchain (`rust-toolchain.toml`) | current stable |
+| Graphics | `wgpu`: Vulkan, Metal, DirectX 12 | 31 |
+| Shaders | WGSL | |
+| Windows and events | `winit` | 0.30 |
+| Waiting on the GPU | `pollster` | 1 |
+
+**Engine**
+
+| Part | Technology | Version | Used by |
+|---|---|---|---|
+| Entity component system | The ECS library, private to `vibe-ecs` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)) | 0.20 | `vibe-ecs` |
+| Math | `glam` | 0.33 | all crates |
+| Physics in 3D | `rapier3d` | 0.36 | `vibe-physics` |
+| Physics in 2D | `rapier2d` | 0.36 | `vibe-physics-2d` |
+| Sound device and mixing | `rodio`, with `lewton` (Ogg Vorbis) and `hound` (WAV) | 0.23 | `vibe-audio` |
+| Fonts and text layout | `cosmic-text`, with `unicode-script`; the font JetBrains Mono (bundled) | 0.19, 0.5 | `vibe-text` |
+| Models | `gltf`, with `KHR_materials_emissive_strength` | 1.4 | `vibe-assets` |
+| Images | `image`, with HDR | 0.25 | `vibe-assets`, `vibe-engine`, `vibe-editor` |
+| Compressed textures | `block_compression` (BC1 to BC5, BC7), `texture-compressor`, `ktx2` | 0.11.0, 0.2.4, 0.5 | `vibe-assets` |
+| Packs | `zstd`, `lz4_flex`, `xxhash-rust`, `memmap2` | 0.14, 0.14, 0.8, 0.9 | `vibe-assets` |
+| Binary scenes | `postcard` | 1.1 | `vibe-scene` |
+| Serialization | `serde`, `serde_json`, `toml` | 1.0, 1.0, 1 | most crates |
+| Identifiers | `uuid` | 1.0 | most crates |
+| GPU data | `bytemuck` | 1.24 | `vibe-renderer`, `vibe-engine`, `vibe-assets`, `vibe-editor` |
+| Work on several threads | `rayon` | 1.10 | `vibe-assets` |
+| Errors and logs | `thiserror`, `log` | 2.0, 0.4 | all crates |
+
+**Editor**
+
+| Part | Technology | Version |
+|---|---|---|
+| Interface | `egui`, drawn by the editor's own painter ([ADR-0002](docs/decisions/ADR-0002-editor-ui-toolkit.md), [ADR-0015](docs/decisions/ADR-0015-editor-egui-painter.md)) | 0.38 |
+| Window events for the interface | `egui-winit` | 0.38 |
+| Panes that dock | `egui_tiles` | 0.19 |
+| Tests of the interface, with snapshots | `egui_kittest` | 0.38 |
+| File dialogs | `rfd` | 0.18 |
+| Folders of the system, opening links | `dirs-next`, `open` | 2.0, 5 |
+| Fonts and icons | Inter, Phosphor (bundled) | |
+
+**Tools and checks**
+
+| Part | Technology |
+|---|---|
+| Documentation | mdBook (`docs/`), rustdoc |
+| Checks of CI | Python 3 scripts in `scripts/`; `cargo-deny` (`deny.toml`) |
+| Sound study | Python, in `tools/sound-study` |
 
 ## Quick Start
 
