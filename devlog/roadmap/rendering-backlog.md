@@ -1,8 +1,8 @@
 # Rendering Backlog
 
-Everything about rendering that is open, in one place. It was first written on 2026-12-05 (issue #204) and rewritten on 2026-12-12 (#471), after each requirement was checked against the code.
+Everything about rendering that is open, in one place. It was first written on 2026-12-05 (issue #204), rewritten on 2026-12-12 (#471), after each requirement was checked against the code, and brought up to date on 2026-12-16 (#933), against `develop` and the issues.
 
-This page is a list, not a plan. It exists so that nothing is forgotten while the design and the plan are made. Nothing here is in an agreed order, and an entry is not a commitment. When the plan exists, each entry becomes an issue, a requirement or a line that is struck out, and this page is removed.
+This page is a list, not a plan. It exists so that nothing is forgotten while the design and the plan are made. Nothing here is in an agreed order, and an entry is not a commitment. When the plan exists, each entry becomes an issue, a requirement or a line that is struck out, and this page is removed. A line without an issue has none on purpose: as #86 says, the issues of a step are written shortly before it starts.
 
 | For | See |
 |---|---|
@@ -13,7 +13,7 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 
 ## 1. Where we stand
 
-- **What the renderer draws:** Sponza with deferred lighting, kept shadows of the sun, ambient occlusion, reflections on the screen, TAA, automatic exposure, clustered lamps, compressed textures and indirect light from probes. Each has a picture test, and the pictures are compared with a path tracer.
+- **What the renderer draws:** Sponza with deferred lighting, kept shadows of the sun, ambient occlusion, reflections on the screen, TAA, automatic and local exposure, clustered lamps, compressed textures and indirect light from probes. Light has physical units, and the sky without a picture is lit by its sun, with aerial perspective and fog lit by the sun and the sky. Reflection probes and volumes of probes light rooms. Orthographic cameras, sprites and tile maps make 2D games (ADR-0014). Each has a picture test, and light and occlusion are compared with a path tracer.
 - **Its weakest part is indirect light:** 16% away from the reference in Sponza. Two rounds of a study on better indirect light gave no candidate that the maintainer accepts (#201).
 - **The borders in the code are done (ADR-0010, all six steps):**
   - every job of the frame is a slot with versions, chosen by one setting of `RenderConfig`;
@@ -32,15 +32,17 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 
 | # | Question | State |
 |---|---|---|
-| 1 | What does "can stand next to shipped renderers" mean in numbers: which scenes, which machine, and by when? | Open. Recommendation: Sponza, on the RTX 2080 Super. Measure first, then set limits. The measurements of other software are not kept in this repository |
+| 1 | What does "can stand next to shipped renderers" mean in numbers: which scenes, which machine, and by when? | Open. Recommendation: Sponza, on the RTX 2080 Super. Measure first, then set limits. The measurements of other software are not kept in this repository. #931 does it for the levels of the demo, on the M5 and the RTX machine |
 | 2 | ~~Does the structure of the code come before new techniques?~~ | Yes (2026-12-05). ADR-0010 is done (#225, #228, #265, #274, #384, #421, #431) |
 | 3 | ~~Will the engine be published as open source?~~ | Yes, under the MIT license. Code of NVIDIA (NRD, SHARC) cannot be used |
 | 4 | May candidates for indirect light be tried inside the engine, on a branch that is never merged, before limits are accepted? | Open. Recommendation: yes. Pictures without textures and anti-aliasing cannot be judged by eye. ADR-0007 needs the maintainer's word for it. Blocks #201 |
 | 5 | ~~Accept the requirements that were built before they were accepted?~~ | 015 and 021 to 024 were accepted on 2026-12-09 (#341). On 2026-12-12 (#471): REQ-RND-020 accepted and verified, REQ-RND-034 verified with its measurement by hand, REQ-RND-016 and REQ-RND-035 accepted |
 | 6 | ADR-0009 (rays) is still proposed. ADR-0004 (text) is accepted (#334) | ADR-0009: the measurements on the RTX are done (#184, #364). Accepting its part about rays is open |
-| 7 | ~~Old code that is public but unused~~ | Removed (`RenderWorld`, `RenderPlugin` in #374). `UnlitPipeline` stays until the editor draws with the engine's renderer (#321) |
+| 7 | Old code that is public but unused | `RenderWorld` and `RenderPlugin` were removed in #374. The editor draws with the engine's renderer since #321, and only `examples/physics-demo` still uses `UnlitPipeline`. No issue removes it yet |
 
 ## 3. Open issues
+
+The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks them by step.
 
 | # | What | Next |
 |---|---|---|
@@ -49,13 +51,33 @@ This page is a list, not a plan. It exists so that nothing is forgotten while th
 | #268 | Four features for parity with shipped engines: temporal upscaling, light and reflections with rays, virtualised geometry, virtual shadow maps | Parent of #283 and #285. Order: upscaling first |
 | #283 | The temporal pass upscales | The study is done (#276, #290). It proposes the algorithm of FSR 3.1. Requirements first |
 | #285 | Spatial upscaling, as a baseline for #283 | After #283 |
-| #382 | Frames after the first make no GPU objects (REQ-RND-035) | Done, except that `objects-10000` is 4.4% slower on an RTX 2080 Super. Find the cause, or measure on another GPU |
-| #462 | Six optional fields of a material are left out of its text in a runtime scene | Open |
-| #624 to #627 | Step 1 of 2D games: the orthographic camera, the order of blended objects, window points to world points, settings for each texture | In progress. ADR-0014 is accepted (#373) |
-| #628 to #632 | Steps 2 to 6 of 2D games: sprites and a first example game, a fixed size in pixels, tile maps, the editor, many sprites | After step 1, when the maintainer says so |
-| #488 to #498 | Bugs, and gaps that need a change of code before a test can see them, found by the tests of #474 | One fix each |
+| #382 | Frames after the first make no GPU objects (REQ-RND-035) | Done, except criterion 6: `objects-10000` was 4.4% slower on an RTX 2080 Super. Measure again on today's `develop` |
+| #462 | Six optional fields of a material are left out of its text in a runtime scene | A decision |
+| #482 | REQ-RND-024 criterion 4: 1,024 lamps within 1 ms | Needs the Apple M5 |
+| #483 | REQ-RND-016, Sponza | The maintainer accepts the differences of criterion 5, and a person uses the keys of the viewer |
+| #496, #497 | Text: the same widths on macOS and Windows, fonts for other scripts | A CI job outside Linux for #496 |
+| #705 | Unlit and Wireframe views for the editor | Open |
+| #762 | Light and shadows in the air | One decision record with #770 |
+| #764 | The bounced light of a lamp that moves | Measure first |
+| #765 | Hide the repeats of a texture on large surfaces | Backlog |
+| #770 | The air of aerial perspective is shadowed | With #762 |
+| #818 | Decals | Backlog |
+| #820 | Glass of glTF models: transmission, and opacity in a JPEG | Open |
+| #861 | Play in the Viewport: shared textures with DirectX 12 and Vulkan | After #860 (done) |
+| #863 | Sometimes 22 to 35 s to the first picture | Find the cause |
+| #905 | The study of highlights of normal maps, from the start | REQ-RND-057 misses limits A to D |
+| #931 | Time per frame of each level of the demo, with limits from shipped engines | A written plan before any run |
+| #950 | A change of a material makes the probes start again, so the picture flashes | Open |
 
-Closed since the first version of this page: #89 (counts), #90 (times per pass), #91 (benchmarks), #92 (fetching Sponza), #100 (a faster reference scene), #101 (text), #116 (the path tracer), #165 (Wayland), #168 (cloud machines), #181 (compressed textures on the RTX, fixed in #344), #184 (rays on the RTX), #196 (code limits in CI).
+Closed since the first version of this page: #89 (counts), #90 (times per pass), #91 (benchmarks), #92 (fetching Sponza), #100 (a faster reference scene), #101 (text), #116 (the path tracer), #165 (Wayland), #168 (cloud machines), #181 (compressed textures on the RTX, fixed in #344), #184 (rays on the RTX), #196 (code limits in CI). The bugs and gaps that the tests of #474 found (#488 to #498) are closed, except #496 and #497.
+
+Closed since 2026-12-12, among others:
+
+- 2D (ADR-0014, tracker #803): #624 to #632, #638, #654 to #657, #706, #788, #791, #799, #801, #849, #880, #898.
+- Light and sky: #658 (physical units), #741 (exposure), #746, #769 and #756 (sky, ground and aerial perspective), #967 and #999 (local exposure), #969 (bloom), #995 (lit fog), #872 (the sun's shadows from far away).
+- Probes: #763 (reflection probes), #832, #838, #843, #892, #893 and #1004 (volumes of probes).
+- Materials and models: #557, #593, #627, #759, #819.
+- Tools: #774 (pipelines compiled when used), #926 (shaders read from the sources).
 
 ## 4. Requirements
 
@@ -69,17 +91,23 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-016, Sponza | Implemented | Criterion 5 in part: the metal doors are too dark, and the maintainer has not accepted the other differences. Nobody has used the keys of the viewer by hand yet |
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
-| REQ-RND-024, clustered lamps | Implemented | 1.1 ms for 1,024 lamps, where 1 ms is allowed |
+| REQ-RND-024, clustered lamps | Implemented | Criterion 4: 1.1 ms for 1,024 lamps, where 1 ms is allowed (#482) |
 | REQ-RND-025, compressed textures | Implemented | Criteria 6, 8 and 9 are not met on every machine |
 | REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
 | REQ-RND-035, a still frame makes nothing | Implemented | Criterion 6: `objects-10000` is 4.4% slower, where 3% is allowed (#382) |
+| REQ-RND-047 to 049, light units, a sky lit by its sun, a picture of the sky set by its illuminance | Implemented | Each criterion names a test or a review. The status was not moved to `Verified` |
+| REQ-RND-057, highlights of normal maps | Implemented | Limits A to D of the study are missed with the way that was built (ADR-0098). The study is repeated (#905) |
+| REQ-RND-059, the glow of a model file | Implemented | Criterion 6 is inspected with the glass of the lamps made clear by hand, as transmission is not read (#820) |
+| REQ-RND-060 to 062, reflection probes | Implemented | Each criterion names a test, a review or a measurement by hand. The status was not moved to `Verified` |
+| REQ-RND-073, volumes of probes | Implemented | Criterion 9 is measured by hand. The status was not moved to `Verified` |
+| REQ-RND-074, shaders read from the sources | Implemented | Criterion 4 is checked by inspection. The status was not moved to `Verified` |
 | REQ-RND-028, limits for indirect light | Rejected | Replaced by the second round of the study (#201) |
 
 ### All requirements of the engine
 
 `python3 scripts/requirements_index.py --check` prints how many requirements have each status. The numbers are not written here, because every pull request that verifies a requirement would change them.
 
-Every file was checked against the code on 2026-12-12 (#471). The tests that the check found missing were written in #474. They found bugs, and some gaps need a change of the code or a feature before they can be tested. Each requirement names what is still open under *Verification*, with its own issue (#488 to #498).
+Every file was checked against the code on 2026-12-12 (#471). The tests that the check found missing were written in #474. They found bugs, and some gaps needed a change of the code or a feature before they could be tested. Each had its own issue (#488 to #498); all are closed except #496 and #497. Each requirement names what is still open under *Verification*.
 
 ### Promised in the design or in a decision, without a requirement
 
@@ -97,7 +125,7 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 | ~~Every public setting has an effect or is removed~~ | Done: REQ-RND-029, criterion 8 (#474) |
 | Forward and deferred give the same picture, and both can be chosen | ADR-0006. Both can be chosen (`Surface`) |
 | Shaders: each piece of maths exists once, variants come from a key, pipelines are kept | `design.md`, "Shaders". The shader of surfaces has a key (#421). Other functions are still copied (section 5) |
-| Shaders and settings reload while the game runs, and an error keeps the old one | `design.md`, "Shaders" |
+| ~~Shaders and settings reload while the game runs, and an error keeps the old one~~ | Done for shaders in a build for development: REQ-RND-074. A changed setting gives the picture of a fresh start (`settings::*`) |
 | A lost surface or device is recovered. A feature that fails is switched off and reported once | `design.md`, "Robustness". A lost surface is recovered since #165 |
 
 **Scale and speed**
@@ -122,11 +150,12 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 | The motion of transparent objects is known to TAA | status; REQ-RND-021, Notes |
 | Temporal upscaling | #283; ADR-0006 |
 | Skinned meshes, with their pose of the frame before | `design.md` |
-| Physical light units | `design.md`, "Light" |
-| Reflection probes; fog with light and shadows in it | `design.md`, step 10 |
+| ~~Physical light units~~ | Done: REQ-RND-047 |
+| ~~Reflection probes~~; fog with light and shadows in it | Reflection probes: REQ-RND-060 to 062. Fog lit by the sun and the sky: REQ-RND-077. Shadows in the air: #762, #770 |
 | Occlusion of reflected light; a rough diffuse model | ADR-0006, "What was not compared" |
-| Area lights, a physical atmosphere, refraction, output for HDR displays. No source was studied for any of them | `design.md`, "How a technique is chosen" |
-| Depth of field, motion blur, decals, particles, terrain, vegetation, water | `design.md`, step 11 |
+| Area lights, refraction, output for HDR displays. No source was studied for any of them. The physical atmosphere is done: REQ-RND-048, 054 to 056 | `design.md`, "How a technique is chosen" |
+| Depth of field, motion blur, decals (#818), particles, terrain, vegetation, water | `design.md`, step 11 |
+| Lights in 2D, decided in ADR-0078. No issue yet | #800 |
 | A game's own code for the slots inside the shader of surfaces (shadows, indirect light) | `features.md`, step 6, "What is not decided here" |
 
 **Platforms and tools**
@@ -138,33 +167,33 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 | ASTC or ETC2 for phones and the web | ADR-0008 |
 | Stages B, C and D of the reference scene | `design.md`, "The reference scene" |
 | DirectX 12 is measured. AMD and Intel cards are measured | measurement of 2026-12-04; study of cloud machines (#168) |
-| Controls in the editor for features and quality | roadmap, "During all steps" |
+| ~~Controls in the editor for features and quality~~ | Done: Project Settings (ADR-0045) and REQ-RND-052 |
 | A debug view of how full the clusters of lights are | roadmap, step 7 |
-| Lights of glTF files are imported | ADR-0001 |
+| Lights of glTF files are imported | ADR-0001; REQ-RND-059, Notes |
+| The glass of glTF models | #820 |
 
 ## 5. Code
 
 ### The same thing twice
 
 - The default bind group of the sky, once in the pass for solid objects and once in the pass for transparent ones (`create_default_ibl_bind_group`).
-- 17 shaders each have their own vertex stage for a triangle that covers the screen.
+- 16 shaders each have their own vertex stage for a triangle that covers the screen.
 - Functions copied between shaders:
   - `oct_decode` is in `ssao.wgsl`, `ssr_raymarch.wgsl` and `ssr_resolve.wgsl`, besides `octahedral.wgsl`, which the shader of surfaces and the probes use since #421;
   - `oct_encode` is in `gbuffer.wgsl` and `octahedral.wgsl`;
-  - `luminance` is in `tonemapping.wgsl` and `bloom.wgsl`;
-  - `linearize_depth` is in `motion_vectors.wgsl` and `shadow_cascades_debug.wgsl`.
+  - `luminance` is in `tonemapping.wgsl` and `bloom.wgsl`.
 
 ### What stands in the way of parts that can be replaced
 
 All done in ADR-0010. What is left:
 
-- `PassResources` has 28 fields. The matrices of the camera, the sky and the light of the view are loose in it, not in the read-only struct of the view. Textures can be found by their handles since #439; the fixed fields of `PassOutputs` can move to that.
+- `PassResources` has 35 fields. The matrices of the camera, the sky and the light of the view are loose in it, not in the read-only struct of the view. Textures can be found by their handles since #439; the fixed fields of `PassOutputs` can move to that.
 - Clusters, fog and the sky are in the shared part of the shader of surfaces, since they are not slots.
 - Every slot is "none" by default while lighting is deferred. Whether a game should get more without asking is open.
 
 ### Limits of the code
 
-`scripts/code_standards.py` checks every file of the workspace in CI against a baseline (`scripts/code_standards_baseline.json`), so the numbers can only fall: 34 files over 500 lines, 71 functions over 50 lines, 61 nested deeper than four levels (2026-12-12).
+`scripts/code_standards.py` checks every file of the workspace in CI against a baseline (`scripts/code_standards_baseline.json`), so the numbers can only fall: 30 files over 500 lines, 59 functions over 50 lines, 50 nested deeper than four levels, and three `unwrap()` in two files (2026-12-16).
 
 ### Small things
 
@@ -183,8 +212,8 @@ Still open:
 - The first lines of `crates/vibe-renderer/src/lib.rs` call the renderer a forward one.
 - `examples/multi-light-demo/README.md` promises shadows that the example does not switch on.
 - Three pages claim to say what the renderer does today: the status page, `docs/rendering/overview.md` and the column "Vibe" of the feature matrix. The status page is the source; the others should point to it.
-- The design has a column "Today" for its targets that was never filled from the measurements.
-- The known problems on the status page have no issues.
+- The column "Today" of the design's targets is from the assessment of 2026-12-03. It still says that loading is on the main thread, which REQ-ASSET-009 changed.
+- Some known problems on the status page have no issue. The page says which have one.
 - `devlog/code-health.md` is from January. What replaces it is `scripts/code_standards.py` and its baseline.
 
 ## 7. Studies
@@ -197,12 +226,15 @@ A technique is chosen by a study before it is built (ADR-0005).
 | Compressed textures | Done |
 | Casting rays | Done on the M5 and on the RTX 2080 Super (#184, #364) |
 | Indirect light and its noise | Open again (#201). Not tried yet: a cache of light in the world, as Wright 2022 and SHARC have; the real ReBLUR in place of our imitation of it; candidates inside the engine with textures |
-| Shadows of the sun | Built before its study |
+| Shadows of the sun | Built before its study. ADR-0117 changed the cascades of a camera far from the scene |
 | Temporal anti-aliasing and motion | Built before its study, and studied since: [anti-aliasing](../research/study-anti-aliasing.md) (#290) and [temporal upscaling](../research/study-temporal-upscaling.md) (#275, a proposal). Flicker is not measured against a reference |
-| Shading, light units and exposure | Partly: the energy of rough surfaces is done |
+| Shading, light units and exposure | Partly: the energy of rough surfaces (ADR-0006), light units and the exposure of the camera (ADR-0040), local exposure (ADR-0125). Shading models are not compared |
 | Geometry and shading architecture | Deferred is measured on two machines. A visibility buffer is not compared |
 | Reflections and many lights with rays | Not started |
-| Area lights, atmosphere, refraction, HDR displays | Not started, no sources read |
+| Highlights of normal maps | Compared in two rounds and built (ADR-0098). Limits A to D are missed, so the study is repeated from the start (#905) |
+| Lights in 2D | Done (#800, ADR-0078). Not built, and no issue yet |
+| Atmosphere | The sky, its ground and aerial perspective were chosen from published sources in ADR-0040, ADR-0072 and ADR-0074. Shadows in the air are open (#762, #770) |
+| Area lights, refraction, HDR displays | Not started, no sources read |
 
 ## 8. Questions for the design and the plan
 
@@ -213,3 +245,5 @@ Not answers. These are what the plan has to settle, in the order in which they d
 3. ~~**The borders in the code.**~~ Done: ADR-0010.
 4. **The tools.** Counts, times and the comparison with a moving camera exist. Flicker is not measured, so no limit on flicker can be checked yet.
 5. **Then the techniques, one study at a time:** temporal upscaling has its study (#283), and indirect light is the furthest from the reference.
+
+For the demo, #931 measures each level against limits taken from shipped engines on the same machines. It may answer question 2 for those scenes.
