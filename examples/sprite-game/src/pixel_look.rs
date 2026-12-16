@@ -1,16 +1,17 @@
 //! The look of the menus: the font of `make_font.py`, the colours of the pictures, square
 //! corners, and every length a whole number of pixels of the pictures.
 //!
-//! The engine draws menus over the picture at the size of the window, in its units, and not
-//! in the pixels of a view of a fixed size (issue #946). The picture of the game is shown as
-//! large as whole pixels allow ([`crate::VIEW`]), so `fit_to_screen` sets every length to as
-//! many pixels of the screen as a pixel of the pictures is there: 6 in a window of
-//! 1920 × 1080, 12 in one of 3840 × 2160. The letters of the font are 8 of its pixels high with
-//! the space below them, and are drawn at once or twice that, times the pixels of the screen
-//! in a pixel of the pictures, so their edges are on the pixels of the screen. Every panel is
-//! opaque, so nothing of the meadow shows through it. The score at the upper left corner of
-//! the view is written in the same font, at the same size as the buttons, with the same
-//! shadow.
+//! The menus are laid out in the pixels of the view ([`crate::VIEW`], `MenuUnits::ViewPixels`),
+//! which are those of the pictures. The engine draws them on whole pixels of the view and shows
+//! them with it, as large as whole pixels allow: 6 times in a window of 1920 × 1080, 12 times
+//! in one of 3840 × 2160. The letters of the font are 8 of its pixels high with the space below
+//! them, and are drawn at 8 or 16 pixels of the view. Every panel is opaque, so nothing of the
+//! meadow shows through it.
+//!
+//! The score at the upper left corner of the view is a text on the screen, which the engine
+//! draws at the size of the window: `fit_score_to_screen` sets its size and its place to as
+//! many pixels of the screen as a pixel of the pictures is there. It is written in the same
+//! font, at the same size as the buttons, with the same shadow.
 
 use vibe_engine::prelude::*;
 use vibe_engine::render::{DisplayScale, ScreenSize};
@@ -52,20 +53,18 @@ pub enum Look {
     Dim,
 }
 
-/// A menu of the game: its look, and how far it is from the middle of the screen, in pixels
-/// of the pictures, to the right and down.
-#[derive(Clone, Copy, Debug)]
-pub struct Placed {
-    pub look: Look,
-    pub offset: [f32; 2],
+/// A menu with a look, in the pixels of the view, `down` of them below the middle of the view.
+#[must_use]
+pub fn in_view(menu: Menu, look: Look, down: f32) -> Menu {
+    menu.with_look(menu_look(look))
+        .at(ScreenPlace::Center, [0.0, down])
+        .with_units(MenuUnits::ViewPixels)
 }
-component!(Placed);
 
-/// The length of a pixel of the pictures, in the units of the window size, for which the
-/// menus were last laid out.
+/// The size of the screen and the scale of the display for which the score was last placed.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct PixelSize(pub f32);
-resource!(PixelSize);
+pub struct ScoreFitted(pub Option<([u32; 2], f32)>);
+resource!(ScoreFitted);
 
 /// How many pixels of the screen a pixel of the pictures is: as many as fit the view into
 /// the screen, at least one.
@@ -74,25 +73,20 @@ pub fn pixels_per_pixel(screen: [u32; 2]) -> u32 {
     (screen[0] / VIEW.0).min(screen[1] / VIEW.1).max(1)
 }
 
-/// Sets the sizes of the menus to the screen, when it changes. Before the first picture the
-/// screen is taken to be 1920 × 1080.
-pub(crate) fn fit_to_screen(
+/// Sets the size and the place of the score to the screen, when it changes. Before the first
+/// picture the screen is taken to be 1920 × 1080.
+pub(crate) fn fit_score_to_screen(
     (screen, scale): (OptionalRes<ScreenSize>, OptionalRes<DisplayScale>),
-    mut size: ResMut<PixelSize>,
-    mut menus: Query<(&Placed, &mut Menu)>,
+    mut fitted: ResMut<ScoreFitted>,
     mut texts: Query<(&Name, &mut TextOnScreen)>,
 ) {
     let screen = screen.get().map_or([1920, 1080], |s| [s.width, s.height]);
     let scale = scale.get().map_or(1.0, |scale| scale.0);
-    let unit = pixels_per_pixel(screen) as f32 / scale;
-    if size.0 == unit {
+    if fitted.0 == Some((screen, scale)) {
         return;
     }
-    size.0 = unit;
-    for (placed, mut menu) in &mut menus {
-        menu.look = menu_look(placed.look, unit);
-        menu.offset = placed.offset.map(|length| length * unit);
-    }
+    fitted.0 = Some((screen, scale));
+    let unit = pixels_per_pixel(screen) as f32 / scale;
     let score = texts.iter_mut().find(|(name, _)| name.as_str() == "Score");
     if let Some((_, mut text)) = score {
         text.look = text_look(1.0, unit).with_align(TextAlign::Left);
@@ -130,10 +124,10 @@ pub fn text_look(letter: f32, unit: f32) -> TextLook {
         .with_shadow(unit, linear(PLUM, 1.0))
 }
 
-/// The look of a menu, with a pixel of the pictures `unit` long.
+/// The look of a menu, in pixels of the pictures.
 #[must_use]
-pub fn menu_look(look: Look, unit: f32) -> MenuLook {
-    let line = unit;
+pub fn menu_look(look: Look) -> MenuLook {
+    let line = 1.0;
     // Pixels of the pictures: the size of a label's letters, the width of the column and the
     // space around it.
     let (letter, width, padding) = match look {
@@ -141,7 +135,7 @@ pub fn menu_look(look: Look, unit: f32) -> MenuLook {
         Look::Help => (1.0, 208.0, 3.0),
         Look::Panel => (2.0, 96.0, 6.0),
         Look::Message => (2.0, 200.0, 8.0),
-        Look::Dim => (1.0, 0.0, 2048.0),
+        Look::Dim => (1.0, 0.0, VIEW.0 as f32),
     };
     let panel = match look {
         Look::Dim => BoxLook::new(linear(PLUM, DIM)),
@@ -155,11 +149,11 @@ pub fn menu_look(look: Look, unit: f32) -> MenuLook {
             .with_text_color(linear(RED, 1.0))
     };
     MenuLook {
-        text: text_look(1.0, unit),
-        label_size: FONT_PIXELS * letter * unit,
-        button: [width * unit, 14.0 * unit],
-        gap: 4.0 * unit,
-        padding: padding * unit,
+        text: text_look(1.0, 1.0),
+        label_size: FONT_PIXELS * letter,
+        button: [width, 14.0],
+        gap: 4.0,
+        padding,
         panel,
         normal: BoxLook::new(linear(PLUM, 1.0)).with_border(line, linear(LEAF, 1.0)),
         focused: lit(STAR),
@@ -200,12 +194,13 @@ mod tests {
     }
 
     #[test]
-    fn the_letters_are_whole_pixels_of_the_screen() {
-        let look = menu_look(Look::Panel, 6.0);
-        assert_eq!(look.text.size, 48.0);
-        assert_eq!(look.label_size, 96.0);
-        assert_eq!(menu_look(Look::Title, 12.0).label_size, 192.0);
-        assert_eq!(look.button, [576.0, 84.0]);
+    fn the_letters_are_whole_pixels_of_the_view() {
+        let look = menu_look(Look::Panel);
+        assert_eq!(look.text.size, 8.0);
+        assert_eq!(look.label_size, 16.0);
+        assert_eq!(menu_look(Look::Title).label_size, 16.0);
+        assert_eq!(look.button, [96.0, 14.0]);
+        assert_eq!(text_look(1.0, 6.0).size, 48.0);
     }
 
     #[test]
@@ -218,13 +213,11 @@ mod tests {
     }
 
     #[test]
-    fn the_dark_layer_covers_the_largest_screens() {
-        for screen in [[959, 539], [1920, 1080], [7680, 4320]] {
-            let unit = pixels_per_pixel(screen) as f32;
-            let look = menu_look(Look::Dim, unit);
-            assert!(2.0 * look.padding >= screen[0] as f32, "{screen:?}");
-            assert_eq!(look.panel.color[3], DIM);
-        }
+    fn the_dark_layer_covers_the_view() {
+        let look = menu_look(Look::Dim);
+        assert!(2.0 * look.padding >= VIEW.0 as f32);
+        assert!(2.0 * look.padding >= VIEW.1 as f32);
+        assert_eq!(look.panel.color[3], DIM);
     }
 
     #[test]

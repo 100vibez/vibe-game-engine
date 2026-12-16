@@ -2,7 +2,7 @@
 //! REQ-UI-003). The tests with the systems of an app are in `tests/ui_menus.rs`, those of the
 //! pictures in `tests/render_features/menus.rs`.
 
-use vibe_renderer::ScreenPlace;
+use vibe_renderer::{FixedView, ScreenPlace};
 
 use super::react::{react, rest, Keys, Pointer, Reaction};
 use super::*;
@@ -118,6 +118,65 @@ fn req_ui_002_edges_are_on_whole_pixels() {
     };
     assert!(whole(&layout.panel), "{:?}", layout.panel);
     assert!(layout.items.iter().all(whole), "{:?}", layout.items);
+}
+
+/// A window of 1440 × 820 with a fixed view of 320 × 180: shown 4 times, from (0, 50).
+const WINDOW: ScreenArea = ScreenArea {
+    size: [1440, 820],
+    scale: 1.5,
+};
+const VIEW: FixedView = FixedView::new(320, 180);
+
+#[test]
+fn req_ui_008_a_menu_in_view_pixels_is_laid_out_in_the_view() {
+    let area = MenuArea::of(MenuUnits::ViewPixels, WINDOW, Some(VIEW));
+    let view = ScreenArea {
+        size: [320, 180],
+        scale: 1.0,
+    };
+    assert_eq!(
+        (area.screen, area.corner, area.factor),
+        (view, [80.0, 50.0], 4.0)
+    );
+    let mut odd = menu().with_units(MenuUnits::ViewPixels);
+    odd.look.label_size = 17.3;
+    let layout = MenuLayout::of(&odd, area.screen);
+    // A label of 17.3 × 1.3 pixels of the view is 22 high: every edge is on a pixel of the view.
+    assert_eq!(layout.items[0].height, 22.0);
+    assert_eq!(layout.panel, rect(40.0, -16.0, 240.0, 212.0));
+    let shown = area.to_window(layout.items[1]);
+    assert_eq!(
+        shown,
+        rect(80.0 + 4.0 * 60.0, 50.0 + 4.0 * 36.0, 800.0, 160.0)
+    );
+
+    // A menu in the units of the window is laid out in the window, with a fixed view too.
+    let window = MenuArea::of(MenuUnits::Window, WINDOW, Some(VIEW));
+    assert_eq!(window, MenuArea::window(WINDOW));
+    assert_eq!((window.corner, window.factor), ([0.0; 2], 1.0));
+}
+
+#[test]
+fn req_ui_008_without_a_fixed_view_view_pixels_are_window_units() {
+    let area = MenuArea::of(MenuUnits::ViewPixels, WINDOW, None);
+    assert_eq!(area, MenuArea::window(WINDOW));
+    assert_eq!(Menu::new().units, MenuUnits::Window);
+}
+
+#[test]
+fn req_ui_008_a_point_of_the_window_is_found_in_the_view() {
+    let area = MenuArea::of(MenuUnits::ViewPixels, WINDOW, Some(VIEW));
+    assert_eq!(area.from_window([80.0, 50.0]), [0.0, 0.0]);
+    assert_eq!(area.from_window([1359.0, 769.0]), [319.75, 179.75]);
+    assert_eq!(area.from_window([0.0, 0.0]), [-20.0, -12.5]);
+    // A window smaller than the view: the view is made smaller, in its middle.
+    let small = ScreenArea {
+        size: [160, 100],
+        scale: 1.0,
+    };
+    let area = MenuArea::of(MenuUnits::ViewPixels, small, Some(VIEW));
+    assert_eq!((area.corner, area.factor), ([0.0, 5.0], 0.5));
+    assert_eq!(area.from_window([80.0, 50.0]), [160.0, 90.0]);
 }
 
 #[test]

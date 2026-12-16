@@ -41,21 +41,23 @@ game stand still, and the picture stays behind the menu, darkened by half. The m
 | The character, and a step at each footfall | `src/hero.rs`, `assets/sprites/hero.vsheet` | [Sheets and Frame Lists](../../docs/rendering/sheets.md) |
 | The camera, which follows the character, and drifts around the meadow on the title screen | `src/camera.rs` | |
 | What the game does: the title screen, the meadow, the pause, the end after the last star | `Mode` in `src/mode.rs` | |
-| The menus: menus of the engine, in a font of pixels, sized to whole pixels of the picture | `src/menus.rs`, `src/pixel_look.rs`, `assets/fonts/pixels.ttf` made by `make_font.py` | [Menus](../../docs/systems/ui.md) |
+| The menus: menus of the engine, in a font of pixels, laid out in the pixels of the view | `src/menus.rs`, `src/pixel_look.rs`, `assets/fonts/pixels.ttf` made by `make_font.py` | [Menus](../../docs/systems/ui.md) |
 | The sounds and the music | `src/sound.rs`; `assets/sounds/*.wav` and `assets/music/*.ogg`, made by `make_sounds.py` | [Audio](../../docs/systems/audio.md) |
 
 **Menus.** The title menu and the pause menu are `Menu`s of the engine, which moves the focus
 with the arrows, presses with Enter, Space or the mouse, and gives Esc to Resume. They are not
 modal: they take only the keys that they use, so the game sees W and S and moves the focus with
-them too. The engine draws menus over the picture at the size of the window, so the game sets
-every length of their look to whole pixels of the picture: a pixel of the pictures is 6 pixels
-of a window of 1920 × 1080, so the letters, 8 pixels of the font high, are drawn at 48 pixels,
-the name of the game at 96. The score at the upper left corner of the view is written in the
-same font, at the size of the buttons, with a shadow of one pixel, its letters on the pixels of
-the pictures. The colours are those of the pictures: the plum of the character's
+them too. They are laid out in the pixels of the view (`MenuUnits::ViewPixels`), so every
+length of their look is in pixels of the pictures: the letters, 8 pixels of the font high, are
+drawn at 8 pixels of the view, the name of the game at 16. The engine draws them on whole
+pixels of the view and shows them with it, 6 times as large in a window of 1920 × 1080. The
+score at the upper left corner of the view is a text on the screen, which the engine draws at
+the size of the window: the game sets its size and its place to whole pixels of the picture
+(`fit_score_to_screen`). It is written in the same font, at the size of the buttons, with a
+shadow of one pixel, its letters on the pixels of the pictures. The colours are those of the pictures: the plum of the character's
 outline, the greens of the meadow, the gold of a star for the button with the focus. Every
 panel is opaque, so nothing of the meadow crosses a button or a letter; behind the pause menu
-a dark layer, a menu with an empty label and a panel larger than the screen, covers the picture
+a dark layer, a menu with an empty label and a panel larger than the view, covers the picture
 by half. Quit asks the engine to end with `EndRequest`: the frame ends, the window closes and
 `run` returns.
 
@@ -67,11 +69,10 @@ back, set the score and the time to zero, and put the character at the start, lo
 
 ## What the engine does not do yet
 
-The game works around three gaps of the engine. When they are closed, the workarounds go.
+The game works around two gaps of the engine. When they are closed, the workarounds go.
 
 | Issue | Gap | What the game does |
 |---|---|---|
-| #946 | Menus are drawn in units of the window, not in the pixels of a view of a fixed size | `src/pixel_look.rs` sets every length to whole pixels of the picture, with a pixel font of its own |
 | #947 | No event when the focus of a menu moves, and no group of systems for a game's menu input | `hear_the_focus` watches `MenuState`; the menus are not modal, and W and S move the focus in `Update` |
 | #948 | The entity of a sound that has ended is not despawned | Each effect is despawned after 2 s, longer than the longest |
 

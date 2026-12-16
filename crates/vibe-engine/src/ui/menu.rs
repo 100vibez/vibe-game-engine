@@ -44,6 +44,9 @@ pub struct Menu {
     /// Whether the menu takes all keys, mouse buttons, mouse motion and the wheel while it is
     /// shown, so that the game under it acts on none. When false, it takes only what it uses.
     pub modal: bool,
+    /// What the place, the offset and the lengths of the look are in: the units of the window,
+    /// or the pixels of the fixed view of the game (REQ-UI-008).
+    pub units: MenuUnits,
 }
 vibe_core::component!(Menu);
 
@@ -58,8 +61,22 @@ impl Default for Menu {
             visible: true,
             back: None,
             modal: true,
+            units: MenuUnits::Window,
         }
     }
+}
+
+/// What the place, the offset and the lengths of the look of a menu are in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MenuUnits {
+    /// The units of the window size: the scale of the display multiplies them (REQ-UI-002).
+    #[default]
+    Window,
+    /// The pixels of the fixed view of the game
+    /// ([`Smoothing::FixedView`](vibe_renderer::Smoothing::FixedView)). The menu is laid out in
+    /// the view, drawn on whole pixels of it and shown with it, each of its pixels a square of
+    /// whole pixels of the window (REQ-UI-008). Without a fixed view, the same as `Window`.
+    ViewPixels,
 }
 
 /// One row of a menu.
@@ -164,6 +181,13 @@ impl Menu {
     #[must_use]
     pub fn with_modal(mut self, modal: bool) -> Self {
         self.modal = modal;
+        self
+    }
+
+    /// The same in other units. See [`Self::units`].
+    #[must_use]
+    pub fn with_units(mut self, units: MenuUnits) -> Self {
+        self.units = units;
         self
     }
 

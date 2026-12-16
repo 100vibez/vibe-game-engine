@@ -3,10 +3,11 @@
 use vibe_core::ecs::{Commands, Entity, EventWriter, OptionalRes, Query, Res, ResMut};
 use vibe_core::CursorGrab;
 use vibe_input::{KeyCode, Keyboard, Mouse, MouseButton};
+use vibe_renderer::{FixedView, Smoothing};
 
 use super::react::{react, rest, Keys, Pointer};
-use super::{Menu, MenuLayout, MenuPressed, MenuState, MenuWantsCursor, ScreenArea};
-use crate::render::{DisplayScale, ScreenSize};
+use super::{Menu, MenuArea, MenuLayout, MenuPressed, MenuState, MenuWantsCursor, ScreenArea};
+use crate::render::{DisplayScale, RenderConfigResource, ScreenSize};
 
 /// The keys that a menu that is not modal takes while it is in front, besides Escape when it
 /// has a button for it.
@@ -24,15 +25,24 @@ type Menus<'w, 's> = Query<'w, 's, (Entity, &'static Menu, Option<&'static mut M
 /// The input of a frame.
 type Input<'w> = (ResMut<'w, Keyboard>, ResMut<'w, Mouse>);
 
+/// The size of the last picture, the scale of the display and the configuration, with its
+/// fixed view if it has one.
+type Window<'w> = (
+    OptionalRes<'w, ScreenSize>,
+    OptionalRes<'w, DisplayScale>,
+    OptionalRes<'w, RenderConfigResource>,
+);
+
 /// Gives the keys and the mouse of the frame to the menu in front, sends [`MenuPressed`] for
 /// a pressed button, and takes the input that the menu used from the game.
 ///
 /// The menu in front is the one with the highest order of those that are shown and have a
 /// button. The others do not react. The mouse is found against the layout of the menus at
-/// the size of the last picture ([`ScreenSize`]), which is what the player saw.
+/// the size of the last picture ([`ScreenSize`]), which is what the player saw, and for a menu
+/// in the pixels of the fixed view, where the view was shown in it ([`MenuArea`]).
 pub(crate) fn take_menu_input(
     (mut keyboard, mut mouse): Input<'_>,
-    (screen, scale): (OptionalRes<ScreenSize>, OptionalRes<DisplayScale>),
+    (screen, scale, config): Window<'_>,
     mut menus: Menus<'_, '_>,
     mut pressed: EventWriter<MenuPressed>,
     mut cursor: ResMut<MenuWantsCursor>,
@@ -43,16 +53,24 @@ pub(crate) fn take_menu_input(
         .filter(|(_, menu, _)| menu.takes_input())
         .max_by_key(|(entity, menu, _)| (menu.order, *entity))
         .map(|(entity, ..)| entity);
-    let area = screen.get().map(|size| ScreenArea {
+    let window = screen.get().map(|size| ScreenArea {
         size: [size.width, size.height],
         scale: scale.get().copied().unwrap_or_default().0,
     });
+    let view = config
+        .get()
+        .and_then(|config| fixed_view(&config.0.smoothing));
     let keys = keys_of(&keyboard);
-    let pointer = pointer_of(&mouse, area.is_some());
+    let pointer = pointer_of(&mouse, window.is_some());
     for (entity, menu, state) in menus.iter_mut() {
         let before = state.as_deref().copied().unwrap_or_default();
         let after = if Some(entity) == in_front {
-            let layout = area.map(|area| MenuLayout::of(menu, area));
+            let area = window.map(|window| MenuArea::of(menu.units, window, view));
+            let layout = area.map(|area| MenuLayout::of(menu, area.screen));
+            let pointer = Pointer {
+                at: pointer.at.zip(area).map(|(at, area)| area.from_window(at)),
+                ..pointer
+            };
             let reaction = react(menu, before, layout.as_ref(), keys, pointer);
             if let Some(button) = reaction.pressed {
                 pressed.send(MenuPressed {
@@ -87,6 +105,14 @@ pub(crate) fn take_menu_input(
 pub(crate) fn free_cursor_for_menu(wants: Res<MenuWantsCursor>, mut grab: ResMut<CursorGrab>) {
     if grab.is_suspended() != wants.0 {
         grab.set_suspended(wants.0);
+    }
+}
+
+/// The fixed view of a configuration, if it has one.
+pub(crate) fn fixed_view(smoothing: &Smoothing) -> Option<FixedView> {
+    match smoothing {
+        Smoothing::FixedView(view) => Some(*view),
+        _ => None,
     }
 }
 

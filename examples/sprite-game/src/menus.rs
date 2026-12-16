@@ -14,7 +14,7 @@ use vibe_engine::ecs::EventReader;
 use vibe_engine::prelude::*;
 
 use crate::mode::{new_round, Fresh, Mode, Round};
-use crate::pixel_look::{Look, Placed};
+use crate::pixel_look::{in_view, Look};
 use crate::sound::{self, Effect};
 use crate::stars::Score;
 
@@ -65,10 +65,6 @@ component!(ShownIn);
 /// Puts the menus into the world, each shown in its mode. Each has a panel that hides the
 /// meadow behind it, so nothing of the meadow crosses a button or a letter.
 pub(crate) fn spawn_menus(mut commands: Commands) {
-    let placed = |look, y| Placed {
-        look,
-        offset: [0.0, y],
-    };
     let title = Menu::new()
         .label(TITLE)
         .button(START, "START")
@@ -76,12 +72,13 @@ pub(crate) fn spawn_menus(mut commands: Commands) {
         .with_modal(false);
     let shown = ShownIn(Mode::Title);
     let heard = HeardFocus::default();
-    commands.spawn((TitleScreen, shown, placed(Look::Title, -12.0), title, heard));
-    let help = Menu::new().label(HELP);
-    commands.spawn((HelpLine, shown, placed(Look::Help, 78.0), help));
+    let title = in_view(title, Look::Title, -12.0);
+    commands.spawn((TitleScreen, shown, title, heard));
+    let help = in_view(Menu::new().label(HELP), Look::Help, 78.0);
+    commands.spawn((HelpLine, shown, help));
     // The engine draws no menu without an item: an empty label.
-    let dim = Menu::new().label("").with_visible(false);
-    commands.spawn((ShownIn(Mode::Paused), placed(Look::Dim, 0.0), dim));
+    let dim = in_view(Menu::new().label("").with_visible(false), Look::Dim, 0.0);
+    commands.spawn((ShownIn(Mode::Paused), dim));
     let pause = Menu::new()
         .label("PAUSED")
         .button(RESUME, "RESUME")
@@ -93,10 +90,11 @@ pub(crate) fn spawn_menus(mut commands: Commands) {
         .with_visible(false);
     let shown = ShownIn(Mode::Paused);
     let heard = HeardFocus::default();
-    commands.spawn((PauseMenu, shown, placed(Look::Panel, 0.0), pause, heard));
+    let pause = in_view(pause, Look::Panel, 0.0);
+    commands.spawn((PauseMenu, shown, pause, heard));
     let found = Menu::new().label(found_text(0.0)).with_visible(false);
-    let shown = ShownIn(Mode::AllFound);
-    commands.spawn((FoundMessage, shown, placed(Look::Message, 46.0), found));
+    let found = in_view(found, Look::Message, 46.0);
+    commands.spawn((FoundMessage, ShownIn(Mode::AllFound), found));
 }
 
 /// The message after the last star, with the time of the round.

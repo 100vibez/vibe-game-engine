@@ -61,7 +61,7 @@ impl Target {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let texts = collect_texts(&mut self.world);
         let stores = Stores::of(&self.world);
-        let target = (&view, [SIZE, SIZE]);
+        let target = (&view, [SIZE, SIZE], None);
         self.text
             .draw_scene((device, queue), target, &texts, stores);
         read_texture(device, queue, &texture).expect("read back")

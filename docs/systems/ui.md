@@ -63,10 +63,36 @@ A game shows and hides it with `visible`, or spawns and removes the entity. A sc
 | `visible` | Whether it is shown. A hidden menu costs nothing and takes no input | `true` |
 | `back` | The name of the button that Escape presses | None |
 | `modal` | Whether it takes all input while it is in front, see below | `true` |
+| `units` | What the place, the offset and the lengths of the look are in: `MenuUnits::Window`, or `MenuUnits::ViewPixels` for the pixels of a fixed view, see below | `Window` |
 
 ## Layout
 
 The items are in one column, each as wide as a button. A button is as high as the look says, a label as high as its lines. The panel is around them with the padding. Lengths are in the units of the window size, and the scale of the display (`DisplayScale`) multiplies them, as for texts. Every edge is on a whole pixel ([REQ-UI-002](../requirements/ui/REQ-UI-002.md)).
+
+## Menus in the pixels of a fixed view
+
+A game of pixel art that draws a fixed view (`Smoothing::FixedView`, such as 480 × 270 shown 4 times in a window of 1920 × 1080) lays a menu out in the pixels of that view with `MenuUnits::ViewPixels` ([REQ-UI-008](../requirements/ui/REQ-UI-008.md), [ADR-0131](../decisions/ADR-0131-menus-in-the-pixels-of-a-fixed-view.md)):
+
+```rust
+use vibe_engine::prelude::*;
+
+let mut look = MenuLook::default();
+look.text = TextLook::new(8.0).with_font("fonts/pixels.ttf");
+look.label_size = 16.0;
+look.button = [96.0, 14.0];
+look.gap = 4.0;
+look.padding = 6.0;
+let pause = Menu::new()
+    .with_look(look)
+    .label("PAUSED")
+    .button("resume", "RESUME")
+    .at(ScreenPlace::Center, [0.0, -8.0])
+    .with_units(MenuUnits::ViewPixels);
+```
+
+Its place, offset, sizes, the sizes of its fonts and the widths of its borders, outlines and shadows are then pixels of the view: it is laid out as in a screen of the view's size at a scale of 1, and the scale of the display does not change it. The engine draws it on a picture at the size of the view and shows that picture with the view: in a window that shows the view N times, each pixel of the menu is a square of N × N pixels, from the corner of the view, so letters and borders are on whole pixels of the view at any whole factor. Nothing of it reaches the border around the view, also a panel larger than the view. In a window smaller than the view, it is made smaller with the view. The cursor is found over its buttons through the same corner and factor; `MenuArea` gives both, for a game or a test that needs to know where a button is in the window.
+
+Without a fixed view, `ViewPixels` is the same as `Window`. Texts on the screen (`TextOnScreen`) are always drawn at the size of the window.
 
 ## Look
 
@@ -102,9 +128,9 @@ The resource `MenuWantsCursor` is true while a menu takes the input. Then the en
 
 ## Drawing
 
-Menus are drawn over the finished picture, in the render pass of the texts on the screen: first every `TextOnScreen`, then each menu from the back, its boxes and then its texts. The debug overlay is in front of all. A box is one quad, with round corners and a border ([REQ-UI-005](../requirements/ui/REQ-UI-005.md)).
+Menus are drawn over the finished picture, in the render pass of the texts on the screen: first every `TextOnScreen`, then the picture of the menus in the pixels of a fixed view, then each other menu from the back, its boxes and then its texts. The menus in the pixels of the view are drawn on their picture from the back, each its boxes and then its texts; that picture is drawn again only when one of them changes. The debug overlay is in front of all. A box is one quad, with round corners and a border ([REQ-UI-005](../requirements/ui/REQ-UI-005.md)).
 
-A menu that does not change is not laid out again, and nothing of it is sent to the GPU. When the focus moves, no text is laid out again; the boxes and the quads of the glyphs are sent again. A game without menus makes no GPU object for them.
+A menu that does not change is not laid out again, and nothing of it is sent to the GPU. When the focus moves, no text is laid out again; the boxes and the quads of the glyphs are sent again. A game without menus makes no GPU object for them, and one without a menu in the pixels of a view none for that picture.
 
 ## HUD and prompts
 

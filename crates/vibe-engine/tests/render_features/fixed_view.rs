@@ -21,9 +21,9 @@ use crate::without_surface::{assert_same_bytes, every_value};
 /// Pixels of the art in a unit of the world.
 const UNIT: f32 = 16.0;
 /// The size of the view: one pixel of the art is one pixel of it.
-const VIEW: (u32, u32) = (160, 90);
-const BACKGROUND: [u8; 3] = [30, 60, 90];
-const BORDER: [u8; 3] = [200, 120, 10];
+pub(crate) const VIEW: (u32, u32) = (160, 90);
+pub(crate) const BACKGROUND: [u8; 3] = [30, 60, 90];
+pub(crate) const BORDER: [u8; 3] = [200, 120, 10];
 /// The size of the picture in `art.png`.
 const ART: [u32; 2] = [48, 32];
 /// Windows at least as large as the view: even and odd sides, one with the size of the view,
@@ -52,7 +52,7 @@ fn flat() -> Camera {
     Camera::orthographic(VIEW.1 as f32 / UNIT, 0.1, 100.0)
 }
 
-fn fixed(border: [u8; 3]) -> RenderConfig {
+pub(crate) fn fixed(border: [u8; 3]) -> RenderConfig {
     let view = FixedView::new(VIEW.0, VIEW.1).with_border(border);
     RenderConfig {
         background: BACKGROUND,
@@ -62,14 +62,14 @@ fn fixed(border: [u8; 3]) -> RenderConfig {
 }
 
 /// A 2D game with its camera at the origin.
-struct Game2d {
-    renderer: HeadlessRenderer,
+pub(crate) struct Game2d {
+    pub(crate) renderer: HeadlessRenderer,
     scene: TestScene,
     camera: Entity,
 }
 
 impl Game2d {
-    fn new(config: &RenderConfig) -> Option<Self> {
+    pub(crate) fn new(config: &RenderConfig) -> Option<Self> {
         let mut scene = TestScene {
             doc: SceneDocument::new("fixed view"),
             eye: Vec3::ZERO,
@@ -123,7 +123,7 @@ impl Game2d {
     }
 
     /// The art, a sprite that is turned, and a square of 8 pixels in each corner of the view.
-    fn fill(&mut self) {
+    pub(crate) fn fill(&mut self) {
         self.spawn(sprite("art.png").with_anchor([0.0, 0.0]), at(-20.0, 12.0));
         let turned = at(40.0, -20.0).with_rotation(Quat::from_rotation_z(0.4));
         self.spawn(sprite("art.png"), turned);
@@ -138,16 +138,26 @@ impl Game2d {
         }
     }
 
-    fn shoot(&mut self, (width, height): (u32, u32)) -> RgbaImage {
+    pub(crate) fn shoot(&mut self, window: (u32, u32)) -> RgbaImage {
+        self.shoot_as("req_rnd_064", window)
+    }
+
+    /// The picture in a window of this size, written to a file whose name starts with `name`.
+    pub(crate) fn shoot_as(&mut self, name: &str, (width, height): (u32, u32)) -> RgbaImage {
         self.renderer.resize(width, height);
-        let name = format!("req_rnd_064_{width}x{height}");
+        let name = format!("{name}_{width}x{height}");
         self.scene.shoot_with(&mut self.renderer, &name, 1).image
     }
 }
 
 /// The picture of a window in which each pixel of `view` is a square of `factor` pixels, with
 /// its top left corner at `corner`, and the border around it.
-fn squares(view: &RgbaImage, window: (u32, u32), factor: u32, corner: [u32; 2]) -> RgbaImage {
+pub(crate) fn squares(
+    view: &RgbaImage,
+    window: (u32, u32),
+    factor: u32,
+    corner: [u32; 2],
+) -> RgbaImage {
     framed(view, window, factor, corner, BORDER)
 }
 

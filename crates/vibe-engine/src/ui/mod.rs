@@ -1,5 +1,5 @@
 //! Menus of a game: buttons and labels on the screen, with the mouse and the keyboard
-//! (`docs/decisions/ADR-0029-game-ui.md`, REQ-UI-001 to REQ-UI-007).
+//! (`docs/decisions/ADR-0029-game-ui.md`, REQ-UI-001 to REQ-UI-008).
 //!
 //! A game spawns an entity with a [`Menu`], from a system or in a scene, and reads
 //! [`MenuPressed`] to learn which button was pressed:
@@ -31,6 +31,10 @@
 //! text on the screen that changes in every frame, such as a score or a prompt, is a
 //! [`TextOnScreen`](vibe_renderer::TextOnScreen), or a `Menu` with labels only when it needs a
 //! panel behind it.
+//!
+//! A game with a fixed view of pixel art lays a menu out in the pixels of the view with
+//! [`MenuUnits::ViewPixels`]: it is drawn on whole pixels of the view and shown with it
+//! (`docs/decisions/ADR-0131-menus-in-the-pixels-of-a-fixed-view.md`).
 
 mod input;
 mod layout;
@@ -43,9 +47,10 @@ mod tests;
 use vibe_core::ecs::SystemOrder;
 use vibe_core::{App, Phase, Plugin, WindowInput};
 
-pub use layout::{MenuLayout, Rect, ScreenArea};
+pub(crate) use input::fixed_view;
+pub use layout::{MenuArea, MenuLayout, Rect, ScreenArea};
 pub use look::{BoxLook, MenuLook};
-pub use menu::{Menu, MenuItem, MenuPressed, MenuState};
+pub use menu::{Menu, MenuItem, MenuPressed, MenuState, MenuUnits};
 
 /// Whether a menu that takes input is shown, so that the cursor has to be free and seen.
 ///

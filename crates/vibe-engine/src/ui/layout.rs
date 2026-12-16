@@ -1,6 +1,9 @@
-//! Where the panel and the items of a menu are on the screen (REQ-UI-002).
+//! Where the panel and the items of a menu are on the screen (REQ-UI-002), and where the
+//! pixels that it is laid out in are in the window (REQ-UI-008).
 
-use super::{Menu, MenuItem};
+use vibe_renderer::FixedView;
+
+use super::{Menu, MenuItem, MenuUnits};
 
 /// The height of a line, as a multiple of the size of the font. It is that of `vibe-text`.
 const LINE_HEIGHT: f32 = 1.3;
@@ -39,6 +42,85 @@ pub struct ScreenArea {
     pub size: [u32; 2],
     /// How many pixels one unit of the window size is.
     pub scale: f32,
+}
+
+/// What a menu is laid out in, and where that is in the window.
+///
+/// A menu in [`MenuUnits::Window`] is laid out in the window, at the scale of the display. One
+/// in [`MenuUnits::ViewPixels`] is laid out in the fixed view of the game, at a scale of 1, and
+/// shown with the view: each of its pixels a square of `factor` pixels of the window, from
+/// `corner` (REQ-UI-008).
+///
+/// ```
+/// use vibe_engine::renderer::FixedView;
+/// use vibe_engine::ui::{MenuArea, MenuLayout, MenuUnits, Rect, ScreenArea};
+///
+/// let window = ScreenArea { size: [1920, 1080], scale: 1.0 };
+/// let area = MenuArea::of(MenuUnits::ViewPixels, window, Some(FixedView::new(480, 270)));
+/// assert_eq!((area.screen.size, area.factor), ([480, 270], 4.0));
+/// let pixel = Rect { x: 10.0, y: 20.0, width: 1.0, height: 1.0 };
+/// assert_eq!(area.to_window(pixel), Rect { x: 40.0, y: 80.0, width: 4.0, height: 4.0 });
+/// assert_eq!(area.from_window([42.0, 81.0]), [10.5, 20.25]);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MenuArea {
+    /// The size that the menu is laid out in, in its own pixels, and the scale of the lengths
+    /// of its look: the window, or the view at a scale of 1.
+    pub screen: ScreenArea,
+    /// Where the top left corner of that area is in the window, in pixels.
+    pub corner: [f32; 2],
+    /// How many pixels of the window one pixel of the area is, in each direction.
+    pub factor: f32,
+}
+
+impl MenuArea {
+    /// The area of a menu in `units`, in a window of this size and scale of the display, with
+    /// the fixed view of the game if it has one. Without a fixed view, a menu in the pixels of
+    /// the view is laid out in the window.
+    #[must_use]
+    pub fn of(units: MenuUnits, window: ScreenArea, view: Option<FixedView>) -> Self {
+        let Some(view) = view.filter(|_| units == MenuUnits::ViewPixels) else {
+            return Self::window(window);
+        };
+        let size = (window.size[0], window.size[1]);
+        let corner = view.corner(size);
+        Self {
+            screen: ScreenArea {
+                size: [view.width.max(1), view.height.max(1)],
+                scale: 1.0,
+            },
+            corner: [corner.x, corner.y],
+            factor: view.factor(size),
+        }
+    }
+
+    /// The window itself.
+    #[must_use]
+    pub fn window(screen: ScreenArea) -> Self {
+        Self {
+            screen,
+            corner: [0.0; 2],
+            factor: 1.0,
+        }
+    }
+
+    /// A point of the window, in pixels of the area.
+    #[must_use]
+    pub fn from_window(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        let [left, top] = self.corner;
+        [(x - left) / self.factor, (y - top) / self.factor]
+    }
+
+    /// A rectangle of the area, in pixels of the window.
+    #[must_use]
+    pub fn to_window(&self, rect: Rect) -> Rect {
+        Rect {
+            x: self.corner[0] + rect.x * self.factor,
+            y: self.corner[1] + rect.y * self.factor,
+            width: rect.width * self.factor,
+            height: rect.height * self.factor,
+        }
+    }
 }
 
 /// Where the panel and each item of a menu are, in pixels.

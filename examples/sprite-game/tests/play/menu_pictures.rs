@@ -1,7 +1,9 @@
 //! The title screen and the pause menu as a player sees them, in a window of 1920 × 1080,
-//! where a pixel of the pictures is a square of 6 × 6, and the title screen also in one of
-//! 3840 × 2160, where it is 12 × 12. The pictures are written to `target/sprite-game/` for a
-//! look. Without a GPU the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
+//! where a pixel of the pictures is a square of 6 × 6, the title screen also in one of
+//! 3840 × 2160, where it is 12 × 12, and the pause menu in one of 1440 × 810, where it is 4 × 4
+//! with a black border around the view. The menus are in the pixels of the view. The pictures
+//! are written to `target/sprite-game/` for a look. Without a GPU the tests are skipped, unless
+//! `VIBE_REQUIRE_GPU` is set.
 
 use std::sync::{Mutex, OnceLock};
 
@@ -9,10 +11,10 @@ use sprite_game::camera::{Drift, DRIFT_SECONDS};
 use sprite_game::field;
 use sprite_game::menus::{FoundMessage, HelpLine, PauseMenu, TitleScreen};
 use sprite_game::pixel_look::{self, linear, DIM};
-use sprite_game::{render_config, ASSETS};
+use sprite_game::{render_config, ASSETS, VIEW};
 use vibe_engine::prelude::*;
 use vibe_engine::render::{HeadlessRenderer, ScreenSize};
-use vibe_engine::ui::{MenuLayout, Rect, ScreenArea};
+use vibe_engine::ui::{MenuArea, MenuLayout, Rect, ScreenArea};
 
 use crate::common::{hold, loaded, on_title, put_hero, tap};
 
@@ -23,6 +25,11 @@ const FULL_HD: ScreenSize = ScreenSize {
 const UHD: ScreenSize = ScreenSize {
     width: 3840,
     height: 2160,
+};
+/// A window in which the view is shown 4 times, from (80, 45), with black around it.
+const SMALLER: ScreenSize = ScreenSize {
+    width: 1440,
+    height: 810,
 };
 
 /// The colours of the menus, as the screen shows them.
@@ -136,6 +143,38 @@ fn the_pause_menu_over_the_meadow() {
 }
 
 #[test]
+fn the_pause_menu_in_a_window_of_1440_by_810() {
+    let mut app = loaded();
+    hold(&mut app, &["ArrowRight"], 30);
+    tap(&mut app, KeyCode::Escape);
+    let Some((scene, paused)) = draw(&mut app, SMALLER, "pause-menu-810p") else {
+        return;
+    };
+    // The view is shown from (80, 45) to (1360, 765). The dark layer and the panel are in it:
+    // the border around it stays black.
+    let view = |x: u32, y: u32| (80..1360).contains(&x) && (45..765).contains(&y);
+    for y in 0..paused.height {
+        for x in 0..paused.width {
+            if !view(x, y) {
+                assert_eq!(paused.at(x, y), [0, 0, 0, 255], "{x}, {y}");
+                continue;
+            }
+            // Each pixel of the view is a square of 4 × 4 of one colour.
+            let corner = paused.at(x - (x - 80) % 4, y - (y - 45) % 4);
+            assert_eq!(paused.at(x, y), corner, "{x}, {y}");
+        }
+    }
+    let panel = panel::<PauseMenu>(&mut app, SMALLER);
+    let beside = (panel.x as u32 - 8, panel.y as u32);
+    let dimmed = blend(SHADOW, DIM, scene.at(beside.0, beside.1));
+    assert!(near(paused.at(beside.0, beside.1), dimmed));
+    expect_only_menu_colours(&paused, panel);
+    let items = layout::<PauseMenu>(&mut app, SMALLER);
+    expect_button(&paused, items[1], 4, [LIT_BORDER, LIT, LIT_LETTERS]);
+    expect_button(&paused, items[2], 4, [BORDER, SHADOW, LETTERS]);
+}
+
+#[test]
 fn the_score_and_the_end_message_in_the_font_of_the_menus() {
     let mut app = loaded();
     hold(&mut app, &["ArrowRight"], 30);
@@ -241,16 +280,27 @@ fn encode(value: f32) -> u8 {
     (value * 255.0).round() as u8
 }
 
-/// The menu with a component, laid out in a window.
+/// The menu with a component, laid out in the view and shown in a window, in pixels of the
+/// window.
 fn laid_out<C: Component>(app: &mut App, screen: ScreenSize) -> MenuLayout {
     let world = app.world_mut();
     let mut menus = world.query_filtered::<&Menu, With<C>>();
     let menu = menus.iter(world).next().expect("the menu");
-    let area = ScreenArea {
+    let window = ScreenArea {
         size: [screen.width, screen.height],
         scale: 1.0,
     };
-    MenuLayout::of(menu, area)
+    let view = FixedView::new(VIEW.0, VIEW.1);
+    let area = MenuArea::of(menu.units, window, Some(view));
+    let layout = MenuLayout::of(menu, area.screen);
+    MenuLayout {
+        panel: area.to_window(layout.panel),
+        items: layout
+            .items
+            .into_iter()
+            .map(|r| area.to_window(r))
+            .collect(),
+    }
 }
 
 fn layout<C: Component>(app: &mut App, screen: ScreenSize) -> Vec<Rect> {

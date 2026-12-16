@@ -66,6 +66,7 @@ pub mod mesh;
 mod mesh_shapes;
 mod object_depth;
 pub mod objects;
+pub mod pixel_layer;
 pub mod shader;
 pub mod shadow;
 pub mod sky;
@@ -144,6 +145,9 @@ pub use tonemapping::{
 
 // Boxes on the screen: the panels and buttons of menus (ADR-0029)
 pub use boxes::{BoxBorder, BoxCounters, BoxDraw, ScreenBoxes};
+
+// A picture in the pixels of a fixed view, shown over the window: menus in view pixels (ADR-0131)
+pub use pixel_layer::PixelLayer;
 
 // Text on the screen and in the world (ADR-0004)
 pub use text::{
