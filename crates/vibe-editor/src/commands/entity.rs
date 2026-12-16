@@ -39,6 +39,18 @@ impl CreateEntityCommand {
         self.components = components;
         self
     }
+
+    /// A command that adds `entity` as it is, with its id, parent and transform, described
+    /// in the history as `description`.
+    #[must_use]
+    pub fn of_entity(description: String, entity: EntityData) -> Self {
+        Self {
+            description,
+            entity_name: entity.name.clone(),
+            components: entity.components.clone(),
+            created_entity: Some(entity),
+        }
+    }
 }
 
 impl Command for CreateEntityCommand {

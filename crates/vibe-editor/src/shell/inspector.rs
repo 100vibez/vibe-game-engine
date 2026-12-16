@@ -15,6 +15,7 @@ mod axes;
 mod components;
 mod drag;
 mod empty;
+mod environment;
 mod fields;
 mod header;
 mod kinds;
@@ -43,6 +44,8 @@ use several::View;
 
 use super::theme::tokens;
 use crate::session::{EditorSession, NewComponent};
+
+pub(super) use environment::{show as show_environment, EnvironmentState};
 
 /// What the Inspector pane remembers between frames.
 pub(super) struct InspectorState {
@@ -197,16 +200,22 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut I
             ui.add_enabled_ui(editable, |ui| fields.view(ui, &view));
         }
     }
-    // A field that is no longer drawn has lost the focus: apply what was typed in it.
-    if !state.text_drawn {
-        if let Some(buffer) = state.text.take() {
-            if !ui.input(|input| input.key_pressed(egui::Key::Escape)) {
-                actions.push(Action::CommitText(buffer.target, buffer.text));
-            }
-        }
-    }
+    commit_left_text(&ui, state, &mut actions);
     for action in actions {
         apply(action, session);
+    }
+}
+
+/// A field that is no longer drawn has lost the focus: what was typed in it is applied,
+/// unless Escape was pressed.
+fn commit_left_text(ui: &egui::Ui, state: &mut InspectorState, actions: &mut Vec<Action>) {
+    if state.text_drawn {
+        return;
+    }
+    if let Some(buffer) = state.text.take() {
+        if !ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+            actions.push(Action::CommitText(buffer.target, buffer.text));
+        }
     }
 }
 

@@ -35,6 +35,7 @@ pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, view: &View) {
             reset: true,
             ..Menu::default()
         },
+        link: None,
     };
     let choice = section(ui, &header, |ui| {
         for (part, name, rate) in ROWS {

@@ -17,6 +17,12 @@ const HINT_WIDTH: f32 = 240.0;
 pub(super) fn nothing_selected(ui: &mut egui::Ui) {
     let hint = "Select an entity in the Viewport or the Hierarchy to see and change its \
                 components.";
+    state(ui, icons::SELECT_HINT, "Nothing selected", hint);
+}
+
+/// An empty state (`docs/editor/design.md`, "Empty states"): `icon` in a circle, `title` and
+/// `hint`, in the middle of the pane.
+pub(super) fn state(ui: &mut egui::Ui, icon: char, title: &str, hint: &str) {
     let height = CIRCLE_RADIUS * 2.0 + 72.0;
     let top = (ui.available_height() - height) / 2.0;
     ui.vertical_centered(|ui| {
@@ -28,12 +34,12 @@ pub(super) fn nothing_selected(ui: &mut egui::Ui) {
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            icons::SELECT_HINT,
+            icon,
             theme::icon_font(EMPTY_ICON_SIZE, false),
             tokens::TEXT_SECONDARY,
         );
         ui.add_space(tokens::SPACE_12);
-        ui.label(egui::RichText::new("Nothing selected").heading());
+        ui.label(egui::RichText::new(title).heading());
         ui.add_space(tokens::SPACE_4);
         let width = (ui.available_width() - tokens::SPACE_24 * 2.0).clamp(80.0, HINT_WIDTH);
         ui.scope(|ui| {

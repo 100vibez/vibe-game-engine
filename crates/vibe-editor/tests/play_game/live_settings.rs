@@ -1,5 +1,6 @@
 //! The settings of the scene and the render settings of the project reach the game in the
-//! Viewport during Play (REQ-EDITOR-267).
+//! Viewport during Play (REQ-EDITOR-267), also when they are changed in the Environment pane
+//! (REQ-EDITOR-270).
 //!
 //! The game is `viewport::program_for_the_viewport`, which writes each edit that it gets into
 //! `edits.txt` and the render settings into `render_choices.txt`; the game's side is
@@ -7,10 +8,14 @@
 
 use std::time::{Duration, Instant};
 
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+
 use serde_json::{json, Value};
 use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_editor::session::{EditorSession, NoticeLevel};
+use vibe_editor::shell::{install_theme, EditorShell};
 use vibe_engine::renderer::RenderChoices;
 use vibe_scene::{ComponentData, EntityData};
 
@@ -138,5 +143,44 @@ fn req_editor_267_with_the_game_in_its_own_window_a_notice_says_the_next_play() 
         .find(|notice| notice.level == NoticeLevel::Info);
     let told = told.expect("a notice").message.clone();
     assert!(told.contains("next Play"), "{told}");
+    assert!(session.stop());
+}
+
+/// Scrolls the pane to the widget `label` and clicks it.
+fn click(harness: &mut Harness<'static, EditorShell>, label: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run();
+    harness.get_by_label(label).click();
+    harness.run();
+}
+
+// REQ-EDITOR-270, criterion 3
+#[test]
+fn req_editor_270_fog_added_and_changed_in_the_environment_pane_reaches_the_game() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, _) = session_with_lamp(&dir);
+    let session = play_in_viewport(session);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 720.0))
+        .with_context_setup(install_theme)
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(session),
+        );
+    harness.run();
+    click(&mut harness, "Environment");
+
+    click(&mut harness, "Add Fog");
+    let label = "Fog Settings Density";
+    click(&mut harness, label);
+    harness.get_by_label(label).type_text("0.08");
+    harness.run();
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+
+    let session = &mut harness.state_mut().session;
+    let got = wait_for_edits(session, 2);
+    assert_eq!(got[0].settings["FogSettings"]["enabled"], json!(true));
+    assert_eq!(got[1].settings["FogSettings"]["density"], json!(0.08));
     assert!(session.stop());
 }

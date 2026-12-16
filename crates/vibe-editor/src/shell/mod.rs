@@ -95,6 +95,7 @@ pub struct EditorShell {
     hierarchy: hierarchy::HierarchyState,
     assets: assets::AssetsState,
     inspector: inspector::InspectorState,
+    environment: inspector::EnvironmentState,
     console: ConsoleLog,
     dialogs: dialogs::DialogsState,
     /// The list of tasks and the toasts (`notifications`).
@@ -119,6 +120,7 @@ impl EditorShell {
             hierarchy: hierarchy::HierarchyState::default(),
             assets: assets::AssetsState::default(),
             inspector: inspector::InspectorState::default(),
+            environment: inspector::EnvironmentState::default(),
             console: ConsoleLog::default(),
             dialogs: dialogs::DialogsState::default(),
             notifications: notifications::NotificationsState::default(),
@@ -179,6 +181,7 @@ impl EditorShell {
                 hierarchy: &mut self.hierarchy,
                 assets: &mut self.assets,
                 inspector: &mut self.inspector,
+                environment: &mut self.environment,
                 console: &mut self.console,
             };
             self.tree.ui(&mut behavior, ui);

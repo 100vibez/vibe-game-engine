@@ -6,6 +6,7 @@ use std::path::{Component, Path};
 use uuid::Uuid;
 use vibe_scene::{
     ComponentData, ComponentRegistry, ComponentType, ComponentTypes, COMPONENT_TYPES_FILE,
+    SCENE_SETTINGS,
 };
 
 use super::{EditorSession, NewComponent, NoticeLevel};
@@ -70,8 +71,9 @@ impl EditorSession {
     }
 
     /// The described components that can be added to an entity, by name: those that it
-    /// does not have and that are not one of [`NewComponent::ALL`]. Empty when the active
-    /// scene has no such entity.
+    /// does not have and that are not one of [`NewComponent::ALL`] or a setting of the scene
+    /// ([`SCENE_SETTINGS`], which the Environment pane adds: REQ-EDITOR-271). Empty when the
+    /// active scene has no such entity.
     #[must_use]
     pub fn addable_game_components(&self, entity_id: Uuid) -> Vec<String> {
         let entity = self
@@ -80,7 +82,9 @@ impl EditorSession {
         let Some(entity) = entity else {
             return Vec::new();
         };
-        let built_in = |name: &str| NewComponent::ALL.iter().any(|c| c.name() == name);
+        let built_in = |name: &str| {
+            NewComponent::ALL.iter().any(|c| c.name() == name) || SCENE_SETTINGS.contains(&name)
+        };
         self.component_types
             .components
             .iter()
