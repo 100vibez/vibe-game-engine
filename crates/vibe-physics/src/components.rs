@@ -7,10 +7,6 @@ use glam::Vec2;
 #[cfg(dim3)]
 use glam::Vec3;
 
-// =============================================================================
-// RigidBody (shared across dimensions)
-// =============================================================================
-
 /// Rigid body type determining how an entity participates in physics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum RigidBodyType {
@@ -26,10 +22,7 @@ pub enum RigidBodyType {
     KinematicVelocityBased,
 }
 
-// =============================================================================
-// 2D Components
-// =============================================================================
-
+// ---- 2D Components ----
 #[cfg(dim2)]
 mod dim2 {
     use super::{Deserialize, Serialize, Vec2};
@@ -90,6 +83,10 @@ mod dim2 {
         pub restitution: f32,
         /// Density for mass computation (kg/m²).
         pub density: f32,
+        /// Whether a contact of this collider that starts with force sends a `ContactImpact`.
+        pub impact_events: bool,
+        /// The impulse along the normal, in N·s, above which a contact starts with force.
+        pub impact_threshold: f32,
     }
 
     impl Default for Collider {
@@ -100,6 +97,8 @@ mod dim2 {
                 friction: 0.5,
                 restitution: 0.0,
                 density: 1.0,
+                impact_events: false,
+                impact_threshold: 0.5,
             }
         }
     }
@@ -251,10 +250,7 @@ mod dim2 {
     }
 }
 
-// =============================================================================
-// 3D Components
-// =============================================================================
-
+// ---- 3D Components ----
 #[cfg(dim3)]
 mod dim3 {
     use super::{Deserialize, Serialize, Vec3};
@@ -274,6 +270,10 @@ mod dim3 {
         pub restitution: f32,
         /// Density for mass computation (kg/m³).
         pub density: f32,
+        /// Whether a contact of this collider that starts with force sends a `ContactImpact`.
+        pub impact_events: bool,
+        /// The impulse along the normal, in N·s, above which a contact starts with force.
+        pub impact_threshold: f32,
     }
 
     impl Default for Collider {
@@ -284,6 +284,8 @@ mod dim3 {
                 friction: 0.5,
                 restitution: 0.0,
                 density: 1.0,
+                impact_events: false,
+                impact_threshold: 0.5,
             }
         }
     }
@@ -468,10 +470,7 @@ mod dim3 {
     }
 }
 
-// =============================================================================
-// Shared Components (dimension-agnostic)
-// =============================================================================
-
+// ---- Shared Components (dimension-agnostic) ----
 /// Gravity scale for per-entity gravity modification.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GravityScale(pub f32);
@@ -555,6 +554,7 @@ pub use dim3::*;
 #[cfg(dim3)]
 pub use model_shape::{CookError, CookedShape, MeshOfModel, ModelShape, ModelShapeState};
 
+mod collider_impacts;
 #[cfg(dim3)]
 mod collider_shape;
 #[cfg(dim3)]

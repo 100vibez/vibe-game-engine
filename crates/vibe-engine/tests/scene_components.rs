@@ -89,6 +89,31 @@ fn req_scene_003_a_body_and_a_collider_of_a_scene_file_are_spawned() {
     assert!(matches!(floor.shape, ColliderShape::Sphere { radius } if radius == 2.0));
 }
 
+/// REQ-PHYS-032, criterion 9: the impacts of a collider are read from a scene, and the
+/// editor is told the unit of the threshold.
+#[test]
+fn req_phys_032_a_scene_file_has_the_impacts_of_a_collider() {
+    let mut scene = SceneDocument::from_json(TWO_BODIES).expect("the scene is read");
+    let impacts = json!({ "shape": { "Sphere": { "radius": 1.0 } }, "impact_events": true, "impact_threshold": 2.0 });
+    scene.entities[0]
+        .components
+        .insert("Collider".to_owned(), impacts.into());
+    let mut world = world();
+    SceneSpawner::spawn_reporting(&mut world, &scene).expect("the scene spawns");
+    let ids = world.resource::<EntityIdMap>().clone();
+    let entity = |index: usize| ids.get_entity(scene.entities[index].id).expect("spawned");
+    let collider = world.get::<Collider>(entity(0)).expect("a collider");
+    assert!(collider.impact_events);
+    assert_eq!(collider.impact_threshold, 2.0);
+    let left_out = world.get::<Collider>(entity(1)).expect("a collider");
+    assert!(!left_out.impact_events);
+    assert_eq!(left_out.impact_threshold, 0.5);
+
+    let types = component_registry().component_types();
+    let collider = types.get("Collider").expect("described");
+    assert_eq!(collider.unit_of("impact_threshold"), Some("N·s"));
+}
+
 #[test]
 fn req_scene_003_every_body_type_of_the_builder_spawns_as_that_type() {
     let cases = [

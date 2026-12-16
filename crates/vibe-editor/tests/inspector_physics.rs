@@ -205,6 +205,30 @@ fn req_editor_072_the_surface_and_the_sensor_switch_are_changed() {
     assert_eq!(undo_count(&harness), created() + 4);
 }
 
+/// REQ-PHYS-032: a collider asks for the contacts that start with force, from a threshold of
+/// impulse that is not below zero.
+#[test]
+fn req_phys_032_the_impacts_of_a_collider_are_changed() {
+    let dir = TempDir::new().expect("temp dir");
+    let shape = json!({ "Sphere": { "radius": 0.5 } });
+    let mut harness = shell_with(&dir, "Collider", json!({ "shape": shape }));
+    assert_eq!(number(&harness, "Collider Impact Threshold"), 0.5);
+
+    click(&mut harness, "Collider Impact Events");
+    type_number(&mut harness, "Collider Impact Threshold", "2");
+    let (world, entity, warnings) = spawn(&harness);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let collider = world.get::<Collider>(entity).expect("a collider");
+    assert!(collider.impact_events);
+    assert_eq!(collider.impact_threshold, 2.0);
+
+    type_number(&mut harness, "Collider Impact Threshold", "-1");
+    let (world, entity, _) = spawn(&harness);
+    let collider = world.get::<Collider>(entity).expect("a collider");
+    assert_eq!(collider.impact_threshold, 0.0, "at least 0");
+    assert_eq!(undo_count(&harness), created() + 3);
+}
+
 #[test]
 fn req_editor_072_a_field_that_is_left_out_shows_its_default() {
     let dir = TempDir::new().expect("temp dir");
@@ -356,6 +380,10 @@ fn req_phys_007_add_component_offers_the_components_of_the_physics_in_2d() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with(&dir, "RigidBody", json!("Dynamic"));
 
+    // The tile colliders first: the section of the collider, which is taller, would push the
+    // button out of view.
+    search_to_add(&mut harness, "tile colliders");
+    click(&mut harness, "Tile Colliders");
     search_to_add(&mut harness, "2d");
     for shown in [
         "Rigid Body 2D",
@@ -372,8 +400,6 @@ fn req_phys_007_add_component_offers_the_components_of_the_physics_in_2d() {
         harness.get_by_label(shown);
     }
     click(&mut harness, "Collider 2D");
-    search_to_add(&mut harness, "tile colliders");
-    click(&mut harness, "Tile Colliders");
 
     // A circle is a shape of 2D only.
     let collider = component(&harness, "Collider2d");

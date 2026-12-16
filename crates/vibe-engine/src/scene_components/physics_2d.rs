@@ -57,6 +57,8 @@ pub fn register_physics_2d(registry: &mut ComponentRegistry) {
     registry.register::<Ccd>("Ccd2d");
     registry.describe(ComponentType::of::<Ccd>("Ccd2d"));
     registry.register_with_defaults::<Collider>("Collider2d");
+    let collider = ComponentType::of::<Collider>("Collider2d");
+    registry.describe(super::impacts(collider));
     registry.extent::<Collider>(extent_of_collider);
     registry.register_with_defaults::<CharacterController>("CharacterController2d");
     registry.register_with_defaults::<Velocity>("Velocity2d");

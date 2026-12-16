@@ -64,6 +64,8 @@
       "default": {
         "density": 1.0,
         "friction": 0.5,
+        "impact_events": false,
+        "impact_threshold": 0.5,
         "restitution": 0.0,
         "sensor": false,
         "shape": {
@@ -71,6 +73,9 @@
             "radius": 0.5
           }
         }
+      },
+      "units": {
+        "impact_threshold": "N·s"
       }
     },
     {

@@ -76,3 +76,36 @@ impl CollisionStopped {
         }
     }
 }
+
+#[cfg(dim2)]
+type Vector = glam::Vec2;
+#[cfg(dim3)]
+type Vector = glam::Vec3;
+
+/// Event sent when two colliders meet with force (REQ-PHYS-032): in the step in which the
+/// impulse between them first goes above the threshold of one of them. Only a collider with
+/// `impact_events` asks for it; of two that ask, the lower threshold counts.
+///
+/// One pair gives at most one event in a step, for all its contacts together. It gives
+/// another only after a step in which its impulse was at or below the threshold, or in which
+/// it did not touch: a body that lands and then lies still gives one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ContactImpact {
+    /// The entity of the first collider.
+    pub entity_a: Entity,
+    /// The entity of the second collider.
+    pub entity_b: Entity,
+    /// Where the two touch, in the world, after the step: at the contact of the pair that
+    /// pushed hardest.
+    pub point: Vector,
+    /// The normal at that contact, of length one, from `entity_a` toward `entity_b`.
+    pub normal: Vector,
+    /// The impulse that the two gave each other along their normals in the step, in N·s
+    /// (kg·m/s), summed over all their contacts; it is never negative. It is the momentum
+    /// that the contact took away, including the weight that it held in the step.
+    pub impulse: f32,
+    /// How fast the two surfaces came toward each other at `point` along `normal` before the
+    /// step, in m/s, with the rotation of each body. Above zero when they came closer.
+    pub relative_speed: f32,
+}
+vibe_core::event!(ContactImpact);

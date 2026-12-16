@@ -1,6 +1,6 @@
 //! Physics world resource wrapping Rapier.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use vibe_core::ecs::Entity;
 
 use crate::rapier::prelude::*;
@@ -37,6 +37,11 @@ pub struct PhysicsWorld {
     pub(crate) before_step: Vec<crate::step_poses::BeforeStep>,
     // The entities that the last step recorded in `vibe_core::StepPoses`.
     pub(crate) recorded: Vec<Entity>,
+
+    // The colliders that ask for `ContactImpact`, and the pairs whose impulse was above
+    // their threshold in the last step (REQ-PHYS-032).
+    pub(crate) impact_colliders: HashSet<ColliderHandle>,
+    pub(crate) pressed: HashSet<(ColliderHandle, ColliderHandle)>,
 
     // The one-way colliders with their normals, and the bodies that pass them (REQ-PHYS-031).
     #[cfg(dim2)]
@@ -76,6 +81,8 @@ impl PhysicsWorld {
             seen_velocities: HashMap::new(),
             before_step: Vec::new(),
             recorded: Vec::new(),
+            impact_colliders: HashSet::new(),
+            pressed: HashSet::new(),
             #[cfg(dim2)]
             one_way: HashMap::new(),
             #[cfg(dim2)]
@@ -140,6 +147,7 @@ impl PhysicsWorld {
             return false;
         };
         self.collider_to_entity.remove(&handle);
+        self.impact_colliders.remove(&handle);
         self.forget_if_empty(entity);
         self.colliders.remove(
             handle,

@@ -56,6 +56,7 @@ pub fn component_registry() -> ComponentRegistry {
     let mut registry = ComponentRegistry::with_builtins();
     registry.register::<RigidBodyType>("RigidBody");
     registry.register_with_defaults::<Collider>("Collider");
+    registry.describe(impacts(ComponentType::of::<Collider>("Collider")));
     registry.register_with_defaults::<CharacterController>("CharacterController");
     registry.register::<crate::ui::Menu>("Menu");
     registry.register_with_defaults::<SpriteAnimation>("SpriteAnimation");
@@ -76,6 +77,11 @@ pub fn component_registry() -> ComponentRegistry {
     registry.describe(surface.field("file", FieldKind::asset(&["vsurface"])));
     register_body_settings(&mut registry);
     registry
+}
+
+/// The unit of the threshold of the impacts of a collider (REQ-PHYS-032), in 3D and 2D.
+pub(crate) fn impacts(collider: ComponentType) -> ComponentType {
+    collider.unit("impact_threshold", "N·s")
 }
 
 /// The physics components that set how a body moves and what it touches (REQ-SCENE-043).
