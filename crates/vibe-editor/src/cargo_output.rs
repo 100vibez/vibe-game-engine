@@ -62,6 +62,24 @@ pub fn compiling_package(text: &str) -> Option<&str> {
     rest.split_whitespace().next()
 }
 
+/// Whether a line of Cargo says that a unit compiles: a status line `Compiling` on the error
+/// output, or a message `compiler-artifact` with `"fresh": false` on the standard output. A
+/// build that writes neither found everything up to date (REQ-EDITOR-274).
+#[must_use]
+pub fn compiles_a_unit(text: &str) -> bool {
+    if compiling_package(text).is_some() {
+        return true;
+    }
+    if !text.starts_with('{') {
+        return false;
+    }
+    let Ok(message) = serde_json::from_str::<serde_json::Value>(text) else {
+        return false;
+    };
+    let artifact = message.get("reason").and_then(|r| r.as_str()) == Some("compiler-artifact");
+    artifact && message.get("fresh").and_then(serde_json::Value::as_bool) == Some(false)
+}
+
 /// Whether a status line of Cargo says that it waits for another Cargo, which holds the
 /// lock of the build folder or of the package cache.
 #[must_use]
@@ -168,6 +186,24 @@ pub(crate) mod tests {
     pub(crate) fn env_of(command: &Command, name: &str) -> Option<String> {
         let found = command.get_envs().find(|(key, _)| *key == name);
         found.and_then(|(_, value)| Some(value?.to_string_lossy().into_owned()))
+    }
+
+    #[test]
+    fn req_editor_274_cargo_says_whether_a_unit_compiled() {
+        assert!(compiles_a_unit("   Compiling game v0.1.0 (/games/game)"));
+        let artifact = r#"{"reason":"compiler-artifact","target":{"name":"game"},"fresh":false}"#;
+        assert!(compiles_a_unit(artifact));
+        let fresh = r#"{"reason":"compiler-artifact","target":{"name":"game"},"fresh":true}"#;
+        assert!(!compiles_a_unit(fresh));
+        assert!(!compiles_a_unit(
+            r#"{"reason":"build-finished","success":true}"#
+        ));
+        assert!(!compiles_a_unit(
+            "    Finished `dev` profile [unoptimized] target(s) in 0.21s"
+        ));
+        assert!(!compiles_a_unit(
+            "    Blocking waiting for file lock on build directory"
+        ));
     }
 
     #[test]

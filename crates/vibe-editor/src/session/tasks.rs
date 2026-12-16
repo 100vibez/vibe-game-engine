@@ -80,6 +80,8 @@ struct BackgroundTask {
     /// From when the status bar shows it: work of the session's own that ends within
     /// [`QUIET_TIME`] is never shown, so that it does not make the status bar flicker.
     shown_from: Instant,
+    /// Kept out of the status bar until [`TaskList::show`], whatever `shown_from` says.
+    held: bool,
     cancellable: bool,
 }
 
@@ -134,9 +136,26 @@ impl TaskList {
             units: None,
             started,
             shown_from: started + quiet,
+            held: false,
             cancellable,
         });
         id
+    }
+
+    /// Keeps the task `id` out of the status bar until [`TaskList::show`]: work that may
+    /// turn out to have nothing to do (REQ-EDITOR-274).
+    pub(super) fn hold(&mut self, id: TaskId) {
+        if let Some(task) = self.background.iter_mut().find(|task| task.id == id) {
+            task.held = true;
+        }
+    }
+
+    /// Lets the status bar show the task `id` that [`TaskList::hold`] kept out, from the
+    /// time that it was started with.
+    pub(super) fn show(&mut self, id: TaskId) {
+        if let Some(task) = self.background.iter_mut().find(|task| task.id == id) {
+            task.held = false;
+        }
     }
 
     /// Changes the stage, what it works on and the units of the task `id`; `None` keeps
@@ -201,7 +220,7 @@ impl EditorSession {
             }
         });
         let background = self.task_list.background.iter();
-        let shown = background.filter(|task| task.shown_from <= now);
+        let shown = background.filter(|task| !task.held && task.shown_from <= now);
         game.into_iter()
             .chain(shown.map(|task| task.status(now)))
             .collect()
