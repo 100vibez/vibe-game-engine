@@ -37,8 +37,7 @@ const SURFACE: [(&str, RangeInclusive<f64>); 3] = [
     ("density", 0.0..=f64::MAX),
 ];
 /// The impulse above which a contact of a collider that asks for impacts starts with force.
-const IMPACT_THRESHOLD: (&str, f64, RangeInclusive<f64>) =
-    ("impact_threshold", FINE_SPEED, 0.0..=f64::MAX);
+const IMPACT_THRESHOLD: (&str, RangeInclusive<f64>) = ("impact_threshold", 0.0..=f64::MAX);
 
 /// A new value, and the drag that it belongs to.
 type Change = (Value, Option<Uuid>);
@@ -95,8 +94,8 @@ pub(super) fn collider(
         surface_row(component, fields, ui, (key, value_of(key)), range);
     }
     component.row(fields, ui, "impact_events", value_of("impact_events"));
-    let (key, speed, range) = IMPACT_THRESHOLD;
-    surface_row(component, fields, ui, (key, value_of(key)), speed, range);
+    let (key, range) = IMPACT_THRESHOLD;
+    surface_row(component, fields, ui, (key, value_of(key)), range);
     // What the type does not have is shown like the values of any other component.
     for (key, value) in values.iter().filter(|(key, _)| defaults.get(key).is_none()) {
         component.row(fields, ui, key, value);
