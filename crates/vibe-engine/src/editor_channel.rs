@@ -42,8 +42,8 @@
 //!    of the scene with a mesh or a sprite is, [`ToEditor::Places`]; so the editor draws its
 //!    gizmo over the game, and finds what a click hits (ADR-0130).
 //! 10. The game ends when the editor closes the channel, or the editor ends the game. When a
-//!    system of the game asks to end ([`EndRequest`](vibe_core::EndRequest)), the game ends
-//!    after that frame; the editor sees its program end and leaves Play (REQ-CORE-024).
+//!     system of the game asks to end ([`EndRequest`](vibe_core::EndRequest)), the game
+//!     ends after that frame; the editor sees its program end and leaves Play (REQ-CORE-024).
 
 mod chosen;
 mod edits;

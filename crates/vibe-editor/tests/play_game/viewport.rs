@@ -147,11 +147,7 @@ fn connect() -> Option<Link<ToEditor, ToGame>> {
 /// restart on a line of [`RESTARTS`], and the name of each file that changed on a line of
 /// [`CHANGED`].
 fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
-    let mut inputs = std::fs::File::create(INPUTS).expect("the file of the inputs");
-    let mut edits = std::fs::File::create(EDITS).expect("the file of the edits");
-    let mut choices = std::fs::File::create(RENDER_CHOICES).expect("the file of the choices");
-    let mut restarts = std::fs::File::create(RESTARTS).expect("the file of the restarts");
-    let mut changed = std::fs::File::create(CHANGED).expect("the file of the changes");
+    let mut records = Records::create();
     let mut frames = None;
     let mut world = World::of_scene();
     loop {
@@ -179,28 +175,53 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
                 hand_over(link, (frames.as_ref(), &world), 1 - slot);
             }
             ToGame::Watch(_) | ToGame::AskPlaces => world.follow(link, message),
-            ToGame::Input(report) => {
-                writeln!(inputs, "{report:?}").expect("written");
-            }
-            ToGame::RenderChoices(got) => {
-                let line = serde_json::to_string(&got).expect("the choices are written");
-                writeln!(choices, "{line}").expect("written");
-            }
-            ToGame::Edit(edit) => {
-                let line = serde_json::to_string(&edit).expect("the edit is written");
-                writeln!(edits, "{line}").expect("written");
-            }
-            ToGame::AssetChanged { path } => {
-                writeln!(changed, "{path}").expect("written");
-            }
-            ToGame::Restart(scene) => {
-                let line = serde_json::to_string(&scene).expect("the scene is written");
-                writeln!(restarts, "{line}").expect("written");
-            }
             // Its frames are in a file, which the editor copies and returns at once.
             ToGame::Stores(_) | ToGame::Refused { .. } => {}
+            other => records.write(other),
         }
     }
+}
+
+/// The files into which the games write what the editor sends them, for the tests to read.
+struct Records {
+    inputs: std::fs::File,
+    edits: std::fs::File,
+    choices: std::fs::File,
+    restarts: std::fs::File,
+    changed: std::fs::File,
+}
+
+impl Records {
+    /// Makes the files, empty.
+    fn create() -> Self {
+        let file = |name: &str| std::fs::File::create(name).expect("a file of the records");
+        Self {
+            inputs: file(INPUTS),
+            edits: file(EDITS),
+            choices: file(RENDER_CHOICES),
+            restarts: file(RESTARTS),
+            changed: file(CHANGED),
+        }
+    }
+
+    /// Writes `message` into its file, as a line: the input as the game reads it, the rest
+    /// as JSON or the path that changed.
+    fn write(&mut self, message: ToGame) {
+        match message {
+            ToGame::Input(report) => writeln!(self.inputs, "{report:?}"),
+            ToGame::RenderChoices(got) => writeln!(self.choices, "{}", to_line(&got)),
+            ToGame::Edit(edit) => writeln!(self.edits, "{}", to_line(&edit)),
+            ToGame::AssetChanged { path } => writeln!(self.changed, "{path}"),
+            ToGame::Restart(scene) => writeln!(self.restarts, "{}", to_line(&scene)),
+            _ => Ok(()),
+        }
+        .expect("written");
+    }
+}
+
+/// `value` as one line of JSON.
+fn to_line(value: &impl serde::Serialize) -> String {
+    serde_json::to_string(value).expect("written as JSON")
 }
 
 /// A file of two frames of [`COLOUR`] at the size, as `FrameStore::File` describes it.
