@@ -90,7 +90,7 @@ The known limitations of each area are listed at the end of its page in `docs/ed
 
 ## Known debts
 
-- A model file is read twice: by the engine for the picture, and by the editor for the hit test. The editor's own viewport reads neither again when the file changes on disk; only the game in the Viewport is told of a changed file (REQ-EDITOR-269). Fonts, sprite sheets and the tiles of tile maps are not read again by the game either.
+- A model file is read twice: by the engine for the picture, and by the editor for the hit test. The editor's own viewport reads neither again when the file changes on disk; only the game in the Viewport is told of a changed file (REQ-EDITOR-269). Fonts, sprite sheets, the tiles of tile maps and `.vsurface` files are not read again by the game either (#1013).
 - The length of functions is checked by `scripts/code_standards.py` in CI, against its baseline, although the workspace allows the clippy lint `too_many_lines` for normal builds.
 - Line coverage of the crate, first measured on 2026-12-05: 91.6 % of 9225 lines. It is reported nightly and has no gate.
 
