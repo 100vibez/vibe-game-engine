@@ -329,6 +329,13 @@ impl SkyMaps {
         &self.table
     }
 
+    /// The light of the sky on matt surfaces: for each direction, the irradiance of a surface
+    /// that faces it, divided by pi.
+    #[must_use]
+    pub fn matt(&self) -> &Arc<TextureView> {
+        &self.matt.view
+    }
+
     /// The sky in mirrors of rising roughness, one for each level.
     #[must_use]
     pub fn mirrored(&self) -> &Arc<TextureView> {

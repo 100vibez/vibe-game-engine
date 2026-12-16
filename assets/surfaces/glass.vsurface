@@ -1,0 +1,20 @@
+# Glass: a bottle of 8 cm across (ADR-0124): the bending modes of a cylindrical shell from
+# 1.65 kHz and two of its bottom. The loss factor of glass is about 0.0006 to 0.002.
+
+[impact]
+modes = "shell"
+fundamental = 1650.0
+size = 0.08
+count = 8
+damping = 5.0
+internal_friction = 0.0008
+rolloff = 0.9
+twins = 0.0035
+contact = 0.00009
+detune = 0.1
+
+# The tick of the contact: high and very short.
+[impact.click]
+level = 0.2
+frequency = 7000.0
+length = 0.0015

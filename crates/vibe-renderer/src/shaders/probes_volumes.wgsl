@@ -2,6 +2,36 @@
 // `light_from_probes`; `probes_grid.wgsl` is the other. Joined with probes.wgsl and
 // probe_common.wgsl.
 
+/// The first two volumes that cover a place, densest first, and their weights. A volume
+/// that is not there has the number of volumes, and the weight 1: then the grid is read.
+struct CoveringVolumes {
+    chosen: vec2<u32>,
+    weights: vec2<f32>,
+}
+
+fn covering_volumes(position: vec3<f32>) -> CoveringVolumes {
+    let count = min(probe_grid.volume_count, MAX_PROBE_VOLUMES);
+    var covering = CoveringVolumes(vec2<u32>(count), vec2<f32>(1.0));
+    for (var v = 0u; v < count; v = v + 1u) {
+        let weight = probe_volume_weight(probe_volumes[v], position);
+        if weight <= 0.0 {
+            continue;
+        }
+        if covering.chosen.x == count {
+            covering.chosen.x = v;
+            covering.weights.x = weight;
+            if weight >= 1.0 {
+                break;
+            }
+        } else {
+            covering.chosen.y = v;
+            covering.weights.y = weight;
+            break;
+        }
+    }
+    return covering;
+}
+
 /// Light that arrives at a surface from around two directions.
 ///
 /// The volumes count first, densest first, each as far as it covers the place and as far as
@@ -20,25 +50,9 @@ fn light_from_probes(
     // The first two volumes that cover the place. Only their weights are computed here, so
     // that the probes are read outside of the loop.
     let count = min(probe_grid.volume_count, MAX_PROBE_VOLUMES);
-    var chosen = vec2<u32>(count);
-    var weights = vec2<f32>(1.0);
-    for (var v = 0u; v < count; v = v + 1u) {
-        let weight = probe_volume_weight(probe_volumes[v], position);
-        if weight <= 0.0 {
-            continue;
-        }
-        if chosen.x == count {
-            chosen.x = v;
-            weights.x = weight;
-            if weight >= 1.0 {
-                break;
-            }
-        } else {
-            chosen.y = v;
-            weights.y = weight;
-            break;
-        }
-    }
+    let covering = covering_volumes(position);
+    let chosen = covering.chosen;
+    let weights = covering.weights;
     let near = light_in_cage(cage_of(chosen.x), position, normal, to_viewer, first_place, second_place, both);
     let share = weights.x * near.trust;
     if chosen.x == count || share >= 1.0 {

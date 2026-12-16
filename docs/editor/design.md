@@ -218,7 +218,7 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 - **Focus** is a 2 point ring of `accent` around a field or a row, shown when the keyboard moved it.
 - **Hover** lightens to `bg.hover` within 80 ms; nothing moves on hover.
 - **Tooltips** after 500 ms, with the name and the shortcut.
-- **Numbers** are dragged on the field or its label (Shift slower, Ctrl in steps), typed after a click, and accept arithmetic. A drag is one step of undo.
+- **Numbers** are dragged on the field or its label by about a hundredth of their value per point (Shift ten times slower, Ctrl or ⌘ ten times faster; REQ-EDITOR-272), typed after a click, and accept arithmetic. A drag is one step of undo.
 - **Context menus** on every row, tile and section header, with the same items as the menus and their shortcuts.
 - **Shortcuts** as [Keyboard Shortcuts](keyboard-shortcuts.md), plus F7 for Step, F2 for rename, Ctrl+F for the search of the pane under the pointer, and Ctrl+Shift+P for a command palette of every menu item (a later step).
 - **Disabled** controls stay where they are, in `text.disabled`, with a tooltip that says why.

@@ -75,6 +75,7 @@ impl SceneSky {
         passes.set_ibl_bind_group(Arc::clone(maps.light()));
         passes.sky_view = Some(Arc::clone(maps.sky()));
         passes.sky_table = Some(Arc::clone(maps.sky_table()));
+        passes.sky_matt = Some(Arc::clone(maps.matt()));
         passes.ibl_prefilter_view = Some(Arc::clone(maps.mirrored()));
         passes.ibl_prefilter_sampler = Some(Arc::clone(maps.sampler()));
     }

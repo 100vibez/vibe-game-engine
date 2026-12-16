@@ -145,7 +145,7 @@ Light that does not come straight from a light source.
 | HDR sky pictures |  | ✅&nbsp;Yes | `.hdr` files, loaded while the frame waits |
 | Physical atmosphere | Scattering by air and dust, also over distance | ❌&nbsp;No | Step 10. Study |
 | Time of day | Sun from place, date and time | ❌&nbsp;No | Not planned yet |
-| Distance and height fog |  | ✅&nbsp;Yes | Height is not tested |
+| Distance and height fog | Height fog integrated along the ray, lit by the sun (Henyey-Greenstein) and the sky; the sky seen through it | ✅&nbsp;Yes | [REQ-RND-077](../requirements/rendering/REQ-RND-077.md), [REQ-RND-078](../requirements/rendering/REQ-RND-078.md); not shadowed |
 | Volumetric fog and light | Light and shadow in a 3D grid of the view; local volumes | ❌&nbsp;No | Step 10 |
 | Light shafts | In screen space | ❌&nbsp;No | Follows from volumetric light |
 | Clouds | Layers; volumetric | ❌&nbsp;No | Not planned yet |

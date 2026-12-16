@@ -123,6 +123,7 @@ fn remove(world: &mut World) {
         streams: &mut Assets::default(),
         sheets: &mut Assets::default(),
         tiles: &mut Assets::default(),
+        surfaces: &mut Assets::default(),
         model_images: &mut ModelImages::default(),
     };
     assert_eq!(

@@ -85,6 +85,8 @@ The Hierarchy takes the focus with a click in it and keeps it until a click else
 | Drag a row | Hierarchy | Onto the middle of another row: make the entity a child of that entity. Onto the top or the bottom of a row: put the entity before or after it, which a line shows. Onto the empty space: make it the last root |
 | Click the eye of a row | Hierarchy | Hide the entity in the viewport, or show it; on a selected row, every selected entity |
 | Click the lock of a row | Hierarchy | Keep a click in the viewport from selecting the entity, or allow it again; on a selected row, every selected entity |
+| Drag a number field, its name or the letter of its axis | Inspector | Change the number by about a hundredth of its value per point |
+| Shift + drag, Ctrl + drag (Cmd on macOS) | Inspector | Change the number ten times slower, or ten times faster |
 | Right click | Hierarchy, Viewport, Assets | Context menu |
 | Double click | Assets | Open a scene file or a folder |
 | Drag | Assets to viewport | Open a scene, or add a model as an entity |

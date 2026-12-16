@@ -16,6 +16,7 @@ use super::scene::{
 };
 use super::sprites::SpritesInWorld;
 use super::text::WorldTexts;
+use super::volume_light::VolumeLight;
 use crate::feature::{Reads, RenderFeature};
 use crate::game_feature::{Added, GameFeature, Point};
 use crate::pbr::SurfaceShader;
@@ -40,6 +41,9 @@ pub struct FrameFeatures {
     draws_reflection_probes: bool,
     /// Whether surfaces read volumes of probes, from [`Self::read_probe_volumes`] on.
     reads_probe_volumes: bool,
+    /// The light of the probes at each pixel, which the deferred lighting reads when surfaces
+    /// read volumes.
+    volume_light: Option<VolumeLight>,
     /// The air between the camera and the surfaces, when a lit surface reads it.
     air: Option<AirVolume>,
     /// In the place of the surface, when no solid objects are drawn.
@@ -195,11 +199,7 @@ impl FrameFeatures {
             &mut self.contact_shadows,
             (sun.is_some() && contact).then_some(()),
         );
-        let shader = self.update_reflection_probes(config, deferred.is_some());
-        set(
-            &mut self.surface_light,
-            deferred.map(|deferred| SurfaceSettings { deferred, shader }),
-        );
+        let shader = self.update_surface_light(config, deferred);
         set(&mut self.reflections, config.ssr_settings());
         let transparent = config.transparent == Transparent::SortedBlended;
         // The occlusion belongs to the surfaces behind transparent objects.
@@ -211,6 +211,28 @@ impl FrameFeatures {
         let world_text = self.draws_world_text.then_some(blended);
         set(&mut self.world_text, world_text);
         self.update_air(config);
+    }
+
+    /// The lighting of solid surfaces, and the pass before it that reads the probes of a scene
+    /// with volumes for deferred lighting (ADR-0119). Returns the shader of the other surfaces.
+    fn update_surface_light(
+        &mut self,
+        config: &RenderConfig,
+        deferred: Option<bool>,
+    ) -> SurfaceShader {
+        let shader = self.update_reflection_probes(config, deferred.is_some());
+        let screen = deferred == Some(true) && shader.probe_volumes;
+        set(&mut self.volume_light, screen.then_some(()));
+        let solid = SurfaceShader {
+            volume_light: screen,
+            ..shader
+        };
+        let settings = deferred.map(|deferred| SurfaceSettings {
+            deferred,
+            shader: solid,
+        });
+        set(&mut self.surface_light, settings);
+        shader
     }
 
     /// The reflection probes, when a scene has had one and solid surfaces are drawn, and the
@@ -254,6 +276,7 @@ impl FrameFeatures {
             chosen(&mut self.occlusion),
             chosen(&mut self.game_occlusion),
             chosen(&mut self.contact_shadows),
+            chosen(&mut self.volume_light),
             chosen(&mut self.surface_light),
         ]
         .into_iter()
@@ -361,6 +384,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         occlusion: config.occlusion != Occlusion::None,
         probes: config.indirect_light == IndirectLight::Probes,
         probe_volumes: false,
+        volume_light: false,
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
         reflection_probes: false,
     }

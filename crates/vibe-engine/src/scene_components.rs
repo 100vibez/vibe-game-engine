@@ -1,6 +1,6 @@
 //! The component types that a scene of a game can have.
 
-use vibe_audio::{AudioListener, AudioSource};
+use vibe_audio::{AudioListener, AudioSource, Surface};
 use vibe_physics::{
     Ccd, CharacterController, Collider, CollisionGroups, Damping, ExternalForce, GravityScale,
     LockedAxes, RigidBodyType, Velocity,
@@ -31,6 +31,7 @@ pub use physics_2d::register_physics_2d;
 /// | `Parallax` | [`Parallax`]; a field that is left out takes its default |
 /// | `AudioSource` | [`AudioSource`]; a field that is left out takes its default |
 /// | `AudioListener` | [`AudioListener`], written `{}` |
+/// | `Surface` | [`Surface`], the `.vsurface` file of what an entity is made of |
 /// | `Velocity` | [`Velocity`]; a field that is left out takes its default |
 /// | `GravityScale` | [`GravityScale`], written as a number |
 /// | `Damping` | [`Damping`]; a field that is left out takes its default |
@@ -71,6 +72,9 @@ pub fn component_registry() -> ComponentRegistry {
     registry.extent::<Collider>(crate::world_boxes::extent_of_collider);
     registry.register_with_defaults::<AudioSource>("AudioSource");
     registry.register_with_defaults::<AudioListener>("AudioListener");
+    registry.register_with_defaults::<Surface>("Surface");
+    let surface = ComponentType::of::<Surface>("Surface");
+    registry.describe(surface.field("file", FieldKind::asset(&["vsurface"])));
     register_body_settings(&mut registry);
     registry
 }

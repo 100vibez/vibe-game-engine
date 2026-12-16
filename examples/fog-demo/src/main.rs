@@ -231,6 +231,9 @@ fn create_fog_scene() -> SceneDocument {
         end: 60.0,   // For linear mode
         height_falloff: 0.05,
         base_height: 0.0,
+        // The colour of the fog itself: the lights of this scene are not in physical units.
+        lit: false,
+        ..FogSettings::default()
     };
     scene.spawn("Fog").component("FogSettings", &fog).build();
 
