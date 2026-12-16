@@ -2,6 +2,7 @@
 //! samples (ADR-0118).
 
 use serde::{Deserialize, Serialize};
+use vibe_assets::{read_toml, TomlError};
 
 use super::voice::ComputedVoice;
 
@@ -85,7 +86,9 @@ pub struct Variation {
 /// wave at a pitch that can slide, jump and wave, through an envelope and a low-pass filter
 /// (ADR-0118).
 ///
-/// Every field has a default, so a description in a file names only what it changes.
+/// It is the content of a `.vsound` file, TOML ([`parse`](Self::parse)), which an
+/// [`AudioSource`](crate::AudioSource) names and plays as it plays a file. Every field has a
+/// default, so a description in a file names only what it changes.
 /// [`render`](Self::render) gives its samples for a seed, without a sound device; the same
 /// description and seed give the same samples on every machine.
 ///
@@ -171,6 +174,28 @@ impl Default for SoundDescription {
 }
 
 impl SoundDescription {
+    /// The description that `text`, the content of a `.vsound` file, gives. A field that is
+    /// left out takes its default; a value out of its range is kept within it when the sound
+    /// is computed.
+    ///
+    /// ```
+    /// use vibe_audio::{SoundDescription, Wave};
+    ///
+    /// let text = "wave = 'triangle'\npitch = 110.0\n\n[envelope]\nhold = 0.3\n";
+    /// let bass = SoundDescription::parse(text).expect("a description");
+    /// assert_eq!(bass.wave, Wave::Triangle);
+    /// assert_eq!(bass.envelope.hold, 0.3);
+    /// assert_eq!(bass.volume, SoundDescription::default().volume);
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// A [`TomlError`] with the line, when the text is not TOML, names a field that a
+    /// description does not have, or gives a value of the wrong kind.
+    pub fn parse(text: &str) -> Result<Self, TomlError> {
+        read_toml(text)
+    }
+
     /// The samples of one play: mono, `rate` samples per second, from silence at the start
     /// to silence at the end of the release. `seed` draws the variation and the noise: the
     /// same description, seed and rate give the same samples on every machine.

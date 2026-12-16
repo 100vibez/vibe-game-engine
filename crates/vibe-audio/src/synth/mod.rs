@@ -26,7 +26,7 @@ pub(crate) mod impact;
 mod math;
 mod mix;
 mod noise;
-mod random;
+pub(crate) mod random;
 mod resonators;
 mod voice;
 

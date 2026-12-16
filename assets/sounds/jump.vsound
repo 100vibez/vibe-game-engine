@@ -1,0 +1,21 @@
+# A jump: a square wave that rises fast and gets thinner, a little different at each play.
+# The engine computes it while it plays (ADR-0118); every key has a default.
+
+wave = "square"
+pitch = 220.0        # Hz at the start
+slide = 2.5          # octaves per second
+duty_slide = -0.6    # the square gets thinner
+cutoff = 6000.0      # Hz, a low-pass filter
+volume = 0.45
+
+[envelope]
+attack = 0.002
+decay = 0.04
+sustain = 0.7
+hold = 0.12
+release = 0.08
+
+[vary]               # up and down, drawn for each play
+pitch = 1.5          # semitones
+slide = 0.15         # share of the slide
+length = 0.1         # share of the hold

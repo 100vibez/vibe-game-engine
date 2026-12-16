@@ -14,7 +14,7 @@ use glam::Vec3;
 use vibe_assets::{AssetNames, Assets, LoadState};
 use vibe_audio::{
     AudioOutput, AudioOutputKind, AudioPlugin, AudioSettings, AudioSource, AudioSystems, Sound,
-    StreamedSound,
+    SoundDescription, StreamedSound,
 };
 use vibe_core::ecs::{Changed, Entity, Query, Res, ResMut, SystemOrder};
 use vibe_core::{App, CorePlugin, GlobalTransform, Phase, Transform};
@@ -62,14 +62,32 @@ pub fn level_wav(level: f32, seconds: f32) -> Vec<u8> {
 pub struct TestFiles(HashMap<String, Arc<Vec<u8>>>);
 vibe_core::resource!(TestFiles);
 
-/// Puts the sound of each source that changed into its store, decoded or for streaming,
-/// as the engine does on its loading threads. A file that is missing or not a sound fails.
+/// Reads the `.vsound` file of a source into its store, as the engine does on its loading
+/// threads. A file that is missing or wrong fails.
+fn load_description(
+    bytes: Result<Vec<u8>, String>,
+    handle: vibe_assets::Handle<SoundDescription>,
+    descriptions: &mut Assets<SoundDescription>,
+) {
+    if !descriptions.load_state(&handle).is_not_loaded() {
+        return;
+    }
+    let text = bytes.and_then(|bytes| String::from_utf8(bytes).map_err(|e| e.to_string()));
+    match text.and_then(|text| SoundDescription::parse(&text).map_err(|e| e.to_string())) {
+        Ok(description) => drop(descriptions.insert_with_id(handle.id(), description)),
+        Err(reason) => descriptions.set_load_state(&handle, LoadState::Failed(reason)),
+    }
+}
+
+/// Puts the sound of each source that changed into its store, decoded, for streaming or a
+/// description, as the engine does on its loading threads. A file that is missing or not a
+/// sound fails.
 fn load_sounds(
     files: Res<TestFiles>,
     sources: Query<&AudioSource, Changed<AudioSource>>,
     mut names: ResMut<AssetNames>,
-    mut sounds: ResMut<Assets<Sound>>,
-    mut streams: ResMut<Assets<StreamedSound>>,
+    (mut sounds, mut streams): (ResMut<Assets<Sound>>, ResMut<Assets<StreamedSound>>),
+    mut descriptions: ResMut<Assets<SoundDescription>>,
 ) {
     for source in &sources {
         let bytes = files
@@ -77,6 +95,11 @@ fn load_sounds(
             .get(&source.sound)
             .map(|bytes| bytes.as_ref().clone());
         let bytes = bytes.ok_or_else(|| "no such file".to_owned());
+        if source.is_computed() {
+            let handle = names.handle(&source.sound);
+            load_description(bytes, handle, &mut descriptions);
+            continue;
+        }
         if source.streamed {
             let handle = names.handle(&source.sound);
             if streams.load_state(&handle).is_not_loaded() {
@@ -109,6 +132,7 @@ pub fn app(files: &[(&str, Vec<u8>)]) -> App {
     world.insert_resource(AssetNames::default());
     world.insert_resource(Assets::<Sound>::default());
     world.insert_resource(Assets::<StreamedSound>::default());
+    world.insert_resource(Assets::<SoundDescription>::default());
     world.insert_resource(AudioSettings {
         output: AudioOutputKind::Offline { sample_rate: RATE },
         ..AudioSettings::default()

@@ -17,8 +17,9 @@ use crate::volumes::AudioVolumes;
 /// app has already is kept.
 ///
 /// The plugin reads no file. A source plays once its sound is in the asset stores
-/// `Assets<Sound>` or `Assets<StreamedSound>`, which the `AssetPlugin` of `vibe-engine` fills
-/// on its loading threads; `DefaultPlugins` has both plugins.
+/// `Assets<Sound>` or `Assets<StreamedSound>`, or its `.vsound` file in
+/// `Assets<SoundDescription>`, which the `AssetPlugin` of `vibe-engine` fills on its loading
+/// threads; `DefaultPlugins` has both plugins.
 ///
 /// ```
 /// use vibe_audio::AudioPlugin;

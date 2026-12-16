@@ -8,7 +8,10 @@ mod common;
 
 use common::*;
 use vibe_assets::{AssetNames, Assets, Handle, LoadState};
-use vibe_audio::{AudioOutputKind, AudioPlugin, AudioSettings, AudioSource, Sound, StreamedSound};
+use vibe_audio::{
+    AudioOutputKind, AudioPlugin, AudioSettings, AudioSource, Sound, SoundDescription,
+    StreamedSound,
+};
 use vibe_core::{App, CorePlugin};
 
 const LATE: &str = "sounds/late.wav";
@@ -169,6 +172,7 @@ fn req_audio_007_a_name_that_nothing_loads_does_not_wait() {
     world.insert_resource(AssetNames::default());
     world.insert_resource(Assets::<Sound>::default());
     world.insert_resource(Assets::<StreamedSound>::default());
+    world.insert_resource(Assets::<SoundDescription>::default());
     world.insert_resource(AudioSettings {
         output: AudioOutputKind::Offline { sample_rate: RATE },
         ..AudioSettings::default()

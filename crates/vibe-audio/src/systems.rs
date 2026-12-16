@@ -2,7 +2,6 @@
 //! its gains from the world in each frame.
 
 use glam::{Quat, Vec3};
-use rodio::Source;
 use vibe_assets::{AssetNames, Assets};
 use vibe_core::ecs::{
     Changed, DetectChanges, DetectChangesMut, Entity, OptionalRes, Query, Res, ResMut, With,
@@ -12,9 +11,10 @@ use vibe_core::GlobalTransform;
 use crate::components::{AudioListener, AudioSource, Request};
 use crate::output::{AudioOutput, AudioSettings, Said};
 use crate::sound::{Sound, StreamedSound};
-use crate::sounds::{Found, SoundStores};
+use crate::sounds::{Found, Play, SoundStores};
 use crate::spatial::{channel_gains, heard, Heard};
 use crate::volumes::{non_negative, AudioVolumes};
+use crate::SoundDescription;
 
 /// The smallest factor on the speed of a sound. A smaller pitch counts as this.
 pub const SMALLEST_PITCH: f32 = 0.01;
@@ -83,17 +83,22 @@ type Stores<'w> = (
     OptionalRes<'w, AssetNames>,
     OptionalRes<'w, Assets<Sound>>,
     OptionalRes<'w, Assets<StreamedSound>>,
+    OptionalRes<'w, Assets<SoundDescription>>,
 );
 
-/// A sound that waited and is loaded now: its entity, its samples and whether it was paused.
-type Ready = (Entity, Box<dyn Source + Send>, bool);
+/// A sound that waited and is loaded now: its entity, what it plays and whether it was
+/// paused.
+type Ready = (Entity, Play, bool);
 
 /// Starts each sound that was asked to play and whose sound is loaded now, from its
 /// beginning, paused if the game paused it while it waited. A sound that failed or cannot be
 /// loaded, and one whose entity lost its source, no longer waits.
+///
+/// The sounds that start in one frame start in the order of their entities, so that each
+/// computed sound gets the same seed in every run of the same input.
 pub(crate) fn start_waiting(
     mut output: ResMut<AudioOutput>,
-    (names, sounds, streams): Stores<'_>,
+    (names, sounds, streams, descriptions): Stores<'_>,
     volumes: Res<AudioVolumes>,
     listeners: Query<&GlobalTransform, With<AudioListener>>,
     sources: Query<(&AudioSource, Option<&GlobalTransform>)>,
@@ -105,6 +110,7 @@ pub(crate) fn start_waiting(
         names: names.get(),
         sounds: sounds.get(),
         streams: streams.get(),
+        descriptions: descriptions.get(),
     };
     let output = &mut *output;
     if !stores.exist() && !std::mem::replace(&mut output.said.no_stores, true) {
@@ -136,13 +142,14 @@ pub(crate) fn start_waiting(
     if ready.is_empty() {
         return;
     }
+    ready.sort_unstable_by_key(|(entity, ..)| *entity);
     let ear = ear_of(&listeners, &mut output.said);
-    for (entity, samples, paused) in ready {
+    for (entity, play, paused) in ready {
         let Some((source, transform)) = sources.get(entity) else {
             continue;
         };
         let gains = gains_of(source, transform, ear, &volumes);
-        output.start(entity, source, (samples, paused), gains);
+        output.start(entity, source, (play, paused), gains);
     }
 }
 

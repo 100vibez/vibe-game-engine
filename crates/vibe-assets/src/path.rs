@@ -235,7 +235,7 @@ impl AssetType {
             "gltf" | "glb" => Self::Mesh,
             "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" => Self::Texture,
             "vscene" => Self::Scene,
-            "ogg" | "wav" | "mp3" | "flac" => Self::Audio,
+            "ogg" | "wav" | "mp3" | "flac" | "vsound" => Self::Audio,
             _ => Self::Unknown,
         }
     }
@@ -338,6 +338,15 @@ mod tests {
         assert_eq!(AssetType::from_extension("png"), AssetType::Texture);
         assert_eq!(AssetType::from_extension("ogg"), AssetType::Audio);
         assert_eq!(AssetType::from_extension("xyz"), AssetType::Unknown);
+    }
+
+    // REQ-AUDIO-011, criterion 6
+    #[test]
+    fn req_audio_011_a_vsound_file_is_a_sound() {
+        assert_eq!(AssetType::from_extension("vsound"), AssetType::Audio);
+        assert_eq!(AssetType::from_extension("VSOUND"), AssetType::Audio);
+        let of = |path: &str| AssetType::from_path(&AssetPath::new(path));
+        assert_eq!(of("sounds/jump.vsound"), AssetType::Audio);
     }
 
     #[test]

@@ -20,7 +20,8 @@ pub(super) enum AssetKind {
     Texture,
     /// An image of high dynamic range for a sky: `.hdr` or `.exr`.
     Sky,
-    /// A sound: `.ogg`, `.wav`, `.mp3` or `.flac`.
+    /// A sound: `.ogg`, `.wav`, `.mp3` or `.flac`, or a `.vsound` file that describes a sound
+    /// that the engine computes.
     Sound,
     /// A scene: a file whose name ends in `.vscene`.
     Scene,
@@ -38,7 +39,7 @@ impl AssetKind {
             Some("gltf" | "glb") => Self::Model,
             Some("png" | "jpg" | "jpeg") => Self::Texture,
             Some("hdr" | "exr") => Self::Sky,
-            Some("ogg" | "wav" | "mp3" | "flac") => Self::Sound,
+            Some("ogg" | "wav" | "mp3" | "flac" | "vsound") => Self::Sound,
             _ => Self::Other,
         }
     }

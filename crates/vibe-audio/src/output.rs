@@ -6,12 +6,19 @@ use std::sync::{Arc, Mutex};
 
 use rodio::cpal::BufferSize;
 use rodio::mixer::{Mixer, MixerSource};
-use rodio::{DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Player, Source};
+use rodio::{DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Player, SampleRate, Source};
 use vibe_core::ecs::Entity;
 
 use crate::components::AudioSource;
+use crate::computed::Computed;
+use crate::sounds::Play;
+use crate::synth::random::Random;
 use crate::systems::speed_of;
 use crate::voice::{Controls, Voice, STEREO};
+
+/// The seed of the generator of the seeds of the plays: the same for every run, so that the
+/// same input in the same order gives the same sounds.
+const SEEDS: u64 = 0x5EED_5EED_5EED_5EED;
 
 /// Where the engine sends its sounds. The game chooses it with [`AudioSettings`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -87,15 +94,23 @@ pub enum OutputStatus {
 enum Mixing {
     /// The device reads the mixer. Closing the device stops it, so it is kept.
     Device(MixerDeviceSink),
-    /// The program reads the mixer.
-    Offline(Mixer, Mutex<MixerSource>),
+    /// The program reads the mixer at a rate.
+    Offline(Mixer, Mutex<MixerSource>, SampleRate),
 }
 
 impl Mixing {
     fn mixer(&self) -> &Mixer {
         match self {
             Self::Device(device) => device.mixer(),
-            Self::Offline(mixer, _) => mixer,
+            Self::Offline(mixer, ..) => mixer,
+        }
+    }
+
+    /// The samples per second of the mix.
+    fn rate(&self) -> SampleRate {
+        match self {
+            Self::Device(device) => device.config().sample_rate(),
+            Self::Offline(.., rate) => *rate,
         }
     }
 }
@@ -121,6 +136,8 @@ pub struct AudioOutput {
     pub(crate) unplayable: HashSet<String>,
     /// The things that were said once in the log.
     pub(crate) said: Said,
+    /// Draws the seed of each play of a computed sound.
+    seeds: Random,
 }
 vibe_core::resource!(AudioOutput);
 
@@ -142,6 +159,7 @@ impl Default for AudioOutput {
             waiting: HashMap::new(),
             unplayable: HashSet::new(),
             said: Said::default(),
+            seeds: Random::new(SEEDS),
         }
     }
 }
@@ -178,7 +196,7 @@ impl AudioOutput {
     /// The next `frames` frames of an offline output, as pairs of a left and a right sample.
     /// `None` for another output.
     pub fn render(&mut self, frames: usize) -> Option<Vec<[f32; 2]>> {
-        let Some(Mixing::Offline(_, source)) = &self.mixing else {
+        let Some(Mixing::Offline(_, source, _)) = &self.mixing else {
             return None;
         };
         let mut source = source.lock().ok()?;
@@ -210,18 +228,27 @@ impl AudioOutput {
         }
     }
 
-    /// Starts `samples`, the sound of a source, for an entity, or holds it paused. A sound of
-    /// the entity that plays is stopped.
+    /// Starts what a source plays for an entity, or holds it paused. A sound of the entity
+    /// that plays is stopped. A computed sound gets the seed of the source, or the next seed
+    /// of the output.
     pub(crate) fn start(
         &mut self,
         entity: Entity,
         source: &AudioSource,
-        (samples, paused): (Box<dyn Source + Send>, bool),
+        (play, paused): (Play, bool),
         gains: (f32, f32),
     ) {
         self.stop(entity);
         let Some(mixing) = &self.mixing else {
             return;
+        };
+        let samples: Box<dyn Source + Send> = match play {
+            Play::File(samples) => samples,
+            Play::Computed(description) => {
+                let seed = source.seed.unwrap_or_else(|| self.seeds.next_u64());
+                let rate = mixing.rate();
+                Box::new(Computed::new(description, seed, rate, source.looped))
+            }
         };
         let controls = Arc::new(Controls::new(gains, speed_of(source.pitch)));
         let voice = Voice::new(samples, source.spatial, controls.clone());
@@ -303,7 +330,7 @@ fn offline(sample_rate: u32) -> (OutputStatus, Result<Mixing, String>) {
     let (mixer, source) = rodio::mixer::mixer(STEREO, rate);
     (
         OutputStatus::Offline,
-        Ok(Mixing::Offline(mixer, Mutex::new(source))),
+        Ok(Mixing::Offline(mixer, Mutex::new(source), rate)),
     )
 }
 

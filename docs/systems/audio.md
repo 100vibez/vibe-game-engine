@@ -1,6 +1,6 @@
 # Audio
 
-`vibe-audio` plays sounds and music from WAV and Ogg Vorbis files, once or in a loop, with a volume and a pitch, in groups that a game turns up and down, and placed in the world: quieter with distance and from their side. It is built on [rodio](https://github.com/RustAudio/rodio), which no public type of the engine names ([ADR-0027](../decisions/ADR-0027-sound.md)).
+`vibe-audio` plays sounds and music from WAV and Ogg Vorbis files, and sounds that it computes from a `.vsound` file, once or in a loop, with a volume and a pitch, in groups that a game turns up and down, and placed in the world: quieter with distance and from their side. It is built on [rodio](https://github.com/RustAudio/rodio), which no public type of the engine names ([ADR-0027](../decisions/ADR-0027-sound.md)).
 
 This page describes what the crate does today. What is missing is listed in [Not working yet](#not-working-yet).
 
@@ -52,12 +52,13 @@ The file of a sound is an asset of the stores, as models, pictures and fonts are
 |---|---|---|
 | Not streamed | `Assets<Sound>` | The samples of the whole file, decoded on a loading thread. Playing it, and playing it again, costs nothing; footsteps, doors and levers are such sounds |
 | `streamed` | `Assets<StreamedSound>` | The bytes of the file, read whole into memory on a loading thread. A source decodes them while it plays; music and other long sounds should be streamed, as a decoded sound takes 4 bytes for each sample of each channel: a minute of stereo at 48 kHz is 23 MB |
+| A `.vsound` file, streamed or not | `Assets<SoundDescription>` | The description of a sound that the engine computes while it plays ([below](#sounds-computed-from-a-description)), read and checked on a loading thread. The file is told by its ending |
 
-- **The handle** of the sound of a source is in the component `AudioSourceAssets`, which the engine keeps beside `AudioSource`: `sound()` for a source that is not streamed, `stream()` for one that is.
+- **The handle** of the sound of a source is in the component `AudioSourceAssets`, which the engine keeps beside `AudioSource`: `sound()` for a source that is not streamed, `stream()` for one that is, `description()` for a `.vsound` file.
 - **One file, one asset.** Sources that name the same file share its data, and the file is read once. A file that one source streams and another does not is two assets, one in each store.
 - **The state** is in the store, with the events `AssetLoaded` and `AssetFailed` and the marks `WaitingForAssets` and `FailedAssets`, as for every asset. A file that is missing or is not a sound fails once, with a line in the log, and is not read again.
 - **Removal.** A sound that no source names is removed after `AssetRemovalWait`. `AssetHolds` keeps one loaded without a source, for example the sounds of the next level.
-- **Packs.** `assets_of_scenes` finds the files that the `AudioSource` components of scenes name, and a game with a pack reads its sounds from it.
+- **Packs.** `assets_of_scenes` finds the files that the `AudioSource` components of scenes name, `.vsound` files too, and a game with a pack reads its sounds from it.
 
 **A source plays once its sound is loaded** ([REQ-AUDIO-007](../requirements/audio/REQ-AUDIO-007.md)). Until then a request to play, of `autoplay` or of `play`, waits, and `AudioOutput::is_waiting` says so; in the frame in which the sound is loaded, it starts from its beginning. `stop` ends the wait, and `pause` makes the sound start paused. A sound that fails is not played, nor is a source that names no file; the log says so once. So a sound starts some frames after its source appears. A game that needs it at once holds it before, or shows the level when no entity has `WaitingForAssets`:
 
@@ -72,19 +73,20 @@ fn hold_the_sounds_of_the_level(mut holds: ResMut<AssetHolds>, mut names: ResMut
 
 | Field | Default | What it does |
 |---|---|---|
-| `sound` | | The file, a WAV or Ogg Vorbis file |
+| `sound` | | The file: a WAV or Ogg Vorbis file, or a `.vsound` file |
 | `group` | `Effects` | `Effects` or `Music`, whose volume applies |
 | `volume` | 1 | The factor on the amplitude: 0.5 is 6 dB quieter |
 | `pitch` | 1 | The factor on the speed, which changes the pitch with it: 2 is an octave higher in half the time. At least 0.01 |
 | `looped` | no | Whether the sound starts again at its end |
 | `autoplay` | yes | Whether the sound starts when the component appears |
-| `streamed` | no | Whether the file is decoded while it plays |
+| `streamed` | no | Whether the file is decoded while it plays. A `.vsound` file ignores it |
 | `spatial` | yes | Whether the sound is placed at its entity and heard from the listener |
 | `rolloff` | `Inverse` | How the sound gets quieter with distance; see below |
 | `min_distance` | 1 | The distance in metres up to which the sound is at full loudness |
 | `max_distance` | 500 | The distance in metres from which the sound is not heard |
+| `seed` | none | For a `.vsound` file: the seed of every play, so that each play is the same. Without it each play gets a new seed |
 
-`AudioSource::new` and the methods `in_group`, `with_volume`, `with_pitch`, `looping`, `streaming`, `not_spatial`, `without_autoplay`, `with_distances` and `with_rolloff` build a source.
+`AudioSource::new` and the methods `in_group`, `with_volume`, `with_pitch`, `looping`, `streaming`, `not_spatial`, `without_autoplay`, `with_distances`, `with_rolloff` and `with_seed` build a source.
 
 **Starting and stopping.** A game calls `play`, `stop`, `pause` or `resume` on the component, and the engine does it in the same frame, after the systems of the game. `play` on a sound that plays starts it again from its beginning. A source whose entity is despawned, or that loses its `AudioSource`, stops. `AudioOutput::is_playing` says whether the sound of an entity plays.
 
@@ -187,7 +189,49 @@ The systems of the plugin run in the phase `Derive`, after `propagate_transforms
 
 ## Sounds computed from a description
 
-A `SoundDescription` describes a sound that the engine computes instead of reading it from a file: one voice, a wave at a pitch that can slide, jump and wave, through an envelope and a low-pass filter. Each play draws a small variation from a seed, so a repeated act does not sound the same ([REQ-AUDIO-009](../requirements/audio/REQ-AUDIO-009.md), [ADR-0118](../decisions/ADR-0118-sounds-computed-from-a-description.md)). It is not played by an `AudioSource` yet (issue #938): today `render` gives its samples, for tests, tools and pictures of the waveform.
+A `SoundDescription` describes a sound that the engine computes instead of reading it from a file: one voice, a wave at a pitch that can slide, jump and wave, through an envelope and a low-pass filter. Each play draws a small variation from a seed, so a repeated act does not sound the same ([REQ-AUDIO-009](../requirements/audio/REQ-AUDIO-009.md), [ADR-0118](../decisions/ADR-0118-sounds-computed-from-a-description.md)).
+
+**A `.vsound` file** is a description written in TOML, one voice per file, with the fields of the table below; a field that is left out takes its default ([REQ-AUDIO-011](../requirements/audio/REQ-AUDIO-011.md)). The engine ships two in `assets/sounds/`, `jump.vsound` and `pickup.vsound`:
+
+```toml
+# A jump: a square wave that rises fast and gets thinner.
+wave = "square"
+pitch = 220.0        # Hz at the start
+slide = 2.5          # octaves per second
+duty_slide = -0.6
+cutoff = 6000.0
+volume = 0.45
+
+[envelope]
+attack = 0.002
+decay = 0.04
+sustain = 0.7
+hold = 0.12
+release = 0.08
+
+[vary]               # up and down, drawn for each play
+pitch = 1.5          # semitones
+slide = 0.15
+length = 0.1
+```
+
+An `AudioSource` names it as it names a file, and plays it the same way: the group, `AudioVolumes`, the place in the world, `volume`, `pitch` (a factor on the speed, as for a file), `looped`, play, stop, pause and resume. `streamed` is ignored. A file that is not TOML, names a field that a description does not have, or gives a value of the wrong kind fails once, with its line in the log.
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+fn spawn_hero(world: &mut World) {
+    // Each jump sounds a little different; `play` starts the next one.
+    world.spawn(AudioSource::new("sounds/jump.vsound").without_autoplay());
+}
+```
+
+- **Computed while it plays.** The engine computes the samples on the thread of the sound device, at the rate of the output, as the mixer pulls them: nothing is computed ahead, and a play costs memory only for the state of its voice.
+- **A seed for each play.** Each play draws its seed from a generator of the output that is seeded once, the same in every run. Sounds that start in one frame draw in the order of their entities. So a run of the same input in the same order gives the same sounds again. `AudioSource::seed` fixes the seed of a source: each of its plays is then the same.
+- **A loop** starts again at its end with the next seed that its own seed draws, so each round differs and a fixed seed repeats the same rounds.
+- **Read again.** In the editor's Play, a `.vsound` file that is saved is read again within about a second; the next play uses it, and a play that sounds keeps the description that it started with.
+
+**Rendering without a device.** `render` gives the samples of a description and a seed, for tests, tools and pictures of the waveform:
 
 ```rust
 use vibe_engine::audio::{Envelope, SoundDescription, Variation, Wave};
@@ -346,7 +390,7 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 ## Not working yet
 
 - Only WAV and Ogg Vorbis files are read: no MP3, FLAC or Opus.
-- A computed sound is not played yet: no `.vsound` file and no `AudioSource` that names one (issue #938), and no music of notes in patterns (issue #939). One description is one voice: no arpeggio, no high-pass or band-pass filter in a description, and no layers of voices in one description.
+- No music of notes in patterns (issue #939). One `.vsound` file is one voice: no arpeggio, no high-pass or band-pass filter in a description, and no layers of voices in one file. The editor does not edit or play `.vsound` files (issue #943).
 - A streamed sound is read whole into memory, not in parts from the disk.
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only, and no limit on the number of sounds that play.

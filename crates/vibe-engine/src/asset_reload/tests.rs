@@ -139,3 +139,28 @@ fn req_asset_029_a_file_that_the_game_has_no_asset_of_is_passed_over() {
         "named, never loaded"
     );
 }
+
+// REQ-AUDIO-011, criterion 7
+#[test]
+fn req_audio_011_a_vsound_file_that_changed_is_read_again() {
+    const JUMP: &str = "jump.vsound";
+    let mut files = Files::new();
+    let write = |text: &str| std::fs::write(files.folder.join(JUMP), text).expect("written");
+    write("pitch = 220.0\n");
+    let handle: Handle<SoundDescription> = files.world.resource_mut::<AssetNames>().handle(JUMP);
+    load(&mut files.world, &[Named::Computed(handle.id())]);
+    write("pitch = 330.0\n");
+
+    let work = rereading(&files.world, JUMP).expect("the game has the description");
+    let told = put_reread(&mut files.world, reread(work));
+
+    let descriptions = files.world.resource::<Assets<SoundDescription>>();
+    let pitch = descriptions
+        .get(&handle)
+        .map(|description| description.pitch);
+    assert_eq!(pitch, Some(330.0));
+    assert_eq!(
+        told,
+        ["Read the sound description 'jump.vsound' again: its file changed"]
+    );
+}

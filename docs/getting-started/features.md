@@ -59,9 +59,9 @@ Sounds and music from WAV and Ogg Vorbis files, played once or in a loop, decode
 
 The files of sounds are assets: read and decoded on the loading threads, shared between sources, removed when no source uses them, and read from packs; a source plays once its sound is loaded. With the default buffer of the device, a sound is heard about 36 ms after it is asked for on Linux; a game can change the buffer.
 
-The engine can also compute a sound: a voice from a description and a seed, and the hit on a surface from a `.vsurface` file, a speed, a size and a seed. Neither is played by a source yet.
+The engine can also compute a sound while it plays: an `AudioSource` that names a `.vsound` file plays one voice described in it, a little different at each play, with the same volumes, groups and place in the world as a file. It computes the hit on a surface from a `.vsurface` file, a speed, a size and a seed; nothing plays a hit yet.
 
-Not there yet: no MP3, FLAC or Opus; no effects such as reverb or Doppler; computed sounds are not played. See [Audio](../systems/audio.md).
+Not there yet: no MP3, FLAC or Opus; no effects such as reverb or Doppler; no music of notes in patterns; hits are not played. See [Audio](../systems/audio.md).
 
 ## Editor
 

@@ -4,22 +4,21 @@
 //! The file is read and decoded on another thread ([`reread`]), as loading does; what was read
 //! takes the place of the asset in its store ([`put_reread`]), and the renderer drops its
 //! copies of the asset ([`AssetReloads`]). A file that cannot be read keeps the asset as it
-//! was, with a warning. Models, pictures of materials and sprites, sky pictures and sounds
-//! are read again; fonts, sheets and the tiles of tile maps are not.
+//! was, with a warning. Models, pictures of materials and sprites, sky pictures, sounds and
+//! the descriptions of computed sounds (`.vsound`) are read again; fonts, sheets, the tiles
+//! of tile maps and the sounds of surfaces are not.
 
 use std::time::Duration;
 
 use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfScene, Handle, HdrImage,
-    Sheet, TileGrid,
 };
-use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
+use vibe_audio::{Sound, SoundDescription, StreamedSound};
 use vibe_core::ecs::{Resource, World};
 use vibe_core::Time;
-use vibe_text::FontFile;
 
-use crate::asset_loader::{read, Content, Loader};
-use crate::asset_loading::{ModelImages, Named};
+use crate::asset_loader::{read, Content, Loader, TakenStores};
+use crate::asset_loading::Named;
 use crate::asset_uses::AssetUses;
 
 /// How many reloads the resource remembers for the renderer, which looks at every frame.
@@ -86,6 +85,7 @@ pub(crate) fn rereading(world: &World, path: &str) -> Option<RereadWork> {
         Named::Sky(id),
         Named::Sound(id),
         Named::Stream(id),
+        Named::Computed(id),
     ];
     let named: Vec<Named> = kinds.into_iter().filter(|n| is_done(world, *n)).collect();
     if named.is_empty() {
@@ -117,6 +117,7 @@ fn is_done(world: &World, named: Named) -> bool {
         Named::Sky(id) => done::<HdrImage>(world, id),
         Named::Sound(id) => done::<Sound>(world, id),
         Named::Stream(id) => done::<StreamedSound>(world, id),
+        Named::Computed(id) => done::<SoundDescription>(world, id),
         Named::Font(_) | Named::Sheet(_) | Named::Tiles(_) | Named::Surface(_) => false,
     }
 }
@@ -214,6 +215,7 @@ fn kind_of(named: Named) -> &'static str {
         Named::Sheet(_) => "sheet",
         Named::Tiles(_) => "tiles",
         Named::Surface(_) => "surface sounds",
+        Named::Computed(_) => "sound description",
     }
 }
 
@@ -225,51 +227,10 @@ fn with_loader(world: &mut World, work: impl FnOnce(&mut Loader<'_>, &mut AssetU
         .get_resource::<Time>()
         .map_or(Duration::ZERO, Time::elapsed);
     let mut uses: AssetUses = take(world);
-    let mut names: AssetNames = take(world);
-    let mut models: Assets<GltfScene> = take(world);
-    let mut images: Assets<EncodedImage> = take(world);
-    let mut skies: Assets<HdrImage> = take(world);
-    let mut fonts: Assets<FontFile> = take(world);
-    let mut sounds: Assets<Sound> = take(world);
-    let mut streams: Assets<StreamedSound> = take(world);
-    let mut sheets: Assets<Sheet> = take(world);
-    let mut tiles: Assets<TileGrid> = take(world);
-    let mut surfaces: Assets<SurfaceSounds> = take(world);
-    let mut model_images: ModelImages = take(world);
-    let mut loader = Loader {
-        reader: world
-            .get_resource::<AssetReader>()
-            .cloned()
-            .unwrap_or_default(),
-        root: world
-            .get_resource::<AssetRoot>()
-            .cloned()
-            .unwrap_or_default(),
-        names: &mut names,
-        models: &mut models,
-        images: &mut images,
-        skies: &mut skies,
-        fonts: &mut fonts,
-        sounds: &mut sounds,
-        streams: &mut streams,
-        sheets: &mut sheets,
-        tiles: &mut tiles,
-        surfaces: &mut surfaces,
-        model_images: &mut model_images,
-    };
-    work(&mut loader, &mut uses, now);
+    let mut stores = TakenStores::take(world);
+    work(&mut stores.loader(world), &mut uses, now);
     world.insert_resource(uses);
-    world.insert_resource(names);
-    world.insert_resource(models);
-    world.insert_resource(images);
-    world.insert_resource(skies);
-    world.insert_resource(fonts);
-    world.insert_resource(sounds);
-    world.insert_resource(streams);
-    world.insert_resource(sheets);
-    world.insert_resource(tiles);
-    world.insert_resource(surfaces);
-    world.insert_resource(model_images);
+    stores.give_back(world, true);
 }
 
 fn take<R: Resource + Default>(world: &mut World) -> R {

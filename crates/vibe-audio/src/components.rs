@@ -42,6 +42,10 @@ pub(crate) enum Request {
 /// A sound that an entity makes: a file, how loud, how fast, and whether it is placed in
 /// the world.
 ///
+/// The file holds samples (WAV or Ogg Vorbis), or describes a sound that the engine computes
+/// while it plays (`.vsound`, ADR-0118). Both play the same way: the group, the volumes, the
+/// place in the world, `volume`, `pitch`, `looped`, play, stop, pause and resume.
+///
 /// The sound starts when the component appears, unless `autoplay` is off; a game starts it
 /// later with [`play`](Self::play). A sound placed in the world (`spatial`, the default) is
 /// heard from the place of the entity, by the entity with the [`AudioListener`].
@@ -57,7 +61,10 @@ pub(crate) enum Request {
 ///     .looping()
 ///     .streaming()
 ///     .not_spatial();
+/// // A jump that the engine computes, a little different at each play.
+/// let jump = AudioSource::new("sounds/jump.vsound").without_autoplay();
 /// assert!(hum.spatial && !music.spatial);
+/// assert!(jump.is_computed() && !hum.is_computed());
 /// ```
 ///
 /// In a scene file it is written with the names of the fields; a field that is left out
@@ -69,8 +76,9 @@ pub(crate) enum Request {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioSource {
-    /// The file: a WAV or Ogg Vorbis file, by its path against the asset root. The format
-    /// is told by the content, not by the name.
+    /// The file, by its path against the asset root: a WAV or Ogg Vorbis file, whose format
+    /// is told by the content, or a `.vsound` file, told by its ending, which describes a
+    /// sound that the engine computes for each play ([`SoundDescription`](crate::SoundDescription)).
     pub sound: String,
     /// The group whose volume applies. Default: `Effects`.
     pub group: AudioGroup,
@@ -85,7 +93,7 @@ pub struct AudioSource {
     /// Whether the sound starts when the component appears. Default: yes.
     pub autoplay: bool,
     /// Whether the file is decoded while it plays, instead of all at once before. For
-    /// music and other long sounds. Default: no.
+    /// music and other long sounds. A `.vsound` file ignores it. Default: no.
     pub streamed: bool,
     /// Whether the sound is placed at the entity and heard from the listener: quieter with
     /// distance, and to the left or the right. A sound that is not placed plays as the
@@ -98,6 +106,10 @@ pub struct AudioSource {
     pub min_distance: f32,
     /// The distance in metres from which the sound is not heard. Default: 500.
     pub max_distance: f32,
+    /// The seed of every play of a `.vsound` file: each play is then the same. `None`, the
+    /// default, draws a new seed for each play from the output, so that each play differs
+    /// and a run of the same game gives the same sounds again. A file of samples ignores it.
+    pub seed: Option<u64>,
     #[serde(skip)]
     request: Option<Request>,
 }
@@ -117,6 +129,7 @@ impl Default for AudioSource {
             rolloff: Rolloff::Inverse,
             min_distance: 1.0,
             max_distance: 500.0,
+            seed: None,
             request: None,
         }
     }
@@ -196,6 +209,25 @@ impl AudioSource {
         self
     }
 
+    /// The same source, whose `.vsound` file plays the same at each play, with `seed`.
+    #[must_use]
+    pub fn with_seed(mut self, seed: u64) -> Self {
+        self.seed = Some(seed);
+        self
+    }
+
+    /// Whether the source names a `.vsound` file, a sound that the engine computes, by the
+    /// ending of [`sound`](Self::sound); case is ignored.
+    #[must_use]
+    pub fn is_computed(&self) -> bool {
+        let ending = self
+            .sound
+            .trim_end()
+            .rsplit_once('.')
+            .map(|(_, ending)| ending);
+        ending.is_some_and(|ending| ending.eq_ignore_ascii_case("vsound"))
+    }
+
     /// Starts the sound from its beginning in the next frame. A sound that plays already
     /// starts again.
     pub fn play(&mut self) {
@@ -252,5 +284,16 @@ mod tests {
         source.play();
         assert_eq!(source.take_request(), Some(Request::Play));
         assert_eq!(source.take_request(), None);
+    }
+
+    // REQ-AUDIO-011, criterion 2
+    #[test]
+    fn req_audio_011_a_vsound_file_is_told_by_its_ending() {
+        for name in ["sounds/jump.vsound", "JUMP.VSOUND", "a.b/jump.VSound"] {
+            assert!(AudioSource::new(name).is_computed(), "{name}");
+        }
+        for name in ["sounds/jump.wav", "vsound", "sounds.vsound/jump.ogg", ""] {
+            assert!(!AudioSource::new(name).is_computed(), "{name}");
+        }
     }
 }
