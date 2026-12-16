@@ -136,7 +136,7 @@ What this shows:
   - Timed on their own, the passes of the front view give `opaque` −2.77 ms and `volume_light` +2.58 ms.
   - With the volume, a frame of the Room is a little faster than without: the deferred lighting reads no probe, and the pass reads them at a quarter of the pixels.
   - Some rounds are left out of the ranges, because other work made every frame 8 to 25 ms longer: one of the corner (+2.15 ms) and one of the orbit (−0.15 ms).
-- **The pictures of the Room.** Against the reading at each pixel, the release demo at frame 900 differs by 0.02 % to 0.04 % on average, and by up to 57 to 75 of 255 at single pixels along edges. No new edge or halo shows.
+- **The pictures of the Room.** Against the reading at each pixel, the release demo at frame 900 differs by 0.02 % to 0.05 % on average, and by up to 46 to 75 of 255 at single pixels along edges. No new edge or halo shows.
 - **The tests of REQ-RND-073 measure the same as at each pixel:** 18.3 % at the window, at most 5.2 × 10⁻⁵ of the sky at the cornice, and no seam.
 - **Scenes without volumes keep their shaders to the byte.** The rays of the probes read volumes with the code of before. A first version of this change gave their reading one call for each cage, which changed one picture of `scripts/same_pictures.sh` by one step at single pixels.
 - A frame that measures still measures 1024 probes. The Room's scene rests after 600 frames, before 400: ⌈(grid + 2312) / 1024⌉ × 100, with between 3072 and 3832 probes in its grid. A lamp switched on reaches every probe within 6 frames, before 4.
