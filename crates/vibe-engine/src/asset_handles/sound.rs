@@ -1,7 +1,7 @@
-//! The handles of the sound that an `AudioSource` names (REQ-AUDIO-006).
+//! The handles of the sound that an `AudioSource` names (REQ-AUDIO-006, REQ-AUDIO-011).
 
 use vibe_assets::{AssetNames, Handle};
-use vibe_audio::{AudioSource, Sound, StreamedSound};
+use vibe_audio::{AudioSource, Sound, SoundDescription, StreamedSound};
 
 use super::NamesAssets;
 use crate::asset_loading::{AssetHandles, Named};
@@ -11,18 +11,20 @@ use crate::asset_loading::{AssetHandles, Named};
 /// A source that is not streamed names a [`Sound`], which is decoded whole on a loading
 /// thread. A source that is streamed names a [`StreamedSound`], the bytes of its file, which
 /// it decodes while it plays. One file that sources name both ways is two assets. A source
-/// without a file has none.
+/// that names a `.vsound` file, by its ending, names a [`SoundDescription`], streamed or not.
+/// A source without a file has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AudioSourceAssets {
     sound: SoundHandle,
 }
 vibe_core::component!(AudioSourceAssets);
 
-/// The handle of a sound, of one of its two kinds.
+/// The handle of a sound, of one of its three kinds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SoundHandle {
     Decoded(Handle<Sound>),
     Streamed(Handle<StreamedSound>),
+    Computed(Handle<SoundDescription>),
 }
 
 impl AudioSourceAssets {
@@ -31,7 +33,7 @@ impl AudioSourceAssets {
     pub fn sound(&self) -> Option<Handle<Sound>> {
         match self.sound {
             SoundHandle::Decoded(sound) => Some(sound),
-            SoundHandle::Streamed(_) => None,
+            _ => None,
         }
     }
 
@@ -39,8 +41,17 @@ impl AudioSourceAssets {
     #[must_use]
     pub fn stream(&self) -> Option<Handle<StreamedSound>> {
         match self.sound {
-            SoundHandle::Decoded(_) => None,
             SoundHandle::Streamed(stream) => Some(stream),
+            _ => None,
+        }
+    }
+
+    /// The description, for a source that names a `.vsound` file.
+    #[must_use]
+    pub fn description(&self) -> Option<Handle<SoundDescription>> {
+        match self.sound {
+            SoundHandle::Computed(description) => Some(description),
+            _ => None,
         }
     }
 }
@@ -50,6 +61,7 @@ impl AssetHandles for AudioSourceAssets {
         each(match self.sound {
             SoundHandle::Decoded(sound) => Named::Sound(sound.id()),
             SoundHandle::Streamed(stream) => Named::Stream(stream.id()),
+            SoundHandle::Computed(description) => Named::Computed(description.id()),
         });
     }
 }
@@ -61,7 +73,9 @@ impl NamesAssets for AudioSource {
         if self.sound.trim().is_empty() {
             return None;
         }
-        let sound = if self.streamed {
+        let sound = if self.is_computed() {
+            SoundHandle::Computed(names.handle(&self.sound))
+        } else if self.streamed {
             SoundHandle::Streamed(names.handle(&self.sound))
         } else {
             SoundHandle::Decoded(names.handle(&self.sound))

@@ -273,3 +273,37 @@ fn req_audio_009_every_field_has_a_default_and_unknown_fields_fail() {
         Some(all)
     );
 }
+
+// REQ-AUDIO-011, criterion 1
+#[test]
+fn req_audio_011_a_vsound_file_names_only_what_it_changes() {
+    // Whole numbers are numbers too.
+    let text = "wave = 'noise'\ncutoff = 900\n\n[envelope]\nhold = 0.3\n\n[vary]\npitch = 2\n";
+    let some = SoundDescription::parse(text).expect("a description");
+    assert_eq!(some.wave, Wave::Noise);
+    assert_eq!(some.cutoff, Some(900.0));
+    assert_eq!(some.envelope.hold, 0.3);
+    assert_eq!(some.envelope.attack, Envelope::default().attack);
+    assert_eq!(some.vary.pitch, 2.0);
+    assert_eq!(some.pitch, 440.0);
+    assert_eq!(SoundDescription::parse(""), Ok(SoundDescription::default()));
+}
+
+// REQ-AUDIO-011, criterion 1
+#[test]
+fn req_audio_011_a_wrong_vsound_file_fails_with_its_line() {
+    for (text, line, words) in [
+        ("wave = 'square'\npich = 300.0\n", 2, "unknown field"),
+        ("wave = 'pulse'\n", 1, "unknown variant"),
+        (
+            "pitch = 220.0\n\n[envelope]\nhold = 'long'\n",
+            4,
+            "invalid type",
+        ),
+        ("[vary\n", 1, ""),
+    ] {
+        let error = SoundDescription::parse(text).expect_err(text);
+        assert_eq!(error.line(), line, "{text}: {error}");
+        assert!(error.to_string().contains(words), "{text}: {error}");
+    }
+}

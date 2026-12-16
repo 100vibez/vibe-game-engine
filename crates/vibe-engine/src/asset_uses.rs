@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid};
-use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
+use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Entity, OptionalRes, Res, ResMut};
 use vibe_core::Time;
 use vibe_text::FontFile;
@@ -69,6 +69,7 @@ pub(crate) struct StoresMut<'a> {
     pub sheets: &'a mut Assets<Sheet>,
     pub tiles: &'a mut Assets<TileGrid>,
     pub surfaces: &'a mut Assets<SurfaceSounds>,
+    pub descriptions: &'a mut Assets<SoundDescription>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -84,6 +85,7 @@ impl StoresMut<'_> {
             Named::Sheet(id) => self.sheets.load_state(&Handle::new(id)),
             Named::Tiles(id) => self.tiles.load_state(&Handle::new(id)),
             Named::Surface(id) => self.surfaces.load_state(&Handle::new(id)),
+            Named::Computed(id) => self.descriptions.load_state(&Handle::new(id)),
         }
     }
 
@@ -98,6 +100,7 @@ impl StoresMut<'_> {
             Named::Sheet(id) => self.sheets.discard(id),
             Named::Tiles(id) => self.tiles.discard(id),
             Named::Surface(id) => self.surfaces.discard(id),
+            Named::Computed(id) => self.descriptions.discard(id),
         };
     }
 }
@@ -249,6 +252,7 @@ type Stores<'w> = (
         ResMut<'w, Assets<Sheet>>,
         ResMut<'w, Assets<TileGrid>>,
         ResMut<'w, Assets<SurfaceSounds>>,
+        ResMut<'w, Assets<SoundDescription>>,
     ),
 );
 
@@ -266,7 +270,8 @@ pub(crate) fn remove_unused(
         return;
     }
     let (mut models, mut images, mut skies, mut fonts, mut model_images, sounds, flat) = stores;
-    let ((mut sounds, mut streams), (mut sheets, mut tiles, mut surfaces)) = (sounds, flat);
+    let ((mut sounds, mut streams), (mut sheets, mut tiles, mut surfaces, mut descriptions)) =
+        (sounds, flat);
     let wait = wait.get().copied().unwrap_or_default().0;
     let now = time.elapsed();
     let state = |named| match named {
@@ -279,6 +284,7 @@ pub(crate) fn remove_unused(
         Named::Sheet(id) => sheets.load_state(&Handle::new(id)),
         Named::Tiles(id) => tiles.load_state(&Handle::new(id)),
         Named::Surface(id) => surfaces.load_state(&Handle::new(id)),
+        Named::Computed(id) => descriptions.load_state(&Handle::new(id)),
     };
     if !uses.has_due(now, wait, state) {
         return;
@@ -293,6 +299,7 @@ pub(crate) fn remove_unused(
         sheets: &mut sheets,
         tiles: &mut tiles,
         surfaces: &mut surfaces,
+        descriptions: &mut descriptions,
         model_images: &mut model_images,
     };
     uses.remove_unused(now, wait, &mut stores);

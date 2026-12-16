@@ -124,6 +124,7 @@ fn remove(world: &mut World) {
         sheets: &mut Assets::default(),
         tiles: &mut Assets::default(),
         surfaces: &mut Assets::default(),
+        descriptions: &mut Assets::default(),
         model_images: &mut ModelImages::default(),
     };
     assert_eq!(

@@ -79,6 +79,8 @@ fn req_editor_016_kinds_follow_the_extension() {
     assert_eq!(kind("a.vscene"), AssetKind::Scene);
     assert_eq!(kind("a.wav"), AssetKind::Sound);
     assert_eq!(kind("a.OGG"), AssetKind::Sound);
+    // REQ-AUDIO-011, criterion 6
+    assert_eq!(kind("jump.vsound"), AssetKind::Sound);
     assert_eq!(kind("a.hdr"), AssetKind::Sky);
     assert_eq!(kind("a.exr"), AssetKind::Sky);
     assert_eq!(kind("a.txt"), AssetKind::Other);

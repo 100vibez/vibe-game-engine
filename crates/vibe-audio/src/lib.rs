@@ -12,9 +12,12 @@
 //! and a source plays once its sound is there. This crate reads no file; the `AssetPlugin` of
 //! `vibe-engine` loads the sounds.
 //!
-//! A [`SoundDescription`] describes a sound that the engine computes instead of reading it
-//! from a file (ADR-0118); [`SoundDescription::render`] gives its samples, and the module
-//! [`synth`] has the parts it is made of. It is not played by an [`AudioSource`] yet.
+//! A [`SoundDescription`], the content of a `.vsound` file, describes a sound that the engine
+//! computes instead of reading it from a file (ADR-0118). An [`AudioSource`] that names a
+//! `.vsound` file plays it as it plays a file: the engine computes its samples on the thread
+//! of the sound device, with a new seed for each play, which the output draws from a
+//! generator that is seeded once. [`SoundDescription::render`] gives its samples without a
+//! device, and the module [`synth`] has the parts it is made of.
 //!
 //! A [`SurfaceSounds`], the content of a `.vsurface` file, describes what a hit on a surface of
 //! the world sounds like (ADR-0124): [`ImpactDescription::render`] gives the samples of a
@@ -41,6 +44,7 @@
 //! ```
 
 mod components;
+mod computed;
 mod output;
 mod plugin;
 mod sound;

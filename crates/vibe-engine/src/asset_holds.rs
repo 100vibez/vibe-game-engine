@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use vibe_assets::{AssetNames, EncodedImage, GltfScene, Handle, HdrImage, Sheet, TileGrid};
-use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
+use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Res, ResMut};
 use vibe_core::Time;
 use vibe_text::FontFile;
@@ -24,6 +24,7 @@ mod kinds {
         Sheet,
         Tiles,
         Surface,
+        Computed,
     }
 
     /// A type of asset data, with its kind.
@@ -36,7 +37,8 @@ use kinds::{Kind, OfKind};
 /// A kind of asset that a game can hold: a model (`GltfScene`), a picture of a material
 /// (`EncodedImage`), a sky picture (`HdrImage`), a font (`FontFile`), a sound, decoded
 /// (`Sound`) or for streaming (`StreamedSound`), a sheet with its picture (`Sheet`), the
-/// tiles of a layer of a tile map (`TileGrid`), or the sounds of a surface (`SurfaceSounds`).
+/// tiles of a layer of a tile map (`TileGrid`), the sounds of a surface (`SurfaceSounds`), or
+/// the description of a computed sound (`SoundDescription`).
 pub trait HeldAsset: OfKind {}
 
 impl OfKind for GltfScene {
@@ -84,6 +86,11 @@ impl OfKind for SurfaceSounds {
 }
 impl HeldAsset for SurfaceSounds {}
 
+impl OfKind for SoundDescription {
+    const KIND: Kind = Kind::Computed;
+}
+impl HeldAsset for SoundDescription {}
+
 fn named<T: HeldAsset>(handle: Handle<T>) -> Named {
     match T::KIND {
         Kind::Model => Named::Model(handle.id()),
@@ -95,6 +102,7 @@ fn named<T: HeldAsset>(handle: Handle<T>) -> Named {
         Kind::Sheet => Named::Sheet(handle.id()),
         Kind::Tiles => Named::Tiles(handle.id()),
         Kind::Surface => Named::Surface(handle.id()),
+        Kind::Computed => Named::Computed(handle.id()),
     }
 }
 

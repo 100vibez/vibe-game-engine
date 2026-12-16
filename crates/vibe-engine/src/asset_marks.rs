@@ -1,7 +1,7 @@
 //! The marks on entities whose assets are not all loaded (REQ-ASSET-007).
 
 use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid};
-use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
+use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
 use vibe_text::FontFile;
 
@@ -65,6 +65,7 @@ type Stores<'w> = (
         Res<'w, Assets<Sheet>>,
         Res<'w, Assets<TileGrid>>,
         Res<'w, Assets<SurfaceSounds>>,
+        Res<'w, Assets<SoundDescription>>,
     ),
 );
 
@@ -142,7 +143,7 @@ fn with_handles((entity, handles, ..): Marked<'_>) -> Option<Entity> {
 }
 
 fn state_of(
-    (models, images, skies, fonts, sounds, streams, (sheets, tiles, surfaces)): &Stores<'_>,
+    (models, images, skies, fonts, sounds, streams, (sheets, tiles, surfaces, descriptions)): &Stores<'_>,
     named: Named,
 ) -> LoadState {
     match named {
@@ -155,5 +156,6 @@ fn state_of(
         Named::Sheet(id) => sheets.load_state(&Handle::new(id)),
         Named::Tiles(id) => tiles.load_state(&Handle::new(id)),
         Named::Surface(id) => surfaces.load_state(&Handle::new(id)),
+        Named::Computed(id) => descriptions.load_state(&Handle::new(id)),
     }
 }

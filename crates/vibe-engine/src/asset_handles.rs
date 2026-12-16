@@ -17,7 +17,9 @@ pub use surface::SurfaceAssets;
 pub use tiles::TileLayerAssets;
 
 use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage, Sheet, TileGrid};
-use vibe_audio::{AudioSource, AudioSystems, Sound, StreamedSound, Surface, SurfaceSounds};
+use vibe_audio::{
+    AudioSource, AudioSystems, Sound, SoundDescription, StreamedSound, Surface, SurfaceSounds,
+};
 use vibe_core::ecs::SystemOrder;
 use vibe_core::ecs::{
     Changed, Commands, Component, Entity, Query, RemovedComponents, ResMut, With, Without,
@@ -383,6 +385,7 @@ fn insert_resources(app: &mut App) {
     app.insert_resource(Assets::<Sheet>::default());
     app.insert_resource(Assets::<TileGrid>::default());
     app.insert_resource(Assets::<SurfaceSounds>::default());
+    app.insert_resource(Assets::<SoundDescription>::default());
     app.insert_resource(ModelImages::default());
     app.insert_resource(AssetWork::default());
     app.insert_resource(AssetQueue::default());
@@ -400,9 +403,10 @@ fn insert_resources(app: &mut App) {
 ///
 /// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for
 /// the pictures of materials and sprites, `Assets<HdrImage>` for sky pictures,
-/// `Assets<FontFile>` for fonts, `Assets<Sound>` and `Assets<StreamedSound>` for sounds, and
-/// `Assets<Sheet>` for sheets, `Assets<TileGrid>` for the tiles of tile maps, and
-/// `Assets<SurfaceSounds>` for what surfaces sound like.
+/// `Assets<FontFile>` for fonts, `Assets<Sound>` and `Assets<StreamedSound>` for sounds,
+/// `Assets<SoundDescription>` for `.vsound` files, `Assets<Sheet>` for sheets,
+/// `Assets<TileGrid>` for the tiles of tile maps, and `Assets<SurfaceSounds>` for what
+/// surfaces sound like.
 /// Each answers for a handle with the state of the asset, and with its data when it is
 /// loaded.
 ///

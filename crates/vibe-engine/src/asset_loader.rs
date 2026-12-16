@@ -9,7 +9,7 @@ use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
     Handle, HdrImage, HdrLoader, ImportSettings, LoadState, Sheet, TileGrid,
 };
-use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
+use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Resource, World};
 use vibe_text::FontFile;
 
@@ -27,6 +27,7 @@ pub(crate) enum Content {
     Sheet(Sheet),
     Tiles(TileGrid),
     Surface(SurfaceSounds),
+    Computed(SoundDescription),
 }
 
 /// An asset whose file names pictures. It becomes loaded after them.
@@ -71,20 +72,19 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
             sound.map_err(|err| err.to_string())
         }
         Named::Sheet(_) => read_sheet(&bytes()?).map(Content::Sheet),
-        Named::Tiles(_) => {
-            let bytes = bytes()?;
-            let text = std::str::from_utf8(&bytes).map_err(|_| "the file is not text in UTF-8")?;
-            TileGrid::parse(text)
-                .map(Content::Tiles)
-                .map_err(|err| err.to_string())
-        }
-        Named::Surface(_) => {
-            let bytes = bytes()?;
-            let text = std::str::from_utf8(&bytes).map_err(|_| "the file is not text in UTF-8")?;
-            let surface = SurfaceSounds::parse(text).map(Content::Surface);
-            surface.map_err(|err| err.to_string())
-        }
+        Named::Tiles(_) => parse_text(&bytes()?, TileGrid::parse).map(Content::Tiles),
+        Named::Surface(_) => parse_text(&bytes()?, SurfaceSounds::parse).map(Content::Surface),
+        Named::Computed(_) => parse_text(&bytes()?, SoundDescription::parse).map(Content::Computed),
     }
+}
+
+/// Reads a file of the engine that a person writes as text, with `parse`.
+fn parse_text<T, E: ToString>(
+    bytes: &[u8],
+    parse: impl FnOnce(&str) -> Result<T, E>,
+) -> Result<T, String> {
+    let text = std::str::from_utf8(bytes).map_err(|_| "the file is not text in UTF-8")?;
+    parse(text).map_err(|err| err.to_string())
 }
 
 /// Reads the content of a sheet file.
@@ -128,53 +128,98 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     if wanted.is_empty() {
         return;
     }
-    let reader = world.get_resource::<AssetReader>().cloned();
-    let root = world.get_resource::<AssetRoot>().cloned();
-    let mut names: AssetNames = take(world);
-    let mut models: Assets<GltfScene> = take(world);
-    let mut images: Assets<EncodedImage> = take(world);
-    let mut skies: Assets<HdrImage> = take(world);
-    let mut fonts: Assets<FontFile> = take(world);
-    let mut sounds: Assets<Sound> = take(world);
-    let mut streams: Assets<StreamedSound> = take(world);
-    let mut sheets: Assets<Sheet> = take(world);
-    let mut tiles: Assets<TileGrid> = take(world);
-    let mut surfaces: Assets<SurfaceSounds> = take(world);
-    let mut model_images: ModelImages = take(world);
-    let mut loader = Loader {
-        reader: reader.unwrap_or_default(),
-        root: root.unwrap_or_default(),
-        names: &mut names,
-        models: &mut models,
-        images: &mut images,
-        skies: &mut skies,
-        fonts: &mut fonts,
-        sounds: &mut sounds,
-        streams: &mut streams,
-        sheets: &mut sheets,
-        tiles: &mut tiles,
-        surfaces: &mut surfaces,
-        model_images: &mut model_images,
-    };
+    let mut stores = TakenStores::take(world);
+    let mut loader = stores.loader(world);
     for named in wanted {
         loader.load(named);
     }
-    world.insert_resource(names);
-    give_back(world, models);
-    give_back(world, images);
-    give_back(world, skies);
-    give_back(world, fonts);
-    give_back(world, sounds);
-    give_back(world, streams);
-    give_back(world, sheets);
-    give_back(world, tiles);
-    give_back(world, surfaces);
-    world.insert_resource(model_images);
+    stores.give_back(world, false);
 }
 
-/// Puts a store back into a world without systems, where nothing reads its changes.
-fn give_back<T: Send + Sync + 'static>(world: &mut World, mut store: Assets<T>) {
-    store.take_changes();
+/// The table of names and the stores of a world, taken out of it while a [`Loader`] works on
+/// them, and put back after.
+pub(crate) struct TakenStores {
+    names: AssetNames,
+    models: Assets<GltfScene>,
+    images: Assets<EncodedImage>,
+    skies: Assets<HdrImage>,
+    fonts: Assets<FontFile>,
+    sounds: Assets<Sound>,
+    streams: Assets<StreamedSound>,
+    sheets: Assets<Sheet>,
+    tiles: Assets<TileGrid>,
+    surfaces: Assets<SurfaceSounds>,
+    descriptions: Assets<SoundDescription>,
+    model_images: ModelImages,
+}
+
+impl TakenStores {
+    /// Takes the table and the stores out of `world`; those that it does not have are new.
+    pub fn take(world: &mut World) -> Self {
+        Self {
+            names: take(world),
+            models: take(world),
+            images: take(world),
+            skies: take(world),
+            fonts: take(world),
+            sounds: take(world),
+            streams: take(world),
+            sheets: take(world),
+            tiles: take(world),
+            surfaces: take(world),
+            descriptions: take(world),
+            model_images: take(world),
+        }
+    }
+
+    /// A loader over the stores, which reads the files of `world`.
+    pub fn loader(&mut self, world: &World) -> Loader<'_> {
+        Loader {
+            reader: world.get_resource().cloned().unwrap_or_default(),
+            root: world.get_resource().cloned().unwrap_or_default(),
+            names: &mut self.names,
+            models: &mut self.models,
+            images: &mut self.images,
+            skies: &mut self.skies,
+            fonts: &mut self.fonts,
+            sounds: &mut self.sounds,
+            streams: &mut self.streams,
+            sheets: &mut self.sheets,
+            tiles: &mut self.tiles,
+            surfaces: &mut self.surfaces,
+            descriptions: &mut self.descriptions,
+            model_images: &mut self.model_images,
+        }
+    }
+
+    /// Puts the table and the stores back into `world`. The stores keep their changes for
+    /// the systems of the next frame when `keep_changes` is on; a world without systems,
+    /// where nothing reads them, does not keep them.
+    pub fn give_back(self, world: &mut World, keep_changes: bool) {
+        world.insert_resource(self.names);
+        give_back(world, self.models, keep_changes);
+        give_back(world, self.images, keep_changes);
+        give_back(world, self.skies, keep_changes);
+        give_back(world, self.fonts, keep_changes);
+        give_back(world, self.sounds, keep_changes);
+        give_back(world, self.streams, keep_changes);
+        give_back(world, self.sheets, keep_changes);
+        give_back(world, self.tiles, keep_changes);
+        give_back(world, self.surfaces, keep_changes);
+        give_back(world, self.descriptions, keep_changes);
+        world.insert_resource(self.model_images);
+    }
+}
+
+/// Puts a store back into a world, without its changes unless `keep_changes` is on.
+fn give_back<T: Send + Sync + 'static>(
+    world: &mut World,
+    mut store: Assets<T>,
+    keep_changes: bool,
+) {
+    if !keep_changes {
+        store.take_changes();
+    }
     world.insert_resource(store);
 }
 
@@ -210,6 +255,7 @@ pub(crate) struct Loader<'a> {
     pub sheets: &'a mut Assets<Sheet>,
     pub tiles: &'a mut Assets<TileGrid>,
     pub surfaces: &'a mut Assets<SurfaceSounds>,
+    pub descriptions: &'a mut Assets<SoundDescription>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -238,6 +284,7 @@ impl Loader<'_> {
             .with_sheets(self.sheets)
             .with_tiles(self.tiles)
             .with_surfaces(self.surfaces)
+            .with_descriptions(self.descriptions)
             .is_new(named)
         {
             return None;
@@ -284,6 +331,9 @@ impl Loader<'_> {
             }
             Ok(Content::Surface(surface)) => {
                 self.surfaces.insert_with_id(named.id(), surface);
+            }
+            Ok(Content::Computed(description)) => {
+                self.descriptions.insert_with_id(named.id(), description);
             }
             Ok(Content::Model(scene)) => {
                 let images = self.images_of(named.id(), &scene);
@@ -358,6 +408,7 @@ impl Loader<'_> {
             Named::Sheet(id) => self.sheets.set_load_state(&Handle::new(id), state),
             Named::Tiles(id) => self.tiles.set_load_state(&Handle::new(id), state),
             Named::Surface(id) => self.surfaces.set_load_state(&Handle::new(id), state),
+            Named::Computed(id) => self.descriptions.set_load_state(&Handle::new(id), state),
         }
     }
 
@@ -373,6 +424,7 @@ impl Loader<'_> {
             Named::Sheet(_) => "sheet",
             Named::Tiles(_) => "tiles",
             Named::Surface(_) => "surface",
+            Named::Computed(_) => "sound description",
         };
         log::error!("Failed to load the {kind} '{file}': {reason}");
         self.set_state(named, LoadState::Failed(reason));
