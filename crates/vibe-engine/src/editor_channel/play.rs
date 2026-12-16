@@ -12,6 +12,7 @@ use super::chosen::ChosenSender;
 use super::edits::Edits;
 use super::frames::FrameSender;
 use super::in_editor::PlayInEditor;
+use super::rereads::Rereads;
 use super::{link, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
 use crate::render::{RenderConfigResource, RenderState};
 
@@ -81,6 +82,8 @@ pub(super) struct Player {
     idle: bool,
     /// The edits of the scene that wait for the first frame, and the entities told missing.
     edits: Edits,
+    /// The files of assets that are being read again.
+    rereads: Rereads,
 }
 
 impl Player {
@@ -114,6 +117,7 @@ impl Player {
             }
             received = link.try_receive();
         }
+        self.rereads.take(app.world_mut());
         if !play(app.world()).may_draw() {
             return true;
         }
@@ -128,6 +132,12 @@ impl Player {
     pub(super) fn update(&mut self, app: &mut App) {
         app.update();
         self.edits.frame_ran(app.world_mut());
+    }
+
+    /// The files that the loop reads again, for the tests.
+    #[cfg(test)]
+    pub(super) fn rereads(&mut self) -> &mut Rereads {
+        &mut self.rereads
     }
 
     /// The edits of the scene that the loop follows, for the tests.
@@ -164,6 +174,7 @@ impl Player {
             ToGame::Restart(scene) => {
                 self.edits.restart(world, *scene);
             }
+            ToGame::AssetChanged { path } => self.rereads.start(world, &path),
         }
     }
 

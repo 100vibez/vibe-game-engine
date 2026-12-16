@@ -16,7 +16,9 @@ mod build;
 mod clipboard;
 mod component_types;
 mod components;
+mod content_watch;
 mod entities;
+mod environment;
 mod game;
 mod game_notices;
 mod game_start;
@@ -66,6 +68,10 @@ pub use background_build::{BuildWaker, BACKGROUND_BUILD, BUILD_QUIET_TIME};
 pub(crate) use component_types::engine_registry;
 pub use components::NewComponent;
 pub use entities::NewEntity;
+pub use environment::{
+    angles_of_direction, direction_from_angles, world_rotation, SceneEnvironment, SceneSetting,
+    ENVIRONMENT_ENTITY, NEW_FOG_DENSITY,
+};
 pub use game::PLAY_FOLDER;
 pub use import::Imported;
 pub use live_edits::UNDO_PLAY_CHANGES;

@@ -112,8 +112,11 @@ config.local_exposure = LocalExposure::BilateralGrid(LocalExposureSettings::defa
 |---|---|---|
 | `highlights_from` | `1.0` | Stops above middle grey (0.18 after the exposure) at which a region is compressed. It comes in softly over one stop around it |
 | `highlight_contrast` | `0.2` | The part of each stop above that a region keeps. `1.0` changes nothing |
+| `region_contrast` | `0.8` | Inside a large bright region, the part of each stop that the base keeps for 3 stops below the level of the region: the sun and shade of a street seen through a window, and its dark glass, stay apart. `highlight_contrast` or less compresses them as much as the region |
 
-The regions are found in a grid of 64 × 32 cells, each with 64 bins of brightness, so that a window and the wall around it are kept apart at their edge. A small lamp keeps more of its brightness than a large window, because a part of the measure comes from a blur of its surroundings.
+The regions are found in a grid of 64 × 32 cells, each with 64 bins of brightness, so that a window and the wall around it are kept apart at their edge. A small lamp keeps more of its brightness than a large window, because a part of the measure comes from a blur of its surroundings. The level of a large bright region is the brightness of its brightest fifth, followed smoothly across the picture, so that the street seen through a window is compressed as a whole and keeps the differences inside it.
+
+Glow (bloom) is compressed as light of its own brightness, so that the glow of a window that local exposure darkens does not stay bright over the dark frame around it.
 
 ## Anti-aliasing
 

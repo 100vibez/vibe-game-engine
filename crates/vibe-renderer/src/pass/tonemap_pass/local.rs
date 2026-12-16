@@ -21,7 +21,7 @@ struct LocalParams {
     highlights_from: f32,
     contrast: f32,
     wide_part: f32,
-    _padding: f32,
+    region_contrast: f32,
 }
 
 /// The pipeline of the tone mapping with local exposure, and what it reads besides the
@@ -68,7 +68,7 @@ impl LocalToneMapping {
             highlights_from: settings.highlights_from,
             contrast: settings.highlight_contrast.clamp(0.0, 1.0),
             wide_part: WIDE_PART,
-            _padding: 0.0,
+            region_contrast: settings.region_contrast.clamp(0.0, 1.0),
         };
         queue.upload_buffer(&self.params, 0, bytemuck::bytes_of(&params));
     }

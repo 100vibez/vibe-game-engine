@@ -21,6 +21,12 @@ pub const SPOT_LIGHT: char = '\u{e246}';
 pub const CAMERA: char = '\u{e4da}';
 /// A sky; an environment map: `cloud-sun`.
 pub const SKY: char = '\u{e540}';
+/// Ambient light, which comes from everywhere: `sun-dim`.
+pub const AMBIENT_LIGHT: char = '\u{e474}';
+/// Fog: `cloud-fog`.
+pub const FOG: char = '\u{e53c}';
+/// The exposure of a camera: `aperture`.
+pub const EXPOSURE: char = '\u{e00a}';
 /// A collider: `bounding-box`.
 pub const COLLIDER: char = '\u{e6ce}';
 /// A rigid body: `atom`.
@@ -235,6 +241,8 @@ pub const HIERARCHY: char = '\u{e67c}';
 pub const VIEWPORT: char = '\u{ed0a}';
 /// The Inspector pane: `sliders-horizontal`.
 pub const INSPECTOR: char = '\u{e434}';
+/// The Environment pane: sky, sun, light and fog: `globe-hemisphere-west`.
+pub const ENVIRONMENT: char = '\u{e28c}';
 /// The Assets pane: `folders`.
 pub const ASSETS: char = '\u{e260}';
 /// The Console pane: `terminal-window`.
@@ -243,13 +251,16 @@ pub const CONSOLE: char = '\u{eae8}';
 pub const SELECT_HINT: char = '\u{e7c8}';
 
 /// Every icon: the name of its constant, its official name, and its code point.
-pub const ALL: [(&str, &str, char); 104] = [
+pub const ALL: [(&str, &str, char); 108] = [
     ("MESH", "cube", MESH),
     ("DIRECTIONAL_LIGHT", "sun", DIRECTIONAL_LIGHT),
     ("POINT_LIGHT", "lightbulb", POINT_LIGHT),
     ("SPOT_LIGHT", "flashlight", SPOT_LIGHT),
     ("CAMERA", "video-camera", CAMERA),
     ("SKY", "cloud-sun", SKY),
+    ("AMBIENT_LIGHT", "sun-dim", AMBIENT_LIGHT),
+    ("FOG", "cloud-fog", FOG),
+    ("EXPOSURE", "aperture", EXPOSURE),
     ("COLLIDER", "bounding-box", COLLIDER),
     ("RIGID_BODY", "atom", RIGID_BODY),
     ("AUDIO_SOURCE", "speaker-high", AUDIO_SOURCE),
@@ -345,6 +356,7 @@ pub const ALL: [(&str, &str, char); 104] = [
     ("HIERARCHY", "tree-structure", HIERARCHY),
     ("VIEWPORT", "cube-focus", VIEWPORT),
     ("INSPECTOR", "sliders-horizontal", INSPECTOR),
+    ("ENVIRONMENT", "globe-hemisphere-west", ENVIRONMENT),
     ("ASSETS", "folders", ASSETS),
     ("CONSOLE", "terminal-window", CONSOLE),
     ("SELECT_HINT", "cursor-click", SELECT_HINT),

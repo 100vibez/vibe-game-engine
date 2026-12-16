@@ -40,6 +40,9 @@ pub(super) const RENDER_CHOICES: &str = "render_choices.txt";
 /// The file into which the games write the scene of each restart, as a line of JSON.
 pub(super) const RESTARTS: &str = "restarts.txt";
 
+/// The file into which the games write the name of each file that changed, as a line.
+pub(super) const CHANGED: &str = "changed.txt";
+
 // The programs of the game. Run as tests of their own, they do nothing.
 
 /// Plays for the Viewport until the editor closes the channel.
@@ -73,12 +76,14 @@ fn connect() -> Option<Link<ToEditor, ToGame>> {
 /// Answers the editor as a game does: frames of [`COLOUR`] at each size, a new frame each
 /// time the last was taken; each report of input on a line of [`INPUTS`], each edit on a line
 /// of [`EDITS`], the render settings on a line of [`RENDER_CHOICES`], and the scene of each
-/// restart on a line of [`RESTARTS`].
+/// restart on a line of [`RESTARTS`], and the name of each file that changed on a line of
+/// [`CHANGED`].
 fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
     let mut inputs = std::fs::File::create(INPUTS).expect("the file of the inputs");
     let mut edits = std::fs::File::create(EDITS).expect("the file of the edits");
     let mut choices = std::fs::File::create(RENDER_CHOICES).expect("the file of the choices");
     let mut restarts = std::fs::File::create(RESTARTS).expect("the file of the restarts");
+    let mut changed = std::fs::File::create(CHANGED).expect("the file of the changes");
     let mut frames = None;
     loop {
         let message = match link.receive(PATIENCE) {
@@ -110,6 +115,9 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             ToGame::Edit(edit) => {
                 let line = serde_json::to_string(&edit).expect("the edit is written");
                 writeln!(edits, "{line}").expect("written");
+            }
+            ToGame::AssetChanged { path } => {
+                writeln!(changed, "{path}").expect("written");
             }
             ToGame::Restart(scene) => {
                 let line = serde_json::to_string(&scene).expect("the scene is written");

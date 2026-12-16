@@ -4,8 +4,8 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-15 |
-| Serves | Issue #920, step 1 of [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md); REQ-SCENE-046, REQ-SCENE-047, REQ-CORE-021, REQ-EDITOR-261, REQ-EDITOR-262. Issue #921, step 2: REQ-SCENE-048, REQ-CORE-022, REQ-EDITOR-264 ("Step 2: entities added and removed"). Issue #922, step 3: REQ-SCENE-049, REQ-CORE-023, REQ-EDITOR-267 ("Step 3: the settings of the scene and the render settings of the project"). Issue #923, step 4: REQ-CORE-025, REQ-EDITOR-268 ("Step 4: Restart Scene") |
-| Follows | [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) and [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md): version 3 of the channel, version 4 with step 2, version 5 with step 3, and version 6 with step 4 |
+| Serves | Issue #920, step 1 of [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md); REQ-SCENE-046, REQ-SCENE-047, REQ-CORE-021, REQ-EDITOR-261, REQ-EDITOR-262. Issue #921, step 2: REQ-SCENE-048, REQ-CORE-022, REQ-EDITOR-264 ("Step 2: entities added and removed"). Issue #922, step 3: REQ-SCENE-049, REQ-CORE-023, REQ-EDITOR-267 ("Step 3: the settings of the scene and the render settings of the project"). Issue #923, step 4: REQ-CORE-025, REQ-EDITOR-268 ("Step 4: Restart Scene"). Issue #924, step 5: REQ-ASSET-029, REQ-CORE-026, REQ-EDITOR-269 ("Step 5: assets read again") |
+| Follows | [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) and [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md): version 3 of the channel, version 4 with step 2, version 5 with step 3, version 6 with step 4, and version 7 with step 5 |
 
 ## Context
 
@@ -231,3 +231,53 @@ Option 1 in each.
 - A level is tried again from its start in milliseconds, in place of the second of a new Play and its build; the changes made during Play are in it.
 - What the game keeps outside the scene stays through a restart. A game whose systems keep an entity of the scene in a resource finds that entity gone, as when it changes scenes; the demo finds its player again by its component.
 - The play group has four buttons.
+
+## Step 5: assets read again
+
+Issue #924. Checked on `feat/923-restart-scene` at c3601a07 (pull request #993, step 4, not yet merged), on top of `develop` at 608e39f4. What the code gives:
+
+- **Loading** (`crates/vibe-engine/src/asset_loading.rs`, `asset_loader.rs`) gives the file of each asset that is new to its store to threads (`read`: read and decode), and puts what they read into the store (`Loader::finish`). A model becomes loaded after the pictures that its file names as files of their own (`ModelImages`). An asset that is loaded or failed is never read again. The names of the assets are their paths in the project's folder (`AssetNames`, `AssetRoot`), such as `Content/Fetched/Materials/…/plastered_wall_diff_1k.jpg`.
+- **The renderer keeps copies by handle**: the meshes of each model (`RenderState::models`), the textures of each picture (`Textures`, by `TextureId`, which names picture files and models), the bind groups of materials that show them, the pictures of sprites, and the maps of the sky picture (`SceneSky`). It frees them when an asset is removed (`free_copies`, which looks at `AssetUses::removals`, REQ-ASSET-010), and it makes the table of objects again only when an entity changed or a copy that it waited for is there.
+- **The watch of the build in the background** (`session/background_build/watch.rs`, ADR-0114) is a thread that lists the files of the sources with their sizes and times twice a second, and compares each list with the one before (`Snapshot`, `changed_files`). No crate that asks the system for changes is in `Cargo.lock`.
+
+### Options considered
+
+**Where the file is read.**
+
+1. **On a thread of the game**, as loading reads (REQ-ASSET-009), and the result is put into the stores between two frames. A large picture is decoded in tens of milliseconds, which would otherwise stop the game.
+2. **Between two frames**, in the loop of the channel: simpler, but each changed picture stops the game for its decoding.
+3. **By loading itself**: the asset is set to not loaded, and loading reads it as a new one. The asset is gone from the game while its file is read, and gone for good when the file cannot be read.
+
+**What a file that cannot be read does.** It keeps the asset as it was, with a warning: a file that a tool wrote wrong, or that is being written, must not take away what the game shows. An asset that had failed is loaded when its file is mended.
+
+**How the renderer learns of it.** A count of the reloads, beside that of the removals, with the handles of the last 256 assets read again (`AssetReloads`): the renderer drops its copies of each handle once, and makes the table of objects again, which asks for new copies from the stores. A change of the handle would need a change of every entity that names the asset, in the world and in the scene.
+
+**Which kinds.** Models, pictures (of materials and of sprites), sky pictures and sounds, whose users read the store again: the renderer through the copies that it drops, a sound when it starts. Not fonts, whose glyphs the text keeps, nor sheets and tiles of tile maps, whose layers keep what they made of them: each would need its own way to drop what it keeps, and they change less often while playing.
+
+**When the editor tells the game.** At the first look that finds the file as the look before did: a file that a program is still writing is not read half written. A change is told within a second. The import settings beside a file (`.vmeta`) tell the file that they are the settings of.
+
+**What is looked at.** The project's content folders (`ProjectPaths::content_dirs`, `Content` by default), without hidden files and folders: not `.vibe/`, where Play writes, nor the sources, which the build in the background looks at.
+
+**The version of the channel.** A game of version 6 cannot read `AssetChanged`; it writes the line to its log as not a message. So the version is 7.
+
+### Decision
+
+Option 1 in each.
+
+- **`ToGame::AssetChanged { path }`**, the name of the file as the game names its assets:
+
+  | From the editor (`ToGame`) | |
+  |---|---|
+  | `{"AssetChanged":{"path":"Content/Textures/wall.png"}}` | a file of the project's content changed |
+
+- **The game** (`crates/vibe-engine/src/asset_reload.rs`): `rereading` finds the assets of the name that are loaded or failed; a thread reads them again with the reading code of loading (`reread`); between two frames `put_reread` puts each into its store through `Loader::finish`, keeps the asset when it cannot be read and warns, and notes the handles in `AssetReloads`. A model loads the pictures that its new file names and that are not loaded, and moves its uses from the pictures of before to them. The loop of the channel (`Rereads`) asks for what the threads read without waiting.
+- **The renderer** (`drop_reloaded` in `render/state/scene_objects/freeing.rs`) drops the meshes of a reloaded model, the textures that show a reloaded picture or model and the bind groups that show them, the pictures of sprites and the maps of a reloaded sky, and makes the table of objects again.
+- **The editor** (`session/content_watch.rs`): while the game plays in the Viewport, a thread looks at the content folders twice a second, with `Snapshot` and `changed_files` of the build in the background, and the session sends each settled change.
+- **`CHANNEL_VERSION` is 7.**
+
+### Consequences
+
+- A texture or a model saved by another program is in the running game within about a second, with no Stop and Play. The game draws on while the file is read.
+- A file that is broken keeps what the game showed, and the Console says why.
+- Fonts, sheets and the tiles of tile maps that change reach the game at the next Play.
+- The editor's own Viewport is not changed by this step: it keeps what it read of the files. The game in a window of its own, and a shipped game, are not told.

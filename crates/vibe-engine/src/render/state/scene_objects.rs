@@ -354,4 +354,6 @@ mod left_out;
 #[cfg(test)]
 mod memory_tests;
 #[cfg(test)]
+mod reload_tests;
+#[cfg(test)]
 mod tests;

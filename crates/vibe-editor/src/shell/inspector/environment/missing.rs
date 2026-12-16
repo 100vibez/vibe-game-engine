@@ -1,0 +1,123 @@
+//! A part of the environment that the scene lacks (REQ-EDITOR-271): its section says what
+//! the scene does without it and has a button that adds it in the right place.
+
+use vibe_scene::EntityData;
+
+use super::super::components::component_icon;
+use super::super::section::{section, Choice, Header, Menu};
+use super::parts::Part;
+use super::Request;
+use crate::session::SceneSetting;
+use crate::shell::icons;
+use crate::shell::theme::{self, tokens};
+
+/// The section of `part`, which the scene lacks. `camera` is the active camera, for the
+/// exposure, which belongs to it.
+pub(super) fn show(
+    requests: &mut Vec<Request>,
+    ui: &mut egui::Ui,
+    part: Part,
+    camera: Option<&EntityData>,
+) {
+    let camera = camera.filter(|_| part == Part::Exposure);
+    let (icon, colour) = component_icon(part.component());
+    let header = Header {
+        icon,
+        colour,
+        title: part.title(),
+        menu: Menu::default(),
+        link: camera.map(|camera| camera.name.as_str()),
+    };
+    let (hint, action) = what_is_missing(part, camera.is_some());
+    let choice = section(ui, &header, |ui| {
+        ui.spacing_mut().item_spacing.y = tokens::SPACE_6;
+        // In line with the names of the rows of the sections that have values.
+        let indent = egui::Margin {
+            left: super::super::row::MARK_ROOM as i8,
+            ..egui::Margin::ZERO
+        };
+        egui::Frame::new()
+            .inner_margin(indent)
+            .show(ui, |ui| body(ui, hint, action, requests));
+    });
+    if let (Some(Choice::Select), Some(camera)) = (choice, camera) {
+        requests.push(Request::Select(camera.id));
+    }
+}
+
+/// What the scene does without a part, and the button that adds it.
+fn body(
+    ui: &mut egui::Ui,
+    hint: &str,
+    action: Option<(&str, Request)>,
+    requests: &mut Vec<Request>,
+) {
+    let text = egui::RichText::new(hint).color(tokens::TEXT_SECONDARY);
+    ui.add(egui::Label::new(text).wrap());
+    let Some((label, request)) = action else {
+        return;
+    };
+    if add_button(ui, label).clicked() {
+        requests.push(request);
+    }
+}
+
+/// What the scene does without `part`, and the button that adds it with what it does: none
+/// for an exposure without a camera to carry it.
+fn what_is_missing(
+    part: Part,
+    has_camera: bool,
+) -> (&'static str, Option<(&'static str, Request)>) {
+    match part {
+        Part::Sky => (
+            "No sky: no light comes from above, and a game shows nothing behind the scene.",
+            Some(("Add Sky", Request::AddSky)),
+        ),
+        Part::Sun => (
+            "No sun: the scene is lit only by its sky, its lamps and its ambient light.",
+            Some(("Add Sun", Request::AddSun)),
+        ),
+        Part::AmbientLight => (
+            "The scene has the default: white light of 0.1 cd/m² from every direction.",
+            Some((
+                "Add Ambient Light",
+                Request::AddSetting(SceneSetting::AmbientLight),
+            )),
+        ),
+        Part::Fog => (
+            "No fog: the air is clear at every distance.",
+            Some(("Add Fog", Request::AddSetting(SceneSetting::Fog))),
+        ),
+        Part::Exposure if has_camera => (
+            "The camera shows light as it is, without exposure: a sunlit scene is white.",
+            Some(("Add Exposure", Request::AddExposure)),
+        ),
+        Part::Exposure => (
+            "Exposure belongs to the active camera, and the scene has none.",
+            None,
+        ),
+    }
+}
+
+/// A button with the icon of adding and `label`, as wide as its text.
+fn add_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
+    let mut job = egui::text::LayoutJob::default();
+    let icon = egui::TextFormat {
+        font_id: theme::icon_font(tokens::ICON_SIZE_SMALL, false),
+        color: tokens::TEXT_SECONDARY,
+        valign: egui::Align::Center,
+        ..Default::default()
+    };
+    job.append(&icons::ADD.to_string(), 0.0, icon);
+    let text = egui::TextFormat {
+        font_id: egui::FontId::proportional(theme::BODY_SIZE),
+        color: tokens::TEXT_PRIMARY,
+        valign: egui::Align::Center,
+        ..Default::default()
+    };
+    job.append(label, tokens::SPACE_6, text);
+    let button = egui::Button::new(job)
+        .min_size(egui::vec2(0.0, tokens::ROW_HEIGHT))
+        .fill(tokens::BG_RAISED);
+    ui.add(button).accessible_name(label)
+}

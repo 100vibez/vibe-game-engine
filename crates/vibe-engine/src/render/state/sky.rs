@@ -66,6 +66,15 @@ impl SceneSky {
         self.picture = None;
     }
 
+    /// Lets the maps and the picture go when the picture is one of `assets`, which were read
+    /// again (REQ-ASSET-029): the next frame draws them from the picture in the store.
+    pub fn forget_picture_of(&mut self, assets: &[AssetId]) {
+        let shown = self.picture.as_ref().map(|(id, _)| *id);
+        if shown.is_some_and(|id| assets.contains(&id)) {
+            self.forget();
+        }
+    }
+
     /// Gives the maps to the passes that read them, and the tables of the air with its sun.
     pub fn give_to(&self, passes: &mut PassResources) {
         let Some(maps) = &self.maps else {

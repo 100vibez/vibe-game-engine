@@ -25,6 +25,7 @@ mod add_component;
 mod background;
 #[cfg(unix)]
 mod cargo;
+mod changed_files;
 mod live_edits;
 mod live_entities;
 mod live_settings;
