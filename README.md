@@ -13,7 +13,7 @@ A game engine for 3D and 2D games, written in Rust, with a visual editor. It ren
 - **Indirect light:** light probes updated with rays in compute shaders, with volumes of denser probes for rooms; reflection probes placed by hand
 - **Materials:** metallic-roughness workflow with base colour, normal, metallic-roughness, emissive and occlusion textures, transparency and alpha cutoff
 - **Effects:** SSAO, screen-space reflections, bloom, exposure that is automatic and local to bright regions, tone mapping, and FXAA or TAA
-- **2D:** sprites, sheets and frame lists, tile maps, lights in 2D, a camera that keeps pixel art sharp, and physics in 2D with a character controller
+- **2D:** sprites, sheets and frame lists, tile maps, layers that follow the camera, a camera that keeps pixel art sharp, and physics in 2D with a character controller
 - **Game systems:** physics in 3D with a character controller, input with actions and recorded input, sound placed in 3D, menus, and text on the screen and in the world
 - **Scenes:** `.vscene` files with instances of other scenes, packed for a build
 - **Editor:** builds scenes, edits the components that a game defines, plays the game in its viewport while the scene stays editable, and builds the game
