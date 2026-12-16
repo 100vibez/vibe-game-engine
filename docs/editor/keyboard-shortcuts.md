@@ -29,6 +29,7 @@ A shortcut does nothing while its menu item is disabled, and no shortcut works w
 | F5 | Play |
 | F6 | Pause, or resume |
 | Shift+F5 | Stop |
+| Ctrl+Shift+F5 | Restart the scene of the game in the Viewport |
 | Cmd+Q (macOS only) | Quit the editor, after asking about unsaved changes |
 
 While you type in a text field, only the project and scene shortcuts (the first eight) and Cmd+Q work. The other keys go to the text field.

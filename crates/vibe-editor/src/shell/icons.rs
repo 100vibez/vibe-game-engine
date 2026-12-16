@@ -136,6 +136,8 @@ pub const PAUSE: char = '\u{e39e}';
 pub const STEP: char = '\u{e5a6}';
 /// Stop: `stop`.
 pub const STOP: char = '\u{e46c}';
+/// Restart the scene of the game: `arrow-counter-clockwise`.
+pub const RESTART: char = '\u{e038}';
 
 // Viewport
 
@@ -249,7 +251,7 @@ pub const CONSOLE: char = '\u{eae8}';
 pub const SELECT_HINT: char = '\u{e7c8}';
 
 /// Every icon: the name of its constant, its official name, and its code point.
-pub const ALL: [(&str, &str, char); 107] = [
+pub const ALL: [(&str, &str, char); 108] = [
     ("MESH", "cube", MESH),
     ("DIRECTIONAL_LIGHT", "sun", DIRECTIONAL_LIGHT),
     ("POINT_LIGHT", "lightbulb", POINT_LIGHT),
@@ -309,6 +311,7 @@ pub const ALL: [(&str, &str, char); 107] = [
     ("PAUSE", "pause", PAUSE),
     ("STEP", "skip-forward", STEP),
     ("STOP", "stop", STOP),
+    ("RESTART", "arrow-counter-clockwise", RESTART),
     ("SELECT_TOOL", "cursor", SELECT_TOOL),
     ("MOVE_TOOL", "arrows-out-cardinal", MOVE_TOOL),
     ("ROTATE_TOOL", "arrow-clockwise", ROTATE_TOOL),

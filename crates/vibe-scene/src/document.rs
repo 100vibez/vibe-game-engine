@@ -59,7 +59,7 @@ fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Resul
 ///   ]
 /// }
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SceneDocument {
     /// The version of the scene format that the document is written in.
     ///
