@@ -74,7 +74,7 @@ impl LocalExposurePass {
             )),
             cells: storage(device, "Local Exposure Cells", bins * 8),
             spare: storage(device, "Local Exposure Blur Step", bins * 8),
-            columns: storage(device, "Local Exposure Columns", cells * 8),
+            columns: storage(device, "Local Exposure Columns", cells * 16),
             grid: grid_texture(device, "Local Exposure Grid", GRID_DEPTH),
             wide_blur: grid_texture(device, "Local Exposure Blur", 1),
         }
