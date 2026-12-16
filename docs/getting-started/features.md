@@ -47,11 +47,11 @@ See [Input](../systems/input.md). Missing parts are listed there, and recorded a
 
 ## Physics
 
-Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events; ray casts; characters that walk, climb steps and slopes, jump and push boxes. The picture shows a moving body between its last two steps, so it moves evenly at any rate of the display. Bodies and colliders can come from a scene file.
+Rigid bodies and colliders on Rapier 3D, simulated in the fixed step by `PhysicsPlugin`, which is part of `DefaultPlugins`: dynamic, static and kinematic bodies; box, sphere and capsule colliders among others; forces and impulses; gravity scale, damping, locked axes, continuous collision detection and collision groups; collision events, and an event with the point, the normal, the impulse and the relative speed when a contact starts with force; ray casts; characters that walk, climb steps and slopes, jump and push boxes. The picture shows a moving body between its last two steps, so it moves evenly at any rate of the display. Bodies and colliders can come from a scene file.
 
 Physics in 2D runs on Rapier 2D in the same way, with its own components, a character controller, colliders solid from one side and colliders made from the tiles of a tile map; its components can come from a scene file too.
 
-Not there yet: no event reports the force of a contact, there are no joints, and one-way colliders are in 2D only. See [Physics](../systems/physics.md).
+Not there yet: a contact that lasts, such as sliding or rolling, has no event of its own; there are no joints; one-way colliders are in 2D only. See [Physics](../systems/physics.md).
 
 ## Audio
 
