@@ -4,23 +4,21 @@
 use glam::{EulerRot, Quat, Vec3};
 use vibe_core::Transform;
 
+use super::drag::Rate;
 use super::fields::NumberSpec;
 use super::section::{section, Choice, Header, Menu};
 use super::several::View;
 use super::{axes, Action, Fields, NumberChange, Part, ShownRotation};
 use crate::shell::{icons, theme::tokens};
 
-/// How much a transform field changes per point of drag: position, rotation in degrees, scale.
-const POSITION_SPEED: f64 = 0.05;
-const ROTATION_SPEED: f64 = 0.5;
-const SCALE_SPEED: f64 = 0.01;
 /// Rotation angles are shown rounded to this many degrees, so that 90 is not 89.99999.
 const DEGREE_STEP: f32 = 0.001;
-/// The rows of the section: the part, its name and the speed of a drag.
-const ROWS: [(Part, &str, f64); 3] = [
-    (Part::Position, "Position", POSITION_SPEED),
-    (Part::Rotation, "Rotation", ROTATION_SPEED),
-    (Part::Scale, "Scale", SCALE_SPEED),
+/// The rows of the section: the part, its name and how a drag changes it (REQ-EDITOR-272):
+/// a position in metres and a scale by their size, a rotation in degrees by a fixed amount.
+const ROWS: [(Part, &str, Rate); 3] = [
+    (Part::Position, "Position", Rate::REAL),
+    (Part::Rotation, "Rotation", Rate::DEGREES),
+    (Part::Scale, "Scale", Rate::REAL),
 ];
 
 /// Draws the Transform section of the selection.
@@ -39,8 +37,8 @@ pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, view: &View) {
         },
     };
     let choice = section(ui, &header, |ui| {
-        for (part, name, speed) in ROWS {
-            row(fields, ui, view, (part, name, speed));
+        for (part, name, rate) in ROWS {
+            row(fields, ui, view, (part, name, rate));
         }
     });
     if choice == Some(Choice::Reset) {
@@ -57,7 +55,7 @@ fn row(
     fields: &mut Fields<'_>,
     ui: &mut egui::Ui,
     view: &View,
-    (part, name, speed): (Part, &str, f64),
+    (part, name, rate): (Part, &str, Rate),
 ) {
     let entity = &view.shown;
     let current = entity.transform;
@@ -73,7 +71,7 @@ fn row(
         .iter()
         .any(|entity| !is_default(&entity.transform, part));
     let mut values = shown.map(f64::from);
-    let spec = NumberSpec::new(speed);
+    let spec = NumberSpec::new(rate);
     let Some((change, row)) = fields.row(ui, name, changed, |fields, ui| {
         axes::vector(
             fields,

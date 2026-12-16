@@ -35,6 +35,10 @@ pub struct SurfaceShader {
     pub probes: bool,
     /// Volumes of probes, read before the grid (ADR-0119). Only with `probes`.
     pub probe_volumes: bool,
+    /// The light of the probes, volumes and grid, from the pass `volume_light`, which finds
+    /// it for each pixel of the G-buffer (ADR-0119). For deferred lighting only, and only with
+    /// `probes`; it replaces the reading of probes.
+    pub volume_light: bool,
     /// The volume of the air between the camera and the surfaces.
     pub air: bool,
     /// Reflection probes, which cover the mirrored sky inside their boxes (ADR-0095).
@@ -97,27 +101,44 @@ impl SurfaceShader {
         parts.concat()
     }
 
+    /// The files of the light of the probes: read from the pass `volume_light`, read from
+    /// the volumes and the grid, from the grid alone, or the sky alone.
+    fn probe_parts(self) -> Vec<Cow<'static, str>> {
+        if !self.probes {
+            return vec![shader_file!("surface/indirect_sky_only.wgsl")];
+        }
+        if self.volume_light {
+            return vec![
+                shader_file!("surface/indirect_probes.wgsl"),
+                shader_file!("surface/probes_screen.wgsl"),
+                shader_file!("rgb9e5.wgsl"),
+            ];
+        }
+        // The bindings come first, as they did before the version of the pass `volume_light`,
+        // so that the shader of a scene without volumes is the same.
+        let mut parts = vec![
+            shader_file!("surface/probe_bindings.wgsl"),
+            shader_file!("surface/indirect_probes.wgsl"),
+        ];
+        if self.probe_volumes {
+            parts.extend([
+                shader_file!("surface/indirect_probe_volumes.wgsl"),
+                shader_file!("probes_volumes.wgsl"),
+            ]);
+        } else {
+            parts.push(shader_file!("probes_grid.wgsl"));
+        }
+        parts.extend([
+            shader_file!("probes.wgsl"),
+            shader_file!("probe_common.wgsl"),
+        ]);
+        parts
+    }
+
     /// The files of the probes, the reflection probes and the air, or of their versions
     /// "none".
     fn optional_parts(self) -> Vec<Cow<'static, str>> {
-        let mut parts = Vec::new();
-        if self.probes {
-            parts.push(shader_file!("surface/indirect_probes.wgsl"));
-            if self.probe_volumes {
-                parts.extend([
-                    shader_file!("surface/indirect_probe_volumes.wgsl"),
-                    shader_file!("probes_volumes.wgsl"),
-                ]);
-            } else {
-                parts.push(shader_file!("probes_grid.wgsl"));
-            }
-            parts.extend([
-                shader_file!("probes.wgsl"),
-                shader_file!("probe_common.wgsl"),
-            ]);
-        } else {
-            parts.push(shader_file!("surface/indirect_sky_only.wgsl"));
-        }
+        let mut parts = self.probe_parts();
         if self.reflection_probes {
             parts.extend([
                 shader_file!("surface/reflections_probes.wgsl"),
@@ -154,8 +175,8 @@ impl SurfaceShader {
     }
 
     /// The bindings of group 6: fog (0), ambient occlusion (1), the shadows of lamps (2, 3
-    /// and 9), the probes (4 to 8) and their volumes (15), the volume of the air (10, 11) and
-    /// the reflection probes (12 to 14).
+    /// and 9), the probes (4 to 8) and their volumes (15) or the light of the pass
+    /// `volume_light` (16), the volume of the air (10, 11) and the reflection probes (12 to 14).
     #[must_use]
     pub fn effect_entries(self) -> Vec<BindGroupLayoutEntry> {
         let mut entries = vec![entry(0, UNIFORM)];
@@ -167,15 +188,19 @@ impl SurfaceShader {
             entries.push(entry(3, UNIFORM));
             entries.push(entry(9, COMPARISON));
         }
-        if self.probes {
+        let read_probes = self.probes && !self.volume_light;
+        if read_probes {
             entries.push(entry(4, UNIFORM));
             entries.push(entry(5, STORAGE));
             entries.push(entry(6, texture(FILTERED, D2)));
             entries.push(entry(7, texture(FILTERED, D2)));
             entries.push(entry(8, FILTERING));
         }
-        if self.probes && self.probe_volumes {
+        if read_probes && self.probe_volumes {
             entries.push(entry(15, STORAGE));
+        }
+        if self.probes && self.volume_light {
+            entries.push(entry(16, STORAGE));
         }
         if self.air {
             entries.push(entry(10, texture(FILTERED, D3)));
@@ -243,9 +268,9 @@ mod tests {
         SurfaceEntry::Text,
     ];
 
-    /// All 256 choices.
+    /// All 512 choices.
     fn every_key() -> impl Iterator<Item = SurfaceShader> {
-        (0..=255_u8).map(|bits| SurfaceShader {
+        (0..512_u16).map(|bits| SurfaceShader {
             sun_shadows: bits & 1 != 0,
             lamp_shadows: bits & 2 != 0,
             contact_shadows: bits & 4 != 0,
@@ -254,6 +279,7 @@ mod tests {
             air: bits & 32 != 0,
             reflection_probes: bits & 64 != 0,
             probe_volumes: bits & 128 != 0,
+            volume_light: bits & 256 != 0,
         })
     }
 
@@ -269,7 +295,7 @@ mod tests {
         ("local_shadow_maps", |key| key.lamp_shadows),
         ("contact_shadow", |key| key.contact_shadows),
         ("screen_occlusion", |key| key.occlusion),
-        ("probe_grid", |key| key.probes),
+        ("probe_grid", |key| key.probes && !key.volume_light),
         ("air_volume", |key| key.air),
         ("reflection_maps", |key| key.reflection_probes),
     ];

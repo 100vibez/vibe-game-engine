@@ -9,7 +9,7 @@ use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
     Handle, HdrImage, HdrLoader, ImportSettings, LoadState, Sheet, TileGrid,
 };
-use vibe_audio::{Sound, StreamedSound};
+use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Resource, World};
 use vibe_text::FontFile;
 
@@ -26,6 +26,7 @@ pub(crate) enum Content {
     Stream(StreamedSound),
     Sheet(Sheet),
     Tiles(TileGrid),
+    Surface(SurfaceSounds),
 }
 
 /// An asset whose file names pictures. It becomes loaded after them.
@@ -76,6 +77,12 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
             TileGrid::parse(text)
                 .map(Content::Tiles)
                 .map_err(|err| err.to_string())
+        }
+        Named::Surface(_) => {
+            let bytes = bytes()?;
+            let text = std::str::from_utf8(&bytes).map_err(|_| "the file is not text in UTF-8")?;
+            let surface = SurfaceSounds::parse(text).map(Content::Surface);
+            surface.map_err(|err| err.to_string())
         }
     }
 }
@@ -132,6 +139,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     let mut streams: Assets<StreamedSound> = take(world);
     let mut sheets: Assets<Sheet> = take(world);
     let mut tiles: Assets<TileGrid> = take(world);
+    let mut surfaces: Assets<SurfaceSounds> = take(world);
     let mut model_images: ModelImages = take(world);
     let mut loader = Loader {
         reader: reader.unwrap_or_default(),
@@ -145,6 +153,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
         streams: &mut streams,
         sheets: &mut sheets,
         tiles: &mut tiles,
+        surfaces: &mut surfaces,
         model_images: &mut model_images,
     };
     for named in wanted {
@@ -159,6 +168,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
     give_back(world, streams);
     give_back(world, sheets);
     give_back(world, tiles);
+    give_back(world, surfaces);
     world.insert_resource(model_images);
 }
 
@@ -199,6 +209,7 @@ pub(crate) struct Loader<'a> {
     pub streams: &'a mut Assets<StreamedSound>,
     pub sheets: &'a mut Assets<Sheet>,
     pub tiles: &'a mut Assets<TileGrid>,
+    pub surfaces: &'a mut Assets<SurfaceSounds>,
     pub model_images: &'a mut ModelImages,
 }
 
@@ -226,6 +237,7 @@ impl Loader<'_> {
         if !stores
             .with_sheets(self.sheets)
             .with_tiles(self.tiles)
+            .with_surfaces(self.surfaces)
             .is_new(named)
         {
             return None;
@@ -269,6 +281,9 @@ impl Loader<'_> {
             }
             Ok(Content::Tiles(grid)) => {
                 self.tiles.insert_with_id(named.id(), grid);
+            }
+            Ok(Content::Surface(surface)) => {
+                self.surfaces.insert_with_id(named.id(), surface);
             }
             Ok(Content::Model(scene)) => {
                 let images = self.images_of(named.id(), &scene);
@@ -342,6 +357,7 @@ impl Loader<'_> {
             Named::Stream(id) => self.streams.set_load_state(&Handle::new(id), state),
             Named::Sheet(id) => self.sheets.set_load_state(&Handle::new(id), state),
             Named::Tiles(id) => self.tiles.set_load_state(&Handle::new(id), state),
+            Named::Surface(id) => self.surfaces.set_load_state(&Handle::new(id), state),
         }
     }
 
@@ -356,6 +372,7 @@ impl Loader<'_> {
             Named::Sound(_) | Named::Stream(_) => "sound",
             Named::Sheet(_) => "sheet",
             Named::Tiles(_) => "tiles",
+            Named::Surface(_) => "surface",
         };
         log::error!("Failed to load the {kind} '{file}': {reason}");
         self.set_state(named, LoadState::Failed(reason));

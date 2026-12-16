@@ -85,6 +85,7 @@ mod ssr_pass;
 mod temporal_pass;
 mod tonemap_pass;
 mod transparent_pass;
+mod volume_light_pass;
 mod world_text_pass;
 
 pub(crate) use kept_bind_groups::KeptBindGroups;
@@ -123,6 +124,7 @@ pub use ssr_pass::SsrPass;
 pub use temporal_pass::TemporalPass;
 pub use tonemap_pass::TonemapPass;
 pub use transparent_pass::TransparentPass;
+pub use volume_light_pass::VolumeLightPass;
 pub use world_text_pass::{WorldTextPass, WorldTextSettings};
 
 /// A device for a unit test, or `None` without a GPU, unless `VIBE_REQUIRE_GPU` is set.

@@ -1,5 +1,5 @@
-//! The play controls of the top bar (REQ-EDITOR-101): Play, Pause and Stop as one group of
-//! icon buttons in the middle of the bar.
+//! The play controls of the top bar (REQ-EDITOR-101): Play, Pause, Stop and Restart Scene
+//! (REQ-EDITOR-268) as one group of icon buttons in the middle of the bar.
 //!
 //! Play is green while the scene is edited, and filled with the play colour while a game
 //! runs, when it cannot be pressed; Pause is filled the same while paused. While the game is
@@ -21,7 +21,7 @@ use super::super::theme::{self, tokens};
 pub(super) const BUTTON: egui::Vec2 = vec2(30.0, tokens::ROW_HEIGHT);
 
 /// The buttons of the group, from the left.
-const BUTTONS: usize = 3;
+const BUTTONS: usize = 4;
 
 /// The width of the group, in points.
 pub(super) const GROUP_WIDTH: f32 = BUTTON.x * BUTTONS as f32;
@@ -38,7 +38,7 @@ const PROGRESS_GAP: f32 = tokens::SPACE_2;
 /// What one button of the group shows and does.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct PlayButton {
-    /// Its accessible name: "Play", "Pause" or "Stop".
+    /// Its accessible name: "Play", "Pause", "Stop" or "Restart Scene".
     pub name: &'static str,
     /// The action of a click.
     pub action: Action,
@@ -52,6 +52,10 @@ pub(super) struct PlayButton {
 
 /// Why Stop cannot act.
 const STOP_WHY: &str = "Ends play mode, or a program of the game";
+
+/// Why Restart Scene cannot act.
+const RESTART_WHY: &str = "Starts the scene of the game in the Viewport again, in place of \
+                           a new Play";
 
 /// The buttons of the group for the state of `session`, with the shortcuts as `shortcut`
 /// writes them.
@@ -81,6 +85,13 @@ pub(super) fn buttons(
             pause_why(play_mode),
         ),
         make(Action::Stop, play_mode || running, false, "Stop", STOP_WHY),
+        make(
+            Action::RestartScene,
+            session.can_restart_scene(),
+            false,
+            "Restart Scene",
+            RESTART_WHY,
+        ),
     ]
 }
 
@@ -89,6 +100,7 @@ fn name(action: Action) -> &'static str {
     match action {
         Action::Play => "Play",
         Action::PauseOrResume => "Pause",
+        Action::RestartScene => "Restart Scene",
         _ => "Stop",
     }
 }
@@ -263,6 +275,7 @@ fn glyph(action: Action) -> char {
     match action {
         Action::Play => icons::PLAY,
         Action::PauseOrResume => icons::PAUSE,
+        Action::RestartScene => icons::RESTART,
         _ => icons::STOP,
     }
 }

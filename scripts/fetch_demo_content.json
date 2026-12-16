@@ -355,7 +355,7 @@
     {
       "name": "Potted Plant 02",
       "kind": "model",
-      "use": "Plants in pots, in the courtyard and the room",
+      "use": "Plants in pots, in the courtyard, the room and on a balcony across the street from it",
       "author": "Rico Cilliers",
       "licence": "CC0-1.0",
       "source": "https://polyhaven.com/a/potted_plant_02",
@@ -413,7 +413,7 @@
     {
       "name": "Street Lamp 02",
       "kind": "model",
-      "use": "The lanterns on the walls of the courtyard and the passage",
+      "use": "The lanterns on the walls of the courtyard, the passage and the street outside the room",
       "author": "Josh Dean",
       "licence": "CC0-1.0",
       "source": "https://polyhaven.com/a/street_lamp_02",
@@ -511,7 +511,7 @@
     {
       "name": "Large Castle Door",
       "kind": "model",
-      "use": "The doors at the exits",
+      "use": "The doors at the exits, and of the house opposite the room",
       "author": "Tina",
       "licence": "CC0-1.0",
       "source": "https://polyhaven.com/a/large_castle_door",
@@ -1018,7 +1018,7 @@
     {
       "name": "Weathered Brown Planks",
       "kind": "material",
-      "use": "Wooden floors and ledges",
+      "use": "Wooden floors, ledges, shutters and window frames",
       "author": "Dimitrios Savva, Rico Cilliers",
       "licence": "CC0-1.0",
       "source": "https://polyhaven.com/a/weathered_brown_planks",
@@ -1076,7 +1076,7 @@
     {
       "name": "Red Plaster Weathered",
       "kind": "material",
-      "use": "The second plaster: the gate wall and the passage",
+      "use": "The second plaster: the gate wall, the passage and a house opposite the room",
       "author": "Amal Kumar",
       "licence": "CC0-1.0",
       "source": "https://polyhaven.com/a/red_plaster_weathered",
@@ -1105,7 +1105,7 @@
     {
       "name": "Sandstone Blocks 08",
       "kind": "material",
-      "use": "Plinths, cornices, pilasters, piers and the frames of the gate and the doors",
+      "use": "Plinths, cornices, pilasters, piers, sills, lintels, a balcony and the frames of the gate and the doors",
       "author": "Rob Tuytel",
       "licence": "CC0-1.0",
       "source": "https://polyhaven.com/a/sandstone_blocks_08",
@@ -1221,7 +1221,7 @@
     {
       "name": "Clay Roof Tiles 02",
       "kind": "material",
-      "use": "The roofs of the houses around the courtyard",
+      "use": "The roofs of the houses around the courtyard and opposite the room",
       "author": "Amal Kumar",
       "licence": "CC0-1.0",
       "source": "https://polyhaven.com/a/clay_roof_tiles_02",

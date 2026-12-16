@@ -45,6 +45,7 @@ mod post;
 mod scene;
 mod sprites;
 mod text;
+mod volume_light;
 
 pub use features::FrameFeatures;
 pub use frame::{FrameBuilder, FramePlan, KeptNode, KeptPass, Version};
@@ -115,6 +116,8 @@ pub struct FrameTargets {
     pub air: Option<TextureHandle>,
     /// Ambient occlusion.
     pub occlusion: Option<TextureHandle>,
+    /// The light of the probes at each pixel, for a scene with volumes of probes (ADR-0119).
+    pub volume_light: Option<TextureHandle>,
     /// Base colour and metallic, for deferred lighting.
     pub base_color: Option<TextureHandle>,
     /// Light that surfaces send out, for deferred lighting.

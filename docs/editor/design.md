@@ -136,6 +136,7 @@ The scene tabs and the panes' tabs are two strips today; a later step may put th
 
 - The play group is a segmented control of four 30 by 24 buttons with fill icons. Play is `state.success` while editing; while a game runs it is filled with `state.play` and cannot be pressed again; Pause shows the same fill while paused. Step advances one frame while paused.
 - Tooltips give the name and shortcut: Play (F5), Pause (F6), Step (F7), Stop (Shift+F5).
+- Restart Scene (Ctrl+Shift+F5) follows Stop in the group, while the game plays in the Viewport: the game spawns the scene again without a new Play (ADR-0115, step 4).
 - While the game is being built for Play, the Play button shows a spinner and the status bar shows the stage and progress (issue #659).
 - In play mode the Viewport has a 2 point frame of `state.play`, and the scene tabs are disabled. The whole editor is not tinted: a tint hides colours the user is judging.
 - Build is a button with an icon and its word; its progress is in the status bar like any long work.
@@ -217,7 +218,7 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 - **Focus** is a 2 point ring of `accent` around a field or a row, shown when the keyboard moved it.
 - **Hover** lightens to `bg.hover` within 80 ms; nothing moves on hover.
 - **Tooltips** after 500 ms, with the name and the shortcut.
-- **Numbers** are dragged on the field or its label (Shift slower, Ctrl in steps), typed after a click, and accept arithmetic. A drag is one step of undo.
+- **Numbers** are dragged on the field or its label by about a hundredth of their value per point (Shift ten times slower, Ctrl or ⌘ ten times faster; REQ-EDITOR-272), typed after a click, and accept arithmetic. A drag is one step of undo.
 - **Context menus** on every row, tile and section header, with the same items as the menus and their shortcuts.
 - **Shortcuts** as [Keyboard Shortcuts](keyboard-shortcuts.md), plus F7 for Step, F2 for rename, Ctrl+F for the search of the pane under the pointer, and Ctrl+Shift+P for a command palette of every menu item (a later step).
 - **Disabled** controls stay where they are, in `text.disabled`, with a tooltip that says why.

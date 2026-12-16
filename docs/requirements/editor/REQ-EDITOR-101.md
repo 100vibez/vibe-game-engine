@@ -33,4 +33,4 @@ REQ-EDITOR-029 put Play, Pause and Stop in the Viewport's toolbar as words, with
 
 ## Notes
 
-Step (F7 in the design) is left out: the game runs in a program of its own (ADR-0033), which the editor cannot pause, so the editor has no frame to advance. When the editor can run the scene itself, Step is added to this group and this requirement changes. The keys are F5, F6 and Shift+F5 (REQ-EDITOR-050). In play mode the viewport changes no entity (REQ-EDITOR-025, REQ-EDITOR-030) and the scene tabs are disabled (REQ-EDITOR-036).
+Step (F7 in the design) is left out: the game runs in a program of its own (ADR-0033), which the editor cannot pause, so the editor has no frame to advance. When the editor can run the scene itself, Step is added to this group and this requirement changes. Restart Scene follows Stop in the group, as a fourth button (REQ-EDITOR-268). The keys are F5, F6 and Shift+F5 (REQ-EDITOR-050). In play mode the viewport changes no entity (REQ-EDITOR-025, REQ-EDITOR-030) and the scene tabs are disabled (REQ-EDITOR-036).

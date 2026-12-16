@@ -248,7 +248,7 @@ fn req_core_023_the_messages_are_lines_of_json_and_a_game_of_version_4_is_refuse
     let listener = GameListener::open().expect("a port");
     let variable = listener.variable().expect("the address");
     let key = variable.split_once(' ').expect("a key").1.to_owned();
-    assert_eq!(CHANNEL_VERSION, 5);
+    const { assert!(CHANNEL_VERSION > 4) };
     let old = ToEditor::Hello { version: 4, key };
     let refused = listener.check_hello(&old).expect_err("refused");
     assert!(refused.contains("version 4"), "{refused}");

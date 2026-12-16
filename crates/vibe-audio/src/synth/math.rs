@@ -64,6 +64,43 @@ pub(crate) fn sin_turns(t: f32) -> f32 {
     sum * x
 }
 
+/// `log2(x)`, within about 2 parts in 10^7, for a finite `x` above 0. A smaller `x` gives
+/// -126, the lowest power that [`exp2`] takes.
+pub(crate) fn log2(x: f32) -> f32 {
+    if x.is_nan() || x < f32::MIN_POSITIVE {
+        return -126.0;
+    }
+    let x = x.min(f32::MAX);
+    let bits = x.to_bits();
+    let mut exponent = ((bits >> 23) & 0xff) as i32 - 127;
+    // The mantissa in [1, 2), then in [√½, √2), where the series below converges fast.
+    let mut mantissa = f32::from_bits((bits & 0x007f_ffff) | 0x3f80_0000);
+    if mantissa > std::f32::consts::SQRT_2 {
+        mantissa *= 0.5;
+        exponent += 1;
+    }
+    // ln m = 2 (z + z^3/3 + z^5/5 + ...) with z = (m - 1) / (m + 1), |z| <= 0.172: to z^11
+    // within 1e-9.
+    let z = (mantissa - 1.0) / (mantissa + 1.0);
+    let z2 = z * z;
+    let mut sum = 1.0 / 11.0;
+    for divisor in [9.0, 7.0, 5.0, 3.0, 1.0] {
+        sum = sum * z2 + 1.0 / divisor;
+    }
+    exponent as f32 + 2.0 * z * sum * std::f32::consts::LOG2_E
+}
+
+/// `base^power` for a `base` above 0, within about 1 part in 10^6 while the result is between
+/// 2^-126 and 2^127.
+pub(crate) fn pow(base: f32, power: f32) -> f32 {
+    exp2(power * log2(base))
+}
+
+/// `e^x`, within about 1 part in 10^5 for `x` within ±87, and 1 in 10^6 within ±10.
+pub(crate) fn exp(x: f32) -> f32 {
+    exp2(x * std::f32::consts::LOG2_E)
+}
+
 /// `tan(π x)` for `x` in [0, 0.5): the warped gain of a filter whose cutoff is `x` times the
 /// rate.
 pub(crate) fn tan_half_turns(x: f32) -> f32 {
@@ -118,6 +155,26 @@ mod tests {
                 (f64::from(ours) - theirs).abs() < 3e-7,
                 "sin {t}: {ours} {theirs}"
             );
+        }
+    }
+
+    #[test]
+    fn log2_pow_and_exp_follow_the_standard_library() {
+        for step in -3000..=3000 {
+            let x = 2f32.powf(step as f32 * 0.01) * 1.000_3;
+            let theirs = f64::from(x).log2();
+            assert!((f64::from(log2(x)) - theirs).abs() < 3e-6, "log2 {x}");
+        }
+        assert_eq!(log2(1.0), 0.0);
+        assert_eq!(log2(0.0), -126.0);
+        assert_eq!(log2(f32::NAN), -126.0);
+        for (base, power) in [(2.0_f32, -0.2_f32), (0.3, 0.85), (15.0, 1.5), (7.5, -0.25)] {
+            let theirs = f64::from(base).powf(f64::from(power));
+            assert!(close(pow(base, power), theirs, 1e-6), "{base}^{power}");
+        }
+        for step in -870..=870 {
+            let x = step as f32 * 0.1;
+            assert!(close(exp(x), f64::from(x).exp(), 1e-5), "e^{x}");
         }
     }
 

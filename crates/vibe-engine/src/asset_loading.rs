@@ -3,7 +3,8 @@
 //! A store, `Assets<T>`, holds the data and the state of every asset of one kind: models
 //! (`GltfScene`), the pictures of materials (`EncodedImage`), sky pictures (`HdrImage`), fonts
 //! (`FontFile`), sounds, decoded (`Sound`) or for streaming (`StreamedSound`), sheets
-//! (`Sheet`), and the tiles of layers of tile maps (`TileGrid`).
+//! (`Sheet`), the tiles of layers of tile maps (`TileGrid`), and the sounds of surfaces
+//! (`SurfaceSounds`).
 //! The systems here run in the phase `Derive`, after the handle components were written. They
 //! give the file of each asset that is new to threads that read and decode it
 //! (REQ-ASSET-009), take what the threads have finished into the stores, and send an event
@@ -20,7 +21,7 @@ use vibe_assets::{
     AssetId, AssetNames, AssetPath, AssetReader, AssetRoot, Assets, EncodedImage, GltfScene,
     Handle, HandleUntyped, HdrImage, LoadState, Sheet, TileGrid,
 };
-use vibe_audio::{Sound, StreamedSound};
+use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{
     Changed, Component, Entity, EventWriter, OptionalRes, Query, RemovedComponents, Res, ResMut,
 };
@@ -52,6 +53,8 @@ pub(crate) enum Named {
     Sheet(AssetId),
     /// The tiles of a layer of a tile map.
     Tiles(AssetId),
+    /// What a surface of the world sounds like.
+    Surface(AssetId),
 }
 
 impl Named {
@@ -65,7 +68,8 @@ impl Named {
             | Self::Sound(id)
             | Self::Stream(id)
             | Self::Sheet(id)
-            | Self::Tiles(id) => id,
+            | Self::Tiles(id)
+            | Self::Surface(id) => id,
         }
     }
 }
@@ -180,7 +184,11 @@ type StoresMut<'w> = (
     ResMut<'w, Assets<FontFile>>,
     ResMut<'w, ModelImages>,
     ResMut<'w, AssetUses>,
-    (ResMut<'w, Assets<Sheet>>, ResMut<'w, Assets<TileGrid>>),
+    (
+        ResMut<'w, Assets<Sheet>>,
+        ResMut<'w, Assets<TileGrid>>,
+        ResMut<'w, Assets<SurfaceSounds>>,
+    ),
 );
 
 /// The stores of the sounds.
@@ -209,10 +217,13 @@ pub(crate) fn load_assets(
     (mut loaded, mut failed): (EventWriter<AssetLoaded>, EventWriter<AssetFailed>),
 ) {
     let (mut models, mut images, mut skies, mut fonts, mut model_images, mut uses, flat) = stores;
-    let (mut sheets, mut tiles) = flat;
+    let (mut sheets, mut tiles, mut surfaces) = flat;
     let wanted = take_wanted(&mut work);
     let known = Stores::new(&models, &images, &skies, &fonts).with_sounds(&sounds, &streams);
-    let known = known.with_sheets(&sheets).with_tiles(&tiles);
+    let known = known
+        .with_sheets(&sheets)
+        .with_tiles(&tiles)
+        .with_surfaces(&surfaces);
     let has_new = wanted.iter().any(|named| known.is_new(*named));
     let mut spent = Duration::ZERO;
     if has_new || queue.is_loading() {
@@ -228,6 +239,7 @@ pub(crate) fn load_assets(
             streams: &mut streams,
             sheets: &mut sheets,
             tiles: &mut tiles,
+            surfaces: &mut surfaces,
             model_images: &mut model_images,
         };
         let budget = budget.get().copied().unwrap_or_default();
@@ -244,15 +256,12 @@ pub(crate) fn load_assets(
         queue.set_spent(spent);
     }
     let mut send = |id, state| send_event(&names, (&mut loaded, &mut failed), id, state);
-    let mut changed = false;
-    changed |= report(&mut models, &mut send);
-    changed |= report(&mut images, &mut send);
-    changed |= report(&mut skies, &mut send);
-    changed |= report(&mut fonts, &mut send);
-    changed |= report(&mut sounds, &mut send);
-    changed |= report(&mut streams, &mut send);
-    changed |= report(&mut sheets, &mut send);
-    changed |= report(&mut tiles, &mut send);
+    // Every store reports: `|` does not stop at the first change.
+    let mut changed = report(&mut models, &mut send) | report(&mut images, &mut send);
+    changed |= report(&mut skies, &mut send) | report(&mut fonts, &mut send);
+    changed |= report(&mut sounds, &mut send) | report(&mut streams, &mut send);
+    changed |= report(&mut sheets, &mut send) | report(&mut tiles, &mut send);
+    changed |= report(&mut surfaces, &mut send);
     if changed {
         work.states_changed = true;
     }

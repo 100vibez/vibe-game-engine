@@ -150,6 +150,8 @@ pub struct PassResources {
     /// The table of the sky seen from the ground, which the background shows for the sky
     /// without a picture (ADR-0074). `None` when `sky_view` is.
     pub sky_table: Option<Arc<TextureView>>,
+    /// The light of the sky on matt surfaces, which lights the fog (ADR-0129). Or `None`.
+    pub sky_matt: Option<Arc<TextureView>>,
     /// Prefilter cubemap view for SSR resolve.
     pub ibl_prefilter_view: Option<Arc<TextureView>>,
     /// Prefilter sampler for SSR resolve.
@@ -197,6 +199,7 @@ impl Default for PassResources {
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
             sky_view: None,
+            sky_matt: None,
             sky_table: None,
             ibl_prefilter_view: None,
             ibl_prefilter_sampler: None,

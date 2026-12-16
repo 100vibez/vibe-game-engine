@@ -239,6 +239,96 @@ let samples: Vec<f32> = jump.render(1, 48_000);
 | `EnvelopeLevels` | The level of an `Envelope` at each sample |
 | `Mix` | The sum of a few sounds, each from its own sample and with its own gain |
 
+## Sounds of surfaces: hits
+
+A surface of the world, such as wood, metal, stone or glass, describes in a file `.vsurface` what a hit on it sounds like. The engine computes each hit from that description, the speed of the hit, the size of the object and a seed, so that no two hits sound the same and a harder one is louder and brighter ([REQ-AUDIO-010](../requirements/audio/REQ-AUDIO-010.md), [ADR-0124](../decisions/ADR-0124-sounds-of-the-world-made-by-models.md)). Nothing plays them yet: impacts from the contacts of the physics are the next step (issue #977). Today `ImpactDescription::render` gives the samples of a hit, and `synth::ImpactVoice` gives them one at a time.
+
+```rust
+use vibe_engine::audio::{Hit, SurfaceSounds};
+
+let text = "[impact]\nmodes = 'plate'\nfundamental = 210.0\nsize = 0.4\n";
+let wood = SurfaceSounds::parse(text).expect("a surface");
+let impact = wood.impact.expect("an impact");
+// A crate lid of 40 cm hit at 3 m/s: mono samples at 48 kHz, the same on every machine.
+let hit = Hit { speed: 3.0, size: 0.4, seed: 7 };
+let samples: Vec<f32> = impact.render(hit, 48_000);
+```
+
+**The model.** A hit is a sum of damped sinusoids, one for each mode of the object (modal synthesis, after van den Doel, Kry and Pai, "FoleyAutomatic", SIGGRAPH 2001), each a two-pole resonator driven by the force of the contact, over a short burst of noise of the contact itself:
+
+- **The force** is half a sine as long as the contact. By the contact law of Hertz the contact is shorter at a higher speed (speed to the power −0.2) and longer for a larger object, so a harder hit excites higher modes. The level grows as the speed to the power 0.85, the click as the power 1.5. A hit faster than 15 m/s sounds as one of 15 m/s.
+- **The modes** are those of a shape (`modes`) at a `fundamental` for a reference `size`. An object of another size moves all of them: twice as large is an octave lower. A mode at `f` Hz decays at `damping + π f internal_friction` per second, so the high modes of wood die fast and those of metal and glass ring.
+- **Each hit is different.** The seed draws the point struck, which changes how strongly each mode sounds (a plate struck near its edge loses its lowest mode), a tuning of the whole hit within `detune`, and each mode moved by up to 0.2 %.
+- **Cost.** A mode that the contact hardly excites is not computed. The modes are kept in groups of eight sorted by their decay, and a group stops when its slowest mode is 100 dB down, which also ends the hit.
+
+| Shape (`modes`) | Its modes | For |
+|---|---|---|
+| `plate` (default) | A rectangular plate held at its edges, `m² + n² s / a²` for `aspect` `a` and `stiffness_ratio` `s` | Boards, panels, lids, floors |
+| `bar` | A bar free at both ends: 1, 2.76, 5.40, 8.93 … times the fundamental | Beams, pipes, rails, sticks |
+| `shell` | The bending modes of a cylindrical shell, `n (n² − 1) / √(n² + 1)`, and two of its bottom | Bottles, glasses, cans |
+| `random` | `count` modes at places drawn from the description, from the fundamental to `top`, more of them higher up | Rocks, bricks, lumps |
+
+**The file.** TOML, one table `[impact]`; every field has a default, so a file names only what it changes. A field that a surface does not have, or a value of the wrong kind, fails with its line. A value out of its range is kept within it.
+
+| Field of `[impact]` | Default | What it does |
+|---|---|---|
+| `modes` | `plate` | The shape of the modes: `plate`, `bar`, `shell`, `random` |
+| `fundamental` | 200 | The lowest mode in Hz, for an object of `size` |
+| `size` | 0.4 | Metres: the size at which `fundamental` and `contact` hold |
+| `count` | 32 | How many modes, 1 to 128, before their twins |
+| `top` | 16000 | The highest mode in Hz at the reference size |
+| `aspect`, `stiffness_ratio` | 1.4, 1 | A plate's length over its width, and its stiffness across against along (wood is stiffer along its grain) |
+| `damping` | 20 | The decay of every mode per second |
+| `internal_friction` | 0.005 | The loss factor of the material: about 0.0001 to 0.0006 for steel, 0.0006 to 0.002 for glass, 0.005 to 0.02 for stone and concrete, 0.008 to 0.03 for wood |
+| `rolloff` | 1.5 | How much weaker each octave of modes is, in dB |
+| `twins` | 0 | A twin a little above each mode, at most this share above it, which beats with it |
+| `contact` | 0.0003 | Seconds of contact at 2 m/s and the reference size |
+| `detune` | 0.15 | How much a hit may be out of tune, up and down, in semitones |
+| `volume` | 1 | The factor on the amplitude, at most 1 |
+| `[impact.click]` | `level` 0.3, `frequency` 3000, `length` 0.003 | The burst of noise of the contact: its level against the ringing at 2 m/s, the middle of its band in Hz, and the seconds until it is 60 dB down. It gets higher and shorter with the speed |
+| `[impact.body]` | none; `frequency` 110, `damping` 50, `level` 0.5 | One low resonance under the modes that does not depend on the point struck: the air in a crate, the floor under a stone |
+
+```toml
+# A pine board of 40 x 25 cm, the side or the lid of a crate.
+[impact]
+modes = "plate"
+fundamental = 210.0
+size = 0.4
+aspect = 1.6
+stiffness_ratio = 0.35
+damping = 30.0
+internal_friction = 0.015
+contact = 0.00045
+
+[impact.click]
+level = 0.4
+frequency = 2200.0
+
+[impact.body]
+frequency = 118.0
+damping = 45.0
+level = 0.9
+```
+
+**Four surfaces are shipped** in `assets/surfaces/`: `wood.vsurface` (a board of a crate), `metal.vsurface` (a steel sheet held at its edges), `stone.vsurface` (a block of about 40 cm on the ground) and `glass.vsurface` (a bottle). A game copies them and tunes them by ear. At 2 m/s and their reference size they peak at about −25 to −32 dBFS, and the hardest hit, 15 m/s, stays below −1 dBFS for sizes from a quarter to four times the reference.
+
+**An asset.** A `Surface` on an entity names the file against the asset root; the engine loads it into `Assets<SurfaceSounds>`, with the handle in `SurfaceAssets`, the marks `WaitingForAssets` and `FailedAssets`, holds and packs as for every asset. Many entities share one file.
+
+```json
+"components": { "Surface": { "file": "surfaces/wood.vsurface" } }
+```
+
+**Cost**, measured with `processor_time_of_an_impact` in `crates/vibe-audio/tests/impacts.rs` on one development machine (Intel Core i7-9700K, Linux, load average about 6), release build; 64 hits of each surface at 2 m/s, each struck at another point. "Made" is the time to compute the modes of one hit, which a later step does on the thread of the game when the contact is reported.
+
+| Surface | Modes computed | Length | µs per second of sound | In its first 0.1 s | Made |
+|---|---|---|---|---|---|
+| Wood | 32 | 0.29 s | 1,220 | 1,890 | 9.7 µs |
+| Metal | 167 | 2.81 s | 3,810 | 8,400 | 23 µs |
+| Stone | 49 | 0.19 s | 1,580 | 2,270 | 8.2 µs |
+| Glass | 12 | 1.30 s | 880 | 1,130 | 1.7 µs |
+
+A mode costs about 1 ns a sample: one core computes the start of about 120 hits of metal, or 500 of wood, at once. `cargo test -p vibe-audio --release --test impacts -- --ignored --nocapture --test-threads 1` measures it again and writes every surface at three forces and two sizes to `target/impacts/`; `python3 tools/sound-study/compare_impacts.py` then puts the prototype of the study beside them on a page to listen to, `target/impacts/index.html`.
+
 ## From a scene file
 
 A scene gives an entity `AudioSource` and `AudioListener` entries. A field that is left out takes its default ([REQ-AUDIO-004](../requirements/audio/REQ-AUDIO-004.md)):
@@ -260,6 +350,6 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 - A streamed sound is read whole into memory, not in parts from the disk.
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only, and no limit on the number of sounds that play.
-- No sounds of the world made by models from what happens in the game (hits that follow the force of a contact, footsteps, rain, wind): a proposed design, with the families that stay recordings, is in [ADR-0124](../decisions/ADR-0124-sounds-of-the-world-made-by-models.md).
-- The editor does not offer the sound components in its Inspector.
+- Hits on surfaces are computed but not played: nothing turns a contact of the physics into a hit yet (issue #977). No footsteps, rain, wind, water or fire made by models: a proposed design, with the families that stay recordings, is in [ADR-0124](../decisions/ADR-0124-sounds-of-the-world-made-by-models.md).
+- The editor does not offer the sound components in its Inspector, and does not edit or play `.vsurface` files (issue #983).
 - No sound on the web.
