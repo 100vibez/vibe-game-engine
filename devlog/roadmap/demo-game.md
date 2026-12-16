@@ -8,7 +8,7 @@ The tracker on GitHub is #558. This page says what the game is, what it needs th
 exist yet, and in which order the work is done. It does not decide how each part is built: the
 parts that need a decision record get one before their code.
 
-**Last updated:** 2026-12-15 (#558, #561, #569, #573, #579, #599, #600, #608, #612, #660, #795)
+**Last updated:** 2026-12-16 (#933; checked against `develop` at 4a35e12f and the open issues)
 
 ---
 
@@ -40,32 +40,38 @@ Esc shows a pause menu over any level: Resume, Restart level, Main menu, Quit.
 
 The demo defines its own components, which the levels are built from in the editor:
 `Player`, `Pickup`, `PressurePlate` (which door it opens), `Door`, `Lever`, `PoweredLight`,
-`MovingPlatform` (its stops), `LevelExit` (the next scene) and `SoundSource` until the engine
-has one. Links between them are `EntityRef` fields, which the scene format already resolves
+`MovingPlatform` (its stops) and `LevelExit` (the next scene); sounds are the engine's
+`AudioSource`. Links between them are `EntityRef` fields, which the scene format already resolves
 (`crates/vibe-scene/src/entity_ref.rs`).
 
 ## What exists
 
-Checked on `develop` at b3f5d8d (2026-12-13).
+Checked on `develop` at 4a35e12f (2026-12-16).
 
-- **Scenes.** Text `.vscene` files with nested instances (prefabs) and overrides, binary packs
-  built from them, and a stamp that refuses a pack built for other component types (#519, #531,
-  #541). A game loads one scene and changes to another (`Scenes::change_to`,
-  `crates/vibe-engine/src/scenes.rs`), but no example does.
+- **The demo.** `demo/project/` with the Courtyard and the Room, made of the fetched CC0
+  content (#660, #795), and the crate `vibe-demo` in `demo/game/` with the components
+  `Player`, `Pickup`, `PressurePlate`, `Door` and `LevelExit`. The exit changes the scene with
+  `Scenes::change_to` (`demo/game/src/exit.rs`). The Room's window looks at a street of three
+  houses (#998).
+- **Scenes.** Text `.vscene` files with nested instances and overrides, binary packs built from
+  them, and a stamp that refuses a pack built for other component types (#519, #531, #541). A
+  game loads a scene and changes to another without stopping a frame (#688, #697).
 - **Renderer.** PBR, deferred and forward, clustered lights, cascaded and point and spot
-  shadows, ambient occlusion, TAA, bloom, auto-exposure, fog, sky and IBL, text on the screen
-  and in the world (`docs/rendering/feature-matrix.md`).
-- **Physics.** Rapier 0.36: bodies of every kind, colliders, sensors with events, ray casts
-  without normals or filters (`crates/vibe-physics/`). Rapier itself has a kinematic character
-  controller (`rapier3d::control::KinematicCharacterController`), which the engine does not
-  use yet.
-- **Input.** Keyboard, mouse with raw motion, touch, and actions that are pressed or not
-  (`crates/vibe-input/src/action.rs`).
-- **Assets.** glTF meshes, materials and textures, compressed textures, asset packs, the
-  project file and the registry (`crates/vibe-assets/`).
-- **Editor.** Scene tabs, the engine's renderer in the viewport (#518), nine components to add
-  in the Inspector, models dropped from the Assets pane, and projects that open with their last
-  scenes (#549).
+  shadows, ambient occlusion, TAA, bloom, exposure that is automatic and local to bright
+  regions, fog lit by the sun and the sky, sky and IBL, reflection probes, light probes with
+  volumes for rooms, text on the screen and in the world (`docs/rendering/feature-matrix.md`).
+- **Physics.** Rapier: bodies of every kind, colliders, colliders from models, sensors with
+  events, ray casts with normals and filters, shape casts, and the engine's character
+  controller, which the player uses (`crates/vibe-physics/`).
+- **Input.** Keyboard, mouse with raw motion, touch, actions with a value, bindings from a
+  file, and recorded input (`crates/vibe-input/`).
+- **Audio.** Sounds and music, volume, sounds placed in 3D, and voices computed from a
+  description (`crates/vibe-audio/`, REQ-AUDIO-009).
+- **Game UI.** Menus with buttons and focus, a HUD and prompts (ADR-0029); the platformer has
+  a title menu and a pause menu (#928).
+- **Editor.** Game components in the Inspector, Play in the Viewport with edits that reach the
+  running game, Build and Run Build, and the build in the background
+  (`devlog/status/editor.md`).
 
 ## What is missing
 
@@ -81,14 +87,14 @@ choice between real alternatives.
 | G4 | **Ray casts with normals and filters**, and shape casts. **Done** (#567). The demo picks up with a ray cast and finds what is on a plate with a shape cast (#599) | Picking up and using things; the ground under the player | No |
 | G5 | **Axis input and mouse look**: actions with a value, relative mouse mode, actions from a file. Issue #564, pull request #569: REQ-INPUT-008 to 012 | Walking and looking; keys the player can change later | Written: `docs/decisions/ADR-0024-actions-with-a-value.md`, because the public API of `vibe-input` changes (`devlog/process/sdlc.md`, 4.3) |
 | G6 | **Colliders from models**: a triangle or convex collider made from a glTF mesh | Walls and floors of real models. Today a triangle collider lists its points in the scene. | Yes: [ADR-0030](../../docs/decisions/ADR-0030-colliders-from-models.md). Built in #583 (issue #582): REQ-PHYS-025 to REQ-PHYS-028 |
-| G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: [ADR-0028](../../docs/decisions/ADR-0028-game-types-in-the-editor.md), the game writes `Components.vtypes`. In review: #580 (REQ-EDITOR-073 to 077) |
+| G7 | **Game components in the editor**: add and edit components that a game registers, `EntityRef` fields, tags | Levels are built from the demo's components | Yes: [ADR-0028](../../docs/decisions/ADR-0028-game-types-in-the-editor.md), the game writes `Components.vtypes`. Done in #580 (REQ-EDITOR-073 to 077) |
 | G8 | **Play mode that runs the game** in the editor: physics and the game's systems, and back to the scene as it was | Trying a level where it is made | Decided in ADR-0028: the editor starts the program of the game on the scene. How it names and starts the program: [ADR-0033](../../docs/decisions/ADR-0033-play-starts-the-program-of-the-game.md), the section `[game]` of the project file and `VIBE_START_SCENE`. Done in #611 (issue #608; REQ-ASSET-022, 023, REQ-EDITOR-078 to 081); `demo/project` names `vibe-demo` |
-| G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | Decided in [ADR-0034](../../docs/decisions/ADR-0034-a-build-of-the-project.md): File > Build makes `Build/` in the project with the release program, `Scenes.vpack` and `Assets.vpack` written by the program with its own types, and the project file; File > Run Build starts it. In review (issue #623; REQ-ASSET-024 to 026, REQ-EDITOR-082, 083) |
+| G9 | **Build from the editor**: scene and asset packs of the project, and a run of the game | The demo as players get it | Decided in [ADR-0034](../../docs/decisions/ADR-0034-a-build-of-the-project.md): File > Build makes `Build/` in the project with the release program, `Scenes.vpack` and `Assets.vpack` written by the program with its own types, and the project file; File > Run Build starts it. Done in #635 (issue #623; REQ-ASSET-024 to 026, REQ-EDITOR-082, 083) |
 | G10 | **Audio**: sounds and music, volume, sounds placed in 3D | Done in #577: rodio, [ADR-0027](../../docs/decisions/ADR-0027-sound.md), REQ-AUDIO-001 to 005 | Yes: which library |
-| G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing. Issue #579, in the pull request that closes it: REQ-UI-001 to 007 | The main and pause menus | Written: `docs/decisions/ADR-0029-game-ui.md`, the engine's own menus on `vibe-text` and the renderer |
-| G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | `Scenes::change_to` blocks the frame | Shared with the streaming of ADR-0011 step 3 |
-| G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | No |
-| G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors. Issue #612: `scripts/fetch_demo_content.py` fetches 71 files (about 32 MB), listed with their sizes and SHA-256 in `scripts/fetch_demo_content.json`, into `demo/project/Content/Fetched/`: five Poly Haven models (a crate, an iron gate, a manhole cover for the plates, a power box for the lever, a wall lamp), four Poly Haven materials (two concretes, a metal plate, wooden planks), a Poly Haven sky, and 28 sounds from OpenGameArt (Kenney's RPG sounds, rubberduck's wood and metal sounds, two ambient loops). The authors are in `demo/project/CREDITS.md`, written from the manifest. `cargo test -p vibe-demo --test fetched_content -- --ignored` reads each file with the engine's loaders and plays each sound in the demo game. The courtyard and the room are made of them (#660): floors, walls and curbs of scaled cubes with the four materials, placed at their size in metres ([REQ-RND-046](../../docs/requirements/rendering/REQ-RND-046.md), [ADR-0041](../../docs/decisions/ADR-0041-textures-at-their-size.md)), the crate as the box, the manhole cover as the plate, the iron gate, wall lamps, the power box, and the sky in the `Skybox`. The box, the plate and the gate keep colliders of primitives, so that the playthrough is the same without the content; the model is drawn by a child entity. Without the content the game says in its log how to fetch it, and `tests/levels.rs` checks that a build packs it **Art pass, #795:** the levels were made again as a game level: a courtyard in a warm late afternoon (Poly Haven sky `qwantani_late_afternoon_puresky`) with plaster walls on stone plinths and cornices, an arcade of stone piers with hanging lamps that glow, a paved walk, a well, houses with tiled roofs over the walls, a roofed passage lit by lamps and a door at the exit; and the room as a room, with a ceiling and beams, a window that the sun comes through, a lamp, furniture and a door. Entities are grouped under `Walls`, `Floor`, `Lighting`, `Props` and `Gameplay`; the pieces keep colliders of primitives (REQ-DEMO-003). The fetch grows to 188 files, about 71 MB; each material has its size in metres in the manifest. `VIBE_DEMO_VIEW` holds the eye for pictures of the game (REQ-DEMO-001). Missing for a look of a shipped game: decals (#818), the glow of model lamps (#819), glass (#820), reflection probes indoors (#763) | The look of a game | No |
+| G11 | **Game UI**: menus with buttons and focus, a HUD, a prompt to use a thing. Done in #581 (issue #579): REQ-UI-001 to 007 | The main and pause menus | Written: `docs/decisions/ADR-0029-game-ui.md`, the engine's own menus on `vibe-text` and the renderer |
+| G12 | **Loading without a frozen frame**: a loading screen, or scenes read on a thread | A change of level must not freeze a frame | No. A game loads and changes scenes without stopping a frame since #688 and #697; the demo's menus and changes of level use it in #909 |
+| G13 | **Lights and entities changed at run time**: switch lights and enable entities | The power coming back; doors that appear | #908, with a decision record first |
+| G14 | **Content**: a set of CC0 models, materials and sounds, a fetch script with checksums, and the list of authors. Issue #612: `scripts/fetch_demo_content.py` fetches 71 files (about 32 MB), listed with their sizes and SHA-256 in `scripts/fetch_demo_content.json`, into `demo/project/Content/Fetched/`: five Poly Haven models (a crate, an iron gate, a manhole cover for the plates, a power box for the lever, a wall lamp), four Poly Haven materials (two concretes, a metal plate, wooden planks), a Poly Haven sky, and 28 sounds from OpenGameArt (Kenney's RPG sounds, rubberduck's wood and metal sounds, two ambient loops). The authors are in `demo/project/CREDITS.md`, written from the manifest. `cargo test -p vibe-demo --test fetched_content -- --ignored` reads each file with the engine's loaders and plays each sound in the demo game. The courtyard and the room are made of them (#660): floors, walls and curbs of scaled cubes with the four materials, placed at their size in metres ([REQ-RND-046](../../docs/requirements/rendering/REQ-RND-046.md), [ADR-0041](../../docs/decisions/ADR-0041-textures-at-their-size.md)), the crate as the box, the manhole cover as the plate, the iron gate, wall lamps, the power box, and the sky in the `Skybox`. The box, the plate and the gate keep colliders of primitives, so that the playthrough is the same without the content; the model is drawn by a child entity. Without the content the game says in its log how to fetch it, and `tests/levels.rs` checks that a build packs it **Art pass, #795:** the levels were made again as a game level: a courtyard in a warm late afternoon (Poly Haven sky `qwantani_late_afternoon_puresky`) with plaster walls on stone plinths and cornices, an arcade of stone piers with hanging lamps that glow, a paved walk, a well, houses with tiled roofs over the walls, a roofed passage lit by lamps and a door at the exit; and the room as a room, with a ceiling and beams, a window that the sun comes through, a lamp, furniture and a door. Entities are grouped under `Walls`, `Floor`, `Lighting`, `Props` and `Gameplay`; the pieces keep colliders of primitives (REQ-DEMO-003). The fetch grows to 188 files, about 71 MB; each material has its size in metres in the manifest. `VIBE_DEMO_VIEW` holds the eye for pictures of the game (REQ-DEMO-001). The glow of model lamps (#819) and reflection probes indoors (#763) are done. Still missing for a look of a shipped game: decals (#818) and glass (#820). The kept picture of the Room is stale, so its picture test fails (#960) | The look of a game | No |
 | G15 | **Recorded input**: record what the player does and play it back with a fixed time step. Done in #598 (issue #565): REQ-INPUT-013 to 017 | The playthrough tests of every milestone | Written: [ADR-0031](../../docs/decisions/ADR-0031-recorded-input.md), because the public API of `vibe-input` and a file format are new (`devlog/process/sdlc.md`, 4.3) |
 
 Not needed for this demo: skinning and animation, scripting, particles, gamepads, networking,
@@ -136,12 +142,29 @@ The same level, built and played in the editor.
 - G7 (game components), G8 (play mode), G9 (build and run).
 - **Check:** the courtyard is made in the editor only, without editing a scene file by hand,
   and runs the same from the editor and from the build.
+- **The checks by a person.** The maintainer's first check (2026-12-14) found #658 to #661;
+  the second found #850, #852 to #855, and, while the levels were made, #671, #673 to #675,
+  #818, #820 and #821. Those of the two checks are closed; #671, #673 to #675, #818, #820 and #821
+  are open. Building
+  levels in the editor also needs file operations in the Assets pane (#932).
 
 ### M3: It looks and sounds like a game
 
 All scenes, with real content.
 
-- G6, G10, G11, G12, G13, G14, then the archive, the tower, the menus and the end.
+- G6, G10, G11 and G14 are done. The rest has its issues, in this order:
+
+  | Issue | What | Waits for |
+  |---|---|---|
+  | #908 | An entity turned off and on while the game runs (G13), a decision record first | |
+  | #909 | Main menu, pause menu, changes of level that do not freeze a frame (G11, G12) | |
+  | #910 | The sounds of the game | |
+  | #911 | Level 2, the Archive: `Lever`, `PoweredLight` | #908, #910 |
+  | #912 | Level 3, the Tower: `MovingPlatform`, riding it, stacks of boxes | |
+  | #913 | The end scene, the whole game in one recording, a picture of each level: the check of M3 | All of the above |
+
+  #909 and #910 waited for the platformer's menus (#928) and the study of computed sounds
+  (#930); both are closed.
 - **Pictures of the levels, issue #660.** `demo/game/tests/pictures.rs` draws each level from
   a fixed view, as the game draws it, and compares a small version of the picture with the one
   kept in `demo/game/tests/pictures/`. It needs the fetched content and a GPU, so it is run by
@@ -155,6 +178,7 @@ All scenes, with real content.
   shipped engines reach on the same machines, in the same way as the renderer's limits
   (`devlog/roadmap/render-engine.md`, step 1).
 - A list of what the demo found, each with an issue.
+- Issue #931.
 
 ## How it is checked
 

@@ -11,11 +11,12 @@ Development coordination documents for the Vibe Game Engine project.
 | Area | Status | Details |
 |------|--------|---------|
 | Rendering | Main features work and are tested; known gaps are listed | [status/rendering.md](status/rendering.md) |
-| Editor | Interface complete on egui and tested; the viewport does not use the engine renderer yet | [status/editor.md](status/editor.md) |
+| Editor | Interface complete on egui and tested; the viewport draws with the engine's renderer; Play shows the game in the Viewport, and edits during Play reach it | [status/editor.md](status/editor.md) |
+| Demo game | The Courtyard and the Room are played and checked by recorded input; milestone M3 (menus, sounds, two more levels) has its issues | [roadmap/demo-game.md](roadmap/demo-game.md) |
 | User Interface | Games have menus of their own, drawn over the picture by the renderer ([ADR-0029](../docs/decisions/ADR-0029-game-ui.md), #579). The debug overlay of games is drawn with `vibe-text` (#101); `vibe-ui` was removed (#77). The editor is on egui ([ADR-0002](../docs/decisions/ADR-0002-editor-ui-toolkit.md)) | - |
 | Code Health | The page is out of date (January 2026). The limits are checked in CI since #196, against `scripts/code_standards_baseline.json` | [code-health.md](code-health.md) |
 
-**Latest (2026-12-12):** All steps of [ADR-0010](../docs/decisions/ADR-0010-borders-in-the-renderer.md) are done: the frame graph orders the passes by what they read and write (#274), the frame is put together by features, each chosen by one setting of `RenderConfig` for its slot (#384), the shader of surfaces is joined from the files of the chosen versions only (#421), so REQ-RND-029 is verified, and a game adds its own features at named points and its own ambient occlusion through the interface that the engine's features use (#431), so REQ-RND-030 is verified. New techniques, held back until step 4 (ADR-0010, Consequences), can come again. Steps 1 to 4 of [ADR-0012](../docs/decisions/ADR-0012-ecs-border.md) are done: the frame runs in phases with a fixed step, games use the engine's own ECS types, the world transform is computed once for what changed, and physics runs in the fixed step. What is open in rendering is in [roadmap/rendering-backlog.md](roadmap/rendering-backlog.md). On 2026-12-12 every requirement was checked against the code (#471). What is still open has its own issue (#488 to #498). `python3 scripts/requirements_index.py --check` prints how many are verified.
+**Latest (2026-12-16):** The editor shows the game in its Viewport during Play ([ADR-0076](../docs/decisions/ADR-0076-play-in-the-viewport.md)); the scene stays editable, and each edit, a changed content file and a changed shader reach the running game ([ADR-0115](../docs/decisions/ADR-0115-changes-to-a-scene-reach-the-running-game.md)). The editor builds the game in the background when its code changes ([ADR-0114](../docs/decisions/ADR-0114-the-build-in-the-background.md)). The renderer has volumes of light probes for rooms, fog lit by the sun and the sky, bloom without a threshold and an exposure of its own for bright regions; what is open is in [roadmap/rendering-backlog.md](roadmap/rendering-backlog.md). Games in 2D have sprites, tile maps, physics, a character controller and colliders solid from one side ([ADR-0014](../docs/decisions/ADR-0014-2d-games.md)). Audio computes a voice from a description ([ADR-0118](../docs/decisions/ADR-0118-sounds-computed-from-a-description.md)) and the hits on a surface from a `.vsurface` file ([ADR-0124](../docs/decisions/ADR-0124-sounds-of-the-world-made-by-models.md)). `python3 scripts/requirements_index.py --check` prints how many requirements are verified.
 
 ---
 
@@ -31,7 +32,8 @@ devlog/
 │
 ├── roadmap/            # Future plans (what WILL BE)
 │   ├── render-engine.md # Rendering: the steps and their state
-│   └── rendering-backlog.md # Rendering: everything that is open
+│   ├── rendering-backlog.md # Rendering: everything that is open
+│   └── demo-game.md    # The demo game: its plan and milestones
 │
 ├── archive/            # Completed work (what WAS)
 │   ├── foundation.md   # Core engine setup
@@ -91,4 +93,4 @@ devlog/
 
 ---
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-16*
