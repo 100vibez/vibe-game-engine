@@ -7,7 +7,7 @@ This page takes you from a checkout of the repository to a running scene with yo
 - The current stable Rust toolchain. The repository's `rust-toolchain.toml` selects it, so `rustup` installs the right one the first time you run `cargo`.
 - A GPU and driver that support Vulkan, Metal or DirectX 12.
 
-The engine is developed and tested on Linux. Windows and macOS are expected to work through `wgpu`, but nothing checks them. There is no web or mobile build.
+The engine is developed on Linux and macOS, and CI builds and tests it on Linux. Windows is expected to work through `wgpu`, but nothing checks it. There is no web or mobile build. See [Platforms](specs.md#platforms).
 
 ## Run an example
 
