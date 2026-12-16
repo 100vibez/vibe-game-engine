@@ -13,7 +13,7 @@ use vibe_assets::{
     AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfScene, Handle, HdrImage,
     Sheet, TileGrid,
 };
-use vibe_audio::{Sound, StreamedSound};
+use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Resource, World};
 use vibe_core::Time;
 use vibe_text::FontFile;
@@ -117,7 +117,7 @@ fn is_done(world: &World, named: Named) -> bool {
         Named::Sky(id) => done::<HdrImage>(world, id),
         Named::Sound(id) => done::<Sound>(world, id),
         Named::Stream(id) => done::<StreamedSound>(world, id),
-        Named::Font(_) | Named::Sheet(_) | Named::Tiles(_) => false,
+        Named::Font(_) | Named::Sheet(_) | Named::Tiles(_) | Named::Surface(_) => false,
     }
 }
 
@@ -213,6 +213,7 @@ fn kind_of(named: Named) -> &'static str {
         Named::Font(_) => "font",
         Named::Sheet(_) => "sheet",
         Named::Tiles(_) => "tiles",
+        Named::Surface(_) => "surface sounds",
     }
 }
 
@@ -233,6 +234,7 @@ fn with_loader(world: &mut World, work: impl FnOnce(&mut Loader<'_>, &mut AssetU
     let mut streams: Assets<StreamedSound> = take(world);
     let mut sheets: Assets<Sheet> = take(world);
     let mut tiles: Assets<TileGrid> = take(world);
+    let mut surfaces: Assets<SurfaceSounds> = take(world);
     let mut model_images: ModelImages = take(world);
     let mut loader = Loader {
         reader: world
@@ -252,6 +254,7 @@ fn with_loader(world: &mut World, work: impl FnOnce(&mut Loader<'_>, &mut AssetU
         streams: &mut streams,
         sheets: &mut sheets,
         tiles: &mut tiles,
+        surfaces: &mut surfaces,
         model_images: &mut model_images,
     };
     work(&mut loader, &mut uses, now);
@@ -265,6 +268,7 @@ fn with_loader(world: &mut World, work: impl FnOnce(&mut Loader<'_>, &mut AssetU
     world.insert_resource(streams);
     world.insert_resource(sheets);
     world.insert_resource(tiles);
+    world.insert_resource(surfaces);
     world.insert_resource(model_images);
 }
 
