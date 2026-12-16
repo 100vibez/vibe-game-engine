@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Instant, SystemTime};
 
-use crate::cargo_output::{cargo_progress, compiling_package, waits_for_lock, ErrorWatch};
+use crate::cargo_output::{
+    cargo_progress, compiles_a_unit, compiling_package, waits_for_lock, ErrorWatch,
+};
 use crate::game_process::{GameLine, GameProcess, GameStream, LineEnd};
 use crate::project_build::{built_program, BuiltProgram};
 
@@ -73,6 +75,9 @@ pub(crate) struct Reading {
     pub(crate) compiling: Vec<String>,
     /// Whether Cargo waits for another Cargo that holds a lock.
     pub(crate) waiting: bool,
+    /// Whether Cargo said that a unit compiles, so the build is more than a look at a
+    /// program that is up to date (REQ-EDITOR-274).
+    pub(crate) compiled: bool,
 }
 
 /// What a program of the build in the background does.
@@ -144,6 +149,7 @@ impl BackgroundRun {
         if line.end != LineEnd::Newline {
             return;
         }
+        self.reading.compiled |= compiles_a_unit(&line.text);
         if line.stream == GameStream::Error {
             self.read_status(&line.text);
         }

@@ -9,6 +9,7 @@ mod gpu;
 mod marker_depth;
 mod outline;
 mod scene_picture;
+mod skipped_frames;
 mod viewport_target;
 
 use std::path::PathBuf;

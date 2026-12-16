@@ -24,7 +24,7 @@ Pressing Play after a change of code paid the whole build: from Play to the game
 3. After a build that went well, the program writes `Components.vtypes`, unless Play would find the types up to date (ADR-0033), and the editor reads them again and keeps the record of the program that wrote them.
 4. A change while the build or the program runs ends it and the programs that it started; the build starts again one second after the last change.
 5. While Play, Build, Run Build or Update Game Components runs a program, or in play mode, no build starts; a change made meanwhile is built once they have ended. Play's and Build's own programs stop a build that runs when they start.
-6. Nothing is built when the watch starts, only after a change that it saw.
+6. ~~Nothing is built when the watch starts, only after a change that it saw.~~ Replaced by REQ-EDITOR-274: the start of the watch makes the build due as a change does.
 7. While nothing changes, the watch and the build ask for no frame of the window; the watch wakes the window when it sees a change, and the window draws while a build is due or runs.
 
 ## Verification

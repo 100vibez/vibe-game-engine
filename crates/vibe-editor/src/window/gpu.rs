@@ -12,6 +12,7 @@ use vibe_engine::renderer::RenderContext;
 use crate::shell::EditorShell;
 
 use super::egui_painter::{EguiPainter, PainterOptions, Screen};
+use super::skipped_frames::SkippedFrames;
 use super::viewport_target::ViewportTarget;
 use super::WindowError;
 
@@ -26,6 +27,8 @@ pub(super) struct Gpu {
     viewport: ViewportTarget,
     /// The title the window has, so that it is set only when it changes.
     title: String,
+    /// Why frames are skipped, so the log says it once (#1029).
+    skipped: SkippedFrames,
 }
 
 /// The title of the window until the first frame names the project and the scene.
@@ -94,6 +97,7 @@ impl Gpu {
             painter,
             viewport,
             title: INITIAL_TITLE.to_string(),
+            skipped: SkippedFrames::default(),
         })
     }
 
@@ -191,12 +195,10 @@ impl Gpu {
         self.surface.configure(&self.device, &self.config);
     }
 
-    /// Draws one frame of the shell and presents it. Returns how long egui can wait for the
-    /// next frame when no input arrives, or `None` when the window gave no texture to draw
-    /// into and nothing was presented.
-    pub fn frame(&mut self, ctx: &egui::Context, shell: &mut EditorShell) -> Option<Duration> {
-        // The surface texture is acquired first: when there is none, nothing else runs, so
-        // no egui texture update is left unapplied.
+    /// The texture of the window to draw the next frame into, or `None` when the window
+    /// gives none: it was reconfigured, or is covered. A skip is logged when it starts and
+    /// when it ends, not for each frame (#1029).
+    fn acquire(&mut self) -> Option<wgpu::SurfaceTexture> {
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
@@ -205,10 +207,25 @@ impl Gpu {
                 return None;
             }
             other => {
-                log::warn!("Skipping a frame: {other:?}");
+                if let Some(line) = self.skipped.skipped(format!("{other:?}")) {
+                    log::info!("{line}");
+                }
                 return None;
             }
         };
+        if let Some(line) = self.skipped.drawn() {
+            log::info!("{line}");
+        }
+        Some(frame)
+    }
+
+    /// Draws one frame of the shell and presents it. Returns how long egui can wait for the
+    /// next frame when no input arrives, or `None` when the window gave no texture to draw
+    /// into and nothing was presented.
+    pub fn frame(&mut self, ctx: &egui::Context, shell: &mut EditorShell) -> Option<Duration> {
+        // The surface texture is acquired first: when there is none, nothing else runs, so
+        // no egui texture update is left unapplied.
+        let frame = self.acquire()?;
         shell.render_model_thumbnails(&self.device, &self.queue);
 
         let input = self.egui_state.take_egui_input(&self.window);

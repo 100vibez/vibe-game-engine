@@ -8,7 +8,11 @@
 //! build writes its niceness into `niceness`, its process id into `pids` and then its
 //! arguments into `cargo-runs`, all in the folder of the project, which is not watched. It waits while the
 //! file `hold` exists, fails with an error while `broken` exists, and otherwise says that it
-//! built this test program, which then plays as `program_that_plays`.
+//! built this test program, which then plays as `program_that_plays`; while `fresh` exists,
+//! it says that it compiled nothing, as Cargo says of a program that is up to date.
+//!
+//! The watch builds once when it starts (REQ-EDITOR-274, `opening_build.rs`): the tests here
+//! begin once that build has ended.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -26,12 +30,13 @@ use super::{has, plays, process_exists, root_of, session_playing_with, wait_unti
 
 /// Set, to the program that the script says it built, in the test program that runs a test
 /// `with_background_*`.
-const BUILT: &str = "VIBE_TEST_BUILT_PROGRAM";
+pub(super) const BUILT: &str = "VIBE_TEST_BUILT_PROGRAM";
 
 const ERROR: &str = "error[E0425]: cannot find value `speed` in this scope";
 
 /// The command line of Play's build, as the script writes it.
-const PLAYS_BUILD: &str = "build --package game --message-format=json-render-diagnostics";
+pub(super) const PLAYS_BUILD: &str =
+    "build --package game --message-format=json-render-diagnostics";
 
 /// The script that acts as Cargo.
 const SCRIPT: &str = r#"#!/bin/sh
@@ -42,7 +47,11 @@ fi
 ps -o nice= -p $$ | tr -d ' ' > niceness
 echo $$ >> pids
 printf '%s\n' "$*" >> cargo-runs
-echo "   Compiling game v0.1.0 (/games/game)" >&2
+fresh=true
+if [ ! -f fresh ]; then
+  fresh=false
+  echo "   Compiling game v0.1.0 (/games/game)" >&2
+fi
 printf '    Building [=>   ] 1/2: game\r' >&2
 while [ -f hold ]; do sleep 0.05; done
 if [ -f broken ]; then
@@ -51,22 +60,27 @@ if [ -f broken ]; then
   echo 'error: could not compile `game` (bin "game") due to 1 previous error' >&2
   exit 101
 fi
-printf '{"reason":"compiler-artifact","target":{"kind":["bin"],"name":"game"},"executable":"%s","fresh":false}\n' "$VIBE_TEST_BUILT_PROGRAM"
+printf '{"reason":"compiler-artifact","target":{"kind":["bin"],"name":"game"},"executable":"%s","fresh":%s}\n' "$VIBE_TEST_BUILT_PROGRAM" "$fresh"
 echo "    Finished \`dev\` profile [unoptimized] target(s) in 0.01s" >&2
 "#;
 
 /// Runs the test `with_background_<name>` in a test program of its own, with `CARGO` set to
 /// the script, and fails when it fails.
 fn run_with_cargo(name: &str) {
+    run_test_with_cargo(&format!("play_game::background::with_background_{name}"));
+}
+
+/// Runs the test `full_name` in a test program of its own, with `CARGO` set to the script,
+/// and fails when it fails.
+pub(super) fn run_test_with_cargo(full_name: &str) {
     let dir = TempDir::new().expect("temp dir");
     let cargo = dir.path().join("cargo");
     std::fs::write(&cargo, SCRIPT).expect("the script is written");
     let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
     std::fs::set_permissions(&cargo, executable).expect("the script runs");
     let test = std::env::current_exe().expect("the test program");
-    let full_name = format!("play_game::background::with_background_{name}");
     let output = Command::new(&test)
-        .args(["--exact", &full_name, "--nocapture", "--test-threads=1"])
+        .args(["--exact", full_name, "--nocapture", "--test-threads=1"])
         .env("CARGO", &cargo)
         .env(BUILT, &test)
         .output()
@@ -94,6 +108,14 @@ fn watching_session(dir: &TempDir) -> Option<EditorSession> {
     std::fs::write(game.join("Cargo.toml"), "[package]\nname = \"game\"\n").expect("written");
     std::fs::write(game.join("src/main.rs"), "fn main() {}\n").expect("written");
     wait_until(&mut session, |s, _| s.background_build_watches() == Some(2));
+    // The build that the start of the watch started, and the run of the types after it.
+    let root = root_of(&session);
+    wait_until(&mut session, |s, _| {
+        !cargo_runs(&root).is_empty() && s.background_build_wake().is_none()
+    });
+    for name in ["cargo-runs", "pids", "niceness"] {
+        std::fs::remove_file(root.join(name)).expect("the file of the script is removed");
+    }
     Some(session)
 }
 
@@ -105,13 +127,13 @@ fn edit(session: &EditorSession) {
 }
 
 /// The builds that the script ran, with their arguments.
-fn cargo_runs(root: &Path) -> Vec<String> {
+pub(super) fn cargo_runs(root: &Path) -> Vec<String> {
     let text = std::fs::read_to_string(root.join("cargo-runs")).unwrap_or_default();
     text.lines().map(str::to_owned).collect()
 }
 
 /// The process ids of the builds that the script ran.
-fn pids(root: &Path) -> Vec<u32> {
+pub(super) fn pids(root: &Path) -> Vec<u32> {
     let text = std::fs::read_to_string(root.join("pids")).unwrap_or_default();
     text.lines()
         .filter_map(|line| line.trim().parse().ok())
@@ -124,7 +146,7 @@ fn file(session: &EditorSession, name: &str) -> PathBuf {
 }
 
 /// Waits until `count` builds have started.
-fn wait_for_runs(session: &mut EditorSession, count: usize) {
+pub(super) fn wait_for_runs(session: &mut EditorSession, count: usize) {
     let root = root_of(session);
     wait_until(session, |_, _| cargo_runs(&root).len() >= count);
 }
@@ -175,7 +197,7 @@ fn with_background_edit() {
     let root = root_of(&session);
     assert!(
         cargo_runs(&root).is_empty(),
-        "nothing is built before a change"
+        "nothing more is built before a change"
     );
     let edited = edit_and_see_the_window_woken(&mut session);
     wait_for_runs(&mut session, 1);
