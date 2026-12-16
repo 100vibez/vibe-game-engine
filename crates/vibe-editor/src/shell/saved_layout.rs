@@ -7,7 +7,8 @@
 //!
 //! A value that cannot be used — another version, a damaged value, an unknown pane, or a set
 //! of panes other than the one of the default layout — is rejected with the reason, and the
-//! shell then uses the default layout.
+//! shell then uses the default layout. A pane that came after the layout was saved
+//! ([`Pane::ADDED_LATER`]) is added as a tab beside the Inspector (ADR-0127).
 
 use egui_tiles::{Container, LinearDir, Tile, TileId, Tiles, Tree};
 use serde::{Deserialize, Serialize};
@@ -60,9 +61,14 @@ pub(super) fn save(tree: &Tree<Pane>) -> Option<serde_json::Value> {
 ///
 /// Returns the reason when `value` is not a usable layout.
 fn restore(value: &serde_json::Value) -> Result<Tree<Pane>, String> {
-    let saved = SavedLayout::deserialize(value).map_err(|e| e.to_string())?;
+    let mut saved = SavedLayout::deserialize(value).map_err(|e| e.to_string())?;
     if saved.version != VERSION {
         return Err(format!("version {} instead of {VERSION}", saved.version));
+    }
+    for pane in Pane::ADDED_LATER {
+        if !saved.root.has(pane) {
+            saved.root.add_beside_inspector(pane);
+        }
     }
     let mut tiles = Tiles::default();
     let mut panes = Vec::new();
@@ -81,6 +87,57 @@ pub(super) fn restore_or_default(saved: Option<&serde_json::Value>) -> Tree<Pane
         log::warn!("The saved pane layout cannot be used ({reason}); using the default layout");
         default_tree()
     })
+}
+
+impl Node {
+    /// Whether `pane` is in this tile or in a tile inside it.
+    fn has(&self, pane: Pane) -> bool {
+        match self {
+            Node::Pane { pane: own } => *own == pane,
+            Node::Tabs { children, .. }
+            | Node::Row { children, .. }
+            | Node::Column { children, .. } => children.iter().any(|child| child.has(pane)),
+        }
+    }
+
+    /// Puts `pane` as the last tab of the tab group of the Inspector, or makes a tab group of
+    /// the Inspector and `pane`, with the Inspector open. Returns whether the Inspector was
+    /// found.
+    fn add_beside_inspector(&mut self, pane: Pane) -> bool {
+        let inspector = |node: &Node| {
+            matches!(
+                node,
+                Node::Pane {
+                    pane: Pane::Inspector
+                }
+            )
+        };
+        match self {
+            Node::Pane { .. } if inspector(self) => {
+                let children = vec![
+                    Node::Pane {
+                        pane: Pane::Inspector,
+                    },
+                    Node::Pane { pane },
+                ];
+                *self = Node::Tabs {
+                    active: 0,
+                    children,
+                };
+                true
+            }
+            Node::Pane { .. } => false,
+            Node::Tabs { children, .. } if children.iter().any(inspector) => {
+                children.push(Node::Pane { pane });
+                true
+            }
+            Node::Tabs { children, .. }
+            | Node::Row { children, .. }
+            | Node::Column { children, .. } => children
+                .iter_mut()
+                .any(|child| child.add_beside_inspector(pane)),
+        }
+    }
 }
 
 /// Describes the tile `id` and everything in it.

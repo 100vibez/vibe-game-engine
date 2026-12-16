@@ -11,7 +11,7 @@ use vibe_assets::{
     build_asset_pack_files, AssetPackError, AssetPackReport, AssetPath, AssetReader, AssetRoot,
     GltfLoader,
 };
-use vibe_audio::AudioSource;
+use vibe_audio::{AudioSource, Surface};
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen};
 use vibe_scene::{EntityData, SceneError, SceneSources};
 
@@ -151,9 +151,9 @@ impl SceneAssets {
 }
 
 /// Finds the assets that the scenes name: every model, picture, sky picture, font, sound,
-/// sheet and file of tiles that a `Mesh`, a `Material`, a `Sprite`, a `SpriteAnimation`, a
-/// `TileLayer`, a `Skybox`, a `TextOnScreen`, a `TextInWorld` or an `AudioSource` of an entity
-/// names, every file that such a model names as a file of its own (a buffer, and a picture that
+/// sheet, file of tiles and file of a surface that a `Mesh`, a `Material`, a `Sprite`, a
+/// `SpriteAnimation`, a `TileLayer`, a `Skybox`, a `TextOnScreen`, a `TextInWorld`, an
+/// `AudioSource` or a `Surface` of an entity names, every file that such a model names as a file of its own (a buffer, and a picture that
 /// one of its materials shows), and the picture of every such sheet.
 ///
 /// Each scene is read from `sources`, with the entities of its instances put in and their
@@ -264,7 +264,7 @@ fn picture_of_sheet(
 
 /// The pictures that the `Material`, the `Sprite` and the `Skybox` of an entity name, the font
 /// that its `TextOnScreen`, its `TextInWorld` and its `Menu` name, the tiles that its
-/// `TileLayer` names, and the sound that its `AudioSource` names.
+/// `TileLayer` names, the sound that its `AudioSource` names, and the file of its `Surface`.
 fn files_named_by(entity: &EntityData) -> Vec<String> {
     let mut files = Vec::new();
     let material = entity.get_component("Material");
@@ -297,6 +297,10 @@ fn files_named_by(entity: &EntityData) -> Vec<String> {
     let source = entity.get_component("AudioSource");
     if let Some(source) = source.and_then(|data| data.to_value::<AudioSource>().ok()) {
         files.extend(Some(source.sound).filter(|sound| !sound.trim().is_empty()));
+    }
+    let surface = entity.get_component("Surface");
+    if let Some(surface) = surface.and_then(|data| data.to_value::<Surface>().ok()) {
+        files.extend(Some(surface.file).filter(|file| !file.trim().is_empty()));
     }
     files
 }

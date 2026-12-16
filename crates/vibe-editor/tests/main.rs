@@ -13,6 +13,7 @@ mod build_again;
 mod build_game;
 mod console;
 mod dialogs;
+mod environment;
 mod file_menu;
 #[path = "game_components/main.rs"]
 mod game_components;

@@ -7,7 +7,8 @@
 use serde_json::{json, Map, Value};
 use vibe_renderer::{MeshSource, PrimitiveType};
 
-use super::components::{Component, WHOLE_NUMBER_SPEED};
+use super::components::Component;
+use super::drag::Rate;
 use super::fields::{NumberSpec, MIXED};
 use super::kinds::{self, list};
 use super::Fields;
@@ -19,8 +20,6 @@ pub(super) const MESH: &str = "Mesh";
 const SHAPES: [&str; 6] = ["Cube", "Plane", "Sphere", "Capsule", "Cylinder", "Model"];
 /// The files of models that a mesh draws.
 const MODEL_ENDINGS: [&str; 2] = ["gltf", "glb"];
-/// How much a size changes per point of drag.
-const SIZE_SPEED: f64 = 0.01;
 /// The sizes that can be set: a shape with no size draws nothing.
 const SMALLEST_SIZE: f64 = 0.001;
 /// The subdivisions of a new sphere.
@@ -157,7 +156,7 @@ fn size_rows(
         PrimitiveType::Sphere { subdivisions } => {
             let mut count = i64::from(subdivisions);
             let (least, most) = SUBDIVISION_RANGE;
-            let spec = NumberSpec::new(WHOLE_NUMBER_SPEED)
+            let spec = NumberSpec::new(Rate::Whole)
                 .range(4.0..=256.0)
                 .mixed(component.mixed(&["source", "Primitive", "Sphere", "subdivisions"]));
             let row = fields.row(ui, "Subdivisions", false, |fields, ui| {
@@ -193,7 +192,7 @@ fn round_rows(
     for (index, key) in ["radius", "height"].into_iter().enumerate() {
         let label = super::words::words(key);
         let path = ["source", "Primitive", shape, key];
-        let spec = NumberSpec::new(SIZE_SPEED)
+        let spec = NumberSpec::new(Rate::REAL)
             .range(SMALLEST_SIZE..=f64::MAX)
             .mixed(component.mixed(&path));
         let name = format!("Mesh {label}");

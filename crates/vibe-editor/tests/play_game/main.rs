@@ -25,6 +25,7 @@ mod add_component;
 mod background;
 #[cfg(unix)]
 mod cargo;
+mod changed_files;
 mod game_tools;
 mod live_edits;
 mod live_entities;

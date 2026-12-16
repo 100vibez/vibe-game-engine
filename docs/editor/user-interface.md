@@ -1,18 +1,18 @@
 # User Interface
 
-From top to bottom the window has a top bar, a row of scene tabs, an area with five panes, and a status bar.
+From top to bottom the window has a top bar, a row of scene tabs, an area with six panes, and a status bar.
 
 By default the panes are arranged like this:
 
 ```text
-┌───────────┬────────────────────────┬───────────┐
-│           │        Viewport        │           │
-│ Hierarchy ├────────────────────────┤ Inspector │
-│           │   Assets │ Console     │           │
-└───────────┴────────────────────────┴───────────┘
+┌───────────┬────────────────────────┬───────────────────────┐
+│           │        Viewport        │ Inspector │ Environment│
+│ Hierarchy ├────────────────────────┤                       │
+│           │   Assets │ Console     │                       │
+└───────────┴────────────────────────┴───────────────────────┘
 ```
 
-Assets and Console share one area as two tabs.
+Assets and Console share one area as two tabs, and so do Inspector and Environment.
 
 ## Top bar
 
@@ -75,7 +75,7 @@ See [Entity Operations](entity-operations.md).
 
 | Item | Action |
 |---|---|
-| Hierarchy, Viewport, Inspector, Assets, Console | Hides the pane when it is shown, shows it when it is hidden. The item of a shown pane is marked |
+| Hierarchy, Viewport, Inspector, Environment, Assets, Console | Hides the pane when it is shown, shows it when it is hidden. The item of a shown pane is marked |
 | Layout | A submenu with three arrangements, see below. A choice shows every pane |
 | Reset Layout | Shows every pane in the default arrangement |
 
@@ -84,10 +84,10 @@ The arrangements of **Window > Layout**:
 | Arrangement | Panes |
 |---|---|
 | Standard | The default arrangement |
-| Wide Viewport | The Viewport over the whole width; under it Hierarchy, the tabs Assets and Console, and Inspector |
-| Debug | Hierarchy and Assets as tabs on the left, Inspector on the right; between them the Viewport above the Console, each half of the height |
+| Wide Viewport | The Viewport over the whole width; under it Hierarchy, the tabs Assets and Console, and the tabs Inspector and Environment |
+| Debug | Hierarchy and Assets as tabs on the left, Inspector and Environment as tabs on the right; between them the Viewport above the Console, each half of the height |
 
-The panes can be moved after a choice, and the arrangement is kept for the next start.
+The panes can be moved after a choice, and the arrangement is kept for the next start. An arrangement kept from before the Environment pane gets it as a tab beside the Inspector.
 
 ### Help
 
@@ -214,7 +214,7 @@ The Inspector shows the selected entity, and its values can be changed there:
 | One section for each component, in alphabetical order | A header bar with the icon and name of the component and a menu: **Reset**, **Copy Values**, **Paste Values**, **Remove Component**. Then a row for each value |
 | **Add Component** | A list of the components that the entity does not have, with a search field, by origin: Engine, Game. Under it, **Update Game Components** runs the game's program so that the list knows the game's components as they are now. See [Components](entity-operations.md#components) |
 
-- A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was.
+- A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was. A drag changes a number by about a hundredth of its value per point, so that a fog density of 0.01 and a sun of 100 000 lux both change at a useful rate; a number at zero changes by a hundredth of its unit per point, an angle by half a degree and a part of a colour by 0.01. Hold Shift for a drag ten times slower, and Ctrl (Cmd on macOS) for one ten times faster.
 - A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. A component whose type the engine or the game describes has a control for the kind of each field, such as a list of choices, a colour or an entity of the scene ([Components of the game](entity-operations.md#components-of-the-game)). Any other value is shown as text and cannot be changed. The kind of a `RigidBody` and the shape of a `Collider` are lists to choose from ([Physics](entity-operations.md#physics)).
 - Names are written as words ("Emissive Intensity"), in a column of the same width in every section; dragging the edge of the column makes it wider or narrower everywhere. A long name is cut short; the whole name is shown when the pointer is over it.
 - A vector is one row of fields with the letters X, Y and Z on strips of the axis colours; dragging a letter, or the name of a number, changes the number. A colour is a swatch that opens a picker and its parts, in one row.
@@ -224,6 +224,24 @@ The Inspector shows the selected entity, and its values can be changed there:
 With nothing selected the pane says "Nothing selected" and how to select an entity. With several entities selected it says how many, and shows the transform and the components that they all have: a value in which they differ shows "—", and a value set there is set on each of them, as one undo step (ADR-0066). With a file selected in the Assets pane it shows the name and the path of the file.
 
 In play mode the fields are disabled.
+
+## Environment
+
+The Environment pane shows the light and the air of the active scene, whatever is selected (REQ-EDITOR-270):
+
+| Section | Values | Where it is kept |
+|---|---|---|
+| Sky | Picture, Intensity (×), Illuminance (lux), Rotation (°) | The `Skybox` of the first entity that has one |
+| Sun | Elevation and Azimuth (°) of where the sun stands, Illuminance (lux), Color, Shadows | The first directional light that casts shadows |
+| Ambient Light | Color, Intensity (cd/m²) | The scene's `AmbientLight` setting |
+| Fog | Enabled, Falloff, Density (/m) or Start and End (m), Color, Height Falloff (/m), Base Height (m) | The scene's `FogSettings` setting |
+| Exposure | EV100 | The `CameraExposure` of the active camera |
+
+- The fields are those of the Inspector, and each change is one undo step. During Play in the Viewport a change reaches the game.
+- The bar of a section names the entity that holds it; a click on the name selects the entity.
+- The azimuth is measured from the middle of the sky's picture (-Z) towards +X. Elevation 90 is straight above.
+- A section that the scene lacks says what the scene does without it and offers to add it: **Add Sky**, **Add Sun** (as File > New Scene makes them), **Add Ambient Light**, **Add Fog** (a haze that is on: exponential, 0.01 per metre) and **Add Exposure** (on the active camera). A setting goes to the entity that holds the other setting, or else to a new entity called "Environment". Each addition is one undo step (REQ-EDITOR-271).
+- Without an open scene the pane says "No scene open".
 
 ## Assets
 

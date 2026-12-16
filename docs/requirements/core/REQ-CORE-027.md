@@ -24,7 +24,7 @@ The editor draws its gizmo, the outline of the selection and picking over the ga
 3. `ToGame::Watch` replaces the list; an empty list ends it.
 4. `ToEditor::Places` answers at once, from the frame drawn last, sorted by id.
 5. A dynamic body that edits hold at one place for half a second has a speed of less than one step of gravity, and stays there.
-6. `CHANNEL_VERSION` is 7 or later, and a hello of version 6 is refused with a message that says to build the game.
+6. `CHANNEL_VERSION` is 8 or later, and a hello of version 7 is refused with a message that says to build the game.
 
 ## Verification
 

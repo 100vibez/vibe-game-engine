@@ -14,6 +14,7 @@ use vibe_engine::renderer::RenderChoices;
 use vibe_engine::EDITOR_CHANNEL;
 use vibe_scene::{SceneDocument, SceneEdit};
 
+use super::content_watch::ContentWatch;
 use super::game_sight::GameSight;
 use super::{EditorSession, NoticeLevel};
 
@@ -46,6 +47,8 @@ pub(super) struct ViewportGame {
     /// The scene of a restart asked for before the game said hello, sent after it, before
     /// the edits made since (REQ-EDITOR-268).
     restart: Option<Box<SceneDocument>>,
+    /// The files of the project's content, whose changes the game is told (REQ-EDITOR-269).
+    content: Option<ContentWatch>,
     /// The render settings of the project changed last before the game said hello, sent
     /// after it (REQ-EDITOR-267).
     choices: Option<RenderChoices>,
@@ -73,6 +76,7 @@ impl ViewportGame {
             gpu,
             edits: Vec::new(),
             restart: None,
+            content: None,
             choices: None,
             sight: GameSight::default(),
         })
@@ -105,6 +109,7 @@ impl ViewportGame {
         }
         self.return_frames();
         self.tell_view();
+        self.tell_changed_files();
         notices
     }
 
@@ -223,6 +228,18 @@ impl ViewportGame {
             self.send(&ToGame::RenderChoices(choices));
         } else {
             self.choices = Some(choices);
+        }
+    }
+
+    /// Tells the game which files of the project's content changed, so that it reads them
+    /// again (REQ-EDITOR-269). Before its hello the game reads them when it starts.
+    fn tell_changed_files(&mut self) {
+        let Some(content) = &self.content else {
+            return;
+        };
+        for path in content.take() {
+            log::info!("'{path}' changed: the game reads it again");
+            self.send(&ToGame::AssetChanged { path });
         }
     }
 
@@ -406,7 +423,8 @@ impl EditorSession {
     /// channel. Returns `false`, with a notice, when no channel can be had.
     pub(super) fn listen_for_viewport_game(&mut self, command: &mut Command) -> bool {
         match ViewportGame::start(command, self.game_gpu) {
-            Ok(game) => {
+            Ok(mut game) => {
+                game.content = self.watch_content();
                 self.viewport_game = Some(game);
                 true
             }
@@ -415,6 +433,25 @@ impl EditorSession {
                 self.notify(NoticeLevel::Error, message.clone());
                 self.fail_task(message);
                 false
+            }
+        }
+    }
+
+    /// A watch of the folders of the project's content, while the game plays in the Viewport.
+    /// Without it changed files reach the game at the next Play.
+    fn watch_content(&self) -> Option<ContentWatch> {
+        let project = self.project.as_ref()?;
+        let root = std::path::absolute(&project.root).unwrap_or_else(|_| project.root.clone());
+        let folders = project
+            .paths
+            .content_dirs
+            .iter()
+            .map(|folder| root.join(folder));
+        match ContentWatch::start(root.clone(), folders.collect()) {
+            Ok(watch) => Some(watch),
+            Err(error) => {
+                log::warn!("The files of the content are not watched: {error}");
+                None
             }
         }
     }

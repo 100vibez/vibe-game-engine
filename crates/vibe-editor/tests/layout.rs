@@ -54,16 +54,25 @@ fn default_layout() -> Value {
     stored_layout(&mut harness(&dir.path().join("preferences.json")))
 }
 
-/// A layout unlike the default one: Inspector on the left, Hierarchy on the right, and the
-/// Console open in the tab group under the Viewport.
+/// A tab group of `panes`, `active` open, in the saved form.
+fn tabs(active: usize, panes: &[&str]) -> Value {
+    let children: Vec<Value> = panes
+        .iter()
+        .map(|pane| json!({ "kind": "pane", "pane": pane }))
+        .collect();
+    json!({ "kind": "tabs", "active": active, "children": children })
+}
+
+/// A layout unlike the default one: Inspector and Environment on the left, Hierarchy on the
+/// right, and the Console open in the tab group under the Viewport.
 fn moved_layout() -> Value {
-    let tabs = |active: usize, panes: &[&str]| {
-        let children: Vec<Value> = panes
-            .iter()
-            .map(|pane| json!({ "kind": "pane", "pane": pane }))
-            .collect();
-        json!({ "kind": "tabs", "active": active, "children": children })
-    };
+    let mut layout = layout_before_the_environment();
+    layout["root"]["children"][0] = tabs(0, &["Inspector", "Environment"]);
+    layout
+}
+
+/// [`moved_layout`] as it was saved before the Environment pane: the Inspector alone.
+fn layout_before_the_environment() -> Value {
     json!({
         "version": 1,
         "root": {
@@ -166,6 +175,41 @@ fn req_editor_037_moved_panes_are_restored() {
     assert!(viewport.top() < harness.get_by_label("Console").rect().top());
     harness.get_by_label_contains(CONSOLE_LINE);
     assert!(harness.query_by_label(ASSETS_WITHOUT_PROJECT).is_none());
+
+    assert_eq!(stored_layout(&mut harness), moved_layout());
+}
+
+// REQ-EDITOR-270, criterion 1
+#[test]
+fn req_editor_270_a_layout_saved_before_the_environment_pane_gets_it_beside_the_inspector() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+    write_preferences(&path, Some(layout_before_the_environment()));
+
+    let mut harness = harness(&path);
+    let x = |label: &str| harness.get_by_label(label).rect().left();
+    assert!(
+        x("Inspector") < x("Environment"),
+        "a tab after the Inspector"
+    );
+    assert!(
+        x("Environment") < x("Viewport"),
+        "the rest stays where it was"
+    );
+
+    assert_eq!(stored_layout(&mut harness), moved_layout());
+}
+
+// REQ-EDITOR-270, criterion 1
+#[test]
+fn req_editor_270_a_saved_inspector_without_a_tab_group_gets_one_with_the_environment() {
+    let dir = TempDir::new().expect("temp dir");
+    let path = dir.path().join("preferences.json");
+    let mut layout = layout_before_the_environment();
+    layout["root"]["children"][0] = json!({ "kind": "pane", "pane": "Inspector" });
+    write_preferences(&path, Some(layout));
+
+    let mut harness = harness(&path);
 
     assert_eq!(stored_layout(&mut harness), moved_layout());
 }

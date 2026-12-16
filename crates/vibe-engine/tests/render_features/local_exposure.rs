@@ -2,7 +2,9 @@
 
 use crate::common::*;
 use vibe_engine::math::Vec3;
-use vibe_engine::renderer::{DirectionalLight, LocalExposure, LocalExposureSettings, RenderConfig};
+use vibe_engine::renderer::{
+    Bloom, BloomSettings, DirectionalLight, LocalExposure, LocalExposureSettings, RenderConfig,
+};
 
 /// The light of the wall around the window: a room lit by lamps, 1.85 stops below middle
 /// grey.
@@ -140,4 +142,133 @@ fn req_rnd_075_a_small_lamp_stays_white() {
     let with = require_gpu!(scene.shoot("local_exposure_lamp", &config(true), 2));
     let lamp = with.color(Vec3::new(-3.0, 1.5, 0.5));
     assert!(lamp.min_element() > 0.9, "the lamp is {lamp}");
+}
+
+/// The light of the sunlit and of the shaded walls of a street seen through a window, 6.5
+/// and 4.3 stops above middle grey: the demo's street from its Room (ADR-0125).
+const SUNLIT: f32 = 16.3;
+const SHADED: f32 = 3.6;
+/// The bands of sun and shade across the window, each 0.6 m wide, about 28 pixels or 4
+/// cells of the grid: the shadows of the houses across the facades.
+const BAND_COUNT: usize = 6;
+const BAND_WIDTH: f32 = 0.6;
+
+/// The middle of band `i`; the even bands are in the sun.
+fn band(i: usize) -> Vec3 {
+    let left = -BAND_WIDTH * BAND_COUNT as f32 / 2.0;
+    Vec3::new(left + BAND_WIDTH * (i as f32 + 0.5), 0.0, 0.2)
+}
+
+/// A dark wall with a window 3.6 m wide in it, through which a street shows in bands of sun
+/// and shade.
+fn street() -> TestScene {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO);
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
+    scene.cube(
+        Vec3::new(0.0, 0.0, -0.5),
+        Vec3::new(30.0, 30.0, 0.5),
+        glowing(Vec3::ONE, WALL),
+    );
+    for i in 0..BAND_COUNT {
+        let light = if i % 2 == 0 { SUNLIT } else { SHADED };
+        scene.cube(
+            band(i) - Vec3::new(0.0, 0.0, 0.1),
+            Vec3::new(BAND_WIDTH, 2.4, 0.2),
+            glowing(Vec3::ONE, light),
+        );
+    }
+    scene
+}
+
+/// The part of the pixels of the street that are white in all channels.
+fn white_part(shot: &Shot) -> f32 {
+    let half = BAND_WIDTH * BAND_COUNT as f32 / 2.0;
+    let (left, top) = shot.pixel(Vec3::new(-half + 0.1, 1.1, 0.2));
+    let (right, bottom) = shot.pixel(Vec3::new(half - 0.1, -1.1, 0.2));
+    let mut white = 0;
+    for y in top..bottom {
+        for x in left..right {
+            let pixel = shot.image.get_pixel(x, y).0;
+            white += usize::from(pixel[..3].iter().all(|c| *c == 255));
+        }
+    }
+    white as f32 / ((right - left) * (bottom - top)) as f32
+}
+
+// REQ-RND-075, criterion 7
+#[test]
+fn req_rnd_075_sun_and_shade_through_a_window_stay_apart() {
+    let scene = street();
+    let without = require_gpu!(scene.shoot("local_exposure_street_off", &config(false), 2));
+    let with = scene
+        .shoot("local_exposure_street_on", &config(true), 2)
+        .expect("there is a GPU");
+    let levels = |shot: &Shot, i: usize| shot.luma(band(i)) * 255.0;
+    // The two bands in the middle, away from the edges of the window
+    let (sun, shade) = (levels(&with, 2), levels(&with, 3));
+    let wall = with.luma(Vec3::new(3.5, 0.0, -0.25)) * 255.0;
+    assert!(
+        sun - shade >= 30.0,
+        "the sunlit band {sun} and the shaded band {shade} of the street; without local \
+         exposure {} and {}",
+        levels(&without, 2),
+        levels(&without, 3)
+    );
+    assert!(
+        shade > wall + 60.0,
+        "the shaded band {shade} next to the wall {wall}"
+    );
+    let white = white_part(&with);
+    assert!(white < 0.01, "{white} of the street is white");
+}
+
+/// The light of a dark frame across a window.
+const FRAME: f32 = 0.01;
+
+// REQ-RND-075, criterion 8
+#[test]
+fn req_rnd_075_glow_does_not_light_up_a_dark_frame() {
+    let mut scene = TestScene::new(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO);
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(0.0));
+    scene.cube(
+        Vec3::new(0.0, 0.0, -0.5),
+        Vec3::new(30.0, 30.0, 0.5),
+        glowing(Vec3::ONE, WALL),
+    );
+    scene.cube(
+        Vec3::new(0.0, 0.0, 0.1),
+        Vec3::new(3.6, 2.4, 0.2),
+        glowing(Vec3::ONE, SUNLIT),
+    );
+    // A mullion 0.4 m wide, about 19 pixels, across the middle of the window
+    scene.cube(
+        Vec3::new(0.0, 0.0, 0.3),
+        Vec3::new(0.4, 2.4, 0.2),
+        glowing(Vec3::ONE, FRAME),
+    );
+    let mut config = config(true);
+    config.bloom = Bloom::Glow(BloomSettings::default());
+    let mut bare = config.clone();
+    bare.bloom = Bloom::None;
+    let glowing_frame = require_gpu!(scene.shoot("local_exposure_frame_glow", &config, 2));
+    let bare_frame = scene
+        .shoot("local_exposure_frame_bare", &bare, 2)
+        .expect("there is a GPU");
+    let mullion = Vec3::new(0.0, 0.0, 0.4);
+    let window = Vec3::new(-1.0, 0.0, 0.2);
+    let levels = |shot: &Shot, place: Vec3| shot.luma(place) * 255.0;
+    let (frame, light) = (
+        levels(&glowing_frame, mullion),
+        levels(&glowing_frame, window),
+    );
+    // Glow made of the window's light before local exposure made the frame brighter than
+    // the window itself.
+    assert!(
+        frame <= light - 80.0,
+        "the frame {frame} in the window {light} with bloom"
+    );
+    assert!(
+        frame > levels(&bare_frame, mullion) + 20.0,
+        "the frame {frame} keeps a glow"
+    );
 }

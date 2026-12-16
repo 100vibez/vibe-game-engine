@@ -5,7 +5,7 @@
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-16 |
 | Serves | Issue #951, found by #920; [REQ-EDITOR-273](../requirements/editor/REQ-EDITOR-273.md), [REQ-CORE-027](../requirements/core/REQ-CORE-027.md). Changes REQ-EDITOR-250 (criterion 3), REQ-EDITOR-252 (criterion 6) and REQ-EDITOR-253 (criterion 2) |
-| Follows | [ADR-0076](ADR-0076-play-in-the-viewport.md) ("Input goes back to the editor"), [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md), [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md), [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md) and [ADR-0120](ADR-0120-the-edit-message-and-what-stop-does-with-edits.md): version 7 of the channel (6 is Restart Scene, #993) |
+| Follows | [ADR-0076](ADR-0076-play-in-the-viewport.md) ("Input goes back to the editor"), [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md), [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md), [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md) and [ADR-0120](ADR-0120-the-edit-message-and-what-stop-does-with-edits.md): version 8 of the channel (6 is Restart Scene, #993; 7 is assets read again, #997) |
 
 ## Context
 
@@ -78,7 +78,7 @@ While the pointer moves, the gizmo is under the pointer at once and the picture 
 
 Option 1.3, in this order: **1.1 now**, 2.1, 3.1, 4.1, 5.1 and 6.1. Option 1.2 in its second form (the game draws from the editor's camera) is a later step of its own (issue #1008): it needs one message more, and the tools of this step then work on its picture unchanged.
 
-- **Version 6 of the channel.** `ToEditor::Frame` gets a `FrameView`: the game's `CameraView` of the frame, now serialisable, in pixels of the frame, and the places (`Placed`: id, world matrix as drawn, world matrix of the parent as drawn) of the entities that `ToGame::Watch` named. `ToGame::Watch(ids)` is the editor's selection, sent when it changes. `ToGame::AskPlaces` gets `ToEditor::Places`: every entity of the scenes of the world with a `Mesh` or a `Sprite`, by id, at its drawn world matrix. The game measures the view after it draws the frame, before any system runs, so view and places are those of the picture.
+- **Version 8 of the channel.** `ToEditor::Frame` gets a `FrameView`: the game's `CameraView` of the frame, now serialisable, in pixels of the frame, and the places (`Placed`: id, world matrix as drawn, world matrix of the parent as drawn) of the entities that `ToGame::Watch` named. `ToGame::Watch(ids)` is the editor's selection, sent when it changes. `ToGame::AskPlaces` gets `ToEditor::Places`: every entity of the scenes of the world with a `Mesh` or a `Sprite`, by id, at its drawn world matrix. The game measures the view after it draws the frame, before any system runs, so view and places are those of the picture.
 - **The editor** keeps, with each frame that waits to be shown, what the game said of it, and takes it when it shows the frame. The Viewport stretches the frame over the pane, so a point of the pane is a pixel of the frame by the frame's size over the pane's, across and down.
 - **While the game has the input** nothing of this is drawn or done: the game gets the clicks.
 - **While the editor has the input** the Viewport shows the tools (Select, Move, Rotate, Scale, the space and snapping; not Focus or the choices of the view, which are the editor's camera), the outline of the selection and the gizmo at the game's places. A drag of a handle starts from the game's place and sets the transform at each frame of the editor, also while the pointer holds still. A click selects what is under it, with Ctrl (Cmd) added or taken out, in the Hierarchy too.
@@ -87,7 +87,7 @@ Option 1.3, in this order: **1.1 now**, 2.1, 3.1, 4.1, 5.1 and 6.1. Option 1.2 i
 
 ## Consequences
 
-- A game built with an engine before this change speaks version 5 and is refused with the message to build it again, as before every version.
+- A game built with an engine before this change speaks version 7 or earlier and is refused with the message to build it again, as before every version.
 - #993 (Restart Scene) and #997 (assets read again) each take a version of the channel too; whichever merges after another takes the next number. Only the number and the list in the documentation of `CHANNEL_VERSION` conflict.
 - A click into the Viewport no longer gives the input to the game: a user who took the input with Shift+F1 gives it back with Shift+F1 or the pill. REQ-EDITOR-252 changes.
 - The gizmo's place lags the game's picture by nothing during a drag (it is where the drag put the entity) and the picture lags the gizmo by the game's two to three frames; the outline is where the game drew, so it lags with the picture.

@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 
 use uuid::Uuid;
 
+use super::drag::{self, Rate};
 use super::several::{Mixed, View};
 use super::{add, components, header, numbers, transform};
 use super::{Action, InspectorState, NumberChange, TextBuffer, TextTarget};
@@ -36,8 +37,11 @@ pub(super) struct Fields<'a> {
 /// How a number field takes its value.
 #[derive(Clone)]
 pub(super) struct NumberSpec {
-    /// How much the value changes per point of drag.
-    pub(super) speed: f64,
+    /// How much the value changes per point of drag (REQ-EDITOR-272).
+    pub(super) rate: Rate,
+    /// The size that the fields of a row drag by: the largest of its numbers, so that the
+    /// fields of a vector drag alike. `None` for the value of the field.
+    pub(super) size: Option<f64>,
     /// The values that can be set. A value outside that the scene already has stays until
     /// the user changes it.
     pub(super) range: RangeInclusive<f64>,
@@ -54,10 +58,11 @@ pub(super) struct NumberSpec {
 }
 
 impl NumberSpec {
-    /// A field that drags by `speed` per point, for any value.
-    pub(super) fn new(speed: f64) -> Self {
+    /// A field that drags at `rate`, for any value.
+    pub(super) fn new(rate: Rate) -> Self {
         Self {
-            speed,
+            rate,
+            size: None,
             range: f64::NEG_INFINITY..=f64::INFINITY,
             mixed: false,
             width: None,
@@ -184,7 +189,7 @@ impl<'a> Fields<'a> {
     }
 
     /// The change of `value` by a drag on `response`, a mark or a name beside a number
-    /// field, as a drag on the field: `spec.speed` per point, a tenth of it with Shift.
+    /// field, as a drag on the field (REQ-EDITOR-272).
     pub(super) fn drag_by(
         &mut self,
         ui: &egui::Ui,
@@ -195,28 +200,27 @@ impl<'a> Fields<'a> {
         if response.hovered() || response.dragged() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
         }
-        let start_id = response.id.with("drag start");
+        let precise_id = response.id.with("precise value");
         if response.drag_started() {
             self.state.drag = Some(Uuid::new_v4());
             let start = if value.is_finite() { *value } else { 0.0 };
-            ui.data_mut(|data| data.insert_temp(start_id, (start, 0.0_f64)));
+            ui.data_mut(|data| data.insert_temp(precise_id, start));
         }
+        // The value follows the whole drag, so that small moves add up.
+        let precise = ui.data(|data| data.get_temp(precise_id)).unwrap_or(*value);
+        let size = spec.size.unwrap_or(precise);
+        let per_point = drag::per_point(ui, response.id, spec.rate, size, response.dragged());
         let delta = f64::from(response.drag_delta().x);
         if !response.dragged() || delta == 0.0 {
             return None;
         }
-        let slow = ui.input(|input| input.modifiers.shift);
-        let speed = if slow { spec.speed / 10.0 } else { spec.speed };
-        // The value follows the whole drag from its start, so that small moves add up.
-        let (start, moved) = ui
-            .data(|data| data.get_temp(start_id))
-            .unwrap_or((*value, 0.0));
-        let moved = moved + delta * speed;
-        ui.data_mut(|data| data.insert_temp(start_id, (start, moved)));
-        let new = (start + moved).clamp(*spec.range.start(), *spec.range.end());
+        let speed = per_point * ui.input(|input| drag::factor(input.modifiers));
+        let precise = precise + delta * speed;
+        ui.data_mut(|data| data.insert_temp(precise_id, precise));
+        let new = precise.clamp(*spec.range.start(), *spec.range.end());
         // As on the field: no more decimals than the speed shows.
         #[allow(clippy::cast_possible_truncation)]
-        let decimals = (-spec.speed.log10()).ceil().max(0.0) as i32;
+        let decimals = (-speed.log10()).ceil().max(0.0) as i32;
         let step = 10f64.powi(decimals);
         *value = (new * step).round() / step;
         Some(NumberChange {

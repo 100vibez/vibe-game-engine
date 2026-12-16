@@ -8,15 +8,17 @@
 /// The words that are abbreviations, written in capitals.
 const ABBREVIATIONS: [&str; 8] = ["ao", "ev100", "fov", "hdr", "id", "rgb", "ui", "uv"];
 
-/// Choices whose words alone would not say what they are: the kinds of a rigid body and
-/// the shapes of a collider made from a model or from points.
-const CHOICES: [(&str, &str); 6] = [
+/// Choices whose words alone would not say what they are, or would be long: the kinds of a
+/// rigid body, the shapes of a collider made from a model or from points, and the falloff
+/// of fog.
+const CHOICES: [(&str, &str); 7] = [
     ("KinematicPositionBased", "Kinematic (position)"),
     ("KinematicVelocityBased", "Kinematic (velocity)"),
     ("ModelTriMesh", "Model (triangles)"),
     ("ModelConvexHull", "Model (convex hull)"),
     ("TriMesh", "Triangles"),
     ("ConvexHull", "Convex hull"),
+    ("ExponentialSquared", "Exponential²"),
 ];
 
 /// A choice of a list as the Inspector shows it (REQ-EDITOR-213): in words, or as

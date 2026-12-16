@@ -1,0 +1,26 @@
+# Stone: a block or a slab of about 40 cm, of no regular shape, on the ground (ADR-0124).
+# The loss factor of stone and concrete is about 0.005 to 0.02.
+
+[impact]
+modes = "random"
+fundamental = 700.0
+size = 0.4
+count = 48
+top = 14000.0
+damping = 70.0
+internal_friction = 0.007
+rolloff = 1.0
+contact = 0.00012
+detune = 0.3
+
+# The crack of the contact: hard, broad and loud.
+[impact.click]
+level = 0.6
+frequency = 3500.0
+length = 0.004
+
+# The thump of the ground under it.
+[impact.body]
+frequency = 105.0
+damping = 60.0
+level = 0.6

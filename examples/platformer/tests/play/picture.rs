@@ -5,6 +5,8 @@
 //! The pictures are written to `target/platformer/` for a look. Without a GPU the test is
 //! skipped, unless `VIBE_REQUIRE_GPU` is set.
 
+use std::sync::{Mutex, OnceLock};
+
 use image::{Rgba, RgbaImage};
 use platformer::player::RUN_SPEED;
 use platformer::{level, render_config, ASSETS, PIXELS_PER_UNIT, VIEW};
@@ -226,8 +228,24 @@ fn draw_at(app: &mut App, size: (u32, u32)) -> Option<RgbaImage> {
     Some(renderer.render(1).expect("a picture"))
 }
 
+/// Keeps the GPU driver loaded until this test program ends. Every test calls it before it
+/// opens the GPU.
+///
+/// The Vulkan loader loads the driver with the first instance and unloads it with the last.
+/// `cargo test` runs the tests in threads of one process, and that process could crash when
+/// two tests opened their instances at the same time (#523, #1003). While one renderer stays
+/// open, the driver stays loaded; the first call makes it while the others wait.
+fn keep_driver_loaded() {
+    static DRIVER: OnceLock<Mutex<Option<HeadlessRenderer>>> = OnceLock::new();
+    DRIVER.get_or_init(|| {
+        let nothing = SceneDocument::new("driver");
+        Mutex::new(HeadlessRenderer::new(nothing, render_config(), 1, 1).ok())
+    });
+}
+
 /// A renderer of a window of this size, with what the game shows; `None` without a GPU.
 pub fn renderer_with(app: &mut App, (width, height): (u32, u32)) -> Option<HeadlessRenderer> {
+    keep_driver_loaded();
     let nothing = SceneDocument::new("platformer");
     let renderer = HeadlessRenderer::new(nothing, render_config(), width, height);
     let mut renderer = match renderer {
