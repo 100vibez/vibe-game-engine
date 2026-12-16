@@ -81,34 +81,19 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
 // Fragment Shader
 // ============================================================================
 
-/// Samples scene color with roughness-based blur.
-fn sample_reflection(hit_uv: vec2<f32>, roughness: f32) -> vec3<f32> {
-    // For rough surfaces, use a small blur kernel
-    if roughness < 0.1 {
-        return textureSampleLevel(scene_color, scene_sampler, hit_uv, 0.0).rgb;
-    }
-
-    // Simple 3x3 blur weighted by roughness
-    let blur_radius = roughness * 2.0 * params.inv_screen_size;
-    var color = vec3<f32>(0.0);
-    var weight = 0.0;
-
-    for (var y = -1; y <= 1; y = y + 1) {
-        for (var x = -1; x <= 1; x = x + 1) {
-            let offset = vec2<f32>(f32(x), f32(y)) * blur_radius;
-            let sample_uv = hit_uv + offset;
-
-            // Skip out-of-bounds samples
-            if sample_uv.x >= 0.0 && sample_uv.x <= 1.0 &&
-               sample_uv.y >= 0.0 && sample_uv.y <= 1.0 {
-                let w = 1.0 / (1.0 + f32(abs(x) + abs(y)));
-                color = color + textureSampleLevel(scene_color, scene_sampler, sample_uv, 0.0).rgb * w;
-                weight = weight + w;
-            }
-        }
-    }
-
-    return color / max(weight, 0.001);
+/// The light that a ray from `origin` brought back from `hit_uv`: the scene around the hit, as
+/// wide as the cone of the surface's lobe is there (#1030). Half of a GGX lobe's light has its
+/// half vector within `atan(alpha)` of the normal, so the reflected direction is within twice
+/// that angle; the cone's width on the screen grows with the length of the ray there. The
+/// size of the copy whose pixels are that wide is read, between two sizes (cone-traced
+/// reflections, Uludag 2014). A mirror reads the full size.
+fn sample_reflection(hit_uv: vec2<f32>, origin: vec2<f32>, roughness: f32) -> vec3<f32> {
+    let alpha = roughness * roughness;
+    let travelled = distance(hit_uv * params.screen_size, origin * params.screen_size);
+    let width = 2.0 * travelled * tan(2.0 * atan(alpha));
+    let last = f32(textureNumLevels(scene_color) - 1u);
+    let level = clamp(log2(max(width, 1.0)), 0.0, last);
+    return textureSampleLevel(scene_color, scene_sampler, hit_uv, level).rgb;
 }
 
 /// Returns how much of the reflected light reaches the camera.
@@ -210,7 +195,8 @@ fn mix_hits(rays: Rays, pixel: vec2<i32>, normal: vec3<f32>, roughness: f32) -> 
         let confidence = confidences[i] * weight;
         if confidence > 0.0 {
             let hit_uv = textureLoad(ssr_hit_uv, ray, 0).xy;
-            result.light += sample_reflection(hit_uv, roughness) * confidence;
+            let origin = (vec2<f32>(place) + 0.5) * params.inv_screen_size;
+            result.light += sample_reflection(hit_uv, origin, roughness) * confidence;
             result.confidence += confidence;
         }
     }

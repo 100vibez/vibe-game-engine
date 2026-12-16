@@ -26,12 +26,14 @@
 
 mod pipeline;
 mod resolve;
+mod scene_mips;
 mod settings;
 mod surroundings;
 mod uniforms;
 
 pub use pipeline::SsrPipeline;
 pub use resolve::{SsrResolveParams, SsrResolvePipeline};
+pub(crate) use scene_mips::SceneMips;
 pub use settings::SsrSettings;
 pub(crate) use surroundings::Surroundings;
 pub use uniforms::{SsrCameraParams, SsrParams};
