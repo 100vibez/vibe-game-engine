@@ -7,6 +7,7 @@ use uuid::Uuid;
 use vibe_scene::{ComponentData, EntityData};
 
 use super::super::components::{component_icon, Component};
+use super::super::drag::Rate;
 use super::super::fields::NumberSpec;
 use super::super::section::{section, Choice, Header, Menu};
 use super::super::several::View;
@@ -19,8 +20,6 @@ use crate::session::{
     SceneSetting,
 };
 
-/// How much an angle of the sun changes per point of drag, in degrees.
-const ANGLE_SPEED: f64 = 0.25;
 /// The decimals that a direction is written with in the scene.
 const DIRECTION_STEP: f32 = 1e5;
 
@@ -239,7 +238,7 @@ fn angle_row(
     range: std::ops::RangeInclusive<f64>,
 ) -> Option<(f32, Option<Uuid>)> {
     let mut number = f64::from(angle);
-    let spec = NumberSpec::new(ANGLE_SPEED).range(range);
+    let spec = NumberSpec::new(Rate::DEGREES).range(range);
     let name = format!("Sun {label}");
     let (change, row) = fields.row(ui, label, false, |fields, ui| {
         with_unit(ui, "°", |ui| {
