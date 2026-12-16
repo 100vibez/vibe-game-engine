@@ -57,7 +57,7 @@ Not there yet: a contact that lasts, such as sliding or rolling, has no event of
 
 Sounds and music from WAV and Ogg Vorbis files, played once or in a loop, decoded at once or while they play, by `AudioPlugin`, which is part of `DefaultPlugins`: volume and pitch for each sound, volumes for music, effects and all sounds, and sounds placed in the world, quieter with distance and from the left or the right of the listener on the camera. The components `AudioSource` and `AudioListener` can come from a scene file. Without a sound device a game runs and plays nothing.
 
-The files of sounds are assets: read and decoded on the loading threads, shared between sources, removed when no source uses them, and read from packs; a source plays once its sound is loaded. With the default buffer of the device, a sound is heard about 36 ms after it is asked for on Linux; a game can change the buffer.
+The files of sounds are assets: read and decoded on the loading threads, shared between sources, removed when no source uses them, and read from packs; a source plays once its sound is loaded. With the default buffer of the device, a sound is heard about 36 ms after it is asked for on Linux; a game can change the buffer. At most 32 sounds play at once by default, a number that a game can change: when more start, the quietest effect, or one of a lower priority, gives way and fades out, and music never does.
 
 The engine can also compute a sound while it plays: an `AudioSource` that names a `.vsound` file plays one voice described in it, a little different at each play, with the same volumes, groups and place in the world as a file. It computes the hit on a surface from a `.vsurface` file, a speed, a size and a seed; nothing plays a hit yet.
 

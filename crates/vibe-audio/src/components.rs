@@ -110,6 +110,12 @@ pub struct AudioSource {
     /// default, draws a new seed for each play from the output, so that each play differs
     /// and a run of the same game gives the same sounds again. A file of samples ignores it.
     pub seed: Option<u64>,
+    /// Which sounds keep their voices when more play than the output has
+    /// ([`AudioSettings::max_voices`](crate::AudioSettings::max_voices)): a sound of a lower
+    /// priority gives way first, and among equal priorities the quietest as heard. Negative
+    /// values give way before the default. A sound of the group `Music` never gives way.
+    /// Default: 0.
+    pub priority: i32,
     #[serde(skip)]
     request: Option<Request>,
 }
@@ -130,6 +136,7 @@ impl Default for AudioSource {
             min_distance: 1.0,
             max_distance: 500.0,
             seed: None,
+            priority: 0,
             request: None,
         }
     }
@@ -213,6 +220,14 @@ impl AudioSource {
     #[must_use]
     pub fn with_seed(mut self, seed: u64) -> Self {
         self.seed = Some(seed);
+        self
+    }
+
+    /// The same source with another priority: a higher one keeps its voice when the output
+    /// has no free voice.
+    #[must_use]
+    pub fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
         self
     }
 

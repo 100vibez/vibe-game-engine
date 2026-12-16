@@ -85,8 +85,9 @@ fn hold_the_sounds_of_the_level(mut holds: ResMut<AssetHolds>, mut names: ResMut
 | `min_distance` | 1 | The distance in metres up to which the sound is at full loudness |
 | `max_distance` | 500 | The distance in metres from which the sound is not heard |
 | `seed` | none | For a `.vsound` file: the seed of every play, so that each play is the same. Without it each play gets a new seed |
+| `priority` | 0 | Which sounds keep their voices when more play than the output has ([below](#how-many-sounds-play-at-once)): a higher one keeps its voice. Negative values give way first |
 
-`AudioSource::new` and the methods `in_group`, `with_volume`, `with_pitch`, `looping`, `streaming`, `not_spatial`, `without_autoplay`, `with_distances`, `with_rolloff` and `with_seed` build a source.
+`AudioSource::new` and the methods `in_group`, `with_volume`, `with_pitch`, `looping`, `streaming`, `not_spatial`, `without_autoplay`, `with_distances`, `with_rolloff`, `with_seed` and `with_priority` build a source.
 
 **Starting and stopping.** A game calls `play`, `stop`, `pause` or `resume` on the component, and the engine does it in the same frame, after the systems of the game. `play` on a sound that plays starts it again from its beginning. A source whose entity is despawned, or that loses its `AudioSource`, stops. `AudioOutput::is_playing` says whether the sound of an entity plays.
 
@@ -179,13 +180,55 @@ Measured on Linux (PipeWire 1.6 through its ALSA plugin, 48 kHz), idle and with 
 
 macOS and Windows are not measured yet (issue #954): their defaults follow what their systems do. The test is ignored by default, as it needs a sound device; `cargo test -p vibe-audio --test latency -- --ignored --nocapture` runs it, and `VIBE_AUDIO_LOAD=8` adds eight busy threads.
 
+## How many sounds play at once
+
+The output plays at most `AudioSettings::max_voices` sounds at once, paused ones too; the default is `DEFAULT_MAX_VOICES`, 32 ([REQ-AUDIO-012](../requirements/audio/REQ-AUDIO-012.md)). Each sound costs the thread of the sound device time for each second that it plays, and a device thread that misses its buffer is a gap in all the sound, so a burst of pick-ups or a pile of boxes that falls must not start a voice for each.
+
+When a sound is to start and every voice is taken, the sound that plays and is weakest gives way:
+
+1. **The lowest `priority`** of its source. A sound that must stay, such as the hum of a machine that the player stands at, gets a priority above 0; sounds that may go first, such as distant debris, get one below.
+2. **Then the quietest as heard**: its `volume`, times the volume of its group and the master, times the gain of its distance to the listener, as in the frame before. The side does not count.
+3. **Then the oldest.**
+
+**Music never gives way**: a sound of the group `Music` keeps its voice, and takes the voice of an effect when it starts. When every voice holds music, no other sound starts.
+
+**A new sound that would be the weakest does not start**: it does not take a voice from a louder sound to be dropped soon after, and its entity neither plays nor waits (`AudioOutput::is_playing` and `is_waiting` are false). Of a burst that is larger than the free voices, the loudest start, and sounds that start in one frame never take each other's voices. A new sound of the same rank as the weakest that plays takes its voice, as the older gives way.
+
+**A sound that gives way fades out** in a straight line over 5 ms, so that it ends without a click, and is then gone: a looped sound does not come back when a voice is free, and `play` starts it again. During the fade it is not counted in `AudioOutput::voices`. A paused sound that gives way stops at once, as it is silent.
+
+```rust
+use vibe_engine::audio::{AudioSettings, AudioSource};
+
+// More voices for a game with many sounds at once, on machines that can afford them.
+let settings = AudioSettings {
+    max_voices: 48,
+    ..AudioSettings::default()
+};
+// The engine of the player's car never gives way to an effect of priority 0.
+let engine = AudioSource::new("sounds/engine.ogg").looping().with_priority(10);
+```
+
+**The default** is measured with `processor_time_of_a_voice_on_the_device_thread` in `crates/vibe-audio/src/cost.rs`: 32 voices of each kind, looped, mixed in buffers of 512 frames at 48 kHz through the whole path of a sound (the voice with its gains, the player of the library and the mixer), less the time of the mixer alone. Intel Core i7-9700K, Linux, release build, the lowest and the highest of three runs, with the machine idle and with another build running:
+
+| Kind | µs per voice and second of sound | 32 voices: share of one core | 32 voices: time of each buffer of 10.7 ms |
+|---|---|---|---|
+| WAV file | 1,710 to 1,930 | 5.5 to 6.2 % | 0.58 to 0.66 ms |
+| `.vsound`, the pick-up | 2,070 to 2,600 | 6.6 to 8.3 % | 0.71 to 0.89 ms |
+| `.vsound`, the jump | 2,930 to 3,760 | 9.4 to 12 % | 1.0 to 1.3 ms |
+| Hit on wood, from its start, again and again | 2,580 to 3,540 | 8.2 to 11 % | 0.88 to 1.2 ms |
+| Hit on metal, its first 2 s, again and again | 6,360 to 7,610 | 20 to 24 % | 2.2 to 2.6 ms |
+
+So 32 voices of the dearest kind take about a quarter of the time that a buffer allows on this machine, and 32 files about a twentieth: a processor three times slower still fills the buffer, with room for the scheduling of the system. 64 voices of hits on metal would take half. A game for fast machines sets more voices; one whose sound has gaps on a slow machine sets fewer, or a larger buffer. `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1` measures it again.
+
+## The systems
+
 The systems of the plugin run in the phase `Derive`, after `propagate_transforms` has computed the world transforms of the frame, in the group `AudioSystems`. The systems of the assets run before that group, so a sound that becomes loaded in a frame plays in that frame. The plugin reads no file: `AssetPlugin`, also in `DefaultPlugins`, loads the sounds.
 
 | System | What it does |
 |---|---|
 | `start_sources` | Opens the output for the first source, and does what the game asked of each source: play, stop, pause, resume. A request to play waits for the sound |
-| `start_waiting` | Starts each sound that waits and whose sound is now in its store, from its beginning |
-| `play_voices` | Forgets the sounds that ended or lost their source, and gives every other one its gains and speed for this frame |
+| `start_waiting` | Starts each sound that waits and whose sound is now in its store, from its beginning, within the limit on voices: the sounds that give way fade out |
+| `play_voices` | Forgets the sounds that ended, lost their source or have faded out, and gives every other one its gains, speed and rank for this frame |
 
 ## Sounds computed from a description
 
@@ -393,7 +436,8 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 - No music of notes in patterns (issue #939). One `.vsound` file is one voice: no arpeggio, no high-pass or band-pass filter in a description, and no layers of voices in one file. The editor does not edit or play `.vsound` files (issue #943).
 - A streamed sound is read whole into memory, not in parts from the disk.
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
-- Two groups only, and no limit on the number of sounds that play.
+- Two groups only.
+- A sound that gave way to another does not come back when a voice is free, and a sound that `stop` ends, or whose entity is despawned, is cut without a fade.
 - Hits on surfaces are computed but not played: nothing turns a contact of the physics into a hit yet (issue #977). No footsteps, rain, wind, water or fire made by models: a proposed design, with the families that stay recordings, is in [ADR-0124](../decisions/ADR-0124-sounds-of-the-world-made-by-models.md).
 - The editor does not offer the sound components in its Inspector, and does not edit or play `.vsurface` files (issue #983).
 - No sound on the web.
