@@ -1,6 +1,7 @@
 //! The build in the background (REQ-EDITOR-257 to REQ-EDITOR-260, ADR-0076 decision 4.3,
 //! ADR-0114): the editor watches the sources of the game and runs Play's `cargo build` a
-//! second after the last change, at a low priority, so that Play finds the program built.
+//! second after it starts to watch them (REQ-EDITOR-274) and a second after the last change,
+//! at a low priority, so that Play finds the program built.
 //!
 //! A thread looks at the sources (`watch.rs`); the session starts and stops the build, from
 //! [`EditorSession::update_game`]. The build is listed in the status bar, says nothing when
@@ -55,13 +56,17 @@ pub(super) struct BackgroundBuild {
     watch: Option<(WatchedGame, SourceWatch)>,
     /// How many files the watch looks at, once it has looked.
     files: Option<usize>,
-    /// When the build is due: a second after the last change that no build has taken yet.
+    /// When the build is due: a second after the watch first looked, or after the last
+    /// change that no build has taken yet.
     due: Option<Instant>,
     run: Option<BackgroundRun>,
     /// The toast of the last build that failed, while it is the newest word on the build.
     failure_toast: Option<ToastId>,
     /// The reason why Cargo could not describe the sources, once it was said.
     told: Option<String>,
+    /// The watch started again only to take the waker: its first look makes no build due,
+    /// as the watch before it did.
+    rewatched: bool,
 }
 
 impl EditorSession {
@@ -86,10 +91,19 @@ impl EditorSession {
     /// change, so that an editor in which nothing happens draws no frames. Without it, a
     /// change is taken up with the next frame that something else asks for.
     pub fn set_background_build_waker(&mut self, waker: BuildWaker) {
-        self.background_build.waker = Some(waker);
-        // A watch that started without it starts again with it.
-        self.background_build.watch = None;
+        let build = &mut self.background_build;
+        build.waker = Some(waker);
+        // A watch that started without it starts again with it, and builds nothing more
+        // than the watch before it did.
+        let looked = build.files.is_some();
+        // A build that runs is stopped with the watch, and is due again.
+        let due = build.due.or(build.run.as_ref().map(|_| Instant::now()));
+        build.watch = None;
         self.follow_watched_game();
+        if looked {
+            self.background_build.rewatched = true;
+            self.background_build.due = due;
+        }
     }
 
     /// How many files of the game the build in the background watches, once it has looked
@@ -186,6 +200,7 @@ impl EditorSession {
         build.files = None;
         build.due = None;
         build.told = None;
+        build.rewatched = false;
         let Some(game) = wanted else {
             return;
         };
@@ -203,13 +218,23 @@ impl EditorSession {
         };
         for event in watch.take() {
             match event {
-                WatchEvent::Watching(files) => {
-                    self.background_build.files = Some(files);
-                    self.background_build.told = None;
-                }
+                WatchEvent::Watching(files) => self.watch_looked(files),
                 WatchEvent::Changed(at) => self.sources_changed(at),
                 WatchEvent::Failed(reason) => self.tell_watch_failure(reason),
             }
+        }
+    }
+
+    /// The watch looked at the `files` of the sources for the first time, as the project
+    /// opened or the setting was turned on: the build is due a second later, so that a
+    /// program that is missing or older than its sources is built before Play
+    /// (REQ-EDITOR-274).
+    fn watch_looked(&mut self, files: usize) {
+        let build = &mut self.background_build;
+        build.files = Some(files);
+        build.told = None;
+        if !std::mem::take(&mut build.rewatched) {
+            build.due.get_or_insert(Instant::now() + BUILD_QUIET_TIME);
         }
     }
 
@@ -246,7 +271,7 @@ impl EditorSession {
             Profile::Dev,
         );
         command.env_remove(REPORT_SHOWN);
-        log::info!("The sources of the game changed: building it in the background");
+        log::info!("Building the game in the background");
         self.start_background_program(command, RunKind::Compile);
     }
 
@@ -258,6 +283,11 @@ impl EditorSession {
                 let task = self
                     .task_list
                     .start(BACKGROUND_BUILD, stage, true, QUIET_TIME);
+                if kind == RunKind::Compile {
+                    // Shown once Cargo compiles a unit: a program that is up to date is only
+                    // looked at (REQ-EDITOR-274).
+                    self.task_list.hold(task);
+                }
                 self.background_build.run = Some(BackgroundRun::new(process, kind, task));
             }
             Err(error) => {
@@ -284,6 +314,9 @@ impl EditorSession {
         let task = run.task;
         self.task_list
             .report(task, Some(stage), detail.as_deref(), reading.units);
+        if reading.compiled {
+            self.task_list.show(task);
+        }
         let ended = match run.process.ended() {
             Ok(None) => return,
             Ok(Some(status)) if status.success() => None,

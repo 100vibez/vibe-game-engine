@@ -175,6 +175,15 @@ fn req_editor_084_play_goes_through_its_stages_with_cargo_count() {
         NoticeLevel::Info,
         "The game runs in its own window"
     ));
+    let toast = session
+        .toasts()
+        .last()
+        .map(|posted| posted.toast.line.clone());
+    let toast = toast.expect("the toast of the end of Play");
+    assert!(
+        toast.starts_with("It plays in its own window after"),
+        "{toast}"
+    );
     assert!(!notices.iter().any(|(_, m)| m.contains(SHOWN_LINE)));
     assert!(!notices.iter().any(|(_, m)| m == "game: "), "{notices:#?}");
     assert!(!session.game_starting());

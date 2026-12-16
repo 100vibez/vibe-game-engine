@@ -30,6 +30,8 @@ mod game_tools;
 mod live_edits;
 mod live_entities;
 mod live_settings;
+#[cfg(unix)]
+mod opening_build;
 mod progress;
 mod restart;
 #[cfg(target_os = "macos")]

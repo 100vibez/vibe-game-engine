@@ -15,7 +15,7 @@ impl EditorSession {
             (Outcome::Done(_), Task::Build) => self.build_folder(),
             _ => None,
         };
-        let mut toast = task_end_toast(end);
+        let mut toast = task_end_toast(end, self.game_in_viewport());
         if let Some(folder) = build_folder {
             toast.link = Some(ToastLink::Folder(folder));
         }
@@ -23,16 +23,24 @@ impl EditorSession {
     }
 }
 
-/// The toast that says how `end` ended.
-fn task_end_toast(end: &TaskEnd) -> Toast {
+/// The toast that says how `end` ended. A game that runs plays in the Viewport when
+/// `in_viewport` is set, and in a window of its own otherwise (REQ-EDITOR-250).
+fn task_end_toast(end: &TaskEnd, in_viewport: bool) -> Toast {
     let name = end.task.name();
     let took = clock(end.elapsed);
     match &end.outcome {
-        Outcome::Running => Toast::new(
-            ToastLevel::Success,
-            "The game is running",
-            format!("Its window is open after {took}. Stop ends it"),
-        ),
+        Outcome::Running => {
+            let place = if in_viewport {
+                "the Viewport"
+            } else {
+                "its own window"
+            };
+            Toast::new(
+                ToastLevel::Success,
+                "The game is running",
+                format!("It plays in {place} after {took}. Stop ends it"),
+            )
+        }
         Outcome::Done(message) => done_toast(end.task, message, &took),
         Outcome::Failed { reason, error } => {
             let reveal = error.as_ref().map(|error| format!("game: {}", error.line));
@@ -85,10 +93,10 @@ mod tests {
 
     #[test]
     fn req_editor_155_each_end_has_its_level_and_words() {
-        let running = task_end_toast(&end(Task::Play, Outcome::Running));
+        let running = task_end_toast(&end(Task::Play, Outcome::Running), false);
         assert_eq!(running.level, ToastLevel::Success);
         assert_eq!(running.title, "The game is running");
-        let built = task_end_toast(&end(Task::Build, Outcome::Done("Built".into())));
+        let built = task_end_toast(&end(Task::Build, Outcome::Done("Built".into())), false);
         assert_eq!(
             (built.level, built.title.as_str(), built.line.as_str()),
             (
@@ -97,10 +105,24 @@ mod tests {
                 "Built into Build/ in 1:12"
             )
         );
-        let cancelled = task_end_toast(&end(Task::Play, Outcome::Cancelled));
+        let cancelled = task_end_toast(&end(Task::Play, Outcome::Cancelled), false);
         assert_eq!(cancelled.level, ToastLevel::Info);
         assert_eq!(cancelled.title, "Play cancelled");
         assert_eq!(cancelled.line, "Stopped after 1:12");
+    }
+
+    #[test]
+    fn req_editor_155_the_running_game_says_where_it_plays() {
+        let in_viewport = task_end_toast(&end(Task::Play, Outcome::Running), true);
+        assert_eq!(
+            in_viewport.line,
+            "It plays in the Viewport after 1:12. Stop ends it"
+        );
+        let in_window = task_end_toast(&end(Task::Play, Outcome::Running), false);
+        assert_eq!(
+            in_window.line,
+            "It plays in its own window after 1:12. Stop ends it"
+        );
     }
 
     #[test]
@@ -114,7 +136,7 @@ mod tests {
             reason: "The game did not compile".into(),
             error: Some(error.clone()),
         };
-        let toast = task_end_toast(&end(Task::Play, outcome));
+        let toast = task_end_toast(&end(Task::Play, outcome), false);
         assert_eq!(toast.level, ToastLevel::Error);
         assert_eq!(toast.title, "Play failed");
         assert_eq!(toast.line, "The game did not compile");
