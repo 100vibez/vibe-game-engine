@@ -21,7 +21,7 @@ A review of the editor found that the game running in a window of its own is wha
 
 1. Play, with the default preferences, starts the game with the channel; the game connects, and the editor tells it the size of the Viewport in pixels and the pixels to a point, and again when they change.
 2. The Viewport shows the frames of the game, of the size that the editor told; the first frame ends the start of Play with the notice "The game plays in the Viewport: its first picture came N s after Play".
-3. The frame of play mode, the statistics, menus and toasts are drawn over the game; the editor's own picture of the scene and its tools (camera, picking, gizmos, markers) are not, while the game plays in the Viewport.
+3. The frame of play mode, the statistics, menus and toasts are drawn over the game; the editor's own picture of the scene, its camera and its markers are not, while the game plays in the Viewport. Its gizmo, the outline of the selection and picking are drawn over the game while the editor has the input (REQ-EDITOR-273, ADR-0130).
 4. The Viewport shows one frame of the game on each frame of the editor, the oldest that waits first, and returns it (`Taken`), so that the game can draw into its slot; frames of a set that the game replaced are returned unread.
 5. With "Play in a Window" (Settings menu of the top bar, saved in the preferences as `play.in_window`), Play starts the game without the channel and with `VIBE_REPORT_SHOWN`, as before.
 6. A game that ends, or crashes, while it plays in the Viewport ends play mode; a crash is an error in the Console with the exit status and the game's error output. The channel is closed and the file of the frames removed.

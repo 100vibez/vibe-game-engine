@@ -21,6 +21,8 @@ mod entities;
 mod environment;
 mod game;
 mod game_notices;
+mod game_outline;
+mod game_sight;
 mod game_start;
 mod import;
 mod jobs;

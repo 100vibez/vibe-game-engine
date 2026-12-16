@@ -30,10 +30,12 @@ mod textures;
 mod tiles;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
+pub(crate) use camera_view::last_view;
 pub use camera_view::CameraViewPlugin;
 pub use capture::RenderCaptureRequest;
 pub use config::RenderConfigResource;
 pub use display_scale::{DisplayScale, ScreenSize};
+pub(crate) use extraction::world_transform as drawn_matrix;
 #[cfg(feature = "encoder-block-compression")]
 pub use gpu_encoder::GpuTextureEncoder;
 pub use headless::HeadlessRenderer;

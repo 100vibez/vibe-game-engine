@@ -13,6 +13,7 @@ use super::edits::Edits;
 use super::frames::FrameSender;
 use super::in_editor::PlayInEditor;
 use super::rereads::Rereads;
+use super::sight::all_places;
 use super::{link, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
 use crate::render::{RenderConfigResource, RenderState};
 
@@ -170,6 +171,11 @@ impl Player {
             }
             ToGame::RenderChoices(choices) => {
                 put_render_choices(world, &choices);
+            }
+            ToGame::Watch(ids) => play_mut(world).watch(ids),
+            ToGame::AskPlaces => {
+                let places = all_places(world);
+                play_mut(world).outbox.push(ToEditor::Places(places));
             }
             ToGame::Restart(scene) => {
                 self.edits.restart(world, *scene);

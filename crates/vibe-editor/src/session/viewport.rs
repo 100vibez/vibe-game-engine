@@ -24,6 +24,9 @@ const CAMERA_DISTANCE_RANGE: (f32, f32) = (0.5, 500.0);
 /// began. The first is the entity the gizmo is on; the others follow it.
 pub(super) struct TransformDrag {
     before: Vec<Dragged>,
+    /// Where the gizmo found them when the drag began, which the drag starts from: where the
+    /// game draws them while it plays in the Viewport (REQ-EDITOR-273), as `before` otherwise.
+    start: Vec<Dragged>,
 }
 
 /// An entity of a gizmo drag, as it was when the drag began.
@@ -92,11 +95,33 @@ impl EditorSession {
             return false;
         };
         let others = followers.into_iter().filter(|&id| id != entity);
-        let before = std::iter::once(lead)
+        let before: Vec<Dragged> = std::iter::once(lead)
             .chain(others.filter_map(|id| Dragged::of(document, id)))
             .collect();
-        self.transform_drag = Some(TransformDrag { before });
+        let start = before
+            .iter()
+            .map(|dragged| self.start_of(dragged))
+            .collect();
+        self.transform_drag = Some(TransformDrag { before, start });
         true
+    }
+
+    /// Where a drag of `dragged` starts: where the gizmo is.
+    fn start_of(&self, dragged: &Dragged) -> Dragged {
+        match self.gizmo_place(dragged.id) {
+            Some((transform, parent)) => Dragged {
+                transform,
+                parent,
+                ..*dragged
+            },
+            None => *dragged,
+        }
+    }
+
+    /// Whether a gizmo drag of `entity` is open.
+    pub(super) fn is_dragging(&self, entity: Uuid) -> bool {
+        let drag = self.transform_drag.as_ref();
+        drag.is_some_and(|drag| drag.before.iter().any(|dragged| dragged.id == entity))
     }
 
     /// Gives the dragged entity `transform`, relative to its parent as every transform, and
@@ -104,7 +129,7 @@ impl EditorSession {
     /// the same turn around its own position, the same factor of scale. Returns `false` when
     /// no drag is open or the entity is gone.
     pub fn drag_transform(&mut self, transform: Transform) -> bool {
-        let Some(before) = self.transform_drag.as_ref().map(|drag| drag.before.clone()) else {
+        let Some(before) = self.transform_drag.as_ref().map(|drag| drag.start.clone()) else {
             return false;
         };
         let Some(document) = self.active_document_mut() else {

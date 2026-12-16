@@ -1,19 +1,21 @@
 //! The Viewport while Play shows the game in it (REQ-EDITOR-250, REQ-EDITOR-253): the last
-//! frame of the game that it took, with the statistics and a pill that says whether the game or the editor
-//! has the input, and how to change it.
+//! frame of the game that it took, with the statistics and a pill that says whether the game or
+//! the editor has the input, and how to change it. While the editor has it, the pill gives the
+//! input to the game when it is clicked, and the editor's tools work on the picture
+//! ([`super::game_tools`], REQ-EDITOR-273).
 
 use egui::{Align2, Pos2, Rect, Ui};
 
 use crate::session::EditorSession;
 use crate::shell::icons;
 use crate::shell::theme::tokens::{
-    BG_ACTIVE, BG_BASE, RADIUS_FIELD, RADIUS_MENU, SCRIM, SPACE_4, SPACE_6, STATE_PLAY,
+    BG_ACTIVE, BG_BASE, BG_HOVER, RADIUS_FIELD, RADIUS_MENU, SCRIM, SPACE_4, SPACE_6, STATE_PLAY,
     TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use crate::shell::theme::{self, BODY_SIZE, SMALL_SIZE};
 use crate::shell::ViewportLink;
 
-use super::controls::MARGIN;
+use super::controls::{GAP, MARGIN};
 use super::stats;
 
 /// The padding inside the pill of the input.
@@ -27,15 +29,15 @@ const ICON_SIZE: f32 = 14.0;
 /// and how.
 #[must_use]
 pub(super) fn input_text(session: &EditorSession) -> (&'static str, Option<String>, &'static str) {
+    let keys = session.preferences.play.release_shortcut();
+    let keys = keys.format(&egui::ModifierNames::NAMES, false);
     if session.game_has_input() {
-        let keys = session.preferences.play.release_shortcut();
-        let keys = keys.format(&egui::ModifierNames::NAMES, false);
         ("The game has the input", Some(keys), "gives it back")
     } else {
         (
             "The editor has the input",
-            None,
-            "Click into the Viewport to play",
+            Some(keys),
+            "or a click here gives it to the game",
         )
     }
 }
@@ -62,7 +64,6 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, session: &mut EditorSession, link: &
         let lines = stats::game_lines(&link.game_stats, &link.stats, link.size_px);
         stats::show(ui, rect, &lines);
     }
-    indicator(ui, rect, session);
 }
 
 /// A text of the pill: laid out, with its font and colour, and whether it is in a key cap.
@@ -74,7 +75,9 @@ type Part = (
 );
 
 /// The pill at the top centre of the pane that says who has the input (REQ-EDITOR-253).
-fn indicator(ui: &mut Ui, rect: Rect, session: &EditorSession) {
+/// While the editor has the input, a click on it gives the input to the game. It keeps clear
+/// of the editor's `tools` at the top left.
+pub(super) fn indicator(ui: &mut Ui, rect: Rect, session: &mut EditorSession, tools: Option<Rect>) {
     let game = session.game_has_input();
     let parts = pill_parts(ui, session);
     let gap = SPACE_6;
@@ -87,12 +90,10 @@ fn indicator(ui: &mut Ui, rect: Rect, session: &EditorSession) {
         .map(|(galley, ..)| galley.size().y)
         .fold(ICON_SIZE, f32::max);
     let size = egui::vec2(ICON_SIZE + widths, height) + 2.0 * PADDING;
-    let pill = Rect::from_min_size(
-        Pos2::new(rect.center().x - size.x / 2.0, rect.top() + MARGIN),
-        size,
-    );
+    let pill = place(rect, size, tools);
+    let hovered = !game && press_plays(ui, pill, session);
     let painter = ui.painter_at(rect);
-    painter.rect_filled(pill, RADIUS_MENU, SCRIM);
+    painter.rect_filled(pill, RADIUS_MENU, if hovered { BG_HOVER } else { SCRIM });
     let middle = pill.center().y;
     let (glyph, colour) = if game {
         (icons::CONTROLLER, STATE_PLAY)
@@ -117,6 +118,35 @@ fn indicator(ui: &mut Ui, rect: Rect, session: &EditorSession) {
         ui.put(place, egui::Label::new(text).selectable(false));
         x += galley.size().x + gap + cap_room(cap) / 2.0;
     }
+}
+
+/// Where the pill of `size` goes in the pane `rect`: at the top centre, moved to the right of
+/// the `tools` when they would be under it, and under them when the row has no room.
+fn place(rect: Rect, size: egui::Vec2, tools: Option<Rect>) -> Rect {
+    let centred = Pos2::new(rect.center().x - size.x / 2.0, rect.top() + MARGIN);
+    let Some(tools) = tools else {
+        return Rect::from_min_size(centred, size);
+    };
+    let beside = Pos2::new(centred.x.max(tools.right() + GAP), centred.y);
+    if beside.x + size.x <= rect.right() - MARGIN {
+        return Rect::from_min_size(beside, size);
+    }
+    let under = Pos2::new(centred.x, tools.bottom() + GAP);
+    Rect::from_min_size(under, size)
+}
+
+/// Makes the pill a button that gives the input to the game. Returns whether the pointer is
+/// over it.
+fn press_plays(ui: &mut Ui, pill: Rect, session: &mut EditorSession) -> bool {
+    let id = egui::Id::unique("viewport_give_input_to_game");
+    let response = ui
+        .interact(pill, id, egui::Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text("Give the input to the game");
+    if response.clicked() {
+        session.set_game_input(true);
+    }
+    response.hovered()
 }
 
 /// The texts of the pill, laid out: who has the input, the keys in a key cap, and the hint.

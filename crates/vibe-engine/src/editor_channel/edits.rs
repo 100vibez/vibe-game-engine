@@ -6,8 +6,9 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use uuid::Uuid;
-use vibe_core::ecs::World;
-use vibe_scene::{EditProblem, SceneDocument, SceneEdit, SceneHandle, SceneSpawner};
+use vibe_core::ecs::{Entity, World};
+use vibe_physics::{RigidBodyType, Velocity};
+use vibe_scene::{EditProblem, EntityIdMap, SceneDocument, SceneEdit, SceneHandle, SceneSpawner};
 
 use crate::scene_settings::apply_edited_settings;
 use crate::scenes::{restart_initial_scene, SceneState, Scenes};
@@ -110,6 +111,7 @@ impl Edits {
             }
             told.push(warning.to_string());
         }
+        stop_moved_bodies(world, edit);
         let settings = apply_edited_settings(world, &edit.settings);
         told.extend(settings.iter().map(ToString::to_string));
         for line in &mut told {
@@ -117,6 +119,26 @@ impl Edits {
             log::warn!("{line}");
         }
         told
+    }
+}
+
+/// Stops each moving body whose place the edit set: it is at rest where the edit put it, as a
+/// body that a gizmo holds is, and does not fall faster at each frame of the drag
+/// (REQ-CORE-027).
+fn stop_moved_bodies(world: &mut World, edit: &SceneEdit) {
+    let Some(ids) = world.get_resource::<EntityIdMap>() else {
+        return;
+    };
+    let placed = edit.changed.iter().filter(|change| {
+        change.position.is_some() || change.rotation.is_some() || change.scale.is_some()
+    });
+    let moved: Vec<Entity> = placed
+        .filter_map(|change| ids.get_entity(change.id))
+        .collect();
+    for entity in moved {
+        if world.get::<RigidBodyType>(entity) == Some(&RigidBodyType::Dynamic) {
+            world.insert(entity, Velocity::default());
+        }
     }
 }
 

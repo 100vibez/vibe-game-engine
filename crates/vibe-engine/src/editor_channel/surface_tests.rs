@@ -117,6 +117,7 @@ fn program_that_clears_iosurfaces() {
             set: 1,
             slot,
             number,
+            view: FrameView::default(),
         })
         .expect("sent");
     }

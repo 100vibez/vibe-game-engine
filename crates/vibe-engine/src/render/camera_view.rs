@@ -67,7 +67,7 @@ fn note_camera_view(world: &mut World) {
 
 /// The view of the last picture. Its size is that of the window, or of a fixed view in the
 /// configuration of the game, which is shown in the window by a factor.
-fn last_view(world: &mut World) -> Option<CameraView> {
+pub(crate) fn last_view(world: &mut World) -> Option<CameraView> {
     let size = *world.get_resource::<ScreenSize>()?;
     let window = (size.width, size.height);
     let config = world.get_resource::<RenderConfigResource>();

@@ -12,8 +12,10 @@
 //! that the editor shows in place (`Shown`, ADR-0112) is shown, and its slot stays the
 //! editor's until it is returned.
 
+use uuid::Uuid;
+
 use super::frames::FrameSender;
-use super::{FrameSet, StoreKind, ToEditor};
+use super::{FrameSet, FrameView, StoreKind, ToEditor};
 
 /// How many frames of the game may be read back or wait for the editor at once: the one that
 /// the editor shows next, one more as a swapchain keeps two, and one that the GPU reads back.
@@ -33,6 +35,10 @@ pub(crate) struct PlayInEditor {
     frames: Option<FrameSet>,
     /// The slots of the set whose frames are read back and not yet in place.
     submitted: Vec<u32>,
+    /// What the editor is told of each frame that is read back, by its slot (ADR-0130).
+    views: Vec<(u32, FrameView)>,
+    /// The entities whose places the editor watches (REQ-CORE-027).
+    watched: Vec<Uuid>,
     /// The frames handed to the editor, not yet shown and not returned: their set and slot.
     handed: Vec<(u32, u32)>,
     /// The frames that the editor shows in place and has not returned: their set and slot.
@@ -56,6 +62,8 @@ impl PlayInEditor {
             scale: 1.0,
             frames: None,
             submitted: Vec::new(),
+            views: Vec::new(),
+            watched: Vec::new(),
             handed: Vec::new(),
             held: Vec::new(),
             remake: false,
@@ -112,6 +120,16 @@ impl PlayInEditor {
         }
     }
 
+    /// The entities whose places the editor watches, by their ids in the scene.
+    pub(crate) fn watched(&self) -> &[Uuid] {
+        &self.watched
+    }
+
+    /// The editor watches the places of these entities from the next frame on.
+    pub(super) fn watch(&mut self, ids: Vec<Uuid>) {
+        self.watched = ids;
+    }
+
     /// The editor returned the frame of `slot` of the set `set`, after it showed it or unread.
     pub(super) fn taken(&mut self, set: u32, slot: u32) {
         self.handed.retain(|handed| *handed != (set, slot));
@@ -159,21 +177,25 @@ impl PlayInEditor {
             self.frames = Some(frames);
             // The frames of the set before that were read back are gone with it.
             self.submitted.clear();
+            self.views.clear();
         }
         let slot = self.free_slot().ok_or("no slot is free")?;
         let texture = self.sender.target(slot).ok_or("no frames were made")?;
         Ok((slot, texture))
     }
 
-    /// Starts handing the frame of `slot`, drawn and submitted, over to the editor.
+    /// Starts handing the frame of `slot`, drawn and submitted, over to the editor, which is
+    /// told `view` with it.
     pub(crate) fn submit(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         slot: u32,
+        view: FrameView,
     ) -> Result<(), String> {
         self.sender.submit(device, queue, slot)?;
         self.submitted.push(slot);
+        self.views.retain(|(earlier, _)| *earlier != slot);
+        self.views.push((slot, view));
         self.started += 1;
         Ok(())
     }
@@ -201,10 +223,13 @@ impl PlayInEditor {
             return;
         };
         self.handed.push((frames.set, slot));
+        let at = self.views.iter().position(|(earlier, _)| *earlier == slot);
+        let view = at.map(|at| self.views.remove(at).1).unwrap_or_default();
         self.outbox.push(ToEditor::Frame {
             set: frames.set,
             slot,
             number: self.number,
+            view,
         });
         self.number += 1;
     }
@@ -295,6 +320,7 @@ mod tests {
             set: 3,
             slot,
             number,
+            view: FrameView::default(),
         };
         assert_eq!(play.outbox, [frame(first, 0), frame(second, 1)]);
         play.in_place(third);

@@ -79,6 +79,11 @@ impl EntityIdMap {
         self.entity_to_id.clear();
     }
 
+    /// Every id with its entity, in no order.
+    pub fn iter(&self) -> impl Iterator<Item = (Uuid, Entity)> + '_ {
+        self.id_to_entity.iter().map(|(id, entity)| (*id, *entity))
+    }
+
     /// Returns the number of mappings.
     #[must_use]
     pub fn len(&self) -> usize {

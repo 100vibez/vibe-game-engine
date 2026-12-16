@@ -7,13 +7,15 @@ use std::process::Command;
 
 use vibe_core::WindowReport;
 use vibe_engine::editor_channel::{
-    FrameGpu, FrameReceiver, FrameSet, FrameStore, GameListener, Link, Received, ToEditor, ToGame,
+    FrameGpu, FrameReceiver, FrameSet, FrameStore, FrameView, GameListener, Link, Received,
+    ToEditor, ToGame,
 };
 use vibe_engine::renderer::RenderChoices;
 use vibe_engine::EDITOR_CHANNEL;
 use vibe_scene::{SceneDocument, SceneEdit};
 
 use super::content_watch::ContentWatch;
+use super::game_sight::GameSight;
 use super::{EditorSession, NoticeLevel};
 
 /// The editor's end of a game in the Viewport.
@@ -26,8 +28,8 @@ pub(super) struct ViewportGame {
     /// The frames of the set that the game made last.
     receiver: Option<Box<dyn FrameReceiver>>,
     /// The frames that the game handed over and the Viewport has not shown, oldest first: their
-    /// set and slot.
-    waiting: VecDeque<(u32, u32)>,
+    /// set and slot, and what the game said of each.
+    waiting: VecDeque<(u32, u32, FrameView)>,
     /// How many frames were shown.
     shown: u64,
     /// The game has the pointer and the keys; otherwise the editor has them.
@@ -50,6 +52,8 @@ pub(super) struct ViewportGame {
     /// The render settings of the project changed last before the game said hello, sent
     /// after it (REQ-EDITOR-267).
     choices: Option<RenderChoices>,
+    /// What the editor knows of the game's picture for its tools (ADR-0130).
+    pub(super) sight: GameSight,
 }
 
 impl ViewportGame {
@@ -74,12 +78,13 @@ impl ViewportGame {
             restart: None,
             content: None,
             choices: None,
+            sight: GameSight::default(),
         })
     }
 
     /// Sends `message`, if the game is connected. A channel that closed is seen when the
     /// game's process ends.
-    fn send(&mut self, message: &ToGame) {
+    pub(super) fn send(&mut self, message: &ToGame) {
         if let Some(link) = self.link.as_mut().filter(|_| self.greeted) {
             if let Err(error) = link.send(message) {
                 log::debug!("The game did not get {message:?}: {error}");
@@ -149,14 +154,19 @@ impl ViewportGame {
             if let Some(choices) = self.choices.take() {
                 self.send(&ToGame::RenderChoices(choices));
             }
+            // Told again with the next selection.
+            self.sight.forget_watched();
             return Ok(());
         }
         match message {
             ToEditor::Frames(frames) => self.open_frames(&frames)?,
-            ToEditor::Frame { set, slot, .. } => {
+            ToEditor::Frame {
+                set, slot, view, ..
+            } => {
                 // Shown in turn, one on each frame of the editor (ADR-0103, "The pacing").
-                self.waiting.push_back((set, slot));
+                self.waiting.push_back((set, slot, view));
             }
+            ToEditor::Places(places) => self.sight.places_came(places),
             ToEditor::Cursor { held } => self.holds_pointer = held,
             ToEditor::Hello { .. } => {}
         }
@@ -167,7 +177,7 @@ impl ViewportGame {
     /// gets back. Frames that are not in a file and cannot be opened are refused: the game
     /// makes its next ones in a file.
     fn open_frames(&mut self, frames: &FrameSet) -> Result<(), String> {
-        for (set, slot) in std::mem::take(&mut self.waiting) {
+        for (set, slot, _) in std::mem::take(&mut self.waiting) {
             self.send(&ToGame::Taken { set, slot });
         }
         if let Some(mut before) = self.receiver.take() {
@@ -268,7 +278,7 @@ impl ViewportGame {
         &mut self,
         show: impl FnOnce(&mut dyn FrameReceiver, u32) -> Result<T, String>,
     ) -> Option<Result<T, String>> {
-        let (set, slot) = self.waiting.pop_front()?;
+        let (set, slot, view) = self.waiting.pop_front()?;
         let Some(receiver) = self.receiver.as_mut() else {
             // Taken also when the frames could not be opened, which was told once, so that
             // the game goes on.
@@ -295,6 +305,9 @@ impl ViewportGame {
         }
         if shown.is_ok() {
             self.shown += 1;
+            let frames = self.receiver.as_ref().map(|receiver| receiver.set());
+            let size = frames.map_or([0, 0], |frames| [frames.width, frames.height]);
+            self.sight.frame_shown(view, size);
         }
         Some(shown)
     }
@@ -451,6 +464,7 @@ impl EditorSession {
         for (level, message) in game.update() {
             self.notify(level, message);
         }
+        self.follow_game_sight();
     }
 
     /// Closes the channel to the game in the Viewport, which ends a game that still runs, and

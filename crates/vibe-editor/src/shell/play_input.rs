@@ -2,11 +2,14 @@
 //! REQ-EDITOR-252): to the game while it has the input, as the engine's input reports, and to
 //! the editor otherwise.
 //!
-//! The game has the input when Play starts and after a click into the Viewport. The release
-//! keys (Shift+F1 by default), a click outside the Viewport and the editor's window losing the
-//! focus give it back to the editor. While the game has the input, the keys, the text and the
-//! pointer in the Viewport go to the game, and no key reaches the editor's shortcuts or a
-//! field; the pointer still moves over the rest of the editor, so that a click there is seen.
+//! The game has the input when Play starts. The release keys (Shift+F1 by default), a click
+//! outside the Viewport and the editor's window losing the focus give it back to the editor;
+//! the release keys again, or a click on the pill of the Viewport, give it to the game. While
+//! the editor has the input, a click into the Viewport is the editor's: it selects what the
+//! game draws there, or grabs the gizmo (REQ-EDITOR-273). While the game has the input, the
+//! keys, the text and the pointer in the Viewport go to the game, and no key reaches the
+//! editor's shortcuts or a field; the pointer still moves over the rest of the editor, so that
+//! a click there is seen.
 
 mod keys;
 
@@ -179,8 +182,8 @@ impl PlayInput {
         }
     }
 
-    /// Routes a key: the release keys give the input back, the other keys go to the game
-    /// while it has the input. Returns whether the editor gets the key.
+    /// Routes a key: the release keys give the input to the editor or to the game, the other
+    /// keys go to the game while it has the input. Returns whether the editor gets the key.
     fn key_event(
         &mut self,
         event: &egui::Event,
@@ -197,11 +200,16 @@ impl PlayInput {
         else {
             return true;
         };
-        if !self.has_input {
-            return true;
-        }
         let releases =
             *pressed && *key == release.logical_key && modifiers.matches_exact(release.modifiers);
+        if !self.has_input {
+            if releases && !repeat {
+                // The modifiers of the keys are down already: the game is not told them.
+                self.modifiers = *modifiers;
+                self.give(true, steps);
+            }
+            return !releases;
+        }
         if releases {
             self.give(false, steps);
         } else if !repeat {
@@ -278,7 +286,7 @@ impl PlayInput {
     }
 
     /// A button went down or up at `pos`. A press outside the Viewport gives the input back
-    /// to the editor; a press in it gives it to the game, which gets the press too.
+    /// to the editor; while the editor has the input, a press in the Viewport is the editor's.
     fn button(
         &mut self,
         pos: egui::Pos2,
@@ -292,12 +300,6 @@ impl PlayInput {
         if pressed && !inside {
             self.give(false, steps);
             return;
-        }
-        if pressed && !self.has_input {
-            self.give(true, steps);
-            self.inside = true;
-            steps.push(Step::Send(WindowReport::PointerEntered));
-            steps.push(Step::Send(area.moved_to(pos)));
         }
         if !self.has_input {
             return;

@@ -36,9 +36,14 @@
 //! 8. The editor sends [`ToGame::AssetChanged`] with the name of each file of the project's
 //!    content that changed; the game reads the file again into the same handles, and the
 //!    renderer drops its copies of them (REQ-CORE-026, step 5 of ADR-0115).
-//! 9. The game ends when the editor closes the channel, or the editor ends the game. When a
-//!    system of the game asks to end ([`EndRequest`](vibe_core::EndRequest)), the game ends
-//!    after that frame; the editor sees its program end and leaves Play (REQ-CORE-024).
+//! 9. The editor says which entities of the scene it watches, [`ToGame::Watch`]: the
+//!    selection. With each frame the game says the view of the camera that drew it and where
+//!    those entities are drawn, [`FrameView`], and on [`ToGame::AskPlaces`] where every entity
+//!    of the scene with a mesh or a sprite is, [`ToEditor::Places`]; so the editor draws its
+//!    gizmo over the game, and finds what a click hits (ADR-0130).
+//! 10. The game ends when the editor closes the channel, or the editor ends the game. When a
+//!     system of the game asks to end ([`EndRequest`](vibe_core::EndRequest)), the game
+//!     ends after that frame; the editor sees its program end and leaves Play (REQ-CORE-024).
 
 mod chosen;
 mod edits;
@@ -48,6 +53,7 @@ mod in_editor;
 mod link;
 mod play;
 mod rereads;
+mod sight;
 #[cfg(target_os = "macos")]
 mod surface_frames;
 
@@ -57,10 +63,13 @@ pub use frames::{FrameGpu, FrameReceiver, FrameSet, FrameStore, StoreKind, FRAME
 pub(crate) use in_editor::PlayInEditor;
 pub use link::{GameListener, Link, Received};
 pub(crate) use play::run_app;
+pub(crate) use sight::frame_view;
 
+use glam::Mat4;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 use vibe_core::WindowReport;
-use vibe_renderer::RenderChoices;
+use vibe_renderer::{CameraView, RenderChoices};
 use vibe_scene::{SceneDocument, SceneEdit};
 
 /// The environment variable with which the editor starts a game in its Viewport: the address
@@ -81,8 +90,10 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// a game of version 3 would leave out without a word; version 5 added the settings of the
 /// scene of an edit and [`ToGame::RenderChoices`] (step 3), which a game of version 4 would
 /// leave out, or not read; version 6 added [`ToGame::Restart`] (step 4), which a game of
-/// version 5 cannot read; version 7 added [`ToGame::AssetChanged`] (step 5).
-pub const CHANNEL_VERSION: u32 = 7;
+/// version 5 cannot read; version 7 added [`ToGame::AssetChanged`] (step 5); version 8 added
+/// [`ToGame::Watch`], [`ToGame::AskPlaces`], [`ToEditor::Places`] and the [`FrameView`] of each
+/// [`ToEditor::Frame`] (ADR-0130), which a game of version 7 would not send.
+pub const CHANNEL_VERSION: u32 = 8;
 
 /// A message from the editor to the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -154,6 +165,36 @@ pub enum ToGame {
         /// folder, with `/` between the folders.
         path: String,
     },
+    /// The entities of the scene, by their ids, whose places the game says with each frame
+    /// in [`FrameView::places`], from its next frame on: the editor's selection. An empty
+    /// list ends it (REQ-CORE-027).
+    Watch(Vec<Uuid>),
+    /// The editor asks where every entity of the scene with a mesh or a sprite is drawn: the
+    /// game answers with [`ToEditor::Places`], from the frame that it drew last (REQ-CORE-027).
+    AskPlaces,
+}
+
+/// Where an entity of the scene is drawn in a frame of the game (ADR-0130).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Placed {
+    /// The id of the entity in the scene.
+    pub id: Uuid,
+    /// Its world matrix, as the frame draws it: between two steps of physics for a body.
+    pub place: Mat4,
+    /// The world matrix of its parent as the frame draws it; the identity for an entity
+    /// without a parent.
+    pub parent: Mat4,
+}
+
+/// What the editor needs of a frame of the game to draw its tools over it (ADR-0130).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FrameView {
+    /// How the camera of the game showed the world in the frame, in pixels of the frame;
+    /// `None` when no camera of the game was active.
+    pub camera: Option<CameraView>,
+    /// Where the entities that the editor watches ([`ToGame::Watch`]) are drawn, of those
+    /// that the game has.
+    pub places: Vec<Placed>,
 }
 
 /// A message from the game to the editor.
@@ -178,7 +219,12 @@ pub enum ToEditor {
         slot: u32,
         /// The number of the frame, counted from the first frame of the game.
         number: u64,
+        /// The view of the camera that drew it, and the places of the entities watched.
+        view: FrameView,
     },
+    /// Where every entity of the scene with a mesh or a sprite is drawn in the last frame,
+    /// by its id: the answer to [`ToGame::AskPlaces`].
+    Places(Vec<(Uuid, Mat4)>),
     /// The game holds the pointer, hidden and kept in the Viewport, or gives it back
     /// ([`CursorGrab`](vibe_core::CursorGrab)).
     Cursor {
@@ -197,6 +243,8 @@ mod reread_tests;
 mod restart_tests;
 #[cfg(test)]
 mod settings_tests;
+#[cfg(test)]
+mod sight_tests;
 #[cfg(all(test, target_os = "macos"))]
 mod surface_tests;
 #[cfg(test)]
