@@ -71,7 +71,7 @@ Play builds the program of the game and runs it in the viewport. The scene stays
 
 ## User interface
 
-The editor's interface is drawn with egui. Games have menus of their own: the component `Menu` is a column of buttons and labels on a panel, in code or in a scene file, with a look that the game sets. The mouse and the keyboard move the focus and press the buttons, the game gets the name of the pressed button as an event, and a shown menu keeps the input that it uses from the game. Games can also show text at a place on the screen with `TextOnScreen` and at an entity in the world with `TextInWorld`; the engine has its own fonts and layout (`vibe-text`). Not there yet: gamepads, layouts other than a column, sliders, text fields and scrolling. See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
+The editor's interface is drawn with egui. Games have menus of their own: the component `Menu` is a column of buttons and labels on a panel, in code or in a scene file, with a look that the game sets. The mouse and the keyboard move the focus and press the buttons, the game gets the name of the pressed button and each move of the focus as events and can give its own keys to the menus, and a shown menu keeps the input that it uses from the game. Games can also show text at a place on the screen with `TextOnScreen` and at an entity in the world with `TextInWorld`; the engine has its own fonts and layout (`vibe-text`). Not there yet: gamepads, layouts other than a column, sliders, text fields and scrolling. See [User Interface](../systems/ui.md) and [Text](../systems/text.md).
 
 ## Platforms
 

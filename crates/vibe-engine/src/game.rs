@@ -385,10 +385,10 @@ impl Game {
         self.app.insert_resource(scenes);
         self.app.add_system_in(
             Phase::Input,
-            // A menu of a scene that is loaded in this frame takes the input of this frame.
+            // A menu of a scene loaded in this frame takes the input and commands of the frame.
             world_system(do_scene_and_world_requests)
                 .after(WindowInput)
-                .before(crate::ui::MenuInput),
+                .before(crate::ui::MenuControls),
         );
 
         // Set up render graph-based rendering

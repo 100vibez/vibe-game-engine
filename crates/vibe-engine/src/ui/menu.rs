@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
 use vibe_renderer::ScreenPlace;
 
-use super::MenuLook;
+use super::{MenuInputFrom, MenuLook};
 
 /// A menu on the screen: a column of buttons and labels on a panel.
 ///
@@ -259,13 +259,15 @@ impl MenuState {
     }
 }
 
-/// A button of a menu was pressed: with the mouse, Enter or Space, or Escape for the button
-/// that [`Menu::back`] names.
+/// A button of a menu was pressed: with the mouse, Enter or Space, Escape for the button
+/// that [`Menu::back`] names, or a [`MenuCommand`](super::MenuCommand) of the game.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MenuPressed {
     /// The entity of the menu.
     pub menu: Entity,
     /// The name of the button.
     pub button: String,
+    /// What pressed it.
+    pub by: MenuInputFrom,
 }
 vibe_core::event!(MenuPressed);

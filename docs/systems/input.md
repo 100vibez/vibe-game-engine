@@ -100,7 +100,7 @@ There is no `CameraView` before the first picture and while no camera is active,
 
 A menu that is shown takes the keys and the mouse buttons that it uses, so that the game does not also act on them ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). `Keyboard::take(key)` and `Mouse::take(button)` keep one key or button, `take_all()` keeps all of them, and for the mouse also the motion and the wheel. Until the end of the frame, a taken key or button reads as up, not pressed and not released, and a taken delta as zero. The position of the pointer is not taken. `is_taken` tells whether something took it. Named actions read these states, so they follow.
 
-The menu system takes input in the phase `Input`, in the group `MenuInput` ([User Interface](ui.md)). A system of that phase that has to see the input under a menu runs `.before(MenuInput)`.
+The menu system takes input in the phase `Input`, in the group `MenuInput` ([User Interface](ui.md)). A system of a game that gives its own keys to the menus, as `MenuCommand`s, goes into the group `MenuControls`, which runs before it ([REQ-UI-009](../requirements/ui/REQ-UI-009.md)). Another system of that phase that has to see the input under a menu runs `.before(MenuInput)`.
 
 ## Touch
 

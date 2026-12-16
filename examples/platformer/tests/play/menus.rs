@@ -76,6 +76,13 @@ fn the_game_starts_on_the_title_and_the_keys_start_the_level() {
         "past the end to the start"
     );
     assert_eq!(effects(&mut app), [Effect::MenuMove; 4]);
+    hold(&mut app, &[], 5);
+    let heard = effects(&mut app);
+    assert_eq!(
+        heard,
+        [Effect::MenuMove; 4],
+        "one sound for each move, none after"
+    );
 
     tap(&mut app, KeyCode::Enter);
     app.update();
@@ -124,7 +131,7 @@ fn escape_pauses_and_the_game_stands_still() {
     assert!(menu_of::<PauseMenu>(&mut app).0.visible);
     assert_eq!(effects(&mut app).last(), Some(&Effect::Pause));
     let played = app.world().resource::<Round>().played;
-    // D runs, and W jumps: neither is used by the menu.
+    // D runs, and W jumps: the menu is modal and takes them.
     hold(&mut app, &["D", "W"], 60);
     let after = (seen(&mut app), camera(&mut app));
     assert_eq!(

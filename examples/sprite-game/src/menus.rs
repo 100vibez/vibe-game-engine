@@ -2,15 +2,14 @@
 //! (`vibe_engine::ui`), with the look of [`crate::pixel_look`].
 //!
 //! The engine moves the focus with the arrows and Tab, presses with Enter, Space or the
-//! mouse, and Escape presses Resume. The menus are not modal: they take only the keys that
-//! they use, so the game sees W and S and moves the focus with them too
-//! (`focus_with_w_and_s`): the engine has no group of systems yet in which a game's menu input
-//! could run before its own (issue #947). While a menu is shown, the systems of the character
-//! do nothing. The game shows the menus of its [`Mode`], acts on the pressed buttons and plays
-//! a sound when the focus moves and when a button is pressed.
+//! mouse, and Escape presses Resume. The menus are modal: while one is shown, the game sees
+//! no key. W and S move the focus too: `w_and_s_move_the_focus` sends the commands to the
+//! menus before they take the keys, in the group `MenuControls`. The game shows the menus
+//! of its [`Mode`], acts on the pressed buttons, and plays a sound when the engine tells that
+//! the focus moved (`hear_the_focus`) and when a button is pressed.
 
 use vibe_engine::core::EndRequest;
-use vibe_engine::ecs::EventReader;
+use vibe_engine::ecs::{EventReader, EventWriter};
 use vibe_engine::prelude::*;
 
 use crate::mode::{new_round, Fresh, Mode, Round};
@@ -51,12 +50,6 @@ component!(PauseMenu);
 pub struct FoundMessage;
 component!(FoundMessage);
 
-/// The button that had the focus in the last frame, to hear when the focus moves: the engine
-/// sends no event for it (issue #947).
-#[derive(Debug, Default)]
-pub struct HeardFocus(Option<usize>);
-component!(HeardFocus);
-
 /// The mode in which a menu is shown.
 #[derive(Clone, Copy, Debug)]
 pub struct ShownIn(pub Mode);
@@ -68,12 +61,10 @@ pub(crate) fn spawn_menus(mut commands: Commands) {
     let title = Menu::new()
         .label(TITLE)
         .button(START, "START")
-        .button(QUIT, "QUIT")
-        .with_modal(false);
+        .button(QUIT, "QUIT");
     let shown = ShownIn(Mode::Title);
-    let heard = HeardFocus::default();
     let title = in_view(title, Look::Title, -12.0);
-    commands.spawn((TitleScreen, shown, title, heard));
+    commands.spawn((TitleScreen, shown, title));
     let help = in_view(Menu::new().label(HELP), Look::Help, 78.0);
     commands.spawn((HelpLine, shown, help));
     // The engine draws no menu without an item: an empty label.
@@ -85,13 +76,11 @@ pub(crate) fn spawn_menus(mut commands: Commands) {
         .button(RESTART, "RESTART")
         .button(TO_TITLE, "QUIT TO TITLE")
         .with_back(RESUME)
-        .with_modal(false)
         .with_order(1)
         .with_visible(false);
     let shown = ShownIn(Mode::Paused);
-    let heard = HeardFocus::default();
     let pause = in_view(pause, Look::Panel, 0.0);
-    commands.spawn((PauseMenu, shown, pause, heard));
+    commands.spawn((PauseMenu, shown, pause));
     let found = Menu::new().label(found_text(0.0)).with_visible(false);
     let found = in_view(found, Look::Message, 46.0);
     commands.spawn((FoundMessage, ShownIn(Mode::AllFound), found));
@@ -167,45 +156,21 @@ pub(crate) fn pause_on_escape(
     }
 }
 
-/// W and S move the focus of the menu in front, as the arrows do.
-pub(crate) fn focus_with_w_and_s(
-    keyboard: Res<Keyboard>,
-    mut menus: Query<(&Menu, &mut MenuState)>,
-) {
-    let steps =
-        i64::from(keyboard.just_pressed(KeyCode::S)) - i64::from(keyboard.just_pressed(KeyCode::W));
-    if steps == 0 {
-        return;
+/// W and S move the focus of the menu in front, as the arrows do. It runs in the group
+/// `MenuControls`, before the menus take the keys.
+pub(crate) fn w_and_s_move_the_focus(keyboard: Res<Keyboard>, mut menus: EventWriter<MenuCommand>) {
+    if keyboard.just_pressed(KeyCode::W) {
+        menus.send(MenuCommand::Previous);
     }
-    let front = menus
-        .iter_mut()
-        .filter(|(menu, state)| menu.takes_input() && state.is_active())
-        .max_by_key(|(menu, _)| menu.order);
-    let Some((menu, mut state)) = front else {
-        return;
-    };
-    let buttons: Vec<usize> = menu.buttons().collect();
-    let at = state
-        .focused()
-        .and_then(|item| buttons.iter().position(|b| *b == item));
-    let to = at.map_or(0, |at| (at as i64 + steps).rem_euclid(buttons.len() as i64));
-    state.focus(buttons[to as usize]);
+    if keyboard.just_pressed(KeyCode::S) {
+        menus.send(MenuCommand::Next);
+    }
 }
 
 /// A sound when the focus of a menu moves to another button, by the keys or the mouse. A
 /// menu that comes up with the focus on its first button makes none.
-pub(crate) fn hear_the_focus(
-    mut commands: Commands,
-    mut menus: Query<(&MenuState, &mut HeardFocus)>,
-) {
-    for (state, mut heard) in &mut menus {
-        let now = state.is_active().then(|| state.focused()).flatten();
-        if heard.0 == now {
-            continue;
-        }
-        if heard.0.is_some() && now.is_some() {
-            sound::play(&mut commands, Effect::MenuMove);
-        }
-        heard.0 = now;
+pub(crate) fn hear_the_focus(mut commands: Commands, mut moved: EventReader<MenuFocusMoved>) {
+    for _ in moved.read() {
+        sound::play(&mut commands, Effect::MenuMove);
     }
 }

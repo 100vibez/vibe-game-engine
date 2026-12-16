@@ -219,14 +219,7 @@ fn focus_of(reactions: &[Reaction]) -> Vec<Option<usize>> {
     reactions.iter().map(|r| r.state.focused()).collect()
 }
 
-const NONE: Keys = Keys {
-    up: false,
-    down: false,
-    next: false,
-    previous: false,
-    accept: false,
-    back: false,
-};
+const NONE: Keys = Keys::none(MenuInputFrom::Keyboard);
 const DOWN: Keys = Keys { down: true, ..NONE };
 const UP: Keys = Keys { up: true, ..NONE };
 const TAB: Keys = Keys { next: true, ..NONE };
@@ -256,7 +249,10 @@ fn req_ui_003_enter_presses_the_focused_button_and_escape_the_back_button() {
     let menu = menu();
     let pressed = |frames: &[Keys], menu: &Menu| {
         let reactions = after_keys(menu, frames);
-        reactions.into_iter().map(|r| r.pressed).collect::<Vec<_>>()
+        let names = reactions
+            .into_iter()
+            .map(|r| r.pressed.map(|(name, _)| name));
+        names.collect::<Vec<_>>()
     };
     let named = |name: &str| Some(name.to_string());
     assert_eq!(pressed(&[DOWN, ENTER], &menu), [None, named("restart")]);
@@ -348,7 +344,8 @@ fn req_ui_003_the_mouse_focuses_and_clicks_a_button() {
         ..over(&layout, 2)
     };
     let clicked = step(held.state, up);
-    assert_eq!(clicked.pressed.as_deref(), Some("restart"));
+    let by_mouse = Some(("restart".to_string(), MenuInputFrom::Mouse));
+    assert_eq!(clicked.pressed, by_mouse);
     assert_eq!(clicked.state.pressed(), None);
 
     // Down on one button and up on another, or outside: nothing is pressed.
@@ -370,4 +367,73 @@ fn req_ui_003_the_mouse_focuses_and_clicks_a_button() {
         ..over(&layout, 0)
     };
     assert_eq!(step(hovered.state, label).pressed, None);
+}
+
+fn moves_of(reactions: &[Reaction]) -> Vec<Option<(usize, MenuInputFrom)>> {
+    reactions.iter().map(|r| r.moved).collect()
+}
+
+#[test]
+fn req_ui_009_a_move_of_the_focus_by_the_keys_is_told_once() {
+    let menu = menu();
+    let frames = [NONE, DOWN, NONE, UP, UP, NONE];
+    let moves = moves_of(&after_keys(&menu, &frames));
+    // The first button gets the focus when the menu comes up: no move. Up from the first
+    // goes to the last.
+    let by_keys = |from| Some((from, MenuInputFrom::Keyboard));
+    assert_eq!(
+        moves,
+        [None, by_keys(1), None, by_keys(2), by_keys(1), None]
+    );
+
+    // The game gives the focus: no move.
+    let mut state = MenuState::default();
+    state.focus(3);
+    assert_eq!(
+        react(&menu, state, None, NONE, Pointer::default()).moved,
+        None
+    );
+}
+
+#[test]
+fn req_ui_009_commands_of_the_game_move_and_press_as_the_keys() {
+    let menu = menu().with_back("resume");
+    let game = Keys::none(MenuInputFrom::Game);
+    let next = Keys { next: true, ..game };
+    let press = Keys {
+        accept: true,
+        ..game
+    };
+    let back = Keys { back: true, ..game };
+    let reactions = after_keys(&menu, &[NONE.and(next), NONE.and(press), back]);
+    assert_eq!(reactions[0].moved, Some((1, MenuInputFrom::Game)));
+    let pressed = |name: &str| Some((name.to_string(), MenuInputFrom::Game));
+    assert_eq!(reactions[1].pressed, pressed("restart"));
+    assert_eq!(reactions[2].pressed, pressed("resume"));
+
+    // A key of the keyboard in the same frame: the keyboard moved it.
+    let both = after_keys(&menu, &[DOWN.and(next)]);
+    assert_eq!(both[0].moved, Some((1, MenuInputFrom::Keyboard)));
+    assert_eq!(
+        both[0].state.focused(),
+        Some(2),
+        "two of one kind count once"
+    );
+}
+
+#[test]
+fn req_ui_009_a_move_of_the_focus_by_the_mouse_is_told_once() {
+    let menu = menu();
+    let layout = MenuLayout::of(&menu, SCREEN);
+    let step = |state, keys, pointer| react(&menu, state, Some(&layout), keys, pointer);
+
+    let hovered = step(MenuState::default(), NONE, over(&layout, 3));
+    assert_eq!(hovered.moved, Some((1, MenuInputFrom::Mouse)));
+    let again = step(hovered.state, NONE, over(&layout, 3));
+    assert_eq!(again.moved, None, "over the button that has the focus");
+    let label = step(hovered.state, NONE, over(&layout, 0));
+    assert_eq!(label.moved, None, "over the label");
+    // The keys move it away and the cursor back in one frame: no move.
+    let back = step(hovered.state, UP, over(&layout, 3));
+    assert_eq!((back.moved, back.state.focused()), (None, Some(3)));
 }

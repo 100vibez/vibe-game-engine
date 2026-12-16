@@ -13,8 +13,9 @@
 //!   the flag. [`menus`] shows the menus of each, with the look of [`pixel_look`].
 //! - [`sound`] plays the effects and the music, which `make_sounds.py` made.
 //!
-//! All systems of the game run in the phase `Update`, one after the other ([`GamePlugin`]).
-//! The physics runs before them, in the phase `FixedStep`.
+//! All systems of the game run in the phase `Update`, one after the other ([`GamePlugin`]),
+//! but the one that gives W and S to the menus: it runs in the phase `Input`, before the
+//! menus take the keys. The physics runs before them, in the phase `FixedStep`.
 
 use vibe_engine::prelude::*;
 use vibe_engine::TileCollidersPlugin;
@@ -113,9 +114,12 @@ impl Plugin for GamePlugin {
             camera::follow_player,
             camera::drift_over_the_level,
             mode::count_time,
-            menus::focus_with_w_and_s,
             menus::hear_the_focus,
             sound::end_effects,
+        );
+        app.add_system_in(
+            Phase::Input,
+            menus::w_and_s_move_the_focus.in_group(MenuControls),
         );
         app.add_system((menus.chain(), level.chain(), after.chain()).chain());
     }

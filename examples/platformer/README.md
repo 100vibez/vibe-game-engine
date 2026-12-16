@@ -85,9 +85,10 @@ two steps. The camera reads where the body is drawn (`StepPoses::drawn`) and goe
 the character stays on the same pixels of the screen while it runs.
 
 **Menus.** The title menu and the pause menu are `Menu`s of the engine, which moves the focus
-with the arrows, presses with Enter, Space or the mouse, and gives Esc to Resume. They are not
-modal: they take only the keys that they use, so the game sees W and S and moves the focus with
-them too. They are laid out in the pixels of the view (`MenuUnits::ViewPixels`), so every
+with the arrows, presses with Enter, Space or the mouse, and gives Esc to Resume. They are
+modal: while one is shown, the game sees no key. W and S move the focus too: a system in the
+group `MenuControls` sends them to the menus as `MenuCommand`s before the menus take the keys,
+and the sound of a move plays for each `MenuFocusMoved` of the engine. They are laid out in the pixels of the view (`MenuUnits::ViewPixels`), so every
 length of their look is in pixels of the pictures: the letters, 8 pixels of the font high, are
 drawn at 8 pixels of the view, the name of the game at 24. The engine draws them on whole
 pixels of the view and shows them with it, 4 times as large in a window of 1920 × 1080. The

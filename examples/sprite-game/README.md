@@ -45,9 +45,10 @@ game stand still, and the picture stays behind the menu, darkened by half. The m
 | The sounds and the music | `src/sound.rs`; `assets/sounds/*.wav` and `assets/music/*.ogg`, made by `make_sounds.py` | [Audio](../../docs/systems/audio.md) |
 
 **Menus.** The title menu and the pause menu are `Menu`s of the engine, which moves the focus
-with the arrows, presses with Enter, Space or the mouse, and gives Esc to Resume. They are not
-modal: they take only the keys that they use, so the game sees W and S and moves the focus with
-them too. They are laid out in the pixels of the view (`MenuUnits::ViewPixels`), so every
+with the arrows, presses with Enter, Space or the mouse, and gives Esc to Resume. They are
+modal: while one is shown, the game sees no key. W and S move the focus too: a system in the
+group `MenuControls` sends them to the menus as `MenuCommand`s before the menus take the keys,
+and the sound of a move plays for each `MenuFocusMoved` of the engine. They are laid out in the pixels of the view (`MenuUnits::ViewPixels`), so every
 length of their look is in pixels of the pictures: the letters, 8 pixels of the font high, are
 drawn at 8 pixels of the view, the name of the game at 16. The engine draws them on whole
 pixels of the view and shows them with it, 6 times as large in a window of 1920 × 1080. The
@@ -69,11 +70,10 @@ back, set the score and the time to zero, and put the character at the start, lo
 
 ## What the engine does not do yet
 
-The game works around two gaps of the engine. When they are closed, the workarounds go.
+The game works around a gap of the engine. When it is closed, the workaround goes.
 
 | Issue | Gap | What the game does |
 |---|---|---|
-| #947 | No event when the focus of a menu moves, and no group of systems for a game's menu input | `hear_the_focus` watches `MenuState`; the menus are not modal, and W and S move the focus in `Update` |
 | #948 | The entity of a sound that has ended is not despawned | Each effect is despawned after 2 s, longer than the longest |
 
 ## The font

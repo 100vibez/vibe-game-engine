@@ -13,7 +13,7 @@ egui is used by the editor only. Games do not depend on it. Why games have menus
 
 ## A menu
 
-A menu is the component `Menu` on an entity: a column of buttons and labels on a panel. The engine lays it out, draws it over the finished picture, moves the focus with the keyboard and the mouse, and sends the event `MenuPressed` with the name of the button that was pressed.
+A menu is the component `Menu` on an entity: a column of buttons and labels on a panel. The engine lays it out, draws it over the finished picture, moves the focus with the keyboard and the mouse, and sends the event `MenuPressed` with the name of the button that was pressed and `MenuFocusMoved` when the focus moves.
 
 ```rust
 use vibe_engine::ecs::{Commands, EventReader};
@@ -125,6 +125,44 @@ The engine adds `MenuState` to each menu: the button with the focus and the one 
 While a menu is in front, it takes input from the systems after it ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). A modal menu takes all keys, all mouse buttons, the motion and the wheel: the player does not walk or turn under a pause menu. A menu that is not modal takes only arrow up and down, Tab, Enter, Space, Escape when it has a `back`, and the left button over its panel. See [Input](input.md#input-that-a-menu-takes).
 
 The resource `MenuWantsCursor` is true while a menu takes the input. Then the engine frees and shows the cursor that a game holds for its camera, and holds it again when the menu is gone, unless the game, the focus or the release key gave it back meanwhile ([REQ-UI-004](../requirements/ui/REQ-UI-004.md)). The game does nothing for it.
+
+## Events and a game's own keys
+
+The menu in front tells the game what the player did ([REQ-UI-009](../requirements/ui/REQ-UI-009.md)):
+
+| Event | When |
+|---|---|
+| `MenuPressed` | A button was pressed: `menu`, the `button` name, and `by`, what pressed it |
+| `MenuFocusMoved` | The focus is on another button at the end of the frame: `menu`, `from` and `to`, the numbers of the items, and `by` |
+
+`by` is a `MenuInputFrom`: `Keyboard`, `Mouse` or `Game`. Both events are sent in the frame of the change, so a system of `Update` reads them in that frame. No `MenuFocusMoved` is sent when the menu comes up and its first button gets the focus, when the game gives the focus with `MenuState::focus`, or when the focus stays: a held key, the cursor within the button that has the focus.
+
+A game gives keys or a device of its own to the menus with the event `MenuCommand`: `Previous`, `Next`, `Press` and `Back`, which the menu in front does as arrow up, arrow down, Enter and Escape. A system that sends them goes into the group `MenuControls` of the phase `Input`: it runs before the menus, so it sees the keys before a modal menu takes them and the menu acts in the same frame. In an app of a `Game` the group runs after the input of the window and the requests for scenes; the order check finds nothing to complain about.
+
+```rust
+use vibe_engine::ecs::{Commands, EventReader, EventWriter, Res};
+use vibe_engine::prelude::*;
+
+fn w_and_s(keyboard: Res<Keyboard>, mut menus: EventWriter<MenuCommand>) {
+    if keyboard.just_pressed(KeyCode::W) {
+        menus.send(MenuCommand::Previous);
+    }
+    if keyboard.just_pressed(KeyCode::S) {
+        menus.send(MenuCommand::Next);
+    }
+}
+
+fn tick(mut moved: EventReader<MenuFocusMoved>, mut commands: Commands) {
+    for _ in moved.read() {
+        commands.spawn(AudioSource::new("sounds/tick.wav").not_spatial());
+    }
+}
+
+fn add_menu_systems(app: &mut App) {
+    app.add_system_in(Phase::Input, w_and_s.in_group(MenuControls));
+    app.add_system(tick);
+}
+```
 
 ## Drawing
 
