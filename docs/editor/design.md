@@ -136,6 +136,7 @@ The scene tabs and the panes' tabs are two strips today; a later step may put th
 
 - The play group is a segmented control of four 30 by 24 buttons with fill icons. Play is `state.success` while editing; while a game runs it is filled with `state.play` and cannot be pressed again; Pause shows the same fill while paused. Step advances one frame while paused.
 - Tooltips give the name and shortcut: Play (F5), Pause (F6), Step (F7), Stop (Shift+F5).
+- Restart Scene (Ctrl+Shift+F5) follows Stop in the group, while the game plays in the Viewport: the game spawns the scene again without a new Play (ADR-0115, step 4).
 - While the game is being built for Play, the Play button shows a spinner and the status bar shows the stage and progress (issue #659).
 - In play mode the Viewport has a 2 point frame of `state.play`, and the scene tabs are disabled. The whole editor is not tinted: a tint hides colours the user is judging.
 - Build is a button with an icon and its word; its progress is in the status bar like any long work.

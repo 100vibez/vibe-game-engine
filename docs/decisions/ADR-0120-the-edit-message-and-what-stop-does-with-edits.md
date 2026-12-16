@@ -4,8 +4,8 @@
 |---|---|
 | Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
 | Date | 2026-12-15 |
-| Serves | Issue #920, step 1 of [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md); REQ-SCENE-046, REQ-SCENE-047, REQ-CORE-021, REQ-EDITOR-261, REQ-EDITOR-262. Issue #921, step 2: REQ-SCENE-048, REQ-CORE-022, REQ-EDITOR-264 ("Step 2: entities added and removed"). Issue #922, step 3: REQ-SCENE-049, REQ-CORE-023, REQ-EDITOR-267 ("Step 3: the settings of the scene and the render settings of the project") |
-| Follows | [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) and [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md): version 3 of the channel, version 4 with step 2, and version 5 with step 3 |
+| Serves | Issue #920, step 1 of [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md); REQ-SCENE-046, REQ-SCENE-047, REQ-CORE-021, REQ-EDITOR-261, REQ-EDITOR-262. Issue #921, step 2: REQ-SCENE-048, REQ-CORE-022, REQ-EDITOR-264 ("Step 2: entities added and removed"). Issue #922, step 3: REQ-SCENE-049, REQ-CORE-023, REQ-EDITOR-267 ("Step 3: the settings of the scene and the render settings of the project"). Issue #923, step 4: REQ-CORE-025, REQ-EDITOR-268 ("Step 4: Restart Scene") |
+| Follows | [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) and [ADR-0112](ADR-0112-frames-as-iosurfaces-on-macos.md): version 3 of the channel, version 4 with step 2, version 5 with step 3, and version 6 with step 4 |
 
 ## Context
 
@@ -181,3 +181,53 @@ Option 1 in each.
 - A setting that a game registered still reaches the game at the next Play.
 - Render settings that the renderer refuses are drawn differently in the editor's Viewport (the defaults) and in the game (as before); both say so.
 - The Inspector has no way to add the fog or the ambient light to an entity of a scene that has neither (they are settings, not components that the Add Component menu offers); a scene file that has them can be changed. That is outside this step.
+
+## Step 4: Restart Scene
+
+Issue #923. Checked on `develop` at 543a8d74. What the code gives:
+
+- **The spawn of the scene of Play** is the request `Scenes::initial`, `Loaded` with the handle of its spawn; the entities that edits added are in it (step 2). `SceneSpawner::despawn` removes the entities of a spawn and their entries in `EntityIdMap`, and leaves an entity of another spawn, or one that the game made in code, that is under one of them, without a parent (`crates/vibe-scene/src/spawned.rs`).
+- **Spawning a text scene** (`spawn_document`) spawns the entities, puts the settings of the scene into their resources, and keeps the document as a resource. Physics makes the bodies of new entities, and removes those of removed ones, at its next step (REQ-PHYS-004). The handles of assets that the scene names are those that the game has, so nothing is read again.
+- **The editor knows the scene of Play as it is**, with the changes made during Play: they are changes of the scene (option 4.1 of ADR-0115).
+- **The play controls** are Play (F5), Pause (F6) and Stop (Shift+F5), a group of three buttons in the top bar (REQ-EDITOR-101); the editor has no Play menu.
+
+### Options considered
+
+**What the message carries.**
+
+1. **The scene whole**, `ToGame::Restart(SceneDocument)`: the game spawns what the editor has, with the changes of the Play, and does not read a file. The Courtyard is 0.24 MB of JSON on one line, on the loopback connection.
+2. **Nothing**, and the game spawns again the scene that it was started with, which it reads again from `.vibe/Play/`: the editor would have to write the file again before each restart, and a restart would drop the changes made during Play, which Stop keeps.
+
+**What the game removes.**
+
+1. **The spawn of the scene of Play only**, with `SceneSpawner::despawn`: the entities of the scene and those that edits added. The game's resources, the scenes that it loaded itself and the entities that it made in code stay; an entity that it made under an entity of the scene stays under no parent.
+2. **Every scene that the game loaded**, as `Scenes::change_to` does: a game that loaded a part of its level beside the scene of Play would lose it, although it is the game's state, not the scene's.
+3. **The whole world**, and the game started again in its process: the startup systems would run again over resources that are there, and what a game keeps of its own (a score, a save) would go; that is what a new Play is for.
+
+**A game that changed to another scene.** Its scene of Play is `Removed`. A restart spawns the scene of Play again, as the new state of the request; the other scene stays. Removing it too would guess what the game's scene changes mean.
+
+**A scene that cannot be spawned.** The scene is checked (`SceneSpawner::check`) before the spawn is removed, so a scene that the game cannot read leaves the world as it was, with a warning.
+
+**Where the command is.** A fourth button of the play group, after Stop, and the debugger's key for a restart, Ctrl+Shift+F5, beside F5 and Shift+F5 (REQ-EDITOR-050). It acts while the game plays in the Viewport; a game in its own window has no channel, and its restart is Stop and Play.
+
+**The version of the channel.** A game of version 5 cannot read `Restart`; it writes the line to its log as not a message, and nothing happens. So the version is 6, and the editor refuses a game of version 5.
+
+### Decision
+
+Option 1 in each.
+
+- **`ToGame::Restart(Box<SceneDocument>)`**, the active scene of the editor as it is:
+
+  | From the editor (`ToGame`) | |
+  |---|---|
+  | `{"Restart":{"format_version":…,"id":"…","name":"Courtyard","entities":[…]}}` | the scene of Play, whole, to spawn in place of the spawn of the scene of Play |
+
+- **The game** (`Edits::restart`, `restart_initial_scene` in `crates/vibe-engine/src/scenes.rs`) checks the scene, removes the spawn of `Scenes::initial` when it is loaded, spawns the scene with `spawn_document`, and notes the new handle as the state of the request. It writes how long that took to its log, which the editor's Console shows: "Restarted the scene 'Courtyard': 327 entities in 3.9 ms" (the demo's game, as Play builds it). A restart before the game's first frame waits for it, in place of the edits that came before it. The entities that were told missing are forgotten.
+- **The editor**: `EditorSession::restart_scene`, enabled while the game plays in the Viewport (`can_restart_scene`), sends the scene; before the game's hello it waits, in place of the edits before it. The scene, its history and its unsaved state do not change. The button "Restart Scene" (icon `arrow-counter-clockwise`) follows Stop in the play group, and Ctrl+Shift+F5 (Cmd+Shift+F5 on macOS) is its key.
+- **`CHANNEL_VERSION` is 6.**
+
+### Consequences
+
+- A level is tried again from its start in milliseconds, in place of the second of a new Play and its build; the changes made during Play are in it.
+- What the game keeps outside the scene stays through a restart. A game whose systems keep an entity of the scene in a resource finds that entity gone, as when it changes scenes; the demo finds its player again by its component.
+- The play group has four buttons.

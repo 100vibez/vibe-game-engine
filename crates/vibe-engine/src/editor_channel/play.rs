@@ -161,6 +161,9 @@ impl Player {
             ToGame::RenderChoices(choices) => {
                 put_render_choices(world, &choices);
             }
+            ToGame::Restart(scene) => {
+                self.edits.restart(world, *scene);
+            }
         }
     }
 

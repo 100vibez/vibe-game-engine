@@ -29,6 +29,7 @@ mod live_edits;
 mod live_entities;
 mod live_settings;
 mod progress;
+mod restart;
 #[cfg(target_os = "macos")]
 mod shared_frames;
 mod stop;
