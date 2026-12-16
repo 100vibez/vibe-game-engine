@@ -1,6 +1,7 @@
 //! Between points of a picture and points of the world (REQ-RND-042).
 
 use glam::{Mat4, Quat, Vec2, Vec3};
+use serde::{Deserialize, Serialize};
 
 use crate::camera::{Camera, Projection};
 
@@ -49,8 +50,9 @@ impl Ray {
 /// [`FixedView`](crate::FixedView) is.
 ///
 /// In a game, `vibe-engine` keeps the one of the last picture as a resource. Any other is made
-/// with [`CameraView::new`].
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// with [`CameraView::new`]. A game in the editor's Viewport sends the one of each frame to the
+/// editor, which draws its tools over the frame with it (ADR-0130).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CameraView {
     position: Vec3,
     rotation: Quat,
@@ -108,6 +110,18 @@ impl CameraView {
             factor,
             ..self
         }
+    }
+
+    /// Where the camera is in the world.
+    #[must_use]
+    pub fn position(&self) -> Vec3 {
+        self.position
+    }
+
+    /// Whether things far away are drawn smaller: `false` for an orthographic projection.
+    #[must_use]
+    pub fn is_perspective(&self) -> bool {
+        self.perspective
     }
 
     /// The size of the picture in pixels of the window.

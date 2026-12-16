@@ -19,6 +19,7 @@ mod components;
 mod entities;
 mod game;
 mod game_notices;
+mod game_sight;
 mod game_start;
 mod import;
 mod jobs;

@@ -21,7 +21,7 @@ use crate::gizmo::{
     pick_axis, snap_move, snap_scale, snap_turn, GizmoAxis, GizmoDragState, GizmoMode,
 };
 use crate::session::{EditorSession, GizmoSpace};
-use crate::world_transform::{parent_matrix, rotation_of};
+use crate::world_transform::rotation_of;
 
 use super::{gizmo_2d, View};
 
@@ -79,17 +79,19 @@ struct Gizmo {
 }
 
 impl Gizmo {
-    /// `None` when no gizmo is shown: with the Select tool, with no selection, or while the
-    /// scene cannot be changed ([`EditorSession::scene_editable`]).
+    /// `None` when no gizmo is shown: with the Select tool, with no selection, while the
+    /// scene cannot be changed ([`EditorSession::scene_editable`]), and while a game in the
+    /// Viewport does not say where it draws the entity.
+    ///
+    /// The gizmo is where the picture shows the entity: in the game's picture where the game
+    /// draws it ([`EditorSession::gizmo_place`], REQ-EDITOR-273).
     fn current(session: &EditorSession) -> Option<Self> {
         let mode = session.gizmo_mode;
         if mode == GizmoMode::Select || !session.scene_editable() {
             return None;
         }
         let entity = *session.gizmo_entities().first()?;
-        let document = session.active_document()?;
-        let transform = document.get_entity(entity)?.transform;
-        let parent = parent_matrix(document, entity);
+        let (transform, parent) = session.gizmo_place(entity)?;
         let frame = match session.gizmo_space {
             GizmoSpace::World => Quat::IDENTITY,
             GizmoSpace::Local => (rotation_of(parent) * transform.rotation).normalize(),
@@ -133,6 +135,15 @@ impl Gizmo {
 }
 
 impl GizmoState {
+    /// Ends a drag in progress, as one undo step, and forgets the handle under the pointer:
+    /// the pane no longer has the pointer for the gizmo.
+    pub(super) fn stop(&mut self, session: &mut EditorSession) {
+        self.hovered = GizmoAxis::None;
+        if self.drag.take().is_some() {
+            session.end_transform_drag();
+        }
+    }
+
     /// Whether a handle is being dragged.
     pub(super) fn is_dragging(&self) -> bool {
         self.drag.is_some()

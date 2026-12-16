@@ -12,7 +12,7 @@ use vibe_core::{PendingResize, Phase};
 use crate::asset_loading::Stores;
 use crate::asset_queue::{AssetBudget, AssetQueue};
 use crate::core::WindowHandle;
-use crate::editor_channel::{PlayInEditor, FRAME_FORMAT};
+use crate::editor_channel::{frame_view, PlayInEditor, FRAME_FORMAT};
 
 use super::extraction::{extract_scene_data, ExtractedSceneData};
 use super::state::RenderState;
@@ -262,10 +262,13 @@ fn editor_frame(world: &mut World) -> Result<Option<(u32, wgpu::Texture)>, Strin
 /// Starts handing the frame of `slot`, which this frame drew, over to the editor; the GPU
 /// reads it back while the game goes on.
 fn hand_over(world: &mut World, slot: u32) {
+    // What the editor draws its tools over the frame with (ADR-0130).
+    let watched = world.resource::<PlayInEditor>().watched().to_vec();
+    let view = frame_view(world, &watched);
     let handed = world.resource_scope(|world, mut play: Mut<PlayInEditor>| {
         let state = world.resource::<RenderState>();
-        let (device, queue) = (&state.context.device, &state.context.queue);
-        play.submit(device, queue, slot)
+        let gpu = (&state.context.device, &state.context.queue);
+        play.submit(gpu, slot, view)
     });
     if let Err(error) = handed {
         log::error!("The frame cannot be handed to the editor: {error}");

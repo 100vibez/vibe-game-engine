@@ -15,8 +15,10 @@ use egui_kittest::kittest::Queryable;
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, NoticeLevel, PlayState};
 use vibe_editor::shell::EditorShell;
-use vibe_engine::editor_channel::{FrameSet, FrameStore, Link, Received, ToEditor, ToGame};
-use vibe_engine::EDITOR_CHANNEL;
+use vibe_engine::editor_channel::{
+    FrameSet, FrameStore, FrameView, Link, Placed, Received, ToEditor, ToGame,
+};
+use vibe_engine::{EDITOR_CHANNEL, START_SCENE};
 
 use super::{
     editing, has, root_of, session_playing_with, step_until, wait_until, write_types_if_asked,
@@ -36,6 +38,60 @@ pub(super) const EDITS: &str = "edits.txt";
 /// The file into which the games write the render settings that they get, each as a line of
 /// JSON.
 pub(super) const RENDER_CHOICES: &str = "render_choices.txt";
+
+/// How far the games draw each entity from where the scene has it, as physics would have
+/// moved it.
+pub(super) const GAME_SHIFT: glam::Vec3 = glam::Vec3::new(2.0, 0.0, 0.0);
+
+/// Where the camera of the games is: above and in front of the origin, looking at it.
+pub(super) const GAME_CAMERA: glam::Vec3 = glam::Vec3::new(0.0, 5.0, 10.0);
+
+/// What the games know of their world: where they draw the entities of the scene of Play, by
+/// their ids, and which of them the editor watches.
+#[derive(Default)]
+struct World {
+    places: Vec<(uuid::Uuid, glam::Mat4)>,
+    watched: Vec<uuid::Uuid>,
+}
+
+impl World {
+    /// The entities of the scene of Play, each drawn [`GAME_SHIFT`] from its place.
+    fn of_scene() -> Self {
+        let scene = std::env::var_os(START_SCENE).map(vibe_scene::SceneDocument::load);
+        let Some(Ok(scene)) = scene else {
+            return Self::default();
+        };
+        let shift = glam::Mat4::from_translation(GAME_SHIFT);
+        let places = scene.entities.iter();
+        let places = places.map(|entity| (entity.id, shift * entity.transform.to_matrix()));
+        Self {
+            places: places.collect(),
+            watched: Vec::new(),
+        }
+    }
+
+    /// What the games say of a frame of `width` by `height` pixels.
+    fn view(&self, width: u32, height: u32) -> FrameView {
+        let camera = vibe_renderer::Camera::perspective(60.0, 0.1, 100.0);
+        let look =
+            glam::camera::rh::view::look_at_mat4(GAME_CAMERA, glam::Vec3::ZERO, glam::Vec3::Y);
+        let place = look.inverse();
+        let size = glam::Vec2::new(width as f32, height as f32);
+        let places = self
+            .places
+            .iter()
+            .filter(|(id, _)| self.watched.contains(id));
+        let places = places.map(|&(id, place)| Placed {
+            id,
+            place,
+            parent: glam::Mat4::IDENTITY,
+        });
+        FrameView {
+            camera: Some(vibe_renderer::CameraView::new(&camera, place, size)),
+            places: places.collect(),
+        }
+    }
+}
 
 // The programs of the game. Run as tests of their own, they do nothing.
 
@@ -75,6 +131,7 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
     let mut edits = std::fs::File::create(EDITS).expect("the file of the edits");
     let mut choices = std::fs::File::create(RENDER_CHOICES).expect("the file of the choices");
     let mut frames = None;
+    let mut world = World::of_scene();
     loop {
         let message = match link.receive(PATIENCE) {
             Received::Message(message) => message,
@@ -88,13 +145,22 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
                 let made = make_frames(set, width, height);
                 link.send(&ToEditor::Frames(made.0.clone())).expect("sent");
                 frames = Some(made);
-                hand_over(link, frames.as_ref(), 0);
+                hand_over(link, (frames.as_ref(), &world), 0);
                 if crash {
                     eprintln!("error: the game broke in the Viewport");
                     std::process::exit(3);
                 }
             }
-            ToGame::Taken { slot, .. } => hand_over(link, frames.as_ref(), 1 - slot),
+            // A frame that the editor holds without a GPU to read it (`game_tools.rs`) is
+            // followed by the next as one that it returns.
+            ToGame::Taken { slot, .. } | ToGame::Shown { slot, .. } => {
+                hand_over(link, (frames.as_ref(), &world), 1 - slot);
+            }
+            ToGame::Watch(ids) => world.watched = ids,
+            ToGame::AskPlaces => {
+                let places = ToEditor::Places(world.places.clone());
+                link.send(&places).expect("sent");
+            }
             ToGame::Input(report) => {
                 writeln!(inputs, "{report:?}").expect("written");
             }
@@ -107,7 +173,7 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
                 writeln!(edits, "{line}").expect("written");
             }
             // Its frames are in a file, which the editor copies and returns at once.
-            ToGame::Stores(_) | ToGame::Shown { .. } | ToGame::Refused { .. } => {}
+            ToGame::Stores(_) | ToGame::Refused { .. } => {}
         }
     }
 }
@@ -134,7 +200,11 @@ fn make_frames(set: u32, width: u32, height: u32) -> (FrameSet, PathBuf) {
     (frames, path)
 }
 
-fn hand_over(link: &mut Link<ToEditor, ToGame>, frames: Option<&(FrameSet, PathBuf)>, slot: u32) {
+fn hand_over(
+    link: &mut Link<ToEditor, ToGame>,
+    (frames, world): (Option<&(FrameSet, PathBuf)>, &World),
+    slot: u32,
+) {
     let Some((frames, _)) = frames else {
         return;
     };
@@ -142,6 +212,7 @@ fn hand_over(link: &mut Link<ToEditor, ToGame>, frames: Option<&(FrameSet, PathB
         set: frames.set,
         slot,
         number: 0,
+        view: world.view(frames.width, frames.height),
     };
     link.send(&frame).expect("sent");
 }
@@ -335,7 +406,8 @@ fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys(
     assert_eq!(after.len(), before, "no key goes to the game: {after:?}");
     assert!(!after.iter().any(|line| line.contains("F1")), "{after:?}");
 
-    // A click into the Viewport gives the input to the game, with the click.
+    // A click into the Viewport stays with the editor, whose tools work on the game's
+    // picture (REQ-EDITOR-273); the release keys give the input to the game again.
     let centre = viewport_centre(harness.state());
     harness.hover_at(centre);
     harness.event(egui::Event::PointerButton {
@@ -345,8 +417,29 @@ fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys(
         modifiers: egui::Modifiers::NONE,
     });
     harness.run();
+    assert!(!harness.state().session.game_has_input());
+    harness.event(egui::Event::PointerButton {
+        pos: centre,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run();
+    assert!(harness
+        .query_by_label("or a click here gives it to the game")
+        .is_some());
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F1);
+    harness.run();
     assert!(harness.state().session.game_has_input());
     assert!(harness.query_by_label("The game has the input").is_some());
+    wait_for_input(&harness.state().session, "Focused(true)");
+    harness.event(egui::Event::PointerButton {
+        pos: centre,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run();
     wait_for_input(
         &harness.state().session,
         "MouseButton { button: Left, pressed: true }",

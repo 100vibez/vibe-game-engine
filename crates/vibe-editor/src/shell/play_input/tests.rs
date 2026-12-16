@@ -190,27 +190,36 @@ fn req_editor_252_a_click_outside_the_viewport_and_the_loss_of_the_focus_give_th
 }
 
 #[test]
-fn req_editor_252_a_click_into_the_viewport_gives_the_input_to_the_game_with_the_click() {
+fn req_editor_252_a_click_into_the_viewport_stays_with_the_editor_and_the_release_keys_play() {
     let mut input = routing(false);
     let inside = egui::pos2(150.0, 100.0);
     let (kept, steps) = route(&mut input, &[press(inside, true), press(inside, false)]);
-    assert_eq!(kept, [true, true]);
-    let button = |pressed| {
-        Step::Send(WindowReport::MouseButton {
-            button: MouseButton::Left,
-            pressed,
-        })
-    };
+    assert_eq!(kept, [true, true], "the editor's tools get the click");
+    assert!(steps.is_empty(), "the game gets nothing: {steps:?}");
+    assert!(!input.has_input);
+
+    let shift = egui::Modifiers::SHIFT;
+    let (kept, steps) = route(&mut input, &[key(egui::Key::F1, true, shift)]);
     assert_eq!(
-        steps,
-        [
-            Step::Give(true),
-            Step::Send(WindowReport::PointerEntered),
-            Step::Send(WindowReport::PointerMoved { x: 100.0, y: 100.0 }),
-            button(true),
-            button(false),
-        ]
+        kept,
+        [false],
+        "the release keys reach no shortcut of the editor"
     );
+    assert_eq!(steps, [Step::Give(true)]);
+    assert!(input.has_input);
+    let mut steps = Vec::new();
+    input.follow_modifiers(shift, &mut steps);
+    assert!(
+        steps.is_empty(),
+        "the game is not told the Shift of the keys"
+    );
+
+    let (_, steps) = route(&mut input, &[press(inside, true)]);
+    let button = Step::Send(WindowReport::MouseButton {
+        button: MouseButton::Left,
+        pressed: true,
+    });
+    assert_eq!(steps, [button], "now the game gets the click");
 }
 
 #[test]

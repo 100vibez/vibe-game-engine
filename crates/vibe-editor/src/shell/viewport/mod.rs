@@ -8,6 +8,7 @@
 mod axis_gizmo;
 mod camera;
 mod controls;
+mod game_tools;
 mod game_view;
 mod gizmo;
 mod gizmo_2d;
@@ -60,8 +61,15 @@ pub(super) fn show(
     ];
     let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
     if session.game_in_viewport() {
-        // The game has the pointer and the keys of the pane; the editor's tools wait.
         game_view::show(ui, rect, session, link);
+        // While the game has the pointer and the keys of the pane, the editor's tools wait;
+        // otherwise they work on the game's picture (REQ-EDITOR-273).
+        if session.game_has_input() {
+            state.gizmo.stop(session);
+        } else {
+            game_tools::show(ui, &response, session, state);
+        }
+        game_view::indicator(ui, rect, session);
         return;
     }
     paint_scene(ui, rect, link.texture);
@@ -183,6 +191,19 @@ fn click(
 fn keys(ui: &egui::Ui, session: &mut EditorSession) {
     use egui::Key;
     let pressed = |key| ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
+    tool_keys(ui, session);
+    if pressed(Key::F) {
+        session.focus_on_selection();
+    }
+    if pressed(Key::Home) {
+        session.camera.reset();
+    }
+}
+
+/// Q, W, E and R choose the tool.
+fn tool_keys(ui: &egui::Ui, session: &mut EditorSession) {
+    use egui::Key;
+    let pressed = |key| ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
     for (key, tool) in [
         (Key::Q, GizmoMode::Select),
         (Key::W, GizmoMode::Translate),
@@ -192,12 +213,6 @@ fn keys(ui: &egui::Ui, session: &mut EditorSession) {
         if pressed(key) {
             session.gizmo_mode = tool;
         }
-    }
-    if pressed(Key::F) {
-        session.focus_on_selection();
-    }
-    if pressed(Key::Home) {
-        session.camera.reset();
     }
 }
 
@@ -232,6 +247,10 @@ struct View {
     /// The distance of the focus point while the projection is orthographic, where sizes on
     /// the screen do not follow the distance.
     orthographic_distance: Option<f32>,
+    /// The units of `camera` to a point of the pane, across and down: 1 for the editor's
+    /// camera, the pixels of the frame to a point for the camera of a game, whose frame is
+    /// stretched over the pane (ADR-0130).
+    scale: Vec2,
 }
 
 impl View {
@@ -244,7 +263,22 @@ impl View {
                 .camera
                 .orthographic
                 .then_some(session.camera.distance),
+            scale: Vec2::ONE,
         }
+    }
+
+    /// The view of the camera of the game in the frame that the pane shows, stretched over
+    /// the pane; `None` while the game says none (ADR-0130).
+    fn of_game(rect: egui::Rect, session: &EditorSession) -> Option<Self> {
+        let (camera, [width, height]) = session.game_camera()?;
+        let scale = Vec2::new(width as f32 / rect.width(), height as f32 / rect.height());
+        (scale.is_finite() && scale.min_element() > 0.0).then(|| Self {
+            rect,
+            camera,
+            camera_position: camera.position(),
+            orthographic_distance: None,
+            scale,
+        })
     }
 
     /// The distance that sets how large something at `point` is drawn: from the camera, or
@@ -257,12 +291,12 @@ impl View {
     /// The ray of what the pane shows at a point of it.
     fn ray(&self, point: egui::Pos2) -> Ray {
         let local = point - self.rect.min;
-        self.camera.ray((local.x, local.y))
+        self.camera.ray(Vec2::new(local.x, local.y) * self.scale)
     }
 
     /// Where a point of the scene appears in the pane; `None` when it is behind the camera.
     fn project(&self, point: Vec3) -> Option<egui::Pos2> {
-        let local = self.camera.point_of(point)?;
+        let local = self.camera.point_of(point)? / self.scale;
         Some(self.rect.min + egui::vec2(local.x, local.y))
     }
 }
