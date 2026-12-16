@@ -385,6 +385,8 @@ fn req_editor_250_the_viewport_shows_the_frames_of_the_game() {
         .iter()
         .any(|n| n.message.starts_with("The game plays in the Viewport"));
     assert!(plays, "{notices:#?}");
+    let toast = session.toasts().last().map(|t| t.toast.line.clone());
+    assert!(toast.is_some_and(|t| t.starts_with("It plays in the Viewport after")));
     session.stop();
 }
 
