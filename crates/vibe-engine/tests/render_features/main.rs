@@ -47,6 +47,7 @@ mod probe_history;
 mod probe_volumes;
 mod read_once;
 mod reference;
+mod reflection_cones;
 mod reflection_probes;
 mod scene_depth;
 mod scene_missing;

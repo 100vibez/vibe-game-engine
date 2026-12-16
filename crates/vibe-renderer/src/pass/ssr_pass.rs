@@ -31,14 +31,13 @@
 use wgpu::{Device, Sampler, TextureView};
 
 use crate::pipeline_config::AntiAliasingMode;
-use crate::ssr::Surroundings;
+use crate::ssr::{SceneMips, Surroundings};
 use crate::ssr::{
     SsrCameraParams, SsrParams, SsrPipeline, SsrResolveParams, SsrResolvePipeline, SsrSettings,
 };
 use crate::HDR_FORMAT;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
-use crate::work::CountedDevice;
 
 /// SSR pass for computing screen-space reflections.
 ///
@@ -66,8 +65,8 @@ pub struct SsrPass {
     height: u32,
     /// Linear sampler for G-buffer sampling.
     gbuffer_sampler: Option<Sampler>,
-    /// Scene color copy for SSR resolve input.
-    scene_copy_view: Option<TextureView>,
+    /// The copy of the scene that the resolve reads, with its smaller sizes.
+    scene_copy: Option<SceneMips>,
     /// Resolve pipeline for compositing SSR.
     resolve_pipeline: Option<SsrResolvePipeline>,
     /// Point sampler for HiZ sampling.
@@ -87,7 +86,7 @@ impl SsrPass {
     pub fn new(device: &Device, width: u32, height: u32, settings: &SsrSettings) -> Self {
         let pipeline = SsrPipeline::new(device, width, height, settings);
         let resolve_pipeline = SsrResolvePipeline::new(device, HDR_FORMAT);
-        let scene_copy_view = create_scene_copy(device, width, height);
+        let scene_copy = SceneMips::new(device, width, height);
 
         // Create G-buffer sampler
         let gbuffer_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -118,7 +117,7 @@ impl SsrPass {
             width,
             height,
             gbuffer_sampler: Some(gbuffer_sampler),
-            scene_copy_view: Some(scene_copy_view),
+            scene_copy: Some(scene_copy),
             resolve_pipeline: Some(resolve_pipeline),
             hiz_sampler: Some(hiz_sampler),
         }
@@ -299,8 +298,8 @@ impl Node for SsrPass {
             .hdr
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("hdr".into()))?;
-        let scene_copy_view = self
-            .scene_copy_view
+        let scene_copy = self
+            .scene_copy
             .as_ref()
             .ok_or_else(|| NodeError::MissingResource("ssr_scene_copy".into()))?;
         let prefilter_view = resources
@@ -315,9 +314,10 @@ impl Node for SsrPass {
         // With its alpha, which is the brightness of the sky in the reflections.
         ctx.encoder.copy_texture_to_texture(
             hdr_view.texture().as_image_copy(),
-            scene_copy_view.texture().as_image_copy(),
+            scene_copy.texture().as_image_copy(),
             hdr_view.texture().size(),
         );
+        scene_copy.make_smaller_sizes(ctx.bind_groups, ctx.encoder);
 
         let mut resolve_params = SsrResolveParams::new(
             self.width,
@@ -334,8 +334,11 @@ impl Node for SsrPass {
             &pipeline.output_textures.mask_view,
             &pipeline.result_sampler,
         );
-        let resolve_scene_bind_group =
-            resolve_pipeline.scene_bind_group(ctx.bind_groups, scene_copy_view, gbuffer_sampler);
+        let resolve_scene_bind_group = resolve_pipeline.scene_bind_group(
+            ctx.bind_groups,
+            scene_copy.view(),
+            scene_copy.sampler(),
+        );
         let resolve_gbuffer_bind_group = resolve_pipeline.gbuffer_bind_group(
             ctx.bind_groups,
             roughness_view,
@@ -365,25 +368,6 @@ impl Node for SsrPass {
 
         Ok(())
     }
-}
-
-fn create_scene_copy(device: &Device, width: u32, height: u32) -> TextureView {
-    let texture = device.make_texture(&wgpu::TextureDescriptor {
-        label: Some("SSR Scene Copy"),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: HDR_FORMAT,
-        usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
 }
 
 impl std::fmt::Debug for SsrPass {

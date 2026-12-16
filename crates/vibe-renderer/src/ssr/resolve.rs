@@ -446,6 +446,22 @@ mod tests {
         assert_eq!(params.inv_view[3], [-1.0, 0.0, 0.0, 1.0]);
     }
 
+    #[test]
+    fn the_resolve_shader_is_valid() {
+        use wgpu::naga;
+        let source = [
+            include_str!("../shaders/ssr_resolve.wgsl"),
+            include_str!("../shaders/reflection_probes.wgsl"),
+        ]
+        .concat();
+        let module = naga::front::wgsl::parse_str(&source)
+            .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
+        let flags = naga::valid::ValidationFlags::all();
+        naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
+            .validate(&module)
+            .unwrap_or_else(|error| panic!("{error:?}"));
+    }
+
     // REQ-RND-008
     #[test]
     fn roughest_surfaces_use_the_last_sky_mip_level() {
