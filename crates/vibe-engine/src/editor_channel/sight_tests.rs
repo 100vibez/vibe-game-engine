@@ -144,10 +144,10 @@ fn req_core_027_the_messages_are_lines_of_json_and_a_game_of_version_5_is_refuse
     let listener = GameListener::open().expect("a port");
     let variable = listener.variable().expect("the address");
     let key = variable.split_once(' ').expect("a key").1.to_owned();
-    const { assert!(CHANNEL_VERSION > 5) };
-    let old = ToEditor::Hello { version: 5, key };
+    const { assert!(CHANNEL_VERSION > 6) };
+    let old = ToEditor::Hello { version: 6, key };
     let refused = listener.check_hello(&old).expect_err("refused");
-    assert!(refused.contains("version 5"), "{refused}");
+    assert!(refused.contains("version 6"), "{refused}");
 }
 
 /// The editor's end of the test below: watches the cube and gives back each frame; returns

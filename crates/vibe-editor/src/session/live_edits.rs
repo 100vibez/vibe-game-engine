@@ -134,6 +134,31 @@ impl EditorSession {
         SceneSources::new(move |path| SceneDocument::load(root.file_of(path)))
     }
 
+    /// Whether Restart Scene can act: while the game plays in the Viewport (REQ-EDITOR-268).
+    #[must_use]
+    pub fn can_restart_scene(&self) -> bool {
+        self.edits_reach_game() && self.game_in_viewport()
+    }
+
+    /// Restart Scene: asks the game in the Viewport to remove the spawn of its scene and to
+    /// spawn the scene again, as it is in the editor now, with the changes made during Play
+    /// (REQ-EDITOR-268). The game keeps its resources and the entities that it made itself.
+    /// Returns `true` when it was asked.
+    pub fn restart_scene(&mut self) -> bool {
+        if !self.can_restart_scene() {
+            return false;
+        }
+        let Some(scene) = self.active_document().cloned() else {
+            return false;
+        };
+        let Some(game) = self.viewport_game.as_mut() else {
+            return false;
+        };
+        game.send_restart(scene);
+        log::info!("Restart Scene: the game spawns the scene again");
+        true
+    }
+
     /// Sends the moves of a frame of a gizmo drag to the game in the Viewport: for each
     /// dragged entity, its transform before the frame and after it. An entity that the frame
     /// did not move gets its position again, so that the game holds it where the drag holds

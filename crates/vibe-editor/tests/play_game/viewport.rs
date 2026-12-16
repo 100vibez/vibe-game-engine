@@ -105,6 +105,9 @@ impl World {
     }
 }
 
+/// The file into which the games write the scene of each restart, as a line of JSON.
+pub(super) const RESTARTS: &str = "restarts.txt";
+
 // The programs of the game. Run as tests of their own, they do nothing.
 
 /// Plays for the Viewport until the editor closes the channel.
@@ -137,11 +140,13 @@ fn connect() -> Option<Link<ToEditor, ToGame>> {
 
 /// Answers the editor as a game does: frames of [`COLOUR`] at each size, a new frame each
 /// time the last was taken; each report of input on a line of [`INPUTS`], each edit on a line
-/// of [`EDITS`], and the render settings on a line of [`RENDER_CHOICES`].
+/// of [`EDITS`], the render settings on a line of [`RENDER_CHOICES`], and the scene of each
+/// restart on a line of [`RESTARTS`].
 fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
     let mut inputs = std::fs::File::create(INPUTS).expect("the file of the inputs");
     let mut edits = std::fs::File::create(EDITS).expect("the file of the edits");
     let mut choices = std::fs::File::create(RENDER_CHOICES).expect("the file of the choices");
+    let mut restarts = std::fs::File::create(RESTARTS).expect("the file of the restarts");
     let mut frames = None;
     let mut world = World::of_scene();
     loop {
@@ -179,6 +184,10 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             ToGame::Edit(edit) => {
                 let line = serde_json::to_string(&edit).expect("the edit is written");
                 writeln!(edits, "{line}").expect("written");
+            }
+            ToGame::Restart(scene) => {
+                let line = serde_json::to_string(&scene).expect("the scene is written");
+                writeln!(restarts, "{line}").expect("written");
             }
             // Its frames are in a file, which the editor copies and returns at once.
             ToGame::Stores(_) | ToGame::Refused { .. } => {}

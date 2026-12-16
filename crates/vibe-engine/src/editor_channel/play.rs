@@ -167,6 +167,9 @@ impl Player {
                 let places = all_places(world);
                 play_mut(world).outbox.push(ToEditor::Places(places));
             }
+            ToGame::Restart(scene) => {
+                self.edits.restart(world, *scene);
+            }
         }
     }
 

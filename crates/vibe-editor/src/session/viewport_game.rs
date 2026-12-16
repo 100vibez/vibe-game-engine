@@ -12,7 +12,7 @@ use vibe_engine::editor_channel::{
 };
 use vibe_engine::renderer::RenderChoices;
 use vibe_engine::EDITOR_CHANNEL;
-use vibe_scene::SceneEdit;
+use vibe_scene::{SceneDocument, SceneEdit};
 
 use super::game_sight::GameSight;
 use super::{EditorSession, NoticeLevel};
@@ -43,6 +43,9 @@ pub(super) struct ViewportGame {
     gpu: Option<FrameGpu>,
     /// The edits of the scene made before the game said hello, sent after it (ADR-0120).
     edits: Vec<SceneEdit>,
+    /// The scene of a restart asked for before the game said hello, sent after it, before
+    /// the edits made since (REQ-EDITOR-268).
+    restart: Option<Box<SceneDocument>>,
     /// The render settings of the project changed last before the game said hello, sent
     /// after it (REQ-EDITOR-267).
     choices: Option<RenderChoices>,
@@ -69,6 +72,7 @@ impl ViewportGame {
             wanted_view: None,
             gpu,
             edits: Vec::new(),
+            restart: None,
             choices: None,
             sight: GameSight::default(),
         })
@@ -136,6 +140,9 @@ impl ViewportGame {
             self.send(&ToGame::Stores(stores));
             let focus = WindowReport::Focused(self.has_input);
             self.send(&ToGame::Input(focus));
+            if let Some(scene) = self.restart.take() {
+                self.send(&ToGame::Restart(scene));
+            }
             for edit in std::mem::take(&mut self.edits) {
                 self.send(&ToGame::Edit(edit));
             }
@@ -195,6 +202,17 @@ impl ViewportGame {
             self.send(&ToGame::Edit(edit));
         } else {
             self.edits.push(edit);
+        }
+    }
+
+    /// Asks the game to restart its scene with `scene`, or keeps it until the game has said
+    /// hello, in place of the edits before it.
+    pub(super) fn send_restart(&mut self, scene: SceneDocument) {
+        if self.greeted {
+            self.send(&ToGame::Restart(Box::new(scene)));
+        } else {
+            self.edits.clear();
+            self.restart = Some(Box::new(scene));
         }
     }
 
