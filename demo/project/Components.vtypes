@@ -6,6 +6,25 @@
       "default": {}
     },
     {
+      "name": "AmbientLight",
+      "default": {
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "intensity": 0.10000000149011612
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        }
+      },
+      "units": {
+        "intensity": "cd/m²"
+      }
+    },
+    {
       "name": "AudioListener",
       "default": {}
     },
@@ -138,6 +157,45 @@
           0.0,
           0.0
         ]
+      }
+    },
+    {
+      "name": "FogSettings",
+      "default": {
+        "anisotropy": 0.6000000238418579,
+        "base_height": 0.0,
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "density": 0.009999999776482582,
+        "enabled": false,
+        "end": 100.0,
+        "height_falloff": 0.10000000149011612,
+        "lit": true,
+        "mode": "ExponentialSquared",
+        "start": 10.0
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        },
+        "mode": {
+          "kind": "choice",
+          "choices": [
+            "Linear",
+            "Exponential",
+            "ExponentialSquared"
+          ]
+        }
+      },
+      "units": {
+        "base_height": "m",
+        "density": "/m",
+        "end": "m",
+        "height_falloff": "/m",
+        "start": "m"
       }
     },
     {
