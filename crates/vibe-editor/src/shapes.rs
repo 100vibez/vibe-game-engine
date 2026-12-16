@@ -69,6 +69,12 @@ impl Shape {
         self.bounds
     }
 
+    /// The corners of its triangles: a point of several triangles comes once for each.
+    pub(crate) fn points(&self) -> impl Iterator<Item = Vec3> + '_ {
+        let parts = self.parts.iter();
+        parts.flat_map(|part| part.corners.iter().flatten().copied())
+    }
+
     /// How far along `ray` it meets the shape, placed by the world matrix `place`, or `None`.
     ///
     /// The back of a triangle is met only where it is drawn: `both_sides` says whether the

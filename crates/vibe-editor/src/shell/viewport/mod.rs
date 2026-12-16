@@ -61,15 +61,7 @@ pub(super) fn show(
     ];
     let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
     if session.game_in_viewport() {
-        game_view::show(ui, rect, session, link);
-        // While the game has the pointer and the keys of the pane, the editor's tools wait;
-        // otherwise they work on the game's picture (REQ-EDITOR-273).
-        if session.game_has_input() {
-            state.gizmo.stop(session);
-        } else {
-            game_tools::show(ui, &response, session, state);
-        }
-        game_view::indicator(ui, rect, session);
+        show_game(ui, &response, session, link, state);
         return;
     }
     paint_scene(ui, rect, link.texture);
@@ -110,6 +102,27 @@ pub(super) fn show(
     sprite_outline::paint(&ui.painter_at(rect), &view, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
     overlays(ui, rect, session, link, state);
+}
+
+/// Draws the game that plays in the pane of `response`. While the game has the pointer and
+/// the keys of the pane, the editor's tools wait; otherwise they work on the game's picture
+/// (REQ-EDITOR-273).
+fn show_game(
+    ui: &mut egui::Ui,
+    response: &egui::Response,
+    session: &mut EditorSession,
+    link: &mut ViewportLink,
+    state: &mut ViewportState,
+) {
+    let rect = response.rect;
+    game_view::show(ui, rect, session, link);
+    let tools = if session.game_has_input() {
+        state.gizmo.stop(session);
+        None
+    } else {
+        Some(game_tools::show(ui, response, session, state))
+    };
+    game_view::indicator(ui, rect, session, tools);
 }
 
 /// What floats over the picture: the controls, the axis gizmo, the statistics and the

@@ -70,6 +70,18 @@ impl World {
         }
     }
 
+    /// Watches the entities of `ToGame::Watch`, and answers `ToGame::AskPlaces`.
+    fn follow(&mut self, link: &mut Link<ToEditor, ToGame>, message: ToGame) {
+        match message {
+            ToGame::Watch(ids) => self.watched = ids,
+            ToGame::AskPlaces => {
+                let places = ToEditor::Places(self.places.clone());
+                link.send(&places).expect("sent");
+            }
+            _ => {}
+        }
+    }
+
     /// What the games say of a frame of `width` by `height` pixels.
     fn view(&self, width: u32, height: u32) -> FrameView {
         let camera = vibe_renderer::Camera::perspective(60.0, 0.1, 100.0);
@@ -156,11 +168,7 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             ToGame::Taken { slot, .. } | ToGame::Shown { slot, .. } => {
                 hand_over(link, (frames.as_ref(), &world), 1 - slot);
             }
-            ToGame::Watch(ids) => world.watched = ids,
-            ToGame::AskPlaces => {
-                let places = ToEditor::Places(world.places.clone());
-                link.send(&places).expect("sent");
-            }
+            ToGame::Watch(_) | ToGame::AskPlaces => world.follow(link, message),
             ToGame::Input(report) => {
                 writeln!(inputs, "{report:?}").expect("written");
             }
@@ -372,6 +380,16 @@ fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Textur
     [bytes[0], bytes[1], bytes[2], bytes[3]]
 }
 
+/// The primary button goes down (`pressed`) or up at `pos`.
+fn press_at(harness: &mut crate::support::Shell, pos: egui::Pos2, pressed: bool) {
+    harness.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    });
+}
+
 /// The centre of the Viewport pane, as the shell laid it out.
 fn viewport_centre(shell: &EditorShell) -> egui::Pos2 {
     shell.viewport.rect.center()
@@ -410,20 +428,10 @@ fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys(
     // picture (REQ-EDITOR-273); the release keys give the input to the game again.
     let centre = viewport_centre(harness.state());
     harness.hover_at(centre);
-    harness.event(egui::Event::PointerButton {
-        pos: centre,
-        button: egui::PointerButton::Primary,
-        pressed: true,
-        modifiers: egui::Modifiers::NONE,
-    });
+    press_at(&mut harness, centre, true);
     harness.run();
     assert!(!harness.state().session.game_has_input());
-    harness.event(egui::Event::PointerButton {
-        pos: centre,
-        button: egui::PointerButton::Primary,
-        pressed: false,
-        modifiers: egui::Modifiers::NONE,
-    });
+    press_at(&mut harness, centre, false);
     harness.run();
     assert!(harness
         .query_by_label("or a click here gives it to the game")
@@ -433,12 +441,7 @@ fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys(
     assert!(harness.state().session.game_has_input());
     assert!(harness.query_by_label("The game has the input").is_some());
     wait_for_input(&harness.state().session, "Focused(true)");
-    harness.event(egui::Event::PointerButton {
-        pos: centre,
-        button: egui::PointerButton::Primary,
-        pressed: true,
-        modifiers: egui::Modifiers::NONE,
-    });
+    press_at(&mut harness, centre, true);
     harness.run();
     wait_for_input(
         &harness.state().session,

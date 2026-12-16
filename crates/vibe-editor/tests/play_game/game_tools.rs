@@ -176,6 +176,30 @@ fn drag(harness: &mut Shell, from: egui::Pos2, to: egui::Pos2) {
     harness.run();
 }
 
+/// Where the scene has `id` now, once the game got an edit with that position.
+fn moved_and_sent(session: &mut EditorSession, id: Uuid) -> Vec3 {
+    let document = session.active_document().expect("a scene");
+    let position = document
+        .get_entity(id)
+        .expect("the entity")
+        .transform
+        .position;
+    let start = Instant::now();
+    loop {
+        session.update_game();
+        let got = edits(session);
+        let last = got.iter().rev().find_map(|edit| edit.changed.first());
+        if last.and_then(|change| change.position) == Some(position) {
+            return position;
+        }
+        assert!(
+            start.elapsed() < PATIENCE,
+            "the game got no edit of {position}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
 #[test]
 fn req_editor_273_the_viewport_picks_and_drags_the_gizmo_over_the_game() {
     let dir = TempDir::new().expect("temp dir");
@@ -207,31 +231,12 @@ fn req_editor_273_the_viewport_picks_and_drags_the_gizmo_over_the_game() {
     let on_arrow = on_screen(harness.state(), GAME_SHIFT + Vec3::X * size * 0.4);
     drag(&mut harness, on_arrow, on_arrow + egui::vec2(40.0, 0.0));
     let session = &mut harness.state_mut().session;
-    let document = session.active_document().expect("a scene");
-    let position = document
-        .get_entity(cube)
-        .expect("the cube")
-        .transform
-        .position;
+    let position = moved_and_sent(session, cube);
     assert!(
         position.x > GAME_SHIFT.x + 0.1,
         "moved along X from the game's place: {position}"
     );
     assert_eq!((position.y, position.z), (0.0, 0.0), "{position}");
-    let start = Instant::now();
-    loop {
-        session.update_game();
-        let got = edits(session);
-        let last = got.iter().rev().find_map(|edit| edit.changed.first());
-        if last.and_then(|change| change.position) == Some(position) {
-            break;
-        }
-        assert!(
-            start.elapsed() < PATIENCE,
-            "the game got no edit of {position}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
 
     // The pill gives the input to the game.
     harness

@@ -14,7 +14,7 @@ use crate::shell::theme::tokens::{TEXT_PRIMARY, TEXT_SECONDARY};
 /// How far the controls are from the edges of the pane, in points.
 pub(super) const MARGIN: f32 = 8.0;
 /// The room between the groups of a side, and between the two sides.
-const GAP: f32 = 6.0;
+pub(super) const GAP: f32 = 6.0;
 
 /// The tools, their icons, names and keys, in the order of the group.
 const TOOLS: [(GizmoMode, char, &str, &str); 4] = [
@@ -92,12 +92,13 @@ pub(super) fn show(
 
 /// Draws the tools and the group of the space and snapping over the pane `rect`, without
 /// Focus and the choices of the view: over the picture of a game, which the game's camera
-/// draws (REQ-EDITOR-273).
-pub(super) fn show_tools(ui: &mut Ui, rect: Rect, session: &mut EditorSession) {
+/// draws (REQ-EDITOR-273). Gives the rectangle that they take.
+pub(super) fn show_tools(ui: &mut Ui, rect: Rect, session: &mut EditorSession) -> Rect {
     let row = UiBuilder::new()
         .max_rect(bar(rect))
         .layout(Layout::left_to_right(Align::Center));
-    ui.scope_builder(row, |ui| left_side(ui, session, false));
+    let tools = ui.scope_builder(row, |ui| left_side(ui, session, false));
+    tools.response.rect
 }
 
 /// The tools, and the group of the space, snapping and, with `focus`, Focus.

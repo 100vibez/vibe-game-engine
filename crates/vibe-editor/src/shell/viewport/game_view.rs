@@ -15,7 +15,7 @@ use crate::shell::theme::tokens::{
 use crate::shell::theme::{self, BODY_SIZE, SMALL_SIZE};
 use crate::shell::ViewportLink;
 
-use super::controls::MARGIN;
+use super::controls::{GAP, MARGIN};
 use super::stats;
 
 /// The padding inside the pill of the input.
@@ -75,8 +75,9 @@ type Part = (
 );
 
 /// The pill at the top centre of the pane that says who has the input (REQ-EDITOR-253).
-/// While the editor has the input, a click on it gives the input to the game.
-pub(super) fn indicator(ui: &mut Ui, rect: Rect, session: &mut EditorSession) {
+/// While the editor has the input, a click on it gives the input to the game. It keeps clear
+/// of the editor's `tools` at the top left.
+pub(super) fn indicator(ui: &mut Ui, rect: Rect, session: &mut EditorSession, tools: Option<Rect>) {
     let game = session.game_has_input();
     let parts = pill_parts(ui, session);
     let gap = SPACE_6;
@@ -89,10 +90,7 @@ pub(super) fn indicator(ui: &mut Ui, rect: Rect, session: &mut EditorSession) {
         .map(|(galley, ..)| galley.size().y)
         .fold(ICON_SIZE, f32::max);
     let size = egui::vec2(ICON_SIZE + widths, height) + 2.0 * PADDING;
-    let pill = Rect::from_min_size(
-        Pos2::new(rect.center().x - size.x / 2.0, rect.top() + MARGIN),
-        size,
-    );
+    let pill = place(rect, size, tools);
     let hovered = !game && press_plays(ui, pill, session);
     let painter = ui.painter_at(rect);
     painter.rect_filled(pill, RADIUS_MENU, if hovered { BG_HOVER } else { SCRIM });
@@ -120,6 +118,21 @@ pub(super) fn indicator(ui: &mut Ui, rect: Rect, session: &mut EditorSession) {
         ui.put(place, egui::Label::new(text).selectable(false));
         x += galley.size().x + gap + cap_room(cap) / 2.0;
     }
+}
+
+/// Where the pill of `size` goes in the pane `rect`: at the top centre, moved to the right of
+/// the `tools` when they would be under it, and under them when the row has no room.
+fn place(rect: Rect, size: egui::Vec2, tools: Option<Rect>) -> Rect {
+    let centred = Pos2::new(rect.center().x - size.x / 2.0, rect.top() + MARGIN);
+    let Some(tools) = tools else {
+        return Rect::from_min_size(centred, size);
+    };
+    let beside = Pos2::new(centred.x.max(tools.right() + GAP), centred.y);
+    if beside.x + size.x <= rect.right() - MARGIN {
+        return Rect::from_min_size(beside, size);
+    }
+    let under = Pos2::new(centred.x, tools.bottom() + GAP);
+    Rect::from_min_size(under, size)
 }
 
 /// Makes the pill a button that gives the input to the game. Returns whether the pointer is

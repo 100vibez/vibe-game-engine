@@ -204,3 +204,36 @@ fn req_core_027_the_game_sends_the_view_with_each_frame_that_it_draws() {
         "{centre}"
     );
 }
+
+#[test]
+fn req_core_027_a_body_that_edits_hold_in_place_does_not_gather_speed() {
+    let scene = yard();
+    let crate_id = scene.entities[1].id;
+    let (mut app, mut player) = playing(&scene);
+    // So that the speed of the body can be read.
+    let body = app.world().resource::<EntityIdMap>().get_entity(crate_id);
+    let body = body.expect("spawned");
+    app.world_mut()
+        .insert(body, vibe_physics::Velocity::default());
+    for _ in 0..20 {
+        step(&mut app, &mut player);
+    }
+    let held = vibe_core::Transform::from_xyz(0.0, 5.0, 0.0);
+    for _ in 0..30 {
+        let before: vibe_core::Transform = super::edit_tests::component(&app, crate_id);
+        let edit = vibe_scene::SceneEdit {
+            scene: scene.id,
+            changed: vibe_scene::EntityEdit::of_transform(crate_id, &before, &held)
+                .into_iter()
+                .collect(),
+            ..vibe_scene::SceneEdit::default()
+        };
+        player.apply(app.world_mut(), ToGame::Edit(edit));
+        step(&mut app, &mut player);
+    }
+    let speed: vibe_physics::Velocity = super::edit_tests::component(&app, crate_id);
+    // One step of gravity at most, not the half second that the edits held it.
+    assert!(speed.linear.length() < 0.5, "{speed:?}");
+    let place: vibe_core::Transform = super::edit_tests::component(&app, crate_id);
+    assert!((place.position.y - 5.0).abs() < 0.05, "{place:?}");
+}

@@ -135,7 +135,9 @@ impl EditorSession {
     }
 
     /// Sends the moves of a frame of a gizmo drag to the game in the Viewport: for each
-    /// dragged entity, its transform before the frame and after it.
+    /// dragged entity, its transform before the frame and after it. An entity that the frame
+    /// did not move gets its position again, so that the game holds it where the drag holds
+    /// it, as physics would let a body fall (REQ-EDITOR-273).
     pub(super) fn send_drag(&mut self, moves: &[(uuid::Uuid, vibe_core::Transform)]) {
         if !self.edits_reach_game() {
             return;
@@ -145,7 +147,11 @@ impl EditorSession {
         };
         let moved = moves.iter().filter_map(|(id, before)| {
             let after = document.get_entity(*id)?.transform;
-            EntityEdit::of_transform(*id, before, &after)
+            let held = || EntityEdit {
+                position: Some(after.position),
+                ..EntityEdit::new(*id)
+            };
+            Some(EntityEdit::of_transform(*id, before, &after).unwrap_or_else(held))
         });
         let edit = SceneEdit {
             scene: document.id,
