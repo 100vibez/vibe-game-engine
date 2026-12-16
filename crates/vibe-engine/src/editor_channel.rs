@@ -31,7 +31,11 @@
 //!    added, the values that changed, and the settings of the scene that changed, which the
 //!    game puts on its world before its next frame (ADR-0115, ADR-0120); and each change of
 //!    the project's render settings as [`ToGame::RenderChoices`].
-//! 7. The game ends when the editor closes the channel, or the editor ends the game.
+//! 7. The editor sends [`ToGame::Restart`] with the scene as it is, and the game spawns it
+//!    in place of the spawn of the scene of Play (ADR-0120, step 4 of ADR-0115).
+//! 8. The game ends when the editor closes the channel, or the editor ends the game. When a
+//!    system of the game asks to end ([`EndRequest`](vibe_core::EndRequest)), the game ends
+//!    after that frame; the editor sees its program end and leaves Play (REQ-CORE-024).
 
 mod chosen;
 mod edits;
@@ -53,7 +57,7 @@ pub(crate) use play::run_app;
 use serde::{Deserialize, Serialize};
 use vibe_core::WindowReport;
 use vibe_renderer::RenderChoices;
-use vibe_scene::SceneEdit;
+use vibe_scene::{SceneDocument, SceneEdit};
 
 /// The environment variable with which the editor starts a game in its Viewport: the address
 /// of the editor's end of the channel and a key, with a space between, such as
@@ -72,8 +76,9 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// 4 added the entities that an edit removes and adds (ADR-0120, step 2 of ADR-0115), which
 /// a game of version 3 would leave out without a word; version 5 added the settings of the
 /// scene of an edit and [`ToGame::RenderChoices`] (step 3), which a game of version 4 would
-/// leave out, or not read.
-pub const CHANNEL_VERSION: u32 = 5;
+/// leave out, or not read; version 6 added [`ToGame::Restart`] (step 4), which a game of
+/// version 5 cannot read.
+pub const CHANNEL_VERSION: u32 = 6;
 
 /// A message from the editor to the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -129,6 +134,12 @@ pub enum ToGame {
     /// features, output and debug settings (REQ-CORE-023). Settings that the renderer
     /// refuses are a warning on its output, and the game draws as before.
     RenderChoices(RenderChoices),
+    /// The user restarted the scene: before its next frame the game removes the spawn of the
+    /// scene of Play and spawns this scene, the scene of the editor as it is, in its place
+    /// (REQ-CORE-025). The game's resources, the other scenes that it loaded and the
+    /// entities that it made in code stay. A scene that cannot be spawned is a warning on
+    /// its output, and the world stays as it was.
+    Restart(Box<SceneDocument>),
 }
 
 /// A message from the game to the editor.
@@ -166,6 +177,8 @@ pub enum ToEditor {
 mod add_remove_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod restart_tests;
 #[cfg(test)]
 mod settings_tests;
 #[cfg(all(test, target_os = "macos"))]

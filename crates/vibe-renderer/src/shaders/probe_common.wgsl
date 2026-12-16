@@ -1,5 +1,8 @@
 // What all shaders with probes have in common. They declare
-// `var<uniform> probe_grid: ProbeGrid`.
+// `var<uniform> probe_grid: ProbeGrid` and `var<storage, read> probe_volumes:
+// array<ProbeVolume>`, the volumes in the order in which they are read (ADR-0119). The volumes
+// are not part of the uniform: read from a uniform with an index that changes, they cost a
+// surface far more than from a storage buffer.
 
 struct ProbeGrid {
     // Cell of the first probe, in units of the spacing.
@@ -20,6 +23,32 @@ struct ProbeGrid {
     // probe measured after the change. They count the measurements of each probe.
     measured: u32,
     scene_first: u32,
+    // Probes of the volumes, which come before those of the grid in the order of measuring,
+    // and the number of volumes.
+    volume_probes: u32,
+    volume_count: u32,
+}
+
+// A box in which probes lie closer together than in the grid (ADR-0119).
+struct ProbeVolume {
+    // Place of the probe of cell 0, in world units.
+    origin: vec3<f32>,
+    spacing: f32,
+    count: vec3<i32>,
+    // Index of its first probe in the buffers.
+    first_probe: u32,
+    // The box in which it counts fully.
+    low: vec3<f32>,
+    high: vec3<f32>,
+}
+
+// Where a probe stands, in the grid or in a volume.
+struct ProbePlace {
+    // Place of the probe of cell 0: of the world for the grid, of its volume for a volume.
+    origin: vec3<f32>,
+    spacing: f32,
+    // The cell that it stands for: in the world for the grid, in its volume for a volume.
+    cell: vec3<i32>,
 }
 
 struct ProbeState {
@@ -41,12 +70,17 @@ const PROBE_COLUMNS: u32 = 64u;
 const TOUCHING: f32 = 1e-6;
 // The bits of the epoch in the flags of a probe.
 const EPOCH_MASK: u32 = 0xfffffffu;
+// Volumes that are read at once (`MAX_VOLUMES`, `gi/volumes.rs`).
+const MAX_PROBE_VOLUMES: u32 = 8u;
+// Index of the first probe of the volumes in the buffers: after all probes that a grid can
+// have (`MAX_PROBES`, `gi/grid.rs`).
+const VOLUME_PROBES_FROM: u32 = 4096u;
 // How often a probe counts as measured after the light changed. It goes on from what it
 // knew, but follows the new light quickly.
 const SAMPLES_AFTER_CHANGE: f32 = 4.0;
 
-/// The cell that a probe stands for, while the grid is where it is. Cells keep their place
-/// in the buffers while the grid moves with the camera.
+/// The cell that a probe of the grid stands for, while the grid is where it is. Cells keep
+/// their place in the buffers while the grid moves with the camera.
 fn cell_of_probe(index: u32) -> vec3<i32> {
     let count = probe_grid.count;
     let i = i32(index);
@@ -55,13 +89,67 @@ fn cell_of_probe(index: u32) -> vec3<i32> {
     return first + (((wrapped - first) % count) + count) % count;
 }
 
+/// Where a probe stands: in the grid, or in the volume whose probes it is one of.
+fn probe_place(index: u32) -> ProbePlace {
+    if index < VOLUME_PROBES_FROM {
+        let cell = cell_of_probe(index);
+        return ProbePlace(vec3<f32>(0.0), probe_grid.spacing, cell);
+    }
+    for (var v = 0u; v < min(probe_grid.volume_count, MAX_PROBE_VOLUMES); v = v + 1u) {
+        let volume = probe_volumes[v];
+        let count = volume.count;
+        let i = i32(index) - i32(volume.first_probe);
+        if i >= 0 && i < count.x * count.y * count.z {
+            let cell = vec3<i32>(i % count.x, (i / count.x) % count.y, i / (count.x * count.y));
+            return ProbePlace(volume.origin, volume.spacing, cell);
+        }
+    }
+    return ProbePlace(vec3<f32>(0.0), probe_grid.spacing, vec3<i32>(-1));
+}
+
+/// Where a probe is, moved by `offset` cells from the middle of its cell.
+fn probe_position(place: ProbePlace, offset: vec3<f32>) -> vec3<f32> {
+    return place.origin + (vec3<f32>(place.cell) + offset) * place.spacing;
+}
+
+/// All probes that are measured: those of the volumes and those of the grid.
+fn measured_probes() -> u32 {
+    let count = probe_grid.count;
+    return u32(count.x * count.y * count.z) + probe_grid.volume_probes;
+}
+
+/// The probe at a place in the order of measuring: first those of the volumes, then those of
+/// the grid.
+fn probe_in_order(order: u32) -> u32 {
+    if order < probe_grid.volume_probes {
+        return VOLUME_PROBES_FROM + order;
+    }
+    return order - probe_grid.volume_probes;
+}
+
+/// The place of a probe in the order of measuring.
+fn order_of_probe(index: u32) -> u32 {
+    if index >= VOLUME_PROBES_FROM {
+        return index - VOLUME_PROBES_FROM;
+    }
+    return index + probe_grid.volume_probes;
+}
+
+/// How much a volume counts at a place: fully inside its box, and less over one of its cells
+/// outside, on each axis (Majercik et al. 2021, section 7.3).
+fn probe_volume_weight(volume: ProbeVolume, position: vec3<f32>) -> f32 {
+    let outside = max(max(volume.low - position, position - volume.high), vec3<f32>(0.0));
+    let each = clamp(1.0 - outside / volume.spacing, vec3<f32>(0.0), vec3<f32>(1.0));
+    return each.x * each.y * each.z;
+}
+
 /// Whether a probe begins anew in this measurement: it was measured for another cell, or
 /// before the scene of the rays changed, or never. It then forgets its place, its light and
 /// its depths, so that what it measures depends on the scene as it is, and not on the scenes
 /// that it saw while the content arrived (issue #892).
 fn begins_anew(state: ProbeState, index: u32) -> bool {
     let since = ((state.flags >> 4u) - probe_grid.scene_epoch) & EPOCH_MASK;
-    return any(state.cell != cell_of_probe(index)) || since > EPOCH_MASK / 2u;
+    return any(state.cell != probe_place(index).cell) || since > EPOCH_MASK / 2u;
 }
 
 /// How often a probe was measured, as far as that is still true.
@@ -79,8 +167,8 @@ fn valid_samples(state: ProbeState, index: u32) -> f32 {
 /// probes are measured in turn from `scene_first` on, so this does not depend on the frame in
 /// which the scene changed, nor on changes of the light.
 fn measurement(index: u32) -> u32 {
-    let probes = u32(probe_grid.count.x * probe_grid.count.y * probe_grid.count.z);
-    let order = (index + probes - probe_grid.scene_first % probes) % probes;
+    let probes = measured_probes();
+    let order = (order_of_probe(index) + probes - probe_grid.scene_first % probes) % probes;
     if probe_grid.measured <= order {
         return 0u;
     }

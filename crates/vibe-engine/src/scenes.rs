@@ -380,6 +380,42 @@ pub(crate) fn do_scene_requests(world: &mut World) {
     world.insert_resource(scenes);
 }
 
+/// Spawns `scene` in place of the scene that was given to `Game` (REQ-CORE-025): the spawn
+/// of [`Scenes::initial`] is removed when it is loaded, and `scene` is spawned as the new
+/// state of that request. The scene is checked first, so that one that cannot be spawned
+/// leaves the world as it was. Every other scene, every entity that the game made in code,
+/// also under an entity of the scene, and every resource stay; the settings of the scene
+/// are put into their resources as a spawn puts them. Gives the handle of the new spawn.
+pub(crate) fn restart_initial_scene(
+    world: &mut World,
+    scene: SceneDocument,
+) -> Result<SceneHandle, Arc<SceneError>> {
+    SceneSpawner::check(world, &scene).map_err(Arc::new)?;
+    let mut scenes = world.remove_resource::<Scenes>().unwrap_or_default();
+    let initial = scenes.initial.unwrap_or_else(|| {
+        scenes.next += 1;
+        SceneRequest(scenes.next)
+    });
+    if let Some(SceneState::Loaded(handle)) = scenes.states.get(&initial) {
+        // The handle is of this world and was not removed, so this does not fail.
+        if let Err(error) = SceneSpawner::despawn(world, *handle) {
+            log::warn!("{error}");
+        }
+    }
+    let spawned = spawn_document(world, scene).map_err(Arc::new);
+    let state = match &spawned {
+        Ok(handle) => SceneState::Loaded(*handle),
+        Err(error) => SceneState::Failed(Arc::clone(error)),
+    };
+    scenes.initial = Some(initial);
+    scenes.states.insert(initial, state);
+    world.insert_resource(scenes);
+    if spawned.is_ok() {
+        world.remove_resource::<InitialSceneError>();
+    }
+    spawned
+}
+
 /// Loads the scene of `Game`, and gives its failure as the resource [`InitialSceneError`].
 pub(crate) fn load_initial_scene(world: &mut World) {
     do_scene_requests(world);

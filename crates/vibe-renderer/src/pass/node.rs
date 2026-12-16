@@ -14,6 +14,7 @@ use super::frame_settings::FrameSettings;
 use super::kept_bind_groups::KeptBindGroups;
 use super::outputs::PassOutputs;
 use super::targets::TargetViews;
+use crate::gi::VolumePlace;
 use crate::objects::{CameraLists, ObjectTable};
 use crate::reflection_probes::ProbeScene;
 use crate::sky::AirSource;
@@ -122,6 +123,8 @@ pub struct PassResources {
     pub light_version: u64,
     /// The reflection probes of the scene (ADR-0095).
     pub reflection_probes: ProbeScene,
+    /// The volumes of light probes of the scene (ADR-0119).
+    pub probe_volumes: Arc<[VolumePlace]>,
     /// Camera view matrix for effects that need camera-space transforms.
     pub camera_view: glam::Mat4,
     /// Camera projection matrix for depth conversions.
@@ -183,6 +186,7 @@ impl Default for PassResources {
             camera_lists: Arc::default(),
             light_version: 0,
             reflection_probes: ProbeScene::default(),
+            probe_volumes: Arc::new([]),
             camera_view: glam::Mat4::IDENTITY,
             camera_projection: glam::Mat4::IDENTITY,
             camera_projection_unjittered: glam::Mat4::IDENTITY,

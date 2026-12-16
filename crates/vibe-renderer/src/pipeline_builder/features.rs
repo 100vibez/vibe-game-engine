@@ -5,6 +5,7 @@ use super::background::Background;
 use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
+use super::local::LocalContrast;
 use super::post::{
     AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
 };
@@ -20,8 +21,8 @@ use crate::game_feature::{Added, GameFeature, Point};
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
-    Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
+    Occlusion, Smoothing, SunShadows, Surface, Transparent,
 };
 
 /// The features of the frame, in the order in which they add their passes.
@@ -37,6 +38,8 @@ pub struct FrameFeatures {
     /// The reflection probes, from [`Self::draw_reflection_probes`] on.
     reflection_probes: Option<ReflectionProbes>,
     draws_reflection_probes: bool,
+    /// Whether surfaces read volumes of probes, from [`Self::read_probe_volumes`] on.
+    reads_probe_volumes: bool,
     /// The air between the camera and the surfaces, when a lit surface reads it.
     air: Option<AirVolume>,
     /// In the place of the surface, when no solid objects are drawn.
@@ -56,6 +59,7 @@ pub struct FrameFeatures {
     draws_world_text: bool,
     smoothing: Option<SmoothingAndScale>,
     exposure: Option<AdaptingExposure>,
+    local_exposure: Option<LocalContrast>,
     bloom: Option<Glow>,
     debug_views: Option<DebugViews>,
     tonemapping: Option<ToneCurve>,
@@ -79,6 +83,12 @@ impl FrameFeatures {
     /// there. A scene without a probe does not pay for them (ADR-0095).
     pub fn draw_reflection_probes(&mut self) -> bool {
         !std::mem::replace(&mut self.draws_reflection_probes, true)
+    }
+
+    /// Puts the reading of volumes of probes into the shader of surfaces, and returns whether
+    /// it was not there. A scene without a volume does not pay for it (ADR-0119).
+    pub fn read_probe_volumes(&mut self) -> bool {
+        !std::mem::replace(&mut self.reads_probe_volumes, true)
     }
 
     /// Puts the pass for texts in the world into the frames that are put together from now on,
@@ -110,16 +120,29 @@ impl FrameFeatures {
                 Exposure::Fixed => None,
             },
         );
+        let local = match config.local_exposure {
+            LocalExposure::BilateralGrid(settings) => Some(settings),
+            LocalExposure::None => None,
+        };
+        set(&mut self.local_exposure, local.map(|_| ()));
         let bloom = match config.bloom {
             Bloom::Glow(settings) => Some(settings),
             Bloom::None => None,
         };
         set(&mut self.bloom, bloom);
         set(&mut self.debug_views, config.debug.mode);
+        // A debug view replaces the picture after bloom; the glow of the scene stays out of it.
+        let glow = if config.debug.mode.is_some() {
+            0.0
+        } else {
+            bloom.unwrap_or_default().intensity
+        };
         let tone = ToneSettings {
             curve: config.tonemapping,
-            bloom_intensity: bloom.unwrap_or_default().intensity,
+            bloom_intensity: glow,
+            bloom_levels: bloom.unwrap_or_default().mip_levels,
             exposure: config.output.exposure,
+            local,
         };
         set(&mut self.tonemapping, Some(tone));
         set(
@@ -195,9 +218,11 @@ impl FrameFeatures {
     /// surfaces, and read by every lit one.
     fn update_reflection_probes(&mut self, config: &RenderConfig, solid: bool) -> SurfaceShader {
         let probes = self.draws_reflection_probes && solid;
+        let base = surface_shader(config);
         let shader = SurfaceShader {
             reflection_probes: probes,
-            ..surface_shader(config)
+            probe_volumes: base.probes && self.reads_probe_volumes,
+            ..base
         };
         set(&mut self.reflection_probes, probes.then_some(shader));
         shader
@@ -249,6 +274,7 @@ impl FrameFeatures {
         let post = [
             chosen(&mut self.smoothing),
             chosen(&mut self.exposure),
+            chosen(&mut self.local_exposure),
             chosen(&mut self.bloom),
             chosen(&mut self.debug_views),
             chosen(&mut self.tonemapping),
@@ -334,6 +360,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
         // A version of the game delivers the same texture as the engine's.
         occlusion: config.occlusion != Occlusion::None,
         probes: config.indirect_light == IndirectLight::Probes,
+        probe_volumes: false,
         air: matches!(config.aerial_perspective, AerialPerspective::Volume(_)),
         reflection_probes: false,
     }

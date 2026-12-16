@@ -126,6 +126,7 @@ ICONS = [
     ("PAUSE", "pause", "Pause"),
     ("STEP", "skip-forward", "Step one frame"),
     ("STOP", "stop", "Stop"),
+    ("RESTART", "arrow-counter-clockwise", "Restart the scene of the game"),
     "Viewport",
     ("SELECT_TOOL", "cursor", "The select tool"),
     ("MOVE_TOOL", "arrows-out-cardinal", "The move tool"),

@@ -160,6 +160,7 @@ These buttons in the middle of the [top bar](user-interface.md#top-bar), and the
 | Play | Takes a copy of the active scene, its selection and the camera. Play turns orange and cannot be pressed again, and an orange frame around the viewport says "Playing". When the project names the program of its game, Play writes the scene as it is, saved or not, into `.vibe/Play/` of the project, has Cargo build a package, runs the program to write `Components.vtypes` when the program changed since it last wrote them, and then runs it on that scene |
 | Pause | Pause turns orange and the frame says "Paused"; a second click resumes. Disabled while the program of the game runs: it cannot be paused from the editor |
 | Stop | Ends the program of the game, puts the copy back and returns to editing: the frame goes away |
+| Restart Scene | While the game plays in the Viewport (Ctrl+Shift+F5): the game removes the entities of the scene and spawns the scene again, as it is in the editor with the changes made during Play, in milliseconds and without a new Play. The game keeps what it made itself: its resources and the entities that its code spawned |
 
 The project file names the program in its section `[game]`, either a Cargo package or a built program:
 

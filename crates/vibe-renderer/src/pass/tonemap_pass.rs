@@ -29,10 +29,14 @@
 //!
 //! - Writes directly to the surface view for final display
 
+mod local;
+
 use std::sync::Arc;
 
 use wgpu::{Buffer, Device, Queue, TextureFormat, TextureView};
 
+use self::local::LocalToneMapping;
+use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::Tonemapping;
 use crate::tonemapping::{ToneMappingMode, ToneMappingPipeline, ToneMappingUniform};
 
@@ -62,8 +66,10 @@ pub struct TonemapPass {
     exposure: f32,
     /// Current gamma value.
     gamma: f32,
-    /// Current bloom intensity.
+    /// Current bloom intensity: the part of the light that each level spreads.
     bloom_intensity: f32,
+    /// The levels of bloom that its texture adds up.
+    bloom_levels: u32,
     /// Output texture format.
     output_format: TextureFormat,
     /// Leaves the light as it is, for when there is no automatic exposure.
@@ -74,6 +80,8 @@ pub struct TonemapPass {
     width: u32,
     /// Current height.
     height: u32,
+    /// The pipeline with local exposure, and its settings, when the frame has it.
+    local: Option<(LocalToneMapping, LocalExposureSettings)>,
 }
 
 impl TonemapPass {
@@ -106,11 +114,13 @@ impl TonemapPass {
             exposure: 1.0,
             gamma: 2.2,
             bloom_intensity: 1.0,
+            bloom_levels: 1,
             output_format,
             no_exposure: create_exposure_buffer(device),
             fallback_bloom_view: Some(Arc::new(fallback_bloom_view)),
             width: 0,
             height: 0,
+            local: None,
         }
     }
 
@@ -222,14 +232,43 @@ impl TonemapPass {
         self.uniform.set_gamma(gamma);
     }
 
-    /// Sets the bloom intensity.
+    /// Sets the part of the light that each level of bloom spreads (ADR-0126).
     ///
     /// # Arguments
     ///
-    /// * `intensity` - Bloom effect multiplier (0.0 to 2.0)
+    /// * `intensity` - The part of each level, 0.04 by default
     pub fn set_bloom_intensity(&mut self, intensity: f32) {
         self.bloom_intensity = intensity;
-        self.uniform.set_bloom_intensity(intensity);
+        self.write_bloom();
+    }
+
+    /// Sets the number of levels of bloom that its texture adds up.
+    pub fn set_bloom_levels(&mut self, levels: u32) {
+        self.bloom_levels = levels.max(1);
+        self.write_bloom();
+    }
+
+    /// The tone mapping mixes the average of the levels into the picture, with the weight of
+    /// all of them, so that the glow takes its light from the picture and adds none.
+    fn write_bloom(&mut self) {
+        let levels = self.bloom_levels as f32;
+        let weight = (self.bloom_intensity * levels).clamp(0.0, 1.0);
+        self.uniform.set_bloom_intensity(weight);
+        self.uniform.bloom_scale = 1.0 / levels;
+    }
+
+    /// Draws with local exposure, from the grid that the pass of local exposure makes in
+    /// each frame (ADR-0125).
+    pub fn use_local_exposure(&mut self, device: &Device) {
+        let pipeline = LocalToneMapping::new(device, &self.pipeline, self.output_format);
+        self.local = Some((pipeline, LocalExposureSettings::default()));
+    }
+
+    /// Sets how local exposure treats bright regions, when the pass draws with it.
+    pub fn set_local_exposure(&mut self, settings: LocalExposureSettings) {
+        if let Some((_, kept)) = self.local.as_mut() {
+            *kept = settings;
+        }
     }
 
     /// Returns the current exposure value.
@@ -327,9 +366,19 @@ impl Node for TonemapPass {
             exposure,
         );
 
-        // Render tonemapping directly to surface
-        self.pipeline.render(ctx.encoder, &bind_group, output_view);
-
+        let Some((local, settings)) = self.local.as_ref() else {
+            // Render tonemapping directly to surface
+            self.pipeline.render(ctx.encoder, &bind_group, output_view);
+            return Ok(());
+        };
+        let grids = resources.outputs.borrow().local_exposure.clone();
+        let (grid, wide) =
+            grids.ok_or_else(|| NodeError::MissingResource("local_exposure".into()))?;
+        local.write(ctx.queue, *settings);
+        let local_group = local.bind_group(ctx.bind_groups, &grid, &wide);
+        let groups = [&bind_group, &local_group];
+        self.pipeline
+            .render_with(ctx.encoder, local.pipeline(), &groups, output_view);
         Ok(())
     }
 }

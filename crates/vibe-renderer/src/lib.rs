@@ -41,6 +41,7 @@ mod kept_buffer;
 mod light;
 mod light_clusters;
 mod light_uniform;
+mod local_exposure;
 pub mod local_shadows;
 pub mod pass;
 mod pbr;
@@ -84,11 +85,13 @@ pub use error::{RenderError, SurfaceError};
 pub use feature::{Reads, RenderFeature};
 pub use fixed_view::FixedView;
 pub use game_feature::{Added, GameFeature, Point};
+pub use gi::{ProbeVolume, VolumePlace};
 pub use light::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 pub use light_clusters::{ClusterUniform, LightClusters};
 pub use light_uniform::{
     DirectionalLightUniform, LampUniform, Lighting, LightingUniform, MAX_DIRECTIONAL_LIGHTS,
 };
+pub use local_exposure::LocalExposureSettings;
 pub use material::{
     Material, MaterialTextures, ModelUniform, TextureFlags, TextureMapping, UnlitModelUniform,
 };
@@ -124,8 +127,8 @@ pub use pipeline_config::{
 };
 pub use render_choices::{ExposureChoice, Quality, RenderChoices, SmoothingChoice};
 pub use slots::{
-    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, Occlusion,
-    Reflections, Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ContactShadows, Exposure, IndirectLight, LampShadows, LocalExposure,
+    Occlusion, Reflections, Smoothing, SunShadows, Surface, Transparent,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

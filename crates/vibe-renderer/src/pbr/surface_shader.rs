@@ -33,6 +33,8 @@ pub struct SurfaceShader {
     pub occlusion: bool,
     /// Probes of indirect light.
     pub probes: bool,
+    /// Volumes of probes, read before the grid (ADR-0119). Only with `probes`.
+    pub probe_volumes: bool,
     /// The volume of the air between the camera and the surfaces.
     pub air: bool,
     /// Reflection probes, which cover the mirrored sky inside their boxes (ADR-0095).
@@ -100,8 +102,16 @@ impl SurfaceShader {
     fn optional_parts(self) -> Vec<Cow<'static, str>> {
         let mut parts = Vec::new();
         if self.probes {
+            parts.push(shader_file!("surface/indirect_probes.wgsl"));
+            if self.probe_volumes {
+                parts.extend([
+                    shader_file!("surface/indirect_probe_volumes.wgsl"),
+                    shader_file!("probes_volumes.wgsl"),
+                ]);
+            } else {
+                parts.push(shader_file!("probes_grid.wgsl"));
+            }
             parts.extend([
-                shader_file!("surface/indirect_probes.wgsl"),
                 shader_file!("probes.wgsl"),
                 shader_file!("probe_common.wgsl"),
             ]);
@@ -144,8 +154,8 @@ impl SurfaceShader {
     }
 
     /// The bindings of group 6: fog (0), ambient occlusion (1), the shadows of lamps (2, 3
-    /// and 9), the probes (4 to 8), the volume of the air (10, 11) and the reflection probes
-    /// (12 to 14).
+    /// and 9), the probes (4 to 8) and their volumes (15), the volume of the air (10, 11) and
+    /// the reflection probes (12 to 14).
     #[must_use]
     pub fn effect_entries(self) -> Vec<BindGroupLayoutEntry> {
         let mut entries = vec![entry(0, UNIFORM)];
@@ -163,6 +173,9 @@ impl SurfaceShader {
             entries.push(entry(6, texture(FILTERED, D2)));
             entries.push(entry(7, texture(FILTERED, D2)));
             entries.push(entry(8, FILTERING));
+        }
+        if self.probes && self.probe_volumes {
+            entries.push(entry(15, STORAGE));
         }
         if self.air {
             entries.push(entry(10, texture(FILTERED, D3)));
@@ -230,9 +243,9 @@ mod tests {
         SurfaceEntry::Text,
     ];
 
-    /// All 128 choices.
+    /// All 256 choices.
     fn every_key() -> impl Iterator<Item = SurfaceShader> {
-        (0..128_u8).map(|bits| SurfaceShader {
+        (0..=255_u8).map(|bits| SurfaceShader {
             sun_shadows: bits & 1 != 0,
             lamp_shadows: bits & 2 != 0,
             contact_shadows: bits & 4 != 0,
@@ -240,6 +253,7 @@ mod tests {
             probes: bits & 16 != 0,
             air: bits & 32 != 0,
             reflection_probes: bits & 64 != 0,
+            probe_volumes: bits & 128 != 0,
         })
     }
 
