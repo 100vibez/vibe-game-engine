@@ -10,9 +10,10 @@ use std::sync::Arc;
 use vibe_renderer::{BoxBorder, BoxDraw, ScreenBoxes, TextDraw, TextLook};
 use vibe_text::TextLayout;
 
-use super::{describe, encode_color, layers, FrameText, Gpu};
+use super::view_menus::ViewMenus;
+use super::{describe, encode_color, encode_colors, layers, FrameText, Gpu};
 use crate::render::extraction::ExtractedMenu;
-use crate::ui::{BoxLook, Menu, MenuItem, MenuLayout, MenuState, Rect, ScreenArea};
+use crate::ui::{BoxLook, Menu, MenuArea, MenuItem, MenuLayout, MenuState, Rect, ScreenArea};
 
 /// A text of a menu, laid out, and where it is drawn.
 pub(super) struct PlacedText {
@@ -25,6 +26,16 @@ pub(super) struct PlacedText {
 pub(super) struct MenuPart {
     pub(super) boxes: Vec<BoxDraw>,
     pub(super) texts: Vec<PlacedText>,
+    /// The pixels of the area that a length of the look has.
+    scale: f32,
+}
+
+impl MenuPart {
+    /// The shadows, outlines and glyphs of the texts.
+    pub(super) fn text_draws(&self) -> Vec<TextDraw<'_>> {
+        let texts = self.texts.iter();
+        texts.flat_map(|text| text.draws(self.scale)).collect()
+    }
 }
 
 impl PlacedText {
@@ -42,22 +53,13 @@ impl PlacedText {
 }
 
 impl FrameText {
-    /// Lays out a menu on a target of `target` pixels. Its texts use the layouts of the texts
-    /// of the scene, so a text that did not change is not laid out again.
-    pub(super) fn lay_out_menu(
-        &mut self,
-        shown: &ExtractedMenu,
-        target: [u32; 2],
-        scale: f32,
-    ) -> MenuPart {
+    /// Lays out a menu in an area: the target, or the picture of the fixed view. Its texts use
+    /// the layouts of the texts of the scene, so a text that did not change is not laid out
+    /// again.
+    pub(super) fn lay_out_menu(&mut self, shown: &ExtractedMenu, area: ScreenArea) -> MenuPart {
         let menu: &Menu = &shown.menu.text;
-        let layout = MenuLayout::of(
-            menu,
-            ScreenArea {
-                size: target,
-                scale,
-            },
-        );
+        let scale = area.scale;
+        let layout = MenuLayout::of(menu, area);
         let mut boxes = vec![box_of(layout.panel, &menu.look.panel, scale)];
         let mut texts = Vec::with_capacity(menu.items.len());
         for (index, (item, rect)) in menu.items.iter().zip(&layout.items).enumerate() {
@@ -75,7 +77,36 @@ impl FrameText {
                 position,
             });
         }
-        MenuPart { boxes, texts }
+        MenuPart {
+            boxes,
+            texts,
+            scale,
+        }
+    }
+
+    /// Draws the menus in the pixels of the view on its picture, which is shown where the
+    /// area is in a window of `window` pixels. With no such menu, the picture is not shown.
+    pub(super) fn prepare_view_menus(
+        &mut self,
+        gpu: Gpu<'_>,
+        (area, window): (MenuArea, [u32; 2]),
+        menus: &[MenuPart],
+        encode: bool,
+    ) {
+        if menus.is_empty() {
+            if let Some(view) = &mut self.view_menus {
+                view.hide();
+            }
+            return;
+        }
+        let (texts, boxes) = menu_draws(menus, encode);
+        let texts: Vec<&[TextDraw<'_>]> = texts.iter().map(Vec::as_slice).collect();
+        let boxes: Vec<&[BoxDraw]> = boxes.iter().map(Vec::as_slice).collect();
+        let format = self.format;
+        let view = self
+            .view_menus
+            .get_or_insert_with(|| ViewMenus::new(gpu.0, format));
+        view.prepare(gpu, &mut self.fonts, (area, window), (&texts, &boxes));
     }
 
     /// Sends the boxes of the menus to the GPU, one part for each menu. The object that draws
@@ -105,9 +136,13 @@ impl FrameText {
 }
 
 impl FrameText {
-    /// Draws the texts of the scene, then the boxes and the texts of each menu.
+    /// Draws the texts of the scene, then the picture of the menus in the pixels of the view,
+    /// then the boxes and the texts of each other menu.
     fn draw_parts(&self, pass: &mut wgpu::RenderPass<'_>) {
         self.screen.draw_part(pass, 0);
+        if let Some(view) = &self.view_menus {
+            view.draw(pass);
+        }
         for part in 0..self.menu_parts {
             if let Some(boxes) = &self.boxes {
                 boxes.draw_part(pass, part);
@@ -166,8 +201,23 @@ fn centred(rect: Rect, size: (f32, f32)) -> [f32; 2] {
     ]
 }
 
+/// The texts and the boxes of each menu, encoded for a target that does not do it when
+/// `encode`.
+pub(super) fn menu_draws(
+    menus: &[MenuPart],
+    encode: bool,
+) -> (Vec<Vec<TextDraw<'_>>>, Vec<Vec<BoxDraw>>) {
+    let mut texts: Vec<Vec<TextDraw<'_>>> = menus.iter().map(MenuPart::text_draws).collect();
+    let mut boxes: Vec<Vec<BoxDraw>> = menus.iter().map(|menu| menu.boxes.clone()).collect();
+    if encode {
+        texts.iter_mut().flatten().for_each(encode_colors);
+        boxes.iter_mut().flatten().for_each(encode_box_colors);
+    }
+    (texts, boxes)
+}
+
 /// Encodes the colours of boxes for a target that does not do it.
-pub(super) fn encode_box_colors(draw: &mut BoxDraw) {
+fn encode_box_colors(draw: &mut BoxDraw) {
     encode_color(&mut draw.color);
     if let Some(border) = &mut draw.border {
         encode_color(&mut border.color);

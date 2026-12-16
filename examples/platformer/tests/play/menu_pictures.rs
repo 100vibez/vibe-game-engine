@@ -1,15 +1,17 @@
 //! The title screen and the pause menu as a player sees them, in a window of 1920 × 1080,
-//! where a pixel of the pictures is a square of 4 × 4. The pictures are written to
-//! `target/platformer/` for a look. Without a GPU the test is skipped, unless
+//! where a pixel of the pictures is a square of 4 × 4, and the title screen also in one of
+//! 1440 × 810, where it is 3 × 3. The menus are in the pixels of the view. The pictures are
+//! written to `target/platformer/` for a look. Without a GPU the test is skipped, unless
 //! `VIBE_REQUIRE_GPU` is set.
 
 use image::{Rgba, RgbaImage};
 use platformer::camera::{Drift, DRIFT_SECONDS};
 use platformer::menus::{HelpLine, PauseMenu, TitleScreen};
 use platformer::pixel_look::{linear, DIM};
+use platformer::VIEW;
 use vibe_engine::prelude::*;
 use vibe_engine::render::{HeadlessRenderer, ScreenSize};
-use vibe_engine::ui::{MenuLayout, Rect, ScreenArea};
+use vibe_engine::ui::{MenuArea, MenuLayout, Rect, ScreenArea};
 
 use crate::common::{hold, loaded, on_title, tap};
 use crate::picture::{folder, renderer_with};
@@ -17,6 +19,10 @@ use crate::picture::{folder, renderer_with};
 const WINDOW: ScreenSize = ScreenSize {
     width: 1920,
     height: 1080,
+};
+const SMALLER: ScreenSize = ScreenSize {
+    width: 1440,
+    height: 810,
 };
 
 /// The colours of the menus, as the screen shows them.
@@ -34,19 +40,13 @@ fn the_title_screen_while_the_camera_drifts() {
     for (index, seconds) in times.into_iter().enumerate() {
         app.world_mut().resource_mut::<Drift>().0 = seconds;
         let name = format!("title-screen-{index}");
-        let Some((scene, title)) = draw(&mut app, &name) else {
+        let Some((scene, title)) = draw(&mut app, WINDOW, &name) else {
             return;
         };
-        // On the panels only their own colours: the level does not show through, and the
-        // letters have no blurred pixels.
-        let card = panel::<TitleScreen>(&mut app);
-        let letters = expect_only_menu_colours(&title, card);
+        let letters = expect_title(&mut app, &title, WINDOW);
         assert!(letters > 4000, "{name}: {letters} pixels of letters");
-        expect_only_menu_colours(&title, panel::<HelpLine>(&mut app));
-        let buttons = layout::<TitleScreen>(&mut app);
-        expect_button(&title, buttons[1], LIT, LIT_LETTERS);
-        expect_button(&title, buttons[2], SHADOW, LETTERS);
         // Around the panels the level is seen as it is.
+        let card = panel::<TitleScreen>(&mut app, WINDOW);
         let beside = (card.x as u32 - 8, card.y as u32 + 8);
         let (there, level) = (
             title.get_pixel(beside.0, beside.1),
@@ -57,16 +57,59 @@ fn the_title_screen_while_the_camera_drifts() {
 }
 
 #[test]
+fn the_title_screen_in_a_window_of_1440_by_810() {
+    let mut app = on_title();
+    let Some((_, large)) = draw(&mut app, WINDOW, "title-screen-0") else {
+        return;
+    };
+    let (_, small) = draw(&mut app, SMALLER, "title-screen-0").expect("a GPU");
+    let large = expect_title(&mut app, &large, WINDOW);
+    // Every pixel of the letters is 3 × 3 pixels of the screen, not 4 × 4.
+    assert_eq!(9 * large, 16 * expect_title(&mut app, &small, SMALLER));
+}
+
+/// Checks the title screen in a window: every pixel of the pictures is a square of one
+/// colour, on the panels only their own colours, so the level does not show through and the
+/// letters have no blurred pixels, and the buttons. Gives the number of pixels of letters.
+fn expect_title(app: &mut App, title: &RgbaImage, window: ScreenSize) -> usize {
+    expect_whole_pixels(title, window);
+    let card = panel::<TitleScreen>(app, window);
+    let letters = expect_only_menu_colours(title, card);
+    expect_only_menu_colours(title, panel::<HelpLine>(app, window));
+    let buttons = layout::<TitleScreen>(app, window);
+    let unit = unit_of(window);
+    expect_button(title, buttons[1], unit, [LIT, LIT_LETTERS]);
+    expect_button(title, buttons[2], unit, [SHADOW, LETTERS]);
+    letters
+}
+
+/// How many pixels of the screen a pixel of the pictures is in a window.
+fn unit_of(window: ScreenSize) -> u32 {
+    (window.width / VIEW.0).min(window.height / VIEW.1)
+}
+
+/// Checks that each pixel of the view is a square of pixels of the screen of one colour. The
+/// view fills these windows.
+fn expect_whole_pixels(picture: &RgbaImage, window: ScreenSize) {
+    let unit = unit_of(window);
+    for (x, y, pixel) in picture.enumerate_pixels() {
+        let corner = picture.get_pixel(x - x % unit, y - y % unit);
+        assert_eq!(pixel, corner, "{x}, {y}");
+    }
+}
+
+#[test]
 fn the_pause_menu_over_the_level() {
     let mut app = loaded();
     hold(&mut app, &["ArrowRight"], 50);
     tap(&mut app, KeyCode::Escape);
     tap(&mut app, KeyCode::ArrowDown);
-    let Some((scene, paused)) = draw(&mut app, "pause-menu") else {
+    let Some((scene, paused)) = draw(&mut app, WINDOW, "pause-menu") else {
         return;
     };
-    let items = layout::<PauseMenu>(&mut app);
-    let panel = panel::<PauseMenu>(&mut app);
+    expect_whole_pixels(&paused, WINDOW);
+    let items = layout::<PauseMenu>(&mut app, WINDOW);
+    let panel = panel::<PauseMenu>(&mut app, WINDOW);
     // Outside the panel the picture of the level stays as it was, half covered by the dark
     // layer; inside it only the colours of the menu.
     for (x, y, pixel) in paused.enumerate_pixels() {
@@ -83,9 +126,9 @@ fn the_pause_menu_over_the_level() {
     }
     assert_eq!(*paused.get_pixel(left + 4, top + 40), BACK);
     // Restart has the focus, Resume and the way to the title do not.
-    expect_button(&paused, items[2], LIT, LIT_LETTERS);
-    expect_button(&paused, items[1], SHADOW, LETTERS);
-    expect_button(&paused, items[3], SHADOW, LETTERS);
+    expect_button(&paused, items[2], 4, [LIT, LIT_LETTERS]);
+    expect_button(&paused, items[1], 4, [SHADOW, LETTERS]);
+    expect_button(&paused, items[3], 4, [SHADOW, LETTERS]);
 }
 
 /// Checks that a panel shows only the colours of the menus, and gives the number of pixels
@@ -103,12 +146,14 @@ fn expect_only_menu_colours(picture: &RgbaImage, panel: Rect) -> usize {
     letters
 }
 
-/// Checks a button: its border of 4 pixels, its colour inside, and letters on it.
-fn expect_button(picture: &RgbaImage, rect: Rect, inside: Rgba<u8>, letters: Rgba<u8>) {
+/// Checks a button: its border of one pixel of the pictures, `unit` pixels of the screen, its
+/// colour inside, and letters on it.
+fn expect_button(picture: &RgbaImage, rect: Rect, unit: u32, [inside, letters]: [Rgba<u8>; 2]) {
     let (x, y) = (rect.x as u32, rect.y as u32);
     let border = *picture.get_pixel(x, y);
-    assert_eq!(*picture.get_pixel(x + 3, y + 3), border);
-    let found = *picture.get_pixel(x + 6, y + 6);
+    assert_eq!(*picture.get_pixel(x + unit - 1, y + unit - 1), border);
+    assert_ne!(*picture.get_pixel(x + unit, y + unit), border);
+    let found = *picture.get_pixel(x + unit + 2, y + unit + 2);
     let near = (0..3).all(|i| found[i].abs_diff(inside[i]) <= 2);
     assert!(
         near,
@@ -119,8 +164,9 @@ fn expect_button(picture: &RgbaImage, rect: Rect, inside: Rgba<u8>, letters: Rgb
         .flat_map(|x| (y..y + height).map(move |y| (x, y)))
         .filter(|&(x, y)| *picture.get_pixel(x, y) == letters)
         .count();
+    let least = 18 * (unit * unit) as usize;
     assert!(
-        on_it > 300,
+        on_it > least,
         "letters on the button at {x}, {y}: {on_it} pixels"
     );
 }
@@ -148,38 +194,49 @@ fn encode(value: f32) -> u8 {
     (value * 255.0).round() as u8
 }
 
-/// The menu with a component, laid out in [`WINDOW`].
-fn laid_out<C: Component>(app: &mut App) -> MenuLayout {
+/// The menu with a component, laid out in the view and shown in a window, in pixels of the
+/// window.
+fn laid_out<C: Component>(app: &mut App, window: ScreenSize) -> MenuLayout {
     let world = app.world_mut();
     let mut menus = world.query_filtered::<&Menu, With<C>>();
     let menu = menus.iter(world).next().expect("the menu");
-    let area = ScreenArea {
-        size: [WINDOW.width, WINDOW.height],
+    let screen = ScreenArea {
+        size: [window.width, window.height],
         scale: 1.0,
     };
-    MenuLayout::of(menu, area)
+    let view = FixedView::new(VIEW.0, VIEW.1);
+    let area = MenuArea::of(menu.units, screen, Some(view));
+    let layout = MenuLayout::of(menu, area.screen);
+    MenuLayout {
+        panel: area.to_window(layout.panel),
+        items: layout
+            .items
+            .into_iter()
+            .map(|r| area.to_window(r))
+            .collect(),
+    }
 }
 
-fn layout<C: Component>(app: &mut App) -> Vec<Rect> {
-    laid_out::<C>(app).items
+fn layout<C: Component>(app: &mut App, window: ScreenSize) -> Vec<Rect> {
+    laid_out::<C>(app, window).items
 }
 
-fn panel<C: Component>(app: &mut App) -> Rect {
-    laid_out::<C>(app).panel
+fn panel<C: Component>(app: &mut App, window: ScreenSize) -> Rect {
+    laid_out::<C>(app, window).panel
 }
 
-/// Draws the game in a window of [`WINDOW`] without its menus, and then with them,
-/// once the font is loaded, and writes both to `target/platformer/`. `None` without a GPU.
-fn draw(app: &mut App, name: &str) -> Option<(RgbaImage, RgbaImage)> {
-    app.world_mut().insert_resource(WINDOW);
+/// Draws the game in a window without its menus, and then with them, once the font is loaded,
+/// and writes the second to `target/platformer/`. `None` without a GPU.
+fn draw(app: &mut App, window: ScreenSize, name: &str) -> Option<(RgbaImage, RgbaImage)> {
+    app.world_mut().insert_resource(window);
     app.update();
-    let mut renderer = renderer_with(app, (WINDOW.width, WINDOW.height))?;
+    let mut renderer = renderer_with(app, (window.width, window.height))?;
     let scene = renderer.render(1).expect("a picture");
     copy_menus(app.world_mut(), renderer.world_mut());
     let shown = settled(&mut renderer);
     let folder = folder();
     std::fs::create_dir_all(&folder).expect("a folder for the pictures");
-    let file = folder.join(format!("{name}-1080p.png"));
+    let file = folder.join(format!("{name}-{}p.png", window.height));
     shown.save(file).expect("the picture is written");
     Some((scene, shown))
 }

@@ -6,7 +6,7 @@ use platformer::player::{self, Player};
 use platformer::sound::{Effect, Music, PAUSED_VOLUME};
 use vibe_engine::core::{MouseButton, WindowReport};
 use vibe_engine::prelude::*;
-use vibe_engine::ui::{MenuLayout, ScreenArea};
+use vibe_engine::ui::{MenuArea, MenuLayout, ScreenArea};
 use vibe_physics_2d as physics;
 
 use crate::common::{
@@ -29,15 +29,18 @@ fn focused<C: Component>(app: &mut App) -> String {
     menu.items[item].button_name().expect("a button").to_owned()
 }
 
-/// Clicks a button where the engine draws it in a window of [`SCREEN`].
+/// Clicks a button where the engine shows it in a window of [`SCREEN`], in the pixels of the
+/// view.
 fn click<C: Component>(app: &mut App, button: &str) {
     let (menu, _) = menu_of::<C>(app);
-    let area = ScreenArea {
+    let window = ScreenArea {
         size: [SCREEN.width, SCREEN.height],
         scale: 1.0,
     };
+    let view = FixedView::new(platformer::VIEW.0, platformer::VIEW.1);
+    let area = MenuArea::of(menu.units, window, Some(view));
     let index = menu.button_index(button).expect("the button");
-    let rect = MenuLayout::of(&menu, area).items[index];
+    let rect = area.to_window(MenuLayout::of(&menu, area.screen).items[index]);
     let (x, y) = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
     let left = |pressed| WindowReport::MouseButton {
         button: MouseButton::Left,

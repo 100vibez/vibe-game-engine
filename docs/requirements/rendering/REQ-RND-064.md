@@ -25,7 +25,7 @@ With a camera that fits whole pixels (REQ-RND-051), the pixels of the art are sq
 4. A camera with `PixelArtView` fits its view to the fixed view, not to the window.
 5. A window that is smaller than the view in one direction shows the whole view, made smaller by the largest factor with which it fits, with a linear filter, in the middle and with the border beside it.
 6. `CameraView` takes and gives points of the window: the ray through the middle of each pixel of the window meets the pixel of the art that is seen there, and `corner` and `size` tell where the view is in the window.
-7. Texts on the screen and menus are drawn at the size of the window, over the view and the border, as without the fixed view.
+7. Texts on the screen and menus are drawn at the size of the window, over the view and the border, as without the fixed view. A menu that a game lays out in the pixels of the view is drawn with the view instead ([REQ-UI-008](../ui/REQ-UI-008.md)).
 8. Without the fixed view nothing changes: the frames of 3D scenes have the same passes and the same counts.
 
 ## Verification

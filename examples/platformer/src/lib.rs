@@ -90,13 +90,11 @@ impl Plugin for GamePlugin {
         app.insert_resource(mode::Mode::default());
         app.insert_resource(mode::Round::default());
         app.insert_resource(camera::Drift::default());
-        app.insert_resource(pixel_look::PixelSize::default());
         app.add_startup_system(bind_keys);
         app.add_startup_system(camera::spawn_camera);
         app.add_startup_system(menus::spawn_menus);
         app.add_startup_system(sound::hold_sounds);
         let menus = (
-            pixel_look::fit_to_screen,
             menus::act_on_buttons,
             menus::pause_on_escape,
             menus::show_menus,

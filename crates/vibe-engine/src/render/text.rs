@@ -9,22 +9,29 @@ use std::sync::Arc;
 
 use vibe_assets::AssetId;
 use vibe_renderer::{
-    BoxDraw, ScreenBoxes, ScreenText, TextDraw, TextLook, TextOnScreen, TextOutline,
+    FixedView, ScreenBoxes, ScreenText, TextDraw, TextLook, TextOnScreen, TextOutline,
     TEXT_ATLAS_SIZE,
 };
 use vibe_text::{FontFile, Fonts, LayoutCache, Text, TextLayout, TextStyle};
 
-use self::menus::{encode_box_colors, MenuPart};
+use self::menus::menu_draws;
+use self::view_menus::ViewMenus;
 use self::world::WorldTexts;
 use super::extraction::{ExtractedMenu, ExtractedText, ExtractedTexts, SceneText};
 use super::RenderState;
 use crate::asset_loading::{Found, Stores};
+use crate::ui::{MenuArea, MenuUnits, ScreenArea};
 
 mod menus;
+mod view_menus;
 mod world;
 
 /// A device and its queue.
 type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
+
+/// The texts and menus of a frame, the size of its target in pixels, and the fixed view of the
+/// game if it has one.
+type Prepared = (ExtractedTexts, [u32; 2], Option<FixedView>);
 
 /// What the texts are drawn with.
 pub(crate) struct FrameText {
@@ -33,6 +40,8 @@ pub(crate) struct FrameText {
     screen: ScreenText,
     /// What draws the boxes of menus, made with the first menu.
     boxes: Option<ScreenBoxes>,
+    /// What draws the menus in the pixels of a fixed view, made with the first such menu.
+    view_menus: Option<ViewMenus>,
     /// The number of menus that are prepared.
     menu_parts: usize,
     format: wgpu::TextureFormat,
@@ -42,9 +51,9 @@ pub(crate) struct FrameText {
     loaded: HashSet<AssetId>,
     /// See [`Stores::removals`].
     removals: u64,
-    /// The texts of the scene whose glyphs `screen` has, and the size of their target. `None`
-    /// when `screen` has something else.
-    prepared: Option<(ExtractedTexts, [u32; 2])>,
+    /// The texts of the scene whose glyphs `screen` has, the size of their target and the
+    /// fixed view. `None` when `screen` has something else.
+    prepared: Option<Prepared>,
 }
 
 impl FrameText {
@@ -55,6 +64,7 @@ impl FrameText {
             overlay_layouts: LayoutCache::new(),
             screen: ScreenText::new(device, format),
             boxes: None,
+            view_menus: None,
             menu_parts: 0,
             format,
             scene_layouts: LayoutCache::new(),
@@ -66,12 +76,13 @@ impl FrameText {
     }
 
     /// Draws the texts and the menus of the scene over what the target shows, at the size of
-    /// the target in pixels. Texts and menus that are those of the frame before are only
-    /// drawn: nothing is laid out, made or sent to the GPU.
+    /// the target in pixels, with the fixed view of the game if it has one. Texts and menus
+    /// that are those of the frame before are only drawn: nothing is laid out, made or sent to
+    /// the GPU.
     fn draw_scene(
         &mut self,
         gpu: Gpu<'_>,
-        target: (&wgpu::TextureView, [u32; 2]),
+        target: (&wgpu::TextureView, [u32; 2], Option<FixedView>),
         texts: &ExtractedTexts,
         stores: Stores<'_>,
     ) {
@@ -83,7 +94,7 @@ impl FrameText {
         if texts.is_empty() {
             return;
         }
-        let prepared = (texts, target.1);
+        let prepared = (texts, target.1, target.2);
         if self.prepared.as_ref() != Some(&prepared) {
             self.prepare_scene(gpu, &prepared);
             self.prepared = Some(prepared);
@@ -162,8 +173,8 @@ impl FrameText {
     }
 
     /// Lays out the texts and the menus that changed, and sends all glyphs and boxes to the
-    /// GPU.
-    fn prepare_scene(&mut self, gpu: Gpu<'_>, (texts, target): &(ExtractedTexts, [u32; 2])) {
+    /// GPU. The menus in the pixels of the view are drawn on its picture.
+    fn prepare_scene(&mut self, gpu: Gpu<'_>, (texts, target, view): &Prepared) {
         let scale = texts.scale;
         let mut laid_out = Vec::with_capacity(texts.texts.len());
         for ExtractedText { text, font } in &texts.texts {
@@ -172,11 +183,19 @@ impl FrameText {
                 laid_out.push((text, layout));
             }
         }
-        let menus: Vec<MenuPart> = texts
-            .menus
-            .iter()
-            .map(|menu| self.lay_out_menu(menu, *target, scale))
-            .collect();
+        let window = ScreenArea {
+            size: *target,
+            scale,
+        };
+        let in_view = MenuArea::of(MenuUnits::ViewPixels, window, *view);
+        let (mut menus, mut on_view) = (Vec::new(), Vec::new());
+        for menu in &texts.menus {
+            if view.is_some() && menu.menu.text.units == MenuUnits::ViewPixels {
+                on_view.push(self.lay_out_menu(menu, in_view.screen));
+            } else {
+                menus.push(self.lay_out_menu(menu, window));
+            }
+        }
         self.scene_layouts.end_frame();
         let mut draws = Vec::with_capacity(laid_out.len());
         for (text, layout) in &laid_out {
@@ -186,32 +205,26 @@ impl FrameText {
             let shadow = shadow.round();
             draws.extend(layers(layout, &text.look, position, scale, shadow));
         }
-        let mut menu_draws: Vec<Vec<TextDraw<'_>>> = menus
-            .iter()
-            .map(|menu| {
-                menu.texts
-                    .iter()
-                    .flat_map(|text| text.draws(scale))
-                    .collect()
-            })
-            .collect();
-        let mut boxes: Vec<Vec<BoxDraw>> = menus.iter().map(|menu| menu.boxes.clone()).collect();
-        if !self.format.has_srgb_suffix() {
-            let all_draws = draws.iter_mut().chain(menu_draws.iter_mut().flatten());
-            all_draws.for_each(encode_colors);
-            boxes.iter_mut().flatten().for_each(encode_box_colors);
+        let encode = !self.format.has_srgb_suffix();
+        if encode {
+            draws.iter_mut().for_each(encode_colors);
         }
+        let (menu_draws, boxes) = menu_draws(&menus, encode);
         let mut parts: Vec<&[TextDraw<'_>]> = vec![&draws];
         parts.extend(menu_draws.iter().map(Vec::as_slice));
         self.screen
             .prepare_parts(gpu.0, gpu.1, &mut self.fonts, *target, &parts);
         self.prepare_boxes(gpu, *target, &boxes);
+        self.prepare_view_menus(gpu, (in_view, *target), &on_view, encode);
     }
 
     /// Sends the glyphs of `draws` to the GPU, in place of those before.
     pub(super) fn prepare(&mut self, gpu: Gpu<'_>, target: [u32; 2], draws: &[TextDraw<'_>]) {
         self.prepared = None;
         self.menu_parts = 0;
+        if let Some(view) = &mut self.view_menus {
+            view.hide();
+        }
         self.screen
             .prepare(gpu.0, gpu.1, &mut self.fonts, target, draws);
     }
@@ -226,9 +239,10 @@ impl RenderState {
         stores: Stores<'_>,
     ) {
         let (width, height) = self.dimensions();
+        let view = crate::ui::fixed_view(&self.pipeline_config.smoothing);
         let gpu = (&self.context.device, &self.context.queue);
         self.text
-            .draw_scene(gpu, (output, [width, height]), texts, stores);
+            .draw_scene(gpu, (output, [width, height], view), texts, stores);
     }
 }
 

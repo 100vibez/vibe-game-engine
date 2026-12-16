@@ -50,7 +50,7 @@ lower.
 | The camera, which follows the character to the edges of the level | `src/camera.rs` | [Pixel art](../../docs/rendering/sprites.md#pixel-art) |
 | The pictures | `assets/sprites/*.png`, drawn by `draw_pictures.py` | |
 | What the game does: the title screen, the level, the pause, the end at the flag | `Mode` in `src/mode.rs` | |
-| The menus and the texts: menus of the engine, in a font of pixels, sized to whole pixels of the picture | `src/menus.rs`, `src/pixel_look.rs`, `assets/fonts/pixels.ttf` made by `make_font.py` | [Menus](../../docs/systems/ui.md) |
+| The menus and the texts: menus of the engine, in a font of pixels, laid out in the pixels of the view | `src/menus.rs`, `src/pixel_look.rs`, `assets/fonts/pixels.ttf` made by `make_font.py` | [Menus](../../docs/systems/ui.md) |
 | The sounds and the music | `src/sound.rs`; `assets/sounds/*.wav` and `assets/music/*.ogg`, made by `make_sounds.py` | [Audio](../../docs/systems/audio.md) |
 
 The scene file has the level: the four layers, each at its depth, and the ground and the planks
@@ -87,12 +87,13 @@ the character stays on the same pixels of the screen while it runs.
 **Menus.** The title menu and the pause menu are `Menu`s of the engine, which moves the focus
 with the arrows, presses with Enter, Space or the mouse, and gives Esc to Resume. They are not
 modal: they take only the keys that they use, so the game sees W and S and moves the focus with
-them too. The engine draws menus over the picture at the size of the window, so the game sets
-every length of their look to whole pixels of the picture: a pixel of the pictures is 4 pixels
-of a window of 1920 × 1080, so the letters, 8 pixels of the font high, are drawn at 32 pixels,
-the name of the game at 96. The colours are those of the pictures. Every panel is opaque, so
-nothing of the level crosses a button or a letter; behind the pause menu a dark layer, a menu
-with an empty label and a panel larger than the screen, covers the picture by half. Quit asks
+them too. They are laid out in the pixels of the view (`MenuUnits::ViewPixels`), so every
+length of their look is in pixels of the pictures: the letters, 8 pixels of the font high, are
+drawn at 8 pixels of the view, the name of the game at 24. The engine draws them on whole
+pixels of the view and shows them with it, 4 times as large in a window of 1920 × 1080. The
+colours are those of the pictures. Every panel is opaque, so nothing of the level crosses a
+button or a letter; behind the pause menu a dark layer, a menu with an empty label and a panel
+larger than the view, covers the picture by half. Quit asks
 the engine to end with `EndRequest`: the frame ends, the window closes and `run` returns.
 
 **Pause.** `PhysicsConfig::paused` stops the physics and the character controller, and

@@ -1,6 +1,6 @@
 //! Menus in an app: the keys and the mouse that the window reports reach the menu in front,
 //! which sends the pressed button, takes the input from the game and frees the held cursor
-//! (REQ-UI-003, REQ-UI-004). No window: the reports are sent by hand, as the window loop sends them.
+//! (REQ-UI-003, REQ-UI-004, REQ-UI-008). No window: the reports are sent by hand, as the window loop sends them.
 
 use vibe_engine::core::{MouseButton, WindowReport};
 use vibe_engine::ecs::{Entity, EventReader, Res, ResMut};
@@ -8,7 +8,9 @@ use vibe_engine::input::InputPlugin;
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
 use vibe_engine::resource;
-use vibe_engine::ui::{MenuLayout, MenuWantsCursor, ScreenArea, UiPlugin};
+use vibe_engine::ui::{
+    MenuArea, MenuLayout, MenuLook, MenuWantsCursor, Rect, ScreenArea, UiPlugin,
+};
 
 /// The buttons that were pressed, and what a system of the game saw of the input.
 #[derive(Default)]
@@ -159,6 +161,66 @@ fn req_ui_003_the_mouse_clicks_a_button_where_it_was_drawn() {
     frame(&mut app, &[middle_of(&pause_menu(), 4), left(true)]);
     frame(&mut app, &[left(false)]);
     assert_eq!(pressed(&app).len(), 1);
+}
+
+/// The pause menu near the top left corner of a fixed view of 160 × 90, in its pixels, which a
+/// window of [`SIZE`] shows 5 times as large, from (0, 75), and where its buttons are shown in
+/// the window.
+fn in_view_pixels() -> (Menu, Vec<Rect>) {
+    let mut look = MenuLook::default();
+    look.button = [60.0, 10.0];
+    look.label_size = 8.0;
+    look.gap = 2.0;
+    look.padding = 2.0;
+    let menu = pause_menu()
+        .with_look(look)
+        .with_units(MenuUnits::ViewPixels)
+        .with_modal(false)
+        .at(ScreenPlace::TopLeft, [4.0, 4.0]);
+    let window = ScreenArea {
+        size: [SIZE.width, SIZE.height],
+        scale: 1.0,
+    };
+    let area = MenuArea::of(MenuUnits::ViewPixels, window, Some(FixedView::new(160, 90)));
+    let items = MenuLayout::of(&menu, area.screen).items;
+    (
+        menu,
+        items.into_iter().map(|item| area.to_window(item)).collect(),
+    )
+}
+
+#[test]
+fn req_ui_008_the_mouse_clicks_a_button_in_view_pixels_where_it_was_drawn() {
+    let mut app = app();
+    let config = RenderConfig {
+        smoothing: Smoothing::FixedView(FixedView::new(160, 90)),
+        ..RenderConfig::for_2d()
+    };
+    app.insert_resource(RenderConfigResource(config));
+    let (menu, shown) = in_view_pixels();
+    // Button 2, 60 × 10 pixels of the view, is 300 × 50 pixels of the window.
+    assert_eq!((shown[2].width, shown[2].height), (300.0, 50.0));
+    let at = |rect: Rect| WindowReport::PointerMoved {
+        x: rect.x + rect.width / 2.0,
+        y: rect.y + rect.height / 2.0,
+    };
+    let entity = app.world_mut().spawn(menu);
+    frame(&mut app, &[at(shown[2]), left(true)]);
+    assert!(
+        !last_seen(&app).left,
+        "the menu takes the click over its panel"
+    );
+    let state = *app.world().get::<MenuState>(entity).expect("a state");
+    assert_eq!((state.focused(), state.pressed()), (Some(2), Some(2)));
+    frame(&mut app, &[left(false)]);
+    assert_eq!(pressed(&app), [(entity, "restart".to_string())]);
+
+    // Beside the panel the game gets the click.
+    frame(
+        &mut app,
+        &[WindowReport::PointerMoved { x: 5.0, y: 80.0 }, left(true)],
+    );
+    assert!(last_seen(&app).left);
 }
 
 #[test]

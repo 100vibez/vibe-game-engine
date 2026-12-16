@@ -161,7 +161,7 @@ pub mod prelude {
     pub use crate::tile_layer::TileLayer;
 
     // ===== MENUS =====
-    pub use crate::ui::{BoxLook, Menu, MenuLook, MenuPressed, MenuState};
+    pub use crate::ui::{BoxLook, Menu, MenuLook, MenuPressed, MenuState, MenuUnits};
 
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderConfigResource};

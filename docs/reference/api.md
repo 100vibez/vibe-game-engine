@@ -43,7 +43,7 @@ brings in what most games need:
 | Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
 | Sprites | `Sprite`, `PictureRect`, `PixelArtView`, `SpriteAnimation`, `SpriteAnimationEnded`, `Sheet` |
 | Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
-| Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed` |
+| Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed`, `MenuUnits` |
 | Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab`, `InputRecorder`, `InputPlayer`, `InputRecording`, `CameraView`, `Ray` |
 | Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |
 | Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |
