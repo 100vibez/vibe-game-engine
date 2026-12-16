@@ -33,7 +33,10 @@
 //!    the project's render settings as [`ToGame::RenderChoices`].
 //! 7. The editor sends [`ToGame::Restart`] with the scene as it is, and the game spawns it
 //!    in place of the spawn of the scene of Play (ADR-0120, step 4 of ADR-0115).
-//! 8. The game ends when the editor closes the channel, or the editor ends the game. When a
+//! 8. The editor sends [`ToGame::AssetChanged`] with the name of each file of the project's
+//!    content that changed; the game reads the file again into the same handles, and the
+//!    renderer drops its copies of them (REQ-CORE-026, step 5 of ADR-0115).
+//! 9. The game ends when the editor closes the channel, or the editor ends the game. When a
 //!    system of the game asks to end ([`EndRequest`](vibe_core::EndRequest)), the game ends
 //!    after that frame; the editor sees its program end and leaves Play (REQ-CORE-024).
 
@@ -44,6 +47,7 @@ mod frames;
 mod in_editor;
 mod link;
 mod play;
+mod rereads;
 #[cfg(target_os = "macos")]
 mod surface_frames;
 
@@ -77,8 +81,8 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// a game of version 3 would leave out without a word; version 5 added the settings of the
 /// scene of an edit and [`ToGame::RenderChoices`] (step 3), which a game of version 4 would
 /// leave out, or not read; version 6 added [`ToGame::Restart`] (step 4), which a game of
-/// version 5 cannot read.
-pub const CHANNEL_VERSION: u32 = 6;
+/// version 5 cannot read; version 7 added [`ToGame::AssetChanged`] (step 5).
+pub const CHANNEL_VERSION: u32 = 7;
 
 /// A message from the editor to the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -140,6 +144,16 @@ pub enum ToGame {
     /// entities that it made in code stay. A scene that cannot be spawned is a warning on
     /// its output, and the world stays as it was.
     Restart(Box<SceneDocument>),
+    /// A file of the project's content changed: the game reads it again on another thread,
+    /// and puts what it read in place of its assets of that file, in the same handles; the
+    /// renderer drops its copies of them (REQ-CORE-026). A file that cannot be read keeps
+    /// the assets as they were, with a warning on the game's output. A file that the game
+    /// has no asset of is passed over.
+    AssetChanged {
+        /// The name of the file, as the game names its assets: its path in the project's
+        /// folder, with `/` between the folders.
+        path: String,
+    },
 }
 
 /// A message from the game to the editor.
@@ -177,6 +191,8 @@ pub enum ToEditor {
 mod add_remove_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod reread_tests;
 #[cfg(test)]
 mod restart_tests;
 #[cfg(test)]
