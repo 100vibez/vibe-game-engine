@@ -162,7 +162,7 @@ These buttons in the middle of the [top bar](user-interface.md#top-bar), and the
 | Stop | Ends the program of the game, puts the copy back and returns to editing: the frame goes away |
 | Restart Scene | While the game plays in the Viewport (Ctrl+Shift+F5): the game removes the entities of the scene and spawns the scene again, as it is in the editor with the changes made during Play, in milliseconds and without a new Play. The game keeps what it made itself: its resources and the entities that its code spawned |
 
-While the game plays in the Viewport, a picture, a model, a sky picture or a sound in the project's `Content` folder that is saved, by the editor or another program, is read again by the game within about a second, and the game shows the new file. A file that cannot be read keeps what the game showed, and the Console says why. Fonts, sprite sheets and tile maps reach the game at the next Play.
+While the game plays in the Viewport, a picture, a model, a sky picture or a sound in the project's `Content` folder that is saved, by the editor or another program, is read again by the game within about a second, and the game shows the new file. A file that cannot be read keeps what the game showed, and the Console says why. Fonts, sprite sheets, tile maps and the sounds of surfaces (`.vsurface`) reach the game at the next Play.
 
 The project file names the program in its section `[game]`, either a Cargo package or a built program:
 
