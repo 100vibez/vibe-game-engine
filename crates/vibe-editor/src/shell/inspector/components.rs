@@ -11,17 +11,13 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 use vibe_scene::{ComponentData, ComponentType};
 
+use super::drag::Rate;
 use super::section::{section, Choice, Header, Menu};
 use super::several::View;
 use super::words::words;
 use super::{mesh, physics, values, Action, Fields};
 use crate::shell::icons;
 use crate::shell::theme::tokens;
-
-/// How much a number field of a component changes per point of drag.
-pub(super) const NUMBER_SPEED: f64 = 0.1;
-/// How much a whole-number field changes per point of drag.
-pub(super) const WHOLE_NUMBER_SPEED: f64 = 0.25;
 
 /// Draws a section for each component shown, in alphabetical order.
 pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, view: &View) {
@@ -222,6 +218,19 @@ impl Component<'_> {
         self.kind.and_then(|kind| kind.default.get(key))
     }
 
+    /// How a drag changes the number, or the numbers, at `path` (REQ-EDITOR-272): by the
+    /// unit of the field and the size of its default, when the type gives them.
+    pub(super) fn rate(&self, path: &[&str], whole: bool) -> Rate {
+        let unit = self.kind.and_then(|kind| kind.unit_of(&path.join(".")));
+        let default = self.kind.and_then(|kind| {
+            let found = path
+                .iter()
+                .try_fold(&kind.default, |value, key| value.get(*key));
+            found.and_then(size_of)
+        });
+        Rate::of_field(unit, default, whole)
+    }
+
     /// Whether the field `key` of one of the entities differs from the default of the type.
     pub(super) fn is_changed(&self, key: &str) -> bool {
         let Some(default) = self.default_of(key) else {
@@ -278,7 +287,10 @@ impl Component<'_> {
             self.reset(fields, path[0]);
         }
         if change.is_none() && value.is_number() && kind.is_none() {
-            change = values::drag_number(fields, ui, &row.label, value, self.mixed(path));
+            let whole = value.is_i64() || value.is_u64();
+            let rate = self.rate(path, whole);
+            let mixed = self.mixed(path);
+            change = values::drag_number(fields, ui, &row.label, value, (rate, mixed));
         }
         if let Some((new_value, drag)) = change {
             self.set_at(fields, path, new_value, drag);
@@ -383,6 +395,14 @@ impl Component<'_> {
     pub(super) fn field_name(&self, path: &[&str]) -> String {
         let path: Vec<String> = path.iter().map(|key| words(key)).collect();
         format!("{} {}", words(self.name), path.join(" "))
+    }
+}
+
+/// The size of a number, or of the largest of a list of numbers.
+fn size_of(value: &Value) -> Option<f64> {
+    match value {
+        Value::Array(items) => items.iter().filter_map(size_of).reduce(f64::max),
+        other => other.as_f64().map(f64::abs),
     }
 }
 

@@ -113,6 +113,7 @@ mod storage;
 pub mod store;
 pub mod texture;
 mod tile_grid;
+mod toml_text;
 mod uri;
 pub mod vmeta;
 
@@ -157,6 +158,7 @@ pub use storage::Assets;
 pub use store::AssetStore;
 pub use texture::{Texture, TextureError, TextureFormat, TextureLoader};
 pub use tile_grid::{Tile, TileGrid, TileGridError};
+pub use toml_text::{read_toml, TomlError};
 pub use uri::{AssetUri, UriError, ASSET_URI_SCHEME};
 pub use vmeta::{
     load_or_create_vmeta, load_or_create_vmeta_from_asset_type, vmeta_exists, vmeta_path_for,

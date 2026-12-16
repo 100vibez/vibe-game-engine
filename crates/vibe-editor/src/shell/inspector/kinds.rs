@@ -11,6 +11,8 @@ use std::path::Path;
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::axes::row_size;
+use super::drag::Rate;
 use super::fields::{NumberSpec, MIXED};
 use super::words::choice_words;
 use super::Fields;
@@ -21,8 +23,6 @@ use crate::shell::theme::{self, tokens};
 /// A new value, and the drag that it belongs to.
 pub(super) type Change = (Value, Option<Uuid>);
 
-/// How much a number of a list changes per point of drag.
-const NUMBER_SPEED: f64 = 0.1;
 /// The widest number field of a list of numbers.
 const LIST_NUMBER_WIDTH: f32 = 56.0;
 /// The narrowest number field of a list of numbers.
@@ -100,7 +100,7 @@ pub(super) fn numbers(
     ui: &mut egui::Ui,
     name: &str,
     items: &[f64],
-    (mixed, whole): (&[bool], bool),
+    (mixed, whole, rate): (&[bool], bool, Rate),
 ) -> Option<Change> {
     let mut change = None;
     let add = ui
@@ -116,7 +116,7 @@ pub(super) fn numbers(
         let shorter = items[..items.len() - 1].iter().copied();
         change = Some((numbers_value(shorter), None));
     }
-    numbers_row(fields, ui, name, items, (mixed, whole)).or(change)
+    numbers_row(fields, ui, name, items, (mixed, whole, rate)).or(change)
 }
 
 /// A number field for each of `items`, named `name` and its place from 1, in equal widths.
@@ -125,21 +125,24 @@ fn numbers_row(
     ui: &mut egui::Ui,
     name: &str,
     items: &[f64],
-    (mixed, whole): (&[bool], bool),
+    (mixed, whole, rate): (&[bool], bool, Rate),
 ) -> Option<Change> {
     let range: RangeInclusive<f64> = f64::NEG_INFINITY..=f64::INFINITY;
     let count = items.len().max(1) as f32;
     let gaps = ui.spacing().item_spacing.x * (count - 1.0);
     let width = ((ui.available_width() - gaps) / count).clamp(MIN_LIST_NUMBER, LIST_NUMBER_WIDTH);
     let mut change = None;
+    // The numbers of a list drag alike, by the largest of them (REQ-EDITOR-272).
+    let size = row_size(items);
     for (index, item) in items.iter().enumerate() {
         let mut number = *item;
         let label = format!("{name} {}", index + 1);
         let is_mixed = mixed.get(index).copied().unwrap_or(false);
-        let mut spec = NumberSpec::new(NUMBER_SPEED)
+        let mut spec = NumberSpec::new(rate)
             .range(range.clone())
             .width(width)
             .mixed(is_mixed);
+        spec.size = Some(size);
         if whole {
             spec.decimals = Some(0);
         }
