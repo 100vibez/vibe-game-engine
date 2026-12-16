@@ -16,6 +16,11 @@
 //! from a file (ADR-0118); [`SoundDescription::render`] gives its samples, and the module
 //! [`synth`] has the parts it is made of. It is not played by an [`AudioSource`] yet.
 //!
+//! A [`SurfaceSounds`], the content of a `.vsurface` file, describes what a hit on a surface of
+//! the world sounds like (ADR-0124): [`ImpactDescription::render`] gives the samples of a
+//! [`Hit`] of a speed, a size and a seed. A [`Surface`] on an entity names its file. Nothing
+//! plays a hit yet.
+//!
 //! The library under it, `rodio`, is private to this crate. Without a sound device the
 //! engine runs, plays nothing and says so once in the log.
 //!
@@ -41,6 +46,7 @@ mod plugin;
 mod sound;
 mod sounds;
 mod spatial;
+mod surface;
 pub mod synth;
 mod systems;
 mod voice;
@@ -53,7 +59,9 @@ pub use output::{
 pub use plugin::AudioPlugin;
 pub use sound::{Sound, SoundError, StreamedSound};
 pub use spatial::{channel_gains, distance_gain, heard, pan_of, Heard, SMALLEST_MIN_DISTANCE};
+pub use surface::{Surface, SurfaceSounds};
 pub use synth::description::{Envelope, SoundDescription, Variation, Vibrato, Wave};
+pub use synth::impact::description::{Hit, ImpactBody, ImpactClick, ImpactDescription, ModeShape};
 pub use systems::{AudioSystems, SMALLEST_PITCH};
 pub use volumes::AudioVolumes;
 
