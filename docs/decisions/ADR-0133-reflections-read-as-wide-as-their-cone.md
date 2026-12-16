@@ -31,7 +31,7 @@ Option 3.
 
 ## Consequences
 
-- No sparkles under the Room's lamps (44 before, 0 after, in the same area); the mean of the lower third of the picture is unchanged within 1 %.
+- No sparkles under the Room's lamps (39 to 51 in each of frames 300 to 304 before, none after, in the same area, and none that flicker); the mean of the lower third of the picture rises by about 2 %, the light of the sparkles that the picture clipped to white, spread.
 - A rough surface shows a small bright light as a glow, as a shipped renderer does, and a lamp's glow on the Room's floor stays where it was.
 - Option 1 and option 2 are not needed for this; option 4 stays the way to go further, with the copy's sizes kept.
 - The smaller sizes cost eight draws of a full-screen triangle into a third of the pixels of the picture together, each with 13 samples; the resolve reads one sample in place of one to nine. Measured in the pull request.

@@ -22,7 +22,7 @@ White sparkles stood on the Room's floorboards under both wall lamps, in the gam
 1. A metal floor of roughness 0.45 under a small light of 400 times the light of the scene, in front of a dark wall, at 480 × 270 with the reflections of the medium tier: in the 120 × 70 pixels around the light's mirror image, no pixel brighter than 0.1 is brighter than twice the median of the 7 × 7 pixels around it. (Before: 35.)
 2. The same floor still reflects the light: the mean of those pixels is more than 0.002 above that of the same picture with reflections of the sky only.
 3. A floor of roughness 0.05 keeps the reflection sharp: the brightest pixel of that area is more than four times its mean.
-4. The demo's Room seen from its start, frame 300: no sparkle in the floor under the wall lamps (pixels more than twice the median of their 7 × 7, above 0.25 linear), and the mean of the lower third of the picture within 1 % of the one before.
+4. The demo's Room seen from its start, frames 300 to 304 at 2560 × 1440: no sparkle in the floor under the wall lamps (pixels more than twice the median of their 7 × 7, above 0.25 linear; 39 to 51 in each frame before), none of them flickering from one frame to the next, and the mean of the lower third of the picture within 3 % of the one before. The mean rises by about 2 %: the light of the sparkles, which the picture clipped to white, is spread instead.
 
 ## Verification
 
