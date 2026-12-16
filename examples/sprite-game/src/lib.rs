@@ -9,7 +9,9 @@
 //!   the last star. [`menus`] shows the menus of each, with the look of [`pixel_look`].
 //! - [`sound`] plays the effects and the music, which `make_sounds.py` made.
 //!
-//! All systems run in the phase `Update`, one after the other ([`GamePlugin`]).
+//! All systems run in the phase `Update`, one after the other ([`GamePlugin`]), but the one
+//! that gives W and S to the menus: it runs in the phase `Input`, before the menus take the
+//! keys.
 
 use vibe_engine::prelude::*;
 
@@ -89,9 +91,12 @@ impl Plugin for GamePlugin {
             camera::follow_hero,
             camera::drift_over_the_meadow,
             mode::count_time,
-            menus::focus_with_w_and_s,
             menus::hear_the_focus,
             sound::end_effects,
+        );
+        app.add_system_in(
+            Phase::Input,
+            menus::w_and_s_move_the_focus.in_group(MenuControls),
         );
         app.add_system((menus.chain(), meadow.chain(), after.chain()).chain());
     }

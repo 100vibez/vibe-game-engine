@@ -162,6 +162,7 @@ pub mod prelude {
 
     // ===== MENUS =====
     pub use crate::ui::{BoxLook, Menu, MenuLook, MenuPressed, MenuState, MenuUnits};
+    pub use crate::ui::{MenuCommand, MenuControls, MenuFocusMoved};
 
     // ===== RENDER SETTINGS =====
     pub use crate::render::{FlyCameraPlugin, FlyCameraSettings, RenderConfigResource};
