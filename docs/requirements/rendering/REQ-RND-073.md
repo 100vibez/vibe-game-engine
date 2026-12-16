@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #893, found in #854 (pull request #891); REQ-RND-020; `docs/decisions/ADR-0119-volumes-of-probes.md` |
+| Source | Issue #893, found in #854 (pull request #891); issue #1004; REQ-RND-020; `docs/decisions/ADR-0119-volumes-of-probes.md` |
 | Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene`, `vibe-editor` |
 
 ## Requirement
@@ -32,6 +32,7 @@ Walls much thinner than the spacing are a documented limit of probes. The publis
 6. Take a closed room under an even sky, with a ceiling 20 cm thick and nothing above it, in the same scene. With the volume, the cornice and the ceiling get at most 10⁻⁴ of the light of the sky.
 7. A scene without a volume draws the pictures that it drew before, with the surface shader of before: its surfaces read no volume.
 8. The probes of a volume take 5.6 KB each, and the buffers grow in steps of 1024 probes.
+9. With the demo Room's volume, at 2560 × 1440 on an Apple M5, a frame at rest takes at most 0.5 ms longer than without it, and so does a frame while the camera orbits the room. The frames are measured whole by the clock, with two renderers of the same view drawing frame by frame in turn.
 
 ## Verification
 
@@ -45,11 +46,18 @@ Walls much thinner than the spacing are a documented limit of probes. The publis
 | 6 | Picture test `req_rnd_073_no_sky_leaks_at_the_cornice_of_a_thin_ceiling` in the same file, on the GPU |
 | 7 | `scripts/same_pictures.sh`, every byte equal. The version of the surface shader is chosen in `crates/vibe-renderer/src/pipeline_builder/features.rs`; `crates/vibe-renderer/src/pbr/surface_shader.rs` tests that every version is valid and binds what it reads |
 | 8 | By inspection of `ProbeResources` in `crates/vibe-renderer/src/gi/probes.rs` |
+| 9 | Measured by hand, as ADR-0119 describes: −0.49 to −0.29 ms at rest from the front and from the window corner, −0.53 to −0.47 ms while orbiting |
 
 Criteria 5 and 6 are measured against the scene's grid alone, so that each test also shows that it can see the fault. On an Apple M5, the floor in front of the window differs by 18.5 % on average with the volume and by 43.3 % with the grid alone. Near the window, the grid alone lights the floor 2.3 times as bright as calculated. The cornice gets at most 5 × 10⁻⁵ of the sky with the volume, and 1.4 × 10⁻³ to 2.2 × 10⁻³ with the grid alone.
 
 ## Notes
 
-**The cost is not yet within a limit.** On an Apple M5 at 2560 × 1440, the demo's Room with its volume (2312 probes 0.75 m apart) takes 1.7 to 2.7 ms longer for a frame at rest than without it. Measured with two renderers of the same view drawing frame by frame in turn, whole frames by the clock, the median of 600 frames, four rounds, on a machine that other work shared; two equal renderers differ by −0.06 to 0.13 ms. A reflection probe at rest costs at most 0.3 ms (REQ-RND-062). Where the time goes is not settled. Reading the volumes from the grid's uniform cost about 1.4 ms more, so they moved to a storage buffer. The rest stays also with a volume that covers no pixel. Finding it and setting a limit here is a follow-up issue.
+**Cost (issue #1004).** With the probes read in the surface shader, the Room with its volume took 1.7 to 2.7 ms longer per frame. A read with a cage chosen at run time, or a kernel that can read either a volume or the grid, takes about 1.4 ms more at 2560 × 1440, also for pixels that only read the grid.
+
+For deferred lighting, a pass `volume_light` now does the reading:
+- three kernels, each with one known cage;
+- at every second pixel in each direction, then brought to each pixel with weights for its plane and its normal.
+
+The deferred lighting reads the result with one load, and a frame of the Room is 0.3 to 0.5 ms faster with the volume than without it.
 
 The rest of the difference at the window is that of every probe: a probe measures the light where it stands, 0.25 m to 0.75 m above the floor. Near the window it sees more of the window than the floor does. A volume half as far apart (0.5 m) does not change it (18.0 %).

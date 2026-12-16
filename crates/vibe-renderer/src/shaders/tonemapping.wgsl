@@ -283,12 +283,14 @@ struct LocalParams {
     contrast: f32,
     /// The part of the base that comes from the wide blur, not from the grid.
     wide_part: f32,
-    _padding: f32,
+    /// The part of each stop that a bright region keeps below its level.
+    region_contrast: f32,
 }
 
 // The bilateral grid: a sum of stops above GRID_DARKEST and a sum of weights in each bin
 @group(1) @binding(0) var local_grid: texture_3d<f32>;
-// The same, summed over the bins and blurred wide
+// The same, summed over the bins and blurred wide (xy), and the level of the region around
+// each cell, in stops above GRID_DARKEST (z)
 @group(1) @binding(1) var local_wide: texture_2d<f32>;
 @group(1) @binding(2) var local_sampler: sampler;
 @group(1) @binding(3) var<uniform> local: LocalParams;
@@ -300,6 +302,8 @@ const GRID_BRIGHTEST: f32 = 14.0;
 // The width in stops over which the compression begins, so that it has no edge
 const KNEE: f32 = 1.0;
 const MIDDLE_GREY: f32 = 0.18;
+// How many stops below the level of a bright region keep its region contrast
+const REGION_RANGE: f32 = 3.0;
 
 /// `x` stops above the start of the compression, compressed by `contrast` with a soft knee.
 fn compressed(x: f32, contrast: f32) -> f32 {
@@ -314,28 +318,64 @@ fn compressed(x: f32, contrast: f32) -> f32 {
     return x + (contrast - 1.0) * into * into / (2.0 * KNEE);
 }
 
-/// The factor for the light of a pixel: 1 below the bright regions, less in them.
-fn local_factor(light: vec3<f32>, uv: vec2<f32>, exposure: f32) -> f32 {
-    let luma = luminance(light);
+/// The mean stops of a sum of stops and a sum of weights, or `fallback` without weight.
+fn mean_stops(sums: vec2<f32>, fallback: f32) -> f32 {
+    return select(fallback, sums.x / sums.y + GRID_DARKEST, sums.y > 1e-6);
+}
+
+/// The base `x` and the level of its region `level`, both in stops above the start of the
+/// compression, mapped for the display. Without a bright region this is `compressed`. In a
+/// region whose level is above the start, the level is compressed as before, and the base
+/// below it falls from there by `region_contrast` of each stop for REGION_RANGE stops and by
+/// `contrast` further down, until it meets the light as it is: a street seen through a
+/// window keeps its sun and shade, and its dark glass, while the room stays as it was. The
+/// lower of the two curves is taken, so the result rises with `x` and never changes the
+/// light below the start.
+fn mapped(x: f32, level: f32) -> f32 {
+    let y = compressed(x, local.contrast);
+    if x >= level || level <= -0.5 * KNEE {
+        return y;
+    }
+    let below = level - x;
+    let within = min(below, REGION_RANGE);
+    let line = compressed(level, local.contrast) - local.region_contrast * within
+        - local.contrast * (below - within);
+    return min(y, line);
+}
+
+/// Stops by which local exposure changes a pixel of brightness `luma`.
+fn local_stops(luma: f32, uv: vec2<f32>, exposure: f32) -> f32 {
     let stops = clamp(log2(max(luma, exp2(GRID_DARKEST))), GRID_DARKEST, GRID_BRIGHTEST);
     let bin = (stops - GRID_DARKEST) / (GRID_BRIGHTEST - GRID_DARKEST) * (GRID_DEPTH - 1.0);
     let place = vec3<f32>(uv, (bin + 0.5) / GRID_DEPTH);
     let near = textureSampleLevel(local_grid, local_sampler, place, 0.0).xy;
-    let wide = textureSampleLevel(local_wide, local_sampler, uv, 0.0).xy;
-    let wide_base = select(stops, wide.x / wide.y + GRID_DARKEST, wide.y > 1e-6);
+    let wide = textureSampleLevel(local_wide, local_sampler, uv, 0.0).xyz;
+    let wide_base = mean_stops(wide.xy, stops);
     // A pixel whose brightness was not counted near it takes the wide base.
-    let near_base = select(wide_base, near.x / near.y + GRID_DARKEST, near.y > 1e-6);
-    let base = mix(near_base, wide_base, local.wide_part);
-    let above = base + log2(exposure / MIDDLE_GREY) - local.highlights_from;
-    return exp2(compressed(above, local.contrast) - above);
+    let base = mix(mean_stops(near, wide_base), wide_base, local.wide_part);
+    let start = log2(exposure / MIDDLE_GREY) - local.highlights_from;
+    let x = base + start;
+    return mapped(x, wide.z + GRID_DARKEST + start) - x;
 }
 
-/// As `fs_main`, with local exposure.
+/// Stops by which local exposure changes glow of brightness `luma`: as much as light of its
+/// brightness, so that the glow of a bright window or lamp keeps its part of their light.
+fn glow_stops(luma: f32, exposure: f32) -> f32 {
+    let x = log2(max(luma * exposure, 1e-6) / MIDDLE_GREY) - local.highlights_from;
+    return compressed(x, local.contrast) - x;
+}
+
+/// As `fs_main`, with local exposure. The picture and its glow are each compressed by
+/// their own brightness, so that glow made of light that local exposure darkens does not
+/// stay bright over a dark frame (ADR-0125).
 @fragment
 fn fs_local(in: VertexOutput) -> @location(0) vec4<f32> {
-    let light = glowing(in);
     let exposure = params.exposure * automatic.x;
-    return display(light * exposure * local_factor(light, in.uv, exposure));
+    let scene = textureLoad(hdr_texture, vec2<i32>(in.position.xy), 0).rgb;
+    let bloom = textureSample(bloom_texture, hdr_sampler, in.uv).rgb * params.bloom_scale;
+    let sharp = scene * exp2(local_stops(luminance(scene), in.uv, exposure));
+    let glow = bloom * exp2(glow_stops(luminance(bloom), exposure));
+    return display(mix(sharp, glow, params.bloom_intensity) * exposure);
 }
 
 // ============================================================================

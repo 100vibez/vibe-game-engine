@@ -20,7 +20,7 @@ const MIN_FIELD_WIDTH: f32 = 90.0;
 /// The share of a row that the column of names takes, until the user drags its edge.
 const LABEL_SHARE: f32 = 0.4;
 /// The room at the left of a name for the mark of a changed value.
-const MARK_ROOM: f32 = 10.0;
+pub(super) const MARK_ROOM: f32 = 10.0;
 /// The radius of the mark of a changed value.
 const MARK_RADIUS: f32 = 2.5;
 /// The width of the edge of the column that can be dragged.

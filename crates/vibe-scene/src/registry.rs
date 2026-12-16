@@ -135,6 +135,7 @@ impl ComponentRegistry {
         self.always_loaded::<Skybox>();
         self.register_builtin_extents();
         self.describe_builtins();
+        self.describe_settings();
 
         // Resources of the world, which the loader of a game reads from the scene.
         for name in crate::SCENE_SETTINGS {

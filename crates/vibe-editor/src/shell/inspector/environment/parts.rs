@@ -1,0 +1,251 @@
+//! The sections of the Environment pane, one per part of the environment, with the rows that
+//! each shows (REQ-EDITOR-270).
+
+use glam::{Quat, Vec3};
+use serde_json::json;
+use uuid::Uuid;
+use vibe_scene::{ComponentData, EntityData};
+
+use super::super::components::{component_icon, Component};
+use super::super::drag::Rate;
+use super::super::fields::NumberSpec;
+use super::super::section::{section, Choice, Header, Menu};
+use super::super::several::View;
+use super::super::values::with_unit;
+use super::super::words::words;
+use super::super::{Action, Fields, InspectorState};
+use super::{entity_of, missing, Request};
+use crate::session::{
+    angles_of_direction, direction_from_angles, world_rotation, EditorSession, SceneEnvironment,
+    SceneSetting,
+};
+
+/// The decimals that a direction is written with in the scene.
+const DIRECTION_STEP: f32 = 1e5;
+
+/// A part of the environment: a section of the pane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Part {
+    Sky,
+    Sun,
+    AmbientLight,
+    Fog,
+    Exposure,
+}
+
+impl Part {
+    /// Every part, in the order of the pane: what is seen first, then what lights it, then
+    /// the air and the camera.
+    const ALL: [Self; 5] = [
+        Self::Sky,
+        Self::Sun,
+        Self::AmbientLight,
+        Self::Fog,
+        Self::Exposure,
+    ];
+
+    /// The title of the section.
+    pub(super) fn title(self) -> &'static str {
+        match self {
+            Self::Sky => "Sky",
+            Self::Sun => "Sun",
+            Self::AmbientLight => "Ambient Light",
+            Self::Fog => "Fog",
+            Self::Exposure => "Exposure",
+        }
+    }
+
+    /// The component of the part in a scene file.
+    pub(super) fn component(self) -> &'static str {
+        match self {
+            Self::Sky => "Skybox",
+            Self::Sun => "DirectionalLight",
+            Self::AmbientLight => SceneSetting::AmbientLight.name(),
+            Self::Fog => SceneSetting::Fog.name(),
+            Self::Exposure => "CameraExposure",
+        }
+    }
+
+    /// Whether the user can remove the part here: the settings of the scene and the
+    /// exposure, which are not an entity of their own.
+    fn removable(self) -> bool {
+        matches!(self, Self::AmbientLight | Self::Fog | Self::Exposure)
+    }
+}
+
+/// The pane while it is drawn: what it reads, and the changes made in it this frame.
+pub(super) struct Pane<'a> {
+    pub(super) state: &'a mut InspectorState,
+    pub(super) actions: &'a mut Vec<Action>,
+    pub(super) requests: &'a mut Vec<Request>,
+    pub(super) session: &'a EditorSession,
+    pub(super) environment: SceneEnvironment,
+}
+
+impl Pane<'_> {
+    /// Draws a section for each part.
+    pub(super) fn show(&mut self, ui: &mut egui::Ui) {
+        for part in Part::ALL {
+            self.part(ui, part);
+        }
+    }
+
+    /// The section of `part`: its values, or what its absence means and the action that
+    /// adds it.
+    fn part(&mut self, ui: &mut egui::Ui, part: Part) {
+        let Some(document) = self.session.active_document() else {
+            return;
+        };
+        let entity = entity_of(&self.environment, part).and_then(|id| document.get_entity(id));
+        match entity {
+            Some(entity) if entity.has_component(part.component()) => {
+                let rotation = world_rotation(document, entity.id);
+                self.present(ui, part, entity.clone(), rotation);
+            }
+            other => missing::show(self.requests, ui, part, other),
+        }
+    }
+
+    /// The section of a part that the scene has, on `entity`, whose rotation in the world is
+    /// `rotation`.
+    fn present(&mut self, ui: &mut egui::Ui, part: Part, entity: EntityData, rotation: Quat) {
+        let session = self.session;
+        let view = View::of(vec![entity], |name| session.component_type(name));
+        let name = part.component();
+        let Some(data) = view.shown.components.get(name) else {
+            return;
+        };
+        let kind = session.component_type(name);
+        let component = Component::new(&view, name, data, kind);
+        let (icon, colour) = component_icon(name);
+        let header = Header {
+            icon,
+            colour,
+            title: part.title(),
+            menu: Menu {
+                reset: kind.is_some(),
+                remove: part.removable(),
+                ..Menu::default()
+            },
+            link: Some(&view.shown.name),
+        };
+        let mut fields = Fields::new(self.state, self.actions, session, &view);
+        let choice = section(ui, &header, |ui| {
+            rows(&component, &mut fields, ui, part, rotation);
+        });
+        let entity = view.shown.id;
+        match choice {
+            Some(Choice::Select) => self.requests.push(Request::Select(entity)),
+            Some(Choice::Reset) => {
+                let Some(kind) = kind else { return };
+                let data = ComponentData(kind.default.clone());
+                let action = Action::ReplaceComponent(vec![entity], name.to_owned(), data);
+                self.actions.push(action);
+            }
+            Some(Choice::Remove) => {
+                let action = Action::RemoveComponent(vec![entity], name.to_owned());
+                self.actions.push(action);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The rows of `part`, each as the Inspector draws the field: the sun's direction as the
+/// elevation and the azimuth of where it stands, and only the distances of the fog that its
+/// kind of falloff uses.
+fn rows(
+    component: &Component<'_>,
+    fields: &mut Fields<'_>,
+    ui: &mut egui::Ui,
+    part: Part,
+    rotation: Quat,
+) {
+    let mut row = |key: &str, label: &str| component.row_named(fields, ui, key, label);
+    match part {
+        Part::Sky => {
+            for key in ["picture", "intensity", "illuminance", "rotation"] {
+                row(key, &words(key));
+            }
+        }
+        Part::Sun => {
+            sun_angles(component, fields, ui, rotation);
+            let mut row = |key: &str, label: &str| component.row_named(fields, ui, key, label);
+            row("intensity", "Illuminance");
+            row("color", "Color");
+            row("cast_shadows", "Shadows");
+        }
+        Part::AmbientLight => {
+            row("color", "Color");
+            row("intensity", "Intensity");
+        }
+        Part::Fog => {
+            let linear = component.data.get("mode") == Some(&json!("Linear"));
+            let distances: &[&str] = if linear {
+                &["start", "end"]
+            } else {
+                &["density"]
+            };
+            row("enabled", "Enabled");
+            row("mode", "Falloff");
+            for key in distances {
+                row(key, &words(key));
+            }
+            row("color", "Color");
+            row("height_falloff", "Height Falloff");
+            row("base_height", "Base Height");
+        }
+        Part::Exposure => row("ev100", "EV100"),
+    }
+}
+
+/// The elevation and the azimuth of the sun, in degrees, in the world: from the direction of
+/// the light, turned by the rotation of its entity. A change writes the direction back in
+/// the entity's own space.
+fn sun_angles(
+    component: &Component<'_>,
+    fields: &mut Fields<'_>,
+    ui: &mut egui::Ui,
+    rotation: Quat,
+) {
+    let own = component
+        .data
+        .get("direction")
+        .and_then(|value| serde_json::from_value::<Vec3>(value.clone()).ok())
+        .unwrap_or(Vec3::NEG_Y);
+    let (elevation, azimuth) = angles_of_direction(rotation * own);
+    let elevation_change = angle_row(fields, ui, "Elevation", elevation, -90.0..=90.0);
+    let azimuth_change = angle_row(fields, ui, "Azimuth", azimuth, 0.0..=360.0);
+    let (elevation, azimuth, drag) = match (elevation_change, azimuth_change) {
+        (Some((elevation, drag)), _) => (elevation, azimuth, drag),
+        (None, Some((azimuth, drag))) => (elevation, azimuth, drag),
+        (None, None) => return,
+    };
+    let world = direction_from_angles(elevation, azimuth);
+    let local = rotation.inverse() * world;
+    let round = |x: f32| f64::from((x * DIRECTION_STEP).round() / DIRECTION_STEP);
+    let value = json!([round(local.x), round(local.y), round(local.z)]);
+    component.set(fields, "direction", value, drag);
+}
+
+/// A row of an angle in degrees named `label`, which takes values in `range`. Returns the new
+/// angle and the drag it belongs to, if changed.
+fn angle_row(
+    fields: &mut Fields<'_>,
+    ui: &mut egui::Ui,
+    label: &str,
+    angle: f32,
+    range: std::ops::RangeInclusive<f64>,
+) -> Option<(f32, Option<Uuid>)> {
+    let mut number = f64::from(angle);
+    let spec = NumberSpec::new(Rate::DEGREES).range(range);
+    let name = format!("Sun {label}");
+    let (change, row) = fields.row(ui, label, false, |fields, ui| {
+        with_unit(ui, "°", |ui| {
+            fields.number_with(ui, &mut number, &spec, &name)
+        })
+    })?;
+    let change = change.or_else(|| fields.drag_by(ui, &row.label, &mut number, &spec))?;
+    #[allow(clippy::cast_possible_truncation)]
+    Some((number as f32, change.drag))
+}

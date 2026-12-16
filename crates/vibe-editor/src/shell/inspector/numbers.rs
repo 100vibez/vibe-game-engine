@@ -5,6 +5,7 @@
 
 use egui::text::{CCursor, CCursorRange};
 
+use super::drag;
 use super::fields::{NumberSpec, MIXED};
 use crate::shell::theme::tokens;
 
@@ -79,22 +80,30 @@ pub(super) fn all_decimals(value: f64) -> String {
 }
 
 /// The number field of `value` as `spec` says, `width` points wide: its number with the
-/// decimals that fit, all of them while it is typed into, or [`MIXED`].
+/// decimals that fit, all of them while it is typed into, or [`MIXED`]. A drag changes it at
+/// the rate of `spec` (REQ-EDITOR-272).
 pub(super) fn drag_value<'a, N: egui::emath::Numeric>(
     ui: &egui::Ui,
     value: &'a mut N,
     spec: &NumberSpec,
     width: f32,
 ) -> egui::DragValue<'a> {
-    // The id that the field takes next, to know whether it is typed into.
-    let typed_into = ui.memory(|memory| memory.has_focus(ui.next_auto_id()));
+    // The id that the field takes next, to know whether it is typed into or dragged.
+    let id = ui.next_auto_id();
+    let typed_into = ui.memory(|memory| memory.has_focus(id));
+    let dragged = ui.ctx().is_being_dragged(id);
+    let size = spec.size.unwrap_or_else(|| value.to_f64());
+    // egui makes a drag with Shift ten times slower itself (REQ-EDITOR-272).
+    let fast = ui.input(|input| drag::is_fast(input.modifiers));
+    let speed =
+        drag::per_point(ui, id, spec.rate, size, dragged) * if fast { drag::MODIFIER } else { 1.0 };
     let most = spec
         .decimals
         .unwrap_or(if N::INTEGRAL { 0 } else { REAL_DECIMALS });
     let padding = ui.spacing().button_padding.x;
     let shown = decimals(&[value.to_f64()], most, fits_in(ui, width, padding));
     let field = egui::DragValue::new(value)
-        .speed(spec.speed)
+        .speed(speed)
         .range(spec.range.clone())
         .clamp_existing_to_range(false)
         .update_while_editing(false);

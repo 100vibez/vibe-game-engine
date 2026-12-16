@@ -89,6 +89,9 @@ pub struct SpritePass {
     block_pipeline: OnceLock<RenderPipeline>,
     views: Mutex<KeptUniform>,
     shifts: Mutex<Shifts>,
+    /// A black cube map and a sampler, for the light of the sky on the fog in frames without
+    /// a sky. Made in the first of them.
+    no_sky: OnceLock<(wgpu::TextureView, wgpu::Sampler)>,
 }
 
 impl SpritePass {
@@ -108,10 +111,27 @@ impl SpritePass {
             frame_layout,
             views: Mutex::new(views),
             shifts: Mutex::new(Shifts::new(device)),
+            no_sky: OnceLock::new(),
         }
     }
 
-    /// Writes the views and the shifts of the frame, and binds them with the fog (group 0).
+    /// The light of the sky on matt surfaces, which lights the fog, and its sampler: black
+    /// in a frame without a sky.
+    fn sky_light<'a>(
+        &'a self,
+        device: &Device,
+        resources: &'a PassResources,
+    ) -> (&'a wgpu::TextureView, &'a wgpu::Sampler) {
+        let matt = resources.sky_matt.as_deref();
+        if let (Some(matt), Some(sampler)) = (matt, resources.ibl_prefilter_sampler.as_deref()) {
+            return (matt, sampler);
+        }
+        let (matt, sampler) = self.no_sky.get_or_init(|| no_sky(device));
+        (matt, sampler)
+    }
+
+    /// Writes the views and the shifts of the frame, and binds them with the fog and the light
+    /// of the sky that lights it (group 0).
     /// Returns the offset of the shift of each run. It is asked for also when there is nothing
     /// to draw, so that a sprite that comes and goes makes none.
     fn frame_group(
@@ -126,6 +146,7 @@ impl SpritePass {
         let mut shifts = self.shifts.lock().expect("shifts lock poisoned");
         let written = shifts.write((ctx.device, ctx.queue), runs);
         let (shifts, offsets) = written.ok_or_else(|| missing("the shifts of the sprites"))?;
+        let (matt, sampler) = self.sky_light(ctx.device, resources);
         let group = ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Sprites"),
             layout: &self.frame_layout,
@@ -145,6 +166,14 @@ impl SpritePass {
                         offset: 0,
                         size: wgpu::BufferSize::new(SHIFT_SIZE),
                     }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(matt),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Sampler(sampler),
                 },
             ],
         });
@@ -172,8 +201,54 @@ fn frame_layout(device: &Device) -> BindGroupLayout {
             uniform(0, ShaderStages::VERTEX_FRAGMENT, None),
             uniform(1, ShaderStages::FRAGMENT, None),
             uniform(2, ShaderStages::VERTEX, wgpu::BufferSize::new(SHIFT_SIZE)),
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::Cube,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
         ],
     })
+}
+
+/// A cube map of one black texel per side, and a sampler for it: no light of a sky.
+fn no_sky(device: &Device) -> (wgpu::TextureView, wgpu::Sampler) {
+    let texture = device.make_texture(&wgpu::TextureDescriptor {
+        label: Some("No Sky For Sprites"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 6,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: Some(wgpu::TextureViewDimension::Cube),
+    });
+    let view = texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::Cube),
+        ..Default::default()
+    });
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("No Sky For Sprites"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    (view, sampler)
 }
 
 /// The pipeline, which reads the places of the frame before from `before` if the frame has

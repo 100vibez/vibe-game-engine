@@ -15,6 +15,8 @@ pub enum Pane {
     Viewport,
     /// The properties of the selection.
     Inspector,
+    /// The sky, sun, ambient light, fog and exposure of the active scene (REQ-EDITOR-270).
+    Environment,
     /// The files of the project.
     Assets,
     /// The messages of the editor.
@@ -23,13 +25,18 @@ pub enum Pane {
 
 impl Pane {
     /// Every pane, in the order of the Window menu.
-    pub const ALL: [Pane; 5] = [
+    pub const ALL: [Pane; 6] = [
         Pane::Hierarchy,
         Pane::Viewport,
         Pane::Inspector,
+        Pane::Environment,
         Pane::Assets,
         Pane::Console,
     ];
+
+    /// The panes that came after the saved form of the layout: a saved layout without one of
+    /// them gets it as a tab beside the Inspector (ADR-0127).
+    pub(super) const ADDED_LATER: [Pane; 1] = [Pane::Environment];
 
     /// The title shown on the pane's tab.
     #[must_use]
@@ -38,6 +45,7 @@ impl Pane {
             Pane::Hierarchy => "Hierarchy",
             Pane::Viewport => "Viewport",
             Pane::Inspector => "Inspector",
+            Pane::Environment => "Environment",
             Pane::Assets => "Assets",
             Pane::Console => "Console",
         }
@@ -79,12 +87,14 @@ impl LayoutPreset {
     }
 }
 
-/// The Viewport on top, and under it Hierarchy, a tab group of Assets and Console, and
-/// Inspector.
+/// The Viewport on top, and under it Hierarchy, a tab group of Assets and Console, and a tab
+/// group of Inspector and Environment.
 fn wide_viewport_tree() -> Tree<Pane> {
     let mut tiles = Tiles::default();
-    let [hierarchy, viewport, inspector, assets, console] = Pane::ALL.map(|p| tiles.insert_pane(p));
+    let [hierarchy, viewport, inspector, environment, assets, console] =
+        Pane::ALL.map(|p| tiles.insert_pane(p));
 
+    let inspector = tiles.insert_tab_tile(vec![inspector, environment]);
     let files = tiles.insert_tab_tile(vec![assets, console]);
     let bottom = tiles.insert_horizontal_tile(vec![hierarchy, files, inspector]);
     set_shares(
@@ -97,12 +107,14 @@ fn wide_viewport_tree() -> Tree<Pane> {
     Tree::new(tree_id(), root, tiles)
 }
 
-/// A tab group of Hierarchy and Assets on the left, Inspector on the right, and between
-/// them the Viewport above the Console, each half of the height.
+/// A tab group of Hierarchy and Assets on the left, a tab group of Inspector and Environment
+/// on the right, and between them the Viewport above the Console, each half of the height.
 fn debug_tree() -> Tree<Pane> {
     let mut tiles = Tiles::default();
-    let [hierarchy, viewport, inspector, assets, console] = Pane::ALL.map(|p| tiles.insert_pane(p));
+    let [hierarchy, viewport, inspector, environment, assets, console] =
+        Pane::ALL.map(|p| tiles.insert_pane(p));
 
+    let inspector = tiles.insert_tab_tile(vec![inspector, environment]);
     let left = tiles.insert_tab_tile(vec![hierarchy, assets]);
     let centre = tiles.insert_vertical_tile(vec![viewport, console]);
     set_shares(&mut tiles, centre, &[(viewport, 0.5), (console, 0.5)]);
@@ -115,16 +127,15 @@ fn debug_tree() -> Tree<Pane> {
     Tree::new(tree_id(), root, tiles)
 }
 
-/// The default layout: Hierarchy on the left, Inspector on the right, and between them the
-/// Viewport above a tab group of Assets and Console.
+/// The default layout: Hierarchy on the left, a tab group of Inspector and Environment on the
+/// right, the Inspector open, and between them the Viewport above a tab group of Assets and
+/// Console.
 pub(super) fn default_tree() -> Tree<Pane> {
     let mut tiles = Tiles::default();
-    let hierarchy = tiles.insert_pane(Pane::Hierarchy);
-    let viewport = tiles.insert_pane(Pane::Viewport);
-    let inspector = tiles.insert_pane(Pane::Inspector);
-    let assets = tiles.insert_pane(Pane::Assets);
-    let console = tiles.insert_pane(Pane::Console);
+    let [hierarchy, viewport, inspector, environment, assets, console] =
+        Pane::ALL.map(|p| tiles.insert_pane(p));
 
+    let inspector = tiles.insert_tab_tile(vec![inspector, environment]);
     let bottom = tiles.insert_tab_tile(vec![assets, console]);
     let centre = tiles.insert_vertical_tile(vec![viewport, bottom]);
     set_shares(&mut tiles, centre, &[(viewport, 0.7), (bottom, 0.3)]);

@@ -11,17 +11,13 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 use vibe_scene::{ComponentData, ComponentType};
 
+use super::drag::Rate;
 use super::section::{section, Choice, Header, Menu};
 use super::several::View;
 use super::words::words;
 use super::{mesh, physics, values, Action, Fields};
 use crate::shell::icons;
 use crate::shell::theme::tokens;
-
-/// How much a number field of a component changes per point of drag.
-pub(super) const NUMBER_SPEED: f64 = 0.1;
-/// How much a whole-number field changes per point of drag.
-pub(super) const WHOLE_NUMBER_SPEED: f64 = 0.25;
 
 /// Draws a section for each component shown, in alphabetical order.
 pub(super) fn show(fields: &mut Fields<'_>, ui: &mut egui::Ui, view: &View) {
@@ -49,11 +45,14 @@ pub(super) fn component_icon(name: &str) -> (char, egui::Color32) {
             (icons::COLLIDER, tokens::STATE_SUCCESS)
         }
         "RigidBody" | "RigidBody2d" | "PassOneWay" => (icons::RIGID_BODY, tokens::STATE_SUCCESS),
-        "Camera" | "CameraExposure" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
+        "Camera" | "PixelArtView" => (icons::CAMERA, tokens::KIND_CAMERA),
+        "CameraExposure" => (icons::EXPOSURE, tokens::KIND_CAMERA),
         "DirectionalLight" => (icons::DIRECTIONAL_LIGHT, tokens::KIND_LIGHT),
         "PointLight" => (icons::POINT_LIGHT, tokens::KIND_LIGHT),
         "SpotLight" => (icons::SPOT_LIGHT, tokens::KIND_LIGHT),
         "Skybox" => (icons::SKY, tokens::KIND_SKY),
+        "AmbientLight" => (icons::AMBIENT_LIGHT, tokens::KIND_LIGHT),
+        "FogSettings" => (icons::FOG, tokens::KIND_SKY),
         "AudioSource" | "AudioListener" => (icons::AUDIO_SOURCE, tokens::KIND_SOUND),
         "CharacterController" | "CharacterController2d" => {
             (icons::CHARACTER, tokens::KIND_CHARACTER)
@@ -72,6 +71,40 @@ pub(super) struct Component<'a> {
     /// The type of the component, when the editor knows it.
     pub(super) kind: Option<&'a ComponentType>,
     view: &'a View,
+}
+
+impl<'a> Component<'a> {
+    /// The component `name` of the one entity of `view`, with its data and its type.
+    pub(super) fn new(
+        view: &'a View,
+        name: &'a str,
+        data: &'a ComponentData,
+        kind: Option<&'a ComponentType>,
+    ) -> Self {
+        Self {
+            entity: view.shown.id,
+            name,
+            data,
+            kind,
+            view,
+        }
+    }
+
+    /// The row of the field `key` of the type, named `label` instead of the words of the
+    /// key: the value of the data, or else the default of the type.
+    pub(super) fn row_named(
+        &self,
+        fields: &mut Fields<'_>,
+        ui: &mut egui::Ui,
+        key: &str,
+        label: &str,
+    ) {
+        let Some(values) = self.data.as_json().as_object() else {
+            return;
+        };
+        let value = self.value_of(values, key);
+        self.row_with_label(fields, ui, &[key], label, &value);
+    }
 }
 
 impl Component<'_> {
@@ -95,6 +128,7 @@ impl Component<'_> {
                 paste: copied.is_some_and(|(name, _)| name == self.name),
                 remove: true,
             },
+            link: None,
         };
         let choice = section(ui, &header, |ui| self.show(fields, ui));
         if let Some(choice) = choice {
@@ -122,6 +156,7 @@ impl Component<'_> {
                 Action::ReplaceComponent(entities, name, data)
             }
             Choice::Remove => Action::RemoveComponent(entities, name),
+            Choice::Select => return,
         };
         fields.actions.push(action);
     }
@@ -183,6 +218,19 @@ impl Component<'_> {
         self.kind.and_then(|kind| kind.default.get(key))
     }
 
+    /// How a drag changes the number, or the numbers, at `path` (REQ-EDITOR-272): by the
+    /// unit of the field and the size of its default, when the type gives them.
+    pub(super) fn rate(&self, path: &[&str], whole: bool) -> Rate {
+        let unit = self.kind.and_then(|kind| kind.unit_of(&path.join(".")));
+        let default = self.kind.and_then(|kind| {
+            let found = path
+                .iter()
+                .try_fold(&kind.default, |value, key| value.get(*key));
+            found.and_then(size_of)
+        });
+        Rate::of_field(unit, default, whole)
+    }
+
     /// Whether the field `key` of one of the entities differs from the default of the type.
     pub(super) fn is_changed(&self, key: &str) -> bool {
         let Some(default) = self.default_of(key) else {
@@ -204,19 +252,31 @@ impl Component<'_> {
     /// The row of the value at `path`. A value with fields of its own, such as the look of a
     /// text, is a row with its name and then a row for each of its fields, indented.
     fn row_at(&self, fields: &mut Fields<'_>, ui: &mut egui::Ui, path: &[&str], value: &Value) {
+        let label = words(path.last().copied().unwrap_or_default());
+        self.row_with_label(fields, ui, path, &label, value);
+    }
+
+    /// The row of the value at `path`, named `label`.
+    fn row_with_label(
+        &self,
+        fields: &mut Fields<'_>,
+        ui: &mut egui::Ui,
+        path: &[&str],
+        label: &str,
+        value: &Value,
+    ) {
         let joined = path.join(".");
         let kind = self.kind.and_then(|kind| kind.kind_of(&joined));
         if let (Value::Object(values), true, None) = (value, self.kind.is_some(), kind) {
             self.group(fields, ui, path, values);
             return;
         }
-        let label = words(path.last().copied().unwrap_or_default());
         let unit = self.kind.and_then(|kind| kind.unit_of(&joined));
         // A unit that the name says already is not said twice: "EV100".
         let unit = unit.filter(|unit| *unit != label);
         let top = path.len() == 1;
         let changed = top && self.is_changed(path[0]);
-        let shown = fields.row(ui, &label, changed, |fields, ui| match unit {
+        let shown = fields.row(ui, label, changed, |fields, ui| match unit {
             Some(unit) => values::with_unit(ui, unit, |ui| self.value(fields, ui, path, value)),
             None => self.value(fields, ui, path, value),
         });
@@ -227,7 +287,10 @@ impl Component<'_> {
             self.reset(fields, path[0]);
         }
         if change.is_none() && value.is_number() && kind.is_none() {
-            change = values::drag_number(fields, ui, &row.label, value, self.mixed(path));
+            let whole = value.is_i64() || value.is_u64();
+            let rate = self.rate(path, whole);
+            let mixed = self.mixed(path);
+            change = values::drag_number(fields, ui, &row.label, value, (rate, mixed));
         }
         if let Some((new_value, drag)) = change {
             self.set_at(fields, path, new_value, drag);
@@ -332,6 +395,14 @@ impl Component<'_> {
     pub(super) fn field_name(&self, path: &[&str]) -> String {
         let path: Vec<String> = path.iter().map(|key| words(key)).collect();
         format!("{} {}", words(self.name), path.join(" "))
+    }
+}
+
+/// The size of a number, or of the largest of a list of numbers.
+fn size_of(value: &Value) -> Option<f64> {
+    match value {
+        Value::Array(items) => items.iter().filter_map(size_of).reduce(f64::max),
+        other => other.as_f64().map(f64::abs),
     }
 }
 

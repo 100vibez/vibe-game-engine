@@ -8,7 +8,8 @@ use serde_json::{Number, Value};
 use vibe_scene::FieldKind;
 
 use super::axes::{self, Letters};
-use super::components::{Component, NUMBER_SPEED, WHOLE_NUMBER_SPEED};
+use super::components::Component;
+use super::drag::Rate;
 use super::fields::{NumberSpec, MIXED};
 use super::kinds::{self, Change};
 use super::several::differences;
@@ -40,7 +41,7 @@ impl Component<'_> {
                 kinds::asset(fields, ui, &name, value, extensions, mixed)
             }
             (Some(FieldKind::Vector), Some(items)) => {
-                let spec = NumberSpec::new(NUMBER_SPEED);
+                let spec = NumberSpec::new(self.rate(path, false));
                 vector(fields, ui, &name, &items, &spec, &elements(items.len()))
             }
             (Some(FieldKind::Colour), Some(items)) => {
@@ -51,7 +52,8 @@ impl Component<'_> {
             (Some(FieldKind::Numbers), Some(items)) => {
                 let whole = kinds::is_whole(value);
                 let mixed = elements(items.len());
-                let change = kinds::numbers(fields, ui, &name, &items, (&mixed, whole))?;
+                let rate = self.rate(path, whole);
+                let change = kinds::numbers(fields, ui, &name, &items, (&mixed, whole, rate))?;
                 Some(kinds::keep_whole(value, change))
             }
             _ => self.by_value(fields, ui, path, &name, value),
@@ -75,7 +77,9 @@ impl Component<'_> {
                 response.changed().then_some((Value::Bool(flag), None))
             }
             Value::Number(number) => {
-                let (number, drag) = number_field(fields, ui, number, name, mixed)?;
+                let whole = number.is_i64() || number.is_u64();
+                let spec = NumberSpec::new(self.rate(path, whole)).mixed(mixed);
+                let (number, drag) = number_field(fields, ui, number, name, &spec)?;
                 Some((Value::Number(number), drag))
             }
             Value::String(text) => {
@@ -84,8 +88,9 @@ impl Component<'_> {
             }
             Value::Array(items) if !items.is_empty() && items.iter().all(Value::is_number) => {
                 let numbers: Vec<f64> = items.iter().filter_map(Value::as_f64).collect();
-                let mut spec = NumberSpec::new(NUMBER_SPEED);
-                if items.iter().all(|item| item.is_i64() || item.is_u64()) {
+                let whole = items.iter().all(|item| item.is_i64() || item.is_u64());
+                let mut spec = NumberSpec::new(self.rate(path, whole));
+                if whole {
                     spec.decimals = Some(0);
                 }
                 let elements = self.mixed_elements(path, numbers.len());
@@ -162,22 +167,18 @@ pub(super) fn with_unit<R>(
     inner
 }
 
-/// The change of a number by a drag on the name of its row. A whole number stays whole.
+/// The change of a number by a drag on the name of its row, at `rate`. A whole number stays
+/// whole.
 pub(super) fn drag_number(
     fields: &mut Fields<'_>,
     ui: &egui::Ui,
     label: &egui::Response,
     value: &Value,
-    mixed: bool,
+    (rate, mixed): (Rate, bool),
 ) -> Option<Change> {
     let whole = value.is_i64() || value.is_u64();
-    let speed = if whole {
-        WHOLE_NUMBER_SPEED
-    } else {
-        NUMBER_SPEED
-    };
     let mut number = if mixed { 0.0 } else { value.as_f64()? };
-    let change = fields.drag_by(ui, label, &mut number, &NumberSpec::new(speed))?;
+    let change = fields.drag_by(ui, label, &mut number, &NumberSpec::new(rate))?;
     #[allow(clippy::cast_possible_truncation)]
     let new = if whole {
         Value::from(number.round() as i64)
@@ -198,26 +199,23 @@ fn numbers_value(items: impl IntoIterator<Item = f64>) -> Value {
     Value::Array(items.into_iter().map(Value::from).collect())
 }
 
-/// A field for a number of a component. A whole number stays a whole number.
+/// A field for a number of a component, as `spec` says. A whole number stays a whole number.
 fn number_field(
     fields: &mut Fields<'_>,
     ui: &mut egui::Ui,
     number: &Number,
     name: &str,
-    mixed: bool,
+    spec: &NumberSpec,
 ) -> Option<(Number, Option<uuid::Uuid>)> {
     if let Some(mut whole) = number.as_i64() {
-        let spec = NumberSpec::new(WHOLE_NUMBER_SPEED).mixed(mixed);
-        let change = fields.number_with(ui, &mut whole, &spec, name)?;
+        let change = fields.number_with(ui, &mut whole, spec, name)?;
         return Some((Number::from(whole), change.drag));
     }
     if let Some(mut whole) = number.as_u64() {
-        let spec = NumberSpec::new(WHOLE_NUMBER_SPEED).mixed(mixed);
-        let change = fields.number_with(ui, &mut whole, &spec, name)?;
+        let change = fields.number_with(ui, &mut whole, spec, name)?;
         return Some((Number::from(whole), change.drag));
     }
     let mut real = number.as_f64().unwrap_or_default();
-    let spec = NumberSpec::new(NUMBER_SPEED).mixed(mixed);
-    let change = fields.number_with(ui, &mut real, &spec, name)?;
+    let change = fields.number_with(ui, &mut real, spec, name)?;
     Some((Number::from_f64(real)?, change.drag))
 }

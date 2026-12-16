@@ -24,6 +24,8 @@ pub struct SceneBuffers {
     pub lamps: Arc<Buffer>,
     /// `FogUniform`.
     pub fog: Arc<Buffer>,
+    /// Whether the fog is on, so that the passes that draw it differently can choose.
+    pub fog_enabled: bool,
     /// `ContactShadowUniform`.
     pub contact_shadow: Arc<Buffer>,
 }

@@ -13,6 +13,10 @@ mod run;
 mod sources;
 mod watch;
 
+// The watch of the project's content looks at files as the watch of the sources does.
+pub(super) use sources::{changed_files, Snapshot};
+pub(super) use watch::LOOK_INTERVAL;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

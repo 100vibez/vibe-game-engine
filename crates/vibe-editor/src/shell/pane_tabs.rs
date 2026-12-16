@@ -21,6 +21,7 @@ pub(super) fn icon(pane: Pane) -> char {
         Pane::Hierarchy => icons::HIERARCHY,
         Pane::Viewport => icons::VIEWPORT,
         Pane::Inspector => icons::INSPECTOR,
+        Pane::Environment => icons::ENVIRONMENT,
         Pane::Assets => icons::ASSETS,
         Pane::Console => icons::CONSOLE,
     }

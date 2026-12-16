@@ -1,13 +1,13 @@
 //! The marks on entities whose assets are not all loaded (REQ-ASSET-007).
 
 use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid};
-use vibe_audio::{Sound, StreamedSound};
+use vibe_audio::{Sound, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
 use vibe_text::FontFile;
 
 use crate::asset_handles::{
     AudioSourceAssets, MaterialAssets, MenuAssets, MeshAssets, SkyboxAssets, SpriteAnimationAssets,
-    SpriteAssets, TextInWorldAssets, TextOnScreenAssets, TileLayerAssets,
+    SpriteAssets, SurfaceAssets, TextInWorldAssets, TextOnScreenAssets, TileLayerAssets,
 };
 use crate::asset_loading::{AssetHandles, AssetWork, Named};
 
@@ -42,6 +42,7 @@ type Handles<'a> = (
     Option<&'a TextInWorldAssets>,
     Option<&'a MenuAssets>,
     Option<&'a AudioSourceAssets>,
+    Option<&'a SurfaceAssets>,
 );
 
 /// The handle components and the marks of an entity.
@@ -60,7 +61,11 @@ type Stores<'w> = (
     Res<'w, Assets<FontFile>>,
     Res<'w, Assets<Sound>>,
     Res<'w, Assets<StreamedSound>>,
-    (Res<'w, Assets<Sheet>>, Res<'w, Assets<TileGrid>>),
+    (
+        Res<'w, Assets<Sheet>>,
+        Res<'w, Assets<TileGrid>>,
+        Res<'w, Assets<SurfaceSounds>>,
+    ),
 );
 
 /// Keeps the marks of the entities in step with the states of their assets.
@@ -114,7 +119,8 @@ pub(crate) fn mark_entities(
 
 /// Calls `each` with every asset that the handle components of an entity name.
 fn each_named(handles: Handles<'_>, each: &mut dyn FnMut(Named)) {
-    let (mesh, material, sprite, animation, tiles, sky, text, world_text, menu, sound) = handles;
+    let (mesh, material, sprite, animation, tiles, sky, text, world_text, menu, sound, surface) =
+        handles;
     mesh.inspect(|handles| handles.named(each));
     material.inspect(|handles| handles.named(each));
     sprite.inspect(|handles| handles.named(each));
@@ -125,6 +131,7 @@ fn each_named(handles: Handles<'_>, each: &mut dyn FnMut(Named)) {
     world_text.inspect(|handles| handles.named(each));
     menu.inspect(|handles| handles.named(each));
     sound.inspect(|handles| handles.named(each));
+    surface.inspect(|handles| handles.named(each));
 }
 
 /// The entity, if it names an asset.
@@ -135,7 +142,7 @@ fn with_handles((entity, handles, ..): Marked<'_>) -> Option<Entity> {
 }
 
 fn state_of(
-    (models, images, skies, fonts, sounds, streams, (sheets, tiles)): &Stores<'_>,
+    (models, images, skies, fonts, sounds, streams, (sheets, tiles, surfaces)): &Stores<'_>,
     named: Named,
 ) -> LoadState {
     match named {
@@ -147,5 +154,6 @@ fn state_of(
         Named::Stream(id) => streams.load_state(&Handle::new(id)),
         Named::Sheet(id) => sheets.load_state(&Handle::new(id)),
         Named::Tiles(id) => tiles.load_state(&Handle::new(id)),
+        Named::Surface(id) => surfaces.load_state(&Handle::new(id)),
     }
 }
