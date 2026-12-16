@@ -1,12 +1,7 @@
 // Indirect light: probes, which measure the light around them. One version of the slot
-// `indirect_light`. Defines `light_around`, which the shared part calls. Joined with
-// probes.wgsl and probe_common.wgsl.
-
-@group(6) @binding(4) var<uniform> probe_grid: ProbeGrid;
-@group(6) @binding(5) var<storage, read> probe_states: array<ProbeState>;
-@group(6) @binding(6) var probe_light: texture_2d<f32>;
-@group(6) @binding(7) var probe_depth: texture_2d<f32>;
-@group(6) @binding(8) var probe_sampler: sampler;
+// `indirect_light`. Defines `light_around`, which the shared part calls. Joined with a
+// version of `light_from_probes`: `probes_grid.wgsl`, `probes_volumes.wgsl` or
+// `surface/probes_screen.wgsl`.
 
 /// Light from the sky, or what the probes know about it and about other surfaces.
 ///

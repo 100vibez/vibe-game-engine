@@ -36,6 +36,7 @@ struct Delivered {
     lamp_maps: Option<Arc<TextureView>>,
     lamp_matrices: Option<Arc<Buffer>>,
     occlusion: Option<Arc<TextureView>>,
+    volume_light: Option<Arc<Buffer>>,
     probes: Option<ProbeResources>,
     air: Option<(Arc<TextureView>, Arc<Sampler>)>,
     reflections: Option<Reflections>,
@@ -78,11 +79,18 @@ impl Delivered {
             lamp_maps: outputs.lamp_shadow_maps.clone(),
             lamp_matrices: outputs.lamp_shadows.clone(),
             occlusion: occlusion(resources, shader.occlusion)?,
+            volume_light: outputs.volume_light.clone(),
             probes: outputs.probes.clone(),
             air: outputs.air.clone(),
             reflections: outputs.reflections.clone(),
         })
     }
+}
+
+/// The light of the probes at each pixel, when `shader` reads it in place of the probes.
+fn volume_light(shader: SurfaceShader, made: &Delivered) -> Result<Option<&Buffer>, NodeError> {
+    let reads = shader.probes && shader.volume_light;
+    chosen(reads, made.volume_light.as_deref(), "volume light")
 }
 
 /// Groups 3 and 6 for `shader`, from what the frame has made.
@@ -128,7 +136,8 @@ pub(crate) fn surface_groups(
             .map(|(maps, matrices)| (maps, matrices, samplers.shadow)),
         probes: chosen(shader.probes, made.probes.as_ref(), "probes")?
             .map(|probes| (probes, samplers.probes)),
-        probe_volumes: shader.probe_volumes,
+        probe_volumes: shader.probe_volumes && !shader.volume_light,
+        volume_light: volume_light(shader, &made)?,
         air: chosen(shader.air, made.air.as_ref(), "air volume")?
             .map(|(volume, sampler)| (&**volume, &**sampler)),
         reflections: chosen(
