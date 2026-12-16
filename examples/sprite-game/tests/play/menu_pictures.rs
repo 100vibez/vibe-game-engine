@@ -3,6 +3,8 @@
 //! 3840 × 2160, where it is 12 × 12. The pictures are written to `target/sprite-game/` for a
 //! look. Without a GPU the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
+use std::sync::{Mutex, OnceLock};
+
 use sprite_game::camera::{Drift, DRIFT_SECONDS};
 use sprite_game::field;
 use sprite_game::menus::{FoundMessage, HelpLine, PauseMenu, TitleScreen};
@@ -301,8 +303,24 @@ fn settled(renderer: &mut HeadlessRenderer, file: Option<&str>) -> Picture {
     panic!("the picture does not settle");
 }
 
+/// Keeps the GPU driver loaded until this test program ends. Every test calls it before it
+/// opens the GPU.
+///
+/// The Vulkan loader loads the driver with the first instance and unloads it with the last.
+/// `cargo test` runs the tests in threads of one process, and that process could crash when
+/// two tests opened their instances at the same time (#523, #1003). While one renderer stays
+/// open, the driver stays loaded; the first call makes it while the others wait.
+fn keep_driver_loaded() {
+    static DRIVER: OnceLock<Mutex<Option<HeadlessRenderer>>> = OnceLock::new();
+    DRIVER.get_or_init(|| {
+        let nothing = SceneDocument::new("driver");
+        Mutex::new(HeadlessRenderer::new(nothing, render_config(), 1, 1).ok())
+    });
+}
+
 /// A renderer of a window of this size, with what the game shows; `None` without a GPU.
 fn renderer_with(app: &mut App, screen: ScreenSize) -> Option<HeadlessRenderer> {
+    keep_driver_loaded();
     let nothing = SceneDocument::new("sprite-game");
     let renderer = HeadlessRenderer::new(nothing, render_config(), screen.width, screen.height);
     let mut renderer = match renderer {
