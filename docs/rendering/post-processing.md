@@ -140,7 +140,7 @@ let mut scene = SceneDocument::new("Fog");
 let fog = FogSettings {
     enabled: true,
     mode: FogMode::ExponentialSquared,
-    color: [0.7, 0.8, 0.9],
+    color: [1.0, 1.0, 1.0], // the albedo of the fog
     density: 0.02,
     height_falloff: 0.1, // thinner with height; 0 is the same everywhere
     base_height: 0.0,
@@ -149,7 +149,11 @@ let fog = FogSettings {
 scene.spawn("Fog").component("FogSettings", &fog).build();
 ```
 
-`FogMode::Linear` uses `start` and `end` instead of `density`. Fog covers objects but not the sky, so choose a fog colour close to the horizon.
+`FogMode::Linear` uses `start` and `end` instead of `density`. The modes apply to the way through the fog: with a height falloff, the density falls above `base_height`, and the way is integrated along the ray, so a ray that rises leaves the fog.
+
+The fog is lit by the scene's first directional light and by the sky and the ambient light around it, and `color` is its albedo (ADR-0129, REQ-RND-077): it follows the time of day and the colour of the sun, and glows towards the sun, the more so the larger `anisotropy` is (the `g` of the Henyey-Greenstein phase function, 0.6 by default). With `lit: false`, `color` is the light of the fog as the camera shows it, whatever the lights: for a stylised fog. The fog is not shadowed; light shafts are issue #762.
+
+The sky is seen through the same fog, as a place at the far plane would be, so the fogged ground meets it at the horizon without a step (REQ-RND-078).
 
 ## Debug views
 

@@ -607,6 +607,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.ibl_bind_group = source.ibl_bind_group.clone();
     target.sky_view = source.sky_view.clone();
     target.sky_table = source.sky_table.clone();
+    target.sky_matt = source.sky_matt.clone();
     target.ibl_prefilter_view = source.ibl_prefilter_view.clone();
     target.ibl_prefilter_sampler = source.ibl_prefilter_sampler.clone();
     target.air.clone_from(&source.air);

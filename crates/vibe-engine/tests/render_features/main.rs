@@ -30,6 +30,7 @@ mod horizon;
 mod indirect_light;
 mod lamps;
 mod lighting;
+mod lit_fog;
 mod local_exposure;
 mod materials;
 mod menus;

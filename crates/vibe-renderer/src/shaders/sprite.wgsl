@@ -37,6 +37,9 @@ struct Shift {
 @group(0) @binding(0) var<uniform> views: SpriteViews;
 @group(0) @binding(1) var<uniform> fog: FogParams;
 @group(0) @binding(2) var<uniform> shift: Shift;
+// The light of the sky on matt surfaces, which lights the fog; black without a sky.
+@group(0) @binding(3) var sky_matt: texture_cube<f32>;
+@group(0) @binding(4) var sky_sampler: sampler;
 // The pictures of the draw call, and their samplers. A sprite names one by its place. NOTE: The
 // number must match PICTURES_PER_DRAW in sprite/pictures.rs!
 @group(1) @binding(0) var picture0: texture_2d<f32>;
@@ -331,6 +334,14 @@ fn eye_of(place: vec3<f32>) -> vec3<f32> {
     }
     let back = views.toward_viewer.xyz;
     return place + back * dot(eye - place, back);
+}
+
+/// The average light of the sky around the fog (fog.wgsl): the mean of the light on a matt
+/// surface that faces up and one that faces down.
+fn fog_sky_light() -> vec3<f32> {
+    let up = textureSampleLevel(sky_matt, sky_sampler, vec3<f32>(0.0, 1.0, 0.0), 0.0).rgb;
+    let down = textureSampleLevel(sky_matt, sky_sampler, vec3<f32>(0.0, -1.0, 0.0), 0.0).rgb;
+    return 0.5 * (up + down);
 }
 
 /// The light of a pixel, from the colour of the picture at it.
