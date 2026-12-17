@@ -42,7 +42,7 @@ Any deviation requires explicit approval from the maintainers.
 - Each architectural layer should be its **own crate**
 - Dependency direction must be strictly controlled
 
-The crates are listed in `CLAUDE.md`, section "Crate Structure".
+The crates are listed in `AGENTS.md`, section "Crate Structure".
 
 ### 3.2 Unsafe Code Policy
 
