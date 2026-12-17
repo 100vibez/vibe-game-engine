@@ -4,7 +4,7 @@
 
 The SSR (Screen-Space Reflections) implementation exhibits a visual artifact where reflections appear as **horizontal stretched/smeared lines** instead of proper reflections. The reflections on the floor show fragmented horizontal streaks with no coherent reflection of the scene objects above.
 
-![Screenshot showing horizontal stretching artifact](../examples/ssr-demo/screenshots/ssr-artifact.png)
+> Archive note: the original “Screenshot showing horizontal stretching artifact” at `../examples/ssr-demo/screenshots/ssr-artifact.png` is missing from the archive.
 
 ---
 

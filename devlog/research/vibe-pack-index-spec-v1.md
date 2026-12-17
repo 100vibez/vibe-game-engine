@@ -1,5 +1,7 @@
 # Vibe Engine – Asset Pack (`.pack`) & Index (`.index`) Specification (v1)
 
+> Historical design. Status and filenames below refer to the original proposal. See [current project and pack formats](README.md#earlier-designs) before using it.
+
 **Status:** Draft v1 (implementation-ready)  
 **Audience:** Engine & Tools developers  
 **Purpose:** Define the shipped asset container format and build/runtime workflows.

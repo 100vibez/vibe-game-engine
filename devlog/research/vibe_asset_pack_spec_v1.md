@@ -1,6 +1,8 @@
 
 # Vibe Engine – Asset Pack & Cooking Specification (v1)
 
+> Historical design. Status and filenames below refer to the original proposal. See [current project and pack formats](README.md#earlier-designs) before using it.
+
 ## Purpose
 
 This document defines the **v1 asset packaging system** for the Vibe Engine.

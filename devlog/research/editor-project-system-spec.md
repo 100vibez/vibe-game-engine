@@ -1,5 +1,7 @@
 # Editor Project System Specification
 
+> Historical design. Status and filenames below refer to the original proposal. See [current project and pack formats](README.md#earlier-designs) before using it.
+
 ## Overview
 
 This document defines the requirements and implementation plan for integrating the v1 asset pack system into the vibe-editor, enabling proper project management, multi-scene workflows, and asset organization.
