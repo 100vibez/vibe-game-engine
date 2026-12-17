@@ -164,11 +164,5 @@ overlay.add_line(format!("FPS {fps:.1}"));
 
 ## Requirements
 
-| Requirement | What |
-|---|---|
-| [REQ-TEXT-001](../requirements/text/REQ-TEXT-001.md) | Text looks the same on every machine |
-| [REQ-TEXT-002](../requirements/text/REQ-TEXT-002.md) | The debug overlay can be read on every display and over every picture |
-| [REQ-TEXT-003](../requirements/text/REQ-TEXT-003.md) | Text is laid out correctly in all supported writing systems |
-| [REQ-TEXT-004](../requirements/text/REQ-TEXT-004.md) | Text that does not change costs no layout |
-| [REQ-TEXT-005](../requirements/text/REQ-TEXT-005.md) | A game can show text on the screen |
-| [REQ-TEXT-006](../requirements/text/REQ-TEXT-006.md) | A game can place text in the world |
+Bundle fonts with your game so the same glyphs are available on every target.
+See the [text guide](#text) for setup.

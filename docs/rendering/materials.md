@@ -87,7 +87,7 @@ let floor = Material {
 .with_base_color_texture("Content/Concrete/concrete_diff.jpg");
 ```
 
-`Box` is for meshes with flat faces: boxes, planes, walls. A face is placed by the normals of its corners, so on a round mesh the faces between two directions are stretched. The editor offers both in the Inspector of a material. Why this design: [ADR-0041](../decisions/ADR-0041-textures-at-their-size.md).
+`Box` is for meshes with flat faces: boxes, planes, walls. A face is placed by the normals of its corners, so on a round mesh the faces between two directions are stretched. The editor offers both in the Inspector of a material.
 
 ### Normal maps with green pointing down
 

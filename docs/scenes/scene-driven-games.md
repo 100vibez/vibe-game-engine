@@ -78,7 +78,7 @@ fn main() {
 - A project without a start scene leaves the initial scene as it was. A start scene that cannot be read is an `InitialSceneError`, as below.
 - Another scene of the project is named in the same way: `project.scene_file("Scenes/Two.vscene")` gives the file for `Scenes::change_to`.
 
-The engine does not look for a project by itself: the game names the folder. The demo game (`demo/game/`) takes it from its first argument, or else the folder of its program when it has a project file, as a build has, or else runs `demo/project` of the repository (`project_beside_program`). Why, and what shipped engines do, is in [ADR-0023](../decisions/ADR-0023-demo-and-game-projects.md) and [ADR-0034](../decisions/ADR-0034-a-build-of-the-project.md).
+The engine does not look for a project by itself: the game names the folder. The demo game (`demo/game/`) takes it from its first argument, or else the folder of its program when it has a project file, as a build has, or else runs `demo/project` of the repository (`project_beside_program`).
 
 ### A build of a project
 

@@ -279,7 +279,7 @@ How work ended is said in a toast at the bottom right, above the status bar: the
 
 ## Look
 
-The editor has one dark theme. Its text is Inter in three weights, and JetBrains Mono for monospace text; its icons are Phosphor. A button or field shows when it is under the pointer, pressed, focused (a blue ring, when the keyboard moved the focus to it), selected or disabled. Text meets a contrast of 4.5:1 with what it is drawn on. The colours, sizes and fonts are those of the section "Design language" of [Interface Design](design.md).
+The editor has one dark theme. Its text is Inter in three weights, and JetBrains Mono for monospace text; its icons are Phosphor. A button or field shows when it is under the pointer, pressed, focused (a blue ring, when the keyboard moved the focus to it), selected or disabled. Text meets a contrast of 4.5:1 with what it is drawn on.
 
 ## Window title
 

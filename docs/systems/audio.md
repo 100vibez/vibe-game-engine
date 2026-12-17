@@ -438,6 +438,6 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only.
 - A sound that gave way to another does not come back when a voice is free, and a sound that `stop` ends, or whose entity is despawned, is cut without a fade.
-- Hits on surfaces are computed but not played: nothing turns a contact of the physics into a hit yet (issue #977). No footsteps, rain, wind, water or fire made by models: a proposed design, with the families that stay recordings, is in [ADR-0124](../decisions/ADR-0124-sounds-of-the-world-made-by-models.md).
+- Hits on surfaces are computed but not played: nothing turns a contact of the physics into a hit yet (issue #977). No footsteps, rain, wind, water or fire made by models.
 - The editor does not offer the sound components in its Inspector, and does not edit or play `.vsurface` files (issue #983).
 - No sound on the web.
