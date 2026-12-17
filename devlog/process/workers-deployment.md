@@ -1,6 +1,6 @@
 # Documentation deployments on Cloudflare Workers
 
-Proposed design for [#1077](https://github.com/100vibez/vibe-game-engine/issues/1077).
+Deployment plan for [#1077](https://github.com/100vibez/vibe-game-engine/issues/1077).
 The [existing book](docs-delivery.md) stays available during adoption. Reserve
 `vibe-engine.com` for the future product website and `next.vibe-engine.com`
 for its development preview.
@@ -50,6 +50,51 @@ The two Workers do not switch atomically.
    SHA-256 digests. Retain the successful build run ID. Publish only the
    verified archives for that environment. Keep release archives and manifests
    in durable storage beyond the current 30-day CI retention.
+
+## Build the development pair locally
+
+Follow the [candidate build](docs-delivery.md#rehearse-locally) through
+`scripts/docs_package.py`. From the same checkout run
+
+```sh
+python3 -B scripts/test_docs_workers.py
+python3 -B scripts/docs_workers.py
+```
+
+The packager checks the revision, creates independent copies and crawls local
+links before replacing `target/workers`. It leaves the Pages candidate intact.
+The directory contains `manual.zip`, `handbook.zip`, their extracted trees and
+`manifest.json`. A local manifest records a local build and has no Actions run
+ID. Only use these outputs for inspection. No upload or DNS change occurs.
+
+From `target/workers`, create a local Wrangler configuration for each site.
+Use a different terminal for each value of `site` and `port`.
+
+```sh
+site=manual port=8787
+# For the second terminal use site=handbook port=8788
+cat > "$site.json" <<EOF
+{
+  "name": "local-$site",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./$site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
+EOF
+npx --yes wrangler@4.176.0 dev --local --config "$site.json" \
+  --port "$port" --inspector-port "$((port + 1000))"
+```
+
+Visit both roots on localhost. Try Ctrl+K from a nested page on each site.
+Check that a manual result stays on port 8787 and a handbook result stays on
+8788. Inspect the sibling link in the chapter list. It targets the public
+development hostname, so substitute the other local origin for offline tests.
+Check `/revision.txt` against HEAD, a missing path for HTTP 404 and the
+`X-Robots-Tag` response header on both sites. On the manual, open
+`/reference/api.html` and follow the Rust API link.
 
 ## Deploy and recover
 
