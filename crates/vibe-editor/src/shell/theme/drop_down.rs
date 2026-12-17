@@ -5,7 +5,7 @@
 //! current item has a tick.
 //!
 //! The editor draws it from the tokens rather than through egui's own combo box, whose
-//! filled triangle and width that follows its text are not those of the design (ADR-0080).
+//! filled triangle and width that follows its text are not those of the design (ADR-0136).
 
 use egui::{Align2, Response, Sense, Ui, WidgetInfo};
 

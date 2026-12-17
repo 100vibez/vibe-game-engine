@@ -6,26 +6,11 @@ This page describes what the code does today.
 
 ## Crates
 
-| Crate | Contents | Vibe crates it depends on |
-|---|---|---|
-| `vibe-ecs` | The ECS: entities, components, resources, queries, systems and their order, events, `Parent` and `Children`. The only crate that names the ECS library | None |
-| `vibe-core` | `App`, `Plugin`, the phases of the frame, `Time`, the window and the frame loop, `Transform`; the ECS names of a game, as `vibe_core::ecs` | `vibe-ecs` |
-| `vibe-input` | `Keyboard`, `Mouse`, `Touches`, `InputActions`, and `InputPlugin`, which writes them | `vibe-core` |
-| `vibe-renderer` | Camera, mesh, material and light components, shaders and render passes, drawing of text | `vibe-core`, `vibe-text` |
-| `vibe-physics` | Rigid body and collider components on top of Rapier, in 3D | `vibe-core` |
-| `vibe-physics-2d` | The same in 2D, built from the source of `vibe-physics` ([ADR-0079](../decisions/ADR-0079-physics-in-2d-beside-3d.md)). A game adds it beside the engine | `vibe-core` |
-| `vibe-assets` | Loaders for glTF models, textures and HDR images, asset identifiers and pack files | `vibe-core` |
-| `vibe-audio` | `AudioSource` and `AudioListener` components, `AudioVolumes`, and `AudioPlugin`, which plays them through rodio | `vibe-core`, `vibe-assets` |
-| `vibe-text` | `Fonts`, `Text` and the layout of text, without the GPU | None |
-| `vibe-scene` | `SceneDocument`, the entity builder and `SceneSpawner` | `vibe-core`, `vibe-renderer` |
-| `vibe-engine` | `Game`, `DefaultPlugins`, the code that draws the ECS world, `SceneRenderer`, `HeadlessRenderer` and the prelude | All of the above, except `vibe-ecs` |
-| `vibe-editor` | The editor application | `vibe-assets`, `vibe-core`, `vibe-engine`, `vibe-renderer`, `vibe-scene`, `vibe-text` |
+The game starts with `vibe-engine`. Its `Game` builder connects the application loop, scene loading and rendering. The gameplay data lives in the ECS. Use the ECS interface exposed by the engine so the underlying library stays private to `vibe-ecs`. Look up [current dependency edges](../getting-started/specs.md#crates) in Cargo.
 
 `vibe-core` is not independent of the platform: it depends on `winit`. Its frame loop writes window events into the world as `WindowReport` events, and the systems of `InputPlugin` turn them into the input resources in the phase `Input`.
 
-The editor draws its viewport with `SceneRenderer` of `vibe-engine`, as a game draws the same scene. It runs no `Game`. What it writes into a scene is in the shape that a game reads; scenes saved by older versions of the editor are not. See [Scene Format](../scenes/scene-format.md#scenes-from-the-editor).
-
-`vibe-engine` exposes the other crates as modules: `vibe_engine::core`, `input`, `renderer`, `physics`, `assets`, `audio` and `scene`. `vibe_engine::prelude` holds the types most games need.
+The editor draws the scene with `SceneRenderer`. During [Play](../editor/projects-and-scenes.md#play-pause-and-stop) the game runs in a separate process and can send its frames back to the editor. See [API Documentation](../reference/api.md) for engine modules and exports.
 
 ## Two ways to start
 
@@ -62,7 +47,7 @@ A plugin is a type with a `build(&self, app: &mut App)` method that adds systems
 | `CorePlugin` | The `propagate_transforms` system, in the phase `Derive` |
 | `PhysicsPlugin` | The physics resources, and the systems of physics in the phase `FixedStep` |
 | `InputPlugin` | The input resources, and the systems that write them in the phase `Input` |
-| `DefaultPlugins` | `CorePlugin`, `InputPlugin`, `AssetPlugin` and `PhysicsPlugin` |
+| `DefaultPlugins` | Connects the core, input, assets, physics, camera view, game UI and audio. See [the plugin setup](https://github.com/100vibez/vibe-game-engine/blob/develop/crates/vibe-engine/src/convenience.rs) |
 | `FlyCameraPlugin` | Moves the camera that is drawn from with the keyboard, and turns it with the mouse |
 
 ## The frame
@@ -84,8 +69,8 @@ What is missing:
 
 ## Threads
 
-Everything runs on the main thread: window events, systems and drawing. Each phase runs its systems one after another, because the multi-threaded executor of the ECS library is not enabled. Assets are loaded on the same thread, when they are first drawn.
+Window events and frame scheduling run on the main thread. The engine [loads and decodes assets](https://github.com/100vibez/vibe-game-engine/blob/develop/crates/vibe-engine/src/asset_loading.rs) on worker threads and collects completed assets into their stores.
 
 ## Platforms
 
-The automated build and tests run on Linux. The code has no web or mobile target.
+See [Platforms](../getting-started/specs.md#platforms) for the current test matrix.

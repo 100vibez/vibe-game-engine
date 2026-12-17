@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
-| Source | Issues #791 and #706; issue #801; `docs/decisions/ADR-0077-orthographic-cameras-see-along-their-view.md` |
+| Source | Issues #791 and #706; issue #801; `docs/decisions/ADR-0135-orthographic-cameras-see-along-their-view.md` |
 | Crates | `vibe-renderer` |
 
 ## Requirement
@@ -49,7 +49,7 @@ The rays of an orthographic camera are parallel, so its distance does not change
 
 ## Notes
 
-The fog of an orthographic view still depends on how far back the camera stands: a place is seen through the fog between it and the camera's plane (criterion 4), as in ADR-0077. What does not change is the fog across the view.
+The fog of an orthographic view still depends on how far back the camera stands: a place is seen through the fog between it and the camera's plane (criterion 4), as in ADR-0135. What does not change is the fog across the view.
 
 The view of the cascades (REQ-RND-007, criterion 5) and the probe grid of indirect light (REQ-RND-066) follow an orthographic camera too.
 

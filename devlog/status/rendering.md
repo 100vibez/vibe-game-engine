@@ -2,7 +2,7 @@
 
 **Last verified:** 2026-12-16: the features, tests and known problems checked against `develop` (`4a35e12f`) and the issues against GitHub (#933). Every requirement was checked against the code on 2026-12-12 (#471). The tests ran on `develop` on 2026-12-16 at `a6021090`, where only a test of the editor failed (#974).
 
-This page is the source of truth for what the renderer does. A feature is listed as working only if an automated test renders it and checks the result. To use a feature, see the [rendering guide](../../docs/rendering/overview.md). For planned work, see the [render engine roadmap](../roadmap/render-engine.md), and the [backlog](../roadmap/rendering-backlog.md) for everything that is open.
+This page connects [rendering requirements](../../docs/requirements/rendering/) to tests and dated observations. Check the [test runs](https://github.com/100vibez/vibe-game-engine/actions) for the revision you are evaluating. A feature is listed as working only if an automated test renders it and checks the result. To use a feature, see the [rendering guide](../../docs/rendering/overview.md). For planned work, see the [render engine roadmap](../roadmap/render-engine.md), and the [backlog](../roadmap/rendering-backlog.md) for unscheduled ideas.
 
 ## Running the tests
 

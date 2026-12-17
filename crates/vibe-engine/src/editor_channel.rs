@@ -85,7 +85,7 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// editor ends a game that speaks another version, built with another version of the engine.
 ///
 /// Version 2 added [`ToGame::Stores`], [`ToGame::Shown`], [`ToGame::Refused`] and
-/// [`FrameStore::Surface`] (ADR-0112); version 3 added [`ToGame::Edit`] (ADR-0120); version
+/// [`FrameStore::Surface`] (ADR-0137); version 3 added [`ToGame::Edit`] (ADR-0120); version
 /// 4 added the entities that an edit removes and adds (ADR-0120, step 2 of ADR-0115), which
 /// a game of version 3 would leave out without a word; version 5 added the settings of the
 /// scene of an edit and [`ToGame::RenderChoices`] (step 3), which a game of version 4 would

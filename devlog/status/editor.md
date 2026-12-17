@@ -45,7 +45,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Play runs the program of the game; Stop ends it; its output in the Console; writing the component types | 078 to 081, 230 |
 | Build makes a folder with the program, the packs and the project file; Run Build | 082, 083 |
 | Progress of Play and Build: stage, Cargo's units, time, Cancel, start of the game, first error | 084 to 087 |
-| The game in the Viewport, the input given to it and back; on macOS its frames as IOSurfaces (ADR-0076, ADR-0112) | 250 to 253, 256 |
+| The game in the Viewport, the input given to it and back; on macOS its frames as IOSurfaces (ADR-0076, ADR-0137) | 250 to 253, 256 |
 | The gizmo, the outline and picking over the game in the Viewport, from the camera and places that the game sends (ADR-0130, #1009) | 273 |
 | The build in the background when the game's code changes (ADR-0114) | 257 to 260 |
 | Edits during Play reach the game: values, entities, the scene's settings, Restart Scene, changed content files, shaders from the sources; Stop keeps the edits (ADR-0115) | 261 to 264, 267 to 269 |

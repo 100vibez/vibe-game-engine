@@ -1,0 +1,31 @@
+# Troubleshooting
+
+Start with the exact command, working directory and revision that failed. In the editor look for the first error in the Console. For a program that initialises a logger such as the demo, run `RUST_LOG=info cargo run --locked -p vibe-demo` from the repository root to collect messages in the terminal.
+
+## The program will not start
+
+- **Build error on Linux.** Check [prerequisites](../getting-started/quick-start.md#what-you-need) and the first missing system library. Resolve dependency errors in the game package as well as the engine checkout. A separate Cargo workspace resolves its own lockfile.
+- **No window or graphics adapter.** Check the display session, driver and [platform table](../getting-started/specs.md#platforms). From the repository root try `cargo run --locked -p simple-scene`. Without a display, `cargo check --locked -p simple-scene` can isolate a compile failure.
+- **Play launches nothing.** Check the project's `[game]` section. Its package must exist in the manifest the editor finds. After editing the descriptor outside the editor, reopen the project. See [Connect the game](../getting-started/first-project.md#connect-the-game).
+- **Input goes to the wrong window.** During Viewport Play, use Shift+F1 by default to switch input between game and editor. Check [Play settings](../editor/projects-and-scenes.md#play-pause-and-stop) if the game uses its own window.
+
+## Missing assets
+
+Use [Trail](../getting-started/first-project.md) to distinguish three path conventions.
+
+| What names the file | Example | Where to look |
+|---|---|---|
+| Startup scene in the descriptor | `Scenes/Main.vscene` | Under the first content folder, typically `Trail/Content/` |
+| Sprite picture inside that scene | `Content/hero.png` | Relative to the project root, `Trail/` |
+| A standalone `Game::scene` path without a project | `examples/game-from-scene/assets/main.vscene` | Relative to the program's working directory for this example |
+
+1. Check spelling and case on disk. A `Content/Content/` prefix usually means the wrong base directory. Verify the referenced image, model or sound opens, including any external files named by the model. For the demo, repeat the [content check](../getting-started/quick-start.md#the-demo-game).
+2. In the editor, refresh Assets and confirm the expected file. Save the scene and launch the source project directly. A successful thumbnail alone cannot prove the saved scene references the right path.
+3. If Build reports a missing reference, locate the scene and entity named in the error. Correct the path in that source scene and rebuild. Check other saved scenes in the content folders too.
+4. If only the package fails, verify that both pack files and their matching indexes are present. Check whether a saved scene actually names the asset. A packed lookup does not fall back to loose content. Rebuild and transfer the [complete package](../shipping/package.md#check-the-standalone-launch).
+
+## The game opens on the wrong scene
+
+Play uses the active scene. A standalone game uses the project's saved start scene. Check the descriptor, the scene camera, and whether the program selected a project from a command-line argument or beside its executable. Inspect `InitialSceneError` when startup loading fails. See [Scene-driven games](../scenes/scene-driven-games.md#a-game-on-a-project).
+
+If a minimal example still fails, report the relevant revisions, platform, feature flags, command, first error and smallest reproducible scene. Remove machine-specific paths and private content before posting a [project issue](https://github.com/100vibez/vibe-game-engine/issues).

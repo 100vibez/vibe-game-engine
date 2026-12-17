@@ -1,4 +1,4 @@
-# ADR-0116: Probes begin anew when the scene of their rays changes, and turn their rays by their own measurements
+# ADR-0138: Probes begin anew when the scene of their rays changes, and turn their rays by their own measurements
 
 | Field | Value |
 |---|---|

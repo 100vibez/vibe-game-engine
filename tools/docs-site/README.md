@@ -1,30 +1,34 @@
-# Documentation interface pilot
+# Build the manual and engineering handbook
 
-Build from a trusted checkout using Git and Python 3.9 or later.
+Use Node 24, npm, Git and Python 3.10 or later in a trusted checkout.
+From the repository root run the following commands.
 
 ```sh
-python3 -B tools/docs-site/build.py
-python3 -B tools/docs-site/test_site.py
+cd tools/docs-site
+npm ci
+npm run build
+npm test
+python3 -m http.server 8000 --bind 127.0.0.1 --directory ../../target/docs-site
 ```
 
-Open the two printed file URLs in a browser. Each run creates a fresh directory
-under `target/docs-site/` to keep previous output out of both previews.
-Neither output needs a server. The existing book and its deployment are unchanged.
+Open [the preview](http://127.0.0.1:8000/). Use Ctrl+K or Cmd+K to search
+the current collection. Escape closes search. Follow the Markdown link on
+a page to read the agent export. Chapter links and text work without scripts.
+Check the menu at phone width, tab through the controls and test a deep link.
 
-- **Manual** renders the three tasks in [tasks.json](tasks.json) as static pages
-  and exports the same instructions with the checkout revision in the generated
-  tasks.json. The tasks are sample copy for this study. Their check level is
-  `unrun` until someone exercises the games. Source links use the current commit.
-- **Engineering** reads the [requirement validator](../../scripts/requirements_index.py)
-  and shows the statements and criteria as escaped plain text. Open a row for
-  its verification link. A status describes the record, not a fresh test run.
+The build regenerates the requirements catalog, clears its output directory
+and writes separate HTML, Markdown, route manifests, Pagefind indexes and
+llms.txt files. Serve over HTTP so search can fetch its index. Set DOCS_URL
+to the deployment root without a trailing slash and DOCS_VERSION to next or
+a release version. Use a clean checkout for publishable revision links.
 
-Press Cmd+K or Ctrl+K to search guide titles and objectives or requirement IDs
-and titles. In the handbook, filter by area and state, then search for a record
-outside the filter. Selecting it should clear conflicting filters and expand
-the record. Check narrow screens with the navigation menu and confirm both
-previews work independently. JavaScript controls search, filters and navigation
-on small screens. Page content and expandable records are static HTML.
+The manual takes its chapter list from docs/SUMMARY.in.md and runnable
+tasks from tasks.json. Keep task IDs stable across title changes. Each
+export describes what to run and what to expect. Collect actual results
+separately. The engineering collection includes design chapters, decisions,
+requirements and development records. Browse history from its landing page.
+Historical pages are excluded from search and the agent index.
 
-Keep this pilot local. The static exports provide separate inputs for review.
-Decisions on hosting, access, versioning and production tooling remain open.
+Both collections are intended for public reading. Review a new source before
+adding it. The documentation maintainers own the input lists in corpus.mjs
+and the publication checks. Keep the existing book online during evaluation.

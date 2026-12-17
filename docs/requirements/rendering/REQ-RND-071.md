@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #892, found in #854 (pull request #891); REQ-RND-020; `docs/decisions/ADR-0116-probes-begin-anew-when-the-scene-changes.md` |
+| Source | Issue #892, found in #854 (pull request #891); REQ-RND-020; `docs/decisions/ADR-0138-probes-begin-anew-when-the-scene-changes.md` |
 | Crates | `vibe-renderer` |
 
 ## Requirement

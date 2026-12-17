@@ -1,8 +1,10 @@
 # Vibe Game Engine — Full Review (2026-12-02)
 
+> Historical review of `ae09342`. Use the [subsystem map](../architecture/README.md) to check each finding against the revision under review.
+
 Scope: whole repository at `develop` @ `ae09342` — 10 crates, 20 examples, ~114k lines of Rust, ~5.5k lines of WGSL, all documentation.
 
-Status since this review: the build failure (glyphon pin, `Cargo.lock`), the clippy failures in CI and the Nightly Quality workflow were fixed in PRs #3, #4 and #5. Everything else describes `ae09342` and is still open.
+Status since this review: the build failure (glyphon pin, `Cargo.lock`), the clippy failures in CI and the Nightly Quality workflow were fixed in PRs #3, #4 and #5. Other findings describe `ae09342`. Their status may have changed since this review.
 
 Method: every crate was read in full by a dedicated reviewer (core runtime, renderer architecture, renderer effects/shaders, assets, UI, editor, docs). The headline findings of each were then re-checked against the source by hand. `cargo fmt`, `clippy`, `test` and `doc` were run on the current stable toolchain (1.100.1). Nothing was rendered: no example or editor was launched, so visual consequences are derived from the code and marked as such where it matters. Items marked *suspected* were not fully confirmed.
 

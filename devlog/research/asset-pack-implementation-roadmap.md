@@ -1,5 +1,7 @@
 # Asset Pack System - Implementation Roadmap
 
+> Historical design. Status and filenames below refer to the original proposal. See [current project and pack formats](README.md#earlier-designs) before using it.
+
 **Status:** Complete
 **Date:** 2026-01-08
 **Completed:** 2026-01-08

@@ -29,7 +29,7 @@ See [Architecture Overview](../architecture/overview.md), [The App and the Frame
 | Effects | SSAO, screen-space reflections, bloom, fog lit by the sun and the sky |
 | Final image | ACES, AgX, Filmic or Reinhard tone mapping; exposure set by hand or automatic, and local to bright regions; FXAA or TAA |
 
-See the [rendering guide](../rendering/overview.md) for how to use them and for their limits. The [feature matrix](../rendering/feature-matrix.md) compares them with everything that a modern rendering engine offers.
+See the [rendering guide](../rendering/overview.md) for how to use them and for their limits.
 
 ## Input
 
@@ -43,7 +43,7 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 | Actions | Named actions that are pressed, or have a value from two or four keys or from the motion of the mouse; their bindings read from a file |
 | Recording | The input of a run recorded frame by frame to a file, and played again in place of the devices with a fixed time step |
 
-See [Input](../systems/input.md). Missing parts are listed there, and recorded as requirements of the area `INPUT` in the [requirements index](../requirements/catalog.md).
+See [Input](../systems/input.md). Missing parts are listed there.
 
 ## Physics
 
@@ -75,4 +75,4 @@ The editor's interface is drawn with egui. Games have menus of their own: the co
 
 ## Platforms
 
-The engine is developed on Linux and macOS: CI builds and tests it on Linux, and the renderer is measured on an Apple M5 and on Linux with an NVIDIA card. Windows is expected to work but is not tested. Web and mobile are not supported. See [Technical Specifications](specs.md).
+Check [Platforms](specs.md#platforms) for current testing and graphics backends.

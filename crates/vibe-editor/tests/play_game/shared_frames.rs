@@ -1,6 +1,6 @@
 //! On macOS the Viewport shows the frames of a game made with the engine in place, as
 //! IOSurfaces that the game draws into and the editor's GPU reads, without a copy
-//! (REQ-EDITOR-256, ADR-0112).
+//! (REQ-EDITOR-256, ADR-0137).
 //!
 //! The game is this test program, started again with the test `program_engine_game`, which
 //! runs a `Game` of the engine as a user's game does.

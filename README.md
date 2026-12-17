@@ -133,8 +133,8 @@ vibe-game-engine/
 ## Documentation
 
 - [The book](https://100vibez.github.io/vibe-game-engine/), built from `docs/` (`scripts/docs.sh` serves it locally)
-- [Development Log](devlog/README.md): status and roadmaps
-- [Editor State](devlog/status/editor.md) and [Rendering State](devlog/status/rendering.md): what works, and known problems
+- [Engineering handbook](devlog/README.md) and [subsystem map](devlog/architecture/README.md)
+- [Changelog](CHANGELOG.md) and [release process](devlog/process/sdlc.md#47-release)
 - [Requirements](docs/requirements/README.md) and [decision records](docs/decisions/)
 - [Contributing](CONTRIBUTING.md) and [Git Workflow](GIT_WORKFLOW.md)
 
@@ -150,7 +150,7 @@ cargo doc --no-deps --open
 
 ## Roadmap
 
-The [rendering roadmap](devlog/roadmap/render-engine.md) and its [backlog](devlog/roadmap/rendering-backlog.md), and the plan of the [demo game](devlog/roadmap/demo-game.md). The other open work is in the issues on GitHub.
+See [work in progress](devlog/README.md#work-in-progress) for plans, open issues and pull requests.
 
 ## License
 

@@ -40,7 +40,7 @@ pub(super) struct ViewportGame {
     view: Option<([u32; 2], f32)>,
     /// The size that the game is to be told.
     wanted_view: Option<([u32; 2], f32)>,
-    /// The GPU that shows the frames, for frames that the game shares with it (ADR-0112).
+    /// The GPU that shows the frames, for frames that the game shares with it (ADR-0137).
     gpu: Option<FrameGpu>,
     /// The edits of the scene made before the game said hello, sent after it (ADR-0120).
     edits: Vec<SceneEdit>,
@@ -347,7 +347,7 @@ impl EditorSession {
     }
 
     /// Whether the frames of the game in the Viewport are textures that the game shares with
-    /// the editor's GPU, shown in place without a copy (ADR-0112), and not copies through a
+    /// the editor's GPU, shown in place without a copy (ADR-0137), and not copies through a
     /// file.
     #[must_use]
     pub fn game_frames_shared(&self) -> bool {
@@ -409,7 +409,7 @@ impl EditorSession {
     }
 
     /// Sets the GPU that shows the frames of a game in the Viewport. On macOS with Metal the
-    /// game then draws into textures that it shares with this GPU (ADR-0112); without it, or
+    /// game then draws into textures that it shares with this GPU (ADR-0137); without it, or
     /// elsewhere, its frames come through a file.
     pub fn set_game_gpu(&mut self, gpu: FrameGpu) {
         self.game_gpu = Some(gpu);

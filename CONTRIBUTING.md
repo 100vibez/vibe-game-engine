@@ -53,7 +53,7 @@ The crates are listed in `AGENTS.md`, section "Crate Structure".
   `crates/vibe-engine/src/editor_channel/surface_frames/`: calls of `objc2-metal`,
   `objc2-io-surface` and `mach2` that those crates mark unsafe, and two functions of IOSurface
   that they do not cover without other features
-  ([ADR-0112](docs/decisions/ADR-0112-frames-as-iosurfaces-on-macos.md))
+  ([ADR-0137](docs/decisions/ADR-0137-frames-as-iosurfaces-on-macos.md))
 - No tool enforces this; review does
 - Unsafe usage must include:
 

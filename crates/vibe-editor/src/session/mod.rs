@@ -162,7 +162,7 @@ pub struct EditorSession {
     viewport_game: Option<viewport_game::ViewportGame>,
     /// The build of the game in the background when its sources change (ADR-0114).
     background_build: background_build::BackgroundBuild,
-    /// The GPU that shows the frames of a game in the Viewport (ADR-0112).
+    /// The GPU that shows the frames of a game in the Viewport (ADR-0137).
     game_gpu: Option<vibe_engine::editor_channel::FrameGpu>,
     /// What Play, Build or another task does until the game runs or the work is done.
     task: Option<activity::Activity>,

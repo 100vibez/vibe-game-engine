@@ -7,7 +7,7 @@
 //!
 //! The drop-down, the check box and the buttons of dialogs are the theme's own widgets
 //! ([`drop_down`], [`check_box`], [`button`]): every pane uses them, never egui's combo box
-//! or check box (ADR-0080). Every text field takes the theme's style of text fields, and
+//! or check box (ADR-0136). Every text field takes the theme's style of text fields, and
 //! [`TextField`] cuts a text too long for its field with an ellipsis (ADR-0109).
 
 mod button;
