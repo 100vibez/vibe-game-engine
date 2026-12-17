@@ -1,0 +1,46 @@
+[
+  {
+    "id": "editor.play",
+    "title": "Play in the viewport",
+    "section": "Editor",
+    "intent": "Run a game inside the editor, adjust the scene while it plays, and choose which changes to keep.",
+    "source": "crates/vibe-editor/src/preferences/play.rs",
+    "argv": ["cargo", "run", "--locked", "-p", "vibe-editor"],
+    "effects": ["Builds and launches the editor", "Opening a project can execute its code in the background before Play."],
+    "steps": [
+      ["Open a trusted project", "Select a project with a game and a startup scene. Use a disposable copy if you plan to experiment."],
+      ["Start the game", "Press F5 or click Play. A separate process sends frames to the viewport. If another window opens, turn off Play in a Window for the next run."],
+      ["Change the scene", "Press Shift+F1 to return input to the editor. Select an entity and move it with the gizmo."],
+      ["Keep or undo edits", "Press Shift+F5 with the editor in control. By default, Stop keeps your edits. To revert them together, choose Edit → Undo Changes Made During Play before another change. To restore the original scene automatically, disable Keep Edits Made During Play before starting the game."]
+    ],
+    "expected": "The object moves in the running game and remains in its new position after Stop with default settings."
+  },
+  {
+    "id": "game.simple-scene",
+    "title": "Run a 3D scene",
+    "section": "Getting started",
+    "intent": "Build a scene from Rust and check the result in a desktop window.",
+    "source": "examples/simple-scene/src/main.rs",
+    "argv": ["cargo", "run", "--locked", "-p", "simple-scene"],
+    "effects": ["Builds and runs example code in a new window"],
+    "steps": [
+      ["Inspect the scene", "Find the camera and the two shape builders in create_scene in the example source."],
+      ["Without a display", "Use cargo check --locked -p simple-scene for a compile-only check. This cannot verify the rendered scene."]
+    ],
+    "expected": "A red cube and a green sphere appear on a plane."
+  },
+  {
+    "id": "game.platformer",
+    "title": "Try the 2D platformer",
+    "section": "Getting started",
+    "intent": "Jump through a platform, land on top, then drop back through it.",
+    "source": "examples/platformer/README.md",
+    "argv": ["cargo", "run", "--locked", "-p", "platformer"],
+    "effects": ["Builds and runs example code in a new window", "Plays sound"],
+    "steps": [
+      ["Start the game", "Choose Start and press Enter. Use A and D to run and Space to jump."],
+      ["Test one-way collisions", "Jump through the planks from below. Land on the bridge, then hold S and jump to drop through it. Try the same input on solid ground to compare."]
+    ],
+    "expected": "The character drops through the planks but jumps from solid ground."
+  }
+]
