@@ -66,3 +66,5 @@ exit 2 indicates invalid inputs. Retain the report, manifest and logs together.
 The checksum detects changed bytes. The release reviewer still needs to confirm
 the origin of the bundle, the actual target and what each check demonstrates.
 Follow the [release process](../process/sdlc.md#47-release) for the other gates.
+
+See the [first release rehearsal](1.0/rehearsal.md) for the support proposal, evidence order and local rollback checks.
