@@ -6,7 +6,7 @@
 | Area | Rendering |
 | Priority | Medium |
 | Status | Verified |
-| Source | Issue #756; REQ-RND-054; `docs/decisions/ADR-0072-aerial-perspective.md`; issue #791, `docs/decisions/ADR-0077-orthographic-cameras-see-along-their-view.md` |
+| Source | Issue #756; REQ-RND-054; `docs/decisions/ADR-0072-aerial-perspective.md`; issue #791, `docs/decisions/ADR-0135-orthographic-cameras-see-along-their-view.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
 ## Requirement

@@ -1,7 +1,7 @@
 //! Makes an IOSurface a texture of a `wgpu` device of Metal: an `MTLTexture` made by
 //! `newTextureWithDescriptor:iosurface:plane:`, wrapped with
 //! `wgpu_hal::metal::Device::texture_from_raw` (ADR-0076, "What `wgpu` 31 offers"), through
-//! the types of `objc2` and `objc2-metal` (ADR-0112).
+//! the types of `objc2` and `objc2-metal` (ADR-0137).
 
 use objc2::msg_send;
 use objc2::rc::Retained;

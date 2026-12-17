@@ -1,6 +1,6 @@
 //! The surfaces of a set go from the game to the editor as send rights of Mach ports, in one
 //! message of Mach to a port that the editor registered with the system's bootstrap server
-//! under a name that the editor gives the game (ADR-0112), through `mach2`.
+//! under a name that the editor gives the game (ADR-0137), through `mach2`.
 
 use std::ffi::CString;
 use std::time::{Duration, Instant};

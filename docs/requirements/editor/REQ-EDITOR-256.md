@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | High |
 | Status | Implemented |
-| Source | Issue #860; ADR-0076, step 3; ADR-0112 |
+| Source | Issue #860; ADR-0076, step 3; ADR-0137 |
 | Crates | `vibe-editor`, `vibe-engine` |
 
 ## Requirement

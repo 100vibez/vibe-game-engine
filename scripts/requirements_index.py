@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the requirement files and generate the pages derived from them.
+"""Validate decision identifiers and requirement files, then generate the pages derived from them.
 
 Reads every docs/requirements/<area>/REQ-*.md, validates its field table, and writes:
 
@@ -159,9 +159,30 @@ def build_summary(areas: dict[str, list[tuple[Path, dict[str, str]]]], base: str
     return base.rstrip("\n") + "\n\n---\n\n" + "\n".join(section) + "\n"
 
 
+def decision_problems(folder: Path) -> list[str]:
+    """Check the numbers on the combined tree, including records from other branches."""
+    seen: dict[str, str] = {}
+    problems = []
+    for path in sorted(folder.glob("ADR-*.md")):
+        match = re.fullmatch(r"(ADR-[0-9]{4})-.+\.md", path.name)
+        if not match:
+            problems.append(f"{path.name}: expected ADR-NNNN-title.md")
+            continue
+        identifier = match.group(1)
+        if identifier in seen:
+            problems.append(f"duplicate {identifier}: {seen[identifier]} and {path.name}")
+        else:
+            seen[identifier] = path.name
+        with path.open(encoding="utf-8") as record:
+            if not record.readline().startswith(f"# {identifier}: "):
+                problems.append(f"{path.name}: expected heading '# {identifier}: Title'")
+    return problems
+
+
 def main() -> int:
     check = "--check" in sys.argv[1:]
     areas, problems = collect()
+    problems.extend(decision_problems(DOCS / "decisions"))
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
