@@ -56,3 +56,20 @@ test('article markup cannot run scripts or inject event handlers',()=>{
   const {html}=render('<script>alert(1)</script>\n\n[link](javascript:alert)\n\n<img onerror="x">');
   assert.doesNotMatch(html,/<script|href="javascript:|<img/i);
 });
+
+import {exactRoute,destination} from '../navigation.js';
+
+test('version lookup follows a renamed guide and reports missing pages',()=>{
+  const routes=[{id:'sample',path:'new.html'}];
+  assert.equal(destination(routes,'sample'),'new.html');
+  assert.equal(destination(routes,'absent'),null);
+});
+
+test('record lookup is exact and archive content stays in the handbook',()=>{
+  const rows=JSON.parse(read('handbook/routes.json'));
+  assert.equal(exactRoute(rows,'req-editor-262').path,'requirements/editor/REQ-EDITOR-262.html');
+  assert.match(exactRoute(rows,'ADR-0120').path,/decisions\/ADR-0120-/);
+  assert.equal(exactRoute(rows,'REQ-EDITOR-26'),undefined);
+  assert.ok(JSON.parse(read('handbook/history.json')).length);
+  assert.equal(fs.existsSync('../../target/docs-site/manual/history.json'),false);
+});

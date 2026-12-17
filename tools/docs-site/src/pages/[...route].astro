@@ -1,6 +1,6 @@
 ---
 import path from 'node:path/posix';
-import {pages,repo,revision,version} from '../../corpus.mjs';
+import {pages,repo,revision,version,versions} from '../../corpus.mjs';
 import {render} from '../../render.mjs';
 
 export function getStaticPaths() {
@@ -27,7 +27,7 @@ const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
   <link rel="stylesheet" href={root+'site.css'}/>
   <script is:inline type="module" src={root+'site.js'}></script>
 </head>
-<body>
+<body data-id={p.id} data-version={version}>
 <a class="skip" href="#content">Skip to content</a>
 <header>
   <button id="menu" aria-expanded="false" aria-controls="chapters">Menu</button>
@@ -40,7 +40,7 @@ const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
   <nav id="chapters" aria-label="Chapters">
     <a href={root+'index.html'}>Overview</a>
     {Array.from(new Set(nav.map(x=>x.section))).map(section=>
-      <section><h4>{section}</h4>
+      <section><p class="label">{section}</p>
         {nav.filter(x=>x.section===section).map(x=>
           <a class:list={{selected:x.path===p.path}} aria-current={x.path===p.path?'page':undefined}
              href={root+x.path}>{x.title}</a>)}
@@ -48,9 +48,19 @@ const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
     <hr/><a href={root+'llms.txt'}>Markdown index</a>
   </nav>
   <main id="content" tabindex="-1">
+    <form class="row" id="versions" data-options={versions.join(",")} hidden>
+      <label>Version <select name="version"><option>{version}</option></select></label>
+      <button>Open</button><output aria-live="polite"></output>
+    </form>
     <article data-pagefind-body={!p.history?'':undefined}>
       <div class="crumb">{collection} / {p.section} · {version}</div>
       {p.history && <p class="note">Historical material. Check current guidance before use.</p>}
+      {p.path==='requirements/catalog.html' &&
+        <div class="row" id="filters" data-pagefind-ignore hidden>
+          <label>Area <select name="area"><option value="">All areas</option></select></label>
+          <label>Status <select name="status"><option value="">All statuses</option></select></label>
+          <button type="button">Reset</button><output aria-live="polite"></output>
+        </div>}
       <Fragment set:html={html}/>
       {p.id==='editor.play' && <figure><img src={root+'viewport.png'} alt="Move gizmo in the editor viewport"/><figcaption>Move a selected entity along an axis.</figcaption></figure>}
       <hr/>
@@ -64,7 +74,7 @@ const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
     </article>
   </main>
   <aside aria-label="On this page">
-    {toc.length>0 && <h4>On this page</h4>}
+    {toc.length>0 && <p class="label">On this page</p>}
     {toc.map(x=><a href={'#'+x.id}>{x.text}</a>)}
   </aside>
 </div>
@@ -73,6 +83,7 @@ const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
     <input type="search" placeholder={'Search '+collection} aria-label="Search terms" autofocus/>
     <button>Close</button>
   </form>
+  {!manual && <label><input id="history" type="checkbox"/> Include historical material</label>}
   <div id="hits" aria-live="polite"></div>
 </dialog>
 </body></html>
