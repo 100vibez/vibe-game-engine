@@ -5,7 +5,9 @@ This page takes you from a checkout of the repository to a running scene with yo
 ## What you need
 
 - The current stable Rust toolchain. The repository's `rust-toolchain.toml` selects it, so `rustup` installs the right one the first time you run `cargo`.
-- A GPU and driver that support Vulkan, Metal or DirectX 12.
+- A desktop display and a GPU and driver that support Vulkan, Metal or DirectX 12.
+
+On Ubuntu, the CI build installs `libasound2-dev` and `libudev-dev` for audio and device input. You also need Git to clone the repository.
 
 The engine is developed on Linux and macOS, and CI builds and tests it on Linux. Windows is expected to work through `wgpu`, but nothing checks it. There is no web or mobile build. See [Platforms](specs.md#platforms).
 
@@ -14,17 +16,17 @@ The engine is developed on Linux and macOS, and CI builds and tests it on Linux.
 ```bash
 git clone https://github.com/100vibez/vibe-game-engine.git
 cd vibe-game-engine
-cargo run -p simple-scene
+cargo run --locked -p simple-scene
 ```
 
-The first build compiles the whole engine and takes several minutes. A window opens with a few coloured shapes on a plane.
+The first build can take several minutes. Look for a red cube and a green sphere on a plane. This example needs no separate asset download. Without a display, `cargo check --locked -p simple-scene` checks compilation only.
 
 Each directory under `examples/` is a package you can run the same way:
 
 | Example | Shows |
 |---|---|
 | `simple-scene` | A scene built in code |
-| `game-from-scene` | A scene loaded from a JSON file |
+| `game-from-scene` | A scene loaded from a `.vscene` file |
 | `sprite-game` | A small 2D game in pixel art, explained in [A Small 2D Game](a-small-2d-game.md) |
 | `platformer` | A platformer in pixel art: tiles, physics in 2D and a camera that follows the character |
 | `lighting-demo`, `multi-light-demo` | Directional, point and spot lights |
@@ -32,28 +34,26 @@ Each directory under `examples/` is a package you can run the same way:
 | `material-showcase`, `normal-mapping-demo`, `emissive-demo` | Materials and textures |
 | `ibl-demo`, `skybox-demo` | Sky and sky lighting |
 | `post-processing-demo`, `fog-demo`, `ssr-demo`, `taa-demo` | Effects and anti-aliasing |
-| `all-features-demo` | Everything switched on |
+| `all-features-demo` | A gallery of lighting, material and post-processing effects |
 | `physics-demo` | Rigid bodies falling and colliding |
 | `stress-test` | Many objects |
 | `sponza-viewer` | A walk through Intel Sponza, the scene that the engine is measured with. Its files are fetched first, see below |
 
 ### The demo game
 
-The demo game is a project that the editor opens, in `demo/project/`, and a crate that runs it, in `demo/game/`. It is a grey scene of primitives for now; the plan of the game is in `devlog/roadmap/demo-game.md`.
+The demo is a first-person puzzle game. Its project in `demo/project/` opens in the Courtyard. The Rust package in `demo/game/` runs the game.
+
+Fetch the CC0 models, materials, sky and sounds first. The script checks the size and SHA-256 of each file against `scripts/fetch_demo_content.json`. Git ignores the downloaded files in `demo/project/Content/Fetched/`.
 
 ```bash
-cargo run -p vibe-demo                      # runs demo/project
-cargo run -p vibe-demo -- <project folder>  # runs another project
-cargo run -p vibe-editor                    # then File > Open Project... > demo/project
+python3 scripts/fetch_demo_content.py
+python3 scripts/fetch_demo_content.py --check
+cargo run -p vibe-demo
 ```
 
-Its models, materials, sky and sounds are CC0 content from Poly Haven and OpenGameArt, about 32 MB. They are not in the repository: a script fetches them into `demo/project/Content/Fetched/`, which git ignores, and checks each file against its size and SHA-256 in `scripts/fetch_demo_content.json`. A second run downloads only what is missing or differs.
+If the check fails, run the fetch command again. It skips files that already match. To verify that the engine can read the assets, run `cargo test -p vibe-demo --test fetched_content -- --ignored`.
 
-```bash
-python3 scripts/fetch_demo_content.py                         # fetch and check
-python3 scripts/fetch_demo_content.py --check                 # only check what is there
-cargo test -p vibe-demo --test fetched_content -- --ignored   # the engine reads every file
-```
+To edit the demo, run `cargo run -p vibe-editor` and select the `demo/project` folder in the project browser. Open only projects you trust. The editor can build the game and run project code before you press Play.
 
 The author and the licence of each item are in [`demo/project/CREDITS.md`](https://github.com/100vibez/vibe-game-engine/blob/develop/demo/project/CREDITS.md), which the script writes from the same manifest (`--credits`; `--check-credits` compares).
 
@@ -73,14 +73,19 @@ Credits: *Sponza 2022*, [Intel Sample Library](https://www.intel.com/content/www
 
 ## A scene in code
 
-Add the engine as a path dependency of your own package:
+From the repository root, create a package beside the checkout. The paths below assume the checkout is named `vibe-game-engine`.
+
+```bash
+cargo new --bin ../my-game
+```
+
+Add the following line under the existing `[dependencies]` heading in `../my-game/Cargo.toml`.
 
 ```toml
-[dependencies]
 vibe-engine = { path = "../vibe-game-engine/crates/vibe-engine" }
 ```
 
-Build a scene and hand it to `Game`, which opens the window and renders it:
+Replace `../my-game/src/main.rs` with this program. It builds a scene and hands it to `Game` to open a window and draw it.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -114,6 +119,8 @@ fn main() {
 }
 ```
 
+Run `cargo run --manifest-path ../my-game/Cargo.toml` from the engine checkout. A red cube should stand on a grey plane.
+
 `spawn_cube`, `spawn_sphere`, `spawn_plane`, `spawn_camera` and `spawn_empty` each return a builder. Position, rotation, scale, colour or material, a parent and tags can be set before `build()`, which returns the entity's id.
 
 The built-in sky lights every scene, so objects are visible without a light. See [Rendering Basics](../rendering/basics.md) for lights and for the renderer's settings.
@@ -141,6 +148,8 @@ Game::new()
 The file format is described in [Scene Format](../scenes/scene-format.md). If the file is missing or invalid, nothing is spawned, the engine logs the error once, and the resource `InitialSceneError` holds it, so that a system of the game can react ([REQ-SCENE-002](../requirements/scene/REQ-SCENE-002.md)).
 
 ## Add behaviour
+
+Replace the same `main.rs` with the program below and run the previous command again. Hold Space to rotate the blue cube.
 
 Behaviour is written as systems: functions that run once per frame and ask for the data they need. A plugin registers them.
 

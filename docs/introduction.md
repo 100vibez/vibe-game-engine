@@ -1,14 +1,15 @@
 # Vibe Game Engine
 
-Vibe is a 3D game engine written in Rust. It is built on an ECS library for the entity component system, `wgpu` for rendering, `winit` for windowing and Rapier for physics, and it comes with a native scene editor.
+Vibe is a Rust engine for 2D and 3D games. Build a scene in code or in the editor, then add game behaviour with Rust systems. The editor uses the engine renderer and can show the running game in its viewport.
 
-The engine is under development and has no release yet. It renders scenes with physically based lighting, shadows and post-processing, simulates rigid bodies with Rapier, loads scenes from JSON files, reads keyboard, mouse and touch input, and plays sounds and music, also placed in the world. Several parts are incomplete: a game has no user interface, and the editor does not yet show scenes through the engine's renderer. Each section of this book says what works today and what does not.
+This book follows development toward the first release. Use the [platform table](getting-started/specs.md#platforms) to check which systems have been tested.
 
 ## Where to start
 
 | If you want to | Read |
 |---|---|
 | Run an example and write a first program | [Quick Start](getting-started/quick-start.md) |
+| Make a game with sprites, menus and sound | [A Small 2D Game](getting-started/a-small-2d-game.md) |
 | See what the engine can do today | [Features](getting-started/features.md) |
 | Know the technology, the crates and the supported platforms | [Technical Specifications](getting-started/specs.md) |
 | Use the scene editor | [Editor Overview](editor/overview.md) |
@@ -24,4 +25,4 @@ The engine is under development and has no release yet. It renders scenes with p
 | Reference | [API documentation](reference/api.md) generated from the source |
 | Requirements | [What the engine must do](requirements/README.md), with the state of each requirement in the [index](requirements/catalog.md) |
 
-The requirements section is the most precise record of known gaps: each requirement states a behaviour, how it is verified, and whether it is implemented yet.
+The requirements describe intended behaviour. Check the status of each record before relying on it. The [features guide](getting-started/features.md) is the starting point for what you can use today.

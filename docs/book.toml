@@ -1,6 +1,6 @@
 [book]
 title = "Vibe Game Engine"
-description = "A cross-platform 3D game engine written in Rust"
+description = "A 2D and 3D game engine written in Rust"
 authors = ["Vibe Contributors"]
 language = "en"
 src = "."
