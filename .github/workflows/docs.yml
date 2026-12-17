@@ -2,54 +2,86 @@ name: Docs
 
 on:
   push:
-    branches: ["develop"]
+    branches: [develop]
     paths:
       - "docs/**"
       - "scripts/requirements_index.py"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Successful Documentation candidates run ID from a develop push
+        required: true
+        type: string
+      output:
+        description: Reviewed artifact to publish or restore
+        required: true
+        type: choice
+        options: [book, site]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# One deployment at a time; a newer one waits instead of cancelling a
-# deployment that is half way through.
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build the book
+  prepare:
+    name: Prepare the current book or a reviewed artifact
+    if: >-
+      github.ref == 'refs/heads/develop' &&
+      ((github.event_name == 'push' && vars.DOCS_MANUAL_PUBLISH != 'true') ||
+       (github.event_name == 'workflow_dispatch' && vars.DOCS_MANUAL_PUBLISH == 'true'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
-
-      - name: Validate requirements and generate the index
-        run: python3 scripts/requirements_index.py
-
-      - name: Install mdBook
-        uses: taiki-e/install-action@v2
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2
+        if: github.event_name == 'push'
         with:
           tool: mdbook
+      - if: github.event_name == 'push'
+        run: scripts/docs.sh build
 
-      - name: Build the book
-        run: mdbook build docs
-
-      - uses: actions/configure-pages@v5
-
+      # A PR artifact or a run of a different workflow must never be published.
+      - name: Check provenance before downloading
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.candidate }}
+          OUTPUT: ${{ inputs.output }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$OUTPUT" =~ ^(site|book)$ ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -er 'select(.event == "push" and .head_branch == "develop" and
+              .path == ".github/workflows/docs-preview.yml" and .conclusion == "success")
+              | .head_sha' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          run-id: ${{ inputs.candidate }}
+          github-token: ${{ github.token }}
+          name: ${{ inputs.output }}
+          path: target/book
+      - run: test -s target/book/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: target/book
 
-  # A job of its own: GitHub lists an artifact a moment after its upload, and a
-  # deployment that asks for it in the same second finds none and fails (#453).
+  # Let Pages see the uploaded artifact before requesting deployment (#453).
   deploy:
-    name: Publish the book
-    needs: build
+    name: Publish documentation
+    needs: prepare
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.second.outputs.page_url || steps.first.outputs.page_url }}
