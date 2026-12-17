@@ -50,9 +50,14 @@ def problem(root, pages, source, href, prefix):
         target = posixpath.normpath(posixpath.join(target, "index.html"))
     if target not in pages:
         return None if (root / target).is_file() else "missing file"
-    if url.fragment and unquote(url.fragment) not in pages[target].ids:
-        return "missing anchor"
-    return None
+    ids = pages[target].ids
+    if not url.fragment or url.fragment in ids or unquote(url.fragment) in ids:
+        return None
+    # rustdoc highlights a source range from the first line through the last.
+    lines = re.fullmatch(r"(\d+)-(\d+)", url.fragment)
+    if target.startswith("api/src/") and lines and all(line in ids for line in lines.groups()):
+        return None
+    return "missing anchor"
 
 
 def errors(root, prefix):
