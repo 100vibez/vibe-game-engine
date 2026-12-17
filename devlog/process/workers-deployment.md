@@ -1,24 +1,25 @@
 # Documentation deployments on Cloudflare Workers
 
 Proposed design for [#1077](https://github.com/100vibez/vibe-game-engine/issues/1077).
-The [existing book](docs-delivery.md) stays available during adoption. The
-root domain `vibe-engine.com` belongs to the future product website.
+The [existing book](docs-delivery.md) stays available during adoption. Reserve
+`vibe-engine.com` for the future product website and `next.vibe-engine.com`
+for its development preview.
 
 ## Which revision goes where
 
 | Event | Manual | Engineering handbook | Publication |
 |---|---|---|---|
 | Pull request | Review artifact | Review artifact | No Cloudflare credentials or public URL |
-| Push to protected `develop` | `doc-next.vibe-engine.com` | `dev-next.vibe-engine.com` | Automatic after checks |
-| Push to protected `main` | `doc.vibe-engine.com` | `dev.vibe-engine.com` | Reviewed promotion after checks |
+| Push to protected `develop` | `docs-next.vibe-engine.com` | `dev-next.vibe-engine.com` | Automatic after checks |
+| Push to protected `main` | `docs.vibe-engine.com` | `dev.vibe-engine.com` | Reviewed promotion after checks |
 
 Treat the development hosts as public. Mark every page with **Development**
 and its revision. Send `X-Robots-Tag: noindex` across both development hosts.
 Use access controls if review ever needs confidentiality. Reserve the production
 hosts until the first approved release. Do not silently point them at develop.
 
-Use four independent static Workers. Pair `vibe-doc-next` and `vibe-dev-next`
-in the GitHub environment `docs-next`. Pair `vibe-doc` and `vibe-dev` in
+Use four independent static Workers. Pair `vibe-docs-next` and `vibe-dev-next`
+in the GitHub environment `docs-next`. Pair `vibe-docs` and `vibe-dev` in
 `docs-production`. A deployment always records both Worker version IDs.
 The two Workers do not switch atomically.
 
