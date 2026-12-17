@@ -2,7 +2,7 @@
 
 Development coordination documents for the Vibe Game Engine project.
 
-> **Note:** This is separate from `docs/` which contains user-facing mdBook documentation.
+See the [documentation plan](process/documentation.md) for where to change a guide, requirement or decision and how the manual and engineering handbook will be published.
 
 ---
 
