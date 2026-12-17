@@ -25,3 +25,7 @@ enable = true
 limit-results = 30
 boost-title = 2
 boost-hierarchy = 1
+
+[preprocessor.book-links]
+command = "python3 -B ../scripts/book_links.py"
+after = ["index", "links"]
