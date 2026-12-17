@@ -1,10 +1,12 @@
 # Code Health Metrics
 
-Track these metrics to monitor code quality and technical debt.
+> Historical snapshot from January 2026. For current limits see [Contributing](../CONTRIBUTING.md) and run `python3 scripts/code_standards.py` from the repository root.
+
+These measurements document the early refactoring work.
 
 ---
 
-## Current Metrics
+## January measurements
 
 | Metric | Current | Target |
 |--------|---------|--------|

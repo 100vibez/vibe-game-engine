@@ -1,5 +1,7 @@
 # Vibe Engine - Project Specification (v1)
 
+> Historical design. Status and filenames below refer to the original proposal. See [current project and pack formats](README.md#earlier-designs) before using it.
+
 **Status:** Draft
 **Date:** 2026-01-08
 **Related:** `asset-pack-architecture-v1.md`

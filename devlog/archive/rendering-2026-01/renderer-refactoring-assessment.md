@@ -134,7 +134,7 @@ The roadmap estimates are optimistic if validation tasks aren't parallelized wit
 
 ## Related Documents
 
-- [Renderer Overhaul Plan](roadmap/renderer-overhaul-plan.md) — Authoritative task list
-- [Rendering Status](status/rendering.md) — Current feature status
-- [Overhaul Spec](research/renderer-overhaul-spec.md) — Design specification
-- [Architecture Review](research/renderer-architecture-review-2026-01-11.md) — Historical context
+- [Renderer Overhaul Plan](renderer-overhaul-plan.md) — January task list
+- [Rendering Status](../../status/rendering.md) — Later verification notes
+- [Overhaul Spec](renderer-overhaul-spec.md) — Design specification
+- [Architecture Review](renderer-architecture-review-2026-01-11.md) — Historical context

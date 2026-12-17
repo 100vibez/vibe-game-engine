@@ -1,6 +1,39 @@
 # Changelog
 
-Timeline of major development milestones for Vibe Game Engine.
+## Unreleased
+
+Selected changes on the development branch. The first release is subject to the
+[release readiness checks](devlog/process/sdlc.md#46-integration). The entries below
+carry no commitment to ship a particular feature.
+
+### Projects and scenes
+
+- Use a project file ending in `.vproject` and scenes ending in `.vscene`. When
+  moving an older project, check scene paths in the project file after renaming.
+  See [the project guide](docs/editor/projects-and-scenes.md),
+  [REQ-ASSET-015](docs/requirements/assets/REQ-ASSET-015.md) and
+  [REQ-SCENE-032](docs/requirements/scene/REQ-SCENE-032.md).
+
+### Editor
+
+- When playing in the viewport, Stop keeps scene edits by default. Choose
+  **Edit → Undo Changes Made During Play** before the next scene edit to revert them
+  together. See [REQ-EDITOR-262](docs/requirements/editor/REQ-EDITOR-262.md) and
+  [PR #952](https://github.com/100vibez/vibe-game-engine/pull/952).
+
+### Game systems
+
+- A game can set a simultaneous voice limit and per-source priorities. See
+  [REQ-AUDIO-012](docs/requirements/audio/REQ-AUDIO-012.md) and
+  [PR #1043](https://github.com/100vibez/vibe-game-engine/pull/1043).
+- Menus report focus changes and accept game-defined key bindings. See
+  [REQ-UI-009](docs/requirements/ui/REQ-UI-009.md) and
+  [PR #1042](https://github.com/100vibez/vibe-game-engine/pull/1042).
+
+## Historical milestones
+
+The monthly notes below describe work at the time. Their counts, plans and references
+to earlier editor widgets are preserved for historical context.
 
 ---
 
@@ -28,7 +61,7 @@ Timeline of major development milestones for Vibe Game Engine.
 - **Create Project Dialog** - Editor dialog with text inputs for project name and location
 - **Renderer Overhaul (Phase 2)** - Render graph pipeline builder, modular pass system with resource declarations, debug visualization passes (depth/HiZ/overdraw/shadow cascades), HiZ pyramid generation fix (per-mip uniform buffers), improved CSM/PBR integration, frame capture system, and runtime configuration hooks
 
-### In Progress
+### In progress in January 2026
 
 - Layout persistence to preferences
 - Drag-and-drop panel rearrangement

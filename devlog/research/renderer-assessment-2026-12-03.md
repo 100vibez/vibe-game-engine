@@ -1,5 +1,7 @@
 # Renderer Assessment, 2026-12-03
 
+> Historical assessment. For current implementation and tests see the [subsystem map](../architecture/README.md).
+
 Does the renderer have the right foundations for large, high-end games? This page answers that from the code at `develop` `4d28695` and from measurements. The design that follows from it is [Renderer Design](../../docs/rendering/design.md).
 
 It updates the renderer part of the [engine review of 2026-12-02](engine-review-2026-12-02.md). Many of that review's findings about wrong pictures are fixed since (pull requests #7, #27, #30, #31, #32 and #40).
