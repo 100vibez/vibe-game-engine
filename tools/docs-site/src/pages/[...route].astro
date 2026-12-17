@@ -1,0 +1,78 @@
+---
+import path from 'node:path/posix';
+import {pages,repo,revision,version} from '../../corpus.mjs';
+import {render} from '../../render.mjs';
+
+export function getStaticPaths() {
+  return pages.map(page=>({
+    params:{route:page.group+'/'+page.path.slice(0,-5).replace(/index$/, '__index')},props:{page}
+  }));
+}
+const {page:p}=Astro.props;
+const {html,toc}=render(p.md);
+const root='../'.repeat(p.path.split('/').length-1);
+const manual=p.group==='manual';
+const collection=manual?'Manual':'Engineering handbook';
+const nav=pages.filter(x=>x.group===p.group && x.id!=='home' && (manual ||
+  ['devlog/architecture/README.md','docs/requirements/catalog.md','devlog/process/sdlc.md',
+   'devlog/releases/README.md','devlog/research/README.md','devlog/README.md'].includes(x.source)));
+const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{p.title} · Vibe {collection}</title>
+  <link rel="stylesheet" href={root+'site.css'}/>
+  <script is:inline type="module" src={root+'site.js'}></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-expanded="false" aria-controls="chapters">Menu</button>
+  <a class="brand" href={root+'index.html'}>Vibe</a>
+  <a class="active" href={root+'index.html'}>{collection}</a>
+  <small>{version}</small>
+  <button id="search" hidden>Search <kbd>⌘ / Ctrl K</kbd></button>
+</header>
+<div class="grid">
+  <nav id="chapters" aria-label="Chapters">
+    <a href={root+'index.html'}>Overview</a>
+    {Array.from(new Set(nav.map(x=>x.section))).map(section=>
+      <section><h4>{section}</h4>
+        {nav.filter(x=>x.section===section).map(x=>
+          <a class:list={{selected:x.path===p.path}} aria-current={x.path===p.path?'page':undefined}
+             href={root+x.path}>{x.title}</a>)}
+      </section>)}
+    <hr/><a href={root+'llms.txt'}>Markdown index</a>
+  </nav>
+  <main id="content" tabindex="-1">
+    <article data-pagefind-body={!p.history?'':undefined}>
+      <div class="crumb">{collection} / {p.section} · {version}</div>
+      {p.history && <p class="note">Historical material. Check current guidance before use.</p>}
+      <Fragment set:html={html}/>
+      {p.id==='editor.play' && <figure><img src={root+'viewport.png'} alt="Move gizmo in the editor viewport"/><figcaption>Move a selected entity along an axis.</figcaption></figure>}
+      <hr/>
+      <div class="row">
+        <a href={path.basename(p.path,'.html')+'.md'}>Markdown</a>
+        <a href={repo+'/blob/'+revision+'/'+(p.origin||p.source)}>Source at {revision.slice(0,8)}</a>
+      </div>
+      {links.length>0 && <section data-pagefind-ignore><h2>Linked from</h2>
+        {links.map(x=><p><a href={root+'../'+x.group+'/'+x.path}>{x.title}</a></p>)}
+      </section>}
+    </article>
+  </main>
+  <aside aria-label="On this page">
+    {toc.length>0 && <h4>On this page</h4>}
+    {toc.map(x=><a href={'#'+x.id}>{x.text}</a>)}
+  </aside>
+</div>
+<dialog aria-label="Search">
+  <form method="dialog" class="row">
+    <input type="search" placeholder={'Search '+collection} aria-label="Search terms" autofocus/>
+    <button>Close</button>
+  </form>
+  <div id="hits" aria-live="polite"></div>
+</dialog>
+</body></html>

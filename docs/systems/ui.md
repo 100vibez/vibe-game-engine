@@ -2,14 +2,14 @@
 
 | Part | Where | Page |
 |---|---|---|
-| Menus of a game: buttons and labels, focus, input | `vibe_engine::ui`, the component `Menu` | This page, [ADR-0029](../decisions/ADR-0029-game-ui.md) |
-| The editor's interface | `vibe-editor`, drawn with egui and docked with `egui_tiles` | [ADR-0002](../decisions/ADR-0002-editor-ui-toolkit.md), [Editor](../editor/user-interface.md) |
+| Menus of a game: buttons and labels, focus, input | `vibe_engine::ui`, the component `Menu` | This page |
+| The editor's interface | `vibe-editor`, drawn with egui and docked with `egui_tiles` | [Editor](../editor/user-interface.md) |
 | Text: fonts, layout, drawing on the screen | `vibe-text` and the `text` module of `vibe-renderer` | [Text](text.md) |
 | Text of a game on the screen | `TextOnScreen`, a component | [Text](text.md#text-on-the-screen) |
 | Text of a game in the world | `TextInWorld`, a component | [Text](text.md#text-in-the-world) |
 | The debug overlay of games | `vibe-engine`, `DebugOverlay` | [Text](text.md#debug-overlay) |
 
-egui is used by the editor only. Games do not depend on it. Why games have menus of the engine's own is in [ADR-0029](../decisions/ADR-0029-game-ui.md).
+egui is used by the editor only. Games do not depend on it.
 
 ## A menu
 

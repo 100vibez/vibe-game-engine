@@ -306,12 +306,19 @@ dialog {
 dialog::backdrop { background: #0009; }
 dialog input { flex: 1; min-width: 0; }
 #hits { max-height: 55vh; overflow: auto; }
-#hits:not(:has(a:not([hidden])))::after {
-  content: "No matches";
-  display: block;
-  padding-top: 16px;
-}
 details { scroll-margin-top: 90px; }
 summary { cursor: pointer; }
 details[open] summary { background: #193458; }
 details[open] { padding-bottom: 32px; }
+.skip { position: fixed; top: -100px; z-index: 3; background: #111214; padding: 10px; }
+.skip:focus { top: 0; }
+main { min-width: 0; }
+[id] { scroll-margin-top: 85px; }
+nav section { margin-top: 24px; }
+table { display: block; overflow: auto; border-collapse: collapse; }
+td,th { text-align: left; padding: 8px; border: 1px solid var(--line); }
+article a { text-decoration: underline; text-underline-offset: 3px; }
+@media (scripting: none) and (max-width:760px) {
+  nav { display: block; max-height: 28vh; }
+  #menu { display: none; }
+}

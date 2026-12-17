@@ -85,7 +85,7 @@ With the feature `physics-2d` of `vibe-engine`, the component `TileColliders` ma
 
 The renderer cuts a layer into blocks of 16 × 16 tiles. Each block is made once, kept on the GPU and drawn with one call; blocks outside the view are not drawn. A changed tile makes its block again: 256 rows of 72 bytes, whatever the size of the map. A world without layers does no work for them.
 
-A map of 256 × 256 tiles, of which 50 blocks are in view, takes about 0.1 ms more in a frame than none on one development machine, also with a tile changed in each frame. [REQ-RND-065](../requirements/rendering/REQ-RND-065.md) has the numbers.
+A map of 256 × 256 tiles, of which 50 blocks are in view, takes about 0.1 ms more in a frame than none on one development machine, also with a tile changed in each frame.
 
 A layer that moves, or whose `tile_size`, `color`, `map` or `sheet` changes, makes all its blocks again. Move the camera, not the layer. With temporal anti-aliasing, a layer that moves leaves a trail for a frame.
 
