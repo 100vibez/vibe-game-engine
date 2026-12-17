@@ -9,7 +9,7 @@ This page takes you from a checkout of the repository to a running scene with yo
 
 On Ubuntu, the CI build installs `libasound2-dev` and `libudev-dev` for audio and device input. You also need Git to clone the repository.
 
-The engine is developed on Linux and macOS, and CI builds and tests it on Linux. Windows is expected to work through `wgpu`, but nothing checks it. There is no web or mobile build. See [Platforms](specs.md#platforms).
+See [Platforms](specs.md#platforms) for tested environments and current limitations.
 
 ## Run an example
 
@@ -201,6 +201,7 @@ See the [editor guide](../editor/overview.md) for what it can do.
 
 ## Next
 
+- [Your first project](first-project.md) connects a Rust game to an editor project.
 - [A Small 2D Game](a-small-2d-game.md): how the parts of a whole game fit
 - [Features](features.md): what works today
 - [Entity Component System](../architecture/ecs.md): entities, components, systems and resources

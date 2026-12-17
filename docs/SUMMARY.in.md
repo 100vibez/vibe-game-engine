@@ -7,6 +7,7 @@
 # Getting Started
 
 - [Quick Start](getting-started/quick-start.md)
+- [Your First Project](getting-started/first-project.md)
 - [A Small 2D Game](getting-started/a-small-2d-game.md)
 - [Features](getting-started/features.md)
 - [Technical Specifications](getting-started/specs.md)
@@ -71,7 +72,15 @@
 
 ---
 
+# Shipping
+
+- [Package and Launch](shipping/package.md)
+- [Upgrade a Project](shipping/migrate.md)
+
+---
+
 # Reference
 
+- [Troubleshooting](reference/troubleshooting.md)
 - [API Documentation](reference/api.md)
 - [Glossary](reference/glossary.md)

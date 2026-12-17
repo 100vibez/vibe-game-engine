@@ -1,54 +1,30 @@
 # API Documentation
 
-The API reference is generated from the doc comments in the source with `rustdoc`. It is not published; build it locally:
+Build rustdoc at the same commit as the engine used by your game. Run these commands from the repository root.
 
 ```bash
-cargo doc --no-deps --open
+cargo doc --locked --no-deps -p vibe-engine
+cargo doc --locked --no-deps -p vibe-engine --features physics-2d -p vibe-physics-2d
 ```
 
-This builds the documentation of every crate in the workspace and opens it in the browser. The output is in `target/doc`.
+Open `target/doc/vibe_engine/index.html` with the default Cargo target directory. The second command includes the optional integration with 2D physics. To inspect the API available to your game with its actual features, run `cargo doc --locked` from its own package and open the engine entry there. The workspace can enable features your game has never requested.
 
 ## Crates
 
-Games depend on `vibe-engine`, which re-exports the others.
+Start with [the engine manifest](https://github.com/100vibez/vibe-game-engine/blob/develop/crates/vibe-engine/Cargo.toml) for feature declarations and the [crate root](https://github.com/100vibez/vibe-game-engine/blob/develop/crates/vibe-engine/src/lib.rs) for module paths. Those links follow development. Use the same files locally for older checkouts.
 
-| Crate | Contents | Re-exported as |
-|---|---|---|
-| `vibe-engine` | The `Game` builder, the connection between the ECS and the renderer, the fly camera, the prelude | |
-| `vibe-core` | `App`, plugins, `Time`, transforms and hierarchy, the window | `vibe_engine::core` |
-| `vibe-renderer` | Renderer, lights, materials, meshes, render settings | `vibe_engine::renderer` |
-| `vibe-input` | `Keyboard`, `Mouse`, `Touches`, input actions, recorded input | `vibe_engine::input` |
-| `vibe-physics` | Rigid body and collider components, the Rapier world, in 3D | `vibe_engine::physics` |
-| `vibe-physics-2d` | The same in 2D ([Physics in 2D](../systems/physics.md#physics-in-2d)) | not re-exported: a game that wants it depends on it |
-| `vibe-scene` | `SceneDocument`, the entity builder, the spawner | `vibe_engine::scene` |
-| `vibe-assets` | Texture and glTF loading, asset identifiers, the asset pack format | `vibe_engine::assets` |
-| `vibe-audio` | `AudioSource`, `AudioListener`, `AudioVolumes`, `AudioPlugin`, `AudioOutput` | `vibe_engine::audio` |
-| `vibe-text` | Fonts and text layout; the engine draws text with it | not re-exported, except `FontFile` in the prelude |
-| `vibe-editor` | The scene editor, a binary | not re-exported |
+To find out why a feature is active, run `cargo tree --locked -e features -i vibe-engine` in your game package. Follow the dependency back to the package that enabled it. See [Technical Specifications](../getting-started/specs.md#crates) for the workspace graph.
 
 ## The prelude
 
-```rust,ignore
-use vibe_engine::prelude::*;
-```
+`use vibe_engine::prelude::*;` imports the names listed in the **prelude** module. Open that module in rustdoc and follow a re-export to see the defining type. If a name is missing, search for it in the crate root before adding more dependencies. For example, [the project launcher](../getting-started/first-project.md#connect-the-game) imports `Project` from `vibe_engine::assets::project`.
 
-brings in what most games need:
+## Find a working example
 
-| Group | Items |
-|---|---|
-| Math | `Vec2`, `Vec3`, `Vec4`, `Quat`, `Mat4`, `Color` |
-| App | `App`, `Plugin`, `CorePlugin`, `Phase`, `Game`, `Time`, `FixedTime`, `WindowConfig`, `DefaultPlugins` |
-| Transforms | `Transform`, `GlobalTransform`, `Parent`, `Children`, `Name` |
-| Rendering | `Camera`, `Projection`, `Mesh`, `Material`, `RenderConfig` (`RenderConfig::for_2d()` for a [2D game](../rendering/overview.md#a-2d-game)), `FlyCameraPlugin` |
-| Lights | `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` |
-| Sprites | `Sprite`, `PictureRect`, `PixelArtView`, `SpriteAnimation`, `SpriteAnimationEnded`, `Sheet` |
-| Text | `TextOnScreen`, `TextInWorld`, `TextLook`, `TextAlign`, `ScreenPlace`, `TextFacing`, `TextUnits`, `TextLight` |
-| Menus | `Menu`, `MenuLook`, `BoxLook`, `MenuState`, `MenuPressed`, `MenuUnits` |
-| Input | `Keyboard`, `Mouse`, `Touches`, `KeyCode`, `MouseButton`, `InputActions`, `CursorGrab`, `InputRecorder`, `InputPlayer`, `InputRecording`, `CameraView`, `Ray` |
-| Physics | `RigidBodyType`, `Collider`, `ColliderShape`, `Velocity`, `ExternalForce`, `ExternalImpulse`, `GravityScale`, `Damping`, `PhysicsConfig`, `PhysicsPlugin` |
-| Scenes | `SceneDocument`, `SceneBuilderExt`, `EntityBuilder`, `SceneSpawner` |
-| ECS | `Component`, `Resource`, `Entity`, `World`, `Commands`, `Query`, `Res`, `ResMut`, `OptionalRes`, `SystemOrder`, `With`, `Without`, and the macros `component!`, `resource!`, `event!`, `system_group!` |
+Search for `TileCollidersPlugin` in rustdoc with `physics-2d` enabled. Compare [the platformer manifest](https://github.com/100vibez/vibe-game-engine/blob/develop/examples/platformer/Cargo.toml) and [its game builder](https://github.com/100vibez/vibe-game-engine/blob/develop/examples/platformer/src/lib.rs).
 
-The whole list of ECS names is `vibe_engine::ecs`, with the macros that declare the types and groups of systems of a game ([Entity Component System](../architecture/ecs.md)). Lower-level types such as `RenderContext` and `PhysicsWorld` are in `vibe_engine::advanced`.
+- The feature on `vibe-engine` enables the integration. The platformer also depends directly on `vibe-physics-2d` for its physics types and plugin.
+- The builder calls `register_physics_2d()` for scene components and adds both the simulation plugin and `TileCollidersPlugin`. Enabling the Cargo feature alone does not run the simulation.
+- Check [Colliders from tile maps](../systems/physics.md#colliders-from-tile-maps) and run [the platformer](../getting-started/a-small-2d-game.md#try-a-platformer) to test the behaviour.
 
-Many examples in the doc comments are marked `ignore` and are not compiled, so some of them are out of date. The examples under `examples/` are compiled by CI and are the reliable reference.
+For a missing or deprecated symbol, compare the crate version, feature set and source before applying a snippet from another revision. Check the change with `cargo check --locked` in the consuming project.
