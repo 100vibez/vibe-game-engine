@@ -10,7 +10,7 @@
 
 The second review of the editor (#855) found the text fields unlike the rest of the theme: the text sat against the top border while the label beside it was centred, and the outline of a field with the keyboard's focus was white, where the design asks for a ring of `accent` (`docs/editor/design.md`, "Interaction rules").
 
-egui draws a text field with a style of its own (`TextEditStyle`), not with the colours of the widgets that the theme sets (ADR-0037, ADR-0080). That style aligns the text at the top left and outlines a focused field in the colour of selected text (`visuals.selection.stroke`), which the theme keeps the colour of text, because egui also paints selected text and the label of a selected button in it. A number field of egui (`DragValue`) becomes such a text field while the user types into it, so the Inspector's numbers had the white ring too.
+egui draws a text field with a style of its own (`TextEditStyle`), not with the colours of the widgets that the theme sets (ADR-0037, ADR-0136). That style aligns the text at the top left and outlines a focused field in the colour of selected text (`visuals.selection.stroke`), which the theme keeps the colour of text, because egui also paints selected text and the label of a selected button in it. A number field of egui (`DragValue`) becomes such a text field while the user types into it, so the Inspector's numbers had the white ring too.
 
 ## Options
 

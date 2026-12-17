@@ -46,7 +46,7 @@ required-features = ["physics-2d"]
 [lints]
 workspace = true
 
-# Frames as IOSurfaces for the editor (ADR-0112). Each is in `Cargo.lock` already, through
+# Frames as IOSurfaces for the editor (ADR-0137). Each is in `Cargo.lock` already, through
 # `wgpu-hal` or `cpal`, at these versions; only edges from this crate are new (issue #903).
 [target.'cfg(target_os = "macos")'.dependencies]
 mach2 = "0.6.0"

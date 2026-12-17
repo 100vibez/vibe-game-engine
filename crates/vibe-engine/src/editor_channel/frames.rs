@@ -1,6 +1,6 @@
 //! The frames that a game hands to the editor: the interface of both ends, which each way of
 //! passing frames has (ADR-0076, decision 1). Frames go through a file everywhere
-//! ([`super::FileFrameSender`], ADR-0103), and as IOSurfaces on macOS (ADR-0112); the editor
+//! ([`super::FileFrameSender`], ADR-0103), and as IOSurfaces on macOS (ADR-0137); the editor
 //! says which kinds it can open ([`StoreKind`]), and the game picks one.
 
 use std::path::PathBuf;
@@ -42,7 +42,7 @@ pub enum FrameStore {
         /// The bytes of a row: at least 4 for each pixel, a multiple of 256.
         row_bytes: u32,
     },
-    /// In IOSurfaces of the GPU whose registry id is `gpu`, on macOS (ADR-0112), one for each
+    /// In IOSurfaces of the GPU whose registry id is `gpu`, on macOS (ADR-0137), one for each
     /// slot. The game sends their Mach ports to the editor's service before it names the set.
     Surface {
         /// The registry id of the GPU (`MTLDevice.registryID`).
@@ -150,7 +150,7 @@ pub trait FrameReceiver: Send {
 }
 
 /// The GPU on which the editor shows the frames of a game, as the channel names it: what
-/// the game needs to know to share its frames with that GPU (ADR-0112).
+/// the game needs to know to share its frames with that GPU (ADR-0137).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FrameGpu {
     /// The registry id of the GPU (`MTLDevice.registryID`), when the backend is Metal.

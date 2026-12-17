@@ -9,7 +9,7 @@
 //! not yet shown, those that the GPU reads back while the game draws the next among them, and
 //! the editor shows one on each of its frames, the oldest first. So the game draws no faster
 //! than the editor shows its frames, and as fast as it can when it is the slower one. A frame
-//! that the editor shows in place (`Shown`, ADR-0112) is shown, and its slot stays the
+//! that the editor shows in place (`Shown`, ADR-0137) is shown, and its slot stays the
 //! editor's until it is returned.
 
 use uuid::Uuid;

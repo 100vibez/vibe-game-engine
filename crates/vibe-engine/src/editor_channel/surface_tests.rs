@@ -1,4 +1,4 @@
-//! Frames as IOSurfaces on macOS (REQ-CORE-020, ADR-0112). The tests need a GPU of Metal; they
+//! Frames as IOSurfaces on macOS (REQ-CORE-020, ADR-0137). The tests need a GPU of Metal; they
 //! return early without one.
 
 use std::process::{Child, Command};

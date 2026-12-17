@@ -1,7 +1,7 @@
 //! Tests of the theme's own widgets: the drop-down (REQ-EDITOR-210), the check box
 //! (REQ-EDITOR-211), the buttons of dialogs (REQ-EDITOR-212) and the text fields
 //! (REQ-EDITOR-254), and the check that no pane uses egui's own combo box or check box
-//! (ADR-0080).
+//! (ADR-0136).
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

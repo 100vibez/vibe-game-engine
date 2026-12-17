@@ -6,7 +6,7 @@
 | Area | Editor |
 | Priority | Medium |
 | Status | Implemented |
-| Source | Issue #793; `docs/editor/design.md`, "Inspector"; ADR-0080 |
+| Source | Issue #793; `docs/editor/design.md`, "Inspector"; ADR-0136 |
 | Crates | `vibe-editor` |
 
 ## Requirement

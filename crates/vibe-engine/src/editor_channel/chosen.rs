@@ -1,4 +1,4 @@
-//! The game's choice of how its frames go to the editor (ADR-0112): as IOSurfaces when the
+//! The game's choice of how its frames go to the editor (ADR-0137): as IOSurfaces when the
 //! editor offers them and the game can make them on the editor's GPU, and through a file
 //! otherwise, and from the time the editor could not open them.
 

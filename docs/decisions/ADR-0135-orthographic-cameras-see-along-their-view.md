@@ -1,4 +1,4 @@
-# ADR-0077: An orthographic camera sees along its view from its plane: its air, fog, highlights and the centre of its shadow maps follow from that
+# ADR-0135: An orthographic camera sees along its view from its plane: its air, fog, highlights and the centre of its shadow maps follow from that
 
 | Field | Value |
 |---|---|

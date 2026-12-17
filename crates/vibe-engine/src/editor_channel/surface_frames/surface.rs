@@ -1,6 +1,6 @@
 //! An IOSurface: memory of the system that a texture of Metal can use in place of its own,
 //! and that another process opens by a Mach port (`IOSurfaceRef.h`), through the types of
-//! `objc2-io-surface` and `objc2-core-foundation` (ADR-0112).
+//! `objc2-io-surface` and `objc2-core-foundation` (ADR-0137).
 
 use std::ptr::NonNull;
 

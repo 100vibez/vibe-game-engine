@@ -1,4 +1,4 @@
-//! Frames as IOSurfaces on macOS (ADR-0076, step 3; ADR-0112): the game draws each frame into
+//! Frames as IOSurfaces on macOS (ADR-0076, step 3; ADR-0137): the game draws each frame into
 //! a texture over an IOSurface, and the editor shows the same memory as a texture of its own
 //! device. Nothing is copied or read back.
 //!
