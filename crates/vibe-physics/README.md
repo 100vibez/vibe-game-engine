@@ -14,11 +14,11 @@ The same source is built for 2D as [`vibe-physics-2d`](../vibe-physics-2d/README
 | `ExternalForce`, `ExternalImpulse` | Components: a force in every step, and a push that is applied once |
 | `GravityScale`, `Damping`, `LockedAxes`, `Ccd` | Components: how a body moves |
 | `CollisionGroups` | Component: which colliders this collider touches |
-| `CharacterController`, `CharacterMotion`, `CharacterState` | Components: a kinematic character that walks, climbs, falls, jumps and pushes; what the game asks of it; what it did. 3D only |
+| `CharacterController`, `CharacterMotion`, `CharacterState` | Components: a kinematic character that walks, climbs, falls, jumps and pushes; what the game asks of it; what it did |
 | `CollisionStarted`, `CollisionStopped` | Events: two colliders began or stopped touching |
 | `ContactImpact` | Event: two colliders met with force, with the point, the normal, the impulse and the speed |
 | `PhysicsConfig` | Resource: gravity, solver iterations, pause |
-| `PhysicsWorld` | Resource: ray casts, the colliders at a point, and the Rapier sets |
+| `PhysicsWorld` | Resource for [ray casts, shape casts and point queries](../../docs/systems/physics.md#queries). A ray hit includes the surface normal. Use `ray_cast_filtered` to exclude entities or sensors |
 
 A `Game` and the default plugins of the engine add `PhysicsPlugin`. The simulation writes `Transform` and `Velocity` after each step, and a change that the game makes to them reaches it before the next step.
 
@@ -71,8 +71,7 @@ The source in `src/` is built twice: as this crate, for 3D with `rapier3d`, and 
 ## Not there yet
 
 - A body or a collider does not follow a change of the parent of its entity.
-- Ray casts return no surface normal and cannot be filtered.
-- There are no joints or shape casts.
+- There are no joints.
 
 ## Documentation
 

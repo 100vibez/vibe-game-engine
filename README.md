@@ -90,6 +90,10 @@ cargo build --all
 
 ### Run
 
+For the demo game, fetch its assets first with `python3 scripts/fetch_demo_content.py`. The [Quick Start](docs/getting-started/quick-start.md) explains how to verify the files. To try the engine without that download, run `cargo run --locked -p simple-scene`.
+
+Open only trusted projects in the editor. It can build and run project code before Play.
+
 ```bash
 cargo run -p vibe-editor        # the editor; File > Open Project... > demo/project
 cargo run -p vibe-demo          # the demo game, a first-person puzzle game in demo/
@@ -98,8 +102,6 @@ cargo run -p sprite-game        # a small 2D game
 cargo run -p game-from-scene    # a game whose content is a scene file
 cargo run --release -p sponza-viewer   # the reference scene; fetch it first with scripts/fetch_sponza.py
 ```
-
-The demo game's models, materials and sounds are fetched with `python3 scripts/fetch_demo_content.py`. The other examples, one for each rendering feature, are in `examples/`; the [Quick Start](docs/getting-started/quick-start.md) of the book goes further.
 
 ## Project Structure
 
