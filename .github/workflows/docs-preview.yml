@@ -13,6 +13,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  guides:
+    name: Verify guide examples and publication safeguards
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: python3 -B tools/docs-deploy/test_deploy.py
+      - run: python3 -B scripts/test_release_report.py
+      - run: python3 -B scripts/test_docs_rehearsal.py
+      - run: scripts/ci_packages.sh libasound2-dev libudev-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile external guide examples and test Play
+        run: |
+          python3 -B scripts/check_guides.py || {
+            tail -n 40 target/guide-checks/*.log
+            exit 1
+          }
+
   preview:
     name: Verify the manual, handbook and Pages layout
     runs-on: ubuntu-latest

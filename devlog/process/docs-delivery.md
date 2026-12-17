@@ -13,7 +13,11 @@ runs with read access on pull requests and develop. The workflow retains artifac
 - Develop pushes also produce `site` and `book` for the Pages procedure below.
 
 Building the Worker pair requires no Cloudflare credentials. Uploading the
-review artifact does not deploy either site.
+review artifact does not deploy either site. The separate
+[development deployment](workers-deployment.md#operate-the-development-pipeline)
+waits for both the candidate run and CI to succeed on the same develop push.
+The guide job compiles both consumer examples, tests Play and runs the
+release, rehearsal and deployment fixtures without Cloudflare access.
 
 ## Rehearse locally
 
