@@ -96,6 +96,45 @@ Check `/revision.txt` against HEAD, a missing path for HTTP 404 and the
 `X-Robots-Tag` response header on both sites. On the manual, open
 `/reference/api.html` and follow the Rust API link.
 
+## Operate the development pipeline
+
+[Publish development documentation](https://github.com/100vibez/vibe-game-engine/actions/workflows/docs-next.yml)
+runs only from develop. Set up the [environment credentials](cloudflare-access.md#configure-unattended-publishing)
+first. Leave the repository variable `DOCS_NEXT_AUTO` unset for initial setup.
+Check the token policy for Editor access to only the two development Workers.
+Never enable automatic publication if that isolation cannot be confirmed.
+
+1. Run the workflow on develop with **rehearse**. From the repository root,
+   use `gh workflow run docs-next.yml --ref develop -f mode=rehearse`.
+   It waits up to 30 minutes for the successful CI and Documentation
+   candidates push runs. It verifies the manifest and ZIP contents before
+   the deployment step receives the token.
+2. The rehearsal uploads and checks both version previews, then briefly
+   switches the public development handbook. It simulates an interruption
+   before switching the manual, restores the old handbook and verifies the
+   original pair. Check the previous, candidate and restored IDs in the run
+   summary. A skipped job does not count as a rehearsal.
+3. After recovery is verified, use
+   `gh workflow run docs-next.yml --ref develop -f mode=publish`.
+   Check the [manual](https://docs-next.vibe-engine.com/) and
+   [handbook](https://dev-next.vibe-engine.com/) and both revision files.
+   Enable subsequent develop pushes with
+   `gh variable set DOCS_NEXT_AUTO --body true`. To pause new automatic
+   switches, set the variable to `false`. This leaves manual runs available.
+
+The workflow serializes runs. Superseded commits fail the head check before
+a switch. If develop advances between switches, the job attempts recovery.
+Avoid cancelling a job during the switch. If the runner disappears, an API
+request times out or recovery fails, inspect both active version IDs in
+Cloudflare. Use the previous IDs from the summary to restore the pair under
+the [recovery procedure](#deploy-and-recover). Investigate any unrelated
+deployment before replacing it. Recheck both revisions and searches.
+
+Run `python3 -B tools/docs-deploy/test_deploy.py` for offline failure tests.
+The deployment tools use a locked npm install with lifecycle scripts disabled.
+Only the two development Worker names are supported. Routine publication
+does not edit routes, DNS, production hosts or the existing Pages book.
+
 ## Deploy and recover
 
 Deploy in a separate job on a fresh runner. Do not execute code from a
