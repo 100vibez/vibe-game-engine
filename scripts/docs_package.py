@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 from check_book import Page
+from docs_api import connect_api, validate
 
 TARGET = Path(__file__).resolve().parents[1] / "target"
 GROUPS = ("manual", "handbook")
@@ -97,6 +98,8 @@ def stage(target, output, revision):
         shutil.copytree(site / group, version / group)
     shutil.copyfile(site / "index.html", version / "index.html")
     shutil.copytree(api, version / "api", ignore=shutil.ignore_patterns(".lock"))
+    connect_api(version)
+    validate(version)
     migrate(target / "book", output, paths)
     (output / "revision.txt").write_text(revision + "\n")
 
