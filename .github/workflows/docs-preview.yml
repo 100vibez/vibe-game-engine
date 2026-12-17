@@ -1,0 +1,58 @@
+name: Documentation candidates
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-preview-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Verify the manual, handbook and Pages layout
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DOCS_VERSION: next
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook
+      - run: scripts/docs.sh build
+      - run: python3 -B scripts/test_docs_package.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and test both sites
+        working-directory: tools/docs-site
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - run: scripts/ci_packages.sh libasound2-dev libudev-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build API documentation from the same commit
+        run: cargo doc --locked --no-deps -p vibe-engine
+      - run: python3 -B scripts/docs_package.py
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: site
+          path: target/pages
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: book
+          path: target/book
+          if-no-files-found: error
+          retention-days: 30
