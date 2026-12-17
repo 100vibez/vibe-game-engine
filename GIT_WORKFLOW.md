@@ -1,7 +1,7 @@
 # Git Workflow
 
 How branches, worktrees and pull requests are used in this repository. Several sessions, human
-or AI, work on it at the same time; `CLAUDE.md` ("Parallel Work") and
+or AI, work on it at the same time; `AGENTS.md` ("Parallel Work") and
 `devlog/process/sdlc.md` (section 4.9) give the rules for sharing the work, and this page gives
 the commands.
 
@@ -23,7 +23,7 @@ number is the issue's, so the branch leads to the issue and back. Examples:
 
 1. **Never commit to `main` or `develop`.** Every change reaches `develop` through a pull request.
    Branch protection requires it and blocks direct pushes and force pushes.
-2. **One issue, one branch, one worktree.** Claim the issue first (`CLAUDE.md`, "Parallel Work").
+2. **One issue, one branch, one worktree.** Claim the issue first (`AGENTS.md`, "Parallel Work").
    Never work in a directory that another session uses.
 3. **Bring `develop` in by merging, not by rebasing.** `git fetch origin && git merge origin/develop`.
    A rebase rewrites commits that are already pushed and then needs a force push, which is not

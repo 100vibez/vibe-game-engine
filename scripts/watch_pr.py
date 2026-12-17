@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Watch a pull request until something on GitHub needs the session that opened it.
 
-A session starts this in the background after it opens a pull request (see CLAUDE.md,
+A session starts this in the background after it opens a pull request (see AGENTS.md,
 "Waiting for a pull request"). It polls GitHub and exits as soon as there is at least one
 event, printing one block per event:
 
