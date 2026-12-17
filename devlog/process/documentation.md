@@ -47,6 +47,9 @@ showcases separately and consume release links from the engine.
 
 ## Example of a trace
 
+Run the [guide checks](../testing/guide-checks.md) to compile the independent
+examples and retain a revision-specific log of the Play tests.
+
 A user asks how to undo edits made while playing in the Viewport. Explain the default
 and the point at which the undo command expires in the guide. The handbook should
 show how a reviewer can check that answer.
