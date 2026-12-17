@@ -13,6 +13,7 @@ To build a game, use the [manual](../docs/introduction.md).
 | How can I reproduce a check? | [Project and assets](testing/manual-project-assets.md), [quick checklist](testing/quick-checklist.md), [render parity](testing/render-parity-checklist.md) and [measurement records](measurements/). |
 | Which code limits apply? | [Contributing guidelines](../CONTRIBUTING.md) and the [standards checker](../scripts/code_standards.py) with its [baseline](../scripts/code_standards_baseline.json). |
 | What changed for users? | [Changelog](../CHANGELOG.md) and [merged pull requests](https://github.com/100vibez/vibe-game-engine/pulls?q=is%3Apr+is%3Amerged). |
+| How do we publish documentation? | [Current book and rollback](process/docs-delivery.md), [Workers design](process/workers-deployment.md) and [Cloudflare access](process/cloudflare-access.md) |
 
 ## Work in progress
 

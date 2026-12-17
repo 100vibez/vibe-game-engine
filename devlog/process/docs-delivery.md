@@ -43,3 +43,5 @@ return to the older revision with its indexes.
 
 This path stages next only. Before the first stable release, add durable
 version storage and preserve all existing immutable versions during promotion.
+
+See the [proposed Workers deployment design](workers-deployment.md) for the separate development and production hosts.
