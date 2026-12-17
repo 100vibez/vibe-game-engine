@@ -133,7 +133,7 @@ nav a:hover,aside a:hover,.result:hover {
   background: #193458;
   color: #b5d2ff;
 }
-h4 {
+.label {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 1.3px;
@@ -141,7 +141,7 @@ h4 {
   color: var(--muted);
   margin: 26px 0 9px 10px;
 }
-h4:first-child {
+.label:first-child {
   margin-top: 0;
 }
 article {
@@ -189,7 +189,7 @@ figcaption {
 aside a {
   padding-left: 0;
 }
-aside h4 {
+aside .label {
   margin-left: 0;
 }
 hr {
@@ -322,3 +322,9 @@ article a { text-decoration: underline; text-underline-offset: 3px; }
   nav { display: block; max-height: 28vh; }
   #menu { display: none; }
 }
+
+#filters,#versions { padding: 14px 0; }
+#versions { margin-top: 16px; }
+#versions + article { padding-top: 16px; }
+#filters select { max-width: 13em; }
+#hits a:focus-visible { outline-offset: -3px; }

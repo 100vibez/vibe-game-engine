@@ -7,6 +7,8 @@ const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).
 export const revision = git('rev-parse', 'HEAD');
 export const version = process.env.DOCS_VERSION || 'next';
 if (!/^(next|v?\d+\.\d+\.\d+(?:-[\w.-]+)?)$/.test(version)) throw Error('Invalid version');
+export const versions = [...new Set([version,...(process.env.DOCS_VERSIONS || '').split(',').filter(Boolean)])];
+if (versions.some(v=>! /^(next|v?\d+\.\d+\.\d+(?:-[\w.-]+)?)$/.test(v))) throw Error('Invalid versions');
 export const repo = 'https://github.com/100vibez/vibe-game-engine';
 export const base = (process.env.DOCS_URL || 'https://100vibez.github.io/vibe-game-engine') + '/' + version;
 const read = file => fs.readFileSync(root+'/'+file,'utf8');
@@ -23,6 +25,7 @@ function add(group, section, source, title, raw=read(source), url=route(source),
   return page;
 }
 
+const guideIds=JSON.parse(read('tools/docs-site/guide-ids.json'));
 let section = 'Start here';
 for (const line of read('docs/SUMMARY.in.md').split('\n')) {
   if (line.startsWith('# ') && line !== '# Summary') section=line.slice(2);
@@ -31,7 +34,9 @@ for (const line of read('docs/SUMMARY.in.md').split('\n')) {
   const file='docs/'+match[2];
   if (!files.includes(file) || !/^docs\/(introduction\.md|(?:getting-started|editor|architecture|scenes|rendering|systems|reference|shipping)\/[^/]+\.md)$/.test(file))
     throw Error('Review manual input '+file);
-  if (!internal.test(file)) add('manual',section,file,match[1]);
+  if (internal.test(file)) continue;
+  if (!guideIds[file]) throw Error('Assign a stable guide ID to '+file);
+  add('manual',section,file,match[1]).id=guideIds[file];
 }
 
 const home = add('manual','Start here','tools/docs-site/tasks.json','Build a game',
@@ -62,7 +67,7 @@ for(const file of new Set(sources)){
   const page=add('handbook',section,file,title,raw);
   page.history=['archive','measurements','research'].includes(section);
   page.record=/\/(?:REQ-|ADR-)/.test(file);
-  if(page.record) page.id=path.basename(file,'.md');
+  if(page.record) page.id=path.basename(file,'.md').replace(/^(ADR-\d+)-.*$/, '$1');
 }
 for(const [heading,filter] of [
   ['Start here',p=>/^(devlog\/(architecture|process|releases|status)|docs\/requirements\/(README|catalog))/.test(p.source)],

@@ -14,7 +14,7 @@ for (const group of ['manual','handbook']) {
   for (const p of docs.filter(p=>p.path.endsWith('index.html')))
     fs.renameSync(dir+p.path.replace(/index.html$/, '__index.html'),dir+p.path);
   const write=(file,data)=>fs.writeFileSync(dir+file,typeof data==='string'?data:JSON.stringify(data,null,2)+'\n');
-  for(const asset of ['site.js','site.css']) fs.copyFileSync(asset,dir+asset);
+  for(const asset of ['site.js','site.css','navigation.js']) fs.copyFileSync(asset,dir+asset);
   for(const name of ['Inter-Regular.ttf','Inter-SemiBold.ttf','Inter-OFL.txt'])
     fs.copyFileSync(editor+'assets/fonts/'+name,dir+name);
   if(group==='manual'){
@@ -32,6 +32,9 @@ for (const group of ['manual','handbook']) {
   }
   write('llms.txt',index.join('\n')+'\n');
   const {index:search}=await pagefind.createIndex();
+  if(group==='handbook'){
+    write('history.json',docs.filter(p=>p.history).map(({title,path,md})=>({title,path,md})));
+  }
   const current=docs.filter(p=>!p.history);
   for(const p of current) {
     const result=await search.addHTMLFile({
