@@ -1,8 +1,19 @@
 # Publishing documentation candidates
 
 The Docs workflow keeps publishing the book by default. Documentation candidates
-runs with read access on pull requests and develop. Only successful develop pushes
-produce the two retained artifacts. Both artifacts expire after 30 days.
+runs with read access on pull requests and develop. The workflow retains artifacts for 30 days.
+
+- Pull requests and develop pushes produce `docs-next` for review. Download
+  it from the Documentation candidates run. Extract the outer archive to find
+  `manual.zip`, `handbook.zip` and `manifest.json`. Check the revision against
+  the run and compare each ZIP file with its SHA-256 digest in the manifest.
+  Extract each ZIP into its own directory named after the archive, then follow
+  the [local Worker preview](workers-deployment.md).
+  A pull request build uses the test merge revision. Never publish it.
+- Develop pushes also produce `site` and `book` for the Pages procedure below.
+
+Building the Worker pair requires no Cloudflare credentials. Uploading the
+review artifact does not deploy either site.
 
 ## Rehearse locally
 
@@ -44,4 +55,4 @@ return to the older revision with its indexes.
 This path stages next only. Before the first stable release, add durable
 version storage and preserve all existing immutable versions during promotion.
 
-See the [proposed Workers deployment design](workers-deployment.md) for the separate development and production hosts.
+See the [Workers deployment plan](workers-deployment.md) for the separate development and production hosts.

@@ -42,6 +42,24 @@ jobs:
       - name: Build API documentation from the same commit
         run: cargo doc --locked --no-deps -p vibe-engine
       - run: python3 -B scripts/docs_package.py
+      - name: Verify the two development origins
+        run: |
+          python3 -B scripts/test_docs_workers.py
+          python3 -B scripts/docs_workers.py
+          for file in manual.zip handbook.zip manifest.json; do
+            test -s "target/workers/$file"
+          done
+      - name: Retain the development pair for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-next
+          path: |
+            target/workers/manual.zip
+            target/workers/handbook.zip
+            target/workers/manifest.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
         with:
