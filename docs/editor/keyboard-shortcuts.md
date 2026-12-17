@@ -1,6 +1,6 @@
 # Keyboard Shortcuts
 
-This page lists every shortcut the editor responds to. The shortcuts are fixed and cannot be changed.
+This page lists every shortcut the editor responds to. The shortcut for switching input between the editor and the game can be changed in [preferences](getting-started.md#settings).
 
 On macOS use Cmd where the tables say Ctrl.
 
@@ -27,7 +27,8 @@ A shortcut does nothing while its menu item is disabled, and no shortcut works w
 | Delete or Backspace | Delete the selected entities |
 | `` ` `` (backquote) | Show or hide the Console |
 | F5 | Play |
-| F6 | Pause, or resume |
+| Shift+F1 | Switch input between the game and editor during [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop) (default) |
+| F6 | Pause or resume when no game program is running |
 | Shift+F5 | Stop |
 | Ctrl+Shift+F5 | Restart the scene of the game in the Viewport |
 | Cmd+Q (macOS only) | Quit the editor, after asking about unsaved changes |
@@ -95,9 +96,13 @@ The Hierarchy takes the focus with a click in it and keeps it until a click else
 
 | Where | Key | Action |
 |---|---|---|
-| Project browser | Escape | Cancel |
+| Recent Projects | Ctrl+F | Focus the search field |
+| Recent Projects | Up, Down, Home, End | Select a project |
+| Recent Projects | Enter | Open the selected project |
+| Recent Projects | Delete or Backspace outside text fields | Remove the entry from the list |
+| Project browser | Escape | Cancel the dialog over an open project. The welcome window stays open |
 | New Project | Enter | Create the project |
-| New Project | Escape | Cancel |
+| New Project | Escape | Return to Recent Projects in the welcome window or cancel the dialog over an open project |
 | The question about unsaved changes | Escape | Cancel |
 | A name or a value being typed | Enter | Apply it |
 | A name or a value being typed | Escape | Leave it as it was |

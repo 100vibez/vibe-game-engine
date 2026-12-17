@@ -1,21 +1,27 @@
 # Asset Browser
 
-The Assets pane shows the files in the open project's content folder, which is `Content/` in a project made by the editor. Without a project it says "No project is open".
+The Assets pane shows the files in the open project's content folder, which is `Content/` in a project made by the editor.
 
 ## What is listed
 
 On the left is a tree of the folders. On the right is a grid with the folders and files of the folder chosen in the tree, and above the grid a line with its path, such as "Content / Textures".
 
-Files of every type are listed. Names that start with a dot and the asset registry's `.vmeta` files are not.
+The pane hides names beginning with a dot, `.vmeta` files and companion buffers of glTF models. The filter uses the filename extension. A listed kind does not guarantee that the game can decode the file.
 
 | Extension | Kind | Filter |
 |---|---|---|
-| `.gltf`, `.glb` | Model | Meshes |
-| `.png`, `.jpg`, `.jpeg` | Image | Textures |
+| `.gltf`, `.glb` | Model | Models |
+| `.png`, `.jpg`, `.jpeg` | Texture | Textures |
+| `.hdr`, `.exr` | Sky | Skies |
+| `.ogg`, `.wav`, `.mp3`, `.flac`, `.vsound` | Sound | Sounds |
 | A name that ends in `.vscene` | Scene | Scenes |
 | Anything else | File | Other |
 
-Folders come first, then files, each sorted by name.
+Folders come first, then files, each sorted by name. Switch between tiles and a list, or change the tile size. Click a folder in the path above the grid to return to it.
+
+## Import
+
+Choose the destination folder in the Assets pane. Click **Import** and select files, or drop files from the file manager onto the editor window. The editor copies them into the folder and selects the first imported file. If a name is taken it adds a number. For a `.gltf` model with external buffers or images, it copies the model and its companion files into a folder of their own.
 
 ## Browsing
 
@@ -33,7 +39,7 @@ Folders come first, then files, each sorted by name.
 
 Type in the search field. The grid then shows the files of the whole content folder whose path contains the text. Upper and lower case are treated the same. **Clear** empties the field.
 
-The buttons **All**, **Meshes**, **Textures**, **Scenes** and **Other** limit the grid to one kind of file. Search and filter can be combined. The line above the grid says how many files were found.
+Choose a kind from the filter menu to limit the grid, or **All kinds** to clear the filter. Search and filter can be combined. The line above the grid says how many files were found.
 
 ## Context menu
 
@@ -54,7 +60,7 @@ Drag a model or a scene from the grid and release it over the viewport. Folders,
 | Scene | Opens the scene in a new tab |
 | `.gltf`, `.glb` | Adds an entity to the active scene |
 
-The entity for a model is named after the file. It is placed where the pointer meets the ground plane (Y = 0), or 5 units in front of the camera if it does not meet it within 100 units. The action can be undone. In play mode nothing is added.
+The entity for a model is named after the file. It is placed where the pointer meets the ground plane (Y = 0), or 5 units in front of the camera if it does not meet it within 100 units. The action can be undone.
 
 The viewport draws the model as a game does. The entity gets one component, which names the file by its path from the project folder:
 
@@ -74,7 +80,7 @@ Folders, scenes and other files show a square that names their kind. So does a m
 
 ## Known limitations
 
-- **No file operations.** Files cannot be created, renamed, moved, deleted or imported from the pane.
+- Use the file manager to move, rename or delete files.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - Only the project's first content folder is shown.
 - The picture of a model shows only the first part of the file's first mesh. A model made of several parts is shown by one of them.
