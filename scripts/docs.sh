@@ -24,6 +24,11 @@ python3 scripts/check_links.py
 
 case "${1:-serve}" in
   serve) mdbook serve docs --open ;;
-  build) mdbook build docs && echo "Built target/book/index.html" ;;
+  build)
+    # The HTML renderer clears the destination before rendering it.
+    mdbook build docs
+    python3 -B scripts/check_book.py
+    echo "Built target/book/index.html"
+    ;;
   *) echo "usage: scripts/docs.sh [serve|build]" >&2; exit 2 ;;
 esac
