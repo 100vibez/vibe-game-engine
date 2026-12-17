@@ -24,14 +24,16 @@ RUST_LOG=debug cargo run -p vibe-editor
 
 ## First launch
 
-The editor opens a window (1280 × 720 the first time) with one new, empty scene, and shows the **project browser**, where a project is opened or created. See [Projects and Scenes](projects-and-scenes.md#the-project-browser).
+On first launch the [project browser](projects-and-scenes.md#the-project-browser) fills the window. Choose **New Project**, give it a name and a location, leave **Sun and Sky** selected and click **Create**. The editor opens the saved start scene, `Content/Scenes/Main.vscene`.
+
+> Open only projects you trust. By default the editor can [build and run project code](projects-and-scenes.md#building-in-the-background) before you press Play.
 
 ## A first scene
 
 1. Choose **Entity > Create Empty**. A marker appears at the origin and a row appears in the Hierarchy.
 2. Click the marker in the viewport, or its row in the Hierarchy, to select it.
 3. Drag the red, green or blue arrow to move it. With the pointer over the viewport, press E for the Rotate tool and R for the Scale tool.
-4. Press Ctrl+S (Cmd+S on macOS). The first save shows a file dialog in the project's `Content/Scenes` folder. The suggested name is the scene's name followed by `.vscene`.
+4. Press Ctrl+S (Cmd+S on macOS). This updates `Main.vscene`. For an untitled scene, the first save asks for a filename.
 
 To move the camera, hold Alt and drag in the viewport with the left button (orbit), the middle button (pan) or the right button (zoom). The scroll wheel also zooms.
 
@@ -47,7 +49,7 @@ The editor stores its preferences in a JSON file:
 
 The window size, the arrangement of the panes, the recent scene files and the last project are saved there. The list of recent projects is in `recent_projects.json` in the same folder.
 
-There is no preferences dialog. These two settings are changed by editing the file while the editor is closed. **Edit > Autosave Every** also sets the second one, to 1, 5, 10 or 30 minutes:
+There is no preferences dialog. These two settings are changed by editing the file while the editor is closed. **Settings > Autosave Every** also sets the second one, to 1, 5, 10 or 30 minutes:
 
 | Setting | Default | Meaning |
 |---|---|---|

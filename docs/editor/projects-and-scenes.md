@@ -4,22 +4,23 @@ A project is a folder with one project file: a file whose name ends in `.vprojec
 
 ## The project browser
 
-The editor shows the project browser when it starts, unless the setting `project.auto_load_last_project` of the [preferences file](getting-started.md#settings) opens the last project instead, and on **File > Open Project...**.
+> Open only projects you trust. [Background builds](#building-in-the-background) are on by default. Opening a project can invoke Cargo and run the game program to refresh component types before you press Play.
+
+On startup the welcome window shows **Recent Projects**. There is no scene behind it and no Cancel button. With `project.auto_load_last_project` enabled in [preferences](getting-started.md#settings), the editor tries to open the last project instead. If that fails, the welcome window shows the error.
 
 | Control | Result |
 |---|---|
-| A project in the list | Click it and press **Open**, or double-click it |
+| Search projects | Filter by project name or folder. Press Ctrl+F (Cmd+F on macOS) to focus the field |
+| Recent Projects | Select with the arrows and press Enter or **Open**, or double-click a project |
+| Remove from List | Forget a recent entry without deleting its files. Missing projects stay listed as **Missing** and cannot be opened |
 | **Open Other...** | Choose a folder that contains a project file (`<name>.vproject`) |
-| **New Project...** | Shows the New Project dialog |
-| **Cancel** or Escape | Closes the browser. The editor runs without a project |
+| **New Project** | Choose a template, name and location. Escape returns to Recent Projects in the welcome window |
 
-The list holds the projects that were opened before, each with its folder and when it was last opened. Projects whose folder no longer exists are removed from it at startup.
-
-When a project cannot be opened, the browser stays open and says why.
+Once a project is open, **File > Open Project...** shows the browser as a dialog. Cancel returns to the current project. Switching projects closes its scenes after [checking for unsaved changes](#unsaved-changes).
 
 ## Creating a project
 
-In the **New Project** dialog, type a name and a location, or choose the location with **Browse...**, and press **Create** or Enter.
+Choose **Empty** for a blank scene or **Sun and Sky** (the default) for the contents of [New Scene](#new-scene). Enter a name and a location, or choose the location with **Browse...**, and press **Create** or Enter.
 
 The editor creates a folder named after the project inside the location:
 
@@ -28,13 +29,14 @@ The editor creates a folder named after the project inside the location:
 ├── <name>.vproject
 ├── Content/
 │   └── Scenes/
+│       └── Main.vscene
 └── Config/
     └── Rendering.json
 ```
 
 The project file is named after the project. A character that a file name cannot have (`< > : " / \ | ? *`) is written as `_`. The file keeps its name when the project gets another name later; the editor finds it by its ending. A folder with more than one `.vproject` file is not opened, and the message names the files.
 
-It also creates folders for generated data, such as `.vibe/`. Then it opens the project with a new untitled scene, as [New Scene](#new-scene) makes it.
+It also creates folders for generated data, such as `.vibe/`. It sets `startup.default_scene` to `"Scenes/Main.vscene"` and opens that saved scene.
 
 A project can also have the file `Components.vtypes`, which its game writes: the components that the game describes, which the editor then offers ([Components of the game](entity-operations.md#components-of-the-game)). It is kept with the project, in git.
 
@@ -68,15 +70,9 @@ The file can be edited by hand. A setting that it leaves out has the engine's de
 
 Without the file the viewport draws with the engine's defaults, as a game that sets nothing draws, and says so in a message at the bottom of the picture; the first change in Project Settings makes the file. Without a project the viewport draws with shadows and nothing else.
 
-## Working without a project
-
-If you cancel the project browser, scenes can still be created, opened and saved anywhere on disk. The Assets pane says "No project is open".
-
-To open a project later, use **File > Open Project...**. Opening or creating a project closes the open scenes; the editor [asks first](#unsaved-changes) about scenes with unsaved changes.
-
 ## Scenes
 
-A scene is one JSON file. It holds an id, a name and a list of entities. Each entity has an id, a name, an optional parent, a transform, an enabled flag, tags and components. See also [Scene Format](../scenes/scene-format.md).
+A scene is a `.vscene` file containing JSON. It holds an id, a name and a list of entities. Each entity has an id, a name, an optional parent, a transform, an enabled flag, tags and components. See also [Scene Format](../scenes/scene-format.md).
 
 Several scenes can be open at once. Each has a tab under the top bar, and its own selection, undo history and unsaved-changes flag.
 
@@ -89,6 +85,7 @@ Several scenes can be open at once. Each has a tab under the top bar, and its ow
 | Sun | `DirectionalLight` | 100,000 lux, colour (1, 0.95, 0.88), 48 degrees above the horizon, casts shadows |
 | Sky | `Skybox` | No picture: the sky of a clear day, lit by the sun |
 | Camera | `Camera`, `CameraExposure` | The active camera, with the exposure of a sunny day, EV100 15 |
+| Floor | Mesh, material, static rigid body and box collider | Grey slab with its top at Y = 0 |
 
 The units are those of [Light Units](../rendering/light-units.md). A scene for other light, such as an interior at night, needs a lower exposure on its camera: a sun of 100,000 lux and EV100 15 belong together.
 
@@ -98,7 +95,7 @@ The units are those of [Light Units](../rendering/light-units.md). A scene for o
 
 | Way | Notes |
 |---|---|
-| **File > Open Scene...** or Ctrl+O | A file dialog. It starts in the folder of the active scene's file, else in the project's `Content/Scenes` folder. A scene file with another name, such as `old_level.json`, can be opened too, and Save Scene then writes to that same file |
+| **File > Open Scene...** or Ctrl+O | A file dialog. It starts in the folder of the active scene's file, else in the project's `Content/Scenes` folder. The Scene Files filter lists `.vscene` files |
 | **File > Open Recent Scene** | The ten scene files opened or saved last |
 | Double-click a scene in the Assets pane | |
 | Drag a scene from the Assets pane onto the viewport | |
@@ -149,18 +146,25 @@ When it is on, every five minutes at first, the editor writes a copy of each sce
 
 A copy is removed when its scene is saved or closed. If the editor did not close in order, the copy is still there: when you open the scene again, the editor asks whether to **Recover** the autosaved changes or **Discard** them. Recovered changes are unsaved until you save the scene.
 
-Nothing is autosaved in play mode. A scene that was never saved has no file and gets no copy. **Edit > Autosave Every** sets the interval to 1, 5, 10 or 30 minutes; the choice is kept, and it does not turn autosave on. Another interval can be written as the setting `auto_save_interval_secs` of the [preferences file](getting-started.md#settings), in seconds; the menu then marks no choice.
+Nothing is autosaved in play mode. A scene that was never saved has no file and gets no copy. **Settings > Autosave Every** sets the interval to 1, 5, 10 or 30 minutes; the choice is kept, and it does not turn autosave on. Another interval can be written as the setting `auto_save_interval_secs` of the [preferences file](getting-started.md#settings), in seconds; the menu then marks no choice.
 
 ## Play, Pause and Stop
 
-These buttons in the middle of the [top bar](user-interface.md#top-bar), and their keys F5, F6 and Shift+F5, start and stop the game on the active scene. The game runs as a program of its own, in its own window (ADR-0033); the viewport shows the same scene, without the gizmo and the [markers](user-interface.md#viewport).
+Use the [top bar](user-interface.md#top-bar) to run the active scene. The game runs in a separate process. Where you see it depends on **Settings > Play in a Window**.
 
-| Button | What happens |
+| Mode | Result |
 |---|---|
-| Play | Takes a copy of the active scene, its selection and the camera. Play turns orange and cannot be pressed again, and an orange frame around the viewport says "Playing". When the project names the program of its game, Play writes the scene as it is, saved or not, into `.vibe/Play/` of the project, has Cargo build a package, runs the program to write `Components.vtypes` when the program changed since it last wrote them, and then runs it on that scene |
-| Pause | Pause turns orange and the frame says "Paused"; a second click resumes. Disabled while the program of the game runs: it cannot be paused from the editor |
-| Stop | Ends the program of the game, puts the copy back and returns to editing: the frame goes away |
-| Restart Scene | While the game plays in the Viewport (Ctrl+Shift+F5): the game removes the entities of the scene and spawns the scene again, as it is in the editor with the changes made during Play, in milliseconds and without a new Play. The game keeps what it made itself: its resources and the entities that its code spawned |
+| Viewport (default) | The game sends its frames to the Viewport. Scene edits reach the running game |
+| Play in a Window | The game opens its own window. The scene stays locked until Stop |
+| Project without a `[game]` section | Play mode starts without a running game. The Console explains why and the scene stays locked until Stop |
+
+1. Press **F5** to play. The editor writes the current scene, including unsaved edits, to `.vibe/Play/` when the project names a game. It builds or starts the program as described below.
+2. In the Viewport, press **Shift+F1** to return control to the editor. Click the input indicator or use the shortcut again to return control to the game. Change the shortcut with `play.release_keys` in [preferences](getting-started.md#settings).
+3. With the editor in control, select a mesh and drag a gizmo. The game receives each movement. You can also use the Inspector, add or delete entities, change the environment, undo and redo. Scene tabs and commands to open, create or close scenes stay disabled. You can save the active scene manually. Autosave waits until Play ends.
+4. To restart the scene in the Viewport, press **Ctrl+Shift+F5** (Cmd+Shift+F5 on macOS). The game spawns the edited scene again and keeps its own resources and entities. **Pause** (F6) is disabled while a game program runs.
+5. Press **Shift+F5** with the editor in control to stop. By default the editor keeps the edits you made during Viewport Play and their undo history. Choose **Edit > Undo Changes Made During Play** before the next change to that scene to undo them together.
+
+For a temporary experiment, turn off **Settings > Keep Edits Made During Play** before starting. Stop restores the previous scene, selection, undo history and unsaved state. This restores the scene in memory. Avoid saving over your original file during the experiment.
 
 While the game plays in the Viewport, a picture, a model, a sky picture or a sound in the project's `Content` folder, a `.vsound` file too, that is saved, by the editor or another program, is read again by the game within about a second, and the game shows the new file. A file that cannot be read keeps what the game showed, and the Console says why. Fonts, sprite sheets, tile maps and the sounds of surfaces (`.vsurface`) reach the game at the next Play.
 
@@ -175,19 +179,19 @@ package = "vibe-demo"        # built with `cargo build --package vibe-demo`, the
 # arguments = ["--windowed"] # given to the game after the folder of the project
 ```
 
-For a package, Cargo builds the game once per Play, in its `dev` profile, and the editor starts the program that Cargo says it built; nothing is built when nothing changed. The editor keeps in `.vibe/ComponentTypesProgram.json` which program last wrote `Components.vtypes`, and runs it to write them again only when that program or the file changed.
+For a package, Play uses a `dev` build. It can take over a build already in progress. Cargo can reuse unchanged outputs. The editor keeps in `.vibe/ComponentTypesProgram.json` which program last wrote `Components.vtypes`, and runs it to write them again only when that program or the file changed.
 
 The game gets the folder of the project as its first argument and runs in that folder. It starts on the scene that the environment variable `VIBE_START_SCENE` names, which a game made with `Game` does by itself. Every line that the program writes is shown in the Console after `game: `, errors and warnings in their colours, and so is its end: a game that fails to build or crashes is reported there, and the editor goes on. When the game ends by itself, play mode ends. Without a `[game]` section Play runs nothing, and says so in the Console.
 
 ### While the game is built and started
 
-From the moment Play is pressed until the window of the game shows its first picture, the status bar says what happens:
+From the moment Play is pressed until the game shows its first picture, the status bar says what happens:
 
 - the stage: compiling the game, writing the component types, starting the game; for a build also preparing the folder, copying the program, writing the packs and writing the project file;
 - a bar with the units of the build that Cargo has done of those that it planned, as Cargo counts them: each library, program and build script that it compiles, and each run of a build script. Until Cargo has counted them the bar moves without an end. A click on it lists the task with what Cargo compiles at that moment;
 - the time since Play was pressed, and **Cancel**, which does what Stop does.
 
-The Play button shows a spinner and a bar of the progress under it, and cannot be pressed meanwhile; the frame around the viewport says "Starting the game", then "Playing in the game's window". A game made with `Game` tells the editor when its window shows its first picture (`VIBE_REPORT_SHOWN`, ADR-0042); a toast then says "The game is running" and goes away after a few seconds.
+During startup the Play button shows progress and the frame says "Starting the game". Once running, the label distinguishes "Playing · Edits reach the game" from "Playing in the game's window".
 
 When the build or the game fails, a toast says "Play failed" with the first error and where it is, and stays until it is closed. **Show in Console** brings the Console to the front at that error. The whole output is in the Console, as always; each error or warning of the compiler is one entry there, with its place, its code and its notes under it, and counts once in Error or Warn.
 
@@ -195,7 +199,7 @@ File > Build, Run Build and Update Game Components show their progress in the sa
 
 ### Building in the background
 
-While a project whose game is a Cargo package is open, the editor watches the code of the game: the folder of its package and of each package of the workspace that it depends on, with the workspace's `Cargo.toml`, `Cargo.lock` and `.cargo/config.toml` ([ADR-0114](../decisions/ADR-0114-the-build-in-the-background.md)). A second after you save a change, it builds the game with the same command as Play, at a low priority so that the editor and your other programs stay quick, and then lets the program write `Components.vtypes` when its types changed. Play then finds the game built and starts it at once. Another change while the build runs starts it again; nothing is built while the game runs or while Play or Build builds.
+While a project whose game is a Cargo package is open, the editor watches the code of the game: the folder of its package and of each package of the workspace that it depends on, with the workspace's `Cargo.toml`, `Cargo.lock` and `.cargo/config.toml` ([ADR-0114](../decisions/ADR-0114-the-build-in-the-background.md)). About a second after the initial scan or a saved change, it builds the game with the same command as Play, at a low priority so that the editor and your other programs stay quick, and then lets the program write `Components.vtypes` when its types changed. Play then finds the game built and starts it at once. Another change while the build runs starts it again; nothing is built while the game runs or while Play or Build builds.
 
 The build shows as **Background Build** in the task list of the status bar, with Cancel. Nothing is said when it goes well. When it fails, one toast says "Background Build failed" with the first error, as Play's does; a new failure takes its place, and a build that goes well closes it. Play pressed while the build runs waits for it and shows its progress, without starting a second Cargo.
 
@@ -210,14 +214,6 @@ A shader with a mistake does not stop the game: the Console shows one error with
 **Update Game Components**, under the list of **Add Component** in the Inspector, runs the program to write `Components.vtypes` again without playing, also when Play would find them up to date, for example after a change of the components of the game, and the list then offers the new types. Stop ends it, for example when a build takes too long.
 
 Stop ends the program and, on Unix, the programs that it started, such as Cargo's compilers. Every game made with `Game` honours `VIBE_START_SCENE`; the programs that a game starts inherit it.
-
-In play mode the scene cannot be changed:
-
-- The Inspector's fields, the gizmos, and Undo, Redo, Paste, Duplicate, Delete and Create Empty are disabled. A change tried in another way is refused, and the Console says why.
-- The scene tabs, New Scene, Open Scene, Open Recent Scene and Close Scene are disabled, and a project cannot be opened or created.
-- Selecting and moving the camera still work. Stop puts back the selection and the camera of before Play.
-
-After Stop the scene has unsaved changes exactly when it had them before Play, and the undo history is the one of before Play.
 
 ## Build and Run
 
@@ -252,5 +248,4 @@ Components that are already in a scene file are kept when the editor saves it, a
 ## Known limitations
 
 - Untitled scenes are not autosaved.
-- The file dialogs list every `.json` file, not only scenes.
 - There is no "revert to saved" and no "close all".

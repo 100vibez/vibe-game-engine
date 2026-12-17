@@ -4,27 +4,16 @@ This guide provides step-by-step instructions for manually testing the project/a
 
 ## Prerequisites
 
+Use a fresh editor profile with automatic reopening off. Use a new temporary directory for these tests and substitute its path for `~/Projects` throughout. Only open trusted projects. Opening a game project can run code through the background build.
+
 ```bash
-# Build and run the editor
 cargo run --package vibe-editor
 ```
 
----
+## Test 1: Welcome window
 
-## Test 1: No-Project State
-
-**Goal:** Verify the editor handles no-project state correctly.
-
-### Steps
-1. Launch the editor without a project (fresh start or cancel project browser)
-2. Observe the Asset Browser panel
-
-### Expected Results
-- [ ] Asset Browser shows "No project loaded" message
-- [ ] Asset Browser shows hint text: "Open or create a project to browse assets"
-- [ ] Dragging assets (if any visible) to viewport shows warning in log
-
----
+- [ ] A fresh launch shows Recent Projects without scene tabs, panes or a Cancel button.
+- [ ] Choose New Project. Escape returns to Recent Projects. Escape again leaves the welcome window open.
 
 ## Test 2: Create New Project
 
@@ -35,12 +24,12 @@ cargo run --package vibe-editor
 2. Click "New Project" in Project Browser (or File > New Project)
 3. Enter project name: `TestProject`
 4. Enter location: `~/Projects` (or any writable directory)
-5. Click "Create"
+5. Leave Sun and Sky selected and click Create.
 
 ### Expected Results
 - [ ] Project directory created at `~/Projects/TestProject/`
 - [ ] `TestProject.vproject` file exists in project root
-- [ ] `Content/` directory created
+- [ ] `Content/Scenes/Main.vscene` opens as a saved scene with a sun, sky, camera and floor.
 - [ ] `.vibe/` directory created with subdirectories:
   - [ ] `.vibe/AssetDb/`
   - [ ] `.vibe/Cache/`
@@ -48,10 +37,9 @@ cargo run --package vibe-editor
   - [ ] `.vibe/Logs/`
   - [ ] `.vibe/Thumbnails/`
   - [ ] `.vibe/Saved/`
-- [ ] Asset Browser now shows Content directory (may be empty)
+- [ ] Assets shows the Scenes folder
 - [ ] Window title includes project name
-- [ ] Console shows "Created project 'TestProject' at ..."
-- [ ] Console shows "Scanned 0 assets"
+- [ ] The scene tab shows Main without unsaved changes
 
 ### Verify Structure
 ```bash
@@ -76,7 +64,7 @@ cat ~/Projects/TestProject/TestProject.vproject
    mkdir ~/Projects/TestProject/Content/Textures
    cp /path/to/another/texture.jpg ~/Projects/TestProject/Content/Textures/
    ```
-2. In editor, click "Refresh" in Asset Browser (or reopen project)
+2. Reopen TestProject so the editor scans its assets again
 3. Observe Asset Browser and console output
 
 ### Expected Results
@@ -89,7 +77,7 @@ cat ~/Projects/TestProject/TestProject.vproject
   ls ~/Projects/TestProject/Content/Textures/
   # Should show: texture.jpg, texture.jpg.vmeta
   ```
-- [ ] VMeta files contain valid TOML with GUID:
+- [ ] VMeta files contain valid JSON with GUID:
   ```bash
   cat ~/Projects/TestProject/Content/image.png.vmeta
   # Should show schema_version, guid, source_path, type, etc.
@@ -114,7 +102,6 @@ cat ~/Projects/TestProject/TestProject.vproject
 
 ### Expected Results
 - [ ] GUID in VMeta file is identical before and after restart
-- [ ] Console shows "Loaded X cached assets from ..." (if registry was saved)
 - [ ] Asset Browser shows same assets as before
 
 ---
@@ -125,7 +112,7 @@ cat ~/Projects/TestProject/TestProject.vproject
 
 ### Steps
 1. With TestProject open and assets scanned
-2. Save any scene (Ctrl+S or File > Save)
+2. Choose **File > Save Project**
 3. Check for registry cache:
    ```bash
    ls -la ~/Projects/TestProject/.vibe/AssetDb/
@@ -138,8 +125,7 @@ cat ~/Projects/TestProject/TestProject.vproject
 
 ### Expected Results
 - [ ] `registry.bin` exists in `.vibe/AssetDb/`
-- [ ] On reopen, console shows "Loaded X cached assets from ..."
-- [ ] If new assets were added, console shows "Found X new assets in ..."
+- [ ] On reopen, the terminal log at info level shows "Loaded X cached assets from ..."
 - [ ] Registry cache is updated on save
 
 ---
@@ -149,8 +135,8 @@ cat ~/Projects/TestProject/TestProject.vproject
 **Goal:** Verify opening a project loads its assets correctly.
 
 ### Steps
-1. Close any open project
-2. File > Open Project (or use Project Browser)
+1. Restart the editor
+2. Choose Open Other... in the project browser
 3. Navigate to TestProject directory
 4. Select the project
 
@@ -175,40 +161,17 @@ cat ~/Projects/TestProject/TestProject.vproject
 ### Expected Results
 - [ ] Entity created in hierarchy with model name
 - [ ] Entity positioned at drop location in 3D space
-- [ ] Console shows asset loading message
-
-### Without Project
-1. Close project (if possible) or start fresh
-2. Try to drag-drop to viewport
-
-### Expected Results
-- [ ] Warning in log: "Cannot drop asset: no project loaded"
-
----
+- [ ] Undo removes the new entity
 
 ## Test 8: Supported Asset Types
 
-**Goal:** Verify different asset types are recognized.
+1. Use **Import** to copy a PNG, GLB and text file into Content. Confirm the originals are unchanged.
+2. Check the [file kinds](../../docs/editor/asset-browser.md#what-is-listed) in tiles and list view.
+3. Switch between Textures, Models, Scenes, Other and All kinds.
 
-### Steps
-1. Add files with different extensions to Content:
-   - `.png`, `.jpg`, `.jpeg`, `.webp` - Textures
-   - `.glb`, `.gltf` - Meshes
-   - `.scene`, `.scn` - Scenes
-   - `.ogg`, `.wav`, `.mp3` - Audio
-   - `.mat`, `.material` - Materials
-   - `.txt`, `.md` - Should be ignored (Unknown type)
-
-2. Refresh Asset Browser
-
-### Expected Results
-- [ ] Textures show with texture icon
-- [ ] Meshes show with mesh icon
-- [ ] Scenes show with scene icon
-- [ ] Unknown types are NOT shown in Asset Browser
-- [ ] VMeta files only created for recognized types
-
----
+- [ ] The scene filter finds `Main.vscene`. Text files appear under Other.
+- [ ] Hidden files and `.vmeta` entries are absent.
+- [ ] A second import of the PNG chooses a numbered name and leaves the first file intact.
 
 ## Test 9: Nested Directory Structure
 
@@ -222,13 +185,13 @@ cat ~/Projects/TestProject/TestProject.vproject
    cp some.png ~/Projects/TestProject/Content/Characters/Player/
    cp other.glb ~/Projects/TestProject/Content/Environment/Props/
    ```
-2. Refresh Asset Browser
+2. Reopen the project to scan its assets
 
 ### Expected Results
 - [ ] Folder hierarchy displayed correctly
 - [ ] Can expand/collapse folders
 - [ ] Assets in nested folders have VMeta files
-- [ ] Relative paths in VMeta are correct (e.g., "Characters/Player/some.png")
+- [ ] Each sidecar records the matching asset GUID and type.
 
 ---
 
@@ -239,11 +202,11 @@ cat ~/Projects/TestProject/TestProject.vproject
 ### Steps
 1. With multiple assets loaded
 2. Type in search box
-3. Click filter buttons (All, Textures, Meshes, etc.)
+3. Choose filters from the menu (All kinds, Textures, Models)
 
 ### Expected Results
 - [ ] Search filters assets by name
-- [ ] Type filters show only matching asset types
+- [ ] Kind filters show only matching asset types
 - [ ] Clear search button works
 - [ ] Results update immediately
 
@@ -251,12 +214,7 @@ cat ~/Projects/TestProject/TestProject.vproject
 
 ## Cleanup
 
-After testing, you can remove test projects:
-```bash
-rm -rf ~/Projects/TestProject
-```
-
----
+Close the editor and remove only the temporary test directory created for this run.
 
 ## Reporting Issues
 
@@ -266,4 +224,4 @@ If any test fails, note:
 3. Any error messages in console or terminal
 4. Steps to reproduce
 
-File issues at: https://github.com/anthropics/claude-code/issues
+File issues at: https://github.com/100vibez/vibe-game-engine/issues

@@ -19,12 +19,12 @@ Assets and Console share one area as two tabs, and so do Inspector and Environme
 | Where | What |
 |---|---|
 | Left | The editor's mark and the menus |
-| Middle | Play, Pause and Stop, centred on the window. See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
+| Middle | Play, Pause, Stop and Restart Scene, centred on the window. See [Play, Pause and Stop](projects-and-scenes.md#play-pause-and-stop) |
 | Right | The name of the open project (its folder when the pointer rests on it), **Build** and **Settings** |
 
-Play is green while you edit. While a game runs it is orange and cannot be pressed again, and the viewport has an orange frame with a tab at its top that says "Starting the game", "Playing in the game's window", "Playing" or "Paused". Pause is orange while paused. The tooltip of each button gives its key, and, when it is disabled, why. While the game is built and started, Play shows a spinner and a bar of the progress under it.
+Play is green while you edit. While a game runs it is orange and cannot be pressed again, and the viewport has an orange frame with a tab at its top that says "Starting the game", "Playing in the game's window", "Playing · Edits reach the game", "Playing" or "Paused". Pause is orange while paused. The tooltip of each button gives its key, and, when it is disabled, why. While the game is built and started, Play shows a spinner and a bar of the progress under it.
 
-**Build** does what File > Build does. While the build runs it shows a spinner and a bar of the progress; a click on it opens the list of tasks of the status bar. **Settings** opens a menu with Autosave and Autosave Every, Play in a Window and Build in the Background ([Building in the background](projects-and-scenes.md#building-in-the-background)).
+**Build** does what File > Build does. While the build runs it shows a spinner and a bar of the progress; a click on it opens the list of tasks of the status bar. **Settings** opens a menu with Autosave and Autosave Every, Play in a Window, Keep Edits Made During Play and Build in the Background ([Building in the background](projects-and-scenes.md#building-in-the-background)).
 
 ## Menus
 
@@ -40,7 +40,7 @@ An item that cannot act is shown disabled. An item with a [shortcut](keyboard-sh
 | Save Project | Saves every changed scene that already has a file, then the project file and the asset registry |
 | Build | Builds the project into its folder `Build/`: the release program of the game, its packs and the project file. Enabled when the project names a program and no game runs. See [Build and Run](projects-and-scenes.md#build-and-run) |
 | Run Build | Starts the game of the build. Enabled when the project has a build and no game runs |
-| New Scene | Adds an untitled scene in a new tab, with a sun, a sky and a camera exposed for them |
+| New Scene | Adds an untitled scene in a new tab, with a sun, a sky, a camera and a floor |
 | New Empty Scene | Adds an untitled scene without entities in a new tab |
 | Open Scene... | Opens a scene file in a new tab |
 | Open Recent Scene | Up to ten scene files opened or saved last, newest first |
@@ -55,6 +55,7 @@ See [Projects and Scenes](projects-and-scenes.md) for how these behave.
 
 | Item | Action |
 |---|---|
+| Undo Changes Made During Play | Reverts the edits kept after [Stop](projects-and-scenes.md#play-pause-and-stop) before the next scene change |
 | Undo, Redo | Disabled when there is nothing to undo or redo |
 | Copy, Paste | Copy the selected entities, paste them into the active scene |
 | Duplicate | Copy followed by paste |
@@ -223,7 +224,7 @@ The Inspector shows the selected entity, and its values can be changed there:
 
 With nothing selected the pane says "Nothing selected" and how to select an entity. With several entities selected it says how many, and shows the transform and the components that they all have: a value in which they differ shows "—", and a value set there is set on each of them, as one undo step (ADR-0066). With a file selected in the Assets pane it shows the name and the path of the file.
 
-In play mode the fields are disabled.
+During [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop) the fields stay editable. With a separate game window or no game, they are disabled during Play.
 
 ## Environment
 
@@ -266,7 +267,7 @@ From the left:
 | Field | Content |
 |---|---|
 | Last message | The last line of the Console, with the icon of its level; a click shows the Console |
-| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets): a spinner, the stage, the units, a bar, the time and Cancel. With several, the first and "<n> tasks"; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
+| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets): a spinner, the stage, the units, a bar, the time and Cancel. With several, the first and `<n> tasks`; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
 | Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
 | Camera | Camera position |
@@ -289,6 +290,5 @@ The title is `Vibe Editor - <project> - <scene>`. A part that does not exist is 
 - A pane cannot be detached into a window of its own.
 - Which panes are hidden is not saved: at the next start every pane is shown.
 - Which entities are hidden or locked in the viewport is forgotten when the scene is closed.
-- The Inspector cannot change several entities together.
 - The Console shows no time for a message.
 - The viewport has the limits listed in the [overview](overview.md#the-viewport).

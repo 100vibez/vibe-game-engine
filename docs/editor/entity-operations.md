@@ -2,7 +2,7 @@
 
 An entity is one item in a scene. It has a name, a transform (position, rotation, scale), an enabled flag, an optional parent, tags, and components stored as JSON.
 
-All operations act on the active scene. One must be open: use File > New Scene first. In [play mode](projects-and-scenes.md#play-pause-and-stop) the scene cannot be changed.
+All operations act on the active scene. One must be open: use File > New Scene first. During [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop), press Shift+F1 to return input to the editor and edit the active scene. With a separate game window or no game, the scene is locked until Stop.
 
 ## Creating
 
@@ -75,7 +75,7 @@ Red is the X axis, green is Y and blue is Z.
 
 A click in the viewport that does not hit a handle selects the entity under the pointer, or clears the selection.
 
-No gizmo is shown with the Select tool, with nothing selected, or in [play mode](projects-and-scenes.md#play-pause-and-stop).
+No gizmo is shown with the Select tool, with nothing selected, or while the game has the input. During Play the gizmo uses the camera and entity positions reported by the running game.
 
 Each drag is one undo step, also for several entities, recorded when the button is released. A drag that ends where it started records nothing.
 
@@ -171,7 +171,7 @@ The game writes the file when it is started with the variable `VIBE_WRITE_COMPON
 VIBE_WRITE_COMPONENT_TYPES=<project>/Components.vtypes cargo run -p <game>
 ```
 
-After a change of the types, write the file again and open the project again. Without the file the editor offers the built-in components only; a file that it cannot read is a warning in the Console.
+After changing the types, choose **Update Game Components** in **Add Component** to refresh the file. Without the file the editor offers the built-in components only; a file that it cannot read is a warning in the Console.
 
 The Inspector shows every field of a described component, also one that the scene leaves out, with its default. A field has the control of its kind:
 
@@ -237,14 +237,14 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 | A change in the Inspector | One for each drag, typed value, choice or click; one for each opening of a colour picker |
 | Add or remove a tag | One |
 | A gizmo drag | One |
-| Play and Stop | None |
+| Undo Changes Made During Play | One for all edits kept after Stop |
 
 ## Known limitations
 
 - **Some values cannot be changed.** A value of a component that the editor knows no type of, and that is not a flag, a number, a text or a list of numbers, is shown as text. So is a value of a described component that is `null` and has no kind, or is a list that is not of numbers. The shape of a new `Mesh` is the text `Cube`, which can be changed to `Plane`; use **Create > Sphere** for a sphere.
 - **The types of the game are read when the project opens.** The editor does not run the game to write them.
 - **Colliders are not drawn.** The size of a shape is seen only in its numbers.
-- **The Inspector changes one entity.** Several selected entities can be changed together only with a [gizmo](#several-entities).
+- With several entities selected, the [Inspector](user-interface.md#inspector) shows only the components that all selected entities share.
 - **A parent scaled unevenly.** Under a parent scaled differently on its axes, a rotated child is slanted, and the gizmo's Local axes are close to its axes but not exact.
 - **Axis handles only.** There are no handles for moving in a plane, moving freely, rotating in the screen plane or scaling all three axes at once.
 - **World axes and scale.** With the world axes, the Scale tool still changes the entity's own X, Y or Z scale value, so on a rotated entity the handle does not point in the direction that grows. Use Local for that.
