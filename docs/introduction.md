@@ -9,6 +9,9 @@ This book follows development toward the first release. Use the [platform table]
 | If you want to | Read |
 |---|---|
 | Run an example and write a first program | [Quick Start](getting-started/quick-start.md) |
+| Create a 2D or 3D project and connect Rust to the editor | [Your first project](getting-started/first-project.md) |
+| Test a standalone build | [Package and launch](shipping/package.md) |
+| Change engine revisions or recover from a missing asset | [Upgrade a project](shipping/migrate.md) or [Troubleshooting](reference/troubleshooting.md) |
 | Make a game with sprites, menus and sound | [A Small 2D Game](getting-started/a-small-2d-game.md) |
 | See what the engine can do today | [Features](getting-started/features.md) |
 | Know the technology, the crates and the supported platforms | [Technical Specifications](getting-started/specs.md) |

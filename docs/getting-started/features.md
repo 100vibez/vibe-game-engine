@@ -75,4 +75,4 @@ The editor's interface is drawn with egui. Games have menus of their own: the co
 
 ## Platforms
 
-The engine is developed on Linux and macOS: CI builds and tests it on Linux, and the renderer is measured on an Apple M5 and on Linux with an NVIDIA card. Windows is expected to work but is not tested. Web and mobile are not supported. See [Technical Specifications](specs.md).
+Check [Platforms](specs.md#platforms) for current testing and graphics backends.

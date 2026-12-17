@@ -2,11 +2,15 @@
 
 Fallen Stars is a game of a few hundred lines: a character walks through a meadow and collects stars. It is the example `examples/sprite-game`. This page shows how its parts fit, so that you can make a game like it.
 
+Run from the repository root. Both examples on this page include their assets in the checkout and play sound.
+
 ```bash
-cargo run -p sprite-game
+cargo run --locked -p sprite-game
 ```
 
-The game starts on a title screen. Walk with the arrow keys or W, A, S and D; Esc pauses. When every star is found, a message shows the time, and the title screen comes back. The menus, the music and the sounds are described in `examples/sprite-game/README.md`.
+Choose Start with Enter. Walk with the arrow keys or W, A, S and D. Collect a star and check that the score changes. Esc pauses. When every star is found, the title screen returns after the results. See [the example controls and audio](https://github.com/100vibez/vibe-game-engine/blob/develop/examples/sprite-game/README.md).
+
+The paths below are relative to `examples/sprite-game/`.
 
 | Part | Where | More about it |
 |---|---|---|
@@ -247,3 +251,13 @@ After `Update` the engine chooses the frame of each list and draws.
 - Change the map: move the stars, plant trees.
 - Draw another character into `hero.png`.
 - Let trees block the way. The test for two rectangles is there already.
+
+## Try a platformer
+
+```bash
+cargo run --locked -p platformer
+```
+
+Press Enter on Start, run with A and D, and jump with Space. Jump up through a bridge of planks and land on top. Hold S and jump to drop through the planks. The same input on solid ground jumps instead. See [the platformer controls](https://github.com/100vibez/vibe-game-engine/blob/develop/examples/platformer/README.md) and [feature setup](../reference/api.md#find-a-working-example).
+
+These examples load files from their source directories. To make a standalone project with a sprite you can package, follow [Your first project](first-project.md).
