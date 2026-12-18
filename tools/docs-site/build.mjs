@@ -18,7 +18,12 @@ for (const group of ['manual','handbook']) {
   for(const name of ['Inter-Regular.ttf','Inter-SemiBold.ttf','Inter-OFL.txt'])
     fs.copyFileSync(editor+'assets/fonts/'+name,dir+name);
   if(group==='manual'){
-    fs.copyFileSync(editor+'tests/snapshots/viewport_move_gizmo.png',dir+'viewport.png');
+    fs.cpSync('visuals',dir+'visuals',{recursive:true});
+    for(const asset of ['manual.css','reader.css','manual.js'])
+      fs.copyFileSync(asset,dir+asset);
+    for(const shot of ['viewport_move_gizmo','project_browser_new_project','top_bar_play_mode',
+                       'assets_pane','inspector_entity','file_menu'])
+      fs.copyFileSync(editor+'tests/snapshots/'+shot+'.png',dir+'visuals/'+shot+'.png');
     write('tasks.json',tasks.map(t=>({...t,revision,version,url:base+'/manual/tasks/'+t.id+'.md',
       cwd:'repository root',prerequisites:base+'/manual/getting-started/quick-start.md',
       verification:'Instructions only. No run result attached.'})));

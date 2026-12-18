@@ -1,0 +1,57 @@
+---
+import Compare from './Compare.astro';
+import Icon from './Icon.astro';
+const {version}=Astro.props;
+const paths=[
+  ['panels','The scene editor','Arrange entities, adjust components, and play your scene in the viewport.','viewport_move_gizmo','editor/overview'],
+  ['cube','3D rendering','Shape a surface with light, materials, shadows, and post-processing.','study','rendering/overview'],
+  ['game','2D games','Build a platformer with animated sprites, tile maps, and physics.','mid-jump','getting-started/a-small-2d-game']
+];
+const tasks=[['editor.play','Play in the viewport'],['game.simple-scene','Run a 3D scene'],['game.platformer','Try the 2D platformer']];
+---
+<article data-pagefind-body="">
+  <div class="hero">
+    <div class="art">
+      <img fetchpriority="high" src="visuals/relay.png" width="1920" height="1080"
+        alt="A lone explorer faces a glowing ring in a rocky blue canyon rendered in Vibe."/>
+    </div>
+    <div class="hero-inner wrap">
+      <div class="hero-copy">
+        <div class="crumb">Documentation · {version}</div>
+        <h1>Vibe Engine<br/>Manual<span>.</span></h1>
+        <p>Build your first game in Rust. From a single sprite to a fully lit 3D world, see how each piece works.</p>
+        <div class="actions">
+          <a class="cta" href="getting-started/quick-start.html">Quick start<Icon name="arrow" size={20}/></a>
+          <a class="ghost" href="#chapters"><Icon name="book"/>All guides</a>
+        </div>
+      </div>
+      <div class="scene" data-pagefind-ignore>
+        <a href="rendering/post-processing.html#bloom">Relay <span>/</span> Rendered in Vibe</a>
+        <button data-bloom aria-pressed="true" hidden>Bloom<i></i></button>
+      </div>
+    </div>
+  </div>
+  <section class="paths wrap">
+    <div class="section-head"><h2>Explore the engine</h2><a href="getting-started/features.html">All features<Icon name="arrow"/></a></div>
+    <div class="cards">
+      {paths.map(([icon,title,desc,image,link])=>
+        <a class={'card '+icon} href={link+'.html'}>
+          <div class="cover"><img src={'visuals/'+image+'.png'} alt=""/></div>
+          <div class="card-copy"><h3><Icon name={icon} size={22}/>{title}<Icon name="up"/></h3><p>{desc}</p></div>
+        </a>)}
+    </div>
+  </section>
+  <section class="feature wrap">
+    <div>
+      <div class="eyebrow">Rendering study / 01</div>
+      <h2>Light and shadow</h2>
+      <p>Follow the stripes of sunlight across the floor and up the stairs. The camera, materials, and sun stay fixed. Only the shadows change.</p>
+      <a href="rendering/shadows.html">Explore shadows <Icon name="arrow"/></a>
+    </div>
+    <Compare root=""/>
+  </section>
+  <section class="try wrap">
+    <h2>Try an example</h2>
+    <div>{tasks.map(([id,text],i)=><a href={'tasks/'+id+'.html'}><span>0{i+1}</span>{text}<Icon name="arrow"/></a>)}</div>
+  </section>
+</article>

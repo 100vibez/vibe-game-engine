@@ -1,4 +1,5 @@
 ---
+import Manual from '../Manual.astro';
 import path from 'node:path/posix';
 import {pages,repo,revision,version,versions} from '../../corpus.mjs';
 import {render} from '../../render.mjs';
@@ -9,7 +10,7 @@ export function getStaticPaths() {
   }));
 }
 const {page:p}=Astro.props;
-const {html,toc}=render(p.md);
+const {html,toc}=render(p.md,p.group==='manual');
 const root='../'.repeat(p.path.split('/').length-1);
 const manual=p.group==='manual';
 const collection=manual?'Manual':'Engineering handbook';
@@ -25,10 +26,18 @@ const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>{p.title} · Vibe {collection}</title>
   <link rel="stylesheet" href={root+'site.css'}/>
+  {manual && <>
+    <link rel="icon" href={root+'visuals/vibe.svg'}/>
+    <link rel="preload" href={root+'visuals/display.woff2'} as="font" type="font/woff2" crossorigin="anonymous"/>
+    <link rel="stylesheet" href={root+'manual.css'}/>
+    {p.id!=='home' && <link rel="stylesheet" href={root+'reader.css'}/>}
+    <script is:inline type="module" src={root+'manual.js'}></script>
+  </>}
   <script is:inline type="module" src={root+'site.js'}></script>
 </head>
-<body data-id={p.id} data-version={version}>
+<body class:list={{manual,landing:manual && p.id==='home'}} data-id={p.id} data-version={version}>
 <a class="skip" href="#content">Skip to content</a>
+{manual ? <Manual {p} {root} {nav} {html} {toc} {links}/> : <>
 <header>
   <button id="menu" aria-expanded="false" aria-controls="chapters">Menu</button>
   <a class="brand" href={root+'index.html'}>Vibe</a>
@@ -62,7 +71,6 @@ const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
           <button type="button">Reset</button><output aria-live="polite"></output>
         </div>}
       <Fragment set:html={html}/>
-      {p.id==='editor.play' && <figure><img src={root+'viewport.png'} alt="Move gizmo in the editor viewport"/><figcaption>Move a selected entity along an axis.</figcaption></figure>}
       <hr/>
       <div class="row">
         <a href={path.basename(p.path,'.html')+'.md'}>Markdown</a>
@@ -78,6 +86,7 @@ const links=Array.from(p.backlinks).filter(x=>x.group===p.group || !manual);
     {toc.map(x=><a href={'#'+x.id}>{x.text}</a>)}
   </aside>
 </div>
+</>}
 <dialog aria-label="Search">
   <form method="dialog" class="row">
     <input type="search" placeholder={'Search '+collection} aria-label="Search terms" autofocus/>

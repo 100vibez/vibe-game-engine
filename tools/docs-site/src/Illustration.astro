@@ -1,0 +1,56 @@
+---
+import Compare from './Compare.astro';
+const {id,root}=Astro.props;
+const shots={
+  'introduction':['relay','Relay • The same ring is both a light source and a landmark.'],
+  'getting-started/quick-start':['simple','What to look for in simple-scene. The green sphere is on the right, with a yellow cube above the red one.'],
+  'game.simple-scene':['simple','The camera faces three cubes and a sphere. Try changing the position of the yellow cube.'],
+  'getting-started/first-project':['project_browser_new_project','Select the project template and choose a folder in the project browser.'],
+  'getting-started/a-small-2d-game':['mid-jump','The platformer in mid-jump, drawn at 480 × 270 pixels.'],
+  'editor/getting-started':['project_browser_new_project','Choose a template, project name, and location.'],
+  'editor/projects-and-scenes':['file_menu','Find scene and project commands in the File menu.'],
+  'editor/entity-operations':['inspector_entity','Select an entity in the hierarchy to edit its transform in the Inspector.'],
+  'editor/asset-browser':['assets_pane','The Assets pane shows project folders and asset thumbnails.'],
+  'editor.play':['top_bar_play_mode','An orange border marks the playing viewport. The stop control is in the top bar.'],
+  'rendering/overview':['relay','Relay • A ring of emissive surfaces, point lights, fog, and screen-space reflections.'],
+  'rendering/pbr-pipeline':['study','Four surfaces under the same lights. Compare the sharp highlights on metal with the diffuse white sphere.'],
+  'rendering/basics':['simple','A minimal scene from the simple-scene example.'],
+  'rendering/sprites':['high-platform','The player and distant clouds move at different speeds as the camera scrolls.'],
+  'rendering/tile-maps':['far-end','A stretch of the platformer built from repeating tiles.'],
+  'systems/physics':['planks','One-way platforms support the character from above while allowing a jump from below.'],
+  'game.platformer':['planks','Land on the planks above the crates, then hold Down and jump to drop through.']
+};
+const tour=['editor/overview','editor/user-interface'].includes(id);
+const metal=id==='rendering/materials';
+const bloom=id==='rendering/post-processing';
+const positions=[
+  ['Hierarchy','Pick an entity here to inspect it.',11,27],
+  ['Viewport','Drag a colored axis to move the selection.',48,40],
+  ['Inspector','Edit the selected entity’s transform here.',90,26],
+  ['Assets','Browse the project’s files in this pane.',47,82]
+];
+const exposure=id==='rendering/light-units';
+const choices=metal?['brass0','brass1','brass2','brass3']:['ev13','sun','ev15'];
+const options=metal?['0.06','0.24','0.52','0.86']:['13','14','15'];
+const [image,caption]=shots[id]||[];
+const file=tour?'viewport_move_gizmo':(metal||exposure)?choices[1]:bloom?'relay':image;
+const pixel=['planks','mid-jump','high-platform','far-end'].includes(file);
+const alt=tour?'Vibe editor with hierarchy on the left, viewport in the center, Inspector on the right and Assets below.':
+  exposure?'Sunlit room at EV100 14':metal?'Metal sphere at roughness 0.24':bloom?'Bloom around the glowing ring above the lake.':caption;
+---
+{id==='rendering/shadows' && <Compare {root}/> }
+{file && <figure class:list={['capture',{pixel,tour,metal:metal||exposure,bloom}]} data-pagefind-ignore>
+  <div class="frame">
+    <img src={root+'visuals/'+file+'.png'} alt={alt} width="960" height="540"/>
+    {tour && positions.map(([label,info,x,y],i)=>
+      <button hidden class="pin" aria-label={(i+1)+' '+label} data-label={label} aria-pressed={i===0?'true':'false'} data-info={info}
+        style={'left:'+x+'%;top:'+y+'%'}>{i+1}</button>)}
+    {bloom && <button hidden data-bloom aria-pressed="true">Bloom<i></i></button>}
+  </div>
+  {(metal||exposure) && <div class="rough" hidden><span>{metal?'Roughness':'EV100'}</span>{options.map((v,i)=>
+    <button aria-pressed={i===1?'true':'false'} data-study={choices[i]}>{v}</button>)}</div>}
+  <figcaption>
+    <span aria-live="polite">{tour?'Select an entity in the hierarchy and inspect it on the right.':exposure?'Raise EV100 by one stop to halve the exposure. The sunlight stays fixed.':metal?'Watch the highlight spread as roughness increases. The lights and camera stay fixed.':bloom?'Bloom spreads light from the bright ring into the pixels around it.':caption}</span>
+    <a class="expand" href={root+'visuals/'+file+'.png'}>Full size ↗</a>
+  </figcaption>
+</figure>}
