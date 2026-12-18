@@ -116,7 +116,7 @@ fn pause_sprites(paused: Res<GamePaused>, mut sprites: Query<&mut SpriteAnimatio
         }
     }
 }
-# use vibe_engine::ecs::DetectChanges;
+use vibe_engine::ecs::DetectChanges;
 ```
 
 ## In a scene file and in the editor

@@ -2,6 +2,8 @@
 
 This page takes you from a checkout of the repository to a running scene with your own behaviour in it.
 
+To start your own game, check the prerequisites, [clone the repository](#run-an-example), then go straight to [A scene in code](#a-scene-in-code). The demos and their asset downloads are optional. For an editor workflow, follow [Your first project](first-project.md).
+
 ## What you need
 
 - The current stable Rust toolchain. The repository's `rust-toolchain.toml` selects it, so `rustup` installs the right one the first time you run `cargo`.
@@ -85,6 +87,8 @@ Add the following line under the existing `[dependencies]` heading in `../my-gam
 vibe-engine = { path = "../vibe-game-engine/crates/vibe-engine" }
 ```
 
+If Cargo says that the package “believes it’s in a workspace”, check the directory above `my-game`. Move the game and engine checkout together outside the enclosing workspace, or add an empty `[workspace]` table at the end of the game’s manifest to keep this standalone package independent.
+
 Replace `../my-game/src/main.rs` with this program. It builds a scene and hands it to `Game` to open a window and draw it.
 
 ```rust,no_run
@@ -119,7 +123,7 @@ fn main() {
 }
 ```
 
-Run `cargo run --manifest-path ../my-game/Cargo.toml` from the engine checkout. A red cube should stand on a grey plane.
+Run `cargo run --manifest-path ../my-game/Cargo.toml` from the engine checkout. A red cube should stand on a grey plane. See [building the executable](../shipping/package.md#a-game-built-entirely-in-code) to run it without Cargo.
 
 `spawn_cube`, `spawn_sphere`, `spawn_plane`, `spawn_camera` and `spawn_empty` each return a builder. Position, rotation, scale, colour or material, a parent and tags can be set before `build()`, which returns the entity's id.
 
@@ -200,6 +204,8 @@ cargo run -p vibe-editor
 See the [editor guide](../editor/overview.md) for what it can do.
 
 ## Next
+
+[Build Sun Sort](sun-sort.md) to turn the starter package into a playable game with a score, a restart key and a test.
 
 - [Your first project](first-project.md) connects a Rust game to an editor project.
 - [A Small 2D Game](a-small-2d-game.md): how the parts of a whole game fit

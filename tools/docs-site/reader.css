@@ -105,3 +105,4 @@ aside>a{display:flex;align-items:center;gap:8px}
 @media print{header,.layout nav,aside,.pager,.pin,button{display:none!important}.layout{display:block}}
 .manual pre:has(code.language-text){overflow-x:auto}
 .manual pre code.language-text{white-space:pre;overflow-wrap:normal}
+.table-hint:not([hidden]){display:block;color:var(--muted);font-size:13px;margin:18px 0 -12px}

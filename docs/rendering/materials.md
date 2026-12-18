@@ -154,7 +154,7 @@ Images can be inside the file or next to it, as PNG or JPEG. An image that canno
 
 Parts with the same material are drawn together, so a model costs one draw call for each material.
 
-Not used yet: a second set of texture coordinates, texture transforms and material extensions. The samplers of the file (its filters, and whether a texture repeats) are not read either: the settings beside the model say it for all pictures inside it. All images of a model are loaded when it is first drawn, and the frame waits for them.
+Vibe reads `KHR_materials_emissive_strength` for [emissive materials](light-units.md). A second set of texture coordinates and texture transforms are unsupported. The samplers of the file (its filters, and whether a texture repeats) are not read either: the settings beside the model say it for all pictures inside it. All images of a model are loaded when it is first drawn, and the frame waits for them.
 
 ## Transparency
 

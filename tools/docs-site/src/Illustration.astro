@@ -3,10 +3,12 @@ import Compare from './Compare.astro';
 const {id,root}=Astro.props;
 const shots={
   'introduction':['relay','Relay • The same ring is both a light source and a landmark.'],
+  'getting-started/sun-sort':['sun-sort','The gold sun travels down the right lane toward the cyan basket. The score counts each sun as it reaches the basket.'],
   'getting-started/quick-start':['simple','What to look for in simple-scene. The green sphere is on the right, with a yellow cube above the red one.'],
   'game.simple-scene':['simple','The camera faces three cubes and a sphere. Try changing the position of the yellow cube.'],
   'getting-started/first-project':['project_browser_new_project','Select the project template and choose a folder in the project browser.'],
-  'getting-started/a-small-2d-game':['mid-jump','The platformer in mid-jump, drawn at 480 × 270 pixels.'],
+  'getting-started/a-small-2d-game':['meadow','Fallen Stars • Walk across the meadow and collect stars to raise your score.'],
+  'jump':['mid-jump','The platformer in mid-jump, drawn at 480 × 270 pixels.'],
   'editor/getting-started':['project_browser_new_project','Choose a template, project name, and location.'],
   'editor/projects-and-scenes':['file_menu','Find scene and project commands in the File menu.'],
   'editor/entity-operations':['inspector_entity','Select an entity in the hierarchy to edit its transform in the Inspector.'],
@@ -18,7 +20,7 @@ const shots={
   'rendering/sprites':['high-platform','The player and distant clouds move at different speeds as the camera scrolls.'],
   'rendering/tile-maps':['far-end','A stretch of the platformer built from repeating tiles.'],
   'systems/physics':['planks','One-way platforms support the character from above while allowing a jump from below.'],
-  'game.platformer':['planks','Land on the planks above the crates, then hold Down and jump to drop through.']
+  'game.platformer':['planks','Land on the planks above the crates, then hold S and jump to drop through.']
 };
 const tour=['editor/overview','editor/user-interface'].includes(id);
 const metal=id==='rendering/materials';
@@ -34,7 +36,7 @@ const choices=metal?['brass0','brass1','brass2','brass3']:['ev13','sun','ev15'];
 const options=metal?['0.06','0.24','0.52','0.86']:['13','14','15'];
 const [image,caption]=shots[id]||[];
 const file=tour?'viewport_move_gizmo':(metal||exposure)?choices[1]:bloom?'relay':image;
-const pixel=['planks','mid-jump','high-platform','far-end'].includes(file);
+const pixel=['meadow','planks','mid-jump','high-platform','far-end'].includes(file);
 const alt=tour?'Vibe editor with hierarchy on the left, viewport in the center, Inspector on the right and Assets below.':
   exposure?'Sunlit room at EV100 14':metal?'Metal sphere at roughness 0.24':bloom?'Bloom around the glowing ring above the lake.':caption;
 ---

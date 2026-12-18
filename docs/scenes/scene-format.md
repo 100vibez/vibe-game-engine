@@ -116,7 +116,7 @@ An entity with the field `instance` is an instance of the scene file that the fi
 
 - The entity itself is spawned, with its own name, transform, tags and components. Every entity of the source is spawned too. An entity of the source without a parent becomes a child of the instance, so the transform of the instance places the whole source.
 - A source can have instances of its own, to any depth. One source can be used by many instances.
-- The path is relative to the working directory, as the path of a mesh is. The spawner reads it through the resource `SceneSources` of the world; without one it reads a file. A test, or a game that has its scenes as text in the program, inserts its own with `SceneSources::new`.
+- The default file reader resolves relative scene paths from the working directory. Mesh paths use the [asset root](../rendering/basics.md#where-files-are-read-from). The spawner reads the nested scene through the resource `SceneSources` of the world; without one it reads a file. A test, or a game that has its scenes as text in the program, inserts its own with `SceneSources::new`.
 - The file keeps the instance as it is written: the entities of the source are not copied into it. `SceneDocument::without_instances` gives the document with all of them put in.
 - An entity that is written in a file keeps its `id`. An entity that comes from an instance gets the UUID of version 5 (RFC 9562) with the id of the instance as the namespace and the 16 bytes of its id in the source as the name ([REQ-SCENE-019](../requirements/scene/REQ-SCENE-019.md)). For an instance inside an instance the rule is applied at each level, from the outside in. So the id is the same at every load, and two instances of one source give different ids. `vibe_scene::derived_id` computes it without spawning. An entity of the scene can name such an id as its `parent`.
 
@@ -228,13 +228,16 @@ Each of these gives one warning that names the entity and the component, and the
 A component can name another entity of its scene with a field of the type `EntityRef` ([REQ-SCENE-022](../requirements/scene/REQ-SCENE-022.md)). No built-in component has one; a game uses it in its own types.
 
 ```rust
-use serde::{Deserialize, Serialize};
+use vibe_engine::advanced::serde::{Deserialize, Serialize};
+use vibe_engine::ecs::component;
 use vibe_engine::scene::EntityRef;
 
 #[derive(Serialize, Deserialize)]
+#[serde(crate = "vibe_engine::advanced::serde")]
 struct Door {
     switch: EntityRef,
 }
+component!(Door);
 ```
 
 ```json

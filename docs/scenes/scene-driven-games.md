@@ -51,11 +51,11 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `build_packs(folder)` | Write the packs of the project of the game into a folder: every scene of its content folders, built with the game's component types, and every asset that they name. See [A build of a project](#a-build-of-a-project) |
 | `into_app()` | Put the game together and return its `App`, without opening a window |
 
-Each method takes and returns the `Game`, so the calls chain. Only the last of `scene`, `scene_embedded` and `scene_document` counts. Without any of them the window shows an empty scene.
+The builder settings return `Game` so you can chain them. The last call that selects a scene wins. This includes `project` when it supplies a startup scene. Without a starting scene the window opens empty. Use `into_app` to take the assembled app or `run` to start the window loop.
 
 A file path is relative to the working directory, not to the executable. The files that the scene names, such as models and textures, are read against the [asset root](../rendering/basics.md#where-files-are-read-from).
 
-`run` adds `DefaultPlugins` after the game's own plugins, then the system that loads the scene, then the renderer. The window is always resizable.
+`run` adds `DefaultPlugins` after the game's own plugins, then the system that loads the scene, then the renderer. The default window is resizable. You can supply a [WindowConfig](../architecture/app-and-frame-loop.md) with `Game::resource` before launch.
 
 ## A game on a project
 
@@ -82,9 +82,9 @@ The engine does not look for a project by itself: the game names the folder. The
 
 ### A build of a project
 
-The editor's File > Build makes the folder `Build/` of the project ([Build and Run](../editor/projects-and-scenes.md#build-and-run)). It holds the program of the game, the project file, the configuration folder and four packs: `Scenes.vpack` with `Scenes.vidx`, and `Assets.vpack` with `Assets.vidx`. The program writes the packs itself, with `Game::build_packs`, so that the scenes are built with its own component types ([REQ-ASSET-024](../requirements/assets/REQ-ASSET-024.md)).
+The editor's File > Build makes the folder `Build/` of the project ([Build and Run](../editor/projects-and-scenes.md#build-and-run)). It holds the program of the game, the project file, the configuration folder and two packs with their indexes, `Scenes.vpack` with `Scenes.vidx`, and `Assets.vpack` with `Assets.vidx`. The program writes the packs itself, with `Game::build_packs`, so that the scenes are built with its own component types ([REQ-ASSET-024](../requirements/assets/REQ-ASSET-024.md)).
 
-`Game::project` on a folder that has the four packs reads every scene and every asset from them, and no file of a content folder ([REQ-ASSET-025](../requirements/assets/REQ-ASSET-025.md)). A scene is in the pack under its path against the folder of the project, such as `Content/Scenes/Courtyard.vscene`; the start scene and `project.scene_file(...)` find it there, because a path in the folder of the asset root is looked up by its path against that folder. A game needs no code for a build.
+`Game::project` on a folder that has all four pack and index files reads every scene and every asset from them, and no file of a content folder ([REQ-ASSET-025](../requirements/assets/REQ-ASSET-025.md)). A scene is in the pack under its path against the folder of the project, such as `Content/Scenes/Courtyard.vscene`; the start scene and `project.scene_file(...)` find it there, because a path in the folder of the asset root is looked up by its path against that folder. A game needs no code for a build.
 
 ## The scene
 
@@ -152,7 +152,7 @@ Limits:
 
 - A file is read when it is asked for. A scene file that changes on disk is not loaded again by itself.
 - A component type of the game has to be registered before a scene can have it: `Game::new().register_component::<Health>("Health")` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). A name that is not registered is left out with a warning.
-- There are no instances of a scene inside a scene, no scene-wide settings other than ambient light and fog, and no tool that turns a scene into Rust code.
+- You can [place one scene inside another](scene-format.md#a-scene-inside-a-scene) in format version 2. Loading creates entities at runtime. There is no tool that turns the scene into Rust code.
 
 ## Scenes from a pack
 
@@ -178,7 +178,7 @@ Game::new()
 - A pack that cannot be opened, or that was built with other component types than the game has, is written to the log once. Every scene with a path then fails with that reason. Build the pack again when a component type changes.
 - A scene that the game carries itself, with `scene_embedded` or `scene_document`, is spawned from its text as before.
 - The resource `SceneDocument` is not there for a scene of the pack: its text is not in the pack. `AmbientLight`, `FogSettings` and `EntityIdMap` are the same.
-- `scene_pack_bytes` takes the pack and the index as bytes, for example from `include_bytes!`, for a game on the web.
+- `scene_pack_bytes` takes the pack and the index as bytes, for example from `include_bytes!`, to embed them in a desktop executable.
 
 The pack of scenes is another pack than the one of `asset_pack`, which has the models and the pictures.
 

@@ -56,6 +56,14 @@ for(const pre of document.querySelectorAll('article pre')){
   bar.className='code-head';
   bar.dataset.pagefindIgnore='';
   bar.textContent=code.className.replace('language-','').split(',')[0]||'Code';
+  if (bar.textContent==='rust') {
+    const source=code.textContent;
+    const complete=/^fn main\s*\(/m.test(source);
+    const sketch=document.body.dataset.id==='getting-started/a-small-2d-game'
+      && source.includes('struct GamePlugin');
+    const kind=complete?'program':sketch?'sketch':source.includes('#[cfg(test)]')?'test':'fragment';
+    bar.textContent='Rust · '+kind;
+  }
   if(navigator.clipboard){
     const copy=document.createElement('button');
     copy.textContent='Copy';
@@ -92,4 +100,19 @@ for (const study of document.querySelectorAll('.compare')) {
   range.oninput=update;
   update();
   study.querySelectorAll('[hidden]').forEach(x=>x.hidden=false);
+}
+
+for (const table of document.querySelectorAll('article table')) {
+  const hint=document.createElement('small');
+  hint.textContent='Scroll sideways for more columns ↔';
+  hint.className='table-hint';
+  hint.dataset.pagefindIgnore='';
+  table.before(hint);
+  const update=()=>{
+    hint.hidden=table.scrollWidth<=table.clientWidth;
+    if (hint.hidden) table.removeAttribute('tabindex');
+    else table.tabIndex=0;
+  };
+  update();
+  new ResizeObserver(update).observe(table);
 }

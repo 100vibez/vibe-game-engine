@@ -62,7 +62,7 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 | Value | Curve |
 |---|---|
 | `Tonemapping::ACES` | Filmic, with strong contrast. The default |
-| `Tonemapping::Filmic` | The Uncharted 2 curve |
+| `Tonemapping::Filmic` | A filmic curve with a soft roll-off in the highlights |
 | `Tonemapping::Reinhard` | Soft, with lower contrast |
 | `Tonemapping::None` | Cuts off everything above 1.0, and changes nothing below. For [2D games](overview.md#a-2d-game) |
 | `Tonemapping::AgX` | Soft. Very bright colours fade to white without changing their hue |

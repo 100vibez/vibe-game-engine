@@ -37,11 +37,11 @@ The words of the engine, each with one meaning. Code, requirements and documents
 | Scene file | A scene as JSON text, the form that people and the editor change |
 | Component registry | The one place that knows each component type by name: how it is read from a file, written, and put on an entity |
 | Spawn | To make the entities of a scene, or one entity, in the world |
-| Instance of a scene | A scene placed inside another scene, or spawned from code, with the changes that hold only for that place. Planned. |
-| Build step | The tool run that makes, from the files that people edit, the data that a shipped game loads. Planned. |
+| Instance of a scene | A [scene placed inside another](../scenes/scene-format.md#a-scene-inside-a-scene) with changes local to that placement. |
+| Build step | The [packaging step](../shipping/package.md) that turns editable scenes and assets into runtime data. |
 | Runtime form | A scene or an asset as the build step wrote it |
-| Cell | One box of the grid that a large world is cut into, so that it can be loaded in parts. Planned |
-| Load point | A place in the world that cells are loaded around, such as the camera of a player. Planned |
+| Cell | A grid region of a [packed world](../scenes/scene-driven-games.md#a-world-that-is-loaded-in-parts) that can load independently. |
+| Load point | A position, such as the player’s camera, around which a packed world loads cells. |
 
 ## Assets
 

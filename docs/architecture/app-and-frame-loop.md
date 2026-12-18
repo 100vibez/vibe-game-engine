@@ -62,7 +62,7 @@ A plugin is a type that implements `Plugin`. Its method `build(&self, app: &mut 
 | `InputPlugin` | `vibe-input` | The resources `Keyboard`, `Mouse`, `Touches` and `InputActions`, and the systems that write the first three in the phase `Input`. The resources `InputPlayer` and `InputRecorder`, and their systems at the start of the phase `Input`, before the clock. See [Input](../systems/input.md) |
 | `AssetPlugin` | `vibe-engine` | The table of asset names, `AssetNames`, and systems in the phase `Derive` that give an entity the handles of the assets that its `Mesh`, `Material`, `Sprite`, `SpriteAnimation`, `Skybox`, `TextOnScreen` and `TextInWorld` name. Also the system that gives each sprite with a `SpriteAnimation` the frame of its list |
 | `PhysicsPlugin` | `vibe-physics` | `PhysicsConfig` unless the app has one, the physics world, the collision events, and the systems of physics in the phase `FixedStep`. See [Physics](../systems/physics.md) |
-| `DefaultPlugins` | `vibe-engine` | `CorePlugin`, `InputPlugin`, `AssetPlugin` and `PhysicsPlugin` |
+| `DefaultPlugins` | `vibe-engine` | `CorePlugin`, `InputPlugin`, `AssetPlugin`, `PhysicsPlugin`, `CameraViewPlugin`, `UiPlugin` and `AudioPlugin` |
 | `FlyCameraPlugin` | `vibe-engine` | `FlyCameraSettings` unless the app has them, and a system in the phase `Update` that moves the camera with the keyboard and turns it with the mouse |
 
 No plugin draws. `vibe_engine::setup_renderer(&mut app)` adds the system of the phase `Draw` that draws the world; `Game` calls it.

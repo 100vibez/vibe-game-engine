@@ -67,6 +67,7 @@ working GPU and the engine build dependencies installed.
 ```sh
 node tools/docs-site/studio/capture.mjs
 VIBE_REQUIRE_GPU=1 cargo test --locked -p platformer the_pictures_of_a_walk_through_the_level
+VIBE_REQUIRE_GPU=1 cargo test --locked -p sprite-game the_score_and_the_end_message_in_the_font_of_the_menus
 ```
 
 Review the PNGs in `target/manual-studio/` and copy the approved frames into
@@ -74,6 +75,8 @@ Review the PNGs in `target/manual-studio/` and copy the approved frames into
 and Solarium shows exposure and sun shadows. The simple scene comes from the
 example's scene builder. For the platformer use the 480 × 270 captures
 `mid-jump.png`, `high-platform.png`, `planks.png` and `far-end.png` from
-`target/platformer/`. Rebuild and compare the results on desktop and a phone.
+`target/platformer/`. Copy `target/sprite-game/play-1080p.png` to
+`tools/docs-site/visuals/meadow.png` for Fallen Stars. Rebuild and compare
+the results on desktop and a phone.
 Check the full-size links, toggle bloom, drag the shadow divider and use
 the keyboard to change roughness and exposure.

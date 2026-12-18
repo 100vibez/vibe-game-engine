@@ -21,10 +21,14 @@ def block(source, heading, language):
     return section.split("```" + language + "\n", 1)[1].split("\n```", 1)[0]
 
 
-def example(directory, physics):
+def example(directory, label):
     directory.mkdir()
     dependencies = ["vibe-engine"]
-    if physics:
+    if label == "sun-sort":
+        guide = "docs/getting-started/sun-sort.md"
+        code = block(guide, "Complete program", "rust,no_run") + "\n"
+        code += block(guide, "Test a loss and a win", "rust,ignore")
+    elif label == "collider":
         dependencies.append("vibe-physics-2d")
         body = block("docs/systems/physics.md", "Physics in 2D", "rust,ignore")
         code = "fn main() {\n" + body + "\n}"
@@ -72,9 +76,9 @@ def main():
     revision = git("rev-parse", "HEAD")
     dirty = bool(git("status", "--porcelain"))
     with tempfile.TemporaryDirectory() as tmp:
-        for label in ["scene", "collider"]:
-            manifest = example(Path(tmp) / label, label == "collider")
-            results.append(run(label, ["check", "--manifest-path", manifest], args.offline))
+        for label in ["scene", "sun-sort", "collider"]:
+            manifest = example(Path(tmp) / label, label)
+            results.append(run(label, ["check", "--all-targets", "--manifest-path", manifest], args.offline))
     results.append(run("play", ["test", "--locked", "-p", "vibe-editor", "req_editor_262_"],
                        args.offline))
     data = dict(revision=revision, dirty=dirty or bool(git("status", "--porcelain")),

@@ -1,6 +1,7 @@
 {
   "docs/introduction.md": "introduction",
   "docs/getting-started/quick-start.md": "getting-started/quick-start",
+  "docs/getting-started/sun-sort.md": "getting-started/sun-sort",
   "docs/getting-started/first-project.md": "getting-started/first-project",
   "docs/getting-started/a-small-2d-game.md": "getting-started/a-small-2d-game",
   "docs/getting-started/features.md": "getting-started/features",

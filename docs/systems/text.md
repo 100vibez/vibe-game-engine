@@ -1,6 +1,6 @@
 # Text
 
-Text is a part of the engine ([ADR-0004](../decisions/ADR-0004-text-rendering.md)). This page describes fonts and layout, text of a game on the screen and in the world, and the debug overlay. Interfaces inside games come later.
+Text is a part of the engine ([ADR-0004](../decisions/ADR-0004-text-rendering.md)). This page describes fonts and layout, text of a game on the screen and in the world, and the debug overlay. For interactive controls, see [game menus](ui.md).
 
 | Part | Crate | Knows the GPU |
 |---|---|---|
@@ -119,6 +119,12 @@ To let a name follow a character, make its entity a child of the character.
 - A font that cannot be loaded, a family that no font has, and a character that no font has are each reported once: to the log as a warning, and to `Fonts::take_reports`. A character that no font has is drawn as the empty box of the font.
 
 ## Layout
+
+To use the low-level layout API in the [Quick Start game](../getting-started/quick-start.md#a-scene-in-code), add this line to the existing `[dependencies]` section of `my-game/Cargo.toml`.
+
+```toml
+vibe-text = { path = "../vibe-game-engine/crates/vibe-text" }
+```
 
 A `Text` is one or more parts, each with a `TextStyle` (family, size, line height, weight, italic, an optional colour of its own), and optionally a width at which lines break, an alignment (left, centre, right, justified) and a number of lines after which the text ends with an ellipsis.
 
