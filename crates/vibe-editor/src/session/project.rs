@@ -1,5 +1,7 @@
 //! Project operations: open, create, switch, save, and the asset registry of the project.
 
+mod program;
+
 use std::path::{Path, PathBuf};
 
 use vibe_assets::project::{has_project_file, ResolvedPaths};
@@ -27,17 +29,25 @@ pub const NEW_PROJECT_START_SCENE: &str = "Scenes/Main.vscene";
 /// The name of the start scene of a new project.
 const START_SCENE_NAME: &str = "Main";
 
-/// Writes the start scene of the new `project`, made as `template` says, and names it as
-/// the project's start scene in its project file.
-fn write_start_scene(
-    project: &mut ProjectState,
+/// Publish the descriptor only once the launcher, settings and scene are ready.
+fn create_from_template(
+    root: &Path,
+    name: &str,
     template: ProjectTemplate,
-) -> Result<(), ProjectError> {
-    let content = project
-        .paths
-        .primary_content_dir()
+) -> Result<ProjectState, ProjectError> {
+    let mut project = ProjectState::blank(root, name);
+    let mut creation = program::Creation::default();
+    std::fs::create_dir_all(root)?;
+    creation.write_program(&mut project)?;
+    let config = &project.paths.config_dir;
+    std::fs::create_dir_all(config)?;
+    creation.reserve(&vibe_engine::rendering_file(config))?;
+    project.create_folders()?;
+    project.descriptor.startup.default_scene = Some(NEW_PROJECT_START_SCENE.to_owned());
+    let path = project
+        .default_scene_path()
         .ok_or_else(|| ProjectError::CreateError("the project has no content folder".to_owned()))?;
-    let path = content.join(NEW_PROJECT_START_SCENE);
+    creation.reserve(&path)?;
     let mut scene = match template {
         ProjectTemplate::Empty => OpenScene::new_untitled(START_SCENE_NAME),
         ProjectTemplate::SunAndSky => {
@@ -45,8 +55,10 @@ fn write_start_scene(
         }
     };
     scene.save_as(&path).map_err(ProjectError::CreateError)?;
-    project.descriptor.startup.default_scene = Some(NEW_PROJECT_START_SCENE.to_owned());
-    project.save()
+    creation.reserve(&project.file)?;
+    project.save()?;
+    creation.commit();
+    Ok(project)
 }
 
 /// File name of the registry cache inside the project's asset database directory.
@@ -121,7 +133,7 @@ impl EditorSession {
     /// program of the game runs, [`ProjectError::InvalidPath`] with
     /// the reason of
     /// [`EditorSession::new_project_folder`] when the name or the location cannot be used,
-    /// or the error of [`ProjectState::create`]. Either is also reported as a notice, and the
+    /// or a creation error for the program or scene. Errors are reported as notices, and the
     /// session is unchanged then.
     pub fn create_project_from(
         &mut self,
@@ -132,9 +144,8 @@ impl EditorSession {
         self.editing_for_project()?;
         let result = Self::new_project_folder(location, name)
             .map_err(ProjectError::InvalidPath)
-            .and_then(|root| ProjectState::create(&root, name.trim()).map(|p| (root, p)))
-            .and_then(|(root, mut project)| {
-                write_start_scene(&mut project, template)?;
+            .and_then(|root| {
+                let project = create_from_template(&root, name.trim(), template)?;
                 Ok((root, project))
             });
         let (root, project) = result.inspect_err(|e| {
@@ -169,7 +180,7 @@ impl EditorSession {
     ///
     /// Returns a sentence for the user when the project cannot be created there: the name
     /// is empty, contains a path separator or is `.` or `..`; the location is empty or not a
-    /// folder; or the project folder is a file or holds a project already.
+    /// folder; or the project folder is a file, already holds a project or has an entry named `Source`.
     pub fn new_project_folder(location: &Path, name: &str) -> Result<PathBuf, String> {
         let name = name.trim();
         if name.is_empty() {
@@ -193,6 +204,13 @@ impl EditorSession {
         }
         if has_project_file(&root) {
             return Err(format!("A project exists already in {}", root.display()));
+        }
+        let source = root.join("Source");
+        if source.symlink_metadata().is_ok() {
+            return Err(format!(
+                "Choose a different project folder. {} already exists.",
+                source.display()
+            ));
         }
         Ok(root)
     }

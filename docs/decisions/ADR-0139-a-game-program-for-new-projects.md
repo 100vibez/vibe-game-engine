@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Date | 2026-12-19 |
 | Serves | [REQ-EDITOR-275](../requirements/editor/REQ-EDITOR-275.md), issue #825 |
 
@@ -18,7 +18,7 @@ A user should be able to press Play immediately, add rules later and ship the sa
 - **Ship a shared player for scenes without code.** This avoids a first compile. Each distribution would need a matching runtime for every supported platform. Adding the first game system would also require switching the project to a different program and testing that both paths load scenes the same way.
 - **Run the scene inside the editor.** This avoids starting another process but leaves Build without a program and loses the process boundary that isolates game crashes.
 
-## Proposed decision
+## Decision
 
 Generate one editable package per new project. Use the same launcher for Empty and Sun and Sky. Their saved scenes supply the difference.
 

@@ -1,0 +1,39 @@
+use std::path::PathBuf;
+use vibe_engine::assets::project::{project_beside_program, Project};
+use vibe_engine::core::Name;
+use vibe_engine::{Game, InitialSceneError};
+
+fn main() {
+    let mut args = std::env::args_os().skip(1).peekable();
+    let headless = args.next_if(|arg| arg == "--check-scene").is_some();
+    let folder = args
+        .next()
+        .map(PathBuf::from)
+        .or_else(project_beside_program)
+        .expect("Pass the project folder or put the project beside the program");
+    let project = Project::open(&folder).expect("Could not read the project");
+    let game = Game::new().project(project);
+    if headless {
+        check_scene(game);
+    } else {
+        game.run();
+    }
+}
+
+// Run one update without a window to check the initial scene and its packs.
+fn check_scene(game: Game) {
+    let mut app = game.into_app();
+    app.update();
+    let world = app.world_mut();
+    assert!(
+        !world.contains_resource::<InitialSceneError>(),
+        "Scene failed to load"
+    );
+    let mut names: Vec<_> = world
+        .query::<&Name>()
+        .iter(world)
+        .map(Name::as_str)
+        .collect();
+    names.sort_unstable();
+    println!("Scene entities: {names:?}");
+}

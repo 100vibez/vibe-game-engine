@@ -168,19 +168,25 @@ impl ProjectState {
         if !project_root.exists() {
             fs::create_dir_all(project_root)?;
         }
-        let project_file = project_root.join(project_file_name(name));
+        let mut project = Self::blank(project_root, name);
+        project.create_folders()?;
+        project.save()?;
+        Ok(project)
+    }
 
-        // Create the descriptor
+    pub(crate) fn blank(root: &Path, name: &str) -> Self {
         let descriptor = ProjectDescriptor::new(name);
+        Self {
+            paths: ResolvedPaths::from_project(root, &descriptor.paths),
+            descriptor,
+            root: root.to_owned(),
+            file: root.join(project_file_name(name)),
+            dirty: false,
+        }
+    }
 
-        // Save the project file
-        descriptor
-            .save(&project_file)
-            .map_err(|e| ProjectError::CreateError(format!("Failed to save project file: {e}")))?;
-
-        // Resolve paths
-        let paths = ResolvedPaths::from_project(project_root, &descriptor.paths);
-
+    pub(crate) fn create_folders(&self) -> Result<(), ProjectError> {
+        let paths = &self.paths;
         // Create the content directories
         for content_dir in &paths.content_dirs {
             fs::create_dir_all(content_dir)?;
@@ -201,19 +207,7 @@ impl ProjectState {
         // Ensure generated directories exist
         paths.ensure_generated_dirs()?;
 
-        log::info!(
-            "Created new project '{}' at: {}",
-            name,
-            project_root.display()
-        );
-
-        Ok(Self {
-            descriptor,
-            paths,
-            root: project_root.to_path_buf(),
-            file: project_file,
-            dirty: false,
-        })
+        Ok(())
     }
 
     /// Gets the default scene path for this project.

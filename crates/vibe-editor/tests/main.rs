@@ -26,6 +26,7 @@ mod inspector_physics;
 mod layout;
 mod menus;
 mod model_thumbnails;
+mod new_project_game;
 mod new_scene;
 mod notifications;
 #[path = "play_game/main.rs"]

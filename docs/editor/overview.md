@@ -2,7 +2,7 @@
 
 The Vibe Editor is a native desktop application for arranging scenes, editing components and running a project’s game. Scenes are saved as [`.vscene` files](../scenes/scene-format.md). The editor uses the engine renderer with the project’s render settings.
 
-Use the editor for the scene, camera, lights, objects and text. Write the rules for input, scoring and restarting in a Rust program. **New Project** creates the scene files. To play your own game, [connect a program to the scene](getting-started.md#from-a-saved-scene-to-a-game). To try an existing game, open a trusted project such as the [demo](../getting-started/quick-start.md#the-demo-game).
+Use the editor for the scene, camera, lights, objects and text. Write the rules for input, scoring and restarting in a Rust program. **New Project** creates the scene and a working Rust launcher. [Play the scene and add your own rules](getting-started.md#from-a-saved-scene-to-a-game). To try an existing game, open a trusted project such as the [demo](../getting-started/quick-start.md#the-demo-game).
 
 ## What works
 
