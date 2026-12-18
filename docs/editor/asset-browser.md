@@ -2,6 +2,10 @@
 
 The Assets pane shows the files in the open project's content folder, which is `Content/` in a project made by the editor.
 
+When you open a project, the editor scans its content folders. It creates a missing `.vmeta` file beside each recognised asset. For `Content/Textures/wood.png`, the new `wood.png.vmeta` records `Textures/wood.png` as its `source_path`.
+
+Keep the `.vmeta` with the asset when copying a project. The editor uses the asset's location in the new folder and leaves the existing file, including its GUID and import settings, unchanged. An older file can still contain an absolute path.
+
 ## What is listed
 
 On the left is a tree of the folders. On the right is a grid with the folders and files of the folder chosen in the tree, and above the grid a line with its path, such as "Content / Textures".

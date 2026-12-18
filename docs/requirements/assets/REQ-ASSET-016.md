@@ -48,6 +48,8 @@ All four criteria.
 
 **A scan that changes nothing writes no file (criterion 2).** This held before: a `.vmeta` that is there is only read. The test makes the files read-only after the first scan, so that a write would fail, and scans again.
 
+**Portable paths (#821).** A registry scan writes the asset's path from the scanned folder with `/` separators in a new `.vmeta`. The tests compare the names of root and nested assets in two independent folders and check that scanning a copy leaves the metadata byte for byte unchanged, including an old absolute path.
+
 **`VMETA_SCHEMA_VERSION` stays 1.** A file of before is not JSON, so it is refused whatever number it has.
 
 **In the editor:** a scan that fails is written to the log, and the assets after the failing file are not in the registry. The editor shows no message for it. That was so before this change, and no file of the editor was changed.

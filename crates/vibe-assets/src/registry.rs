@@ -70,7 +70,7 @@ use thiserror::Error;
 
 use crate::guid::AssetGuid;
 use crate::path::{AssetType, AssetTypeId};
-use crate::vmeta::{load_or_create_vmeta, VMetaError};
+use crate::vmeta::{load_or_create_with_source, VMetaError};
 
 /// Magic bytes identifying a registry file: "VIBEREG\0"
 pub const REGISTRY_MAGIC: [u8; 8] = *b"VIBEREG\0";
@@ -140,7 +140,7 @@ pub struct AssetRegistryEntry {
     /// Persistent GUID for this asset.
     pub guid: AssetGuid,
 
-    /// Path to source asset relative to project root.
+    /// Path to the asset relative to the scanned folder.
     pub source_path: String,
 
     /// Asset type identifier.
@@ -331,7 +331,7 @@ impl AssetRegistry {
     ///
     /// This will:
     /// - Discover all asset files in the directory
-    /// - Create or load .vmeta files for each asset
+    /// - Read existing `.vmeta` files unchanged or create them with paths relative to `path`
     /// - Add or update entries in the registry
     ///
     /// # Arguments
@@ -394,18 +394,13 @@ impl AssetRegistry {
                 }
 
                 let asset_type_id = AssetTypeId::from(asset_type);
-
-                // Load or create .vmeta file
-                let vmeta = load_or_create_vmeta(&file_path, asset_type_id)?;
-
-                // Compute relative path from base
                 let relative_path = file_path
                     .strip_prefix(base_path)
-                    .unwrap_or(&file_path)
+                    .expect("directory entries are under the scan root")
                     .to_string_lossy()
                     .replace('\\', "/");
 
-                // Create registry entry
+                let vmeta = load_or_create_with_source(&file_path, &relative_path, asset_type_id)?;
                 let entry = AssetRegistryEntry::new(vmeta.guid, relative_path, asset_type_id);
                 self.insert(entry);
             }

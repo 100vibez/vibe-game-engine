@@ -15,7 +15,7 @@
 //! {
 //!   "schema_version": 1,
 //!   "guid": "9b8dce7c-3c9c-4d01-bdb0-4a32d5e9f4b1",
-//!   "source_path": "Content/Textures/wood.png",
+//!   "source_path": "Textures/wood.png",
 //!   "type": "texture2d",
 //!   "import": {
 //!     "importer": "texture",
@@ -59,13 +59,10 @@
 //! assert_eq!(vmeta.parsed_asset_type_id(), AssetTypeId::Mesh);
 //! ```
 //!
-//! Using the `vmeta_path_for` helper:
-//!
+//! [`vmeta_path_for`] locates the metadata file beside its asset on disk.
 //! ```
-//! use vibe_assets::vmeta_path_for;
-//!
-//! let vmeta_path = vmeta_path_for("Content/Textures/wood.png");
-//! assert_eq!(vmeta_path.to_str().unwrap(), "Content/Textures/wood.png.vmeta");
+//! let path = vibe_assets::vmeta_path_for("Content/Textures/wood.png");
+//! assert_eq!(path, std::path::Path::new("Content/Textures/wood.png.vmeta"));
 //! ```
 
 use std::fs;
@@ -168,7 +165,7 @@ pub struct VMeta {
     /// Persistent GUID for this asset.
     pub guid: AssetGuid,
 
-    /// Path to the source asset, relative to the project root.
+    /// Source path. A registry scan writes it relative to the scanned content folder.
     pub source_path: String,
 
     /// Asset type identifier.
@@ -331,10 +328,7 @@ pub fn vmeta_exists(asset_path: impl AsRef<Path>) -> bool {
     vmeta_path_for(asset_path).exists()
 }
 
-/// Load or create a `VMeta` for an asset.
-///
-/// If a .vmeta file exists, it is loaded. Otherwise, a new one is created
-/// with a generated GUID and saved to disk.
+/// Load the asset's metadata or create it with a new GUID and `asset_path` as its source.
 ///
 /// # Errors
 ///
@@ -344,16 +338,22 @@ pub fn load_or_create_vmeta(
     asset_type_id: AssetTypeId,
 ) -> Result<VMeta, VMetaError> {
     let asset_path = asset_path.as_ref();
-    let vmeta_path = vmeta_path_for(asset_path);
+    load_or_create_with_source(asset_path, asset_path.to_string_lossy(), asset_type_id)
+}
 
-    if vmeta_path.exists() {
-        VMeta::load(&vmeta_path)
-    } else {
-        let source_path = asset_path.to_string_lossy().into_owned();
-        let vmeta = VMeta::generate(source_path, asset_type_id);
-        vmeta.save(&vmeta_path)?;
-        Ok(vmeta)
+/// Use `asset_path` on disk and `source_path` only when writing a new file.
+pub(crate) fn load_or_create_with_source(
+    asset_path: &Path,
+    source_path: impl Into<String>,
+    asset_type_id: AssetTypeId,
+) -> Result<VMeta, VMetaError> {
+    let path = vmeta_path_for(asset_path);
+    if path.exists() {
+        return VMeta::load(path);
     }
+    let vmeta = VMeta::generate(source_path, asset_type_id);
+    vmeta.save(path)?;
+    Ok(vmeta)
 }
 
 /// Load or create a `VMeta` using `AssetType` (less precise).

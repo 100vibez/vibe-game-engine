@@ -34,6 +34,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Inspector: words, a property grid, sections, search, several entities, units, choices as words, the Mesh section | 011 to 015, 067, 072, 088, 120 to 126, 213, 215, 216 |
 | Dragging a number at a rate that suits its size | 272 |
 | Components of the game, fields by their kind, entities, assets, tags; the kind, icon and colour of a component | 073 to 077, 214, 220 |
+| The scan writes a path relative to the content folder in each new `.vmeta` (#821) | REQ-ASSET-016 |
 | Assets pane: tiles and list, folder tree, breadcrumbs, import, pictures of images and models | 016 to 020, 030, 064, 130 to 134, 222 |
 | Environment pane: sky, sun, ambient light, fog and exposure of the scene (#994) | 270, 271 |
 | Console | 021 to 023, 089 |
@@ -86,7 +87,6 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | A model dropped into the viewport lands on the surface under the pointer | #674 | |
 | The sun of a level follows the sun in the picture of its sky | #675 | |
 | Import progress in bytes, and autosave off the interface thread | #782 | |
-| A `.vmeta` file holds the absolute path of its asset | #821 | |
 
 The known limitations of each area are listed at the end of its page in `docs/editor/`.
 
