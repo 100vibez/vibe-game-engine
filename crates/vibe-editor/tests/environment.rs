@@ -247,9 +247,13 @@ fn req_editor_270_the_pane_of_a_new_scene_matches_the_snapshot() {
 fn req_editor_270_the_pane_of_the_courtyard_with_fog_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir);
-    session.open_scene(&courtyard());
+    assert!(session.open_scene(&courtyard()));
+    // The scene-open notice includes the machine's checkout path in the status bar.
+    session.take_notices();
     let mut harness = shell(session, true);
     click(&mut harness, "Add Fog");
+    harness.remove_cursor();
+    harness.run();
     harness.snapshot("environment_courtyard_fog");
 }
 
