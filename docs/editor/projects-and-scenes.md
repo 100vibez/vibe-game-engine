@@ -22,6 +22,8 @@ Once a project is open, **File > Open Project...** shows the browser as a dialog
 
 Choose **Empty** for a blank scene or **Sun and Sky** (the default) for the contents of [New Scene](#new-scene). Enter a name and a location, or choose the location with **Browse...**, and press **Create** or Enter.
 
+Both templates create scene files. Before using **Play** or **Build**, [connect the project to a game program](../getting-started/first-project.md#connect-the-game).
+
 The editor creates a folder named after the project inside the location:
 
 ```text
@@ -156,7 +158,7 @@ Use the [top bar](user-interface.md#top-bar) to run the active scene. The game r
 |---|---|
 | Viewport (default) | The game sends its frames to the Viewport. Scene edits reach the running game |
 | Play in a Window | The game opens its own window. The scene stays locked until Stop |
-| Project without a `[game]` section | Play mode starts without a running game. The Console explains why and the scene stays locked until Stop |
+| Project without a `[game]` section | The scene locks and the badge says Playing, but no program starts. [Check the Console, stop and connect a program](../reference/troubleshooting.md#playing-but-nothing-moves) |
 
 1. Press **F5** to play. The editor writes the current scene, including unsaved edits, to `.vibe/Play/` when the project names a game. It builds or starts the program as described below.
 2. In the Viewport, press **Shift+F1** to return control to the editor. Click the input indicator or use the shortcut again to return control to the game. Change the shortcut with `play.release_keys` in [preferences](getting-started.md#settings).

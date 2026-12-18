@@ -28,6 +28,8 @@ my-game/
 
 ## Connect the game
 
+Already have an editor project? Keep it and use its name wherever this guide says `Trail`. Create the [Cargo package](quick-start.md#a-scene-in-code) if needed. If the project is next to the package instead of inside it, use `manifest = "../my-game/Cargo.toml"`. Replace `my-game` in the path and package name with your package’s actual folder and name.
+
 Append this section to the new `Trail/Trail.vproject` file. The package name must match `[package].name` in the Cargo manifest. The manifest path starts in the folder containing the project file.
 
 ```toml
@@ -59,9 +61,76 @@ The editor passes the project folder as the first argument. A standalone build c
 ## Make the 3D scene
 
 1. Reopen Trail. Right-click in the Hierarchy and choose **Create > Cube**.
-2. Select the cube. In the Inspector, set Position Y to `0.5`. The bottom of the cube should meet the floor.
+2. Select the cube. Under **Transform** in the Inspector, click the **Y** number on the **Position** row, type `0.5` and press Enter. The bottom of the cube should meet the floor.
 3. Save with Ctrl+S or Cmd+S on macOS. Leave the start scene at `Scenes/Main.vscene`.
-4. Continue to [Run the project](#run-the-project). The game looks through the scene camera. Orbiting the editor camera alone does not change this view.
+4. [Run the project](#run-the-project) to check the static scene, or [add a timing game](#give-the-scene-a-game-loop). The game looks through the scene camera. Orbiting the editor camera alone does not change this view.
+
+## Give the scene a game loop
+
+Try a timing game with the 3D scene above. A cube travels from left to right. Press Space as it crosses the centre. The editor owns the stage and the program owns each round.
+
+1. In the Hierarchy [rename the cube](../editor/entity-operations.md#renaming) to `Runner`. Keep its Y at 0.5. Choose **Entity > Create Empty** and rename the new entity to `Status`. In its Inspector, choose **Add Component > TextOnScreen**. Use these names only once.
+2. Save the scene and close the editor. Keep the launcher from [Connect the game](#connect-the-game). In `main`, change `Game::new().project(project).run();` to `Game::new().project(project).plugin(Race).run();`.
+3. Append the following code to the same `src/main.rs`. The plugin finds the objects you placed by name. Calling `scene_document` here would replace the scene chosen by the project.
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+#[derive(Default)]
+struct Round {
+    elapsed: f32,
+    result: Option<&'static str>,
+}
+resource!(Round);
+
+struct Race;
+
+impl Plugin for Race {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Round::default()).add_system(race);
+    }
+}
+
+fn race(
+    keys: Res<Keyboard>,
+    time: Res<Time>,
+    mut round: ResMut<Round>,
+    mut objects: Query<(&Name, &mut Transform)>,
+    mut labels: Query<(&Name, &mut TextOnScreen)>,
+) {
+    if keys.just_pressed(KeyCode::R) {
+        *round = Round::default();
+    }
+    if round.result.is_none() {
+        round.elapsed += time.delta_secs();
+    }
+    let x = round.elapsed.min(4.0) - 2.0;
+    if round.result.is_none() {
+        if keys.just_pressed(KeyCode::Space) {
+            round.result = Some(if x.abs() <= 0.4 { "Hit!" } else { "Miss" });
+        } else if round.elapsed >= 4.0 {
+            round.result = Some("Time up");
+        }
+    }
+    for (name, mut transform) in &mut objects {
+        if name.as_str() == "Runner" {
+            transform.position.x = x;
+        }
+    }
+    for (name, mut label) in &mut labels {
+        if name.as_str() == "Status" {
+            label.text = match round.result {
+                Some(result) => format!("{result}  |  R to retry"),
+                None => "Press Space at the centre".to_owned(),
+            };
+        }
+    }
+}
+```
+
+Open the saved project and [start Play](../editor/projects-and-scenes.md#play-pause-and-stop). With the game receiving input, let four seconds pass to see **Time up**. Press R and immediately press Space for **Miss**. Press R again and wait two seconds before pressing Space for **Hit!**. R resets this game's resource. Restarting a scene during Play can preserve resources, so give your own game a way to reset them.
+
+For a different game, keep the same launcher and change the systems. Use [keyboard input](../systems/input.md) for movement, [named scene entities](../scenes/scene-driven-games.md#game-logic) for the player and targets, and [Sun Sort](sun-sort.md#test-a-loss-and-a-win) for a repeatable win and loss test.
 
 ## Make the 2D scene
 
@@ -111,6 +180,6 @@ Launch the game directly. The first run resolves dependencies in the new package
 cargo run --manifest-path ../my-game/Cargo.toml -- ../my-game/Trail
 ```
 
-Expect a cube resting on the ground or a single character near the centre of the window. Close the game. Open Trail in the editor and press **F5**. Compare the image with the direct launch. Press **Shift+F1** to return input to the editor, move the object slightly in the Inspector, then stop with **Shift+F5**. With the default preferences the edit stays. Save and reopen the project to check persistence.
+Look for a cube on the ground, the moving Runner and its status text, or the 2D character, depending on the route you chose. Close the game. Open Trail in the editor and press **F5**. Compare the image with the direct launch. Press **Shift+F1** to return input to the editor, move the object slightly in the Inspector (change Y for Runner because the game sets X every frame), then stop with **Shift+F5**. With the default preferences the edit stays. Save and reopen the project to check persistence.
 
 If the image is empty, check the [scene and asset paths](../reference/troubleshooting.md#missing-assets). Once both launches agree, [package the game](../shipping/package.md).

@@ -28,6 +28,14 @@ def example(directory, label):
         guide = "docs/getting-started/sun-sort.md"
         code = block(guide, "Complete program", "rust,no_run") + "\n"
         code += block(guide, "Test a loss and a win", "rust,ignore")
+    elif label == "editor-game":
+        guide = "docs/getting-started/first-project.md"
+        launcher = block(guide, "Connect the game", "rust,no_run")
+        start = "Game::new().project(project).run();"
+        if start not in launcher:
+            raise ValueError("Check the launcher instructions in " + guide)
+        code = launcher.replace(start, "Game::new().project(project).plugin(Race).run();")
+        code += "\n" + block(guide, "Give the scene a game loop", "rust,no_run")
     elif label == "collider":
         dependencies.append("vibe-physics-2d")
         body = block("docs/systems/physics.md", "Physics in 2D", "rust,ignore")
@@ -76,7 +84,7 @@ def main():
     revision = git("rev-parse", "HEAD")
     dirty = bool(git("status", "--porcelain"))
     with tempfile.TemporaryDirectory() as tmp:
-        for label in ["scene", "sun-sort", "collider"]:
+        for label in ["scene", "sun-sort", "editor-game", "collider"]:
             manifest = example(Path(tmp) / label, label)
             results.append(run(label, ["check", "--all-targets", "--manifest-path", manifest], args.offline))
     results.append(run("play", ["test", "--locked", "-p", "vibe-editor", "req_editor_262_"],

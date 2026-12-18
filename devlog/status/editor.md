@@ -79,6 +79,7 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
 | A new project whose game program comes from a template, so it plays and builds | #825 | |
+| Show when Play has locked the scene without starting a game program | #1093 | |
 | Each scene keeps its view of the viewport | #748 | |
 | Unlit and Wireframe view modes | #705 | |
 | A model dropped into the viewport lands on the surface under the pointer | #674 | |

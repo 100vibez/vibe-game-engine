@@ -2,7 +2,7 @@
 
 An entity is one item in a scene. It has a name, a transform (position, rotation, scale), an enabled flag, an optional parent, tags, and components stored as JSON.
 
-All operations act on the active scene. One must be open: use File > New Scene first. During [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop), press Shift+F1 to return input to the editor and edit the active scene. With a separate game window or no game, the scene is locked until Stop.
+All operations act on the active scene. A new project opens its saved start scene. Use **File > New Scene** only if you want another scene. During [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop), press Shift+F1 to return input to the editor and edit the active scene. With a separate game window or no game, the scene is locked until Stop.
 
 ## Creating
 
