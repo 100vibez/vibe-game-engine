@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. For the maintainer to decide after listening: the choices are in "Public names" and "Questions for the maintainer" |
+| Status | Accepted by the maintainer after listening, on 2026-12-16; recorded on 2026-12-18 (#1099). The verdict on each family is in "The maintainer's verdict", the answers in "Answers of the maintainer" |
 | Date | 2026-12-15 |
 | Serves | Issue #973 (study), part of #803. Follows [ADR-0118](ADR-0118-sounds-computed-from-a-description.md) (sounds computed from a description, on the device thread), [ADR-0027](ADR-0027-sound.md) (sound) and [ADR-0122](ADR-0122-the-buffer-of-the-sound-device.md) (the buffer of the device) |
 
@@ -136,9 +136,9 @@ Shots and explosions, if they are computed later, are descriptions of several la
 
 The models need, from `vibe-audio`'s `synth` of #937: the portable random numbers, white, pink and brown noise, the state-variable filter, envelopes, portable `sin` and `exp`. They add: a bank of two-pole resonators in groups of eight, a band-pass of the cookbook form, a scheduler of grains at random times (Poisson, with a rate that a curve thins), a bubble (a sine that decays and rises), and later a reverberator (eight delay lines). All are pure code that can render without a device, as ADR-0118 asks.
 
-## Decision (proposed)
+## Decision
 
-1. **The engine computes impacts, rain, wind, footsteps on granular ground, drops and splashes of water, and the crackle of fire with models**, on the device thread, one voice per sound, through the same `Voice` as files (option A). Shots, voices, music, machines and designed sounds stay recordings; a world material may name recordings instead of a model for its steps or its hits.
+1. **The engine computes impacts, rain, wind, footsteps (on granular ground, and on wood and grass), water (drops, splashes, a stream, pouring), fire and explosions with models**, on the device thread, one voice per sound, through the same `Voice` as files (option A). Shots, voices, music, machines and designed sounds stay recordings; a world material may name recordings instead of a model for its steps or its hits.
 2. **The physics reports a contact that starts with force**: a new event with both entities, the point, the normal, the impulse along the normal and the relative speed along it, from the contact-force reports of the library, for colliders that ask for it, above a threshold. In 3D and 2D from the same source.
 3. **A material of the world is a file kind of its own**, TOML, named by a component on a collider's entity. It describes the impact (modes or shape, damping, contact) and the steps (a grain model, or recordings). Its frequencies are for a reference size; the size of the collider scales them.
 4. **The impact model**: a bank of damped resonators excited by half a sine of force; the force sets the length of the contact (speed^−0.2) and the level (speed^0.85); the point struck is drawn from a seed for each hit; modes that the contact hardly excites are not computed; the modes are grouped by their decay and a group stops when it is 100 dB down (see "Measurements"). The modes are made on the game thread when the contact is reported and handed to the voice. Contacts of one pair within about 30 ms are one hit. The voices of impacts have a limit, and the quietest is dropped first (#941).
@@ -174,7 +174,7 @@ Steps 1, 2, 4 and 7 can be worked on at the same time: they touch different crat
 
 ## Public names
 
-For the maintainer to choose; alternatives in brackets.
+The first four are on develop as named here: `.vsurface` and `Surface` (#1002), `ContactImpact` and `impact_threshold` (#1000). The others are chosen in the pull request of their step; alternatives in brackets.
 
 - The file kind of a material of the world: `.vsurface` (`.vmaterial` is near the render material; `.vfoley`, `.vhit`).
 - The component that names it: `Surface` (`SoundMaterial`, `AcousticMaterial`).
@@ -183,9 +183,28 @@ For the maintainer to choose; alternatives in brackets.
 - The component of footsteps: `Footsteps { stride }`.
 - In a `.vsurface`: `[impact]` with `modes` (a shape: `plate`, `bar`, `shell`, `random`), `fundamental`, `damping`, `internal_friction`, `contact`; `[steps]` with `model` (`grains`, `board`, `samples`) and its numbers, or `files`.
 
-## Questions for the maintainer
+## The maintainer's verdict
 
-1. After listening: which families sound good enough to build, and which should stay recordings? In particular footsteps on wood and grass, the stream, and the shots.
-2. Impacts from the impulse of the physics (proposed), or from the relative speed only (simpler, but a heavy and a light box sound the same)?
-3. One file per world material (proposed), or one table of all materials of a project?
-4. Should a world material be able to name recordings for steps and hits from the start, or the models first and recordings later?
+The maintainer listened to the 26 sounds of the prototype on 2026-12-16: "They are not bad. The whole approach is promising. Not quite premium quality yet, but sure we can keep them."
+
+| Family | Sounds | Verdict |
+|---|---|---|
+| Impacts | wood, metal, stone, glass | Models |
+| Footsteps | grass, gravel, wood, snow | Models, also on wood and grass, where this record had leaned to recordings |
+| Water | drips, stream, pouring | Models, also the stream, where this record had leaned to recordings |
+| Rain and wind | light and heavy rain, gusty wind | Models |
+| Fire and explosion | fire, explosion | Models, the explosion whole and not only its debris |
+| Shots | outdoors, in a room | Recordings |
+
+"Not quite premium" is the measure for the steps: each model is ported as the prototype made it, then tuned by ear against its first version. The stream and pouring belong to step 6 (#980). The explosion has no step of its own yet.
+
+## Answers of the maintainer
+
+1. Which families: as in the verdict above.
+2. Impacts from the impulse of the physics: yes. The event of #1000 carries the impulse and the relative speed, and the maintainer merged it.
+3. One file per world material: yes, the `.vsurface` of #1002, merged.
+4. The models first, recordings for steps and hits later.
+
+## Listening material
+
+The pages that were listened to, with their WAV files, waveforms and spectrograms, are kept frozen in the maintainers' private research repository, `research/engine-studies/sound-2026-12/`, with the commit of the engine that made each: the 26 sounds of this study, the engine's impacts beside the prototype (#976), and `.vsound` files played by the engine (#938). The first two can be made again with `python3 tools/sound-study/render.py` and `python3 tools/sound-study/compare_impacts.py`. A later version of a model is judged against that copy.
