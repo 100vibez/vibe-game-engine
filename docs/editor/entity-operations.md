@@ -2,12 +2,13 @@
 
 An entity is one item in a scene. It has a name, a transform (position, rotation, scale), an enabled flag, an optional parent, tags, and components stored as JSON.
 
-All operations act on the active scene. One must be open: use File > New Scene first. During [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop), press Shift+F1 to return input to the editor and edit the active scene. With a separate game window or no game, the scene is locked until Stop.
+All operations act on the active scene. A new project opens its saved start scene. Use **File > New Scene** only if you want another scene. During [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop), press Shift+F1 to return input to the editor and edit the active scene. With a separate game window or no game, the scene is locked until Stop.
 
 ## Creating
 
 | Way | Result |
 |---|---|
+| Click **+** in the Hierarchy and choose **Empty Entity**, **Cube**, **Plane** or **Sphere** | The same objects as in the Hierarchy’s **Create** menu |
 | **Entity > Create Empty** | An entity called "Empty" |
 | Right click in the Hierarchy, then **Create > Empty Entity** | An entity called "New Entity" |
 | Right click in the Hierarchy, then **Create > Cube**, **Plane** or **Sphere** | An entity called "Cube", "Plane" or "Sphere", with a `Mesh` of that shape and a `Material` |
@@ -113,7 +114,7 @@ A selected entity whose parent, or a parent further up, is also selected does no
 
 ## Components
 
-With one entity selected, **Add Component** at the end of the Inspector lists the components the entity does not have yet:
+With one entity selected, **Add Component** at the end of the Inspector lists the components the entity does not have yet. The table uses the Rust type names. The Inspector separates words with spaces. For example, search for `text` and choose **Text On Screen** for `TextOnScreen`.
 
 | Component | In a game |
 |---|---|
@@ -224,9 +225,11 @@ An entity cannot be dropped on itself or on one of its descendants. Deleting a p
 | Paste | Ctrl+V, Edit > Paste, or Paste in the Hierarchy's context menu |
 | Duplicate | Ctrl+D, Edit > Duplicate, or Duplicate in the Hierarchy's context menu. It copies and then pastes |
 
-Pasted entities get new ids and " (Copy)" after the name. They are moved one unit along X and one unit along Z, and become the selection.
+Use Cmd in place of Ctrl on macOS. **Duplicate** and **Paste** put the copy in the same place as the original. If you see only one object, check the Hierarchy for the selected row ending in ` (Copy)`. Move it with the gizmo or change **Transform > Position** in the Inspector. For example, to put a second platform two units to the right of one at the origin, set its X to `2` and press Enter.
 
-A pasted entity keeps its parent only if the parent was copied with it. Otherwise it has no parent. Children are not copied unless they are selected too.
+Copy includes every child, even when only the parent is selected. Selecting a parent and its child together still copies the child once. Each entity gets a new ID. Only the top row of each copied branch gets the suffix and becomes selected. The children keep their names and stay under the new parent.
+
+A copied branch keeps its original parent if that parent exists in the destination scene. Otherwise it appears at the top level, keeping its world position.
 
 The copied entities are kept by the editor, not by the operating system; Copy puts only their names on the system clipboard. They are shared by all scenes, so entities can be copied from one scene to another, and are gone after a restart.
 

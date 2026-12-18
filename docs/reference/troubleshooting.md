@@ -9,6 +9,16 @@ Start with the exact command, working directory and revision that failed. In the
 - **Play launches nothing.** Check the project's `[game]` section. Its package must exist in the manifest the editor finds. After editing the descriptor outside the editor, reopen the project. See [Connect the game](../getting-started/first-project.md#connect-the-game).
 - **Input goes to the wrong window.** During Viewport Play, use Shift+F1 by default to switch input between game and editor. Check [Play settings](../editor/projects-and-scenes.md#play-pause-and-stop) if the game uses its own window.
 
+## Playing but nothing moves
+
+Open the Console and look for `Play does not run the game: the project names no program ([game])`. The orange **Playing** badge shows that the editor entered Play mode. In this case it has locked the scene without starting a program.
+
+1. Press **Shift+F5** to stop. If **Build** remains grey, hover over it to see why.
+2. Save your changes and close the editor. [Connect the game program](../getting-started/first-project.md#connect-the-game) in the `.vproject` file. Check the package name and the relative path to its Cargo manifest.
+3. Reopen the project and run Play. Check the Console for compilation errors. A working launcher draws your scene. To make it respond to input, [register a gameplay plugin](../getting-started/first-project.md#give-the-scene-a-game-loop).
+
+If the game starts but the keys move the editor camera, return input to the game using the viewport input indicator or **Shift+F1**.
+
 ## Missing assets
 
 Use [Trail](../getting-started/first-project.md) to distinguish three path conventions.

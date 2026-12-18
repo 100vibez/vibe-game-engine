@@ -37,6 +37,14 @@ On first launch the [project browser](projects-and-scenes.md#the-project-browser
 
 To move the camera, hold Alt and drag in the viewport with the left button (orbit), the middle button (pan) or the right button (zoom). The scroll wheel also zooms.
 
+## From a saved scene to a game
+
+A new project can save and display a scene right away. **Play** needs a game program to run your rules. Without one, the viewport can say **Playing** even though the game never started. Check the [Console warning and inactive Build button](../reference/troubleshooting.md#playing-but-nothing-moves). Press Shift+F5 to stop. Neither template creates a Rust program or provides a visual editor for gameplay logic.
+
+1. Save your scene and close the editor. Keep the project you made.
+2. Follow [Connect the game](../getting-started/first-project.md#connect-the-game) to add a launcher. If you already created the project elsewhere, the manifest path starts in the folder containing the `.vproject` file.
+3. [Give the scene a game loop](../getting-started/first-project.md#give-the-scene-a-game-loop) and reopen the project. Test the controls in Play, then [build and launch a standalone copy](../shipping/package.md#an-editor-project).
+
 ## Settings
 
 The editor stores its preferences in a JSON file:
