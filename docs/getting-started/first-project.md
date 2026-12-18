@@ -60,7 +60,7 @@ The editor passes the project folder as the first argument. A standalone build c
 
 ## Make the 3D scene
 
-1. Reopen Trail. Right-click in the Hierarchy and choose **Create > Cube**.
+1. Reopen Trail. Click **+** in the Hierarchy and choose **Cube**.
 2. Select the cube. Under **Transform** in the Inspector, click the **Y** number on the **Position** row, type `0.5` and press Enter. The bottom of the cube should meet the floor.
 3. Save with Ctrl+S or Cmd+S on macOS. Leave the start scene at `Scenes/Main.vscene`.
 4. [Run the project](#run-the-project) to check the static scene, or [add a timing game](#give-the-scene-a-game-loop). The game looks through the scene camera. Orbiting the editor camera alone does not change this view.
@@ -69,9 +69,11 @@ The editor passes the project folder as the first argument. A standalone build c
 
 Try a timing game with the 3D scene above. A cube travels from left to right. Press Space as it crosses the centre. The editor owns the stage and the program owns each round.
 
-1. In the Hierarchy [rename the cube](../editor/entity-operations.md#renaming) to `Runner`. Keep its Y at 0.5. Choose **Entity > Create Empty** and rename the new entity to `Status`. In its Inspector, choose **Add Component > TextOnScreen**. Use these names only once.
-2. Save the scene and close the editor. Keep the launcher from [Connect the game](#connect-the-game). In `main`, change `Game::new().project(project).run();` to `Game::new().project(project).plugin(Race).run();`.
-3. Append the following code to the same `src/main.rs`. The plugin finds the objects you placed by name. Calling `scene_document` here would replace the scene chosen by the project.
+1. In the Hierarchy [rename the cube](../editor/entity-operations.md#renaming) to `Runner`. Keep its Y at 0.5.
+2. Click **+** in the Hierarchy and choose **Empty Entity**. Select the new row and rename it to `Status`. Use each name only once.
+3. With `Status` selected, click **Add Component** in the Inspector. Search for `text` and choose **Text On Screen**. Leave the text blank. The game fills in this component, called `TextOnScreen` in Rust, when it starts.
+4. Save the scene and close the editor. Keep the launcher from [Connect the game](#connect-the-game). In `main`, change `Game::new().project(project).run();` to `Game::new().project(project).plugin(Race).run();`.
+5. Append the following code to the same `src/main.rs`. The plugin finds the objects you placed by name. Calling `scene_document` here would replace the scene chosen by the project.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
