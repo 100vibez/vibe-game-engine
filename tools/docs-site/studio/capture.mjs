@@ -40,7 +40,9 @@ fn main() -> Result<(), String> {
     renderer.render(4)?.save("simple.png").map_err(|error| error.to_string())
 }
 ${example.slice(example.indexOf('fn create_scene()'))}`);
-run(process.execPath,[import.meta.dirname+'/terrain.mjs']);
+const relay=repo+'/examples/game-from-scene/src/bin/relay';
+fs.copyFileSync(relay+'/scene.rs',cwd+'/scene.rs');
+run(process.execPath,[relay+'/terrain.mjs']);
 run('cargo',['build','--bins']);
 run('cargo',['run','--locked','--bin','simple']);
 for (const name of ['relay','off','study','brass0','brass1','brass2','brass3','sun','unlit','ev13','ev15'])

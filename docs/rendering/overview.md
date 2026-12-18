@@ -2,7 +2,7 @@
 
 Vibe draws scenes with a physically based renderer built on `wgpu`. A game chooses which effects to use through `RenderConfig`. The renderer then builds a list of GPU passes that contains only what is needed.
 
-This guide describes what the engine does today.
+[Explore Relay](#explore-relay) to fly through the opening scene and compare effects in real time.
 
 ## A first scene
 
@@ -212,3 +212,45 @@ fn show_times(state: Res<RenderState>, mut overlay: ResMut<DebugOverlay>) {
 - [Shadows](shadows.md): shadow maps and contact shadows
 - [Image-Based Lighting](ibl.md): light from the sky
 - [Post-Processing](post-processing.md): SSAO, SSR, bloom, tone mapping, anti-aliasing and fog
+
+## Explore Relay
+
+Fly through the canyon from the manual’s cover. From the repository root,
+run the following command with Rust, a GPU and Node.js 24 available.
+
+```bash
+cargo run --locked -p game-from-scene --bin relay
+```
+
+The first launch uses Node.js to generate the terrain. The game saves the
+scene, model and rendering settings in `examples/game-from-scene/Relay/`.
+Later launches reuse that project, including your saved edits.
+
+| Control | Action |
+|---|---|
+| W A S D | Fly forward, left, back and right |
+| Q / E | Descend or rise |
+| Shift | Fly faster |
+| Hold the right mouse button and drag | Look around |
+| R | Return to the starting camera |
+| B | Switch bloom on the ring |
+| F | Compare screen-space reflections on the lake with sky reflections |
+| O | Toggle ambient occlusion |
+| L | Toggle sun shadows |
+| H | Hide or show the controls |
+
+Press H for a clear view, then B to compare the glow against the rock.
+Move toward the water and press F to see where the reflection changes.
+These switches only affect the running game.
+
+To create the project without opening the game window, run the following.
+
+```bash
+cargo run --locked -p game-from-scene --bin relay -- --prepare
+cargo run --locked -p vibe-editor
+```
+
+In the project browser open the generated `examples/game-from-scene/Relay`
+folder. The startup scene is `Content/Scenes/Relay.vscene`. Use **Play**
+to fly from its camera. Stop to return to the editor. Back up your edited
+project before removing the worktree or cleaning ignored files.
