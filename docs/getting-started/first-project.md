@@ -72,8 +72,9 @@ Try a timing game with the 3D scene above. A cube travels from left to right. Pr
 1. In the Hierarchy [rename the cube](../editor/entity-operations.md#renaming) to `Runner`. Keep its Y at 0.5.
 2. Click **+** in the Hierarchy and choose **Empty Entity**. Select the new row and rename it to `Status`. Use each name only once.
 3. With `Status` selected, click **Add Component** in the Inspector. Search for `text` and choose **Text On Screen**. Leave the text blank. The game fills in this component, called `TextOnScreen` in Rust, when it starts.
-4. Save the scene and close the editor. Keep the launcher from [Connect the game](#connect-the-game). In `main`, change `Game::new().project(project).run();` to `Game::new().project(project).plugin(Race).run();`.
-5. Append the following code to the same `src/main.rs`. The plugin finds the objects you placed by name. Calling `scene_document` here would replace the scene chosen by the project.
+4. Under **Text On Screen**, keep **Place** at **Top Left**. Set **Offset** X to `12` and Y to `44`. This moves the message below the input indicator in the Play viewport. Increase Y if the indicator still covers your text.
+5. Save the scene and close the editor. Keep the launcher from [Connect the game](#connect-the-game). In `main`, change `Game::new().project(project).run();` to `Game::new().project(project).plugin(Race).run();`.
+6. Append the following code to the same `src/main.rs`. The plugin finds the objects you placed by name. Calling `scene_document` here would replace the scene chosen by the project.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
