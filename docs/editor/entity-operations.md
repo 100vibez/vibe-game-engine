@@ -118,6 +118,9 @@ With one entity selected, **Add Component** at the end of the Inspector lists th
 | Component | In a game |
 |---|---|
 | Camera | The view of the game |
+| CameraExposure | Exposure of the camera |
+| Parallax | [Scroll a background](../rendering/sprites.md) at a different speed |
+| TileLayer | Draw a layer of a [tile map](../rendering/tile-maps.md) |
 | PixelArtView | Keeps pixel art sharp in the view of the camera |
 | DirectionalLight | A light from one direction, such as the sun |
 | PointLight | A light from one point in all directions |
@@ -156,7 +159,16 @@ Another shape keeps the radius and the half height of the one before. A convex h
 A game describes the components that it registers, and writes the descriptions into the file `Components.vtypes` in the folder of its project ([ADR-0028](../decisions/ADR-0028-game-types-in-the-editor.md)). The editor reads the file when it opens the project, and Add Component lists those components after the built-in ones. A new one has the values of a new component of the game.
 
 ```rust
-use vibe_engine::scene::{ComponentType, FieldKind};
+use vibe_engine::advanced::serde::{Deserialize, Serialize};
+use vibe_engine::prelude::*;
+use vibe_engine::scene::{ComponentType, EntityRef, FieldKind};
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(crate = "vibe_engine::advanced::serde")]
+struct PressurePlate {
+    opens: Option<EntityRef>,
+}
+component!(PressurePlate);
 
 let plate = ComponentType::of::<PressurePlate>("PressurePlate")
     .field("opens", FieldKind::Entity);
@@ -198,7 +210,7 @@ The section Tags of the Inspector shows the tags of the entity as buttons. Type 
 
 The Hierarchy shows children under their parent.
 
-- Drag a row onto another row to make the entity a child of that entity.
+- Drop on the middle of a row to make the dragged entity a child. Drop on the top or bottom edge to place it before or after that row. A line marks the insertion point.
 - Drag a row onto the empty space under the rows to make it a root.
 - Dragging a selected row moves every selected entity.
 
@@ -242,13 +254,11 @@ Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each scene has its own history 
 ## Known limitations
 
 - **Some values cannot be changed.** A value of a component that the editor knows no type of, and that is not a flag, a number, a text or a list of numbers, is shown as text. So is a value of a described component that is `null` and has no kind, or is a list that is not of numbers. The shape of a new `Mesh` is the text `Cube`, which can be changed to `Plane`; use **Create > Sphere** for a sphere.
-- **The types of the game are read when the project opens.** The editor does not run the game to write them.
+- **The types of the game are read when the project opens.** After changing a type, choose **Add Component > Update Game Components** to run the game program and refresh the list.
 - **Colliders are not drawn.** The size of a shape is seen only in its numbers.
 - With several entities selected, the [Inspector](user-interface.md#inspector) shows only the components that all selected entities share.
 - **A parent scaled unevenly.** Under a parent scaled differently on its axes, a rotated child is slanted, and the gizmo's Local axes are close to its axes but not exact.
-- **Axis handles only.** There are no handles for moving in a plane, moving freely, rotating in the screen plane or scaling all three axes at once.
+- **3D axis handles.** There are no handles for moving in a plane, moving freely, rotating in the screen plane or scaling all three axes at once.
 - **World axes and scale.** With the world axes, the Scale tool still changes the entity's own X, Y or Z scale value, so on a rotated entity the handle does not point in the direction that grows. Use Local for that.
 - **No common pivot.** Several entities cannot be rotated or scaled around one point.
-- **No snapping** to a grid or to angle steps.
-- The order of entities under one parent cannot be changed.
 - There is no box selection in the viewport.

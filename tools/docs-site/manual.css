@@ -24,6 +24,7 @@ body.manual{
 .bar a.active{box-shadow:inset 0 -2px var(--accent)}
 .bar #search{margin-left:auto;background:#16191e;border:1px solid #30333b;color:#b8bec9;gap:10px;height:39px;
   border-radius:9px;width:clamp(190px,19vw,286px);font-size:13px;font-weight:400;padding:0 10px 0 13px}
+.bar #search span{display:block}
 .bar #search:hover{border-color:var(--muted)}
 .bar #search kbd{font-size:11px;margin-left:auto;padding:1px 5px;background:#1f2329;border-color:#353b45}
 .bar .github{color:#ebecf1}
@@ -178,3 +179,7 @@ body.manual{
 .before{left:14px}.after{right:14px}
 .compare figcaption{display:flex;justify-content:space-between;font:12px/1.5 var(--mono);margin-top:11px}
 @media(max-width:840px){.feature{grid-template-columns:1fr;gap:24px;padding-block:34px;margin-top:36px}.compare figcaption{font-size:11px}}
+.manual .result{overflow-wrap:anywhere}
+.manual .result:focus-visible{outline-offset:-3px;background:#262a31}
+.manual .result span{font-size:12px;color:var(--accent)}
+.manual .result small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:#bcc4ce;line-height:1.55;margin-top:3px}

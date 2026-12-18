@@ -10,6 +10,10 @@ import 'prismjs/components/prism-toml.js';
 
 function highlight({text,lang}) {
   const language=(lang||'').split(/[ ,]/)[0];
+  if(language==='rust') {
+    text=text.split('\n').filter(line=>!/^\s*#(?: |$)/.test(line))
+      .map(line=>line.replace(/^(\s*)##/,'$1#')).join('\n');
+  }
   const grammar=['rust','sh','bash','json','toml'].includes(language) && Prism.languages[language];
   const html=grammar?Prism.highlight(text,grammar,language):Prism.util.encode(text);
   return '<pre><code class="language-'+(grammar?language:'text')+'">'+html+'</code></pre>';
@@ -37,5 +41,8 @@ export function render(md,manual=false) {
     allowedSchemes:['https','http','mailto'],
     allowProtocolRelative:false
   });
-  return {html,toc};
+  if(!manual) return {html,toc};
+  const accessible=html.replaceAll('<table>', '<table tabindex="0">')
+    .replaceAll('<pre>', '<pre tabindex="0">');
+  return {html:accessible,toc};
 }

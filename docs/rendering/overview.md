@@ -66,7 +66,8 @@ The configuration has one field for each job of the frame. Each field chooses on
 | `surface` | `Deferred`, `Forward`. See below. `None`: no solid objects and no sky. See [A 2D game](#a-2d-game) | `Deferred` |
 | `background` | The colour behind everything when `surface` is `None` | Black |
 | `transparent` | `SortedBlended`, `None` | `SortedBlended` |
-| `smoothing` | `Temporal`: temporal anti-aliasing. `Fast(FxaaSettings)`: fast anti-aliasing. `None` | `None` |
+| `smoothing` | `Temporal`: temporal anti-aliasing. `Fast(FxaaSettings)` for fast anti-aliasing. `FixedView(FixedView)` for [fixed-size pixel art](sprites.md#a-view-of-a-fixed-size). `None` | `None` |
+| `local_exposure` | `BilateralGrid(LocalExposureSettings)` for [bright regions](post-processing.md#local-exposure), or `None` | `None` |
 | `exposure` | `Adapting(AutoExposure)`: adapts the brightness to the scene. See [Post-Processing](post-processing.md#automatic-exposure). `Fixed` | `Fixed` |
 | `bloom` | `Glow(BloomSettings)`: glow around very bright areas. `None` | `None` |
 | `tonemapping` | `None`, `Reinhard`, `ACES`, `Filmic`, `AgX`: the curve that converts HDR colours for the display | `ACES` |
@@ -194,6 +195,7 @@ The GPU times are read back without making a frame wait for the GPU, so a report
 The debug overlay can show the report:
 
 ```rust,ignore
+use vibe_engine::prelude::{Res, ResMut};
 use vibe_engine::render::{DebugOverlay, RenderState};
 
 fn show_times(state: Res<RenderState>, mut overlay: ResMut<DebugOverlay>) {

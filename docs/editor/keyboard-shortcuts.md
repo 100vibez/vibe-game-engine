@@ -4,7 +4,7 @@ This page lists every shortcut the editor responds to. The shortcut for switchin
 
 On macOS use Cmd where the tables say Ctrl.
 
-A shortcut does nothing while its menu item is disabled, and no shortcut works while a dialog is open.
+A disabled menu item has no active shortcut. While a dialog is open, its [own shortcuts](#in-dialogs-and-text-fields) take priority over global commands.
 
 ## Anywhere
 

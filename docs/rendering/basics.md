@@ -1,6 +1,6 @@
 # Rendering Basics
 
-The renderer draws every entity that has a `Transform`, a `Mesh` and a `Material`, seen from the first entity that has a `Transform` and a `Camera`.
+The renderer draws every entity that has a `Transform`, a `Mesh` and a `Material`, seen from an active camera. The renderer considers entities with a `Transform` and a `Camera` whose `is_active` flag is true. With several active cameras, the first in entity order wins and the engine logs a warning.
 
 ## Cameras
 
@@ -26,7 +26,7 @@ In code, `Projection::Perspective` stores the field of view in radians. Scene fi
 
 `near` has to be smaller than `far`, both finite, and with perspective above 0. Other planes, two equal values among them, would give a projection that is not a finite number: such a camera is drawn with `near` 0.1 and `far` 1000, and the log has a warning.
 
-If a scene has no camera, the renderer looks at the origin from `(0, 5, 10)`. Only one camera is drawn.
+If a scene has no active camera, the renderer looks at the origin from `(0, 5, 10)`. Only one camera is drawn.
 
 ## Meshes
 
@@ -126,14 +126,17 @@ A game can read all its assets from one pack in place of files ([REQ-ASSET-013](
 ```rust,ignore
 use vibe_engine::assets::{build_asset_pack_files, AssetReader, AssetRoot};
 
-let names = ["models/king.glb", "textures/board.png"];
-build_asset_pack_files(
-    &AssetRoot::new("assets"),
-    &AssetReader::default(),
-    &names,
-    "game.vpack".as_ref(),
-    "game.vidx".as_ref(),
-)?;
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let names = ["models/king.glb", "textures/board.png"];
+    build_asset_pack_files(
+        &AssetRoot::new("assets"),
+        &AssetReader::default(),
+        &names,
+        "game.vpack".as_ref(),
+        "game.vidx".as_ref(),
+    )?;
+    Ok(())
+}
 ```
 
 ```rust,ignore
@@ -257,21 +260,23 @@ A mesh built in code uses `MeshData`, with 48 bytes per vertex:
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 
-# fn main() -> Result<(), String> {
-let mut scene = SceneDocument::new("Offscreen");
-scene.spawn_cube().build();
+fn main() -> Result<(), String> {
+    let mut scene = SceneDocument::new("Offscreen");
+    scene.spawn_cube().build();
 
-let config = RenderConfig::default();
-let mut renderer = HeadlessRenderer::new(scene, config, 640, 360)?;
-let image = renderer.render(1)?; // draws one frame
-image.save("cube.png").map_err(|err| err.to_string())?;
-# Ok(())
-# }
+    let config = RenderConfig::default();
+    let mut renderer = HeadlessRenderer::new(scene, config, 640, 360)?;
+    let image = renderer.render(1)?; // draws one frame
+    image.save("cube.png").map_err(|err| err.to_string())?;
+    Ok(())
+}
 ```
 
 Pass a larger frame count when TAA is on, as it needs several frames to settle.
 
 ## Rendering into a texture of your own
+
+For this example add `wgpu = "31"` under `[dependencies]` in the game’s `Cargo.toml` to name the GPU types directly.
 
 A program that has a window and a GPU device already, such as a tool with an interface, draws a scene with `SceneRenderer`. The picture is the one that `Game` draws. The program gives the texture and, if it wants, a camera that is not in the scene:
 
@@ -281,23 +286,23 @@ use vibe_engine::assets::AssetRoot;
 use vibe_engine::prelude::*;
 use vibe_engine::render::{SceneRenderer, TextureSettings};
 
-# fn example(
-#     gpu: (wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue),
-#     format: wgpu::TextureFormat,
-#     view: &wgpu::TextureView,
-#     scene: &SceneDocument,
-# ) -> Result<(), Box<dyn std::error::Error>> {
-// `gpu` is the instance, the adapter, the device and the queue of the program.
-let context = RenderContext::on_device(gpu, format, (1280, 720));
-let (config, textures) = (RenderConfig::default(), TextureSettings::default());
-let mut renderer = SceneRenderer::new(context, config, &textures, AssetRoot::default())?;
+fn example(
+    gpu: (wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue),
+    format: wgpu::TextureFormat,
+    view: &wgpu::TextureView,
+    scene: &SceneDocument,
+) -> Result<(), Box<dyn std::error::Error>> {
+    // `gpu` is the instance, the adapter, the device and the queue of the program.
+    let context = RenderContext::on_device(gpu, format, (1280, 720));
+    let (config, textures) = (RenderConfig::default(), TextureSettings::default());
+    let mut renderer = SceneRenderer::new(context, config, &textures, AssetRoot::default())?;
 
-// In every frame:
-renderer.show(scene)?; // costs little when the scene did not change
-renderer.look_from(Vec3::new(0.0, 2.0, 8.0), Quat::IDENTITY, Camera::default());
-renderer.draw(view, 1.0 / 60.0)?;
-# Ok(())
-# }
+    // In every frame:
+    renderer.show(scene)?; // costs little when the scene did not change
+    renderer.look_from(Vec3::new(0.0, 2.0, 8.0), Quat::IDENTITY, Camera::default());
+    renderer.draw(view, 1.0 / 60.0)?;
+    Ok(())
+}
 ```
 
 Ask for the device with `RenderContext::request_device`: the renderer needs more than the default limits of `wgpu`.

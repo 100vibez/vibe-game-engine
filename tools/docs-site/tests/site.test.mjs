@@ -102,3 +102,22 @@ test('manual code highlights Rust and displays embedded markup literally',()=>{
   assert.match(unknown.html,/<code class="language-text">&lt;img/);
   assert.doesNotMatch(unknown.html,/onclick|<img/);
 });
+
+test('manual Rust snippets preserve attributes and omit hidden doctest lines',()=>{
+  const {html}=render('```rust,no_run\n# fn hidden() {}\n#[derive(Clone)]\nstruct Hero;\n```',true);
+  assert.doesNotMatch(html,/hidden/);
+  assert.match(html,/derive/);
+  assert.match(html,/Hero/);
+  const guide=read('manual/getting-started/a-small-2d-game.html');
+  assert.ok(guide.indexOf('meadow.png')>0);
+  assert.ok(guide.indexOf('mid-jump.png')>guide.indexOf('id="try-a-platformer"'));
+  assert.match(guide,/<table tabindex="0">/);
+});
+
+import {matchesQuery} from '../navigation.js';
+test('manual search rejects a one-letter fallback for a long unknown term',()=>{
+  const page={meta:{title:'Sprite'},content:'Depth along Z and shadow.'};
+  assert.ok(matchesQuery(page,'sprites shadows'));
+  assert.ok(matchesQuery(page,'Z'));
+  assert.ok(!matchesQuery(page,'zznotarealwordzz'));
+});

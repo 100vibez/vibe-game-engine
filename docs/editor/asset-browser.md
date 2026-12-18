@@ -17,6 +17,8 @@ The pane hides names beginning with a dot, `.vmeta` files and companion buffers 
 | A name that ends in `.vscene` | Scene | Scenes |
 | Anything else | File | Other |
 
+The browser groups MP3 and FLAC files under Sound. For [playback in a game](../systems/audio.md), convert them to WAV or Ogg Vorbis before importing.
+
 Folders come first, then files, each sorted by name. Switch between tiles and a list, or change the tile size. Click a folder in the path above the grid to return to it.
 
 ## Import
@@ -60,7 +62,7 @@ Drag a model or a scene from the grid and release it over the viewport. Folders,
 | Scene | Opens the scene in a new tab |
 | `.gltf`, `.glb` | Adds an entity to the active scene |
 
-The entity for a model is named after the file. It is placed where the pointer meets the ground plane (Y = 0), or 5 units in front of the camera if it does not meet it within 100 units. The action can be undone.
+The entity for a model is named after the file. In [2D mode](user-interface.md#2d-mode), it lands at Z = 0 under the pointer. In 3D, it is placed where the pointer meets the ground plane (Y = 0), or 5 units in front of the camera if it does not meet it within 100 units. The action can be undone.
 
 The viewport draws the model as a game does. The entity gets one component, which names the file by its path from the project folder:
 

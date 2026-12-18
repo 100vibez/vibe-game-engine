@@ -138,7 +138,14 @@ The keys are an [action with a value](../systems/input.md#actions-with-a-value).
 use vibe_engine::input::ActionBindings;
 use vibe_engine::prelude::*;
 
-const SPEED: f32 = 4.5; // units of the world in a second
+use vibe_engine::advanced::serde::{Deserialize, Serialize};
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(crate = "vibe_engine::advanced::serde")]
+struct Hero {
+    speed: f32,
+}
+component!(Hero);
 
 fn bind_keys(mut actions: ResMut<InputActions>) {
     let walk = ActionBindings::new()
@@ -151,11 +158,11 @@ fn walk(
     time: Res<Time>,
     actions: Res<InputActions>,
     (keyboard, mouse, touches): (Res<Keyboard>, Res<Mouse>, Res<Touches>),
-    mut heroes: Query<(&mut Transform, &mut Sprite, &mut SpriteAnimation)>,
+    mut heroes: Query<(&Hero, &mut Transform, &mut Sprite, &mut SpriteAnimation)>,
 ) {
     let direction = Vec2::from(actions.vector("Walk", &keyboard, &mouse, &touches));
-    for (mut transform, mut sprite, mut animation) in &mut heroes {
-        transform.position += (direction * SPEED * time.delta_secs()).extend(0.0);
+    for (hero, mut transform, mut sprite, mut animation) in &mut heroes {
+        transform.position += (direction * hero.speed * time.delta_secs()).extend(0.0);
         if direction.x != 0.0 {
             sprite.mirror_x = direction.x < 0.0;
         }
@@ -164,7 +171,7 @@ fn walk(
 }
 ```
 
-The way is the speed times the length of the frame, so it is the same at 60 and at 144 frames in a second. `play` goes on with a list that plays already, so the system calls it in every frame.
+The query requires `Hero`, so animated trees stay rooted. Multiplying the hero’s speed by elapsed time keeps movement independent of the frame rate. `play` goes on with a list that plays already, so the system calls it in every frame.
 
 ## Taking a star
 
@@ -221,6 +228,8 @@ fn shown_size(view: &CameraView) -> Vec2 {
 ```
 
 ## The order of the systems
+
+The following sketch shows the registration order. It assumes you have defined `walk`, `take_stars`, `show_score` and `follow_hero`. This chapter explains the overlap and camera calculations for `take_stars` and `follow_hero` but leaves those two systems to you.
 
 All systems run in the phase `Update`, in one row, so that each sees what the one before it did in the same frame: first the menus and the mode of the game, then walk, take stars, remove sparks, show the score, and last move the camera, count the time and play the sounds of the menus.
 

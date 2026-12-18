@@ -1,5 +1,11 @@
 # Package and launch a game
 
+## A game built entirely in code
+
+For the [Quick Start scene](../getting-started/quick-start.md#a-scene-in-code) without external assets, run `cargo build --release` in the `my-game` directory. Run `./target/release/my-game` on macOS or Linux, or `.\target\release\my-game.exe` on Windows. These paths assume Cargo’s default output directory. Test the executable from an empty directory on the target platform. Cargo does not copy files opened by path, such as textures and sounds.
+
+## An editor project
+
 Use [Trail](../getting-started/first-project.md) for a small 2D or 3D build. The same procedure works with the [demo project](../getting-started/quick-start.md#the-demo-game) once its assets have been fetched and checked.
 
 ## Before building

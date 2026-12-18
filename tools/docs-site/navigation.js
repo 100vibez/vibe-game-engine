@@ -67,3 +67,10 @@ export function versionPicker(form, root, versions) {
     }
   };
 }
+
+// Keep inflections such as "shadows" and "shadow" while rejecting one-letter fallbacks.
+export function matchesQuery(row,query) {
+  const words=query.toLowerCase().match(/[a-z0-9]{4,}/g) || [];
+  const text=(row.meta.title+' '+row.content).toLowerCase();
+  return words.every(word=>text.includes(word.slice(0,Math.max(4,word.length-2))));
+}

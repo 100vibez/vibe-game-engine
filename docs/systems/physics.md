@@ -541,18 +541,23 @@ The defaults of `CharacterController` are in metres, for a person of 1.8 m (ADR-
 
 ### One-way colliders
 
+Use the [2D physics dependencies](#colliders-from-tile-maps) below. Add `spawn_platform` as a startup system to create the platform once.
+
 A collider with `OneWay` is solid from one side only ([REQ-PHYS-031](../requirements/physics/REQ-PHYS-031.md), [ADR-0113](../decisions/ADR-0113-a-character-and-one-way-colliders-in-2d.md)): a platform that a character jumps through from below and stands on from above.
 
 ```rust,ignore
+use vibe_engine::prelude::*;
 use vibe_physics_2d::{Collider, OneWay, RigidBodyType};
 
-commands.spawn((
-    Transform::from_xyz(4.0, 3.0, 0.0),
-    RigidBodyType::Static,
-    Collider::cuboid(2.0, 0.125),
-    // The solid side is the side of +Y of the entity: what is over it stands on it.
-    OneWay::default(),
-));
+fn spawn_platform(mut commands: Commands) {
+    commands.spawn((
+        Transform::from_xyz(4.0, 3.0, 0.0),
+        RigidBodyType::Static,
+        Collider::cuboid(2.0, 0.125),
+        // The solid side is the side of +Y of the entity: what is over it stands on it.
+        OneWay::default(),
+    ));
+}
 ```
 
 The rule is the same for dynamic bodies and characters: the collider holds a body that is wholly on the side that `OneWay::normal` points to, within 1 cm; from below, from the side, or partly in it, the body passes through. The normal is in the frame of the entity and turns with it, so `OneWay::new(Vec2::X)` is a wall that holds what comes from the right. Any shape can be one-way, also `Segments`. A body that falls fast onto a one-way collider is held as by any fixed collider, and one that rises fast through it is not slowed.
@@ -570,10 +575,12 @@ Ray and shape casts of `PhysicsWorld` hit one-way colliders from every side.
 
 `TileColliders` makes every tile of the [tile layer](../rendering/tile-maps.md) of its entity solid ([REQ-PHYS-029](../requirements/physics/REQ-PHYS-029.md), [ADR-0108](../decisions/ADR-0108-colliders-from-tiles.md)). It is in `vibe-engine` behind the feature `physics-2d`, so that a game without it does not build `rapier2d`:
 
+Use these dependency entries in the [Quick Start package](../getting-started/quick-start.md#a-scene-in-code) beside the engine checkout. Replace the existing `vibe-engine` line.
+
 ```toml
 [dependencies]
-vibe-engine = { path = "../../crates/vibe-engine", features = ["physics-2d"] }
-vibe-physics-2d = { path = "../../crates/vibe-physics-2d" }
+vibe-engine = { path = "../vibe-game-engine/crates/vibe-engine", features = ["physics-2d"] }
+vibe-physics-2d = { path = "../vibe-game-engine/crates/vibe-physics-2d" }
 ```
 
 ```rust,ignore

@@ -7,6 +7,7 @@
 # Getting Started
 
 - [Quick Start](getting-started/quick-start.md)
+- [Build Sun Sort](getting-started/sun-sort.md)
 - [Your First Project](getting-started/first-project.md)
 - [A Small 2D Game](getting-started/a-small-2d-game.md)
 - [Features](getting-started/features.md)

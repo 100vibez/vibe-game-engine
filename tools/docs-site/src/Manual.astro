@@ -10,7 +10,7 @@ const index=nav.findIndex(x=>x.id===p.id);
 const {title,path}=p;
 const source=repo+'/blob/'+revision+'/'+(p.origin||p.source);
 const [heading,...rest]=html.split('</h1>');
-const split=rest.join('</h1>').search(/<h2[ >]|<pre>|<table>|<ul>/);
+const split=rest.join('</h1>').search(/<h2[ >]|<pre[ >]|<table[ >]|<ul>/);
 const body=rest.join('</h1>');
 const opening=split<0?body:body.slice(0,split);
 const directory=home?'#chapters':root+'index.html#chapters';
@@ -39,11 +39,12 @@ const directory=home?'#chapters':root+'index.html#chapters';
       <label>Version <select name="version"><option>{version}</option></select></label>
       <button>Open</button><output aria-live="polite"></output>
     </form>
-    {home ? <Home {version}/> : <article data-pagefind-body="">
+    {home ? <Home {version}/> : <article data-pagefind-body="" data-pagefind-meta={'section:'+p.section}>
       <div class="crumb"><a href={root+'index.html'}>Manual</a> / {p.section} · {version}</div>
       <Fragment set:html={heading+'</h1>'+opening}/>
       <Illustration id={p.id} {root}/>
       <Fragment set:html={split<0?'':body.slice(split)}/>
+      {p.id==='getting-started/a-small-2d-game' && <Illustration id="jump" {root}/>}
       {links.length>0 && <details class="related" data-pagefind-ignore>
         <summary>Related guides ({links.length})</summary>
         {links.map(x=><a href={root+x.path}>{x.title}</a>)}
