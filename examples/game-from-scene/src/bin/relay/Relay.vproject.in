@@ -1,0 +1,30 @@
+schema_version = 1
+
+[project]
+id = "f1a32ebc-e1cb-4de5-b830-8576337b4c37"
+name = "Relay"
+version = "0.1.0"
+authors = []
+
+[engine]
+min_version = "0.1.0"
+
+[paths]
+content_roots = ["Content"]
+config_root = "Config"
+source_root = "Source"
+plugins_root = "Plugins"
+
+[startup]
+default_scene = "Scenes/Relay.vscene"
+
+[targets]
+
+[game]
+package = "game-from-scene"
+bin = "relay"
+
+[editor]
+recent_files = []
+
+[editor.settings]

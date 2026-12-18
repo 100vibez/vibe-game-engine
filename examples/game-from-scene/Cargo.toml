@@ -3,6 +3,7 @@ name = "game-from-scene"
 version = "0.1.0"
 edition = "2021"
 publish = false
+default-run = "game-from-scene"
 
 [dependencies]
 vibe-engine = { path = "../../crates/vibe-engine" }
