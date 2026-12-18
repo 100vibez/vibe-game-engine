@@ -78,7 +78,7 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
-| A new project whose game program comes from a template, so it plays and builds | #825 | |
+| Play and Build from both new project templates | #825 | Proposed [REQ-EDITOR-275](../../docs/requirements/editor/REQ-EDITOR-275.md) and [ADR-0139](../../docs/decisions/ADR-0139-a-game-program-for-new-projects.md) |
 | Show when Play has locked the scene without starting a game program | #1093 | |
 | Inspect the whole game picture without the Play input indicator covering text | #1096 | |
 | Each scene keeps its view of the viewport | #748 | |
