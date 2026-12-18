@@ -13,11 +13,14 @@
 //! picture drawn), so that the differences between two GPUs in single pixels do not count,
 //! and a missing texture, model or sky, or a level that changed, does. The pictures drawn are
 //! written to `target/demo-pictures/` to look at. When a level or the renderer changes on
-//! purpose, the kept pictures are made again with
+//! purpose, inspect the result and replace only the picture of the affected view. This command
+//! replaces the Room picture.
 //!
 //! ```text
-//! cargo test -p vibe-demo --test pictures -- --ignored make_the_pictures
+//! VIBE_UPDATE_DEMO_PICTURE=room cargo test -p vibe-demo --test pictures -- --ignored
 //! ```
+//!
+//! Run the comparison again with the variable unset.
 
 use std::path::{Path, PathBuf};
 
@@ -194,16 +197,18 @@ fn compare(drawn: &Picture, kept: &Picture) -> (f32, f32) {
 }
 
 #[test]
-#[ignore = "needs the fetched content and a GPU; writes the kept pictures"]
-fn make_the_pictures() {
-    for view in &VIEWS {
-        std::fs::write(kept(view), draw(view).ppm()).expect("the kept picture is written");
-    }
-}
-
-#[test]
 #[ignore = "needs the fetched content and a GPU: python3 scripts/fetch_demo_content.py"]
 fn each_level_looks_as_its_kept_picture() {
+    // A separate ignored writer could run alongside the comparison under `--ignored`.
+    if let Some(name) = std::env::var_os("VIBE_UPDATE_DEMO_PICTURE") {
+        let view = VIEWS
+            .iter()
+            .find(|view| name == view.name)
+            .unwrap_or_else(|| panic!("unknown demo view {name:?}"));
+        std::fs::write(kept(view), draw(view).ppm()).expect("the kept picture is written");
+        return;
+    }
+
     for view in &VIEWS {
         let file = kept(view);
         let bytes = std::fs::read(&file).expect("the kept picture is read");
