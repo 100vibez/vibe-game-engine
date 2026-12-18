@@ -1,0 +1,20 @@
+---
+const {name,size=18}=Astro.props;
+const paths={
+  arrow:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7 7-7-7 7-7',up:'M5 19 19 5M6 5h13v13',
+  search:'M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Zm-2.2 5.3L22 22',
+  menu:'M3 6h18M3 12h18M3 18h18',down:'m6 9 6 6 6-6',
+  book:'M12 6v15M2 4q6-2 10 2 4-4 10-2v15q-6-2-10 2-4-4-10-2Z',
+  cube:'m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5m-9 5L3 7m9 5v10',
+  layers:'m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5',
+  play:'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3ZM10 8l6 4-6 4Z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+  code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
+  game:'M7 6h10c3 0 4 6 5 11 0 4-4 3-7-1H9c-3 4-7 5-7 1C3 12 4 6 7 6ZM6 11h4m-2-2v4m7-1h.1m2-2h.1',
+  panels:'M2 4h20v16H2ZM2 9h20M8 9v11',
+  folder:'M2 5h7l3 3h10v12H2Z',
+  export:'M12 16V2m-5 5 5-5 5 5M3 14v7h18v-7',
+};
+---
+<svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={paths[name]}/></svg>

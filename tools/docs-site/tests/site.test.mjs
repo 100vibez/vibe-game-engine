@@ -73,3 +73,32 @@ test('record lookup is exact and archive content stays in the handbook',()=>{
   assert.ok(JSON.parse(read('handbook/history.json')).length);
   assert.equal(fs.existsSync('../../target/docs-site/manual/history.json'),false);
 });
+
+test('the manual packages both sides of each interactive comparison',()=>{
+  const home=read('manual/index.html');
+  assert.match(home,/data-bloom/);
+  assert.match(home,/visuals\/relay.png/);
+  assert.match(home,/visuals\/unlit.png/);
+  assert.match(home,/type="range"/);
+  for (const [guide,frames] of [
+    ['materials',['brass0','brass1','brass2','brass3']],
+    ['light-units',['ev13','sun','ev15']]
+  ]) {
+    const html=read('manual/rendering/'+guide+'.html');
+    assert.deepEqual([...html.matchAll(/data-study="([^"]+)"/g)].map(m=>m[1]),frames);
+    for(const frame of [...frames,'relay','off'])
+      assert.ok(fs.existsSync('../../target/docs-site/manual/visuals/'+frame+'.png'),frame);
+  }
+  assert.equal(read('manual/editor/overview.html').match(/data-info=/g).length,4);
+  assert.ok(!fs.existsSync('../../target/docs-site/handbook/visuals'));
+});
+
+test('manual code highlights Rust and displays embedded markup literally',()=>{
+  const {html}=render('```rust,ignore\nlet tag = "<script>";\n```',true);
+  assert.match(html,/class="token keyword">let/);
+  assert.match(html,/&lt;script&gt;/);
+  assert.doesNotMatch(html,/<script>/);
+  const unknown=render('```unknown" onclick="bad\n<img onerror="bad">\n```',true);
+  assert.match(unknown.html,/<code class="language-text">&lt;img/);
+  assert.doesNotMatch(unknown.html,/onclick|<img/);
+});

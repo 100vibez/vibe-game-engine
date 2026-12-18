@@ -1,0 +1,17 @@
+---
+const {root}=Astro.props;
+---
+<figure class="compare" data-pagefind-ignore>
+  <div class="split">
+    <img alt="Sunlight through a colonnade casts striped shadows across a blue sphere, stairs and floor."
+      width="960" height="540" loading="lazy" src={root+'visuals/sun.png'}/>
+    <div class="reveal" hidden>
+      <img alt="Same camera and sunlight with sun shadows disabled." width="960" height="540"
+        loading="lazy" src={root+'visuals/unlit.png'}/>
+      <span class="divider"><b>‹ ›</b></span>
+      <span class="before">Off</span><span class="after">On</span>
+      <input type="range" min="0" max="100" value="44" aria-label="Compare sun shadows, off on the left and on the right"/>
+    </div>
+  </div>
+  <figcaption>Solarium · Sun shadows <span hidden>Drag to compare</span></figcaption>
+</figure>

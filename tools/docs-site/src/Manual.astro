@@ -1,0 +1,67 @@
+---
+import {repo,revision,version,versions} from '../corpus.mjs';
+import Chapters from './Chapters.astro';
+import Icon from './Icon.astro';
+import Home from './Home.astro';
+import Illustration from './Illustration.astro';
+const {p,root,nav,html,toc,links}=Astro.props;
+const home=p.id==='home';
+const index=nav.findIndex(x=>x.id===p.id);
+const {title,path}=p;
+const source=repo+'/blob/'+revision+'/'+(p.origin||p.source);
+const [heading,...rest]=html.split('</h1>');
+const split=rest.join('</h1>').search(/<h2[ >]|<pre>|<table>|<ul>/);
+const body=rest.join('</h1>');
+const opening=split<0?body:body.slice(0,split);
+const directory=home?'#chapters':root+'index.html#chapters';
+---
+<header>
+  <div class="bar">
+    <a class="brand" href={root+'index.html'}><img alt="" src={root+'visuals/vibe.svg'}/>Vibe</a>
+    <div class="primary">
+      <a class:list={{active:!['Rendering','Editor','Reference'].includes(p.section)}} href={root+'index.html'}>Manual</a>
+      <a class:list={{active:p.section==='Editor'}} href={root+'editor/overview.html'}>Editor</a>
+      <a class:list={{active:p.section==='Rendering'}} href={root+'rendering/overview.html'}>Rendering</a>
+      <a class:list={{active:p.section==='Reference'}} href={root+'reference/api.html'}>API reference</a>
+    </div>
+    <button id="search" hidden aria-keyshortcuts="Control+k Meta+k"><Icon name="search"/><span>Search manual</span><kbd aria-hidden="true">⌘ K</kbd></button>
+    <a class="github" href={repo} aria-label="Vibe on GitHub">
+      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .7A11.55 11.55 0 0 0 8.35 23.2c.58.1.8-.25.8-.56v-2.15c-3.23.7-3.91-1.37-3.91-1.37-.53-1.35-1.29-1.71-1.29-1.71-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.73 1.27 3.39.97.1-.75.4-1.27.74-1.56-2.58-.29-5.3-1.29-5.3-5.74 0-1.27.46-2.31 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.2a11 11 0 0 1 5.8 0c2.22-1.51 3.2-1.2 3.2-1.2.64 1.6.24 2.78.12 3.08.75.81 1.2 1.85 1.2 3.12 0 4.46-2.72 5.44-5.31 5.73.42.37.79 1.06.79 2.15v3.19c0 .31.22.67.8.56A11.55 11.55 0 0 0 12 .7Z"/></svg>
+    </a>
+    <button id="menu" aria-label="Chapters" aria-controls="chapters" aria-expanded="false" hidden><Icon name="menu" size={22}/></button>
+    <noscript><a href={directory}>Chapters</a></noscript>
+  </div>
+</header>
+<div class="layout">
+  {!home && <Chapters {nav} {root} {path}/>}
+  <main id="content" tabindex="-1">
+    <form class="row" id="versions" data-options={versions.join(',')} hidden>
+      <label>Version <select name="version"><option>{version}</option></select></label>
+      <button>Open</button><output aria-live="polite"></output>
+    </form>
+    {home ? <Home {version}/> : <article data-pagefind-body="">
+      <div class="crumb"><a href={root+'index.html'}>Manual</a> / {p.section} · {version}</div>
+      <Fragment set:html={heading+'</h1>'+opening}/>
+      <Illustration id={p.id} {root}/>
+      <Fragment set:html={split<0?'':body.slice(split)}/>
+      {links.length>0 && <details class="related" data-pagefind-ignore>
+        <summary>Related guides ({links.length})</summary>
+        {links.map(x=><a href={root+x.path}>{x.title}</a>)}
+      </details>}
+      <div class="pager" data-pagefind-ignore>
+        {index>0 && <a href={root+nav[index-1].path}><Icon name="back"/>{nav[index-1].title}</a>}
+        {index<nav.length-1 && <a class="next" href={root+nav[index+1].path}>{nav[index+1].title}<Icon name="arrow"/></a>}
+      </div>
+    </article>}
+  </main>
+  {home && <Chapters {nav} {root} {path}/>}
+  {!home && <aside aria-label="On this page">
+    {toc.length>0 && <div class="outline"><strong>On this page</strong>
+      {toc.map(x=><a href={'#'+x.id}>{x.text}</a>)}</div>}
+    <a href={root+path.replace(/\.html$/,'.md')}>View Markdown <Icon name="up" size={13}/></a>
+    <a href={source}>View source <Icon name="up" size={13}/></a>
+  </aside>}
+</div>
+<footer><span>Vibe Engine / {title}</span>
+  {home && <a href="index.md">Markdown</a>}<a href={source}>Source · {revision.slice(0,8)}</a>
+</footer>

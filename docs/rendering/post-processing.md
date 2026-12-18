@@ -120,7 +120,7 @@ Glow (bloom) is compressed as light of its own brightness, so that the glow of a
 
 ## Anti-aliasing
 
-| | FXAA | TAA |
+| Property | FXAA | TAA |
 |---|---|---|
 | Method | Blurs edges in the finished image | Combines several slightly shifted frames |
 | Thin lines and small details | Can break up | Smooth |

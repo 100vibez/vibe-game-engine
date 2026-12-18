@@ -1,0 +1,18 @@
+---
+import Icon from './Icon.astro';
+const {nav,root,path}=Astro.props;
+const sections=[...new Set(nav.map(x=>x.section))];
+const icons={'Start here':'book','Getting Started':'play',Editor:'panels',Architecture:'layers',
+  Scenes:'cube',Rendering:'sun',Systems:'game',Shipping:'export',Reference:'code','Try it':'play'};
+---
+  <nav id="chapters" aria-label="Chapters">
+    <h2>All guides</h2>
+    <div class="groups">
+      {sections.map(section=><details open>
+        <summary><Icon name={icons[section]||'folder'}/>{section}<Icon name="down" size={15}/></summary>
+        {nav.filter(x=>x.section===section).map(x=>
+          <a aria-current={x.path===path?'page':undefined} href={root+x.path}>{x.title}</a>)}
+      </details>)}
+    </div>
+    <a href={root+'llms.txt'}>Markdown index</a>
+  </nav>
