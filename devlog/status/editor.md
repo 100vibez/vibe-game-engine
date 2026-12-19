@@ -81,7 +81,7 @@ Pressing Play while the first build is pending also worked for both templates. A
 | Functions marked `#[test]` in the crate | 1114 |
 | Picture snapshots | 26 |
 
-Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them; the four bugs those tests found (#488 to #491) are fixed. One test fails on `develop` today: `req_editor_266` (#987).
+Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them; the four bugs those tests found (#488 to #491) are fixed.
 
 ## Not done
 
