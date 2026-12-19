@@ -48,7 +48,7 @@ jobs:
             # On its own line, so that a failing diff stops the script. Without
             # rename detection, a moved file counts at its old place too.
             files=$(git diff --name-only --no-renames "$BASE...$HEAD")
-            pattern='^(crates/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|\.config/nextest\.toml$|scripts/code_standards)'
+            pattern='^(crates/|demo/game/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|\.config/nextest\.toml$|scripts/code_standards)'
             if grep -Eq '^(\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)' <<< "$files"; then
               dependencies=true
             fi
