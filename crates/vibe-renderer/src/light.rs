@@ -44,8 +44,8 @@ pub struct DirectionalLight {
     pub color: Vec3,
     /// Illuminance in lux on a surface facing a white light. Defaults to 1 lux.
     pub intensity: f32,
-    /// Requests shadows from this light. Off by default. Requires
-    /// [`SunShadows::Cascades`](crate::SunShadows::Cascades).
+    /// Requests [shadows](https://docs-next.vibe-engine.com/rendering/shadows#directional-lights)
+    /// from this light. Off by default. Requires `SunShadows::Cascades`.
     pub cast_shadows: bool,
     /// Stored with the light (default 2048) but has no effect on rendering.
     /// Set [`CsmConfig::cascade_resolution`](crate::CsmConfig::cascade_resolution) instead.
@@ -176,9 +176,10 @@ pub struct PointLight {
     pub range: f32,
     /// Requests shadows. Off by default. Set
     /// [`RenderConfig::lamp_shadows`](crate::RenderConfig::lamp_shadows) to
-    /// [`LampShadows::SharedMaps`](crate::LampShadows::SharedMaps).
+    /// `LampShadows::SharedMaps`.
     /// This light needs six maps from the 24 shared by point and spot lights.
-    /// The renderer [assigns maps](crate::local_shadows::assign_local_shadows)
+    /// The renderer
+    /// [assigns maps](https://docs-next.vibe-engine.com/rendering/shadows#point-and-spot-lights)
     /// first to lights nearest the camera in perspective or nearest the view
     /// axis in an orthographic view.
     pub cast_shadows: bool,
@@ -286,9 +287,10 @@ pub struct SpotLight {
     pub outer_angle: f32,
     /// Requests shadows. Off by default. Set
     /// [`RenderConfig::lamp_shadows`](crate::RenderConfig::lamp_shadows) to
-    /// [`LampShadows::SharedMaps`](crate::LampShadows::SharedMaps).
+    /// `LampShadows::SharedMaps`.
     /// This light needs one map from the 24 shared by point and spot lights.
-    /// The renderer [assigns maps](crate::local_shadows::assign_local_shadows)
+    /// The renderer
+    /// [assigns maps](https://docs-next.vibe-engine.com/rendering/shadows#point-and-spot-lights)
     /// first to lights nearest the camera in perspective or nearest the view
     /// axis in an orthographic view.
     pub cast_shadows: bool,
