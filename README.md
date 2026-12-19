@@ -1,157 +1,67 @@
-# Vibe Game Engine
+<h1 align="center">
+  <img src="tools/docs-site/visuals/vibe.svg" width="48" alt=""><br>
+  Vibe Game Engine
+</h1>
 
-[![Status](https://img.shields.io/badge/status-active--development-brightgreen)](https://github.com)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org)
+<p align="center">
+  Build 3D and 2D games in Rust. Edit a scene while your game runs in the viewport.
+</p>
 
-A game engine for 3D and 2D games, written in Rust, with a visual editor. It renders with `wgpu`, on Vulkan, Metal or DirectX 12.
+<p align="center">
+  <a href="https://docs-next.vibe-engine.com/"><strong>Manual</strong></a> ·
+  <a href="https://docs-next.vibe-engine.com/getting-started/first-project.html">Your first project</a> ·
+  <a href="https://docs-next.vibe-engine.com/rendering/overview.html">Rendering</a> ·
+  <a href="https://docs-next.vibe-engine.com/reference/api.html">API</a> ·
+  <a href="https://dev-next.vibe-engine.com/">Contributor handbook</a>
+</p>
 
-## Features
+[![Relay, a glowing ring reflected in a lake between rocky cliffs](tools/docs-site/visuals/relay.png)](https://docs-next.vibe-engine.com/rendering/overview.html#explore-relay)
 
-- **Lighting:** physically based materials; directional, point and spot lights in physical units; light from a built-in sky, with the air of aerial perspective and fog lit by the sun and the sky
-- **Shadows:** cascaded shadow maps for the sun, shadow maps for point and spot lights, and contact shadows
-- **Indirect light:** light probes updated with rays in compute shaders, with volumes of denser probes for rooms; reflection probes placed by hand
-- **Materials:** metallic-roughness workflow with base colour, normal, metallic-roughness, emissive and occlusion textures, transparency and alpha cutoff
-- **Effects:** SSAO, screen-space reflections, bloom, exposure that is automatic and local to bright regions, tone mapping, and FXAA or TAA
-- **2D:** sprites, sheets and frame lists, tile maps, layers that follow the camera, a camera that keeps pixel art sharp, and physics in 2D with a character controller
-- **Game systems:** physics in 3D with a character controller, input with actions and recorded input, sound placed in 3D, menus, and text on the screen and in the world
-- **Scenes:** `.vscene` files with instances of other scenes, packed for a build
-- **Editor:** builds scenes, edits the components that a game defines, plays the game in its viewport while the scene stays editable, and builds the game
+*Relay, rendered in Vibe.* [Explore the scene](#fly-through-relay) or [see how it was built](examples/game-from-scene/src/bin/relay/scene.rs).
 
-The [Features](docs/getting-started/features.md) page of the book lists what works, with links to each guide. Each rendering feature is covered by an [automated rendering test](devlog/status/rendering.md), which also lists the known gaps.
+**In development.** We’re preparing the first release. The manual and handbook follow `develop`. APIs and file formats may change. See [current features](https://docs-next.vibe-engine.com/getting-started/features.html) and [platform support](https://docs-next.vibe-engine.com/getting-started/specs.html#platforms).
 
-## Technology Stack
+## Quick start
 
-The libraries that the engine, the editor and the tools use directly, with the versions that their manifests require. `Cargo.lock` holds the exact versions in use; the root `Cargo.toml` says why each one is there.
+Install [stable Rust](https://rustup.rs/) and Git. You need a desktop display and a GPU driver with Vulkan, Metal or DirectX 12. On Ubuntu, install `libasound2-dev` and `libudev-dev` too.
 
-**Language and platform**
-
-| Part | Technology | Version |
-|---|---|---|
-| Language | Rust, the stable toolchain (`rust-toolchain.toml`) | current stable |
-| Graphics | `wgpu`: Vulkan, Metal, DirectX 12 | 31 |
-| Shaders | WGSL | |
-| Windows and events | `winit` | 0.30 |
-| Waiting on the GPU | `pollster` | 1 |
-
-**Engine**
-
-| Part | Technology | Version | Used by |
-|---|---|---|---|
-| Entity component system | The ECS library, private to `vibe-ecs` ([ADR-0012](docs/decisions/ADR-0012-ecs-border.md)) | 0.20 | `vibe-ecs` |
-| Math | `glam` | 0.33 | all crates |
-| Physics in 3D | `rapier3d` | 0.36 | `vibe-physics` |
-| Physics in 2D | `rapier2d` | 0.36 | `vibe-physics-2d` |
-| Sound device and mixing | `rodio`, with `lewton` (Ogg Vorbis) and `hound` (WAV) | 0.23 | `vibe-audio` |
-| Fonts and text layout | `cosmic-text`, with `unicode-script`; the font JetBrains Mono (bundled) | 0.19, 0.5 | `vibe-text` |
-| Models | `gltf`, with `KHR_materials_emissive_strength` | 1.4 | `vibe-assets` |
-| Images | `image`, with HDR | 0.25 | `vibe-assets`, `vibe-engine`, `vibe-editor` |
-| Compressed textures | `block_compression` (BC1 to BC5, BC7), `texture-compressor`, `ktx2` | 0.11.0, 0.2.4, 0.5 | `vibe-assets` |
-| Packs | `zstd`, `lz4_flex`, `xxhash-rust`, `memmap2` | 0.14, 0.14, 0.8, 0.9 | `vibe-assets` |
-| Binary scenes | `postcard` | 1.1 | `vibe-scene` |
-| Serialization | `serde`, `serde_json`, `toml` | 1.0, 1.0, 1 | most crates |
-| Identifiers | `uuid` | 1.0 | most crates |
-| GPU data | `bytemuck` | 1.24 | `vibe-renderer`, `vibe-engine`, `vibe-assets`, `vibe-editor` |
-| Work on several threads | `rayon` | 1.10 | `vibe-assets` |
-| Errors and logs | `thiserror`, `log` | 2.0, 0.4 | all crates |
-
-**Editor**
-
-| Part | Technology | Version |
-|---|---|---|
-| Interface | `egui`, drawn by the editor's own painter ([ADR-0002](docs/decisions/ADR-0002-editor-ui-toolkit.md), [ADR-0015](docs/decisions/ADR-0015-editor-egui-painter.md)) | 0.38 |
-| Window events for the interface | `egui-winit` | 0.38 |
-| Panes that dock | `egui_tiles` | 0.19 |
-| Tests of the interface, with snapshots | `egui_kittest` | 0.38 |
-| File dialogs | `rfd` | 0.18 |
-| Folders of the system, opening links | `dirs-next`, `open` | 2.0, 5 |
-| Fonts and icons | Inter, Phosphor (bundled) | |
-
-**Tools and checks**
-
-| Part | Technology |
-|---|---|
-| Documentation | mdBook (`docs/`), rustdoc |
-| Checks of CI | Python 3 scripts in `scripts/`; `cargo-deny` (`deny.toml`) |
-| Sound study | Python, in `tools/sound-study` |
-
-## Quick Start
-
-### Prerequisites
-
-- The stable Rust toolchain ([Install Rust](https://rustup.rs/)). `rust-toolchain.toml` selects it.
-- A GPU and driver that support Vulkan, Metal or DirectX 12.
-
-### Build
-
-```bash
-cargo build --all
+```sh
+git clone https://github.com/100vibez/vibe-game-engine.git
+cd vibe-game-engine
+cargo run --locked -p simple-scene
 ```
 
-### Run
+Look for a red cube and a green sphere on a plane. The first build can take several minutes. No asset download is needed. [Build a scene in Rust](https://docs-next.vibe-engine.com/getting-started/quick-start.html#a-scene-in-code).
 
-For the demo game, fetch its assets first with `python3 scripts/fetch_demo_content.py`. The [Quick Start](docs/getting-started/quick-start.md) explains how to verify the files. To try the engine without that download, run `cargo run --locked -p simple-scene`.
+To [start in the editor](https://docs-next.vibe-engine.com/getting-started/first-project.html), run `cargo run --locked -p vibe-editor`. **Open only projects you trust.** Opening a project can run code before you press Play.
 
-Open only trusted projects in the editor. It can build and run project code before Play.
+### Fly through Relay
 
-```bash
-cargo run -p vibe-editor        # the editor; File > Open Project... > demo/project
-cargo run -p vibe-demo          # the demo game, a first-person puzzle game in demo/
-cargo run -p platformer         # a platformer in pixel art, with physics in 2D
-cargo run -p sprite-game        # a small 2D game
-cargo run -p game-from-scene    # a game whose content is a scene file
-cargo run --release -p sponza-viewer   # the reference scene; fetch it first with scripts/fetch_sponza.py
+Install Node.js 24 to generate the terrain on first launch. Run this from the repository root.
+
+```sh
+cargo run --locked -p game-from-scene --bin relay
 ```
 
-## Project Structure
+Hold the right mouse button and drag to look around. Fly with **W A S D**. Press **B** to switch the ring’s bloom on and off, or **F** to compare reflections on the lake. [All controls and editor instructions](https://docs-next.vibe-engine.com/rendering/overview.html#explore-relay)
 
-```
-vibe-game-engine/
-├── crates/
-│   ├── vibe-ecs/           # The ECS, and the border to the ECS library
-│   ├── vibe-core/          # App, phases of the frame, transforms, time; shows the ECS as vibe_core::ecs
-│   ├── vibe-renderer/      # WebGPU rendering, PBR, post-processing, sprites
-│   ├── vibe-physics/       # Rapier3D physics integration
-│   ├── vibe-physics-2d/    # Rapier2D physics, from the source of vibe-physics
-│   ├── vibe-audio/         # Sounds, music, sound placed in 3D, sounds computed from a description
-│   ├── vibe-input/         # Keyboard, mouse, touch, actions, recorded input
-│   ├── vibe-assets/        # glTF loading, textures, projects, asset packs
-│   ├── vibe-scene/         # Scene files and their loading
-│   ├── vibe-text/          # Fonts and text layout
-│   ├── vibe-engine/        # Umbrella crate: the game, scenes, the frame of the renderer
-│   ├── vibe-editor/        # Visual editor, on egui; a program of its own
-│   └── integration-tests/  # Tests across crates
-├── demo/                   # The demo game: its project (demo/project) and its crate (demo/game)
-├── examples/               # Example programs
-├── tools/                  # vibe-benchmark (frame times), vibe-reference (pictures against a path tracer), sound-study
-├── scripts/                # Checks run by CI, fetch scripts for content
-├── assets/                 # Shared assets
-├── devlog/                 # Development status, roadmaps, research
-└── docs/                   # User documentation (mdBook): guides, requirements, decision records
-```
+## Try a different scene
 
-## Documentation
+<table>
+<tr>
+<td width="50%"><a href="https://docs-next.vibe-engine.com/getting-started/a-small-2d-game.html#try-a-platformer"><img src="tools/docs-site/visuals/mid-jump.png" width="100%" alt="A jump between platforms in a pixel art level"></a></td>
+<td width="50%"><a href="https://docs-next.vibe-engine.com/rendering/materials.html"><img src="tools/docs-site/visuals/study.png" width="100%" alt="A studio lighting study with metallic surfaces"></a></td>
+</tr>
+<tr>
+<td><strong><a href="https://docs-next.vibe-engine.com/getting-started/a-small-2d-game.html#try-a-platformer">2D platformer</a></strong> · Build a level from tiles and follow the player with a pixel camera.</td>
+<td><strong><a href="https://docs-next.vibe-engine.com/rendering/materials.html">Materials</a></strong> · See how roughness changes the highlights on metal.</td>
+</tr>
+</table>
 
-- [The book](https://100vibez.github.io/vibe-game-engine/), built from `docs/` (`scripts/docs.sh` serves it locally)
-- [Engineering handbook](devlog/README.md) and [subsystem map](devlog/architecture/README.md)
-- [Changelog](CHANGELOG.md) and [release process](devlog/process/sdlc.md#47-release)
-- [Requirements](docs/requirements/README.md) and [decision records](docs/decisions/)
-- [Contributing](CONTRIBUTING.md) and [Git Workflow](GIT_WORKFLOW.md)
+Browse [all examples](examples/) or [build Sun Sort](https://docs-next.vibe-engine.com/getting-started/sun-sort.html), a keyboard game with a score and a replay loop.
 
-## Development
+## Contributing
 
-```bash
-cargo fmt --all
-cargo clippy --all-targets --all-features -- -D warnings   # as CI runs it
-cargo test
-python3 scripts/code_standards.py                         # file, function, nesting and unwrap limits
-cargo doc --no-deps --open
-```
+Start with the [contributor guide](CONTRIBUTING.md) and [Git workflow](GIT_WORKFLOW.md). The [subsystem map](devlog/architecture/README.md) connects crates to their responsibilities. See [open issues](https://github.com/100vibez/vibe-game-engine/issues) for work in progress.
 
-## Roadmap
-
-See [work in progress](devlog/README.md#work-in-progress) for plans, open issues and pull requests.
-
-## License
-
-MIT License - see [LICENSE](LICENSE) for details.
+[MIT license](LICENSE)
