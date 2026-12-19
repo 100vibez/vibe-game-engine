@@ -1,28 +1,14 @@
 # vibe-physics
 
-Rigid bodies and colliders in 3D for the Vibe game engine, simulated by [Rapier](https://rapier.rs/).
-The same source is built for 2D as [`vibe-physics-2d`](../vibe-physics-2d/README.md).
+Use `vibe-physics` to simulate 3D rigid bodies and colliders. `PhysicsPlugin`
+runs the simulation in the fixed step. A `vibe-engine` game includes the plugin
+by default. See [Physics](https://docs-next.vibe-engine.com/systems/physics)
+for components, collision events and current limits.
 
-## What it offers
+## Drop a ball onto a box
 
-| Type | What it is |
-|------|------------|
-| `PhysicsPlugin`, `PhysicsPluginWithConfig` | Add the resources, the events and the systems of physics, which run in the phase `FixedStep` |
-| `RigidBodyType` | Component: makes the entity a body. `Dynamic`, `Static`, `KinematicPositionBased` or `KinematicVelocityBased` |
-| `Collider` | Component: the shape that touches others, with friction, restitution and density, or as a sensor; it can ask for `ContactImpact` |
-| `Velocity` | Component: the velocity of the body, which a game can read and set |
-| `ExternalForce`, `ExternalImpulse` | Components: a force in every step, and a push that is applied once |
-| `GravityScale`, `Damping`, `LockedAxes`, `Ccd` | Components: how a body moves |
-| `CollisionGroups` | Component: which colliders this collider touches |
-| `CharacterController`, `CharacterMotion`, `CharacterState` | Components: a kinematic character that walks, climbs, falls, jumps and pushes; what the game asks of it; what it did |
-| `CollisionStarted`, `CollisionStopped` | Events: two colliders began or stopped touching |
-| `ContactImpact` | Event: two colliders met with force, with the point, the normal, the impulse and the speed |
-| `PhysicsConfig` | Resource: gravity, solver iterations, pause |
-| `PhysicsWorld` | Resource for [ray casts, shape casts and point queries](../../docs/systems/physics.md#queries). A ray hit includes the surface normal. Use `ray_cast_filtered` to exclude entities or sensors |
-
-A `Game` and the default plugins of the engine add `PhysicsPlugin`. The simulation writes `Transform` and `Velocity` after each step, and a change that the game makes to them reaches it before the next step.
-
-## Example
+This standalone app advances one fixed step per frame and prints the entities
+that begin touching.
 
 ```rust
 use std::time::Duration;
@@ -64,18 +50,19 @@ let place = app.world().get::<Transform>(ball).expect("the ball is there");
 assert!((place.position.y - 0.5).abs() < 0.01);
 ```
 
-## Source shared with 2D
+## Query the world
 
-The source in `src/` is built twice: as this crate, for 3D with `rapier3d`, and as `vibe-physics-2d`, for 2D with `rapier2d` ([ADR-0079](../../docs/decisions/ADR-0079-physics-in-2d-beside-3d.md)). The build script of each crate sets `cfg(dim3)` or `cfg(dim2)`; the crates have no features. A change here is built and tested for both. The tests of 2D are in `crates/vibe-physics-2d/src/tests/`.
+Use `PhysicsWorld::ray_cast` to find a hit and its surface normal.
+`ray_cast_filtered` can exclude an entity or skip sensors. Use `shape_cast`
+to sweep a shape and `point_intersections` to find colliders at a point.
+See [Queries](https://docs-next.vibe-engine.com/systems/physics#queries)
+for examples.
 
-## Not there yet
+## Shared source
 
-- A body or a collider does not follow a change of the parent of its entity.
-- There are no joints.
-
-## Documentation
-
-[Physics](../../docs/systems/physics.md) in the book describes every component, the shapes, the queries and the known limits.
+`vibe-physics-2d` builds the same source with `rapier2d`. When changing shared
+code, test both crates. See [Physics in 2D](https://docs-next.vibe-engine.com/systems/physics#physics-in-2d)
+for the differences and how to run both simulations in one app.
 
 ## License
 

@@ -1,10 +1,15 @@
 # vibe-audio
 
-Sound for the Vibe game engine: sounds and music from WAV and Ogg Vorbis files, played once or in a loop, with a volume and a pitch, in groups (music, effects) that a game turns up and down, and placed in the world, quieter with distance and from their side. It is built on [rodio](https://github.com/RustAudio/rodio), which stays inside this crate ([ADR-0027](../../docs/decisions/ADR-0027-sound.md)).
+Put an `AudioSource` on an entity to play a sound. For spatial audio, put an
+`AudioListener` on the camera. The distance and direction to the listener affect
+the volume and stereo balance. See [Audio](https://docs-next.vibe-engine.com/systems/audio)
+for playback, groups and output settings.
 
-A game puts an `AudioSource` on an entity that makes a sound and an `AudioListener` on the camera. `AudioPlugin`, which `DefaultPlugins` of `vibe-engine` includes, plays them. Without a sound device the engine runs, plays nothing and says so once in the log.
+## Set up a listener and two sources
 
-The files of the sounds are assets ([ADR-0013](../../docs/decisions/ADR-0013-assets.md)): the `AssetPlugin` of `vibe-engine` reads and decodes them on its loading threads into the stores `Assets<Sound>` and `Assets<StreamedSound>`, and a source plays once its sound is there. This crate reads no file; an app with `AudioPlugin` and without `AssetPlugin` puts the sounds into the stores itself.
+A `vibe-engine` game loads sounds through `AssetPlugin` and plays them through
+`AudioPlugin`. This example sets up the entities in a standalone app. For playback, add `CorePlugin`
+for world transforms, supply the sound assets and run the app.
 
 ```rust
 use vibe_audio::{AudioGroup, AudioListener, AudioPlugin, AudioSource};
@@ -19,7 +24,7 @@ world.spawn((
     AudioSource::new("sounds/hum.ogg").looping(),
     Transform::from_xyz(-3.0, 0.0, 0.0),
 ));
-// Music, not placed in the world, read from its file while it plays.
+// Decode the music as it plays, at the same volume wherever the listener is.
 world.spawn(
     AudioSource::new("music/menu.ogg")
         .in_group(AudioGroup::Music)
@@ -29,11 +34,15 @@ world.spawn(
 );
 ```
 
-How loud a sound placed in the world is, and from which side, is computed by pure functions that a game can call too: `distance_gain`, `pan_of`, `heard` and `channel_gains`.
+For WAV and Ogg Vorbis files, `Sound` holds decoded samples. `StreamedSound` keeps
+the file bytes in memory and decodes them during playback.
 
-## Documentation
+## Generate sounds
 
-[Audio](../../docs/systems/audio.md) in the book describes the components, the volumes, sound in the world and the output. [Features](../../docs/getting-started/features.md) lists what the engine can do today.
+An `AudioSource` can also name a `.vsound` file. Its `SoundDescription` tells the
+engine how to generate samples. A `.vsurface` file describes the sounds of impacts
+on a surface. See [how to render a hit](https://docs-next.vibe-engine.com/systems/audio#sounds-of-surfaces-hits)
+with `SurfaceSounds` and `ImpactDescription`.
 
 ## License
 

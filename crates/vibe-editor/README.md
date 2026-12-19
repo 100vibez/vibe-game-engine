@@ -1,36 +1,34 @@
 # vibe-editor
 
-The scene editor of the Vibe Game Engine: a desktop program for creating and editing scene files.
+Use the Vibe editor to create projects, edit scenes, play a game and build it
+for distribution. Start with the [editor guide](https://docs-next.vibe-engine.com/editor/getting-started).
 
-Its interface is drawn with [egui](https://github.com/emilk/egui). It has a viewport, a Hierarchy, an Inspector, an Assets pane and a Console, which can be arranged by dragging.
+## Run the editor
 
-## Running
+Run this command from the repository root.
 
 ```bash
 cargo run -p vibe-editor
 ```
 
-## Documentation
+Open only projects you trust. By default, the editor can
+[build and run project code](https://docs-next.vibe-engine.com/editor/projects-and-scenes#building-in-the-background)
+before you press Play.
 
-The user guide is in [`docs/editor/`](../../docs/editor/overview.md):
+## Work on a scene
 
-- [Getting started](../../docs/editor/getting-started.md)
-- [User interface](../../docs/editor/user-interface.md)
-- [Keyboard shortcuts](../../docs/editor/keyboard-shortcuts.md)
+1. Select an entity in the Hierarchy and change its properties in the Inspector.
+2. Use the Environment pane to adjust the sky, sun, ambient light, fog and exposure.
+3. In a project with a game program, press **F5** to play. Follow the build in the
+   Console.
+4. In Viewport Play, press **Shift+F1** to return control to the editor. With
+   the editor in control, press **Shift+F5** to stop.
+5. Choose **File > Build** to make a standalone build.
 
-What the editor has to do is stated by the requirements in [`docs/requirements/editor/`](../../docs/requirements/editor/).
-
-## Structure
-
-| Module | Holds |
-|---|---|
-| `session` | The state of the editor and its operations. No window, no GPU |
-| `shell` | The interface, drawn with egui. Tested with `egui_kittest` |
-| `window` | The window and the GPU device that host the shell |
-| `commands` | The changes of a scene that can be undone |
-| `scene` | The open scenes and their files |
-| `gizmo` | The mathematics of the transform gizmos |
+See the [user interface](https://docs-next.vibe-engine.com/editor/user-interface)
+and [keyboard shortcuts](https://docs-next.vibe-engine.com/editor/keyboard-shortcuts)
+for more ways to work in the editor.
 
 ## License
 
-MIT OR Apache-2.0
+MIT License - see LICENSE file in repository root.
