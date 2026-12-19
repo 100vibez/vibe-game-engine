@@ -30,11 +30,11 @@ The build looks for saved scenes throughout the content folders. Even an unused 
 From the repository root, copy the output to a new temporary directory. The subshell starts in a different working directory and supplies no project argument.
 
 ```bash
-out=$(mktemp -d) && cp -R ../my-game/Trail/Build "$out/Trail" &&
-  (cd "$out" && ./Trail/my-game)
+out=$(mktemp -d) && cp -R ../Trail/Build "$out/Trail" &&
+  (cd "$out" && ./Trail/vibe-game)
 ```
 
-For the demo use `demo/project/Build` as the source and `vibe-demo` as the program. A successful launch on the development machine can still depend on files outside the package.
+For the older external launcher the program is `my-game`. For the demo use `demo/project/Build` as the source and `vibe-demo` as the program. A successful launch on the development machine can still depend on files outside the package.
 
 1. Copy only the complete output directory to a second compatible desktop without the checkout, source assets or Cargo. Preserve the executable bit and relative paths. Provide any system libraries and graphics driver the build requires.
 2. Launch the program from outside its directory, as above. The scene must match the saved cube or character from Trail. For the demo, verify that Courtyard opens with its models and textures. Check input, sound where used and any later scene transitions.

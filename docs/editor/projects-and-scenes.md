@@ -22,13 +22,16 @@ Once a project is open, **File > Open Project...** shows the browser as a dialog
 
 Choose **Empty** for a blank scene or **Sun and Sky** (the default) for the contents of [New Scene](#new-scene). Enter a name and a location, or choose the location with **Browse...**, and press **Create** or Enter.
 
-Both templates create scene files. Before using **Play** or **Build**, [connect the project to a game program](../getting-started/first-project.md#connect-the-game).
+Both templates create a saved scene and an editable game program. **Play** runs the open scene. **Build** packages the saved start scene. For an older project without a program, see [Connect the game](../getting-started/first-project.md#connect-the-game).
 
 The editor creates a folder named after the project inside the location:
 
 ```text
 <location>/<name>/
 ├── <name>.vproject
+├── Source/
+│   ├── Cargo.toml
+│   └── src/main.rs
 ├── Content/
 │   └── Scenes/
 │       └── Main.vscene
@@ -36,13 +39,17 @@ The editor creates a folder named after the project inside the location:
     └── Rendering.json
 ```
 
+The `[game]` section points to the `vibe-game` package in `Source/Cargo.toml`. Edit `Source/src/main.rs` to add game rules. Keep the package and its `Cargo.lock` in version control. Leave out `Source/target/`.
+
+The manifest points to the local engine crate by absolute path. Changes in that checkout affect your game. After moving the engine or switching machines, update the `vibe-engine` path to the matching `crates/vibe-engine` directory and rebuild. Opening a project never changes that path. An editor distributed with a source workspace uses the `vibe-sdk-<version>` folder beside its executable.
+
 The project file is named after the project. A character that a file name cannot have (`< > : " / \ | ? *`) is written as `_`. The file keeps its name when the project gets another name later; the editor finds it by its ending. A folder with more than one `.vproject` file is not opened, and the message names the files.
 
 It also creates folders for generated data, such as `.vibe/`. It sets `startup.default_scene` to `"Scenes/Main.vscene"` and opens that saved scene.
 
 A project can also have the file `Components.vtypes`, which its game writes: the components that the game describes, which the editor then offers ([Components of the game](entity-operations.md#components-of-the-game)). It is kept with the project, in git.
 
-The dialog stays open and says why when the name is empty, contains `/` or `\`, or is `.` or `..`, when the location is not a folder, or when the project folder already holds a project.
+The dialog stays open and says why when the name is empty, contains `/` or `\`, or is `.` or `..`, when the location is not a folder, or when the project folder already holds a project or an entry called `Source`. Choose another folder to keep existing files intact.
 
 ## Project Settings
 

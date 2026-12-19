@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/project_browser.rs`, name
 
 ## Notes
 
-A new project names no program of its game (`[game]`), so Play runs in the editor only and Build says that it needs one; the start scene is what a build needs besides.
+[REQ-EDITOR-275](REQ-EDITOR-275.md) adds a game program to both templates. The choice of template changes the scene contents.

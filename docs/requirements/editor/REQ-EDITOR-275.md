@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-275 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Verified |
 | Source | Issue #825, editor trial #1091 |
 | Crates | `vibe-editor` |
 
@@ -15,7 +15,7 @@ A project created from either template in New Project SHALL run its scene throug
 
 ## Rationale
 
-New Project saves a start scene, but the project names no game program. In the editor trial, Play locked the scene and displayed Playing without starting a game. Build stayed disabled. The user had to create a package and edit the project descriptor by hand.
+Before this change, New Project saved a start scene without naming a game program. In the editor trial, Play locked the scene and displayed Playing without starting a game. Build stayed disabled. The user had to create a package and edit the project descriptor by hand.
 
 ## Acceptance criteria
 
@@ -27,9 +27,20 @@ New Project saves a start scene, but the project names no game program. In the e
 
 ## Verification
 
-- Criteria 1–3. Add `req_editor_275_*` integration tests in `crates/vibe-editor/tests/new_project_game.rs`. Exercise both templates with the real generated executable, including one headless update from source and one from a relocated release build. Check the loaded scene and the absence of a load error. Run a display test for the first frame in the viewport.
-- Criteria 4–5. Add session tests with sentinel files, a conflicting link where supported, a project without a program and a project with an edited launcher. Compare bytes before and after each operation.
-- Report first and repeat Play times for both templates with the machine, build cache state and background build setting. Measure from Play to the first game frame in the viewport. Account separately for compilation before Play.
+The following tests are in `crates/vibe-editor/tests/new_project_game.rs`.
+
+| Criteria | Test |
+|---|---|
+| 1, 2 | `req_editor_275_first_and_repeat_play` checks the viewport texture, reopens each project and checks that the game reports the position of an unsaved cube. |
+| 1–3, 5 | `req_editor_275_build_and_run_both_templates` builds before Play and after Stop, checks the source and packaged scene entities headlessly, starts Run Build and checks a no-argument launch from outside the relocated release after removing the source. |
+| 4 | `req_editor_275_conflicts_preserve_files_and_the_open_project` checks conflicts and retry. On Unix, `req_editor_275_refuses_a_dangling_source_link` covers a broken link. |
+| 5 | `req_editor_275_both_templates_connect_the_program_and_keep_edits` verifies the generated package and keeps user edits. The conflict test also opens an older project with no program. |
+
+The two tests that compile games require a GPU and the packaging test opens windows. Run them separately from the repository root with the usual development prerequisites. Leave `CARGO_TARGET_DIR` unset for fresh timing runs.
+
+```bash
+cargo test -p vibe-editor --test editor req_editor_275_ -- --ignored --nocapture --test-threads=1
+```
 
 ## Notes
 

@@ -25,6 +25,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Window, panes that dock, saved layout, layout presets; a dark title bar | REQ-EDITOR-002, 005, 037, 038, 066, 245 |
 | Theme: tokens, Inter in three weights, Phosphor icons, widget states, tabs of the panes; drop-downs, check boxes, dialogs and text fields of the theme | 090 to 094, 210 to 212, 254 |
 | Welcome window, recent projects, a new project from a template | 200 to 203 (035 superseded) |
+| Play and Build from both new project templates | [REQ-EDITOR-275](../../docs/requirements/editor/REQ-EDITOR-275.md), [ADR-0139](../../docs/decisions/ADR-0139-a-game-program-for-new-projects.md) |
 | Viewport with the engine's picture, grid, outline and markers; camera, picking, context menu | 003, 004, 024, 028, 053, 068 to 071, 170, 180, 221, 240 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Controls over the viewport, snapping, the flying camera, the axis gizmo, orthographic views, view modes, statistics | 140 to 146 |
@@ -57,6 +58,19 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 
 Some of these requirements are `Implemented` and not yet `Verified`; `python3 scripts/requirements_index.py --check` prints the counts, and the requirements index of the book, which `scripts/requirements_index.py` generates, lists each one with its status.
 
+## New Project timings (2026-12-19)
+
+Measured with `req_editor_275_first_and_repeat_play` on an Apple M5, macOS 27.3, Rust and Cargo 1.100.1. Each row used a fresh project and target directory with dependencies already downloaded. Times are seconds. The background column describes the editor setting. With it on, the test waited for background work to finish before pressing Play. Each Play time ends when the editor receives and displays the first 640 × 360 game texture. Stop separates attempts. These are individual runs, not performance limits.
+
+| Template | Background | Wait before Play | First Play | Second | Third |
+|---|---|---:|---:|---:|---:|
+| Empty | off | 0.00 | 44.63 | 1.50 | 1.52 |
+| Sun and Sky | off | 0.00 | 34.01 | 1.59 | 1.52 |
+| Empty | on | 35.63 | 1.53 | 1.49 | 1.47 |
+| Sun and Sky | on | 35.86 | 1.66 | 1.55 | 1.52 |
+
+Pressing Play while the first build is pending also worked for both templates. A first run can take longer if Cargo needs to download dependencies.
+
 ## Measures (2026-12-16)
 
 | Measure | Value |
@@ -78,7 +92,6 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
-| Play and Build from both new project templates | #825 | Proposed [REQ-EDITOR-275](../../docs/requirements/editor/REQ-EDITOR-275.md) and [ADR-0139](../../docs/decisions/ADR-0139-a-game-program-for-new-projects.md) |
 | Show when Play has locked the scene without starting a game program | #1093 | |
 | Inspect the whole game picture without the Play input indicator covering text | #1096 | |
 | Each scene keeps its view of the viewport | #748 | |

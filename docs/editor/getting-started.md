@@ -39,11 +39,11 @@ To move the camera, hold Alt and drag in the viewport with the left button (orbi
 
 ## From a saved scene to a game
 
-A new project can save and display a scene right away. **Play** needs a game program to run your rules. Without one, the viewport can say **Playing** even though the game never started. Check the [Console warning and inactive Build button](../reference/troubleshooting.md#playing-but-nothing-moves). Press Shift+F5 to stop. Neither template creates a Rust program or provides a visual editor for gameplay logic.
+Both templates include a Rust program. Press **F5** to play. The first compilation can take several minutes. Follow it in the Console. Stop with **Shift+F5**. Choose **File > Build** to [make a standalone copy](../shipping/package.md#an-editor-project).
 
-1. Save your scene and close the editor. Keep the project you made.
-2. Follow [Connect the game](../getting-started/first-project.md#connect-the-game) to add a launcher. If you already created the project elsewhere, the manifest path starts in the folder containing the `.vproject` file.
-3. [Give the scene a game loop](../getting-started/first-project.md#give-the-scene-a-game-loop) and reopen the project. Test the controls in Play, then [build and launch a standalone copy](../shipping/package.md#an-editor-project).
+The program loads the scene. To make it respond to input, [add a cube](../getting-started/first-project.md#make-the-3d-scene) and [give it a game loop](../getting-started/first-project.md#give-the-scene-a-game-loop) in `Source/src/main.rs`.
+
+Older projects keep their existing setup. If Play locks the scene without running a game, [check the Console and connect a program](../reference/troubleshooting.md#playing-but-nothing-moves).
 
 ## Settings
 

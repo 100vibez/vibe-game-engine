@@ -9,6 +9,16 @@ Start with the exact command, working directory and revision that failed. In the
 - **Play launches nothing.** Check the project's `[game]` section. Its package must exist in the manifest the editor finds. After editing the descriptor outside the editor, reopen the project. See [Connect the game](../getting-started/first-project.md#connect-the-game).
 - **Input goes to the wrong window.** During Viewport Play, use Shift+F1 by default to switch input between game and editor. Check [Play settings](../editor/projects-and-scenes.md#play-pause-and-stop) if the game uses its own window.
 
+## The first build of a new project
+
+The editor needs the [development tools](../getting-started/quick-start.md#what-you-need) and access to Cargo dependencies. Check the Console for compilation progress. To see the first error directly, run this from the folder containing the new `.vproject` file.
+
+```bash
+cargo run --manifest-path Source/Cargo.toml -- --check-scene .
+```
+
+The generated launcher runs one update without opening a window. An empty list is correct for **Empty**. For **Sun and Sky**, look for Camera, Floor, Sky and Sun. If Cargo cannot find `vibe-engine`, check the local path in `Source/Cargo.toml`, especially after moving a checkout. If creation itself reports a missing engine workspace, restore the matching sources or rebuild the editor from the new checkout.
+
 ## Playing but nothing moves
 
 Open the Console and look for `Play does not run the game: the project names no program ([game])`. The orange **Playing** badge shows that the editor entered Play mode. In this case it has locked the scene without starting a program.
