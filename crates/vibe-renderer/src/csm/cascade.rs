@@ -20,10 +20,10 @@ const CASTER_DISTANCE: f32 = 100.0;
 
 /// Shadow maps for the first directional light that requests shadows.
 ///
-/// Select [`SunShadows::Cascades`](crate::SunShadows::Cascades) to use these settings.
+/// Select `SunShadows::Cascades` to use these settings.
 /// [`RenderConfig::default`](crate::RenderConfig::default) leaves sun shadows off.
 /// [`CsmConfig::default`] gives four 2048 × 2048 maps with a base reach of 500 m.
-/// See [Shadows](https://docs-next.vibe-engine.com/rendering/shadows) for the quality tiers.
+/// See the [quality tiers](https://docs-next.vibe-engine.com/rendering/shadows#directional-lights).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CsmConfig {
     /// Number of cascades, up to four. Zero disables the maps.
