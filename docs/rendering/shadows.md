@@ -55,4 +55,4 @@ They only know about objects that are on screen, and only apply to that one dire
 
 ## Debug views
 
-Set the `VIBE_DEBUG_MODE` environment variable to `shadow_cascades` or `shadow_atlas`, or set `config.debug.mode`.
+Use the [debug views](post-processing.md#debug-views) to inspect cascade boundaries and shadow maps. Compare [shadow limits](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/feature-matrix.md#shadows) for sun and lamp lights.

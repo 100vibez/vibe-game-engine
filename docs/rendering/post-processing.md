@@ -1,6 +1,6 @@
 # Post-Processing
 
-These effects are applied to the whole image. Each is off by default, except tone mapping.
+This example starts with the [code defaults](overview.md#choosing-effects) and enables ambient occlusion, reflections, bloom and temporal smoothing.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -31,7 +31,7 @@ It is computed for a quarter of the pixels, smoothed, and brought to the full re
 
 ## SSR
 
-Screen-space reflections show other objects in smooth surfaces. Where a reflected ray hits something visible, the reflection of the sky is replaced with it. Its strength and tint follow the material and the viewing angle: metals tint reflections with their colour, and plastic reflects weakly.
+Screen-space reflections show other objects in smooth surfaces. Where a reflected ray hits something visible, it replaces the reflection from the sky or a [reflection probe](ibl.md#reflection-probes). Its strength and tint follow the material and the viewing angle: metals tint reflections with their colour, and plastic reflects weakly.
 
 At half resolution there is one ray for four pixels. Each pixel takes the rays around it that left from a surface like its own. With `Smoothing::Temporal`, the four pixels have their turn one after the other, so the edges of reflections become smooth over a few frames. Without it, they have steps of two pixels.
 
@@ -61,10 +61,10 @@ Tone mapping converts HDR colours to what a display can show. It always runs.
 
 | Value | Curve |
 |---|---|
-| `Tonemapping::ACES` | Filmic, with strong contrast. The default |
+| `Tonemapping::ACES` | Filmic, with strong contrast. The default in `RenderConfig` |
 | `Tonemapping::Filmic` | A filmic curve with a soft roll-off in the highlights |
 | `Tonemapping::Reinhard` | Soft, with lower contrast |
-| `Tonemapping::None` | Cuts off everything above 1.0, and changes nothing below. For [2D games](overview.md#a-2d-game) |
+| `Tonemapping::None` | The default of `Tonemapping` itself. Cuts off everything above 1.0, and changes nothing below. For [2D games](overview.md#a-2d-game) |
 | `Tonemapping::AgX` | Soft. Very bright colours fade to white without changing their hue |
 
 `config.tonemapping` chooses the curve. `config.output.exposure` is in stops and is applied first: `1.0` doubles the brightness and `-1.0` halves it. It comes on top of the exposure of the camera, `CameraExposure`, which is applied to the light where it is made ([Light Units and Exposure](light-units.md#exposure)).
@@ -98,7 +98,7 @@ The darkest and the brightest tenth of the picture do not count, so a small lamp
 
 ## Local exposure
 
-One exposure cannot show both a room lit by lamps and the daylit street outside its window: exposed for the room, the window is 4 stops above middle grey and the tone curve turns it white. With `LocalExposure::BilateralGrid`, regions far brighter than middle grey get a lower exposure of their own, and the detail inside them keeps its contrast ([ADR-0125](../decisions/ADR-0125-local-exposure-from-a-bilateral-grid.md)). A picture without such light stays as it is. New projects have it on (`"local_exposure": true` in `Config/Rendering.json`).
+One exposure cannot show both a room lit by lamps and the daylit street outside its window: exposed for the room, the window is 4 stops above middle grey and the tone curve turns it white. With `LocalExposure::BilateralGrid`, regions far brighter than middle grey get a lower exposure of their own, and the detail inside them keeps its contrast ([ADR-0125](../decisions/ADR-0125-local-exposure-from-a-bilateral-grid.md)). A picture without such light stays as it is. See [Choosing effects](overview.md#choosing-effects) for project defaults and the [Feature Matrix](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/feature-matrix.md#camera-and-picture) for exposure options.
 
 ```rust,no_run
 use vibe_engine::prelude::*;

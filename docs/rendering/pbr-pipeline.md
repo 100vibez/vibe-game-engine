@@ -1,6 +1,6 @@
 # PBR Pipeline
 
-Surfaces are shaded by the functions in `pbr_forward.wgsl`, which `deferred.wgsl` uses as well, with the Cook-Torrance model and the metallic-roughness workflow that glTF uses.
+Forward and deferred shading use the Cook-Torrance model and the metallic-roughness workflow of glTF. Both use `shaders/surface/shared.wgsl`, with entry points in `forward.wgsl` and `deferred.wgsl`. See the [Feature Matrix](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/feature-matrix.md#light-sources) for lighting options.
 
 ## Shading model
 
@@ -13,6 +13,8 @@ For each light, the shader adds a diffuse and a specular part:
 To this it adds light from the sky (see [Image-Based Lighting](ibl.md)), ambient light and the material's own emission, and then applies fog. The result is HDR; tone mapping converts it for the display.
 
 ## Lights
+
+The example uses a dim sun of 2 lux and lamps rated in candela. For daylight, adjust both the sun and the camera as shown in [Light Units and Exposure](light-units.md).
 
 | Component | Limit | Range | Casts shadows |
 |---|---|---|---|
@@ -71,6 +73,6 @@ If a scene has no directional, point or spot light, the renderer adds a default 
 | 3 | Directional shadow maps and contact shadows |
 | 4 | Material textures |
 | 5 | Sky light |
-| 6 | Fog, SSAO result, point and spot light shadow maps, and the grid of light probes |
+| 6 | Fog, ambient occlusion, lamp shadows, the probe grid, air volume, reflection probes, probe volumes and their sampled light, depending on the selected features |
 
 The deferred light pass uses the same groups, except two. Group 2 holds the surface of each pixel that the G-buffer pass has drawn, and group 4 is not used.

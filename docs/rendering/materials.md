@@ -2,6 +2,8 @@
 
 A `Material` describes how a surface reacts to light. It follows the glTF metallic-roughness convention.
 
+Compare shading and transparency in the [Feature Matrix](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/feature-matrix.md#materials).
+
 ## Properties
 
 | Field | Default | Meaning |
@@ -10,7 +12,7 @@ A `Material` describes how a surface reacts to light. It follows the glTF metall
 | `metallic` | `0.0` | `0` for plastic, wood or stone; `1` for metal |
 | `roughness` | `0.5` | `0` for a mirror, `1` for a matte surface |
 | `emissive` | Black | Colour the surface gives off |
-| `emissive_intensity` | `1.0` | Multiplies `emissive`. Values above 1 glow when bloom is on |
+| `emissive_intensity` | `1.0` | Multiplies `emissive` to give [luminance in cd/m²](light-units.md#units). [Bloom](post-processing.md#bloom) spreads light at every brightness by default |
 | `normal_scale` | `1.0` | Strength of the normal map. `0` makes it flat |
 | `ao_strength` | `1.0` | Strength of the occlusion map |
 | `alpha_cutoff` | None | Cuts holes where alpha is below this value |
@@ -60,7 +62,7 @@ let rock = Material {
 .with_normal_texture("assets/textures/Rock051_1K-PNG_NormalGL.png");
 ```
 
-Paths are read against the [asset root](basics.md#where-files-are-read-from). Textures are loaded when they are first drawn and then kept. A texture that cannot be loaded is reported in the log, and the material is drawn as if that texture were white or flat.
+Paths are read against the [asset root](basics.md#where-files-are-read-from). When an entity names a texture, [background loading](basics.md#whether-an-asset-is-loaded) starts. The material uses the default texture until the new one is ready. A texture that cannot be loaded is reported in the log, and the material is drawn as if that texture were white or flat.
 
 If a texture pack has two versions of a normal map, use the one marked `NormalGL`. With `NormalDX`, bumps are lit from the wrong side.
 
@@ -154,7 +156,7 @@ Images can be inside the file or next to it, as PNG or JPEG. An image that canno
 
 Parts with the same material are drawn together, so a model costs one draw call for each material.
 
-Vibe reads `KHR_materials_emissive_strength` for [emissive materials](light-units.md). A second set of texture coordinates and texture transforms are unsupported. The samplers of the file (its filters, and whether a texture repeats) are not read either: the settings beside the model say it for all pictures inside it. All images of a model are loaded when it is first drawn, and the frame waits for them.
+Vibe reads `KHR_materials_emissive_strength` for [emissive materials](light-units.md). A second set of texture coordinates and texture transforms are unsupported. The samplers of the file (its filters, and whether a texture repeats) are not read either: the settings beside the model say it for all pictures inside it. In a running game, a model using its own materials appears once its meshes and textures are ready. Other objects continue to draw [while it loads](basics.md#whether-an-asset-is-loaded).
 
 ## Transparency
 

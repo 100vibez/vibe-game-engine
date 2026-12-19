@@ -1,6 +1,6 @@
 # Image-Based Lighting
 
-The sky lights every object. Rough surfaces receive a soft, even light, and smooth ones reflect the sky. This is always on and needs no setup.
+The sky lights every object. Rough surfaces receive a soft, even light, and smooth ones reflect the sky. For indoor lighting, compare [indirect light](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/feature-matrix.md#ambient-and-indirect-light) and [reflections](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/feature-matrix.md#reflections) in the Feature Matrix.
 
 ## How it works
 
@@ -20,7 +20,7 @@ Occlusion maps and SSAO dim this light. Shadow maps do not.
 
 ## Indirect light
 
-By default, the sky lights every surface as if it stood in the open, also inside of buildings. Set `indirect_light` to `IndirectLight::Probes` to change that:
+With `IndirectLight::SkyOnly`, the sky lights every surface as if it stood in the open, also inside of buildings. Set `indirect_light` to `IndirectLight::Probes` to change that:
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -116,13 +116,12 @@ let sky = Skybox::from_picture("assets/skies/evening.hdr")
 scene.spawn("Sky").component("Skybox", &sky).build();
 ```
 
-The middle of the picture is in the direction of -Z. `intensity` is a factor for the background and for its light: the luminance in cd/m² of a value of 1 in the picture. `Skybox::procedural()` is the sky of a clear day, where `intensity` is a factor of its light.
+The middle of the picture is in the direction of -Z. See [sky calibration](light-units.md#the-sky) for how `intensity` and `illuminance` affect the picture and its light.
 
-The path is read against the [asset root](basics.md#where-files-are-read-from). If the picture cannot be loaded, the log says so and the sky of a clear day is used.
+The path is read against the [asset root](basics.md#where-files-are-read-from). In a game, frames continue while the [picture loads in the background](basics.md#whether-an-asset-is-loaded). If the picture cannot be loaded, the log says so and the sky of a clear day is used.
 
 ## Limits
 
-- The frame waits while the picture is loaded.
 - A sun in the picture lights surfaces, but casts no shadow. Add a `DirectionalLight` in the same direction if it should, and use a picture without its sun.
 - Only `.hdr` files are tested. Cube maps in six files cannot be used.
 - A reflection probe's box is aligned with the axes of the world. A box that reaches through a wall shows the next room. The editor does not draw the boxes yet.
