@@ -1,55 +1,17 @@
-# Physics Demo
+# Falling cubes and spheres
 
-Interactive physics simulation demonstrating Rapier3D integration with the Vibe engine.
+Five cubes fall onto a platform. Watch the window title for the body
+count and the vertical component of gravity.
 
-## Features Demonstrated
-
-- **Rigid Body Dynamics** - Dynamic bodies with gravity and collision
-- **Collider Shapes** - Box and sphere colliders
-- **Physics Properties** - Restitution (bounciness) and friction
-- **Runtime Spawning** - Spawn objects with keyboard input
-- **Gravity Control** - Adjust gravity in real-time
-- **Transform Sync** - Physics transforms synchronized to ECS components
-
-## Controls
-
-| Key | Action |
-|-----|--------|
-| SPACE | Spawn a random cube |
-| S | Spawn a sphere |
-| R | Reset scene (remove all dynamic bodies) |
-| UP | Increase gravity |
-| DOWN | Decrease gravity |
-| G | Reset gravity to default (-9.81) |
-
-## Scene Setup
-
-- **Ground**: Large static collider (20x1x20)
-- **Initial Cubes**: 5 randomly positioned falling cubes
-- **Camera**: Fixed isometric view at (15, 12, 15)
-
-## Physics Configuration
-
-| Property | Cubes | Spheres |
-|----------|-------|---------|
-| Restitution | 0.3 | 0.6 |
-| Friction | 0.5 | 0.3 |
-| Size | Random 0.3-0.8 | Random 0.3-0.6 |
-
-## Running
+Run from the repository root with the [Quick Start prerequisites](../../docs/getting-started/quick-start.md#what-you-need).
+The scene needs no separate asset download.
 
 ```bash
-cargo run -p physics-demo
+cargo run --release -p physics-demo
 ```
 
-## Code Structure
+Press Space to drop another cube or S to drop a sphere. R clears the
+bodies above the ground. Up adds one to vertical gravity, weakening the
+initial downward pull. Down subtracts one. G restores normal gravity.
 
-- Uses custom render callback with `UnlitPipeline`
-- ECS systems for spawning, gravity control, and title updates
-- Physics systems: `sync_new_bodies`, `sync_new_colliders`, `physics_step`, `sync_transforms_to_ecs`
-
-## Notes
-
-- Window title shows entity count and current gravity
-- Bodies are colored randomly on spawn
-- `PhysicsPlugin`, which is part of `DefaultPlugins`, runs the simulation in the fixed step of the engine
+See [Physics](../../docs/systems/physics.md).

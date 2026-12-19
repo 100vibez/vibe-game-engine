@@ -1,42 +1,49 @@
-# Sponza Viewer
+# Sponza viewer
 
-Walks through the base scene of Intel Sponza, the scene that the engine is measured with ([REQ-RND-016](../../docs/requirements/rendering/REQ-RND-016.md)).
+The viewer opens the Intel Sponza courtyard at the first saved camera.
+Move through the scene and compare lighting effects with the frame time
+shown on screen.
 
-## Running
+Run from the repository root with the [Quick Start prerequisites](../../docs/getting-started/quick-start.md#what-you-need).
+Allow about 2 GB of GPU memory. Use Python 3 to download the scene once
+per checkout (about 4 GB), or skip the first command if you have a copy prepared
+by `scripts/fetch_sponza.py`. For a copy in another folder, set `VIBE_SPONZA`
+to the `.gltf` path printed by the script. Keep the generated `.vmeta` files
+so the engine reads the normal maps in the correct orientation.
 
 ```bash
-python3 scripts/fetch_sponza.py         # 4 GB from Intel, once for each checkout
-cargo run --release -p sponza-viewer    # walk through it
-cargo run --release -p vibe-benchmark -- sponza   # measure it
+python3 scripts/fetch_sponza.py
+cargo run --release -p sponza-viewer
 ```
 
-The script puts the scene into `external/sponza/`, where the programs look for it. `VIBE_SPONZA`, with the path of the `.gltf` file, names a copy in another place, for example one that several checkouts share.
+The script installs the scene in `external/sponza/`. The first launch
+compresses the textures and caches them in `.vibe/Cache/textures`.
 
-Without the scene, the viewer and the benchmark say which command fetches it. The scene needs about 2 GB of memory on the GPU. At the first start the textures are compressed and kept in `.vibe/Cache/textures`.
+## Controls
 
 | Key | What it does |
 |---|---|
 | W, A, S, D, E, Q | Move forward, left, back, right, up, down. With Shift three times as fast |
 | Arrows, or the mouse while the right button is held | Turn |
 | 1 to 6 | Jump to a camera of the file |
-| F1 to F8 | Switch an effect off and on: sun shadows, contact shadows, ambient occlusion, indirect light, reflections, bloom, automatic exposure, TAA |
+| F1 to F8 | Switch an effect off and on. In order, these are sun shadows, contact shadows, ambient occlusion, indirect light, reflections, bloom, automatic exposure, TAA |
 | V | Wait for the display, or draw as fast as possible. The text shows the present mode that the window has |
 | T | The time of each pass on the CPU and the GPU, of one frame every half second |
 | H | Hide the text, except for the credits |
 
-The FPS and the frame time are averages of half a second.
+The overlay averages frame rate and frame time over half a second.
+
+## Compare views
+
+To render the six camera views at 1920 × 1080 without a window, run
 
 ```bash
 cargo run --release -p sponza-viewer -- pictures target/sponza
 ```
 
-draws the view of each camera at 1920×1080 without a window, under the name of the picture that comes with the scene, to compare the two.
-
-## The light and the cameras
-
-The lights of the file have an intensity of 0, so sun, sky and exposure are ours. They are in the library of this example, with the cameras and the path of the benchmark. The viewer and `vibe-benchmark` read them from there; what one of them draws with a value, both do. `vibe-reference` takes only the direction of the sun and the path, and has a sun and a sky of its own. The table with the values and units is at the top of `src/lib.rs`, the cameras are in `src/cameras.rs`.
-
-A change of a value changes the numbers of the benchmark. Measurements from before and after it cannot be compared.
+The [benchmark](../../tools/benchmark/README.md) shares the viewer’s
+[lighting](src/lib.rs) and [cameras](src/cameras.rs). Keep these settings
+fixed when comparing measurements across runs.
 
 ## Credits
 
