@@ -1,5 +1,8 @@
 # Renderer Overhaul Implementation Spec
 
+> **Historical record.** The January specification and its [former task list](renderer-overhaul-plan.md) are both archived.
+> See the [current renderer design](../../../docs/rendering/design.md) and [roadmap](../../roadmap/render-engine.md). [January 2026 collection](README.md)
+
 Date: 2026-01-XX
 Branch: `feature/renderer-phase2-overhaul`
 Scope: render graph executor, runtime pipeline configuration, resource contracts, temporal system, GPU-driven path

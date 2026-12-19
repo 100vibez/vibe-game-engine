@@ -1,5 +1,8 @@
 # Phase F: Advanced Layout (Docking Panel System)
 
+> **Historical record.** This layout code belonged to the retired `vibe-ui` toolkit.
+> See [the current editor layout](../../docs/editor/user-interface.md) and [docking requirement](../../docs/requirements/editor/REQ-EDITOR-002.md). [Archive index](README.md)
+
 **Status:** Phase F.5 Complete - Layout persistence to preferences
 **Priority:** High
 **Estimated Complexity:** High

@@ -1,5 +1,8 @@
 # Editor Foundation (Completed)
 
+> **Historical record.** This was the original editor built with `vibe-ui`.
+> See [why the editor moved to egui](../../docs/decisions/ADR-0002-editor-ui-toolkit.md) and [how it works today](../status/editor.md). [Archive index](README.md)
+
 Native editor shell and vibe-ui core widgets completed in December 2025.
 
 ---

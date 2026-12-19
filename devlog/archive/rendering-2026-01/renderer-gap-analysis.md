@@ -1,5 +1,8 @@
 # Vibe Renderer vs 2026 AAA Baseline - Gap Analysis
 
+> **Historical record.** This comparison assessed the January 2026 renderer.
+> See the [feature matrix](../../../docs/rendering/feature-matrix.md) and [current test results](../../status/rendering.md). [January 2026 collection](README.md)
+
 **Created:** January 2026
 **Purpose:** Compare current Vibe renderer capabilities against state-of-the-art AAA standards
 

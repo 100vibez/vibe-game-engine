@@ -1,5 +1,8 @@
 # Vibe Renderer - AAA Upgrade Roadmap
 
+> **Historical record.** This January 2026 roadmap lists files and phases that have since changed.
+> Follow the [current rendering roadmap](../../roadmap/render-engine.md). [January 2026 collection](README.md)
+
 **Version:** 2.1
 **Created:** January 2026
 **Last Updated:** January 4, 2026 (Phase 1 Complete)

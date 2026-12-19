@@ -1,5 +1,8 @@
 # SSR (Screen-Space Reflections) Issue Analysis and Solution
 
+> **Historical record.** This analysis concerns a fixed defect in the January 2026 demo. The renderer has since replaced that SSR code.
+> See [how screen-space reflections work today](../../../../docs/rendering/post-processing.md#ssr). [January 2026 collection](../README.md)
+
 ## 1. Summary of the Issue
 
 A visual artifact, described as "stretching," was observed in the Screen-Space Reflections (SSR) implementation, most noticeable in the `ssr-demo`. The reflections appeared distorted and warped, particularly away from the center of the screen.

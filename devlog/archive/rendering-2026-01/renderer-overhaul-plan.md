@@ -1,5 +1,8 @@
 # Renderer Overhaul Detailed Roadmap
 
+> **Historical record.** The branch and tasks below belong to the January 2026 overhaul.
+> Follow the [current rendering roadmap](../../roadmap/render-engine.md). [January 2026 collection](README.md)
+
 **Version:** 1.0
 **Created:** January 2026
 **Branch:** `feature/renderer-phase2-overhaul`

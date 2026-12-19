@@ -1,5 +1,8 @@
 # SSR Demo Rendering Issue Analysis
 
+> **Historical record.** This analysis concerns a fixed defect in the January 2026 demo. The renderer has since replaced that SSR code.
+> See [how screen-space reflections work today](../../../../docs/rendering/post-processing.md#ssr). [January 2026 collection](../README.md)
+
 ## Summary
 
 The artifacts in the SSR demo screenshot (stretched, repeated reflection patches on the floor)

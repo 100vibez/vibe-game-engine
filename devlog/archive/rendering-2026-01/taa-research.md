@@ -1,5 +1,8 @@
 # AAA-Style TAA Reference Implementation
 
+> **Historical record.** The targets and progress notes concern the implementation removed in #156.
+> See [REQ-RND-021](../../../docs/requirements/rendering/REQ-RND-021.md) and [rendering status](../../status/rendering.md) for its replacement. [January 2026 collection](README.md)
+
 **Status:** Reference document for TAA upgrade
 **Last Updated:** January 2026
 

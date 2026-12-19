@@ -1,5 +1,8 @@
 # Foundation Phases (Completed)
 
+> **Historical record.** The crate list and examples describe phases 0–4 in December 2025.
+> See the [current architecture](../../docs/architecture/overview.md). [Archive index](README.md)
+
 Summary of Phases 0-4 completed in December 2025.
 
 ---

@@ -1,5 +1,8 @@
 # Scene Management Requirements
 
+> **Historical record.** The R numbers belong to this early editor proposal.
+> See [Projects and Scenes](../../docs/editor/projects-and-scenes.md) and the [current requirement for unsaved changes](../../docs/requirements/editor/REQ-EDITOR-034.md). [Archive index](README.md)
+
 ## Overview
 
 This document defines requirements for a proper scene management workflow in the Vibe Editor, enabling a professional development experience.

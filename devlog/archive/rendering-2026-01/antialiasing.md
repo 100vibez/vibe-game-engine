@@ -1,3 +1,8 @@
+# Anti-aliasing notes
+
+> **Historical record.** These January 2026 notes collect suggestions from a chat without sources.
+> See the [anti-aliasing study](../../research/study-anti-aliasing.md) and [current settings](../../../docs/rendering/post-processing.md#anti-aliasing). [January 2026 collection](README.md)
+
 Here’s a practical, engine-ready way to think about **anti-aliasing (AA)** and a “proper” **TAA** implementation that won’t immediately devolve into ghosting, blur, and shimmer.
 
 ## Quick map of AA techniques (so you can pick the right tool)

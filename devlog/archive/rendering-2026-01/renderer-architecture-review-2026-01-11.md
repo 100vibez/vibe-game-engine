@@ -1,5 +1,8 @@
 # Rendering Architecture Review & Proposal - 2026-01-11
 
+> **Historical record.** The review and recommendations apply to the renderer of 11 January 2026.
+> See the [current renderer design](../../../docs/rendering/design.md). [January 2026 collection](README.md)
+
 Historical snapshot: PassManager has since been removed in favor of the RenderGraph executor; see `docs/rendering/design.md` for the current design.
 
 ## 1. Introduction

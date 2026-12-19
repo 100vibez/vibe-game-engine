@@ -1,5 +1,8 @@
 # Renderer Overhaul Workstreams
 
+> **Historical record.** The January assignments and the [task list named below](renderer-overhaul-plan.md) are both archived.
+> Find open work in the [rendering backlog](../../roadmap/rendering-backlog.md). [January 2026 collection](README.md)
+
 This document tracks parallel implementation workstreams for the renderer overhaul.
 
 > Status: superseded for active task tracking. Use
