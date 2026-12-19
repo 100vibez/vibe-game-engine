@@ -76,7 +76,7 @@ cargo test
 python3 scripts/code_standards.py
 ```
 
-> CI will enforce the same steps. Skipping locally only delays failure.
+See [section 10.1](#101-checks-by-event) for the checks CI runs on each event.
 
 ### 4.2 Debug Information
 
@@ -243,7 +243,12 @@ CI:
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 ```
 
-Missing documentation is treated as a quality defect.
+Review public items for missing documentation, units and defaults. The rustdoc
+command fails on warnings but does not check every item for missing comments.
+
+Use the [documentation maintenance guide](devlog/process/documentation.md)
+to choose the source, reproduce screenshots and check the rendered manual and
+handbook before review.
 
 ### 6.4 No Names of Other Engines
 
@@ -270,7 +275,7 @@ Policy:
 - Tests must be deterministic and fast
 - Flaky tests are unacceptable
 
-CI runs the basics for each pull request, and every test on `develop` every two hours (section 7.7):
+The basic tests for pull requests selected by CI (sections 7.7 and 10.1) run with this command.
 
 ```bash
 cargo nextest run --all-features --profile pr --lib --test editor
@@ -449,7 +454,7 @@ A pull request waits a few minutes, not for every test.
 
 | When | What |
 |---|---|
-| Each pull request | The tests inside the libraries and those of the editor's interface, without a graphics driver: tests that draw skip themselves |
+| Pull requests selected for Rust checks (section 10.1) | The tests inside the libraries and those of the editor's interface, without a graphics driver: tests that draw skip themselves |
 | Each merge to `develop` | The same, the documentation tests and the renderer counts |
 | Every two hours, if `develop` has a new commit | Every test, on Mesa's software Vulkan driver: the workflow `Full tests` |
 
@@ -482,16 +487,18 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 
 ## 10. CI/CD Pipeline Requirements
 
-### 10.1 Mandatory on Every Commit / PR
+### 10.1 Checks by Event
 
-1. `cargo fmt --check`
-2. `cargo clippy -D warnings`
-3. `cargo nextest run --profile pr --lib --test editor` (section 7.7)
-4. `cargo doc -D warnings`
-5. `cargo audit`
-6. `cargo deny check`
+| Event | Checks |
+|---|---|
+| Pull request | [PR metadata](.github/workflows/pr-check.yml), requirements and book |
+| Pull request selected by the [CI path filter](.github/workflows/ci.yml) | Also format, lint, code limits, basic tests (section 7.7), rustdoc, security and licences |
+| Push to `develop` or `main` | Requirements and book, all the Rust checks above, doctests and renderer counts (section 7.6) |
 
-After each merge to `develop` also the documentation tests and `vibe-benchmark counts --check tools/benchmark/counts.json` (section 7.6).
+A pull request that changes only handbook prose under `devlog/` skips the Rust
+jobs in CI. Changes under `tools/` trigger them, including the site builder.
+[Documentation candidates](.github/workflows/docs-preview.yml) runs separately
+on pull requests and pushes to `develop`, including documentation-only changes.
 
 ### 10.2 Scheduled / Nightly Jobs
 

@@ -1,111 +1,116 @@
-# The manual and the engineering handbook
+# Maintaining the manual and engineering handbook
 
-Proposed publication plan for [#1045](https://github.com/100vibez/vibe-game-engine/issues/1045).
-The current book still includes requirements. Keep it online until the replacement passes
-the checks below. The [lifecycle](sdlc.md) governs changes and release approval.
+The [manual](https://docs-next.vibe-engine.com/) helps people build a game.
+The [engineering handbook](https://dev-next.vibe-engine.com/) explains how the
+engine works and how to verify it. Both are public development builds. Check the
+revision before following instructions for a particular checkout.
 
 ## Where to change a fact
 
-A game developer needs the command, the result and a way to recover when it fails.
-An engine contributor needs the contract, the reason for it and evidence from a particular
-revision. Keep both in the engine repository so a change can update them in one pull request.
+Update the source below and link to it from other pages. Check claims about
+existing behaviour against the code and tests on the latest `develop`.
 
-| Question | Edit here | Derive or link from there |
-|---|---|---|
-| How do I do it? | One task in the manual, with a working example under `examples/` | Lessons, Markdown for agents, search and the example gallery |
-| What can I import? | Rust exports, doc comments and Cargo manifests | rustdoc, supported feature combinations and the crate graph |
-| What must happen? | [One requirement](../../docs/requirements/README.md) with numbered criteria | Catalog and release coverage |
-| Why this design? | [Decision record](../../docs/decisions/) with acceptance evidence and successors | Links from the subsystem overview and review |
-| How does it work now? | A subsystem map checked against the code | Current architecture overview |
-| What might change? | Design or research with its question, date and limits | Links to adopted decisions or remaining questions |
-| Who has the work? | Issue, claim comment, milestone and PR | Saved GitHub searches with refresh time |
-| What passed? | Named tests or inspections and retained results | Coverage by criterion, target and revision |
-| What ships? | Reviewed release scope and changelog | Support matrix, migration notes and release feed |
-
-Keep the current paths of requirements and decisions through the first release. Give
-the handbook its own navigation without renaming files referenced in issues and code.
-Keep licenses with their assets. A future marketing site can own announcements and
-showcases separately and consume release links from the engine.
+| Information | Source to edit |
+|---|---|
+| How to complete a task, use a format or recover from an error | The relevant [manual chapter](../../docs/SUMMARY.in.md). Keep enough detail there to finish without the handbook. |
+| Available features | [User overview](../../docs/getting-started/features.md) and [rendering matrix](../../docs/rendering/feature-matrix.md) for engineering detail. |
+| API behaviour, units and defaults | Rust doc comments on the exported items. Check feature flags in the crate manifests. |
+| How to start | [Repository README](../../README.md) for the first run, crate READMEs for entry points and [example](../../examples/) READMEs for the scene, command and expected result. |
+| Required behaviour and verification | [Requirements](../../docs/requirements/README.md) own the criteria, status and named checks. |
+| Why a design was chosen | [Decision records](https://github.com/100vibez/vibe-game-engine/tree/develop/docs/decisions). Check amendments and acceptance evidence. Follow the [numbering guide](../../docs/decisions/README.md) for older citations. |
+| Current implementation and evidence | [Subsystem map](../architecture/README.md), [dated status](../status/) and [test procedures](../testing/). Link to the test or inspection and its results. |
+| Plans and active work | [Roadmaps](../roadmap/) for sequencing. [Issues](https://github.com/100vibez/vibe-game-engine/issues) for claims, progress and blockers. |
+| Earlier work | [Research](../research/README.md) for studies, [measurements](../measurements/) for dated results and [archive](../archive/) for history. Cite the date and link to later decisions. |
+| Contributor process | [Git workflow](../../GIT_WORKFLOW.md) for branches and merges, [lifecycle](sdlc.md) for gates and parallel work, [contributing guidelines](../../CONTRIBUTING.md) for standards and CI. |
+| Changes for users and release scope | [Changelog](../../CHANGELOG.md) for user-visible changes, [migration guide](../../docs/shipping/migrate.md) for upgrade steps and [release evidence](../releases/README.md) for coverage by target. |
 
 ## How to document a change
 
-1. Claim the issue following the [Git workflow](../../GIT_WORKFLOW.md). For a behaviour
-   change, follow the requirement and design gates in the lifecycle. A correction to
-   documentation uses the maintenance path.
-2. Check current code and tests. Put the procedure in one guide. Include the working
-   directory, prerequisites, feature flags, external downloads, code execution or
-   file replacement, the expected result and recovery. Take code from a compiled
-   example where possible. Label incomplete fragments.
-3. Link the relevant issue, decisions and requirements in the PR. Identify the affected
-   guide or explain why user instructions stay the same. Keep review and assignments
-   on GitHub. Move lasting decisions into the repository.
-4. Run `scripts/docs.sh build` and inspect the rendered page, its links and the
-   corresponding example. Check the user task from an external package as well as
-   inside the workspace. A feature enabled by another crate can mask a missing dependency.
-5. On a confirmed regression follow section 4.8 of the lifecycle. Return a Verified
-   requirement to Accepted and add the missing test. Keep earlier run evidence dated.
+1. Claim the issue using the [Git workflow](../../GIT_WORKFLOW.md). Follow the
+   [lifecycle](sdlc.md) for behaviour changes or its maintenance path for corrections.
+2. Give the working directory, prerequisites, feature flags, downloads and any
+   files the command replaces. Show the expected result and recovery steps.
+   Use a compiled example where possible. Label incomplete fragments.
+3. For a new manual chapter, track its source, list it in
+   [SUMMARY.in.md](../../docs/SUMMARY.in.md) and assign a unique
+   [guide ID](../../tools/docs-site/guide-ids.json). Preserve the ID on moves.
+   Update [runnable tasks](../../tools/docs-site/tasks.json) when their commands
+   or effects change. Keep task IDs stable.
+4. Check the [collection rules](../../tools/docs-site/corpus.mjs). Design pages,
+   feature matrices, requirements, decisions and development records go to
+   the handbook. A listing in the book alone does not ensure a manual page.
+   The build generates the catalog, `docs/SUMMARY.md`, Markdown exports,
+   `llms.txt` and search indexes. Edit their inputs.
+5. Link the issue, relevant requirements and decisions in the pull request.
+   Identify the affected guide and report what you ran, observed or skipped.
 
 ## Example of a trace
 
-Run the [guide checks](../testing/guide-checks.md) to compile the independent
-examples and retain a revision-specific log of the Play tests.
+For a change to undo after Play, start with the
+[Stop instructions](../../docs/editor/projects-and-scenes.md#play-pause-and-stop).
+Compare the default and the point at which the command expires with
+[REQ-EDITOR-262](../../docs/requirements/editor/REQ-EDITOR-262.md).
+The [Play checks](../testing/guide-checks.md#play-and-stop) connect the issue,
+decisions and tests to the observations still needed in the editor.
 
-A user asks how to undo edits made while playing in the Viewport. Explain the default
-and the point at which the undo command expires in the guide. The handbook should
-show how a reviewer can check that answer.
+## Screenshots and comparisons
 
-- [Issue #920](https://github.com/100vibez/vibe-game-engine/issues/920) and
-  [PR #952](https://github.com/100vibez/vibe-game-engine/pull/952) identify the work.
-- [ADR-0115](../../docs/decisions/ADR-0115-changes-to-a-scene-reach-the-running-game.md)
-  records the direction. [ADR-0120](../../docs/decisions/ADR-0120-the-edit-message-and-what-stop-does-with-edits.md)
-  describes the history during Play. Its original status mentions acceptance on merge.
-  Check adoption against the PR before treating that field as a definitive state.
-- [REQ-EDITOR-262](../../docs/requirements/editor/REQ-EDITOR-262.md) defines the criteria.
-  [Live edits](../../crates/vibe-editor/tests/play_game/live_edits.rs) checks retention,
-  undo, the effect of a later change and opting out. [Preferences](../../crates/vibe-editor/src/preferences/play.rs)
-  and the [top bar tests](../../crates/vibe-editor/tests/top_bar.rs) cover the default and control.
-- The release report needs the actual result for each criterion on the candidate.
-  A matching function name or a closed issue alone cannot establish that the check passed.
+Capture the running example or use a reviewed editor snapshot. Follow the
+[capture instructions](https://github.com/100vibez/vibe-game-engine/blob/develop/tools/docs-site/README.md#illustrate-a-guide).
+Record the revision, command or test, scene, settings, resolution, platform,
+graphics backend and source frame in the pull request so another contributor
+can reproduce it. Note crops or annotations and keep asset licences with the
+assets. For a comparison, hold the camera and scene fixed and vary one setting.
+Check the caption, alternative text and full-size image against the result.
+Check numbered callouts again after a layout change.
+
+## Check the rendered result
+
+From the repository root with mdBook, Python 3.10+ and Node 24, run
+
+```sh
+scripts/docs.sh build
+(cd tools/docs-site && npm ci && npm run build && npm test)
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/docs-site
+```
+
+- The first command builds the [Pages book](https://100vibez.github.io/vibe-game-engine/)
+  in `target/book` and checks source links and rendered local links and anchors.
+  Inspect affected book chapters there.
+- Open the [split preview](http://127.0.0.1:8000/). Follow links from the
+  reader's starting page, including saved fragments and links between collections.
+  Check external targets, search, Markdown downloads, phone layout, keyboard
+  navigation and reading without scripts. On moves, check the old URL too.
+- For changed examples, follow the [guide checks](../testing/guide-checks.md)
+  and run the affected task. Record what you saw separately from compilation.
+  Use the [Worker preview](workers-deployment.md#build-the-development-pair-locally)
+  to check host routing and matching rustdoc.
 
 ## Publication contract
 
-The [renderer proposal](../../docs/decisions/ADR-0134-documentation-builds.md) describes the trial.
-Use one stable logical identifier per guide, independent of title and filename. Keep
-REQ and ADR identifiers and reject ambiguous references. Generate backlinks from
-declared links. Preserve a replacement link for a superseded record.
+[Documentation candidates](../../.github/workflows/docs-preview.yml) builds
+both collections on pull requests and pushes to `develop`. Pull request
+artifacts are for review only. The [development workflow](../../.github/workflows/docs-next.yml)
+publishes the pair automatically when `DOCS_NEXT_AUTO` is true and CI and
+candidate checks pass for the same push. Compare the
+[manual revision](https://docs-next.vibe-engine.com/revision.txt) and
+[handbook revision](https://dev-next.vibe-engine.com/revision.txt) with the
+expected commit. Follow the [Workers runbook](workers-deployment.md) for
+deployment and recovery. The [Pages book](docs-delivery.md) has its own workflow
+and rollback procedure.
 
-- **Manual** starts with a first 2D and 3D game, editor projects and shipping.
-  Follow with concepts, task guides, formats, troubleshooting, API and migrations.
-  A user must be able to finish a task without opening engineering records.
-- **Handbook** starts with the subsystem map and release gaps. Link to requirements,
-  decisions, designs, verification, delivery, process and research. Make archive search
-  opt-in. Keep the handbook local or in CI artifacts until its readership is decided.
-  Separate indexes alone cannot enforce access restrictions.
-- **Agents** get a versioned `llms.txt`, a task index and clean Markdown from the
-  same inputs as the reader. Include exact URLs, revision, prerequisites, argument
-  list, side effects, expected result and whether the example was compiled or observed.
-  Keep contributor instructions and internal evidence out of the public output.
-- **Versions** use `next/` for develop and immutable version paths for tags. Include
-  matching rustdoc. Introduce `stable/` only on the first approved release. Resolve
-  a version switch by logical ID, with an explicit unavailable result if absent.
+## Before a release
 
-## Before changing the published site
+Treat `next` as development work. List only deployed versions in the
+[version selector](https://github.com/100vibez/vibe-game-engine/blob/develop/tools/docs-site/README.md#find-a-record-or-switch-versions).
+Check that a switch finds the same guide or reports it unavailable.
 
-1. Build both outputs in clean directories from explicit inputs. Check every old route
-   and heading under the configured Pages prefix. For a moved page provide an equivalent
-   guide or a reviewed transition notice. Decide whether existing requirement links
-   can go to a public handbook before redirecting them.
-2. Crawl the built files and check local targets and anchors. Inspect HTML, search,
-   scripts, raw downloads and feeds for material from the wrong audience. Exercise
-   keyboard navigation, small screens and reading with scripts disabled.
-3. Ask a reader and an agent to run a sample, add a 2D collider and recover edits
-   after Play. Check that the instructions work at the selected version. Verify
-   the actual rendered result separately from compilation.
-4. At G6 join the reviewed release scope to each criterion and target. Record the
-   revision, operating system, backend, features, check result and durable artifact
-   location. Pending scope or missing, stale, skipped or failing required evidence
-   blocks promotion. Give exclusions a reason and show the behaviour is outside
-   the delivered contract.
-5. Rehearse restoring the previous site and search index. Publish immutable files,
-   verify them, then change the stable pointer. Retire the old build only after a
-   successful cutover and rollback rehearsal.
+Follow [release readiness](sdlc.md#46-integration) and the
+[first release rehearsal](../releases/1.0/rehearsal.md). Compare the changelog
+and migration steps with the reviewed scope. Run the getting-started, packaging
+and upgrade instructions on each included target. Check the
+[strict evidence report](../releases/README.md#collect-results) for fresh
+results per criterion and target. Recheck the final SHA across packages,
+guides, API documentation and retained evidence after any merge.
+Rehearse rollback and retain both versions beyond the CI artifact lifetime.
+Production publication awaits maintainer approval. A tag alone does not deploy it.
