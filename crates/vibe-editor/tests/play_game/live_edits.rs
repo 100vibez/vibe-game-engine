@@ -7,13 +7,14 @@
 use std::time::{Duration, Instant};
 
 use egui_kittest::kittest::Queryable;
+use glam::Vec3;
 use serde_json::{json, Value};
 use tempfile::TempDir;
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_editor::session::{EditorSession, NoticeLevel, PlayState, UNDO_PLAY_CHANGES};
 use vibe_editor::shell::EditorShell;
-use vibe_scene::{ComponentData, SceneDocument, SceneEdit};
+use vibe_scene::{ComponentData, EntityEdit, SceneDocument, SceneEdit};
 
 use super::viewport::{play_in_viewport, EDITS};
 use super::{has, root_of, session_playing_with, wait_until, PATIENCE};
@@ -255,6 +256,44 @@ fn req_editor_262_the_edit_menu_takes_back_the_changes_of_the_play() {
     ));
 }
 
+/// How many entities `edit` adds, removes and changes.
+fn counts(edit: &SceneEdit) -> (usize, usize, usize) {
+    (edit.added.len(), edit.removed.len(), edit.changed.len())
+}
+
+/// The changes of an edit that moves the entity `id` to `position`, and changes nothing else.
+fn moving(id: Uuid, position: Vec3) -> Vec<EntityEdit> {
+    let only = EntityEdit {
+        id,
+        position: Some(position),
+        ..Default::default()
+    };
+    vec![only]
+}
+
+/// Checks the six edits of the creation of `new` at `created`, its move to `moved`, two Undo
+/// and two Redo: one edit for each step, in their order, each about `new` alone, with the
+/// place that the step gives it.
+fn assert_steps_reach_the_game(got: &[SceneEdit], new: Uuid, created: Vec3, moved: Vec3) {
+    assert_eq!(got.len(), 6, "one edit for each step: {got:?}");
+    let (add, remove, change) = ((1, 0, 0), (0, 1, 0), (0, 0, 1));
+    let order = [add, change, change, remove, add, change];
+    let kinds: Vec<_> = got.iter().map(counts).collect();
+    assert_eq!(kinds, order, "the remove before the add again: {got:?}");
+    for at in [0, 4] {
+        let entity = &got[at].added[0];
+        let place = (entity.id, entity.transform.position);
+        assert_eq!(place, (new, created), "added as it was created: {got:?}");
+    }
+    assert_eq!(got[3].removed, [new], "the creation's undo: {got:?}");
+    let changes = [1, 2, 5].map(|at| got[at].changed.clone());
+    let expected = [moving(new, moved), moving(new, created), moving(new, moved)];
+    assert_eq!(
+        changes, expected,
+        "the move, its undo and its redo: {got:?}"
+    );
+}
+
 #[test]
 fn req_editor_266_redo_after_a_creation_reaches_the_game_for_the_same_id() {
     let dir = TempDir::new().expect("temp dir");
@@ -262,7 +301,8 @@ fn req_editor_266_redo_after_a_creation_reaches_the_game_for_the_same_id() {
     let mut session = play_in_viewport(session);
     assert!(session.create_entity("New"));
     let document = session.active_document().expect("a scene");
-    let new = document.entities.last().expect("the new entity").id;
+    let entity = document.entities.last().expect("the new entity");
+    let (new, created) = (entity.id, entity.transform.position);
     assert!(session.set_entity_transform(new, Transform::from_xyz(1.0, 2.0, 3.0), None));
 
     for _ in 0..2 {
@@ -289,10 +329,20 @@ fn req_editor_266_redo_after_a_creation_reaches_the_game_for_the_same_id() {
     assert_eq!(added, [new, new], "the creation and its redo: {got:?}");
     let removed: Vec<Uuid> = got.iter().flat_map(|e| e.removed.iter().copied()).collect();
     assert_eq!(removed, [new], "the creation's undo: {got:?}");
+    let moved = Vec3::new(1.0, 2.0, 3.0);
+    assert_steps_reach_the_game(&got, new, created, moved);
     let document = session.active_document().expect("a scene");
     assert!(
         document.get_entity(new).is_some(),
         "the same entity is back"
+    );
+    let place = document
+        .get_entity(new)
+        .map(|entity| entity.transform.position);
+    assert_eq!(
+        place,
+        Some(moved),
+        "the editor has it where the game was told"
     );
     assert!(session.stop());
 }
