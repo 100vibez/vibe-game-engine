@@ -24,14 +24,16 @@ pub struct Skybox {
     pub picture: Option<String>,
     /// Angle in degrees by which the picture is turned to the left, around the vertical axis.
     pub rotation: f32,
-    /// Factor for the brightness of the sky and of its light. Without a picture, of the sky
-    /// of a clear day; with a picture and no `illuminance`, the luminance in cd/m² of a value
-    /// of 1 in the picture.
+    /// Brightness factor for the sky and its light, applied after any calibration
+    /// by [`illuminance`](Self::illuminance). Defaults to 1. For an uncalibrated
+    /// picture, this is the luminance in cd/m² of a pixel with value 1.
     pub intensity: f32,
-    /// With a picture: the illuminance in lux that the sky gives a horizontal surface, without
-    /// its sun. The picture is scaled to it, and its sun is cut off, because the scene's
-    /// directional light is the sun. 0 leaves the values of the picture as they are. A clear
-    /// sky gives 10,000 to 25,000 lux with a sun high in the sky (ADR-0040).
+    /// Target illuminance in lux on a horizontal surface from an HDR picture
+    /// without its sun. If this and the measured illuminance are positive, the
+    /// renderer clips the sun and scales the picture to the target before applying
+    /// [`intensity`](Self::intensity). Zero (the default) skips calibration.
+    /// The built-in sky ignores this field. See
+    /// [Light Units and Exposure](https://docs-next.vibe-engine.com/rendering/light-units).
     pub illuminance: f32,
 }
 vibe_core::component!(Skybox);
@@ -70,7 +72,7 @@ impl Skybox {
         self
     }
 
-    /// Scales the picture to give a horizontal surface `lux`, without its sun.
+    /// Sets the target [illuminance](Self::illuminance) of an HDR picture in lux.
     #[must_use]
     pub fn with_illuminance(mut self, lux: f32) -> Self {
         self.illuminance = lux;
