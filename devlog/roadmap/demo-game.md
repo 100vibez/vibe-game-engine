@@ -167,8 +167,13 @@ All scenes, with real content.
   (#930); both are closed.
 - **Pictures of the levels, issue #660.** `demo/game/tests/pictures.rs` draws each level from
   a fixed view, as the game draws it, and compares a small version of the picture with the one
-  kept in `demo/game/tests/pictures/`. It needs the fetched content and a GPU, so it is run by
-  hand (`-- --ignored`) and not in CI; `make_the_pictures` makes the kept pictures again.
+  kept in `demo/game/tests/pictures/`. The comparison needs the fetched content and a GPU.
+  The `Full tests` workflow skips it because CI does not fetch the demo content. After a level or
+  rendering change, run `python3 scripts/fetch_demo_content.py` and
+  `cargo test -p vibe-demo --test pictures -- --ignored`. Inspect the images in
+  `target/demo-pictures/`. For an intended change, set `VIBE_UPDATE_DEMO_PICTURE` to the view
+  name (for example, `room`) for one run to replace only that picture. Run the comparison
+  again with the variable unset.
 - **Check:** the whole game is played from the main menu to the end by recorded input in CI,
   and each level has a picture compared with a stored one.
 
