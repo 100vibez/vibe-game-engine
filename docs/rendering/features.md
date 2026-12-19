@@ -1,5 +1,7 @@
 # Features and slots
 
+> **Historical plan for ADR-0010.** The snapshots, names and proposals below describe the implementation work in December 2026. For current choices, see the [Feature Matrix](feature-matrix.md), [configuration defaults](overview.md#choosing-effects) and [pass order](overview.md#order-of-passes).
+
 How steps 4 to 6 of [ADR-0010](../decisions/ADR-0010-borders-in-the-renderer.md) are built: the trait of a feature, the slots with their settings, the shader of surfaces cut along the slots, a game's own features, and the order of the work. The ADR decided the shape and left the names "to the first pull request that adds it". This page settles them before the code, so that the pull requests only carry them out.
 
 It serves REQ-RND-029 (each job has a slot, chosen by a setting with a default) and prepares REQ-RND-030 (a game adds its own feature), which is step 6.
@@ -72,7 +74,7 @@ Each version has its settings as a value of its own, inside the setting of its s
 
 ## The slots
 
-The order is fixed and written in one place. The setting of each slot is an enum: one variant for each version of the engine, with its settings. "None" is a version like any other: it adds no pass and costs nothing. A variant for a game's own version comes with step 6 (REQ-RND-030), together with the named points between slots.
+The table below records the proposed slots, including later additions. The renderer defines the order in `FrameFeatures::in_order`. The setting of each slot is an enum: one variant for each version of the engine, with its settings. "None" is a version like any other: it adds no pass and costs nothing. A variant for a game's own version comes with step 6 (REQ-RND-030), together with the named points between slots.
 
 | # | Slot | Setting | Versions | Reads | Makes |
 |---|---|---|---|---|---|
@@ -400,5 +402,7 @@ REQ-RND-031 applies to every pull request: the engine's own frames do not change
 - **Several views in one frame.** REQ-RND-030 leaves them out.
 
 ## Open questions
+
+The [project defaults](overview.md#choosing-effects) now answer the original question below.
 
 - **The default frame.** This page keeps today's defaults, so that nothing changes. Whether a game should get shadows, ambient occlusion and temporal anti-aliasing without asking is for the maintainer, after step 4, with pictures.

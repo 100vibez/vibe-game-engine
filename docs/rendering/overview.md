@@ -2,7 +2,7 @@
 
 Vibe draws scenes with a physically based renderer built on `wgpu`. A game chooses which effects to use through `RenderConfig`. The renderer then builds a list of GPU passes that contains only what is needed.
 
-[Explore Relay](#explore-relay) to fly through the opening scene and compare effects in real time.
+Use the [Feature Matrix](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/feature-matrix.md) to find settings and limits. [Explore Relay](#explore-relay) to fly through the opening scene and compare effects in real time.
 
 ## A first scene
 
@@ -20,7 +20,7 @@ fn main() {
         .build();
 
     let sun = DirectionalLight::new(Vec3::new(-0.5, -1.0, -0.3), Vec3::ONE)
-        .with_intensity(2.0)
+        .with_intensity(2.0) // lux
         .with_shadows(true);
     scene
         .spawn("Sun")
@@ -53,37 +53,38 @@ fn main() {
 
 ## Choosing effects
 
-The configuration has one field for each job of the frame. Each field chooses one of the engine's versions of that job, and the version holds its settings. "None" is a version like any other: it costs nothing. Only `Surface::None` adds a small pass, which clears the picture. By default every effect is off.
+Each field in `RenderConfig` selects a rendering technique and its settings.
+A game that starts from `RenderConfig::default()` gets the middle column.
+The editor creates `Config/Rendering.json` with `RenderChoices::for_new_project()`.
+The last column shows what those choices produce.
 
-| Field | Versions | Default |
+| Field and choices | Code default | New project |
 |---|---|---|
-| `sun_shadows` | `Cascades(CsmConfig)`: shadow maps of the sun in cascades. `None` | `None` |
-| `lamp_shadows` | `SharedMaps { resolution }`: shadow maps of point and spot lights. `None` | `None` |
-| `contact_shadows` | `ScreenSpace(ContactShadowSettings)`: short shadows where objects touch. They show only with `sun_shadows`. `None` | `None` |
-| `occlusion` | `ScreenSpace(SsaoSettings)`: darkens corners and crevices. `None` | `None` |
-| `indirect_light` | `Probes`: light from the sky only where it can reach, and light that bounces. See [Image-Based Lighting](ibl.md#indirect-light). `SkyOnly` | `SkyOnly` |
-| `reflections` | `ScreenSpace(SsrSettings)`: reflects objects that are visible on screen. `SkyOnly` | `SkyOnly` |
-| `surface` | `Deferred`, `Forward`. See below. `None`: no solid objects and no sky. See [A 2D game](#a-2d-game) | `Deferred` |
-| `background` | The colour behind everything when `surface` is `None` | Black |
-| `transparent` | `SortedBlended`, `None` | `SortedBlended` |
-| `smoothing` | `Temporal`: temporal anti-aliasing. `Fast(FxaaSettings)` for fast anti-aliasing. `FixedView(FixedView)` for [fixed-size pixel art](sprites.md#a-view-of-a-fixed-size). `None` | `None` |
-| `local_exposure` | `BilateralGrid(LocalExposureSettings)` for [bright regions](post-processing.md#local-exposure), or `None` | `None` |
-| `exposure` | `Adapting(AutoExposure)`: adapts the brightness to the scene. See [Post-Processing](post-processing.md#automatic-exposure). `Fixed` | `Fixed` |
-| `bloom` | `Glow(BloomSettings)`: glow around very bright areas. `None` | `None` |
-| `tonemapping` | `None`, `Reinhard`, `ACES`, `Filmic`, `AgX`: the curve that converts HDR colours for the display | `ACES` |
+| `surface` — `Deferred`, `Forward` or `None` | `Deferred` | `Deferred` |
+| `background` — sRGB colour with `Surface::None` | Black | Black |
+| `transparent` — `SortedBlended` or `None` | `SortedBlended` | `SortedBlended` |
+| `aerial_perspective` — `Volume(AirVolumeSettings)` or `None` | `Volume` | `Volume` |
+| `sun_shadows` — `Cascades(CsmConfig)` or `None` | `None` | High cascades |
+| `lamp_shadows` — `SharedMaps { resolution }` or `None` | `None` | High shared maps |
+| `contact_shadows` — `ScreenSpace(ContactShadowSettings)` or `None` | `None` | `ScreenSpace` |
+| `occlusion` — `ScreenSpace(SsaoSettings)`, `Custom(GameFeature)` or `None` | `None` | Medium SSAO |
+| `indirect_light` — `Probes` or `SkyOnly` | `SkyOnly` | `Probes` |
+| `reflections` — `ScreenSpace(SsrSettings)` or `SkyOnly` | `SkyOnly` | Medium SSR |
+| `smoothing` — `Temporal`, `Fast(FxaaSettings)`, `FixedView(FixedView)` or `None` | `None` | `Temporal` |
+| `exposure` — `Adapting(AutoExposure)` or `Fixed` | `Fixed` | `Fixed` |
+| `local_exposure` — `BilateralGrid(LocalExposureSettings)` or `None` | `None` | `BilateralGrid` |
+| `bloom` — `Glow(BloomSettings)` or `None` | `None` | `Glow` |
+| `tonemapping` — `None`, `Reinhard`, `ACES`, `Filmic` or `AgX` | `ACES` | `ACES` |
+| `output` — scale and exposure in stops | 1×, 0 stops | 1×, 0 stops |
+| `debug` — [debug views](post-processing.md#debug-views) | Off | Off |
+| `added` — [game features](#order-of-passes) | Empty | Empty |
 
-The settings of a version are inside it. A change takes effect while the game runs.
-
-| Settings | Of | Examples |
-|---|---|---|
-| `CsmConfig` | The shadow maps of the sun | `cascade_count`, `shadow_distance`, `cascade_resolution`, `depth_bias`, `pcf_kernel_size` |
-| `resolution` of `SharedMaps` | The shadow maps of point and spot lights | |
-| `ContactShadowSettings` | Contact shadows | `max_distance`, `thickness`, `steps`, `intensity` |
-| `SsaoSettings` | Ambient occlusion | `radius`, `thickness`, `intensity`, `slices`, `steps`, `half_resolution` |
-| `SsrSettings` | Reflections on the screen | `max_distance`, `max_steps`, `roughness_threshold`, `half_resolution`, `intensity` |
-| `BloomSettings` | Bloom | `threshold`, `intensity`, `knee`, `mip_levels` |
-| `FxaaSettings` | Fast anti-aliasing | `quality`, `edge_threshold`, `subpixel_quality` |
-| `AutoExposure` | The automatic exposure | `lowest`, `highest`, `speed_to_bright`, `speed_to_dark` |
+`RenderChoices::apply_to` preserves the game's `output`, `debug` and `added`.
+Aerial perspective makes distant surfaces fade into the air of the [clear sky](ibl.md#the-sky).
+It has no effect with an HDR sky picture.
+Set `config.aerial_perspective` to `AerialPerspective::None` to switch it off.
+To change how finely the renderer samples the air, adjust `columns`, `rows`,
+`slices` and `steps` in `AirVolumeSettings`.
 
 A quality tier (`Low`, `Medium`, `High` or `Ultra`) gives a ready set of values:
 
@@ -104,22 +105,16 @@ config.bloom = Bloom::Glow(BloomSettings {
 });
 ```
 
-The fields `enabled` inside these settings, and `jitter_enabled` and `debug_mode` of `SsrSettings`, are set by the renderer.
+Select a version to enable an effect. For SSR, the renderer sets
+`jitter_enabled` from temporal smoothing and `debug_mode` from `debug.ssr_debug_mode`.
+Use `output.scale` to render at a fraction or multiple of the window size.
+Each extra stop of `output.exposure` doubles the brightness.
 
-Temporal anti-aliasing and indirect light have no settings yet.
-
-`config.output` controls the final image:
-
-| Field | Default | Meaning |
-|---|---|---|
-| `scale` | `1.0` | Size of the rendered image relative to the window |
-| `exposure` | `0.0` | Brightness in stops. `1.0` is twice as bright |
-
-`config.surface` chooses how solid objects are shaded. `Deferred` is the default: the surface of each pixel is stored first, and the light is computed once. `Forward` computes it while objects are drawn. The picture does not change.
+`config.surface` chooses how solid objects are shaded. `Deferred` is the default: the surface of each pixel is stored first, and the light is computed once. `Forward` computes it while objects are drawn. Both use the same [shading model](pbr-pipeline.md#shading-model).
 
 ## A 2D game
 
-`RenderConfig::for_2d()` is the frame of a game without 3D objects: `surface`, `transparent` and `tonemapping` are `None`, and everything else is as in the default frame. The frame has two passes: one clears the picture and the depth, and one brings the picture to the screen.
+`RenderConfig::for_2d()` is the frame of a game without 3D objects: `surface`, `transparent`, `aerial_perspective` and `tonemapping` are `None`, and everything else is as in the default frame. An empty frame clears the picture and depth and displays the background.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -159,32 +154,30 @@ fn brighten(keyboard: Res<Keyboard>, mut config: ResMut<RenderConfigResource>) {
 }
 ```
 
-Changing `tonemapping` or `exposure` is cheap. Any other change rebuilds the passes, which can cause a visible pause.
+Every change rebuilds the frame. Features that keep the same version
+reuse their passes and receive the new settings.
 
 ## Order of passes
 
-1. Shadow maps: the sun's, if something in them changed, then those of point and spot lights
-2. Indirect light, if it is on: rays are sent, and the probes that need it are updated
-3. Depth and the surface of each pixel: normals, roughness, reflectance, colour and glow. With `Surface::Forward`, only depth, and the surface if SSAO or SSR needs it. With `Surface::None`, this pass only clears the depth and the picture, and passes 7 and 8 are left out
-4. Motion of the camera and of objects, if TAA is on
-5. Depth pyramid, if SSR, SSAO or contact shadows need it
-6. SSAO
-7. Sky
-8. Light on opaque objects
-9. SSR
-10. Transparent objects, from back to front. After them the [sprites](sprites.md) and then the texts in the world, each from the first one on
-11. TAA
-12. Scaling to the size of the window, if the render size is another
-13. Automatic exposure: the brightness of the picture is measured
-14. Bloom
-15. Tone mapping
-16. FXAA
+The renderer runs only the work the frame needs. A game can add its own
+`GameFeature` through `config.added` at the three points below.
 
-Passes 7 to 11 draw at the render size, which is the size of the window times `output.scale`. Passes 13 to 16 work at the size of the window. When `scale` is 1, both sizes are the same and pass 12 is left out.
+1. Draw shadow maps for the sun, then for point and spot lights.
+2. Update indirect light probes, reflection probes and the air volume.
+3. Draw depth and surface data for solid objects. With `Surface::None`, clear the background and depth instead.
+4. Compute motion and the depth pyramid when requested.
+5. Apply built-in or custom ambient occlusion and prepare contact shadows if sun shadows are enabled.
+6. For deferred shading with probe volumes, sample the volume light. Draw the sky and light solid surfaces.
+7. Run game features at `AfterSolid`, then screen-space reflections.
+8. Draw transparent objects from back to front, then [sprites](sprites.md) and world text.
+9. Run game features at `BeforeToneMapping`, apply temporal smoothing and scale to the display size.
+10. Measure automatic exposure, then local exposure. Apply bloom and draw debug views.
+11. Map HDR colours for the display and run game features at `AfterToneMapping`.
+12. Apply FXAA if selected. Otherwise copy the result to the display.
 
-With `Smoothing::FixedView` the render size is that of the view, such as 320 × 180, in every window, and pass 12 shows it as large as whole pixels allow, with the nearest pixel and a border around it ([A view of a fixed size](sprites.md#a-view-of-a-fixed-size)). `output.scale` has to be 1 then.
-
-Passes 7 to 14 work on an HDR image in `Rgba16Float`. TAA keeps its history in `Rgba32Float`. Tone mapping converts the image for the display.
+The renderer scales the image after temporal smoothing only when the two sizes differ.
+With [a fixed view](sprites.md#a-view-of-a-fixed-size), keep `output.scale` at 1.
+The renderer enlarges each pixel by a whole factor and fills the border.
 
 ## Times of the passes
 
@@ -208,6 +201,8 @@ fn show_times(state: Res<RenderState>, mut overlay: ResMut<DebugOverlay>) {
 
 ## Further reading
 
+- [Light Units and Exposure](light-units.md) explains how to set up daylight and expose the camera.
+- [Sprites](sprites.md), [Sheets and Frame Lists](sheets.md) and [Tile Maps](tile-maps.md) cover 2D scenes.
 - [Rendering Basics](basics.md): cameras, meshes and the transform hierarchy
 - [PBR Pipeline](pbr-pipeline.md): lights and how surfaces are shaded
 - [Materials](materials.md): surface properties and textures

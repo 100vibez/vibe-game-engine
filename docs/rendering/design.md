@@ -1,10 +1,8 @@
 # Renderer Design
 
-> **Status: accepted** on 2026-12-03. This page describes the renderer that Vibe should grow into. It is not what the engine does today: for that, see the [rendering status](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/status/rendering.md), and the [Rendering Overview](overview.md) for how to use it.
+> **Accepted on 2026-12-03.** This design sets targets and the order of work. For available features, see the [Feature Matrix](feature-matrix.md). The [roadmap](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/roadmap/render-engine.md) tracks progress.
 
 The page is the shared picture behind the rendering work. Requirements say what must be true, decision records say why a choice was made, and issues track the work. Each of them should be a step towards this design. If one does not fit, either it or this page has to change.
-
-> **Under review.** The techniques named on this page were chosen without comparing sources. The [survey of 2026-12-03](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/rendering-survey-2026-12-03.md) checked them against published work. [How a technique is chosen](#how-a-technique-is-chosen) lists which are confirmed and which are open.
 
 ## Goal
 
@@ -38,16 +36,16 @@ The same scene is also measured in other engines on the same machine. The aim is
 
 The reference scene does not test every kind of size. These targets are measured with generated scenes, at 2560×1440 and 60 frames per second on a mid-range desktop graphics card. They are adjusted after the first measurements.
 
-| What | Today | Target |
-|---|---|---|
-| Objects in the scene | 10,000 take 8.5 ms per frame on an Apple M5, with all effects. More were not measured | 100,000 |
-| Objects visible at once | Invisible ones are skipped | 10,000, with at most 2 ms of CPU time for the renderer |
-| Lights that reach the visible area | 1,024 take 1.1 ms at 1920×1080 on an Apple M5 | 1,000 |
-| Views per frame | One camera | Any number: split screen, mirrors, editor viewports, probes |
-| Loading during play | On the main thread, while the frame waits | In the background, with a fixed time and memory budget |
-| Pauses when something new appears | Passes and shaders are created when first needed | None longer than one frame |
+| What | Target |
+|---|---|
+| Objects in the scene | 100,000 |
+| Objects visible at once | 10,000, with at most 2 ms of CPU time for the renderer |
+| Lights that reach the visible area | 1,000 |
+| Views per frame | Any number: split screen, mirrors, editor viewports, probes |
+| Loading during play | In the background, with a fixed time and memory budget |
+| Pauses when something new appears | None longer than one frame |
 
-Values without another source come from the [assessment of 2026-12-03](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/renderer-assessment-2026-12-03.md), on an Apple M5.
+The original measurements are in the [assessment of 2026-12-03](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/renderer-assessment-2026-12-03.md) on an Apple M5.
 
 ## What stays and what changes
 
@@ -131,19 +129,11 @@ Rules for these borders:
 
 The borders above say where a technique can be replaced. Which one is used is decided by a study, as [ADR-0005](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0005-choosing-rendering-techniques.md) demands: published work first, then at least two candidates, then a comparison with a path-traced reference, then the code. Our own ideas start from the best published result and have to beat it in the same comparison.
 
-| Choice on this page | State |
-|---|---|
-| Data that stays on the GPU, materials by number | Confirmed |
-| Temporal anti-aliasing on HDR, upscaling, motion of objects | Built, except upscaling: a smaller picture is scaled to the display after TAA with a bilinear filter |
-| Physical light units, automatic exposure | Confirmed. Automatic exposure is built |
-| Solid objects are lit once for each pixel (deferred) | Built, see [ADR-0006](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0006-light-and-frame.md). Comparing it with a visibility buffer is **open** |
-| Stable cascades for the sun, kept between frames | Built, see ADR-0006. Comparing them with virtual pages is **open** |
-| Atlas and clusters for other lights | Confirmed as a base. **Open** as the way to 1,000 lights with shadows |
-| Ambient occlusion | Decided by its [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-ambient-occlusion.md). Motion is not measured yet |
-| Reflections in screen space | **Open** in their details |
-| Probes for indirect light | Built, see ADR-0006. Comparing them with caches of light on the screen is **open** |
-| Shading models | Incomplete: occlusion of specular light is missing. Rough surfaces keep their energy |
-| Area lights, physical atmosphere, refraction, HDR displays | **Open.** They belong to the design, and no source was studied yet |
+See the [original comparison](https://github.com/100vibez/vibe-game-engine/blob/dc7f532687f6422e025ce667a0ef44f691c1dd52/docs/rendering/design.md#how-a-technique-is-chosen)
+and the [survey of 2026-12-03](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/rendering-survey-2026-12-03.md)
+for the research behind the design. Later decisions include
+[physical lighting](../decisions/ADR-0040-light-in-physical-units.md) and
+[aerial perspective](../decisions/ADR-0072-aerial-perspective.md).
 
 ## Render scene
 
@@ -204,7 +194,7 @@ The graph can measure every pass, because it is the one that starts them.
 
 A feature is a piece of the picture that can be switched on and off: shadows, ambient occlusion, fog, a game's own outline effect. The engine's effects and those of a game use the same interface.
 
-This sketch shows the idea. The interface, the slots that the engine's own features fill, and the steps to get there are in [ADR-0010](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0010-borders-in-the-renderer.md). By that decision, this half of step 5 comes before steps 3 and 4. How step 4 is built, with the names, is on [Features and slots](features.md).
+This sketch shows the idea. The interface, the slots that the engine's own features fill, and the steps to get there are in [ADR-0010](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/decisions/ADR-0010-borders-in-the-renderer.md). The feature interface in step 5 of this design precedes steps 3 and 4. [Features and slots](features.md) records the implementation plan for parts 4–6 of ADR-0010.
 
 ```rust,ignore
 /// A part of the picture that adds passes to a view.
@@ -227,6 +217,8 @@ trait RenderFeature {
 - Removing a feature removes all of its cost.
 
 ## A frame of the main view
+
+This is the target frame. The [overview](overview.md#order-of-passes) gives the order a game uses.
 
 ```text
  1  Upload changes, skinning                                        compute
@@ -265,7 +257,7 @@ The render scene, with its tables of meshes, materials and textures, is also wha
 - **Direct light.** Lights are in a table of any length, sorted into clusters. Units are physical: lux for the sun, lumen for lamps. Exposure adapts to the scene.
 - **Area lights.** Lamps have a size: rectangles, discs and tubes. Their highlights have the shape of the lamp, which a point cannot give, and their shadows get softer with the distance.
 - **Shadows.** The sun has stable cascades. All other shadow maps share one atlas, where a light gets space according to its size on the screen. Maps are drawn only when something in them changes.
-- **Indirect light.** Today, a grid of light probes measures it with rays. The goal is layers that each improve on the one before: sky, reflection probes, a grid of light probes that can be baked or updated during play, and screen-space effects for the details.
+- **Indirect light.** The goal is layers that each improve on the one before: sky, reflection probes, a grid of light probes that can be baked or updated during play, and screen-space effects for the details.
 - **Atmosphere.** The sky is computed from the sun and the air, so that it fits every time of day. It also lights the scene and colours what is far away. A sky picture stays possible.
 - **Ray tracing** is optional. In `wgpu` it is experimental. It works on Vulkan, Metal and DirectX 12 if the GPU has it, and not on the web. It can replace shadows, reflections or indirect light behind their borders. No part of the picture may depend on it.
 
@@ -341,8 +333,6 @@ What a machine offers is sorted into three levels:
 - The targets on this page are for the full level. The base level never holds it back: a faster way may be added above it.
 - The base level can be chosen on a desktop machine. CI draws the picture tests with it, so that it keeps working before there is a web version.
 - New code does not wait for files or for the GPU on the main thread, and reads files only through the asset loader. A browser allows neither.
-
-Today's renderer is close to the base level. The only feature it asks for is compressed textures in the BC formats, where the GPU has them. The only limit it raises is the number of bind groups, because it uses seven.
 
 **Consoles** are not possible with `wgpu` today. Keeping `wgpu` inside the GPU scene and the frame graph leaves that door open, but it is not a goal.
 
