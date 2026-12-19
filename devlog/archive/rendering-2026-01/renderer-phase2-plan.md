@@ -1,5 +1,8 @@
 # Vibe Renderer Phase 2+ Comprehensive Plan
 
+> **Historical record.** The targets, estimates and file paths belong to the January 2026 plan.
+> Follow the [current rendering roadmap](../../roadmap/render-engine.md). [January 2026 collection](README.md)
+
 **Version:** 1.0
 **Created:** January 2026
 **Branch:** `feature/renderer-phase2`

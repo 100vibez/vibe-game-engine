@@ -1,5 +1,8 @@
 # IBL GPU Migration - COMPLETED
 
+> **Historical record.** The timings compare the two implementations tested in January 2026.
+> See [how the GPU lights the scene from the sky today](../../docs/rendering/ibl.md). [Archive index](README.md)
+
 **Completion Date:** January 2, 2026
 
 ## Summary

@@ -1,5 +1,8 @@
 # Phase G: Dialog System
 
+> **Historical record.** These dialogs used the retired `vibe-ui` toolkit.
+> See [Projects and Scenes](../../docs/editor/projects-and-scenes.md) for the workflow in the egui editor. [Archive index](README.md)
+
 **Status:** ✅ Complete
 **Priority:** High
 **Completed:** January 2026

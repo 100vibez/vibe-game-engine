@@ -1,5 +1,8 @@
 # SSR Implementation Analysis Report
 
+> **Historical record.** This analysis concerns a fixed defect in the January 2026 demo. The renderer has since replaced that SSR code.
+> See [how screen-space reflections work today](../../../../docs/rendering/post-processing.md#ssr). [January 2026 collection](../README.md)
+
 ## Issue Description
 
 The SSR (Screen-Space Reflections) implementation exhibits a visual artifact where reflections appear as **horizontal stretched/smeared lines** instead of proper reflections. The reflections on the floor show fragmented horizontal streaks with no coherent reflection of the scene objects above.

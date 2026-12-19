@@ -1,5 +1,8 @@
 # TAA (Temporal Anti-Aliasing) Implementation Plan
 
+> **Historical record.** The January 2026 implementation below was removed in #156. TAA has since been rebuilt.
+> See the [current settings](../../docs/rendering/post-processing.md#anti-aliasing) and [motion tests](../../docs/requirements/rendering/REQ-RND-021.md). [Archive index](README.md)
+
 ## Status: ✅ COMPLETED (January 2026)
 
 TAA is now fully functional. See [Completion Notes](#completion-notes) at the end of this document for details on the implemented solution and bugs that were fixed.

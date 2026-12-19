@@ -1,5 +1,8 @@
 # Vibe Editor Code Review: Refactoring Assessment
 
+> **Historical record.** The findings and file paths describe the January 2026 editor.
+> See [editor status](../status/editor.md) for the current architecture and known problems. [Archive index](README.md)
+
 **Date**: 2026-01-09
 **Reviewer**: Claude Code (Opus 4.5)
 **Scope**: `crates/vibe-editor/src/` - Assets system, project system, multiple scenes

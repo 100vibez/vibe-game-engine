@@ -1,5 +1,8 @@
 # Phase P: Physics Integration (Completed)
 
+> **Historical record.** The versions, feature flags and architecture path below belong to the December 2025 integration.
+> See the separate crates for [3D](../../docs/systems/physics.md) and [2D physics](../../docs/systems/physics.md#physics-in-2d). [Archive index](README.md)
+
 Rapier physics engine integration completed in December 2025.
 
 ---

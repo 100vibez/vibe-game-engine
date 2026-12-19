@@ -1,5 +1,8 @@
 # Scene Management Implementation Plan
 
+> **Historical record.** The steps and file paths implement the first phase of the [old scene proposal](scene-management-requirements.md).
+> See [how the editor handles unsaved changes today](../../docs/editor/projects-and-scenes.md#unsaved-changes). [Archive index](README.md)
+
 ## Overview
 
 This plan implements Phase 1 (Essential Workflow) from the requirements document, establishing a proper scene management workflow in the Vibe Editor.

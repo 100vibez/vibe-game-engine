@@ -1,5 +1,8 @@
 # Editor Refactoring Implementation Plan
 
+> **Historical record.** These phases address the [January 2026 review](editor-refactor-review.md) of the former editor.
+> Check [editor status](../status/editor.md) for remaining work. [Archive index](README.md)
+
 **Date**: 2026-01-09
 **Based on**: editor-refactor-review.md
 **Status**: Phase 2 Complete

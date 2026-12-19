@@ -1,5 +1,8 @@
 # Pass Implementation Plan
 
+> **Historical record.** This pass layout and division of work date from January 2026.
+> See the [current renderer design](../../../docs/rendering/design.md) and [roadmap](../../roadmap/render-engine.md). [January 2026 collection](README.md)
+
 > Status: superseded for active renderer overhaul tasks. Use
 > `devlog/roadmap/render-engine.md` as the single source of truth.
 

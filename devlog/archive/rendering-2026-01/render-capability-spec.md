@@ -1,5 +1,8 @@
 # Renderer Capability Spec (Tiered, Web-first) — v0.1 (2026)
 
+> **Historical record.** This proposal put the web first.
+> See the [current renderer design](../../../docs/rendering/design.md) for platform priorities. [January 2026 collection](README.md)
+
 ## Goals
 
 - Targets: Windows (DX12/Vulkan), Linux (Vulkan), macOS (Metal), Web (WebGPU)

@@ -1,5 +1,8 @@
 # Vibe Engine API Redesign
 
+> **Historical record.** This December 2025 plan names files that have since moved or disappeared.
+> Use the [API guide](../../docs/reference/api.md) to check exports and features. [Archive index](README.md)
+
 ## Overview
 
 This document tracks the API redesign to encapsulate 3rd party dependencies and provide high-level abstractions for game developers.

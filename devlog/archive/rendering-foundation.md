@@ -1,5 +1,8 @@
 # Rendering Foundation - COMPLETED
 
+> **Historical record.** This report covers the January 2026 renderer.
+> Start with the [rendering manual](../../docs/rendering/overview.md) and check [current capabilities](../status/rendering.md). [Archive index](README.md)
+
 **Completion Date:** January 2026
 
 ## Overview

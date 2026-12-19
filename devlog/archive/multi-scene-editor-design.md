@@ -1,5 +1,8 @@
 # Multi-Scene Editor Design
 
+> **Historical record.** This proposal describes the transition from a single scene to several open scenes.
+> See [how scene tabs work today](../../docs/editor/projects-and-scenes.md#scenes) and [their requirement](../../docs/requirements/editor/REQ-EDITOR-036.md). [Archive index](README.md)
+
 ## The Problem
 
 The current editor treats scenes as single-document:

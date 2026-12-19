@@ -1,5 +1,8 @@
 # Post-Processing Integration
 
+> **Historical record.** The demo issue and integration steps refer to an earlier rendering pipeline.
+> See [Post-Processing](../../docs/rendering/post-processing.md) for the effects and settings available today. [Archive index](README.md)
+
 **Status:** ✅ Complete
 
 **Issue:** Post-processing infrastructure exists (HDR, Bloom, Tonemapping) but is not integrated into the rendering pipeline. The `post-processing-demo` renders without any post-processing effects.

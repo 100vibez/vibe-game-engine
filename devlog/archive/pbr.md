@@ -1,5 +1,8 @@
 # Phase R: AAA Rendering Pipeline
 
+> **Historical record.** The completion marks apply to the original Phase R pipeline.
+> See the [current PBR pipeline](../../docs/rendering/pbr-pipeline.md) and [rendering status](../status/rendering.md). [Archive index](README.md)
+
 PBR rendering, lighting, shadows, IBL, and post-processing.
 
 **Status:** 🟢 COMPLETE (R.1-R.5)

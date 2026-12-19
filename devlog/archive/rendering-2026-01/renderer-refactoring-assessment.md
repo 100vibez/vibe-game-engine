@@ -1,5 +1,8 @@
 # Renderer Refactoring Assessment
 
+> **Historical record.** The findings and completion estimates apply to the January 2026 overhaul branch.
+> Check [rendering status](../../status/rendering.md) for current evidence and limitations. [January 2026 collection](README.md)
+
 **Date:** January 12, 2026
 **Branch:** `feature/renderer-phase2-overhaul`
 **Reviewer:** Claude Code
