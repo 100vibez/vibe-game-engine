@@ -18,20 +18,27 @@ const SPLIT_START: f32 = 1.0;
 /// towards the light is drawn at the beginning of the depth (`ShadowPipeline::for_sun`).
 const CASTER_DISTANCE: f32 = 100.0;
 
-/// Configuration for cascaded shadow maps.
+/// Shadow maps for the first directional light that requests shadows.
+///
+/// Select [`SunShadows::Cascades`](crate::SunShadows::Cascades) to use these settings.
+/// [`RenderConfig::default`](crate::RenderConfig::default) leaves sun shadows off.
+/// [`CsmConfig::default`] gives four 2048 × 2048 maps with a base reach of 500 m.
+/// See [Shadows](https://docs-next.vibe-engine.com/rendering/shadows) for the quality tiers.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CsmConfig {
-    /// Number of cascades to use (1-4).
+    /// Number of cascades, up to four. Zero disables the maps.
     pub cascade_count: u32,
-    /// Distance from the camera up to which there are shadows.
+    /// Base reach in metres. The engine takes the smaller of this and
+    /// [`DirectionalLight::shadow_distance`](crate::DirectionalLight::shadow_distance)
+    /// before adjusting the reach for distant or orthographic cameras.
     pub shadow_distance: f32,
     /// How the distance is shared out. With 0, all cascades reach equally far beyond the
     /// one before. With 1, each reaches a fixed factor further.
     pub split_lambda: f32,
-    /// Size of each shadow map.
+    /// Width and height of each square map in pixels. Defaults to 2048.
     pub cascade_resolution: u32,
-    /// Distance that surfaces are moved towards the light, in world units, so that
-    /// they do not shadow themselves.
+    /// Offset towards the light for the shadow comparison, in metres (default 0.01).
+    /// The renderer converts it to the depth units of each map to reduce self-shadowing.
     pub depth_bias: f32,
     /// Steepest surface, as depth over width, that is still handled exactly. Steeper
     /// ones can shadow themselves.
@@ -89,7 +96,7 @@ impl CsmConfig {
         }
     }
 
-    /// Creates high-quality CSM settings (default).
+    /// Creates four 2048 × 2048 cascades with a base reach of 200 m.
     #[must_use]
     pub fn high() -> Self {
         Self {

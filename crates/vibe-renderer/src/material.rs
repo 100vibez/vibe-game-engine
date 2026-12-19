@@ -51,11 +51,11 @@ pub struct Material {
     /// Controls the microsurface detail for specular reflections.
     pub roughness: f32,
 
-    /// Emissive color (RGB). Self-illumination that is not affected by lighting.
-    /// Values can exceed 1.0 for HDR bloom effects.
+    /// RGB colour of the light the surface emits. Defaults to black.
+    /// Multiply by `emissive_intensity` for luminance in cd/m² before texturing.
     pub emissive: Vec3,
 
-    /// Emissive intensity multiplier. Multiplied with emissive color for final emission.
+    /// Luminance in cd/m² for a white `emissive` colour before texturing. Defaults to 1.
     pub emissive_intensity: f32,
 
     /// Normal map strength (0.0 = flat, 1.0 = full effect).
@@ -205,7 +205,7 @@ impl Material {
     ///
     /// * `color` - The RGBA base color
     /// * `emissive_color` - The RGB emissive color (can be HDR)
-    /// * `intensity` - Emissive intensity multiplier
+    /// * `intensity` - Luminance in cd/m² for a white `emissive_color`
     ///
     /// # Example
     ///
@@ -302,7 +302,7 @@ impl Material {
         }
     }
 
-    /// Computes the final emissive color (emissive * intensity).
+    /// Returns the emitted luminance in cd/m² before applying the emissive texture.
     #[must_use]
     pub fn computed_emissive(&self) -> Vec3 {
         self.emissive * self.emissive_intensity

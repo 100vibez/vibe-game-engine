@@ -1,67 +1,38 @@
-//! Lighting components and resources for the Vibe renderer.
+//! Light components and the ambient light resource.
 //!
-//! This module provides various light types for illuminating 3D scenes:
-//!
-//! - [`DirectionalLight`] - Parallel rays from an infinitely distant source (like the sun)
-//! - [`PointLight`] - Omnidirectional light emanating from a single point
-//! - [`SpotLight`] - Cone-shaped light with configurable falloff
-//! - [`AmbientLight`] - Global illumination affecting all surfaces equally
-//!
-//! # Example
-//!
-//! ```ignore
-//! use vibe_renderer::{DirectionalLight, PointLight, AmbientLight};
-//! use glam::Vec3;
-//!
-//! // Create a sun-like directional light
-//! let sun = DirectionalLight::new(
-//!     Vec3::new(-0.5, -1.0, -0.3),
-//!     Vec3::new(1.0, 0.95, 0.8),
-//! );
-//!
-//! // Create a point light with 10 unit range
-//! let lamp = PointLight::new(Vec3::new(1.0, 0.8, 0.6), 10.0);
-//!
-//! // Set ambient lighting
-//! let ambient = AmbientLight {
-//!     color: Vec3::new(0.1, 0.1, 0.15),
-//!     intensity: 0.2,
-//! };
-//! ```
+//! See [Light Units and Exposure](https://docs-next.vibe-engine.com/rendering/light-units)
+//! and [Shadows](https://docs-next.vibe-engine.com/rendering/shadows) in the manual.
 
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-/// A directional light that casts parallel rays from an infinitely distant source.
+/// Parallel rays from a distant source such as the sun.
 ///
-/// Directional lights are commonly used to simulate sunlight or moonlight.
-/// The light direction is specified as a vector pointing from the light source
-/// toward the scene (i.e., the direction the light travels).
+/// The default light shines straight down at 1 lux. A scene without any
+/// directional, point or spot lights gets a fallback sun of π lux.
 ///
-/// # Fields
+/// For a clear day use about 100,000 lux and set the camera exposure for daylight. See
+/// [Light Units and Exposure](https://docs-next.vibe-engine.com/rendering/light-units).
 ///
-/// - `direction` - The direction the light rays travel (will be normalized)
-/// - `color` - RGB color of the light (typically in range 0.0 to 1.0)
-/// - `intensity` - Brightness multiplier for the light
-/// - `cast_shadows` - Whether this light should cast shadows
-/// - `shadow_resolution` - Shadow map resolution (512, 1024, 2048, 4096)
-/// - `shadow_bias` - Bias to prevent shadow acne artifacts
-/// - `shadow_distance` - Maximum distance from camera where shadows are rendered
+/// To cast shadows, enable cascades in
+/// [`RenderConfig::sun_shadows`](crate::RenderConfig::sun_shadows)
+/// and request shadows on the light. The renderer uses the first directional light
+/// that requests them.
 ///
-/// # Example
-///
-/// ```ignore
-/// use vibe_renderer::DirectionalLight;
+/// ```
 /// use glam::Vec3;
+/// use vibe_renderer::{CsmConfig, DirectionalLight, RenderConfig, SunShadows};
 ///
-/// // Create a warm afternoon sun with high-quality shadows
-/// let sun = DirectionalLight::new(
-///     Vec3::new(-0.3, -1.0, -0.5),
-///     Vec3::new(1.0, 0.9, 0.7),
-/// ).with_intensity(1.5)
-///  .with_shadows(true)
-///  .with_shadow_resolution(2048)
-///  .with_shadow_distance(100.0);
+/// let config = RenderConfig {
+///     sun_shadows: SunShadows::Cascades(CsmConfig::high()),
+///     ..Default::default()
+/// };
+/// let sun = DirectionalLight::new(Vec3::new(-0.3, -1.0, -0.5), Vec3::ONE)
+///     .with_intensity(100_000.0)
+///     .with_shadows(true)
+///     .with_shadow_distance(100.0);
+/// # assert!(sun.cast_shadows);
+/// # assert_ne!(config.sun_shadows, SunShadows::None);
 /// ```
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -69,42 +40,29 @@ pub struct DirectionalLight {
     /// The direction the light rays travel (should be normalized), in the local
     /// space of the entity. Rotating the entity or its parents turns the light.
     pub direction: Vec3,
-    /// RGB color of the light.
+    /// Linear RGB colour multiplied by the illuminance. Defaults to white.
     pub color: Vec3,
-    /// Brightness multiplier.
+    /// Illuminance in lux on a surface facing a white light. Defaults to 1 lux.
     pub intensity: f32,
-    /// Whether this light casts shadows.
+    /// Requests shadows from this light. Off by default. Requires
+    /// [`SunShadows::Cascades`](crate::SunShadows::Cascades).
     pub cast_shadows: bool,
-    /// Shadow map resolution (default: 2048). Common values: 512, 1024, 2048, 4096.
+    /// Stored with the light (default 2048) but has no effect on rendering.
+    /// Set [`CsmConfig::cascade_resolution`](crate::CsmConfig::cascade_resolution) instead.
     pub shadow_resolution: u32,
-    /// Shadow bias to prevent shadow acne (default: 0.002).
+    /// Stored with the light (default 0.002) but has no effect on rendering.
+    /// Set [`CsmConfig::depth_bias`](crate::CsmConfig::depth_bias) instead.
     pub shadow_bias: f32,
-    /// Maximum distance from camera where shadows are rendered (default: 50.0).
+    /// Base reach in metres for the light that casts shadows. Defaults to 50 m.
+    /// The engine uses the shorter of this and
+    /// [`CsmConfig::shadow_distance`](crate::CsmConfig::shadow_distance).
+    /// It can extend the reach for a distant or orthographic camera.
     pub shadow_distance: f32,
 }
 
 impl DirectionalLight {
-    /// Creates a new directional light with the given direction and color.
-    ///
-    /// The direction will be normalized. Intensity defaults to 1.0 and
-    /// shadow casting is disabled by default.
-    ///
-    /// # Arguments
-    ///
-    /// * `direction` - The direction the light rays travel
-    /// * `color` - RGB color of the light
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use vibe_renderer::DirectionalLight;
-    /// use glam::Vec3;
-    ///
-    /// let light = DirectionalLight::new(
-    ///     Vec3::new(0.0, -1.0, 0.0),
-    ///     Vec3::ONE,
-    /// );
-    /// ```
+    /// Creates a light of 1 lux with shadows off. Normalizes the direction
+    /// the rays travel, leaving a zero vector at zero.
     #[must_use]
     pub fn new(direction: Vec3, color: Vec3) -> Self {
         Self {
@@ -118,44 +76,58 @@ impl DirectionalLight {
         }
     }
 
-    /// Sets the intensity of this light.
+    /// Sets the illuminance in lux for a surface facing the light.
     #[must_use]
     pub fn with_intensity(mut self, intensity: f32) -> Self {
         self.intensity = intensity;
         self
     }
 
-    /// Enables or disables shadow casting for this light.
+    /// Sets whether this light requests [shadows](Self::cast_shadows).
     #[must_use]
     pub fn with_shadows(mut self, cast_shadows: bool) -> Self {
         self.cast_shadows = cast_shadows;
         self
     }
 
-    /// Sets the shadow map resolution.
+    /// Stores [`shadow_resolution`](Self::shadow_resolution) without changing the shadow maps.
+    /// Set their size with [`CsmConfig::cascade_resolution`](crate::CsmConfig::cascade_resolution).
     ///
-    /// Common values are 512 (low), 1024 (medium), 2048 (high), 4096 (ultra).
-    /// Higher values produce sharper shadows but use more VRAM.
+    /// For example, to use 1024-pixel maps with a 5 mm offset, configure the
+    /// cascades. The light keeps its own stored values even when they differ.
+    ///
+    /// ```
+    /// use vibe_renderer::{CsmConfig, DirectionalLight, RenderConfig, SunShadows};
+    ///
+    /// let sun = DirectionalLight::default().with_shadows(true);
+    /// let cascades = CsmConfig {
+    ///     cascade_resolution: 1024,
+    ///     depth_bias: 0.005,
+    ///     ..CsmConfig::high()
+    /// };
+    /// let config = RenderConfig {
+    ///     sun_shadows: SunShadows::Cascades(cascades),
+    ///     ..Default::default()
+    /// };
+    /// assert_eq!(sun.shadow_resolution, 2048);
+    /// assert_eq!(sun.shadow_bias, 0.002);
+    /// # assert_eq!(config.sun_shadows, SunShadows::Cascades(cascades));
+    /// ```
     #[must_use]
     pub fn with_shadow_resolution(mut self, resolution: u32) -> Self {
         self.shadow_resolution = resolution;
         self
     }
 
-    /// Sets the shadow bias to prevent shadow acne artifacts.
-    ///
-    /// Typical values are 0.001 to 0.01. Lower values may cause shadow acne,
-    /// higher values may cause "peter-panning" (shadows detaching from objects).
+    /// Stores [`shadow_bias`](Self::shadow_bias) without changing the shadow comparison.
+    /// Set the offset with [`CsmConfig::depth_bias`](crate::CsmConfig::depth_bias).
     #[must_use]
     pub fn with_shadow_bias(mut self, bias: f32) -> Self {
         self.shadow_bias = bias;
         self
     }
 
-    /// Sets the maximum distance from the camera where shadows are rendered.
-    ///
-    /// Objects beyond this distance won't cast or receive shadows.
-    /// Larger values cover more area but reduce shadow quality.
+    /// Sets the [base reach of the shadows](Self::shadow_distance) in metres.
     #[must_use]
     pub fn with_shadow_distance(mut self, distance: f32) -> Self {
         self.shadow_distance = distance;
@@ -178,60 +150,42 @@ impl Default for DirectionalLight {
     }
 }
 
-/// A point light that emits light uniformly in all directions from a single point.
+/// A lamp that shines in all directions from its entity's position.
 ///
-/// Point lights are commonly used for lamps, torches, light bulbs, and other
-/// localized light sources. The light intensity falls off with distance based
-/// on the `range` parameter.
+/// The entity needs a transform. Illuminance follows the inverse square of the
+/// distance, with an additional smooth fade to zero at [`range`](Self::range).
 ///
-/// # Fields
-///
-/// - `color` - RGB color of the light (typically in range 0.0 to 1.0)
-/// - `intensity` - Brightness multiplier for the light
-/// - `range` - Maximum distance the light can reach (affects attenuation)
-/// - `cast_shadows` - Whether this light should cast shadows
-///
-/// # Example
-///
-/// ```ignore
-/// use vibe_renderer::PointLight;
+/// ```
 /// use glam::Vec3;
+/// use vibe_renderer::PointLight;
 ///
-/// // Create a warm candle light
-/// let candle = PointLight::new(Vec3::new(1.0, 0.7, 0.3), 5.0)
-///     .with_intensity(0.8);
+/// // A candle with a warm tint and a range of five metres.
+/// let candle = PointLight::new(Vec3::new(1.0, 0.7, 0.3), 5.0).with_intensity(0.8);
+/// # assert_eq!(candle.intensity, 0.8);
 /// ```
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PointLight {
-    /// RGB color of the light.
+    /// Linear RGB colour multiplied by the luminous intensity. Defaults to white.
     pub color: Vec3,
-    /// Brightness multiplier.
+    /// Luminous intensity in candela, the same in all directions. Defaults to 1 cd.
     pub intensity: f32,
-    /// Maximum distance the light can reach.
+    /// Distance in metres where the light reaches zero. Defaults to 10 m.
+    /// The renderer caps the range at 1,000,000 m. A nonpositive range
+    /// contributes no light.
     pub range: f32,
-    /// Whether this light casts shadows.
+    /// Requests shadows. Off by default. Set
+    /// [`RenderConfig::lamp_shadows`](crate::RenderConfig::lamp_shadows) to
+    /// [`LampShadows::SharedMaps`](crate::LampShadows::SharedMaps).
+    /// This light needs six maps from the 24 shared by point and spot lights.
+    /// The renderer [assigns maps](crate::local_shadows::assign_local_shadows)
+    /// first to lights nearest the camera in perspective or nearest the view
+    /// axis in an orthographic view.
     pub cast_shadows: bool,
 }
 
 impl PointLight {
-    /// Creates a new point light with the given color and range.
-    ///
-    /// Intensity defaults to 1.0 and shadow casting is disabled by default.
-    ///
-    /// # Arguments
-    ///
-    /// * `color` - RGB color of the light
-    /// * `range` - Maximum distance the light can reach
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use vibe_renderer::PointLight;
-    /// use glam::Vec3;
-    ///
-    /// let light = PointLight::new(Vec3::ONE, 10.0);
-    /// ```
+    /// Creates a light of 1 cd with the given range in metres and shadows off.
     #[must_use]
     pub fn new(color: Vec3, range: f32) -> Self {
         Self {
@@ -242,14 +196,45 @@ impl PointLight {
         }
     }
 
-    /// Sets the intensity of this light.
+    /// Sets the luminous intensity in every direction in candela.
+    ///
+    /// For a bulb rated in lumens, divide by the solid angle of a sphere (4π)
+    /// to distribute the light equally in all directions.
+    ///
+    /// ```
+    /// use glam::Vec3;
+    /// use std::f32::consts::PI;
+    /// use vibe_renderer::PointLight;
+    ///
+    /// let lumens = 1_000.0;
+    /// let bulb = PointLight::new(Vec3::ONE, 10.0).with_intensity(lumens / (4.0 * PI));
+    /// assert_eq!(bulb.intensity.round(), 80.0);
+    /// ```
     #[must_use]
     pub fn with_intensity(mut self, intensity: f32) -> Self {
         self.intensity = intensity;
         self
     }
 
-    /// Enables or disables shadow casting for this light.
+    /// Sets whether this light requests [shadows](Self::cast_shadows).
+    ///
+    /// Point and spot lights share the same pool. This pair uses seven maps
+    /// when both lights get their shadows. Lights without a map still shine.
+    ///
+    /// ```
+    /// use glam::Vec3;
+    /// use vibe_renderer::{LampShadows, PointLight, RenderConfig, SpotLight};
+    ///
+    /// let config = RenderConfig {
+    ///     lamp_shadows: LampShadows::SharedMaps { resolution: 1024 },
+    ///     ..Default::default()
+    /// };
+    /// let lamp = PointLight::new(Vec3::ONE, 5.0).with_shadows(true);
+    /// let beam = SpotLight::new(Vec3::NEG_Z, Vec3::ONE, 15.0, 30_f32.to_radians())
+    ///     .with_shadows(true);
+    /// # assert!(lamp.cast_shadows && beam.cast_shadows);
+    /// # assert_ne!(config.lamp_shadows, LampShadows::None);
+    /// ```
     #[must_use]
     pub fn with_shadows(mut self, cast_shadows: bool) -> Self {
         self.cast_shadows = cast_shadows;
@@ -268,36 +253,18 @@ impl Default for PointLight {
     }
 }
 
-/// A spot light that emits light in a cone shape.
+/// A lamp that shines in a cone from its entity's position.
 ///
-/// Spot lights are commonly used for flashlights, stage lighting, and
-/// focused illumination effects. The cone is defined by inner and outer
-/// angles, with smooth falloff between them.
+/// The entity needs a transform. Light falls off with distance as for a [`PointLight`]
+/// and fades smoothly from the inner to the outer half-angle.
 ///
-/// # Fields
-///
-/// - `direction` - The direction the spotlight is pointing (will be normalized)
-/// - `color` - RGB color of the light (typically in range 0.0 to 1.0)
-/// - `intensity` - Brightness multiplier for the light
-/// - `range` - Maximum distance the light can reach
-/// - `inner_angle` - Half-angle of the inner cone (full intensity) in radians
-/// - `outer_angle` - Half-angle of the outer cone (falloff to zero) in radians
-/// - `cast_shadows` - Whether this light should cast shadows
-///
-/// # Example
-///
-/// ```ignore
-/// use vibe_renderer::SpotLight;
+/// ```
 /// use glam::Vec3;
-/// use std::f32::consts::PI;
+/// use vibe_renderer::SpotLight;
 ///
-/// // Create a flashlight
-/// let flashlight = SpotLight::new(
-///     Vec3::new(0.0, 0.0, -1.0),
-///     Vec3::ONE,
-///     20.0,
-///     PI / 12.0,  // 15 degrees
-/// ).with_shadows(true);
+/// let torch = SpotLight::new(Vec3::NEG_Z, Vec3::ONE, 20.0, 15_f32.to_radians())
+///     .with_intensity(500.0);
+/// # assert!(torch.inner_angle < torch.outer_angle);
 /// ```
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -305,47 +272,43 @@ pub struct SpotLight {
     /// The direction the spotlight is pointing (should be normalized), in the
     /// local space of the entity. Rotating the entity or its parents turns it.
     pub direction: Vec3,
-    /// RGB color of the light.
+    /// Linear RGB colour multiplied by the luminous intensity. Defaults to white.
     pub color: Vec3,
-    /// Brightness multiplier.
+    /// Luminous intensity in candela inside the inner cone. Defaults to 1 cd.
     pub intensity: f32,
-    /// Maximum distance the light can reach.
+    /// Distance in metres where the light reaches zero. Defaults to 10 m.
+    /// The renderer caps the range at 1,000,000 m. A nonpositive range
+    /// contributes no light.
     pub range: f32,
-    /// Half-angle of the inner cone (full intensity) in radians.
+    /// Half-angle of the cone at full intensity, in radians. Defaults to π/8.
     pub inner_angle: f32,
-    /// Half-angle of the outer cone (falloff to zero) in radians.
+    /// Half-angle where the light reaches zero, in radians. Defaults to π/6.
     pub outer_angle: f32,
-    /// Whether this light casts shadows.
+    /// Requests shadows. Off by default. Set
+    /// [`RenderConfig::lamp_shadows`](crate::RenderConfig::lamp_shadows) to
+    /// [`LampShadows::SharedMaps`](crate::LampShadows::SharedMaps).
+    /// This light needs one map from the 24 shared by point and spot lights.
+    /// The renderer [assigns maps](crate::local_shadows::assign_local_shadows)
+    /// first to lights nearest the camera in perspective or nearest the view
+    /// axis in an orthographic view.
     pub cast_shadows: bool,
 }
 
 impl SpotLight {
-    /// Creates a new spot light with the given parameters.
+    /// Creates a light of 1 cd with the given range in metres and shadows off.
+    /// Normalizes the direction, leaving a zero vector at zero. The outer half-angle
+    /// is `angle` in radians. The inner half-angle is 80% of that value.
     ///
-    /// The `angle` parameter sets both inner and outer angles, with inner
-    /// being 80% of outer for a default falloff. Use the builder methods
-    /// to customize the cone angles individually.
+    /// For a beam 60° across with a 40° centre at full intensity, halve both
+    /// angles and convert them to radians.
     ///
-    /// # Arguments
-    ///
-    /// * `direction` - The direction the spotlight is pointing
-    /// * `color` - RGB color of the light
-    /// * `range` - Maximum distance the light can reach
-    /// * `angle` - Half-angle of the outer cone in radians
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use vibe_renderer::SpotLight;
+    /// ```
     /// use glam::Vec3;
-    /// use std::f32::consts::PI;
+    /// use vibe_renderer::SpotLight;
     ///
-    /// let light = SpotLight::new(
-    ///     Vec3::NEG_Z,
-    ///     Vec3::ONE,
-    ///     15.0,
-    ///     PI / 6.0,  // 30 degrees
-    /// );
+    /// let beam = SpotLight::new(Vec3::NEG_Z, Vec3::ONE, 15.0, 30_f32.to_radians())
+    ///     .with_inner_angle(20_f32.to_radians());
+    /// # assert!(beam.inner_angle < beam.outer_angle);
     /// ```
     #[must_use]
     pub fn new(direction: Vec3, color: Vec3, range: f32, angle: f32) -> Self {
@@ -360,34 +323,28 @@ impl SpotLight {
         }
     }
 
-    /// Sets the intensity of this light.
+    /// Sets the luminous intensity inside the inner cone in candela.
     #[must_use]
     pub fn with_intensity(mut self, intensity: f32) -> Self {
         self.intensity = intensity;
         self
     }
 
-    /// Sets the inner cone angle in radians.
-    ///
-    /// The inner cone is the area of full intensity. Should be less than
-    /// the outer angle.
+    /// Sets the inner half-angle in radians. Keep it below the outer half-angle.
     #[must_use]
     pub fn with_inner_angle(mut self, angle: f32) -> Self {
         self.inner_angle = angle;
         self
     }
 
-    /// Sets the outer cone angle in radians.
-    ///
-    /// The outer cone defines where the light falls off to zero. Should be
-    /// greater than the inner angle.
+    /// Sets the outer half-angle in radians. Keep it above the inner half-angle.
     #[must_use]
     pub fn with_outer_angle(mut self, angle: f32) -> Self {
         self.outer_angle = angle;
         self
     }
 
-    /// Enables or disables shadow casting for this light.
+    /// Sets whether this light requests [shadows](Self::cast_shadows).
     #[must_use]
     pub fn with_shadows(mut self, cast_shadows: bool) -> Self {
         self.cast_shadows = cast_shadows;
@@ -409,32 +366,26 @@ impl Default for SpotLight {
     }
 }
 
-/// Global ambient light that affects all surfaces equally.
+/// Light that comes from every direction, set once per scene as a resource.
 ///
-/// Ambient light provides a base level of illumination to prevent completely dark areas in
-/// a scene. It simulates indirect lighting from light bouncing off surfaces.
+/// The renderer adds it to diffuse lighting. The surface colour, metallic
+/// factor and occlusion affect how much reaches the camera. A scene without
+/// this resource gets the same white ambient light as [`AmbientLight::default`].
 ///
-/// This is a resource, not a component: one per scene. In a scene file, a field that is left
-/// out takes its value from [`Default`].
-///
-/// # Example
-///
-/// ```ignore
-/// use vibe_renderer::AmbientLight;
+/// ```
 /// use glam::Vec3;
+/// use vibe_renderer::AmbientLight;
 ///
-/// // Subtle blue-tinted ambient for an outdoor night scene
-/// let ambient = AmbientLight {
-///     color: Vec3::new(0.1, 0.1, 0.2),
-///     intensity: 0.3,
-/// };
+/// let ambient = AmbientLight::new(Vec3::ONE, 0.25);
+/// # assert_eq!(ambient.intensity, 0.25);
 /// ```
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AmbientLight {
-    /// RGB color of the ambient light.
+    /// Linear RGB colour of the ambient light. Defaults to white.
     pub color: Vec3,
-    /// Brightness multiplier.
+    /// Luminance in cd/m² for white ambient light. Defaults to 0.1.
+    /// The renderer multiplies this by [`color`](Self::color).
     pub intensity: f32,
 }
 
@@ -448,21 +399,7 @@ impl Default for AmbientLight {
 }
 
 impl AmbientLight {
-    /// Creates a new ambient light with the given color and intensity.
-    ///
-    /// # Arguments
-    ///
-    /// * `color` - RGB color of the ambient light
-    /// * `intensity` - Brightness multiplier
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use vibe_renderer::AmbientLight;
-    /// use glam::Vec3;
-    ///
-    /// let ambient = AmbientLight::new(Vec3::new(0.2, 0.2, 0.25), 0.15);
-    /// ```
+    /// Creates ambient light with luminance `color × intensity` in cd/m².
     #[must_use]
     pub fn new(color: Vec3, intensity: f32) -> Self {
         Self { color, intensity }
