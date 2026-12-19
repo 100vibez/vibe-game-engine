@@ -1,17 +1,21 @@
 # vibe-engine
 
-The crate that a game depends on. It re-exports the engine crates, holds `Game`, which opens the window and draws a scene, and has a prelude with the names that most games need.
+Use `vibe-engine` to build a game. Import `vibe_engine::prelude::*` for common
+types and use `Game` to open a window and draw a scene. The
+[Quick Start](https://docs-next.vibe-engine.com/getting-started/quick-start)
+covers setup and running an example.
 
-## Quick Start
+## Draw a cube
 
-Add the engine as a path dependency:
+If your game and the engine checkout are in sibling directories, add this
+dependency to your game's `Cargo.toml`.
 
 ```toml
 [dependencies]
 vibe-engine = { path = "../vibe-game-engine/crates/vibe-engine" }
 ```
 
-Build a scene and hand it to `Game`:
+In `src/main.rs`, build the scene and hand it to `Game`.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -35,11 +39,17 @@ fn main() {
 }
 ```
 
-A scene saved as JSON is loaded with `Game::new().scene("assets/main.vscene").run()`.
+To open a saved scene, use `Game::new().scene("assets/main.vscene").run()`.
 
-## Behaviour
+## Add behaviour
 
-Behaviour is written as systems, which a plugin adds:
+`Game` installs `DefaultPlugins` and sets up rendering. See
+[Plugins](https://docs-next.vibe-engine.com/architecture/app-and-frame-loop#plugins)
+for the full list, including camera views, the [game UI](https://docs-next.vibe-engine.com/systems/ui)
+in `vibe_engine::ui` and audio.
+
+Add your own plugin to run a system. This one turns the cube while you hold
+the space bar.
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -75,38 +85,14 @@ fn main() {
 }
 ```
 
-## Modules
-
-| Module | What it holds |
-|--------|---------------|
-| `prelude` | The names that most games need |
-| `core` | `vibe-core`: the app, the frame loop, transforms, time |
-| `ecs` | Entities, components, systems and resources |
-| `math` | `Vec3`, `Quat`, `Color` and the other math types |
-| `render` | The renderer settings of a game, the fly camera, drawing without a window |
-| `renderer` | `vibe-renderer`: drawing with wgpu |
-| `input` | `vibe-input`: keyboard, mouse, touch and named actions |
-| `assets` | `vibe-assets`: loading and packing meshes and textures |
-| `scene` | `vibe-scene`: scenes and their files |
-| `physics` | `vibe-physics`: rigid bodies and colliders |
-| `audio` | `vibe-audio`: sounds and music, volumes, sound placed in the world |
-| `advanced` | Low-level types that may change between versions |
-
-`DefaultPlugins` adds the core, input, asset and physics plugins to an `App`. `Game` adds them itself.
-
 ## Features
 
-Both are on by default. They choose the encoders for compressed textures (see `render::TextureSettings`):
-
-- `encoder-block-compression`
-- `encoder-texture-compressor`
-
-## Documentation
-
-- [Quick Start](../../docs/getting-started/quick-start.md)
-- [Architecture Overview](../../docs/architecture/overview.md)
-
-The API documentation is built with `cargo doc --no-deps -p vibe-engine --open`.
+The texture encoders `encoder-block-compression` and `encoder-texture-compressor`
+are enabled by default. The optional `physics-2d` feature enables registration of
+2D scene components and colliders from tile maps. For simulation, depend on
+`vibe-physics-2d` and add its physics plugin. See the
+[API guide](https://docs-next.vibe-engine.com/reference/api) for how to build
+rustdoc with your features and find the platformer example.
 
 ## License
 

@@ -1,25 +1,16 @@
 # vibe-scene
 
-Scenes for the Vibe game engine: their JSON format, building them in code, and spawning them into a world.
+Use `SceneDocument` to build a scene or read one from JSON. In tools and tests,
+`SceneSpawner` creates entities in a world and removes them again. In a game,
+`vibe_engine::Game` handles loading and spawning. See
+[Scene-Driven Games](https://docs-next.vibe-engine.com/scenes/scene-driven-games)
+for loading and changing scenes at runtime.
 
-## What it offers
+## Save and spawn a scene
 
-| Type | What it is |
-|------|------------|
-| `SceneDocument` | A scene: a list of entities, with functions to read, write and change it |
-| `EntityData`, `ComponentData` | One entity of a scene, and the data of one of its components as JSON |
-| `SceneBuilderExt`, `EntityBuilder` | Build entities in code: `scene.spawn_cube().position(0.0, 1.0, 0.0).build()` |
-| `InstanceData`, `OverrideData` | A scene inside a scene, and the changes of one instance |
-| `SceneSpawner` | Makes the entities of a scene in a world, and removes them again |
-| `SceneHandle`, `InScene` | One spawn of a scene, and the component that says which spawn an entity came from |
-| `EntityIdMap` | Resource: the entity of each id, for all spawned scenes |
-| `EntityRef` | A field of a component that names another entity of its scene |
-| `Tags` | Component: the labels of an entity |
-| `ComponentRegistry` | Which component type each name in a scene stands for |
-
-A `Game` loads and spawns its scene itself. This crate is for code that works with scenes directly, such as tools and tests.
-
-## Example
+This example builds a small hierarchy, writes it to JSON and finds an entity
+by its saved ID after loading. See [Scene Format](https://docs-next.vibe-engine.com/scenes/scene-format)
+for the fields and how to nest scenes.
 
 ```rust
 use vibe_core::ecs::World;
@@ -51,7 +42,10 @@ fn main() -> Result<(), SceneError> {
 }
 ```
 
-A component type of a game is registered under the name that scenes use for it:
+## Register a component
+
+Register the component under the name used in the scene. The example uses
+`ComponentRegistry` directly. In a game, call `Game::register_component`.
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -81,18 +75,8 @@ fn main() -> Result<(), SceneError> {
 }
 ```
 
-A game does this with `Game::register_component`.
-
-## Not there yet
-
-- There are no settings of a whole scene other than ambient light and fog.
-- A scene file that changes on disk is not loaded again by itself.
-
-## Documentation
-
-- [Scene Format](../../docs/scenes/scene-format.md): every field, the checks of the spawner, scenes inside scenes
-- [Scene-Driven Games](../../docs/scenes/scene-driven-games.md): the scene of a `Game`, and loading more while it runs
-- [Scene Features](../../docs/scenes/scene-features.md): what exists and what is planned
+See [Scene Features](https://dev-next.vibe-engine.com/scenes/scene-features)
+for supported features and current limits.
 
 ## License
 
