@@ -144,9 +144,9 @@ The same level, built and played in the editor.
   and runs the same from the editor and from the build.
 - **The checks by a person.** The maintainer's first check (2026-12-14) found #658 to #661;
   the second found #850, #852 to #855, and, while the levels were made, #671, #673 to #675,
-  #818, #820 and #821. Those of the two checks are closed; #671, #673 to #675, #818, #820 and #821
-  are open. Building
-  levels in the editor also needs file operations in the Assets pane (#932).
+  #818, #820 and #821. The two checks and #821 are closed. Issues #671, #673 to #675, #818
+  and #820 remain open. Building levels in the editor also needs file operations in the
+  Assets pane (#932).
 
 ### M3: It looks and sounds like a game
 
