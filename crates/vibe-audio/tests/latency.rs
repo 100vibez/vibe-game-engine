@@ -10,16 +10,32 @@
 //!
 //! Two things are measured for each size, opened as the engine opens the device. (1) From
 //! `Mixer::add`, which the engine calls in the frame in which a sound starts, to the first
-//! pull of the new source by the thread of the device: 40 requests at random times. (2) For
-//! some seconds of silence, from cpal directly with the same buffer: the delay that the
-//! driver reports from each call of the device thread to the moment its samples are played,
-//! the calls that come later than their samples are due (gaps), and the underruns that the
-//! driver reports.
+//! pull of the new source off the asking thread: 40 requests at random times. (2) For some
+//! seconds of silence, from cpal directly with the same buffer: the delay from each call of
+//! the device thread to the time of play that cpal gives with it (computed by cpal from what
+//! the driver reports; on CoreAudio, a fixed latency added to the time of the call), the calls
+//! that come later than their samples are due (gaps), and the underruns that the driver
+//! reports.
+//!
+//! The new source plays at the rate of the device. At another rate, rodio converts it, and
+//! the converter reads its first samples in `Mixer::add` itself, on the thread that asks: the
+//! first pull would then say nothing about the device thread (issue #954). A first pull is
+//! counted only when it is made off the asking thread; that excludes the asker, but does not
+//! prove which thread pulled.
+//!
+//! A size that the device does not open is reported as unavailable. The test fails when a
+//! first pull is made on the asking thread, when a request is never pulled, when the device
+//! thread is called four times or fewer, when the stream reports an error other than an
+//! underrun, when the stream and the sink run at different rates, or when no size is measured.
+//!
+//! "Request to sound" adds the medians of two measurements made in different streams: it is an
+//! estimate. "Gaps" are the calls whose time of play, as cpal reports it, comes more than 1 ms
+//! after the end of the call before. Nothing is measured at the speakers.
 
 use std::num::NonZero;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread::{sleep, JoinHandle};
+use std::thread::{sleep, JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
 
 use rodio::cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -43,10 +59,22 @@ const REQUESTS: usize = 40;
 /// The seconds of silence over which the device delay and the gaps are measured.
 const SECONDS: u64 = 10;
 
-/// A silent source that writes when its first sample is pulled.
+/// When, and on which thread, a source was first pulled.
+type Pulled = Arc<Mutex<Option<(Instant, ThreadId)>>>;
+
+/// A silent source that writes when, and on which thread, its first sample is pulled.
 struct FirstSample {
-    pulled: Arc<Mutex<Option<Instant>>>,
+    pulled: Pulled,
     left: usize,
+    rate: SampleRate,
+}
+
+impl FirstSample {
+    /// A tenth of a second of silence at `rate`.
+    fn new(pulled: Pulled, rate: SampleRate) -> Self {
+        let left = rate.get() as usize / 10;
+        Self { pulled, left, rate }
+    }
 }
 
 impl Iterator for FirstSample {
@@ -58,7 +86,7 @@ impl Iterator for FirstSample {
         }
         self.left -= 1;
         let mut pulled = self.pulled.lock().expect("not poisoned");
-        pulled.get_or_insert_with(Instant::now);
+        pulled.get_or_insert_with(|| (Instant::now(), std::thread::current().id()));
         Some(0.0)
     }
 }
@@ -73,7 +101,7 @@ impl Source for FirstSample {
     }
 
     fn sample_rate(&self) -> SampleRate {
-        NonZero::new(48_000).expect("not zero")
+        self.rate
     }
 
     fn total_duration(&self) -> Option<Duration> {
@@ -101,41 +129,75 @@ struct Device {
     gap_ms: f64,
     /// The underruns that the driver reported.
     underruns: usize,
+    /// The other errors that the stream reported.
+    errors: usize,
+    /// The calls of the device thread.
+    calls: usize,
+    /// The rate of the stream.
+    rate: u32,
+}
+
+/// The first pulls of the requests of a sound with one size.
+struct Pulls {
+    /// Milliseconds from `Mixer::add` to the first pull, sorted, of the requests pulled by
+    /// another thread than the one that asked.
+    ms: Vec<f64>,
+    /// The requests whose first pull was made on the thread that asked.
+    on_asking_thread: usize,
+    /// The requests that were not pulled within a second.
+    missing: usize,
+    /// The rate of the device, and of the requests.
+    rate: SampleRate,
 }
 
 fn buffer_size(frames: Option<u32>) -> BufferSize {
     frames.map_or(BufferSize::Default, BufferSize::Fixed)
 }
 
-/// Milliseconds from `Mixer::add` to the first pull of each request, sorted; `None` when the
-/// device does not open with this size.
-fn to_first_pull(frames: Option<u32>) -> Option<Vec<f64>> {
+/// Adds a request of a sound at `rate` to `mixer`, whose first pull is written into `pulled`.
+/// The measurement passes the rate of the sink that it opened, so that rodio does not convert
+/// the sound and read it in `Mixer::add`.
+fn request(mixer: &rodio::mixer::Mixer, pulled: &Pulled, rate: SampleRate) {
+    mixer.add(FirstSample::new(pulled.clone(), rate));
+}
+
+/// The first pull of each request, at the rate of the sink; `None` when the device does not
+/// open with this size.
+fn to_first_pull(frames: Option<u32>) -> Option<Pulls> {
     let builder = DeviceSinkBuilder::from_default_device().ok()?;
     let mut sink = builder
         .with_buffer_size(buffer_size(frames))
         .open_stream()
         .ok()?;
     sink.log_on_drop(false);
+    let rate = sink.config().sample_rate();
+    let asking = std::thread::current().id();
     let mut random = 7_u32;
-    let mut pulls = Vec::new();
+    let mut pulls = Pulls {
+        ms: Vec::new(),
+        on_asking_thread: 0,
+        missing: 0,
+        rate,
+    };
     for _ in 0..REQUESTS {
         random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         sleep(Duration::from_micros(u64::from(random >> 16) % 60_000));
         let pulled = Arc::new(Mutex::new(None));
         let asked = Instant::now();
-        sink.mixer().add(FirstSample {
-            pulled: pulled.clone(),
-            left: 4800,
-        });
-        if let Some(first) = wait_for(&pulled) {
-            pulls.push(first.duration_since(asked).as_secs_f64() * 1000.0);
+        request(sink.mixer(), &pulled, rate);
+        match wait_for(&pulled) {
+            Some((_, thread)) if thread == asking => pulls.on_asking_thread += 1,
+            Some((first, _)) => pulls
+                .ms
+                .push(first.duration_since(asked).as_secs_f64() * 1000.0),
+            None => pulls.missing += 1,
         }
     }
-    pulls.sort_by(f64::total_cmp);
+    pulls.ms.sort_by(f64::total_cmp);
     Some(pulls)
 }
 
-fn wait_for(pulled: &Mutex<Option<Instant>>) -> Option<Instant> {
+fn wait_for(pulled: &Mutex<Option<(Instant, ThreadId)>>) -> Option<(Instant, ThreadId)> {
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(1) {
         if let Some(first) = *pulled.lock().expect("not poisoned") {
@@ -146,8 +208,9 @@ fn wait_for(pulled: &Mutex<Option<Instant>>) -> Option<Instant> {
     None
 }
 
-/// The calls of the device thread over [`SECONDS`] of silence, and the underruns reported.
-fn device_calls(frames: Option<u32>) -> Option<(Vec<Call>, usize, u32)> {
+/// The calls of the device thread over [`SECONDS`] of silence, the underruns and the other
+/// errors reported, and the rate.
+fn device_calls(frames: Option<u32>) -> Option<(Vec<Call>, [usize; 2], u32)> {
     let device = cpal::default_host().default_output_device()?;
     let mut config = device.default_output_config().ok()?.config();
     config.buffer_size = buffer_size(frames);
@@ -157,6 +220,8 @@ fn device_calls(frames: Option<u32>) -> Option<(Vec<Call>, usize, u32)> {
     let written = calls.clone();
     let underruns = Arc::new(AtomicUsize::new(0));
     let counted = underruns.clone();
+    let errors = Arc::new(AtomicUsize::new(0));
+    let erred = errors.clone();
     let stream = device
         .build_output_stream(
             config,
@@ -175,6 +240,8 @@ fn device_calls(frames: Option<u32>) -> Option<(Vec<Call>, usize, u32)> {
             move |err| {
                 if matches!(err.kind(), cpal::ErrorKind::Xrun) {
                     counted.fetch_add(1, Ordering::Relaxed);
+                } else {
+                    erred.fetch_add(1, Ordering::Relaxed);
                 }
             },
             None,
@@ -184,14 +251,21 @@ fn device_calls(frames: Option<u32>) -> Option<(Vec<Call>, usize, u32)> {
     sleep(Duration::from_secs(SECONDS));
     drop(stream);
     let calls = calls.lock().ok()?.clone();
-    Some((calls, underruns.load(Ordering::Relaxed), rate))
+    let reported = [
+        underruns.load(Ordering::Relaxed),
+        errors.load(Ordering::Relaxed),
+    ];
+    Some((calls, reported, rate))
 }
 
 /// The delays, gaps and underruns of the device with a buffer size.
 fn device(frames: Option<u32>) -> Option<Device> {
-    let (calls, underruns, rate) = device_calls(frames)?;
+    let (calls, [underruns, errors], rate) = device_calls(frames)?;
     let mut measured = Device {
         underruns,
+        errors,
+        calls: calls.len(),
+        rate,
         frames: calls.last().map_or(0, |call| call.frames),
         ..Device::default()
     };
@@ -256,19 +330,70 @@ impl Load {
     }
 }
 
-fn row(frames: Option<u32>) -> String {
+/// The row of the table for a size, and what makes its measurement invalid.
+/// The outcome of one size: not opened by the device, or measured, with what makes the
+/// measurement invalid.
+enum Size {
+    Unavailable(String),
+    Measured(String, Vec<String>),
+}
+
+fn row(frames: Option<u32>) -> Size {
     let name = frames.map_or("system".to_string(), |frames| frames.to_string());
     let Some(pulls) = to_first_pull(frames) else {
-        return format!("| {name} | the device does not open with it |");
+        return Size::Unavailable(format!(
+            "| {name} | unavailable: the device does not open with this size |"
+        ));
     };
-    let device = device(frames).unwrap_or_default();
-    let pull = quantile(&pulls, 0.5);
+    let Some(device) = device(frames) else {
+        let invalid = format!("{name}: the sink opened, but the stream of cpal did not");
+        return Size::Measured(format!("| {name} | not measured |"), vec![invalid]);
+    };
+    let mut invalid = Vec::new();
+    if pulls.on_asking_thread > 0 {
+        invalid.push(format!(
+            "{name}: {} first pulls on the asking thread",
+            pulls.on_asking_thread
+        ));
+    }
+    if pulls.missing > 0 {
+        invalid.push(format!("{name}: {} requests not pulled", pulls.missing));
+    }
+    if device.calls <= 4 {
+        invalid.push(format!(
+            "{name}: the device thread was called {} times, so no delay is measured",
+            device.calls
+        ));
+    }
+    if device.rate != pulls.rate.get() {
+        invalid.push(format!(
+            "{name}: the stream runs at {} Hz and the sink at {} Hz",
+            device.rate, pulls.rate
+        ));
+    }
+    if device.errors > 0 {
+        invalid.push(format!("{name}: {} stream errors", device.errors));
+    }
+    println!(
+        "{name}: sink {} Hz, stream {} Hz, {} of {REQUESTS} first pulls off the asking thread, \
+         {} calls of the device",
+        pulls.rate,
+        device.rate,
+        pulls.ms.len(),
+        device.calls
+    );
+    Size::Measured(table_row(&name, &pulls.ms, &device), invalid)
+}
+
+/// A row of the table from the first pulls and the calls of the device.
+fn table_row(name: &str, pulls: &[f64], device: &Device) -> String {
+    let pull = quantile(pulls, 0.5);
     let delay = quantile(&device.delays, 0.5);
     format!(
         "| {name} | {} | {pull:.1}, {:.1}, {:.1} | {delay:.1}, {:.1} | {:.0} | {} ({:.0} ms) | {} |",
         device.frames,
-        quantile(&pulls, 0.9),
-        quantile(&pulls, 1.0),
+        quantile(pulls, 0.9),
+        quantile(pulls, 1.0),
         quantile(&device.delays, 0.0),
         pull + delay,
         device.gaps,
@@ -280,10 +405,11 @@ fn row(frames: Option<u32>) -> String {
 #[test]
 #[ignore = "needs a sound device, takes about two minutes; run with --ignored --nocapture"]
 fn latency_of_each_device_buffer() {
-    if cpal::default_host().default_output_device().is_none() {
-        println!("No sound device: nothing measured.");
-        return;
-    }
+    // Run by hand, as it is ignored: without a device it measures nothing, which is a failure.
+    assert!(
+        cpal::default_host().default_output_device().is_some(),
+        "No sound device: nothing measured"
+    );
     let threads = std::env::var("VIBE_AUDIO_LOAD")
         .ok()
         .and_then(|threads| threads.parse().ok())
@@ -298,12 +424,69 @@ fn latency_of_each_device_buffer() {
         AudioSettings::default().device_buffer
     );
     println!(
-        "| Buffer | Frames per call | To the first pull, ms: median, 90 %, max \
-         | Call to device, ms: median, min | Request to sound, ms | Gaps | Underruns |"
+        "| Buffer | Frames per call | First pull off the asking thread, ms: median, 90 %, max \
+         | Call to device computed by cpal, ms: median, min \
+         | Request to sound, estimate: sum of the medians, ms \
+         | Gaps: times of play later by more than 1 ms | Underruns |"
     );
     println!("|---|---|---|---|---|---|---|");
+    let mut invalid = Vec::new();
+    let mut measured = 0;
     for frames in SIZES {
-        println!("{}", row(frames));
+        match row(frames) {
+            Size::Unavailable(row) => println!("{row}"),
+            Size::Measured(row, problems) => {
+                println!("{row}");
+                measured += usize::from(problems.is_empty());
+                invalid.extend(problems);
+            }
+        }
     }
     load.stop();
+    assert!(
+        invalid.is_empty(),
+        "the measurement is not valid: {invalid:?}"
+    );
+    assert!(measured > 0, "the device opened with none of the sizes");
+}
+
+/// The fault of #954, without a device: a source at another rate than the mixer is pulled by
+/// `Mixer::add` itself, on the asking thread, while a source at the mixer's rate is first
+/// pulled by the thread that plays the mixer.
+#[test]
+fn a_source_at_the_rate_of_the_mixer_is_not_pulled_by_add() {
+    let stereo = NonZero::new(2).expect("not zero");
+    for (mixer_rate, source_rate) in [(44_100, 44_100), (48_000, 48_000), (44_100, 48_000)] {
+        let mixer_rate = NonZero::new(mixer_rate).expect("not zero");
+        let (mixer, mut played) = rodio::mixer::mixer(stereo, mixer_rate);
+        let pulled = if source_rate == mixer_rate.get() {
+            // As the measurement asks: at the rate of the mixer that it opened.
+            let pulled = Arc::new(Mutex::new(None));
+            request(&mixer, &pulled, mixer_rate);
+            pulled
+        } else {
+            // As the test asked before #954: at 48 kHz, whatever the rate of the device.
+            let pulled = Arc::new(Mutex::new(None));
+            let rate = NonZero::new(source_rate).expect("not zero");
+            mixer.add(FirstSample::new(pulled.clone(), rate));
+            pulled
+        };
+        let by_add = pulled.lock().expect("not poisoned").is_some();
+        assert_eq!(
+            by_add,
+            mixer_rate.get() != source_rate,
+            "{mixer_rate} Hz, {source_rate} Hz"
+        );
+        let player = std::thread::spawn(move || {
+            played.next();
+            std::thread::current().id()
+        });
+        let player = player.join().expect("the player thread ends");
+        let (_, first) = pulled.lock().expect("not poisoned").expect("pulled");
+        assert_eq!(
+            first == player,
+            !by_add,
+            "{mixer_rate} Hz, {source_rate} Hz"
+        );
+    }
 }
