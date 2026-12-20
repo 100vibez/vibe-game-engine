@@ -50,7 +50,7 @@ the requirements and issues of a step are written shortly before it starts.
 ## Step 3: Render scene
 
 - [x] Keep the buffers of objects between frames.
-- [x] A still frame makes no GPU objects (REQ-RND-035). Open in #382: criterion 6 only, `objects-10000` was 4.4% slower where 3% is allowed.
+- [x] A still frame makes no GPU objects (REQ-RND-035, verified in #382). `objects-10000` was 4.4% slower on 2026-12-12, where 3% is allowed; the measurements of 2026-12-20 were accepted for criterion 6.
 - [x] Skip objects outside the view.
 - [x] Draw equal objects as instances.
 

@@ -5,7 +5,7 @@
 | ID | REQ-RND-035 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #382; step 3 of the Renderer Design, `docs/rendering/design.md`, "Render scene" |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -34,11 +34,11 @@ The design asks for it in step 3: "A frame in which nothing moves creates no GPU
 
 | Criterion | How |
 |---|---|
-| 1, 2 | `vibe-benchmark counts --check tools/benchmark/counts.json`, in CI |
+| 1, 2 | `vibe-benchmark counts --check tools/benchmark/counts.json`, in CI. Criterion 2 was checked at each change: after #505 the draw calls (933, and 7,776 for `materials-64`) and the triangles (36,475,858) were those before #387. Later fixes of the renderer (#936, #1044) drew more, and `counts.json` holds their numbers. On `develop` at the time of verification the uploaded bytes are 16,297 per frame for `objects-2500` and `materials-64` and 91,961 for `lights-64` |
 | 3, 4 | Tests that draw without a window in `crates/vibe-engine/tests/frame_counts.rs`, with lamps that cast shadows and a pane of glass, over the default frame, all features, forward lighting, half the size and each debug view. `later_frames_make_no_gpu_objects` checks criterion 3 for buffers, textures, bind groups and pipelines: the camera turns until it sees the scene, stands still, and then the objects move. `gpu_objects_are_made_again_only_in_the_frame_after_a_change` checks criterion 4 for the same four: sizes, settings and more lamps. `a_camera_that_moves_to_other_lamps_makes_no_shadow_maps` checks criterion 3 for a scene with more lamps than shadow maps |
 | 4 | What a change leaves behind is dropped: `a_run_drops_what_it_did_not_ask_for` in `crates/vibe-renderer/src/pass/kept_bind_groups/tests.rs` |
-| 5 | `scripts/same_pictures.sh`, reported in each pull request |
-| 6 | `vibe-benchmark`, run by hand and reported in the pull request. Missed on 2026-12-12 in one scene: `objects-10000` was 4.4% slower on an RTX 2080 Super, where REQ-RND-031 allows 3%. Measured on 2026-12-20 with a reconstructed pair of commits: within the limit in every scene on an Apple M5, the machine that REQ-RND-031 names, and on the RTX 2080 Super (see the notes) |
+| 5 | `scripts/same_pictures.sh`, reported in each pull request: #387 and #403 found 28 pictures equal in every byte, without Sponza; #505 found 29 equal in every byte, with Sponza |
+| 6 | `vibe-benchmark`, run by hand and reported in the pull request. Missed on 2026-12-12 in one scene: `objects-10000` was 4.4% slower on an RTX 2080 Super, where REQ-RND-031 allows 3%. Measured on 2026-12-20 with a reconstructed pair of commits: within the limit in every scene on an Apple M5, the machine that REQ-RND-031 names, and on the RTX 2080 Super (see the notes). The maintainer accepted these measurements for this criterion on 2026-12-20 (#382), with the miss of 2026-12-12 kept in the record |
 
 ## Notes
 
@@ -74,4 +74,4 @@ The details are in the milestones of 2026-12-20 on #382.
 
 The second half of the target of the design, that such a frame "uploads only the data of its views", is not part of this requirement. It stays a candidate in `devlog/roadmap/rendering-backlog.md`.
 
-Accepted by the maintainer on 2026-12-12 (#471).
+Accepted by the maintainer on 2026-12-12 (#471). Verified on 2026-12-20 (#382).

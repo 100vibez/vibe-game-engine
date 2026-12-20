@@ -51,7 +51,6 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks the
 | #268 | Four features for parity with shipped engines: temporal upscaling, light and reflections with rays, virtualised geometry, virtual shadow maps | Parent of #283 and #285. Order: upscaling first |
 | #283 | The temporal pass upscales | The study is done (#276, #290). It proposes the algorithm of FSR 3.1. Requirements first |
 | #285 | Spatial upscaling, as a baseline for #283 | After #283 |
-| #382 | Frames after the first make no GPU objects (REQ-RND-035) | Done, except criterion 6: `objects-10000` was 4.4% slower on an RTX 2080 Super. Measure again on today's `develop` |
 | #483 | REQ-RND-016, Sponza | The maintainer accepts the differences of criterion 5, and a person uses the keys of the viewer |
 | #705 | Unlit and Wireframe views for the editor | Open |
 | #762 | Light and shadows in the air | One decision record with #770 |
@@ -90,7 +89,6 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
 | REQ-RND-025, compressed textures | Implemented | Criteria 6, 8 and 9 are not met on every machine |
 | REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
-| REQ-RND-035, a still frame makes nothing | Implemented | Criterion 6: `objects-10000` is 4.4% slower, where 3% is allowed (#382) |
 | REQ-RND-047 to 049, light units, a sky lit by its sun, a picture of the sky set by its illuminance | Implemented | Each criterion names a test or a review. The status was not moved to `Verified` |
 | REQ-RND-057, highlights of normal maps | Implemented | Limits A to D of the study are missed with the way that was built (ADR-0098). The study is repeated (#905) |
 | REQ-RND-059, the glow of a model file | Implemented | Criterion 6 is inspected with the glass of the lamps made clear by hand, as transmission is not read (#820) |
