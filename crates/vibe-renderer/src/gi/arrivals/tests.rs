@@ -178,3 +178,14 @@ fn req_rnd_080_following_lasts_until_the_beginning_anew() {
     assert_eq!(beginnings(&seen), vec![121]);
     assert_eq!(following, (3..121).collect::<Vec<u32>>());
 }
+
+// Arrivals in every frame without a transition begin anew in the frame in which 118 frames
+// passed since the last beginning, not one later.
+#[test]
+fn req_rnd_080_the_bound_is_118_frames_when_no_transition_runs() {
+    let mut arrivals = Arrivals::default();
+    let once: Vec<u32> = (0..300)
+        .filter(|_| arrivals.next_frame(true, false, false) == Arrival::BeginOnce)
+        .collect();
+    assert_eq!(once, vec![BOUND, 2 * BOUND]);
+}

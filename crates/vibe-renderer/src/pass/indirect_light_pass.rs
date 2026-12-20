@@ -87,12 +87,19 @@ impl IndirectLightPass {
     #[must_use]
     pub fn rests(&self) -> bool {
         let state = self.state.lock().expect("probes lock poisoned");
-        state.schedule.rests()
-            && state.coming.is_none()
-            && !state.outdated
-            && state.transition.copy().is_none()
-            && !state.arrivals.following()
+        rests(
+            &state.schedule,
+            state.coming.is_some() || state.outdated,
+            state.transition.copy().is_some(),
+            &state.arrivals,
+        )
     }
+}
+
+/// Whether probes with `schedule` rest, when a newer scene is `coming` or not, a
+/// `transition` runs or not, and with their `arrivals`.
+fn rests(schedule: &Schedule, coming: bool, transition: bool, arrivals: &Arrivals) -> bool {
+    schedule.rests() && !coming && !transition && !arrivals.following()
 }
 
 impl State {
@@ -166,33 +173,11 @@ impl State {
 impl State {
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
     /// the light, or the place of the grid.
-    fn plan(&mut self, grid: &ProbeGrid, (scene, volumes, light, moved): (bool, bool, bool, bool)) {
-        let volume_probes = self.volumes.probes();
-        let probes = grid.probes() + volume_probes;
+    fn plan(&mut self, grid: &ProbeGrid, changes: Changes) {
+        let probes = (grid.probes(), self.volumes.probes());
         let transition = self.transition.copy().is_some();
-        match self.arrivals.next_frame(scene, volumes, transition) {
-            Arrival::AsDecided => {}
-            Arrival::Follow => {
-                self.schedule.follow(probes);
-                return;
-            }
-            Arrival::BeginOnce => {
-                // Once, from the first probe, with a transition.
-                self.schedule.begin_anew(probes, true);
-                log::debug!("Indirect light: the probes begin anew after following arrivals");
-                return;
-            }
-        }
-        if scene || volumes {
-            // Only a change of the volumes begins with them (ADR-0119); other arrivals go on
-            // in turn, so that none of the probes waits (ADR-0140).
-            self.schedule
-                .begin_anew(probes, volumes && volume_probes > 0);
-        } else if light {
-            self.schedule.restart(probes);
-        } else if moved {
-            self.schedule.resume(probes);
-        }
+        let planned = (&mut self.schedule, &mut self.arrivals);
+        plan(planned, probes, transition, changes);
     }
 
     /// Measures the probes of a frame, and keeps what the picture passes from when they
@@ -219,6 +204,44 @@ impl State {
         self.probes
             .measure(ctx.bind_groups, encoding, (frame, transition), sources);
         self.before = Some((*frame, self.volumes.uniform()));
+    }
+}
+
+/// What changed in a frame: the scene of the rays, the volumes, the light, and the place of
+/// the grid.
+type Changes = (bool, bool, bool, bool);
+
+/// Tells `schedule` what changed in a frame, through the `arrivals` of scenes of the rays.
+/// `probes` are those of the grid and of the volumes, and `transition` is whether the picture
+/// passes from older probes.
+fn plan(
+    (schedule, arrivals): (&mut Schedule, &mut Arrivals),
+    (grid_probes, volume_probes): (u32, u32),
+    transition: bool,
+    (scene, volumes, light, moved): Changes,
+) {
+    let probes = grid_probes + volume_probes;
+    match arrivals.next_frame(scene, volumes, transition) {
+        Arrival::AsDecided => {}
+        Arrival::Follow => {
+            schedule.follow(probes);
+            return;
+        }
+        Arrival::BeginOnce => {
+            // Once, from the first probe, with a transition.
+            schedule.begin_anew(probes, true);
+            log::debug!("Indirect light: the probes begin anew after following arrivals");
+            return;
+        }
+    }
+    if scene || volumes {
+        // Only a change of the volumes begins with them (ADR-0119); other arrivals go on in
+        // turn, so that none of the probes waits (ADR-0140).
+        schedule.begin_anew(probes, volumes && volume_probes > 0);
+    } else if light {
+        schedule.restart(probes);
+    } else if moved {
+        schedule.resume(probes);
     }
 }
 

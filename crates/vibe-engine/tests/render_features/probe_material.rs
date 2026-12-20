@@ -374,11 +374,17 @@ fn req_rnd_080_a_change_of_colour_with_one_of_the_geometry_ends_as_a_fresh_start
     let run = record(&red, &mut renderer, change, |_, _| {});
     assert_ends_fresh("moved with the colour", &run, CUBE_LAST);
 
-    let mut renderer = with_probes(&red).expect("there is a GPU");
+    added_while_the_colour_is_held(&red, &grey);
+}
+
+/// Criterion 5, third run: the cube is added while the scene of the change of colour is held
+/// back, so that the two overlap.
+fn added_while_the_colour_is_held(red: &TestScene, grey: &Material) {
+    let mut renderer = with_probes(red).expect("there is a GPU");
     let mut held = Vec::new();
     let change = |renderer: &mut HeadlessRenderer| {
         renderer.hold_probe_scenes(true);
-        edit(&red, renderer, "Floor", &grey);
+        edit(red, renderer, "Floor", grey);
     };
     // The cube comes in frame 2, while the scene of the change is held back; it is let in
     // after frame 20.
@@ -390,7 +396,7 @@ fn req_rnd_080_a_change_of_colour_with_one_of_the_geometry_ends_as_a_fresh_start
         3..=20 => held.push(rests(renderer)),
         _ => {}
     };
-    let run = record(&red, &mut renderer, change, then);
+    let run = record(red, &mut renderer, change, then);
     // Held back, no scene arrives: the region stays as it was, and the probes do not rest.
     let still = run.frames[..20]
         .iter()

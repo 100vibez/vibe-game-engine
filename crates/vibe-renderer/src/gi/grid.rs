@@ -171,7 +171,7 @@ impl Schedule {
     /// Follows a scene that arrived soon after another as a change of the light: the probes
     /// keep their history, and do not begin anew from the first probe meanwhile (ADR-0140,
     /// amendment of 2026-12-20).
-    pub fn follow(&mut self, probes: u32) {
+    pub(crate) fn follow(&mut self, probes: u32) {
         self.again = None;
         self.restart(probes);
     }
