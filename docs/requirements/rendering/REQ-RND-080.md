@@ -5,7 +5,7 @@
 | ID | REQ-RND-080 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #950, found in #920; REQ-RND-071; REQ-RND-020; `docs/decisions/ADR-0138-probes-begin-anew-when-the-scene-changes.md` |
 | Crates | `vibe-renderer` |
 
