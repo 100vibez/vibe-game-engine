@@ -15,6 +15,7 @@ use libtest_mimic::{Arguments, Failed, Trial};
 use vibe_assets::project::GameConfig;
 use vibe_editor::session::{autosave_path, EditorSession};
 use vibe_editor::window::{run, RunOptions, RunReport};
+use vibe_engine::renderer::RenderChoices;
 
 const FRAMES: u64 = 3;
 /// The longest the test waits for [`FRAMES`] frames. A window that is hidden, or a display
@@ -103,6 +104,17 @@ fn project_with_a_cargo_game() -> Result<(PathBuf, tempfile::TempDir), Failed> {
     // An empty scene: a new scene with a sky draws until its light has settled (#791).
     let scene = root.join("Content").join("Scenes").join("Main.vscene");
     vibe_scene::SceneDocument::new("Main").save(&scene)?;
+    // The engine's default render settings, whose picture settles with the first one; a new
+    // project's temporal smoothing mixes 32 pictures, which a software driver draws over most
+    // of the idle run (#1124). That the picture settles is REQ-EDITOR-095's.
+    let config = &session
+        .project
+        .as_ref()
+        .ok_or("no project")?
+        .paths
+        .config_dir;
+    let rendering = vibe_engine::rendering_file(config);
+    vibe_engine::write_render_choices(&rendering, &RenderChoices::default())?;
     let package = root.join("game");
     std::fs::create_dir_all(package.join("src"))?;
     let manifest = "[package]\nname = \"game\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
@@ -135,13 +147,24 @@ fn wait_for_the_watch(session: &mut EditorSession) {
 }
 
 fn idle_window_with_a_watched_game_draws_no_frames() -> Result<(), Failed> {
-    let (preferences_path, _dir) = project_with_a_cargo_game()?;
+    let (preferences_path, dir) = project_with_a_cargo_game()?;
     let report = run(RunOptions {
         preferences_path: Some(preferences_path),
         exit_after: Some(IDLE_RUN),
         prepare: Some(wait_for_the_watch),
         ..RunOptions::default()
     })?;
+    // Cargo writes the lock file of the game when it builds, and looking at the sources does
+    // not: the build of the opening ran in the run (REQ-EDITOR-274).
+    if !dir
+        .path()
+        .join("Game")
+        .join("game")
+        .join("Cargo.lock")
+        .exists()
+    {
+        return Err("the build in the background did not run when the project opened".into());
+    }
     let Some(idle) = report.idle_at_end else {
         return Err("presented no frame".into());
     };
