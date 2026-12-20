@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): proposed for review |
 | Date | 2026-12-20 |
 | Serves | REQ-RND-080, REQ-RND-071. Issue #950, found in #920. Amends ADR-0138 |
 
@@ -307,6 +307,152 @@ The uniforms add a second grid and a second set of at most 8 volumes. The separa
 - The pass keeps a second set of probes, and keeps it in step with the capacity.
 - The textures of the probes become arrays of two layers, and every shader that reads them reads a layer, during a transition two.
 - `rests` depends on one more state.
+
+## Amendment of 2026-12-20: repeated changes follow the edits
+
+| Field | Value |
+|---|---|
+| Status | Proposed for review. Merging the pull request that adds this amendment is the maintainer's acceptance. Until then, "Repeated changes" of part 2 above stands, as accepted with #1140. Production code waits for that acceptance. A private prototype exists, only for the measurements below |
+| Serves | REQ-RND-080 and REQ-RND-071, whose criteria do not change. Issue #950 |
+
+### Why
+
+The implementation of this record, as decided, was measured with an edit in every frame. That is the case that "Repeated changes" left unmeasured. The candidate was the branch `fix/950-probe-transition`, based on de4f6022 and not merged. The scene was the room of REQ-RND-080, on the GPU of the measurements above.
+
+In the room of REQ-RND-080, the walls darkened below both their values before and after the edits. With 131 steps from red to grey, as a slider is dragged, they fell 21.6 % to 35.3 % below. With red and grey alternating, they fell 46 % to 62 % below. The light came back after the edits; the region of the criteria was within 1 % of its value at rest from frame 398.
+
+### What was measured
+
+**Setup.**
+- The builds were `develop` de4f6022 and three rules for repeated arrivals. Each rule was switched in one private build of the candidate, not part of any branch.
+- The run had 700 frames of warm-up. The edits came in frames 1 to 131, one in each frame, at 60 frames a second. After them a fixed number of frames ran.
+- The settled references were fresh starts at 17 steps of each sweep. "Lag" is the shift in frames that best fits the light to the reference of an earlier step.
+- One room, one view, one GPU.
+
+**Gradual edits, the three walls** (high on the back wall, low on the back wall, the side wall):
+
+| Rule | Below both ends | Above both ends | Mean distance from the settled reference of the step | Lag | End against a fresh start |
+|---|---|---|---|---|---|
+| `develop` | 0.0 % | 13.5 %, 25.9 %, 15.8 % | 11 %, 24 %, 13 % | 0 frames | 59.69 % of the pixels more than one step of 8 bits apart |
+| as decided | 35.3 %, 21.6 %, 27.3 % | never | 51 %, 41 %, 46 % | 60 frames or more | 0.000 % of the pixels |
+| the transition starts again at each arrival | 1.3 %, 0.9 %, 1.1 % | never | 32 %, 33 %, 32 % | 60 frames or more: it holds the light from before the edits | 0.000 % |
+| **following the edits** (this amendment) | 4.0 %, 1.9 %, 2.6 % | never | 14 %, 12 %, 15 % | 29, 26, 31 frames | 0.000 % |
+
+- **0.000 %** means no pixel differs by more than one step of 8 bits from a fresh start. It is not equality to the byte.
+- The dips of 2 % to 4 % of the amended rule happen during the edits only.
+- **655 edits back and forth.**
+  - As decided: deficits that peak 42 % to 60 % below both ends.
+  - Starting again: at most 1.3 % below both ends, but it holds the old light for the whole time.
+  - Following: 1.9 % to 4.0 % below, never above, with a lag of 23 to 26 frames.
+- **Alternating edits.**
+  - Following: within both ends on the walls (to 0.1 %), with steps of at most 14 %.
+  - As decided: steps of up to 85 %.
+
+**A diagnostic, not a candidate.** In this room, with rays that also read probes of an older scene (part 1 off), the walls did not darken. With 131 gradual edits they rose up to 20.2 % above both ends, and the end differed from a fresh start in 57.47 % of the pixels; with 655 edits, 21.6 % and 57.17 %. This is shown here only for this room. It is not a general claim about the cause.
+
+**Controls.**
+- The comparison made earlier on #950 was reproduced: the same values in every frame.
+- Every rule saw 131 arrivals in a row, or 655 with 655 edits. The beginnings anew of the amended rule came in the frames predicted before the run.
+- REQ-RND-080, criteria 1 to 6. A first script passed its test filters in a form that Cargo rejects, so these tests did not run. A second script ran all 9 for each of the two rules, and all passed: 9 of 9 each. It still reported a failure. Its check of the output used a pattern that missed the lines, and both of its checks of the environment of the test process missed the process.
+- The rule in use was seen separately only for the amended rule. At 21:42:23+02:00 the running test binary, found by its exact path and its parent processes, had `VIBE_REQUIRE_GPU=1` and the switch of the amended rule (retained receipt 491a22bcf698dbde399f9d5a766de951171a2c7eaae96c8a28ad6a641b5f5407). For the rule that starts again, it shows only in its own values, which differ from those of the amended rule.
+- A scene emptied and filled again ended as a fresh start with both rules.
+
+**Cost.** The GPU time of `indirect_light` during the edits, median of frames 3 to 61 over three repetitions, in µs:
+
+| `develop` | As decided | Starting again | Following |
+|---|---|---|---|
+| 413 | 442 | 447 | 450 |
+
+After about frame 120, the times rose to 1.9 to 2.8 ms with every rule, `develop` included. The cause is not known, so those frames are not compared.
+
+### Options for repeated arrivals
+
+1. **As decided.** The copy is kept and `w` goes on. The light darkens during edits (above).
+2. **The transition starts again at each arrival**, and the copy is kept. In a gradual drag the light dips at most 1.3 % below both ends, but it does not follow the drag. Edits that do not stop keep the old light for as long as they last.
+3. **Following the edits** (chosen). Defined below.
+4. **The behaviour of `develop`, or rays that also read older probes.** The end differs from a fresh start, so criterion 4 is missed.
+5. **Rule 3 with other frame counts, or counted in time instead of frames.** Not measured.
+
+### The amended rule
+
+This rule replaces "Repeated changes" of part 2. Parts 1 and 2 otherwise stay as decided.
+
+**What the pass keeps.** The frames since the last arrival of a scene of the rays, the frames since the last beginning anew of an arrival, a change of the volumes or this rule, and whether the probes are following.
+
+**An arrival.**
+- **A first arrival.** The arrival before it came 30 frames or more earlier, or there was none since the scene had surfaces, or the volumes change in the same frame.
+  - It begins anew as decided, and the probes are no longer following.
+  - If a transition is still running, the probes begin anew but the transition keeps its copy and its age (part 2). For example, after an arrival in frame 2, a first arrival in frame 32 starts no new transition.
+  - A single change with no other edits is therefore unchanged.
+- **A following arrival.** The arrival before it came at most 29 frames earlier, and the volumes do not change. The probes do not begin anew. They follow it as they follow a change of the light (`restart`):
+  - they keep their history, of which each new measurement replaces at least a third;
+  - the rays read them;
+  - no transition starts;
+  - the second beginning from the first probe of part 1 is not taken.
+
+  The probes are then following.
+- **A change of the volumes alone** begins anew as decided, and the probes are no longer following.
+
+**Beginning anew once.** While the probes are following, they begin anew once from the first probe, with an ordinary transition, in the first frame in which both of these hold:
+- either 29 frames passed since the last arrival (from its frame + 29), or 118 frames passed since the last beginning anew;
+- no transition is running. A beginning that is due waits for the running transition to end, so that with arrivals that do not stop the beginnings come every 119 frames.
+
+An arrival in the frame of such a beginning is covered by it. After the beginning, the probes are no longer following.
+
+**A scene without surfaces** ends a running transition, as decided. The pass also forgets the arrivals, and the probes are no longer following.
+
+**Rest.** `IndirectLightPass::rests` is also false while the probes are following.
+
+**Timeline** (arrivals in frames 2 to 132, as measured):
+- frame 2: begins anew, with a transition;
+- frames 3 to 120: follow;
+- frame 121: begins anew. The bound of 118 had waited for the copy of frame 2, which ends with frame 120;
+- frames 122 to 132: follow;
+- frame 240: begins anew. The quiet time had passed at frame 161, but it waited for the copy of frame 121;
+- frame 358: the transition ends.
+
+With arrivals that do not stop, the beginnings anew come every 119 frames: 121, 240, 359, 478, 597.
+
+After the last arrival:
+- the last beginning anew comes at most 118 frames later;
+- its transition ends at most 236 frames later;
+- no beginning anew is needed when the last arrival came in the frame of one.
+
+**Moving geometry and replaced geometry.**
+- A still object that is moved becomes a moving one, and the rays leave it out until it has been still for 30 frames. A drag of an object therefore brings two arrivals, measured at frames 2 and 162, and the amended rule changes nothing there.
+- Objects replaced in every frame, as when a script or loading content replaces them, arrive in every frame and follow the amended rule.
+
+### What it costs
+
+- **The light lags a drag.** By 26 to 31 frames on the walls, measured.
+- **Dips during the edits.** 2 % to 4 % below both ends, measured.
+- **A dip after the edits.** The beginning anew at frame 240 lowers the high wall from 0.09662 to 0.09054 at frame 247: 6.3 % of its value, still above its value before the edits.
+- **Slower convergence.** The walls come within 1 % of their value at rest 104 frames later than as decided: from frames 381 to 571, against 277 to 467.
+- **Geometry.**
+  - The probes keep their places and depths while they follow, for up to 118 frames, plus the time a beginning waits for a transition.
+  - In the measurement with replaced geometry, the side wall rose 3.7 % above the range of its settled references, with steps of up to 27.2 %.
+  - That measurement is exploratory only. Its references could not be interpolated within 1 %: a wall region was partly hidden by the block (319 %).
+- **The numbers.**
+  - The 29 and the 118 are the length of the first stage and of the whole transition of part 2, chosen before the run. They are not fitted, and no other value was measured.
+  - They count frames, not time.
+  - The room has 3,179 probes, all measured in 4 frames. A grid of up to 8,192 probes, measured in 8 frames, has not been measured.
+- **One room, one view, one GPU.**
+
+### How the implementation is checked
+
+- REQ-RND-080, criteria 1 to 6, as now, and REQ-RND-071, criterion 1.
+- **Unit tests of the timeline:**
+  - a first arrival, and a single change, which stays as decided;
+  - following arrivals, with gaps of 29 and of 30 frames;
+  - the quiet time: a beginning anew in the frame of the last arrival + 29;
+  - the bound of 118, which waits for the copy, with beginnings every 119 frames;
+  - an arrival in the frame of a beginning anew;
+  - a first arrival after a gap while a transition runs, which keeps its copy and age;
+  - a change of the volumes, alone and in the same frame as an arrival;
+  - a scene without surfaces, which forgets the arrivals;
+  - rest, which is false while the probes are following.
+- **The measurements above, run again with the implementation:** gradual, alternating, 655 edits and replaced geometry. The results are reported against the settled references.
+- **`scripts/same_pictures.sh`** before and after the change, and the cost of the passes.
 
 ## References
 
