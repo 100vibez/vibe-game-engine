@@ -8,6 +8,8 @@ use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 use crate::materials;
 
+pub(crate) mod lamp_budget;
+
 /// Places and directions that the camera passes, one after the other.
 pub type Path = Vec<(Vec3, Vec3)>;
 

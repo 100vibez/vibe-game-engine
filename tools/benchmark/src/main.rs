@@ -44,6 +44,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
             return report::compare(before, after);
         }
     }
+    if arguments.first().is_some_and(|s| s == "lamp-budget") {
+        return scenes::lamp_budget::run(&arguments[1..]);
+    }
     match arguments {
         [command] if command == "counts" => return counts::check(None),
         [command, check, expected] if command == "counts" && check == "--check" => {
@@ -67,7 +70,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut report = Report::new(1920, 1080, options.lighting, options.encoder);
     for scene in scenes::all(sponza())? {
         if options.scenes.is_empty() || options.scenes.iter().any(|name| name == scene.name) {
-            let run = measure(scene, &options, &mut report)?;
+            let (run, _) = measure(scene, &options, &mut report)?;
             run.print();
             report.runs.push(run);
         }
@@ -92,7 +95,11 @@ fn sponza() -> Option<String> {
         .ok()
 }
 
-fn measure(scene: Scene, options: &Options, report: &mut Report) -> Result<Run, String> {
+fn measure(
+    scene: Scene,
+    options: &Options,
+    report: &mut Report,
+) -> Result<(Run, Vec<Duration>), String> {
     let start = Instant::now();
     let mut renderer = HeadlessRenderer::with_textures(
         scene.document,
@@ -133,7 +140,7 @@ fn measure(scene: Scene, options: &Options, report: &mut Report) -> Result<Run, 
     run.texture_ms = renderer.texture_time().as_secs_f64() * 1000.0;
     run.first_frame = first_frame;
     run.frame_counts = frame_counts;
-    Ok(run)
+    Ok((run, times))
 }
 
 /// The average time of each pass, measured one by one along the path.
