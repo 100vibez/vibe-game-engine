@@ -52,7 +52,7 @@ The tests render each step alone at 48 kHz without a sound device, over its whol
 - **Measures.**
   - The root mean square of a step is taken over all its samples.
   - Its spectrum is the power of its discrete Fourier transform, zero-padded to the next power of two.
-  - A share of energy is the power in a band divided by the power from 20 Hz to 20 kHz.
+  - A share of energy is the power in a band, kept within 20 Hz to 20 kHz, divided by the power from 20 Hz to 20 kHz.
   - The centroid is the mean frequency from 20 Hz to 20 kHz, weighted by the power.
   - A ratio of medians is the median over the seeds of one force, divided by that of the other.
 - **Shipped.** "The shipped steps" are those of the four shipped files with a `[steps]` table: gravel, snow and grass, new, and wood, which also keeps its `[impact]`.
@@ -74,8 +74,8 @@ The tests render each step alone at 48 kHz without a sound device, over its whol
    Medians, because the grains of one seed differ between two forces. For scale only, the prototype at the nominal gap gave ratios of 2.4 and 2.2 on gravel, 2.2 and 2.4 on snow, and 3.5 and 2.9 on grass.
 4. **The models keep their character** (proposed), at the nominal values:
    - the median centroid of gravel is higher than that of snow;
-   - each step on snow has at least 90 % of its energy below 4 kHz;
-   - each step on grass has at least 20 % of its energy above 2.5 kHz;
+   - each step on snow has at least 90 % of its energy from 20 Hz to 4 kHz;
+   - each step on grass has at least 20 % of its energy from 2.5 to 20 kHz;
    - on the board, the modes of the toe alone start at the gap, within one sample;
    - on wood, of the 200 steps of the seeds 1 to 200, from 40 to 80 creak (30 % ± 10 points).
 
