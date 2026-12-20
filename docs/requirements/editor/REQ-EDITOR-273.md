@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-273 |
 | Area | Editor |
 | Priority | High |
-| Status | Implemented |
+| Status | Accepted |
 | Source | Issue #951, found by #920; ADR-0130 |
 | Crates | `vibe-editor`, `vibe-engine` |
 
@@ -20,14 +20,16 @@ Edits of the scene reach the game in the Viewport (ADR-0115), but the editor dre
 ## Acceptance criteria
 
 1. The editor tells the game which entities it watches, the selection, when the selection changes; the game says with each frame the view of its camera and where it draws them (REQ-CORE-027), and the editor takes what was said of the frame that it shows.
-2. While the editor has the input, the Viewport shows the tools Select, Move, Rotate and Scale with the space and snapping (not Focus or the choices of the view); Q, W, E and R choose the tool while the pointer is over the Viewport. While the game has the input, none of it is shown and a drag in progress ends.
+2. While the editor has the input, the Viewport shows the tools Select, Move, Rotate and Scale with the space and snapping (not Focus or the choices of the view); Q, W, E and R choose the tool only while the pointer is over the game picture. Hovering the strip enables no tool shortcut. While the game has the input, none of it is shown and a drag in progress ends.
 3. The gizmo of the active tool is on the first entity of the drag where the game draws it, its axes those of the world or of the entity as the game turns it; nothing is drawn while the game says no place for it, or no camera.
-4. A drag of a handle starts from the game's place, gives the entity the transform that puts the grabbed point under the pointer, sends it to the game at each frame of the editor while the button is down, also when the pointer holds still, and is one undo step of the scene.
+4. A drag of a handle starts from the game's place, gives the entity the transform that puts the grabbed point under the pointer, sends it to the game at each frame of the editor while the button is down, also when the pointer holds still, and is one undo step of the scene. Releasing over the strip ends the drag without activating the input button.
 5. A click in the picture asks the game where its entities are, and selects the nearest entity whose mesh the ray of the game's camera meets at the game's place: alone, or added to the selection or taken out of it with Ctrl (Cmd on macOS); a click that hits nothing clears the selection, unless with Ctrl. The Hierarchy shows the selection.
 6. The outline of the selection, in the selection's orange, goes around the meshes of each selected entity and of what is under it, where the game draws them.
-7. The pill of the input (REQ-EDITOR-253) stays clear of the tools: beside them, or under them when the row has no room.
+7. The input pill (REQ-EDITOR-253) sits above the tools in its own strip when visible. Use the picture bounds and displayed frame in [REQ-EDITOR-278](REQ-EDITOR-278.md) criterion 6 for picking, the outline and gizmo, including while a resize is pending.
 
 ## Verification
+
+For the strip, add the layout and tools checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
 
 `req_editor_273_*` in `crates/vibe-editor/tests/play_game/game_tools.rs`, with a game of the test that draws every entity 2 m from its place in the scene: the camera and the place of the selection that the game says (1, 3); a drag through the session that starts at the game's place and sends the position (4); picking at the game's place and not at the scene's, with Ctrl, and a click on nothing (5); and the shell with the release keys, the tools, a click that selects and a drag of the arrow of X that moves the entity along X from the game's place and reaches the game (2, 3, 4, 5). `req_editor_273_the_own_transform_is_the_place_under_the_parent` in `crates/vibe-editor/src/session/game_sight.rs` (3) and `req_editor_273_the_outline_goes_around_the_points_and_leaves_the_inner_ones_out` in `crates/vibe-editor/src/shell/viewport/game_tools.rs` (6). Criteria 6 and 7 and the look are judged on screenshots of the editor playing the demo, with the Box on the ledge selected, picked, lifted and let fall.
 

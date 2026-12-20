@@ -5,13 +5,13 @@
 | ID | REQ-EDITOR-253 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Implemented |
+| Status | Accepted |
 | Source | Issue #859; ADR-0076, "Input goes back to the editor"; issue #951, ADR-0130 |
 | Crates | `vibe-editor` |
 
 ## Requirement
 
-While a game plays in the Viewport, the Viewport SHALL show at its top a pill that says whether the game or the editor has the input, with the release keys, which give the input to the other; while the editor has it, a click on the pill gives the input to the game.
+While a game plays in the Viewport, the editor SHALL show who has input and how to switch it above the game picture, subject to the space limits of [REQ-EDITOR-278](REQ-EDITOR-278.md).
 
 ## Rationale
 
@@ -19,11 +19,13 @@ The same click or key does different things depending on who has the input; a us
 
 ## Acceptance criteria
 
-1. While the game has the input, the pill shows the game controller icon in the play colour, "The game has the input", the release keys in a key cap, and "gives it back".
-2. While the editor has the input, it shows the pointer icon, "The editor has the input", the release keys in a key cap and "or a click here gives it to the game"; it is lighter under the pointer, and a click on it gives the input to the game.
-3. The pill is at the top centre of the Viewport, over the picture, in the colours of the theme; its texts are labels that assistive tools read.
-4. With the statistics on, they show the frames of the game and of the editor per second, the size of the Viewport and the GPU.
+1. When the game has input, the full pill shows the game controller icon in the play colour, "The game has the input", the release keys in a key cap, and "gives it back".
+2. When the editor has input, the full pill shows the pointer icon, "The editor has the input", the release keys in a key cap and "or a click here gives it to the game"; it is lighter under the pointer, and activating it gives input to the game (REQ-EDITOR-252 criterion 6).
+3. Centre the pill in the strip above the picture. Follow REQ-EDITOR-278 criteria 1–5 for theme colours, compact and hidden states, accessible text, focus and activation. The game state is a status label and the editor state a button.
+4. With the statistics on, they show the frames of the game and of the editor per second, the pixel size sent to the game for the picture and the GPU.
 
 ## Verification
+
+For the strip, add the layout and handoff checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
 
 `req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys` in `crates/vibe-editor/tests/play_game/viewport.rs` finds the labels of both states, and `req_editor_273_the_viewport_picks_and_drags_the_gizmo_over_the_game` in `crates/vibe-editor/tests/play_game/game_tools.rs` clicks the pill; the look is judged by eye on screenshots of the editor playing the demo, in both states.
