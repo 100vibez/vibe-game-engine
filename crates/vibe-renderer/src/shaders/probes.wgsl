@@ -1,11 +1,17 @@
 // Reading the light that probes have measured. Added to the end of every shader that
 // needs it, together with probe_common.wgsl. That shader declares:
 //
-//   var<uniform> probe_grid: ProbeGrid;
+//   var<uniform> probe_grids: ProbeGrids;
 //   var<storage, read> probe_states: array<ProbeState>;
-//   var probe_light: texture_2d<f32>;
-//   var probe_depth: texture_2d<f32>;
+//   var probe_light: texture_2d_array<f32>;
+//   var probe_depth: texture_2d_array<f32>;
+//
+// Layer 0 of the pictures holds the probes being measured, layer 1 the copy that the picture
+// passes from after the scene of the rays changed (ADR-0140).
 //   var probe_sampler: sampler;
+
+// Whether the shader is the one of the rays of the probes (`gi/probes.rs`).
+override PROBE_RAYS: bool = false;
 
 /// Place of a direction in the picture of all probes. The direction is unfolded already.
 fn probe_uv(index: u32, unfolded: vec2<f32>, size: f32, picture: vec2<f32>) -> vec2<f32> {
@@ -28,6 +34,7 @@ struct ProbeLight {
 /// `biased` is the place moved away from the surface.
 fn probe_visibility(
     index: u32,
+    layer: i32,
     probe: vec3<f32>,
     position: vec3<f32>,
     biased: vec3<f32>,
@@ -43,7 +50,7 @@ fn probe_visibility(
     let distance = length(from_probe);
     let direction = oct_encode(from_probe / max(distance, 1e-5));
     let uv = probe_uv(index, direction, PROBE_DEPTH_SIZE, depth_size);
-    let seen = textureSampleLevel(probe_depth, probe_sampler, uv, 0.0).xy;
+    let seen = textureSampleLevel(probe_depth, probe_sampler, uv, layer, 0.0).xy;
     if distance > seen.x {
         let variance = abs(seen.x * seen.x - seen.y);
         let beyond = distance - seen.x;
@@ -73,14 +80,73 @@ struct ProbeCage {
     // view. A place outside of a grid gets nothing from it; one outside of a volume gets
     // the probes of the volume's side.
     wraps: bool,
+    // Where the states of its set begin in `probe_states`, and the layer of its pictures.
+    states: u32,
+    layer: i32,
 }
 
-fn grid_cage() -> ProbeCage {
-    return ProbeCage(vec3<f32>(0.0), probe_grid.spacing, probe_grid.first_cell, probe_grid.count, 0u, true);
+/// The probes being measured, or the copy that the picture passes from (ADR-0140).
+struct ProbeSet {
+    grid: ProbeGrid,
+    // Where its states begin in `probe_states`, and its volumes in `probe_volumes`.
+    states: u32,
+    volumes: u32,
+    // Its layer of the pictures.
+    layer: i32,
 }
 
-fn volume_cage(volume: ProbeVolume) -> ProbeCage {
-    return ProbeCage(volume.origin, volume.spacing, vec3<i32>(0), volume.count, volume.first_probe, false);
+fn probes_now() -> ProbeSet {
+    return ProbeSet(probe_grids.now, 0u, 0u, 0);
+}
+
+fn probes_old() -> ProbeSet {
+    return ProbeSet(probe_grids.old, probe_grids.old_states, MAX_PROBE_VOLUMES, 1);
+}
+
+fn grid_cage(which: ProbeSet) -> ProbeCage {
+    return ProbeCage(vec3<f32>(0.0), which.grid.spacing, which.grid.first_cell, which.grid.count, 0u, true, which.states, which.layer);
+}
+
+fn volume_cage(volume: ProbeVolume, which: ProbeSet) -> ProbeCage {
+    return ProbeCage(volume.origin, volume.spacing, vec3<i32>(0), volume.count, volume.first_probe, false, which.states, which.layer);
+}
+
+/// The light of the copy and of the probes being measured, mixed by the weight of the latter.
+/// Where the copy gives nothing, the probes being measured count alone. The light and the
+/// trust are mixed so that what a surface takes from them, `mix(sky, first, trust)`, is
+/// mixed in the same way (ADR-0140).
+fn mix_probe_light(old: ProbeLight, now: ProbeLight, weight: f32) -> ProbeLight {
+    if old.trust <= 0.0 {
+        return now;
+    }
+    let old_part = (1.0 - weight) * old.trust;
+    let now_part = weight * now.trust;
+    let trust = old_part + now_part;
+    if trust <= 0.0 {
+        return now;
+    }
+    let first = (old_part * old.first + now_part * now.first) / trust;
+    let second = (old_part * old.second + now_part * now.second) / trust;
+    return ProbeLight(first, second, trust);
+}
+
+/// `mix_probe_light` for sums of light times shares whose trusts are the sums of the shares,
+/// as the volume light pass keeps them and as `probes_screen.wgsl` divides them by the trust.
+/// The sums are weighted as they are, so that the division gives `mix_probe_light`.
+fn mix_shared_probe_light(old: ProbeLight, now: ProbeLight, weight: f32) -> ProbeLight {
+    if old.trust <= 0.0 {
+        return now;
+    }
+    let keep = 1.0 - weight;
+    let first = keep * old.first + weight * now.first;
+    let second = keep * old.second + weight * now.second;
+    return ProbeLight(first, second, keep * old.trust + weight * now.trust);
+}
+
+/// Whether the copy has to be read too: the picture passes from it, and the shader is not the
+/// one of the rays, which read only the probes being measured.
+fn reads_old_probes() -> bool {
+    return !PROBE_RAYS && probe_grids.weight < 1.0;
 }
 
 /// The probe of a cell of a cage, and the cell that its state has to name.
@@ -145,19 +211,23 @@ fn light_in_cage(
         let cell = base + corner;
         let wrapped = select(wrapped_base + corner, vec3<i32>(0), wrapped_base + corner >= count);
         let index = probe_of_cell(cage, cell, wrapped);
-        let state = probe_states[index];
+        let state = probe_states[cage.states + index];
         let named = select(cell - cage.first_cell, cell, cage.wraps);
-        let used = state.samples >= 1.0 && (state.flags & 1u) != 0u && all(state.cell == named);
+        // The rays of the probes take no light from a probe of an older scene until it is
+        // measured again, so that the light of the new scene does not depend on the old one.
+        // The screen keeps it until then, or it would turn dark (ADR-0140).
+        let current = !PROBE_RAYS || !begins_anew(state, index);
+        let used = state.samples >= 1.0 && (state.flags & 1u) != 0u && all(state.cell == named) && current;
         let probe = cage.origin + (vec3<f32>(named) + state.offset) * cage.spacing;
         // Close probes count more (trilinear).
         let close = max(mix(1.0 - between, between, vec3<f32>(corner)), vec3<f32>(0.001));
-        let seen = probe_visibility(index, probe, position, biased, normal, depth_size);
+        let seen = probe_visibility(index, cage.layer, probe, position, biased, normal, depth_size);
         let weight = select(0.0, seen * close.x * close.y * close.z, used);
         let first_uv = probe_uv(index, first_place, PROBE_LIGHT_SIZE, light_size);
-        first_sum += weight * textureSampleLevel(probe_light, probe_sampler, first_uv, 0.0).rgb;
+        first_sum += weight * textureSampleLevel(probe_light, probe_sampler, first_uv, cage.layer, 0.0).rgb;
         if both {
             let second_uv = probe_uv(index, second_place, PROBE_LIGHT_SIZE, light_size);
-            second_sum += weight * textureSampleLevel(probe_light, probe_sampler, second_uv, 0.0).rgb;
+            second_sum += weight * textureSampleLevel(probe_light, probe_sampler, second_uv, cage.layer, 0.0).rgb;
         }
         weights += weight;
     }

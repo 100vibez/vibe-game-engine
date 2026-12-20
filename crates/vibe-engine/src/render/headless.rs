@@ -180,6 +180,21 @@ impl HeadlessRenderer {
         self.frames.run(&view, FRAME_SECONDS, true)
     }
 
+    /// Whether the probes of indirect light rest after the frames rendered so far: they have
+    /// measured the light of the scene as it is, and no scene for their rays is being
+    /// prepared or held back. `None` when there are no probes, or before the first frame.
+    #[must_use]
+    pub fn probes_rest(&self) -> Option<bool> {
+        self.frames.state.features.probes_rest()
+    }
+
+    /// Holds back the scenes of the rays of the probes that have been prepared, or lets
+    /// them in again with `false`, so that a test can make changes overlap. The first scene
+    /// is not held. Without probes it does nothing.
+    pub fn hold_probe_scenes(&mut self, on: bool) {
+        self.frames.state.features.hold_probe_scenes(on);
+    }
+
     fn draw(&mut self, frames: u32) -> Result<(), String> {
         let view = self
             .target

@@ -1,5 +1,5 @@
 // What all shaders with probes have in common. They declare
-// `var<uniform> probe_grid: ProbeGrid` and `var<storage, read> probe_volumes:
+// `var<uniform> probe_grids: ProbeGrids` and `var<storage, read> probe_volumes:
 // array<ProbeVolume>`, the volumes in the order in which they are read (ADR-0119). The volumes
 // are not part of the uniform: read from a uniform with an index that changes, they cost a
 // surface far more than from a storage buffer.
@@ -27,6 +27,21 @@ struct ProbeGrid {
     // and the number of volumes.
     volume_probes: u32,
     volume_count: u32,
+}
+
+// The grid of the probes being measured, and the grid of the copy that the picture passes
+// from when the scene of the rays changed (ADR-0140). The copy's states follow the measured
+// ones in `probe_states`, its volumes follow theirs in `probe_volumes`, and its light and
+// depths are layer 1 of the pictures.
+struct ProbeGrids {
+    now: ProbeGrid,
+    old: ProbeGrid,
+    // How much the probes being measured count; 1 when the picture does not pass from the
+    // copy, which is then not read.
+    weight: f32,
+    // Index of the copy's first state in `probe_states`.
+    old_states: u32,
+    _padding: vec2<u32>,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).
@@ -82,10 +97,10 @@ const SAMPLES_AFTER_CHANGE: f32 = 4.0;
 /// The cell that a probe of the grid stands for, while the grid is where it is. Cells keep
 /// their place in the buffers while the grid moves with the camera.
 fn cell_of_probe(index: u32) -> vec3<i32> {
-    let count = probe_grid.count;
+    let count = probe_grids.now.count;
     let i = i32(index);
     let wrapped = vec3<i32>(i % count.x, (i / count.x) % count.y, i / (count.x * count.y));
-    let first = probe_grid.first_cell;
+    let first = probe_grids.now.first_cell;
     return first + (((wrapped - first) % count) + count) % count;
 }
 
@@ -93,9 +108,9 @@ fn cell_of_probe(index: u32) -> vec3<i32> {
 fn probe_place(index: u32) -> ProbePlace {
     if index < VOLUME_PROBES_FROM {
         let cell = cell_of_probe(index);
-        return ProbePlace(vec3<f32>(0.0), probe_grid.spacing, cell);
+        return ProbePlace(vec3<f32>(0.0), probe_grids.now.spacing, cell);
     }
-    for (var v = 0u; v < min(probe_grid.volume_count, MAX_PROBE_VOLUMES); v = v + 1u) {
+    for (var v = 0u; v < min(probe_grids.now.volume_count, MAX_PROBE_VOLUMES); v = v + 1u) {
         let volume = probe_volumes[v];
         let count = volume.count;
         let i = i32(index) - i32(volume.first_probe);
@@ -104,7 +119,7 @@ fn probe_place(index: u32) -> ProbePlace {
             return ProbePlace(volume.origin, volume.spacing, cell);
         }
     }
-    return ProbePlace(vec3<f32>(0.0), probe_grid.spacing, vec3<i32>(-1));
+    return ProbePlace(vec3<f32>(0.0), probe_grids.now.spacing, vec3<i32>(-1));
 }
 
 /// Where a probe is, moved by `offset` cells from the middle of its cell.
@@ -114,17 +129,17 @@ fn probe_position(place: ProbePlace, offset: vec3<f32>) -> vec3<f32> {
 
 /// All probes that are measured: those of the volumes and those of the grid.
 fn measured_probes() -> u32 {
-    let count = probe_grid.count;
-    return u32(count.x * count.y * count.z) + probe_grid.volume_probes;
+    let count = probe_grids.now.count;
+    return u32(count.x * count.y * count.z) + probe_grids.now.volume_probes;
 }
 
 /// The probe at a place in the order of measuring: first those of the volumes, then those of
 /// the grid.
 fn probe_in_order(order: u32) -> u32 {
-    if order < probe_grid.volume_probes {
+    if order < probe_grids.now.volume_probes {
         return VOLUME_PROBES_FROM + order;
     }
-    return order - probe_grid.volume_probes;
+    return order - probe_grids.now.volume_probes;
 }
 
 /// The place of a probe in the order of measuring.
@@ -132,7 +147,7 @@ fn order_of_probe(index: u32) -> u32 {
     if index >= VOLUME_PROBES_FROM {
         return index - VOLUME_PROBES_FROM;
     }
-    return index + probe_grid.volume_probes;
+    return index + probe_grids.now.volume_probes;
 }
 
 /// How much a volume counts at a place: fully inside its box, and less over one of its cells
@@ -148,7 +163,7 @@ fn probe_volume_weight(volume: ProbeVolume, position: vec3<f32>) -> f32 {
 /// its depths, so that what it measures depends on the scene as it is, and not on the scenes
 /// that it saw while the content arrived (issue #892).
 fn begins_anew(state: ProbeState, index: u32) -> bool {
-    let since = ((state.flags >> 4u) - probe_grid.scene_epoch) & EPOCH_MASK;
+    let since = ((state.flags >> 4u) - probe_grids.now.scene_epoch) & EPOCH_MASK;
     return any(state.cell != probe_place(index).cell) || since > EPOCH_MASK / 2u;
 }
 
@@ -157,7 +172,7 @@ fn valid_samples(state: ProbeState, index: u32) -> f32 {
     if begins_anew(state, index) {
         return 0.0;
     }
-    if (state.flags >> 4u) != (probe_grid.epoch & EPOCH_MASK) {
+    if (state.flags >> 4u) != (probe_grids.now.epoch & EPOCH_MASK) {
         return min(state.samples, SAMPLES_AFTER_CHANGE);
     }
     return state.samples;
@@ -168,11 +183,11 @@ fn valid_samples(state: ProbeState, index: u32) -> f32 {
 /// which the scene changed, nor on changes of the light.
 fn measurement(index: u32) -> u32 {
     let probes = measured_probes();
-    let order = (order_of_probe(index) + probes - probe_grid.scene_first % probes) % probes;
-    if probe_grid.measured <= order {
+    let order = (order_of_probe(index) + probes - probe_grids.now.scene_first % probes) % probes;
+    if probe_grids.now.measured <= order {
         return 0u;
     }
-    return (probe_grid.measured - order + probes - 1u) / probes;
+    return (probe_grids.now.measured - order + probes - 1u) / probes;
 }
 
 /// A part of a whole turn, as an angle: the fraction of `step` 2^-32, in whole numbers, so
@@ -199,7 +214,7 @@ fn ray_turn(measurement: u32) -> mat3x3<f32> {
 /// Fibonacci).
 fn ray_direction(ray: u32, turn: mat3x3<f32>) -> vec3<f32> {
     let around = 2.0 * 3.14159265359 * fract(f32(ray) * 0.61803398875);
-    let z = 1.0 - (2.0 * f32(ray) + 1.0) / f32(probe_grid.rays);
+    let z = 1.0 - (2.0 * f32(ray) + 1.0) / f32(probe_grids.now.rays);
     let flat = sqrt(clamp(1.0 - z * z, 0.0, 1.0));
     let direction = vec3<f32>(cos(around) * flat, sin(around) * flat, z);
     return normalize(turn * direction);

@@ -1,7 +1,6 @@
 //! The probes on the GPU, and the passes that measure them.
 
 use crate::pass::{KeptBindGroups, LightBuffers};
-use std::sync::Arc;
 
 use wgpu::{
     BindGroup, BindGroupLayout, Buffer, CommandEncoder, ComputePipeline, Device, Queue, Sampler,
@@ -11,75 +10,18 @@ use wgpu::{
 use crate::shader;
 
 use super::grid::{ProbeGridUniform, MAX_PROBES, PROBES_PER_FRAME, RAYS_PER_PROBE};
-use super::volumes::{ProbeVolumeUniform, VolumeLayout, MAX_VOLUMES};
+use super::transition::{ProbeGrids, Transition};
+use super::volumes::VolumeLayout;
 use super::Bvh;
 use crate::work::{CountedDevice, CountedQueue};
 
-/// Probes next to each other in the pictures. The shader has the same number.
-const COLUMNS: u32 = 64;
-const LIGHT_PIXELS: u32 = 8;
-const DEPTH_PIXELS: u32 = 16;
-/// Size of a `ProbeState` of the shader.
-const STATE_SIZE: u64 = 32;
+mod resources;
+
+pub use resources::ProbeResources;
+use resources::{DEPTH_PIXELS, LIGHT_PIXELS};
+
 /// The buffers grow for the probes of volumes by this many probes at a time.
 const VOLUME_STEP: u32 = 1024;
-
-/// What surfaces read. It is the same from frame to frame.
-#[derive(Clone)]
-pub struct ProbeResources {
-    pub grid: Arc<Buffer>,
-    pub states: Arc<Buffer>,
-    pub light: Arc<TextureView>,
-    pub depth: Arc<TextureView>,
-    /// The volumes, in the order in which they are read (`ProbeVolumeUniform`, ADR-0119).
-    pub volumes: Arc<Buffer>,
-    /// Probes that they hold.
-    capacity: u32,
-}
-
-impl ProbeResources {
-    fn new(device: &Device, probes: u32) -> Self {
-        let picture = |label, pixels: u32| {
-            let texture = device.make_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: COLUMNS * pixels,
-                    height: probes.div_ceil(COLUMNS) * pixels,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba16Float,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            });
-            Arc::new(texture.create_view(&wgpu::TextureViewDescriptor::default()))
-        };
-        let empty: ProbeGridUniform = bytemuck::Zeroable::zeroed();
-        let grid = device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Probe Grid"),
-            contents: bytemuck::bytes_of(&empty),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
-        // Zeros, as every new buffer, until volumes are set.
-        let volumes = device.make_buffer(&wgpu::BufferDescriptor {
-            label: Some("Probe Volumes"),
-            size: (MAX_VOLUMES * size_of::<ProbeVolumeUniform>()) as u64,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        Self {
-            grid: Arc::new(grid),
-            states: Arc::new(storage(device, "Probe States", probes, STATE_SIZE)),
-            light: picture("Probe Light", LIGHT_PIXELS),
-            depth: picture("Probe Depth", DEPTH_PIXELS),
-            volumes: Arc::new(volumes),
-            capacity: probes,
-        }
-    }
-}
 
 /// Where the light of a frame comes from.
 pub struct LightSources<'a> {
@@ -104,6 +46,16 @@ pub struct Probes {
     update_group: BindGroup,
     /// Boxes and triangles of the scene.
     scene: Option<(Buffer, Buffer)>,
+    /// What the buffer of the grids holds after the grid being measured (ADR-0140).
+    written: [u8; REST],
+}
+
+/// The bytes of the grids after the grid being measured: the copy and its weight.
+const REST: usize = size_of::<ProbeGrids>() - size_of::<ProbeGridUniform>();
+
+fn rest_of(grids: &ProbeGrids) -> [u8; REST] {
+    let bytes = &bytemuck::bytes_of(grids)[size_of::<ProbeGridUniform>()..];
+    bytes.try_into().expect("the rest of the grids")
 }
 
 impl Probes {
@@ -117,18 +69,18 @@ impl Probes {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let rays = storage(device, "Probe Rays", PROBES_PER_FRAME * RAYS_PER_PROBE, 16);
+        // It also carries the states when the probes are copied (ADR-0140).
+        let rays = device.make_buffer(&wgpu::BufferDescriptor {
+            label: Some("Probe Rays"),
+            size: u64::from(PROBES_PER_FRAME * RAYS_PER_PROBE) * 16,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_SRC
+                | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
 
-        let trace = [
-            shader_file!("probe_trace.wgsl"),
-            shader_file!("probes_volumes.wgsl"),
-            shader_file!("probes.wgsl"),
-            shader_file!("probe_common.wgsl"),
-            shader_file!("octahedral.wgsl"),
-        ]
-        .concat();
-        let trace_module = shader::create_shader_module(device, &trace, "Probe Trace");
-        let trace = compute(device, &trace_module, "main");
+        let trace_module = shader::create_shader_module(device, &trace_source(), "Probe Trace");
+        let trace = compute_with_constants(device, &trace_module, &[("PROBE_RAYS", 1.0)]);
         let update = [
             shader_file!("probe_update.wgsl"),
             shader_file!("probe_common.wgsl"),
@@ -156,6 +108,7 @@ impl Probes {
             sampler,
             rays,
             scene: None,
+            written: rest_of(&ProbeGrids::none()),
         }
     }
 
@@ -191,9 +144,23 @@ impl Probes {
     /// Makes room for the probes of `volumes` and hands them to the shaders. When the
     /// buffers grow, every probe begins anew in them; they do not shrink.
     pub fn set_volumes(&mut self, device: &Device, queue: &Queue, volumes: &VolumeLayout) {
+        self.replace_volumes(device, queue, volumes);
+    }
+
+    /// [`Self::set_volumes`], which returns the buffers that were replaced, whose probes
+    /// [`Self::keep_copy`] can still copy in this frame (ADR-0140).
+    pub(crate) fn replace_volumes(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        volumes: &VolumeLayout,
+    ) -> Option<ProbeResources> {
         let needed = MAX_PROBES + volumes.probes().next_multiple_of(VOLUME_STEP);
+        let mut replaced = None;
         if needed > self.resources.capacity {
-            self.resources = ProbeResources::new(device, needed);
+            let grown = ProbeResources::new(device, needed);
+            replaced = Some(std::mem::replace(&mut self.resources, grown));
+            self.written = rest_of(&ProbeGrids::none());
             self.read_group =
                 create_read_group(device, &self.trace, &self.resources, &self.sampler);
             self.update_group =
@@ -201,6 +168,32 @@ impl Probes {
         }
         let uniform = volumes.uniform();
         queue.upload_buffer(&self.resources.volumes, 0, bytemuck::cast_slice(&uniform));
+        replaced
+    }
+
+    /// Keeps what the picture passes from (ADR-0140). When a transition starts in this
+    /// frame, the probes as they are now are copied, from `replaced` if the buffers grew in
+    /// it; when the buffers grew while one runs, its copy moves into the new ones.
+    pub(crate) fn keep_copy(
+        &self,
+        queue: &Queue,
+        encoder: &mut CommandEncoder,
+        transition: &Transition,
+        (started, replaced): (bool, Option<&ProbeResources>),
+    ) {
+        let Some(copy) = transition.copy() else {
+            return;
+        };
+        let rays = &self.rays;
+        if started {
+            let from = replaced.unwrap_or(&self.resources);
+            self.resources.copy_from(encoder, (from, false), rays);
+        } else if let Some(replaced) = replaced {
+            self.resources.copy_from(encoder, (replaced, true), rays);
+        } else {
+            return;
+        }
+        self.resources.set_old_volumes(queue, &copy.volumes);
     }
 
     /// Switches the probes off for surfaces.
@@ -209,16 +202,37 @@ impl Probes {
         queue.upload_buffer(&self.resources.grid, 0, bytemuck::bytes_of(&empty));
     }
 
-    /// Measures the probes that a frame is for.
+    /// [`Self::disable`], which also ends a passage from older probes (ADR-0140).
+    pub(crate) fn switch_off(&mut self, queue: &Queue) {
+        self.resources.passing = false;
+        self.write_grids(queue, &ProbeGrids::none());
+    }
+
+    /// Hands surfaces the grids: the grid being measured in every frame, as before
+    /// ADR-0140, and the copy and its weight only when they changed, so that a frame
+    /// without a passage uploads no more than it did.
+    fn write_grids(&mut self, queue: &Queue, grids: &ProbeGrids) {
+        queue.upload_buffer(&self.resources.grid, 0, bytemuck::bytes_of(&grids.now));
+        let rest = rest_of(grids);
+        if rest != self.written {
+            let offset = size_of::<ProbeGridUniform>() as u64;
+            queue.upload_buffer(&self.resources.grid, offset, &rest);
+            self.written = rest;
+        }
+    }
+
+    /// Measures the probes that a frame is for, and hands surfaces their grid and the copy
+    /// that the picture passes from, if any.
     pub(crate) fn measure(
-        &self,
+        &mut self,
         groups: &mut KeptBindGroups,
-        queue: &Queue,
-        encoder: &mut CommandEncoder,
-        frame: &ProbeGridUniform,
+        (queue, encoder): (&Queue, &mut CommandEncoder),
+        (frame, transition): (&ProbeGridUniform, &Transition),
         sources: &LightSources<'_>,
     ) {
-        queue.upload_buffer(&self.resources.grid, 0, bytemuck::bytes_of(frame));
+        let grids = transition.grids(frame, self.resources.capacity);
+        self.resources.passing = grids.weight < 1.0;
+        self.write_grids(queue, &grids);
         let Some((boxes, triangles)) = &self.scene else {
             return;
         };
@@ -269,8 +283,35 @@ fn storage(device: &Device, label: &str, count: u32, size: u64) -> Buffer {
     })
 }
 
-fn compute(device: &Device, module: &wgpu::ShaderModule, entry: &str) -> ComputePipeline {
-    compute_with(device, module, entry, None)
+/// The shader that measures the light at the probes.
+fn trace_source() -> String {
+    [
+        shader_file!("probe_trace.wgsl"),
+        shader_file!("probes_volumes.wgsl"),
+        shader_file!("probes.wgsl"),
+        shader_file!("probe_common.wgsl"),
+        shader_file!("octahedral.wgsl"),
+    ]
+    .concat()
+}
+
+/// Creates the pipeline of `main`, with values for constants that the shader may override.
+fn compute_with_constants(
+    device: &Device,
+    module: &wgpu::ShaderModule,
+    constants: &[(&str, f64)],
+) -> ComputePipeline {
+    device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("main"),
+        layout: None,
+        module,
+        entry_point: Some("main"),
+        compilation_options: wgpu::PipelineCompilationOptions {
+            constants,
+            ..Default::default()
+        },
+        cache: None,
+    })
 }
 
 /// Creates a pipeline. Without a layout, it follows from what the shader uses.
@@ -399,9 +440,33 @@ fn create_update_group(
         rays.as_entire_binding(),
         light.as_entire_binding(),
         depth.as_entire_binding(),
-        wgpu::BindingResource::TextureView(&resources.light),
-        wgpu::BindingResource::TextureView(&resources.depth),
+        wgpu::BindingResource::TextureView(&resources.measured_light),
+        wgpu::BindingResource::TextureView(&resources.measured_depth),
         resources.volumes.as_entire_binding(),
     ];
     group(device, layout, bindings)
+}
+
+#[cfg(test)]
+mod mix_tests;
+#[cfg(test)]
+mod tests {
+    use wgpu::naga;
+
+    // ADR-0140: the rays of the probes are told apart from the surfaces by a constant that only
+    // their pipeline sets, so the shader has to declare it.
+    #[test]
+    fn the_shader_of_the_rays_is_valid_and_declares_its_constant() {
+        let module = naga::front::wgsl::parse_str(&super::trace_source()).expect("parses");
+        let flags = naga::valid::ValidationFlags::all();
+        naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
+            .validate(&module)
+            .expect("valid");
+        let names: Vec<_> = module
+            .overrides
+            .iter()
+            .filter_map(|(_, o)| o.name.as_deref())
+            .collect();
+        assert_eq!(names, ["PROBE_RAYS"]);
+    }
 }

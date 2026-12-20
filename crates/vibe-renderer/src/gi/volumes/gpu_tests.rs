@@ -5,7 +5,7 @@ use super::*;
 use crate::work::CountedDevice;
 
 const ENTRY: &str = "
-var<private> probe_grid: ProbeGrid;
+var<private> probe_grids: ProbeGrids;
 @group(0) @binding(0) var<storage, read> probe_volumes: array<ProbeVolume>;
 @group(0) @binding(1) var<storage, read> places: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read_write> weights: array<f32>;

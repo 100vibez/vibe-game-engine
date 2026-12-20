@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): proposed for review |
+| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): accepted with #1177 |
 | Date | 2026-12-20 |
 | Serves | REQ-RND-080, REQ-RND-071. Issue #950, found in #920. Amends ADR-0138 |
 
@@ -312,7 +312,7 @@ The uniforms add a second grid and a second set of at most 8 volumes. The separa
 
 | Field | Value |
 |---|---|
-| Status | Proposed for review. Merging the pull request that adds this amendment is the maintainer's acceptance. Until then, "Repeated changes" of part 2 above stands, as accepted with #1140. Production code waits for that acceptance. A private prototype exists, only for the measurements below |
+| Status | Accepted with #1177. It replaces "Repeated changes" of part 2 above, which was accepted with #1140. The measurements below were made with a private prototype, before the implementation |
 | Serves | REQ-RND-080 and REQ-RND-071, whose criteria do not change. Issue #950 |
 
 ### Why

@@ -192,8 +192,10 @@ impl SurfaceShader {
         if read_probes {
             entries.push(entry(4, UNIFORM));
             entries.push(entry(5, STORAGE));
-            entries.push(entry(6, texture(FILTERED, D2)));
-            entries.push(entry(7, texture(FILTERED, D2)));
+            // Layer 0: the probes being measured; 1: the copy that the picture passes from
+            // (ADR-0140).
+            entries.push(entry(6, texture(FILTERED, D2_ARRAY)));
+            entries.push(entry(7, texture(FILTERED, D2_ARRAY)));
             entries.push(entry(8, FILTERING));
         }
         if read_probes && self.probe_volumes {
@@ -295,7 +297,7 @@ mod tests {
         ("local_shadow_maps", |key| key.lamp_shadows),
         ("contact_shadow", |key| key.contact_shadows),
         ("screen_occlusion", |key| key.occlusion),
-        ("probe_grid", |key| key.probes && !key.volume_light),
+        ("probe_grids", |key| key.probes && !key.volume_light),
         ("air_volume", |key| key.air),
         ("reflection_maps", |key| key.reflection_probes),
     ];

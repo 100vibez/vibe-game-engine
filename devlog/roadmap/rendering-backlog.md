@@ -63,7 +63,6 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks the
 | #863 | Sometimes 22 to 35 s to the first picture | Find the cause |
 | #905 | The study of highlights of normal maps, from the start | REQ-RND-057 misses limits A to D |
 | #931 | Time per frame of each level of the demo, with limits from shipped engines | A written plan before any run |
-| #950 | A change of a material makes the probes start again, so the picture flashes | Open |
 
 Closed since the first version of this page: #89 (counts), #90 (times per pass), #91 (benchmarks), #92 (fetching Sponza), #100 (a faster reference scene), #101 (text), #116 (the path tracer), #165 (Wayland), #168 (cloud machines), #181 (compressed textures on the RTX, fixed in #344), #184 (rays on the RTX), #196 (code limits in CI). The bugs and gaps that the tests of #474 found (#488 to #498) are closed.
 

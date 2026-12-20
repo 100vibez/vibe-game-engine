@@ -1,0 +1,126 @@
+//! How the picture passes from the probes of an older scene of the rays to the probes that
+//! begin anew (ADR-0140).
+//!
+//! When the probes begin anew, the pass copies them as they were, and for 118 frames the
+//! surfaces and the volume light read both: the copy, which fades out, and the probes being
+//! measured, which fade in. The rays of the probes read only the latter.
+
+use bytemuck::{Pod, Zeroable};
+
+use super::grid::ProbeGridUniform;
+use super::volumes::{ProbeVolumeUniform, MAX_VOLUMES};
+
+/// The frame, counted from the start of a transition, from which the probes being measured
+/// count alone.
+pub const TRANSITION_FRAMES: u32 = 118;
+/// The weight of the probes being measured at the end of the first stage.
+const FIRST_STAGE_WEIGHT: f32 = 0.6;
+/// Frames of the first stage, and of the second.
+pub(crate) const FIRST_STAGE: u32 = 29;
+const SECOND_STAGE: u32 = 90;
+
+/// How much the probes being measured count in frame `k` of a transition, the frame of its
+/// start being 0.
+#[must_use]
+pub fn weight(k: u32) -> f32 {
+    if k < FIRST_STAGE {
+        return FIRST_STAGE_WEIGHT * (k + 1) as f32 / FIRST_STAGE as f32;
+    }
+    if k < TRANSITION_FRAMES {
+        let into = (k + 1 - FIRST_STAGE) as f32 / SECOND_STAGE as f32;
+        return FIRST_STAGE_WEIGHT + (1.0 - FIRST_STAGE_WEIGHT) * into;
+    }
+    1.0
+}
+
+/// The grids as the shaders read them (`ProbeGrids` of `probe_common.wgsl`): those of the
+/// probes being measured and of the copy, and the weight of the former.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub(crate) struct ProbeGrids {
+    pub now: ProbeGridUniform,
+    pub old: ProbeGridUniform,
+    pub weight: f32,
+    /// Index of the copy's first state: the capacity of the buffers.
+    pub old_states: u32,
+    pub _padding: [u32; 2],
+}
+
+impl ProbeGrids {
+    /// No probes, and no copy that is read.
+    pub fn none() -> Self {
+        Self {
+            weight: 1.0,
+            ..Zeroable::zeroed()
+        }
+    }
+}
+
+/// The copy that the picture passes from, while it does.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct OldProbes {
+    /// Frames since the start of the transition.
+    pub k: u32,
+    /// The grid and the volumes of the copy, as they were read before the change.
+    pub grid: ProbeGridUniform,
+    pub volumes: [ProbeVolumeUniform; MAX_VOLUMES],
+}
+
+/// Whether the picture passes from a copy of older probes.
+#[derive(Debug, Default)]
+pub(crate) struct Transition {
+    copy: Option<OldProbes>,
+}
+
+impl Transition {
+    /// Goes on by one frame, and starts a transition when the probes began anew in it and none
+    /// runs. `before` is how the probes were read in the frame before, `None` when they were
+    /// not, as for the first scene of a renderer. Returns whether a copy has to be made now.
+    pub fn next_frame(
+        &mut self,
+        began_anew: bool,
+        before: Option<&(ProbeGridUniform, [ProbeVolumeUniform; MAX_VOLUMES])>,
+    ) -> bool {
+        if let Some(copy) = &mut self.copy {
+            copy.k += 1;
+            if copy.k >= TRANSITION_FRAMES {
+                self.copy = None;
+            }
+        }
+        let Some(&(grid, volumes)) = before.filter(|_| began_anew && self.copy.is_none()) else {
+            return false;
+        };
+        self.copy = Some(OldProbes {
+            k: 0,
+            grid,
+            volumes,
+        });
+        true
+    }
+
+    /// Ends the transition at once, as when the scene has no surfaces any more.
+    pub fn stop(&mut self) {
+        self.copy = None;
+    }
+
+    /// The copy that is read now, if any.
+    pub fn copy(&self) -> Option<&OldProbes> {
+        self.copy.as_ref()
+    }
+
+    /// The grids of a frame whose probes being measured are `now`, with `capacity` probes
+    /// in the buffers.
+    pub fn grids(&self, now: &ProbeGridUniform, capacity: u32) -> ProbeGrids {
+        let mut grids = ProbeGrids::none();
+        grids.now = *now;
+        if let Some(copy) = &self.copy {
+            grids.old = copy.grid;
+            grids.weight = weight(copy.k);
+            grids.old_states = capacity;
+        }
+        grids
+    }
+}
+
+#[cfg(test)]
+mod tests;

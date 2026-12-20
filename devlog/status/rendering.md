@@ -32,7 +32,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Spot lights | Any number | `lighting::spot_light_*`, `lighting::each_of_a_thousand_…` |
 | Ambient light | | `lighting::ambient_light_brightens_everything` |
 | Light on rough surfaces keeps its energy | Metals and plastics | `lighting::white_surface_…`, and the scenes `furnace-*` of the comparison below |
-| Indirect light | Off by default. Light from the sky as far as it reaches a place, and light that bounces. Objects that move only receive it. A surface reads all eight probes of its cell; the grid of a large scene lies where the view comes down into it; a probe on a face is moved out along its normal; the probes begin anew when the scene of their rays changes (REQ-RND-063, 066, 069, 071) | `indirect_light::*`, `probe_grid::*`, `thin_floor::*`, `probe_history::*` |
+| Indirect light | Off by default. Light from the sky as far as it reaches a place, and light that bounces. Objects that move only receive it. A surface reads all eight probes of its cell; the grid of a large scene lies where the view comes down into it; a probe on a face is moved out along its normal; the probes begin anew when the scene of their rays changes, and the picture passes from the light of the probes before over 118 frames, so that a change of the colour or glow of a surface does not flash; a change that comes within 29 frames of the one before is followed as a change of the light, and the probes begin anew once after the changes, or every 119 frames while they go on (ADR-0140) (REQ-RND-063, 066, 069, 071, 080, ADR-0140) | `indirect_light::*`, `probe_grid::*`, `thin_floor::*`, `probe_history::*`, `probe_material::*`, `probe_material_volumes::*` |
 | Volumes of probes | Boxes placed around a room, with probes closer together than the scene's grid, blended into the grid at their border. Read at half resolution before the deferred lighting (REQ-RND-073, ADR-0119) | `probe_volumes::*` |
 | Reflection probes | Boxes placed by hand. Smooth surfaces in them mirror the room instead of the sky, corrected for the box; drawn when the scene or the light changes | `reflection_probes::*` |
 | Light from the sky | From the sky without a picture, lit by the sun of the scene, or from an HDR picture, set by the illuminance that it gives without its sun (REQ-RND-048, REQ-RND-049) | `lighting::metal_reflects_the_sky`, `lighting::white_surface_…`, `lighting::a_picture_…`, `lighting::a_small_sun_…`, `daylight::*`, `daylight_picture::*` |
@@ -148,7 +148,6 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 **Wrong result**
 
 - Objects that move do not block or reflect indirect light, and are not in reflection probes. #764 measures the bounced light of a lamp that moves.
-- A change of a material makes the probes start again, so the picture flashes for half a second (#950).
 - A reflection probe shows things inside its box as if they stood on its faces, and gets no sun shadows far from the camera (ADR-0095).
 - The motion of transparent objects is not known to TAA.
 - Only four point lights or 24 spot lights cast shadows.

@@ -12,18 +12,22 @@
 //! until they are exact and then stop, so that a still scene costs nothing, and the rays
 //! use a software structure instead of the one of a GPU driver.
 
+mod arrivals;
 mod bvh;
 mod follow;
 mod grid;
 mod probes;
 mod proxy;
+mod transition;
 mod volumes;
 
+pub(crate) use arrivals::{Arrival, Arrivals};
 pub use bvh::{Bvh, BvhNode, TraceTriangle};
 pub use follow::ViewLine;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
 pub use probes::{LightSources, ProbeResources, Probes};
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
+pub(crate) use transition::Transition;
 pub use volumes::{
     LaidVolume, ProbeVolume, ProbeVolumeUniform, VolumeLayout, VolumePlace, MAX_VOLUMES,
     MAX_VOLUME_PROBES, VOLUME_PROBES_FROM,

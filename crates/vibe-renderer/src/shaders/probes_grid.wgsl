@@ -5,7 +5,8 @@
 // No volumes. `probe_common.wgsl` names them for measuring, which surfaces do not do.
 var<private> probe_volumes: array<ProbeVolume, 1>;
 
-/// Light that arrives at a surface from around two directions, from the grid.
+/// Light that arrives at a surface from around two directions, from the grid; while the
+/// picture passes from the copy of the probes, mixed with the copy's (ADR-0140).
 fn light_from_probes(
     position: vec3<f32>,
     normal: vec3<f32>,
@@ -16,5 +17,10 @@ fn light_from_probes(
     let first_place = oct_encode(first);
     let second_place = oct_encode(second);
     let both = any(first != second);
-    return light_in_cage(grid_cage(), position, normal, to_viewer, first_place, second_place, both);
+    let now = light_in_cage(grid_cage(probes_now()), position, normal, to_viewer, first_place, second_place, both);
+    if !reads_old_probes() {
+        return now;
+    }
+    let old = light_in_cage(grid_cage(probes_old()), position, normal, to_viewer, first_place, second_place, both);
+    return mix_probe_light(old, now, probe_grids.weight);
 }
