@@ -11,7 +11,7 @@ The [published handbook](https://dev-next.vibe-engine.com/) and manual track dev
 | What must the engine do? | [Requirements and their states](../docs/requirements/README.md). Run `python3 scripts/requirements_index.py --check` for the current counts. |
 | Why was a choice made? | [Decision records](https://github.com/100vibez/vibe-game-engine/tree/develop/docs/decisions). Check the status, adoption evidence and any later amendments. |
 | Where is the behaviour tested? | [Editor](status/editor.md) and [renderer](status/rendering.md) evidence guides, then the named tests and [runs](https://github.com/100vibez/vibe-game-engine/actions) for the revision in question. |
-| How can I reproduce a check? | [Project and assets](testing/manual-project-assets.md), [quick checklist](testing/quick-checklist.md), [render parity](testing/render-parity-checklist.md) and [measurement records](measurements/). |
+| How can I reproduce a check? | [Project and assets](testing/manual-project-assets.md), [quick checklist](testing/quick-checklist.md), [render parity](testing/render-parity-checklist.md), [ignored tests](testing/ignored-tests.md) and [measurement records](measurements/). |
 | Which code limits apply? | [Contributing guidelines](../CONTRIBUTING.md) and the [standards checker](../scripts/code_standards.py) with its [baseline](../scripts/code_standards_baseline.json). |
 | What changed for users? | [Changelog](../CHANGELOG.md) and [merged pull requests](https://github.com/100vibez/vibe-game-engine/pulls?q=is%3Apr+is%3Amerged). |
 | How do we publish documentation? | [Development sites and recovery](process/workers-deployment.md), [Pages book and rollback](process/docs-delivery.md) and [Cloudflare access](process/cloudflare-access.md) |

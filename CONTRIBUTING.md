@@ -463,6 +463,29 @@ A pull request waits a few minutes, not for every test.
 - When `Full tests` fails, it opens the issue "Full tests: tests fail on develop", or comments on it. That issue comes before other work.
 - To run every test on a branch, start the workflow by hand: `gh workflow run full-tests.yml --ref <branch>`.
 
+### 7.8 Ignored Tests
+
+A test is ignored only when it cannot be a check of every run, because it:
+
+- measures;
+- writes a file on purpose;
+- needs content, a device, a display or a tool that a test run does not have.
+
+A slow test is not ignored: it runs in "Full tests" (section 7.7).
+
+- **The reason goes in the attribute**, `#[ignore = "..."]` or `#[cfg_attr(miri, ignore = "...")]`, so that `cargo test` prints it.
+- **Every ignored test, every test skipped under Miri or without a display, and every `ignore` documentation example is listed** in [devlog/testing/ignored-tests.md](devlog/testing/ignored-tests.md). The entry gives:
+  - why it is ignored;
+  - what it needs;
+  - the command that runs it;
+  - the issue or pull request of the decision;
+  - when to look at it again.
+- **The pull request that ignores a test adds it there.** The one that removes the ignore removes the entry.
+- **`python3 scripts/ignored_tests.py` checks the page against the code.**
+  - With `--find '<test name, file or log line>'` it shows the decision for a test.
+  - With `--log <file>` it checks a saved test log.
+- **A run of an ignored measurement is not a passed check.** Its numbers are read against the notes of the requirement that asked for them.
+
 ---
 
 ## 9. Coverage (Informational)
