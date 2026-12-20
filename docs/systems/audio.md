@@ -151,7 +151,7 @@ The output is opened when the first `AudioSource` appears, so an app without sou
 
 **Without a sound device**, as in CI, the engine runs, plays nothing, and the log says once: "No sound is played: there is no sound output" ([REQ-AUDIO-005](../requirements/audio/REQ-AUDIO-005.md)). `AudioOutput::status` is then `None`.
 
-**The buffer of the device.** The device thread asks the engine for a buffer of samples at a time, and the driver keeps about three buffers queued, so a sound is heard some buffers after the frame that starts it. `AudioSettings::device_buffer` chooses the size ([REQ-AUDIO-008](../requirements/audio/REQ-AUDIO-008.md), [ADR-0122](../decisions/ADR-0122-the-buffer-of-the-sound-device.md)):
+**The buffer of the device.** The device thread asks the engine for a buffer of samples at a time, and the driver keeps more audio queued: about three buffers on the Linux machine measured. So a sound is heard some buffers after the frame that starts it. `AudioSettings::device_buffer` chooses the size ([REQ-AUDIO-008](../requirements/audio/REQ-AUDIO-008.md), [ADR-0122](../decisions/ADR-0122-the-buffer-of-the-sound-device.md)):
 
 | `DeviceBuffer` | What it does |
 |---|---|
@@ -178,7 +178,25 @@ Measured on Linux (PipeWire 1.6 through its ALSA plugin, 48 kHz), idle and with 
 | 1024 | 13 ms | 64 ms | 77 ms | 1 in 8 runs |
 | 2048, what the engine asked for before | 29 ms | 128 ms | 157 ms | none |
 
-macOS and Windows are not measured yet (issue #954): their defaults follow what their systems do. The test is ignored by default, as it needs a sound device; `cargo test -p vibe-audio --test latency -- --ignored --nocapture` runs it, and `VIBE_AUDIO_LOAD=8` adds eight busy threads.
+Measured on one Mac (Apple M5, macOS 27.3, built-in speakers at 44.1 kHz, issue #954). There were two runs idle, and two loaded by 8 busy threads and a release build of the workspace that ran through each whole run. The figures give the range over both conditions; the two are kept apart in [ADR-0122](../decisions/ADR-0122-the-buffer-of-the-sound-device.md).
+
+| Buffer | First pull off the asking thread, median | Call to device, computed by cpal | Request to sound, estimate | Gaps |
+|---|---|---|---|---|
+| 128 | 0.9-1.7 ms | 5.3 ms | 6-7 ms | none |
+| 256 | 2.3-3.1 ms | 8.2 ms | 10-11 ms | none |
+| **512, the default** | 5.7-6.5 ms | 14.0 ms | **20 ms** | none |
+| 1024 | 11.5-14.3 ms | 25.6 ms | 37-40 ms | none |
+| 2048 | 32.5-35.7 ms | 48.8 ms | 81-85 ms | none |
+
+These figures have limits:
+- "Request to sound" adds the medians of two measurements made in different streams, so it is an estimate.
+- "Call to device" is computed by cpal from the buffer's duration and the latency and safety offset that CoreAudio reports. It is not a measured queue.
+- "Gaps" are the calls whose time of play comes more than 1 ms late.
+- The test plays silence. Nothing is measured at the speakers, and the work of mixing the engine's sounds is not in these runs.
+
+The default stays 512 frames on macOS, the size the system chooses there. Windows is not measured yet (issue #954), so its default follows what its system does.
+
+The test is ignored by default, as it needs a sound device. `cargo test -p vibe-audio --test latency -- --ignored --nocapture` runs it, and `VIBE_AUDIO_LOAD=8` adds eight busy threads. It fails when its measurement is not valid: for example, when a first pull is made on the asking thread, or the device thread is hardly called.
 
 ## How many sounds play at once
 

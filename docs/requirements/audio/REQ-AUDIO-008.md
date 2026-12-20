@@ -34,4 +34,4 @@ The engine asked for the buffer that rodio chooses, 50 ms rounded to a power of 
 
 The test of criterion 3 opens the device of the machine that runs it, with sounds of volume 0, and asks for 2^24 frames. Without a device, as in CI, it checks nothing more; on Windows, which takes any size, it does not look for the line in the log.
 
-The latency and the gaps are measured by `latency_of_each_device_buffer` in `crates/vibe-audio/tests/latency.rs`, which is ignored by default: it needs a sound device and takes about two minutes. The numbers of Linux are in ADR-0122 and in `docs/systems/audio.md`, "The output". The defaults of macOS and Windows are not measured yet (issue #954).
+The latency and the gaps are measured by `latency_of_each_device_buffer` in `crates/vibe-audio/tests/latency.rs`, which is ignored by default: it needs a sound device and takes about two minutes. The numbers of Linux, and of one Mac (issue #954), are in ADR-0122 and in `docs/systems/audio.md`, "The output". The default of Windows is not measured yet (issue #954).
