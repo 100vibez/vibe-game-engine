@@ -44,16 +44,16 @@ What exists today:
    - Its content is fetched by the fetch script, at its size in metres ([ADR-0041](../../decisions/ADR-0041-textures-at-their-size.md)), with its authors in `CREDITS.md`.
 2. **Stone and shelves.** (headless) Each room past the plates has walls or a floor of a fetched stone material, and holds shelves of a fetched model.
 3. **The way through.** (headless)
-   - The Courtyard's exit changes to the Archive.
+   - The Courtyard's exit names `Scenes/Archive.vscene`.
    - The Archive begins in the room of the Room: the same room, in the Archive or as an instance of `Room.vscene`.
-   - The Archive's exit changes to `Content/Scenes/Tower.vscene`, as [REQ-DEMO-011](REQ-DEMO-011.md), criterion 5, expects.
+   - The Archive's exit names `Scenes/Tower.vscene`, relative to the project's `Content` folder as the other exits' scenes are, as [REQ-DEMO-011](REQ-DEMO-011.md), criterion 5, expects.
    - The exit can be reached only through a door that the lever powers ([REQ-DEMO-014](REQ-DEMO-014.md)).
    - Restart level and Main menu use the routes of REQ-DEMO-005 (proposed under #909), with no other change to them.
 4. **The lamps and their order.**
    - (headless) Past the lever there are at least two rooms. Their lamps are point lights and spot lights, powered by the lever, and each is set to cast shadows.
    - (headless) The level has more such lamps than the 24 shadow maps hold at once, so that the sharing of the maps by nearness is shown.
    - (headless) The level gives its route from the lever to the exit as a chain of points: an entity under `Gameplay` whose children, in their order, are the points, as the stops of [REQ-DEMO-009](REQ-DEMO-009.md) are. A lamp's place along the route is the distance along the chain to the point of the chain nearest the lamp. A lamp with a larger place lights in a later fixed step than a lamp with a smaller one. Lamps with the same place light in either order. Each lamp lights in a frame of its own (REQ-DEMO-014, criterion 6).
-   - (GPU) In each kept view after the power, the lamps that have shadow maps are those that `docs/rendering/shadows.md` gives them to: the lights nearest the camera. The test reads the allocation of the maps in both views.
+   - (GPU, fetched content) In each kept view after the power, the lamps that have shadow maps are those that `docs/rendering/shadows.md` gives them to: the lights nearest the camera. The test reads the allocation of the maps in both views.
 5. **Indirect light.** (headless) A volume of probes ([REQ-RND-073](../rendering/REQ-RND-073.md)) covers the rooms past the plates, and the level is drawn with the project's render settings, with indirect light from probes.
 6. **Dark, then lit.**
    - (headless) Before the power, the rooms past the plates have only the light of lamps that the lever does not power, and of the outside.
@@ -63,8 +63,10 @@ What exists today:
    - it carries a box onto each plate with the carry, and releases it there;
    - it passes the door of the plates. In the step in which the player enters the doorway, each plate has a box of its own on its top, the two boxes are different entities, the player carries neither, and the player is on neither plate;
    - it uses the lever, and the power comes on in that step;
-   - each lamp lights in its step, in the order of criterion 4;
-   - the powered door opens, and the player enters the exit, which makes one request to change to the Tower.
+   - the powered door starts to move no later than the next step ([REQ-DEMO-014](REQ-DEMO-014.md), criterion 9);
+   - each lamp lights in its step, in the order of criterion 4. This is checked apart from the door, which does not wait for the lamps;
+   - the powered door is fully open when the player's collider first reaches its doorway;
+   - the player's collider touches the exit in a step that the test states, and in the Update of that frame the game makes exactly one request to change to `Scenes/Tower.vscene`, and none in other frames.
 
    Each check is of a value that the test states: a position within a stated tolerance, or a state. Two runs in one process are compared step by step, and they are the same. A test fails when the file is not the recording of the level's acts.
 8. **Pictures.** (GPU, fetched content)

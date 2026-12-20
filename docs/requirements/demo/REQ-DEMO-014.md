@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The demo's `Lever` SHALL turn the power on once, in the fixed step in which the player uses it. Each `PoweredLight` that it powers SHALL light after its own delay, each in a frame of its own, and each door that it powers SHALL open. Before that, none of them SHALL give light or let the player through.
+The demo's `Lever` SHALL turn the power on once, in the fixed step in which the player uses it. Each `PoweredLight` that it powers SHALL light after its own delay. At the demo's fixed step of 1/60 s, with frames of at most 31 ms, each SHALL light in a frame of its own. Each door that it powers SHALL open. Before that, none of them SHALL give light or let the player through.
 
 ## Rationale
 
@@ -36,7 +36,7 @@ The demo has `Player`, `Pickup`, `PressurePlate`, `Door` and `LevelExit` (`demo/
 5. **Before the power.** (GPU) From the first frame of the level until its lamp lights, a lamp that a lever powers gives no light, casts no shadow and shows no glow, and its fixture is seen. Compare each frame with a control: the same scene, with the fixture and without the lamp's light and glowing part.
 6. **The order.**
    - (headless) Each lamp lights in the first fixed step at or after the power's step plus its delay.
-   - (headless) No two lamps of a lever light within two fixed steps of each other. With frames of up to 31 ms, a frame holds at most two fixed steps, so each lamp lights in a frame of its own.
+   - (headless) No two lamps of a lever light within two fixed steps of each other. At the demo's fixed step, 1/60 s, the engine's default, a frame of up to 31 ms holds at most two fixed steps, so each lamp lights in a frame of its own. A longer frame can hold more steps, and then REQ-CORE-028, criterion 1, applies the lamps of that frame together. This criterion does not cover frames longer than 31 ms.
    - (GPU) A lamp that lights in a fixed step of frame N is first seen in frame N + 1, with its light and glow, and with its shadow when it has a shadow map (criterion 8). Compare that frame with a control in which the lamp's light and glowing part are spawned lit in the same frame.
 7. **The fixed step.** (headless) The lever is used in the same fixed step in two runs: one with frames of exactly one fixed step, and one with frames of 7 to 31 ms. Each lamp lights in the same step in both, and in the same frame order.
 8. **Shadows.** (GPU) Every powered lamp is set to cast shadows. Once lit, it has a shadow map when the renderer gives it one: the maps go to the lights nearest the camera, and the other lights shine without shadows (`docs/rendering/shadows.md`). A lamp that has a map shows its shadow.
