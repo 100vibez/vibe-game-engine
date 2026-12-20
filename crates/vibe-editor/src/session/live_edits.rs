@@ -5,6 +5,7 @@
 use vibe_assets::AssetRoot;
 use vibe_scene::{EntityEdit, SceneDocument, SceneEdit, SceneSources};
 
+use super::no_game::NoGame;
 use super::play::SavedPlayState;
 use super::{EditorSession, NoticeLevel};
 use crate::commands::{CommandHistory, ReplaceSceneCommand};
@@ -24,11 +25,20 @@ enum PlayView {
     Window,
 }
 
+impl LiveEdits {
+    /// Why the Play runs no game, as decided when it started.
+    pub(super) fn no_game(&self) -> Option<NoGame> {
+        self.no_game
+    }
+}
+
 /// What the session keeps of the edits of a Play.
 #[derive(Default)]
 pub(super) struct LiveEdits {
     /// Where the game of the Play plays.
     view: PlayView,
+    /// Why the Play runs no game, as decided when it started (REQ-EDITOR-277).
+    no_game: Option<NoGame>,
     /// The revision of the scene when Play started.
     revision_at_play: u64,
     /// The undo history of the scene from before Play. During Play the scene has a history of
@@ -79,12 +89,11 @@ impl EditorSession {
     /// Decides, as Play starts, where the game plays: in the Viewport unless the preferences
     /// say "Play in a Window", and nowhere when the project names no program.
     pub(super) fn begin_live_edits(&mut self) {
-        let names_program = self.project.as_ref();
-        let names_program = names_program.is_some_and(|p| p.descriptor.game.is_some());
-        let view = match (names_program, self.preferences.play.in_window) {
-            (false, _) => PlayView::NoGame,
-            (true, false) => PlayView::Viewport,
-            (true, true) => PlayView::Window,
+        let no_game = self.no_game_now();
+        let view = match (no_game, self.preferences.play.in_window) {
+            (Some(_), _) => PlayView::NoGame,
+            (None, false) => PlayView::Viewport,
+            (None, true) => PlayView::Window,
         };
         let revision = self
             .scenes
@@ -92,6 +101,7 @@ impl EditorSession {
             .map_or(0, |scene| scene.revision());
         self.live_edits = LiveEdits {
             view,
+            no_game,
             revision_at_play: revision,
             ..LiveEdits::default()
         };

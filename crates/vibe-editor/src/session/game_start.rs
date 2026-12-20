@@ -90,15 +90,10 @@ impl EditorSession {
     /// the component types when they are not up to date, and starts the game on the scene.
     /// Returns `false` when play mode must not start: the scene could not be written or
     /// nothing could be started. A project that names no program, or no project, plays
-    /// without a game, with a warning.
+    /// without a game, with a warning that says which and what to do (REQ-EDITOR-277).
     pub(super) fn start_game_for_play(&mut self) -> bool {
-        let names_program = self
-            .project
-            .as_ref()
-            .is_some_and(|p| p.descriptor.game.is_some());
-        if !names_program {
-            let message = "Play does not run the game: the project names no program ([game])";
-            self.notify(NoticeLevel::Warn, message);
+        if let Some(reason) = self.no_game_now() {
+            self.warn_no_game(reason);
             return true;
         }
         let Some(scene) = self.write_play_scene() else {

@@ -2,10 +2,11 @@
 //! (REQ-EDITOR-268) as one group of icon buttons in the middle of the bar.
 //!
 //! Play is green while the scene is edited, and filled with the play colour while a game
-//! runs, when it cannot be pressed; Pause is filled the same while paused. While the game is
-//! built and started, Play shows a spinner and a bar of the progress (REQ-EDITOR-086). Step is
-//! left out: the game runs in a program of its own, which the editor cannot pause, so there is
-//! no frame to advance yet.
+//! runs, when it cannot be pressed; Pause is filled the same while paused. Without a project
+//! or a program, the tooltip of Play says why no game will run and how to set one up
+//! (REQ-EDITOR-277). While the game is built and started, Play shows a spinner and a bar of
+//! the progress (REQ-EDITOR-086). Step is left out: the game runs in a program of its own,
+//! which the editor cannot pause, so there is no frame to advance yet.
 
 use egui::{vec2, Align2, Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, Ui};
 
@@ -48,6 +49,9 @@ pub(super) struct PlayButton {
     pub on: bool,
     /// The tooltip: the name and the shortcut, and why the button cannot act when it cannot.
     pub tooltip: String,
+    /// The accessible description, when it is not the tooltip: the lines of Play's tooltip
+    /// after the first, when no game will run (REQ-EDITOR-277).
+    pub description: Option<String>,
 }
 
 /// Why Stop cannot act.
@@ -74,9 +78,18 @@ pub(super) fn buttons(
         enabled,
         on,
         tooltip: tooltip(label, &shortcut(action), enabled, why),
+        description: None,
     };
+    let mut play = make(Action::Play, can_play, play_mode, "Play", play_why(session));
+    if let Some(lines) = no_game_lines(session, can_play, &shortcut(Action::Stop)) {
+        play.tooltip = format!(
+            "{}\n{lines}",
+            tooltip("Play", &shortcut(Action::Play), true, "")
+        );
+        play.description = Some(lines);
+    }
     [
-        make(Action::Play, can_play, play_mode, "Play", play_why(session)),
+        play,
         make(
             Action::PauseOrResume,
             play_mode && !running,
@@ -114,6 +127,18 @@ fn play_why(session: &EditorSession) -> &'static str {
     } else {
         "Open a scene to play it"
     }
+}
+
+/// The lines of Play's tooltip after its name when no game will run: why and how to set one
+/// up, after how to Stop, with `stop` its shortcut, in play mode. `None` while the project
+/// names a program, and while Play cannot start for another reason, such as no scene.
+fn no_game_lines(session: &EditorSession, can_play: bool, stop: &str) -> Option<String> {
+    let reason = session.no_game()?;
+    if session.play_state().is_play_mode() {
+        let explanation = reason.explanation();
+        return Some(format!("Stop ({stop}) to edit the scene.\n{explanation}"));
+    }
+    can_play.then(|| reason.explanation().to_owned())
 }
 
 /// Why Pause cannot act: only in play mode, and not while the game runs in its own program.
@@ -227,6 +252,10 @@ fn segment(
         let ring = Stroke::new(tokens::FOCUS_RING_WIDTH, tokens::ACCENT);
         let kind = egui::StrokeKind::Inside;
         ui.painter().rect_stroke(rect, corners, ring, kind);
+    }
+    if let Some(description) = &button.description {
+        let set = |node: &mut egui::accesskit::Node| node.set_description(description.as_str());
+        ui.ctx().accesskit_node_builder(id, set);
     }
     let tooltip = match busy {
         Some(progress) => busy_tooltip(progress),

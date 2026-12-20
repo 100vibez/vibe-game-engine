@@ -1,6 +1,7 @@
 //! The frame of play mode around the Viewport (REQ-EDITOR-102): a line of the play colour
 //! around the pane and, on its top edge at the right, a tab that says what the game does,
-//! and whether changes of the scene reach it (REQ-EDITOR-261).
+//! and whether changes of the scene reach it (REQ-EDITOR-261), or why no game runs
+//! (REQ-EDITOR-277).
 //! The rest of the editor keeps its colours: a tint would change the colours that the user
 //! judges.
 
@@ -27,10 +28,16 @@ pub(super) fn text(session: &EditorSession) -> Option<&'static str> {
     if !state.is_play_mode() {
         return None;
     }
+    if let Some(reason) = session.no_game() {
+        return Some(if state.is_paused() {
+            reason.paused_tab()
+        } else {
+            reason.tab()
+        });
+    }
+    // A program of the game cannot be paused: only play mode without a game can.
     Some(if session.game_starting() {
         "Starting the game"
-    } else if state.is_paused() {
-        "Paused"
     } else if session.game_in_viewport() {
         "Playing · Edits reach the game"
     } else if session.game_running() {

@@ -27,6 +27,7 @@ mod game_start;
 mod import;
 mod jobs;
 mod live_edits;
+mod no_game;
 mod open_scenes;
 mod opening;
 mod outline;
@@ -194,6 +195,8 @@ pub struct EditorSession {
     /// The open scenes last written for the loaded project.
     remembered_scenes: Option<open_scenes::OpenScenes>,
     notices: Vec<Notice>,
+    /// How the Console writes the shortcut of Stop (REQ-EDITOR-277).
+    stop_shortcut: String,
     preferences_path: PathBuf,
 }
 
@@ -254,6 +257,7 @@ impl EditorSession {
             autosave_offers: Vec::new(),
             remembered_scenes: None,
             notices: Vec::new(),
+            stop_shortcut: no_game::STOP_SHORTCUT.to_owned(),
             preferences_path,
         }
     }

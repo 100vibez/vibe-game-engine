@@ -55,10 +55,15 @@ fn shorten_paths(text: &str) -> String {
 }
 
 /// Where the next absolute path of `text` starts: a `/`, or a drive such as `C:\`, at the
-/// start of the text or after a space, a bracket or a quote.
+/// start of the text or after a space, a bracket or a quote. Only the start of a character
+/// is looked at, so that a message with letters beyond ASCII, such as quotation marks, is
+/// not cut inside one.
 fn path_start(text: &str) -> Option<usize> {
     let bytes = text.as_bytes();
     (0..bytes.len()).find(|&at| {
+        if !text.is_char_boundary(at) {
+            return false;
+        }
         let starts = at == 0 || text[..at].ends_with(PATH_START_AFTER);
         let unix =
             bytes[at] == b'/' && bytes.get(at + 1).is_some_and(|b| b.is_ascii_alphanumeric());
@@ -97,6 +102,16 @@ mod tests {
             level: NoticeLevel::Info,
             message: message.to_owned(),
         }
+    }
+
+    #[test]
+    fn req_editor_156_a_message_with_letters_beyond_ascii_is_shown_whole() {
+        let message = "See “Connect the game” in “Your first project” or /Users/me/a/b/c/d";
+        let shown = shown_text(message, None);
+        assert_eq!(
+            shown,
+            "See “Connect the game” in “Your first project” or /Users/…/c/d"
+        );
     }
 
     #[test]

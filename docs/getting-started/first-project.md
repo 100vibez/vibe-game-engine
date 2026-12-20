@@ -33,7 +33,7 @@ Continue to [the 3D scene](#make-the-3d-scene) or [the 2D scene](#make-the-2d-sc
 
 **Skip this section if your project already names a program in `[game]`.** New projects name `vibe-game` in `Source/Cargo.toml`. Opening an older project preserves its files.
 
-For a project with no program, save and close the editor. Create the [external Cargo package](quick-start.md#a-scene-in-code) named `my-game` beside the engine checkout. This example puts `Trail` and `my-game` side by side. If `Trail` is inside `my-game`, use `manifest = "../Cargo.toml"` instead.
+For a project with no program, close the editor and save your scenes when asked. Do not use **Save Project** first: it writes the editor's copy of the project file. Create the [external Cargo package](quick-start.md#a-scene-in-code) named `my-game` beside the engine checkout. This example puts `Trail` and `my-game` side by side. If `Trail` is inside `my-game`, use `manifest = "../Cargo.toml"` instead.
 
 Append this section to the existing `Trail/Trail.vproject` file. The package name must match `[package].name` in the Cargo manifest. The manifest path starts in the folder containing the project file.
 

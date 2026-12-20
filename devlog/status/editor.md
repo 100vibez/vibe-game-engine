@@ -26,6 +26,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Theme: tokens, Inter in three weights, Phosphor icons, widget states, tabs of the panes; drop-downs, check boxes, dialogs and text fields of the theme | 090 to 094, 210 to 212, 254 |
 | Welcome window, recent projects, a new project from a template | 200 to 203 (035 superseded) |
 | Play and Build from both new project templates | [REQ-EDITOR-275](../../docs/requirements/editor/REQ-EDITOR-275.md), [ADR-0139](../../docs/decisions/ADR-0139-a-game-program-for-new-projects.md) |
+| Play without a project or a game program says why at Play, in the Viewport tab and in the Console (#1093) | [REQ-EDITOR-277](../../docs/requirements/editor/REQ-EDITOR-277.md) |
 | Viewport with the engine's picture, grid, outline and markers; camera, picking, context menu | 003, 004, 024, 028, 053, 068 to 071, 170, 180, 221, 240 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Controls over the viewport, snapping, the flying camera, the axis gizmo, orthographic views, view modes, statistics | 140 to 146 |
@@ -93,7 +94,6 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
-| Show when Play has locked the scene without starting a game program | #1093 | |
 | Inspect the whole game picture without the Play input indicator covering text | #1096 | |
 | Each scene keeps its view of the viewport | #748 | |
 | Unlit and Wireframe view modes | #705 | |
