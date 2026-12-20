@@ -1192,7 +1192,7 @@
     {
       "name": "Painted Plaster Wall",
       "kind": "material",
-      "use": "The walls and the ceiling of the room",
+      "use": "The walls, the ceiling and the window reveal of the room, and the wall under the arcade of the courtyard",
       "author": "Amal Kumar",
       "licence": "CC0-1.0",
       "source": "https://polyhaven.com/a/painted_plaster_wall",

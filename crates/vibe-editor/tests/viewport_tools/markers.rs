@@ -102,7 +102,8 @@ fn req_editor_149_the_courtyard_has_markers_only_where_nothing_draws() {
     camera.look_along(AxisView::Top);
     harness.run();
     assert_no_marker_on_what_draws(&harness);
-    for name in ["Sun", "Sky", "Player", "Camera"] {
+    // The arcade's volume of probes draws nothing either.
+    for name in ["Sun", "Sky", "Player", "Camera", "ArcadeProbes"] {
         expected.insert(name.to_owned());
     }
     assert_eq!(marked(&harness), expected, "the Top view");

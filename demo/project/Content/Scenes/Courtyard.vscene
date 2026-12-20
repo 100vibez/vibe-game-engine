@@ -24,7 +24,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -94,10 +93,10 @@
       },
       "components": {
         "Skybox": {
+          "illuminance": 14000.0,
           "intensity": 1.0,
           "picture": "Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr",
-          "rotation": 179.17,
-          "illuminance": 14000.0
+          "rotation": 179.17
         }
       },
       "enabled": true
@@ -124,7 +123,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -181,15 +179,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": {
-              "Sphere": {
-                "subdivisions": 3
-              }
-            }
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "base_color": [
@@ -207,6 +196,15 @@
           "metallic": 0.0,
           "normal_scale": 1.0,
           "roughness": 0.4
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Sphere": {
+                "subdivisions": 3
+              }
+            }
+          }
         }
       },
       "enabled": true
@@ -269,7 +267,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -326,15 +323,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": {
-              "Sphere": {
-                "subdivisions": 3
-              }
-            }
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "base_color": [
@@ -352,6 +340,15 @@
           "metallic": 0.0,
           "normal_scale": 1.0,
           "roughness": 0.4
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Sphere": {
+                "subdivisions": 3
+              }
+            }
+          }
         }
       },
       "enabled": true
@@ -414,7 +411,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -471,15 +467,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": {
-              "Sphere": {
-                "subdivisions": 3
-              }
-            }
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "base_color": [
@@ -497,6 +484,15 @@
           "metallic": 0.0,
           "normal_scale": 1.0,
           "roughness": 0.4
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Sphere": {
+                "subdivisions": 3
+              }
+            }
+          }
         }
       },
       "enabled": true
@@ -559,7 +555,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -616,15 +611,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": {
-              "Sphere": {
-                "subdivisions": 3
-              }
-            }
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "base_color": [
@@ -642,6 +628,15 @@
           "metallic": 0.0,
           "normal_scale": 1.0,
           "roughness": 0.4
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Sphere": {
+                "subdivisions": 3
+              }
+            }
+          }
         }
       },
       "enabled": true
@@ -704,7 +699,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -761,15 +755,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": {
-              "Sphere": {
-                "subdivisions": 3
-              }
-            }
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "base_color": [
@@ -787,6 +772,15 @@
           "metallic": 0.0,
           "normal_scale": 1.0,
           "roughness": 0.4
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Sphere": {
+                "subdivisions": 3
+              }
+            }
+          }
         }
       },
       "enabled": true
@@ -849,7 +843,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -905,7 +898,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -960,7 +952,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -986,9 +977,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -1018,15 +1015,9 @@
             0.4
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1056,11 +1047,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -1087,6 +1073,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -1114,11 +1105,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -1145,6 +1131,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -1172,9 +1163,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -1204,15 +1201,9 @@
             0.48077
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1242,9 +1233,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -1274,15 +1271,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1312,9 +1303,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -1344,15 +1341,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1382,9 +1373,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -1414,15 +1411,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1452,9 +1443,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -1484,15 +1481,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1522,9 +1513,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -1554,15 +1551,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1592,9 +1583,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -1624,15 +1621,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -1662,11 +1653,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -1693,6 +1679,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -1720,11 +1711,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -1751,6 +1737,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -1778,11 +1769,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -1809,6 +1795,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -1836,11 +1827,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -1867,6 +1853,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -1894,11 +1885,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -1925,6 +1911,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -1950,7 +1941,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -1975,7 +1965,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -2001,9 +1990,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -2033,15 +2028,9 @@
             0.5
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -2071,11 +2060,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2102,6 +2086,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2129,11 +2118,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2160,6 +2144,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2187,11 +2176,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2218,6 +2202,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2245,11 +2234,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2276,6 +2260,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2302,7 +2291,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -2328,9 +2316,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -2360,15 +2354,9 @@
             0.5
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -2398,11 +2386,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2429,6 +2412,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2456,11 +2444,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2487,6 +2470,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2514,11 +2502,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2545,6 +2528,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2572,11 +2560,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2603,6 +2586,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2629,7 +2617,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -2655,38 +2642,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
-        "Material": {
-          "ao_strength": 1.0,
-          "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
-          "base_color": [
-            0.837,
-            0.673,
-            0.567,
-            1.0
-          ],
-          "base_color_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_diff_1k.jpg",
-          "emissive": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "emissive_intensity": 1.0,
-          "metallic": 1.0,
-          "metallic_roughness_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
-          "normal_scale": 1.0,
-          "normal_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_nor_gl_1k.jpg",
-          "roughness": 1.0,
-          "texture_mapping": "Box",
-          "uv_scale": [
-            0.5,
-            0.5
-          ]
-        },
         "Collider": {
           "shape": {
             "Box": {
@@ -2696,6 +2651,38 @@
                 0.5
               ]
             }
+          }
+        },
+        "Material": {
+          "ao_strength": 1.0,
+          "ao_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "base_color": [
+            0.837,
+            0.673,
+            0.567,
+            1.0
+          ],
+          "base_color_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_intensity": 1.0,
+          "metallic": 1.0,
+          "metallic_roughness_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+          "normal_scale": 1.0,
+          "normal_texture": "Content/Fetched/Materials/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+          "roughness": 1.0,
+          "texture_mapping": "Box",
+          "uv_scale": [
+            0.5,
+            0.5
+          ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -2725,11 +2712,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2756,6 +2738,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2783,11 +2770,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2814,6 +2796,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2841,11 +2828,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2872,6 +2854,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2899,11 +2886,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -2930,6 +2912,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -2956,7 +2943,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -2982,9 +2968,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -3014,15 +3006,9 @@
             0.5
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -3052,11 +3038,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3083,6 +3064,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3110,11 +3096,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3141,6 +3122,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3168,11 +3154,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3199,6 +3180,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3226,11 +3212,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3257,6 +3238,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3283,7 +3269,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -3309,9 +3294,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -3341,15 +3332,9 @@
             0.5
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -3379,11 +3364,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3410,6 +3390,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3437,11 +3422,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3468,6 +3448,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3495,11 +3480,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3526,6 +3506,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3553,11 +3538,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3584,6 +3564,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3610,7 +3595,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -3636,9 +3620,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -3668,15 +3658,9 @@
             0.5
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -3706,11 +3690,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3737,6 +3716,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3764,11 +3748,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3795,6 +3774,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3822,11 +3806,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3853,6 +3832,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3880,11 +3864,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -3911,6 +3890,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -3937,7 +3921,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -3963,9 +3946,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -3995,15 +3984,9 @@
             0.5
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -4033,11 +4016,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4064,6 +4042,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4091,11 +4074,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4122,6 +4100,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4149,11 +4132,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4180,6 +4158,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4207,11 +4190,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4238,6 +4216,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4264,7 +4247,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -4290,9 +4272,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -4322,15 +4310,9 @@
             0.5
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -4360,11 +4342,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4391,6 +4368,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4418,11 +4400,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4449,6 +4426,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4476,11 +4458,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4507,6 +4484,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4534,11 +4516,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4565,6 +4542,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4591,7 +4573,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -4617,9 +4598,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -4649,15 +4636,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -4687,11 +4668,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4718,6 +4694,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4745,9 +4726,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -4777,15 +4764,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -4815,11 +4796,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4846,6 +4822,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -4873,9 +4854,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -4905,15 +4892,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -4943,11 +4924,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -4974,6 +4950,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5001,9 +4982,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -5033,15 +5020,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -5071,11 +5052,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5102,6 +5078,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5129,9 +5110,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -5161,15 +5148,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -5199,11 +5180,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5230,6 +5206,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5257,9 +5238,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -5289,15 +5276,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -5327,11 +5308,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5358,6 +5334,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5384,7 +5365,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -5410,9 +5390,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -5442,15 +5428,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -5480,9 +5460,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -5512,15 +5498,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -5550,9 +5530,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -5582,15 +5568,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -5620,11 +5600,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5651,6 +5626,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5678,11 +5658,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5709,6 +5684,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5735,7 +5715,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -5761,11 +5740,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5792,6 +5766,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5819,11 +5798,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5850,6 +5824,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5877,11 +5856,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5908,6 +5882,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5935,11 +5914,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -5966,6 +5940,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -5993,11 +5972,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -6024,6 +5998,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6051,11 +6030,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -6082,6 +6056,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6108,7 +6087,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -6134,11 +6112,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6165,6 +6138,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6192,11 +6170,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6223,6 +6196,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6250,11 +6228,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6281,6 +6254,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6308,11 +6286,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6339,6 +6312,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6366,11 +6344,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -6397,6 +6370,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6424,11 +6402,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -6455,6 +6428,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6481,7 +6459,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -6507,11 +6484,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6538,6 +6510,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6565,11 +6542,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6596,6 +6568,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6623,11 +6600,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6654,6 +6626,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6681,11 +6658,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6712,6 +6684,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6739,11 +6716,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -6770,6 +6742,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6797,11 +6774,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -6828,6 +6800,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6854,7 +6831,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -6880,11 +6856,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6911,6 +6882,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6938,11 +6914,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -6969,6 +6940,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -6996,11 +6972,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7027,6 +6998,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7054,11 +7030,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7085,6 +7056,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7112,11 +7088,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -7143,6 +7114,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7170,11 +7146,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -7201,6 +7172,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7227,7 +7203,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -7253,9 +7228,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -7285,15 +7266,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -7323,11 +7298,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7354,6 +7324,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7381,11 +7356,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7412,6 +7382,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7439,9 +7414,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -7471,15 +7452,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -7509,11 +7484,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7540,6 +7510,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7567,11 +7542,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7598,6 +7568,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7625,9 +7600,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -7657,15 +7638,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -7695,11 +7670,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7726,6 +7696,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7753,11 +7728,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7784,6 +7754,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7811,9 +7786,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -7843,15 +7824,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -7881,11 +7856,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7912,6 +7882,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7939,11 +7914,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -7970,6 +7940,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -7997,9 +7972,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -8029,15 +8010,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -8067,11 +8042,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -8098,6 +8068,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8125,11 +8100,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -8156,6 +8126,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8183,9 +8158,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -8215,15 +8196,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -8253,11 +8228,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -8284,6 +8254,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8311,11 +8286,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -8342,6 +8312,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8369,9 +8344,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -8401,15 +8382,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -8439,11 +8414,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -8470,6 +8440,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8497,11 +8472,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -8528,6 +8498,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8555,11 +8530,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -8586,6 +8556,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8613,11 +8588,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -8644,6 +8614,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8671,11 +8646,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -8702,6 +8672,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8729,11 +8704,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -8760,6 +8730,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8787,11 +8762,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -8818,6 +8788,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8845,11 +8820,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -8876,6 +8846,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8903,11 +8878,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -8934,6 +8904,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -8961,11 +8936,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -8992,6 +8962,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9019,11 +8994,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9050,6 +9020,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9077,11 +9052,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9108,6 +9078,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9135,11 +9110,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9166,6 +9136,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9193,11 +9168,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9224,6 +9194,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9251,11 +9226,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9282,6 +9252,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9309,11 +9284,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9340,6 +9310,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9367,11 +9342,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9398,6 +9368,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9425,11 +9400,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9456,6 +9426,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9483,11 +9458,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9514,6 +9484,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9541,11 +9516,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9572,6 +9542,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9599,11 +9574,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9630,6 +9600,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9657,11 +9632,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9688,6 +9658,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9715,11 +9690,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9746,6 +9716,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9773,11 +9748,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9804,6 +9774,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9831,11 +9806,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9862,6 +9832,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9889,11 +9864,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9920,6 +9890,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -9947,11 +9922,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -9978,6 +9948,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10005,11 +9980,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -10036,6 +10006,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10063,11 +10038,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -10094,6 +10064,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10120,7 +10095,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -10146,11 +10120,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -10177,6 +10146,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10204,11 +10178,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -10235,6 +10204,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10262,11 +10236,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -10293,6 +10262,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10320,11 +10294,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -10351,6 +10320,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10378,11 +10352,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -10409,6 +10378,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10436,11 +10410,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/red_plaster_weathered/red_plaster_weathered_arm_1k.jpg",
@@ -10467,6 +10436,11 @@
             0.5,
             0.5
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10493,7 +10467,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -10550,11 +10523,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -10581,6 +10549,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10608,11 +10581,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -10639,6 +10607,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10666,11 +10639,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -10697,6 +10665,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10724,11 +10697,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "base_color": [
@@ -10746,6 +10714,11 @@
           "metallic": 0.0,
           "normal_scale": 1.0,
           "roughness": 0.9
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10772,7 +10745,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -10798,11 +10770,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
@@ -10829,6 +10796,11 @@
             0.5,
             0.5
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10856,11 +10828,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -10887,6 +10854,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10914,11 +10886,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
@@ -10945,6 +10912,11 @@
             0.4,
             0.4
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -10972,11 +10944,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
@@ -11003,6 +10970,11 @@
             0.4,
             0.4
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11030,11 +11002,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
@@ -11061,6 +11028,11 @@
             0.5,
             0.5
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11088,11 +11060,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11119,6 +11086,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11146,11 +11118,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
@@ -11177,6 +11144,11 @@
             0.5,
             0.5
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11204,11 +11176,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11235,6 +11202,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11262,11 +11234,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
@@ -11293,6 +11260,11 @@
             0.5,
             0.5
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11320,11 +11292,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11351,6 +11318,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11378,11 +11350,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
@@ -11409,6 +11376,11 @@
             0.4,
             0.4
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11436,11 +11408,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
@@ -11467,6 +11434,11 @@
             0.4,
             0.4
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11494,11 +11466,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
@@ -11525,6 +11492,11 @@
             0.5,
             0.5
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11552,11 +11524,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11583,6 +11550,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11610,11 +11582,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/plastered_wall/plastered_wall_arm_1k.jpg",
@@ -11641,6 +11608,11 @@
             0.5,
             0.5
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11668,11 +11640,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11699,6 +11666,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11725,7 +11697,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -11751,11 +11722,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11782,6 +11748,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11809,11 +11780,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11840,6 +11806,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11867,11 +11838,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11898,6 +11864,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11925,11 +11896,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -11956,6 +11922,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -11983,11 +11954,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -12014,6 +11980,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12041,11 +12012,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -12072,6 +12038,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12098,7 +12069,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -12124,11 +12094,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12155,6 +12120,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12182,11 +12152,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12213,6 +12178,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12240,11 +12210,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12271,6 +12236,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12298,11 +12268,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12329,6 +12294,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12356,11 +12326,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -12387,6 +12352,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12414,11 +12384,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -12445,6 +12410,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12471,7 +12441,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -12497,11 +12466,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12528,6 +12492,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12555,11 +12524,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12586,6 +12550,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12613,11 +12582,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12644,6 +12608,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12671,11 +12640,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12702,6 +12666,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12729,11 +12698,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -12760,6 +12724,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12787,11 +12756,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -12818,6 +12782,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12844,7 +12813,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -12870,11 +12838,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12901,6 +12864,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12928,11 +12896,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -12959,6 +12922,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -12986,11 +12954,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13017,6 +12980,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13044,11 +13012,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13075,6 +13038,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13102,11 +13070,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -13133,6 +13096,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13160,11 +13128,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -13191,6 +13154,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13217,7 +13185,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -13243,11 +13210,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13274,6 +13236,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13301,11 +13268,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13332,6 +13294,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13359,11 +13326,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13390,6 +13352,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13417,11 +13384,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13448,6 +13410,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13475,11 +13442,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -13506,6 +13468,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13533,11 +13500,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -13564,6 +13526,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13590,7 +13557,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -13616,11 +13582,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13647,6 +13608,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13674,11 +13640,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13705,6 +13666,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13732,11 +13698,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13763,6 +13724,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13790,11 +13756,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -13821,6 +13782,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13848,11 +13814,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -13879,6 +13840,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13906,11 +13872,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -13937,6 +13898,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -13963,7 +13929,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -13989,11 +13954,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14020,6 +13980,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14047,11 +14012,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14078,6 +14038,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14105,11 +14070,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14136,6 +14096,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14163,11 +14128,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14194,6 +14154,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14221,11 +14186,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -14252,6 +14212,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14279,11 +14244,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -14310,6 +14270,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14336,7 +14301,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -14362,11 +14326,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14393,6 +14352,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14420,11 +14384,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14451,6 +14410,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14478,11 +14442,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14509,6 +14468,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14536,11 +14500,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14567,6 +14526,11 @@
             0.33333,
             0.33333
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14594,11 +14558,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -14625,6 +14584,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14652,11 +14616,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -14683,6 +14642,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14709,7 +14673,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -14735,13 +14698,11 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": {
-              "Cylinder": {
-                "radius": 0.85,
-                "height": 0.8
-              }
+        "Collider": {
+          "shape": {
+            "Cylinder": {
+              "half_height": 0.4,
+              "radius": 0.85
             }
           }
         },
@@ -14772,11 +14733,13 @@
             0.27
           ]
         },
-        "Collider": {
-          "shape": {
-            "Cylinder": {
-              "half_height": 0.4,
-              "radius": 0.85
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Cylinder": {
+                "height": 0.8,
+                "radius": 0.85
+              }
             }
           }
         },
@@ -14807,16 +14770,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": {
-              "Cylinder": {
-                "radius": 0.92,
-                "height": 0.08
-              }
-            }
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
@@ -14843,6 +14796,16 @@
             1.9,
             0.05
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Cylinder": {
+                "height": 0.08,
+                "radius": 0.92
+              }
+            }
+          }
         }
       },
       "enabled": true
@@ -14870,16 +14833,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": {
-              "Cylinder": {
-                "radius": 0.72,
-                "height": 0.02
-              }
-            }
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "base_color": [
@@ -14897,6 +14850,16 @@
           "metallic": 0.0,
           "normal_scale": 1.0,
           "roughness": 0.05
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": {
+              "Cylinder": {
+                "height": 0.02,
+                "radius": 0.72
+              }
+            }
+          }
         }
       },
       "enabled": true
@@ -14924,11 +14887,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -14955,6 +14913,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -14982,11 +14945,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -15013,6 +14971,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -15040,11 +15003,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -15071,6 +15029,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -15098,11 +15061,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -15129,6 +15087,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -15156,11 +15119,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -15187,6 +15145,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -15212,7 +15175,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -15238,9 +15200,15 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
+        "Collider": {
+          "shape": {
+            "Box": {
+              "half_extents": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
           }
         },
         "Material": {
@@ -15270,15 +15238,9 @@
             0.33333
           ]
         },
-        "Collider": {
-          "shape": {
-            "Box": {
-              "half_extents": [
-                0.5,
-                0.5,
-                0.5
-              ]
-            }
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
           }
         },
         "RigidBody": "Static"
@@ -15308,11 +15270,6 @@
         ]
       },
       "components": {
-        "Mesh": {
-          "source": {
-            "Primitive": "Cube"
-          }
-        },
         "Material": {
           "ao_strength": 1.0,
           "ao_texture": "Content/Fetched/Materials/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
@@ -15339,6 +15296,11 @@
             0.55556,
             0.55556
           ]
+        },
+        "Mesh": {
+          "source": {
+            "Primitive": "Cube"
+          }
         }
       },
       "enabled": true
@@ -15419,7 +15381,7 @@
               "half_extents": [
                 0.4129999876022339,
                 0.17499999701976776,
-                0.20499999821186066
+                0.20499999821186063
               ]
             }
           }
@@ -15703,7 +15665,6 @@
           1.0
         ]
       },
-      "components": {},
       "enabled": true
     },
     {
@@ -16765,6 +16726,40 @@
           "source": {
             "Asset": "Content/Fetched/Models/planter_pot_clay/planter_pot_clay_1k.gltf"
           }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "7dd397e2-152f-4151-b132-e075555962cc",
+      "name": "ArcadeProbes",
+      "parent": "db80740f-0eef-584a-9874-f6f9f5d37b34",
+      "transform": {
+        "position": [
+          6.6,
+          1.85,
+          -5.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "ProbeVolume": {
+          "half_size": [
+            1.4,
+            1.85,
+            11.0
+          ],
+          "spacing": 0.75
         }
       },
       "enabled": true
