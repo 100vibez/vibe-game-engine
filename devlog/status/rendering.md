@@ -178,7 +178,7 @@ The other settings without effect were removed in step 1 of ADR-0010 (#228): `fe
 - Shadows of point and spot lights are drawn again in every frame.
 - Ambient occlusion takes 1.4 ms in Sponza. REQ-RND-017 allows 1.2 ms, and the limit stays.
 - REQ-RND-024 (#482). The [six-object M5 measurement](../measurements/2026-12-m5-lamps/README.md) found 0.736 ms more per frame for 1,024 lamps across the path. Nine of 300 views exceeded 1 ms. The earlier 1.1 ms used a different fixture.
-- `objects-10000` was 4.4% slower after REQ-RND-035, where 3% is allowed (#382).
+- REQ-RND-035 (#382). `objects-10000` was 4.4% slower on 2026-12-12, where 3% is allowed. Measured again on 2026-12-20 with a reconstructed pair of commits, every scene was within the limit on the Apple M5 and the RTX 2080 Super, and the maintainer accepted that for criterion 6.
 - Sometimes 22 to 35 s pass from the renderer's start to its first picture (#863).
 - Resizing the window rebuilds all passes, except the measured indirect light and the exposure, which stay (finding 22).
 - Reading the compressed textures of Sponza takes 0.43 to 0.66 s; REQ-RND-025 allows 0.5 s. Frames go on meanwhile, since loading left the main thread (REQ-ASSET-009).
