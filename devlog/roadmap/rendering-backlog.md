@@ -52,7 +52,6 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks the
 | #283 | The temporal pass upscales | The study is done (#276, #290). It proposes the algorithm of FSR 3.1. Requirements first |
 | #285 | Spatial upscaling, as a baseline for #283 | After #283 |
 | #382 | Frames after the first make no GPU objects (REQ-RND-035) | Done, except criterion 6: `objects-10000` was 4.4% slower on an RTX 2080 Super. Measure again on today's `develop` |
-| #462 | Six optional fields of a material are left out of its text in a runtime scene | A decision |
 | #482 | REQ-RND-024 criterion 4: 1,024 lamps within 1 ms | Needs the Apple M5 |
 | #483 | REQ-RND-016, Sponza | The maintainer accepts the differences of criterion 5, and a person uses the keys of the viewer |
 | #497 | Text: fonts for other scripts | Open |

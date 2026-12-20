@@ -81,7 +81,11 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] The glow of a glTF model has its emissive strength, in the units of its exporter (#819, REQ-RND-059).
 - [ ] The glass of glTF models: transmission, and opacity in a JPEG (#820).
 - [ ] The texture table.
-- [ ] Shared materials and surface functions. The editor's side, a material as a file of the project, is #671. Six optional fields of `Material` keep it out of the binary scene format (#462).
+- [ ] Shared materials and surface functions. The editor's side, a material as a file of the project, is #671.
+- [x] Keep omitting absent optional fields from the text of `Material` ([#462](https://github.com/100vibez/vibe-game-engine/issues/462#issuecomment-7880822108)).
+  A runtime scene keeps the material as text if any of the six fields is absent. With all six present, the material can use binary encoding.
+  The encoder checks that reading the component back consumes all the bytes and gives the same values ([REQ-SCENE-027](../../docs/requirements/scene/REQ-SCENE-027.md#notes)).
+  Revisit the format only if measurements on real levels show that loading materials takes enough time to justify a change.
 - [x] Skies from HDR images (REQ-RND-022), set by the illuminance that they give without their sun (REQ-RND-049).
 
 ## Step 7: Light
