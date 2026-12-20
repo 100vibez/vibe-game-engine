@@ -94,7 +94,6 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
-| Inspect the whole game picture without the Play input indicator covering text | #1096 | REQ-EDITOR-278 and the changes to 250–253 and 273 are implemented. Native macOS inspection with matching standalone and embedded pictures remains open. |
 | Each scene keeps its view of the viewport | #748 | |
 | Unlit and Wireframe view modes | #705 | |
 | A model dropped into the viewport lands on the surface under the pointer | #674 | |
