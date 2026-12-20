@@ -48,10 +48,10 @@ The scene of criterion 5 is part of the study: the level of the demo, with decal
 
 ## Notes
 
-The time of criterion 5, the memory of criterion 6 and the limit of the trail of REQ-RND-087 are set by the study. The requirement stays `Proposed` until the study supplies them and the maintainer accepts them. The code begins after that (ADR-0005, ADR-0007).
+The time of criterion 5, the memory of criterion 6, and the limits of quality and of the trail of REQ-RND-087 are set by the study. The requirement stays `Proposed` until the study supplies them and the maintainer accepts them. The code begins after that (ADR-0005, ADR-0007).
 
 The 1,000 decals in view of criterion 4 are an analogy with the target of 1,000 lights that reach the visible area (`docs/rendering/design.md`, "Targets"). They are not evidence of what a level of decals needs. The study counts the decals of shipped levels, and the maintainer may set another number with its limits.
 
 The study also measures shipped engines with the same scene on the same machine. Their results are kept outside of this repository (ADR-0007, REQ-RND-015).
 
-The margin of criterion 3 comes from the same run, so it holds the noise of that machine at that time. No number is set ahead for it.
+The margin of criterion 3 comes from the same run, so it holds the noise of that machine at that time. No number is set ahead for it. A noisy round of A against A would widen the margin and could hide a slowdown, so the study also checks that the runs are steady: it states the spread of the 8 rounds of A against A, repeats a run whose largest round is more than twice its median round, and says how many runs were repeated.

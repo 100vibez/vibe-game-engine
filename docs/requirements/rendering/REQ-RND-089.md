@@ -27,13 +27,14 @@ A decal draws nothing of its own: it changes the surfaces in its box (REQ-RND-08
 4. When a decal is selected, the Viewport shows the edges of its box and the axis along which it projects. They are not part of the scene, and they are not drawn in a game. (GPU)
 5. The tools of the Viewport move, turn and scale a decal as they do any entity. Its box and its picture follow in the next frame of the Viewport. (CPU for the tools, GPU for the picture)
 6. In the Hierarchy a decal is a kind of its own. In the order of kinds of REQ-EDITOR-110, criterion 1, it comes right after the probe, and its component is the decal. Its icon is that of a material (`icons::MATERIAL`), in the colour of the token `kind.material`. (CPU)
-7. A decal has a marker in the Viewport, as a reflection probe does (REQ-EDITOR-149, criterion 5), because it draws nothing of its own. A decal entity with a descendant that draws has none (REQ-EDITOR-149, criterion 2). (CPU)
+7. A decal entity has a marker in the Viewport, as a reflection probe does (REQ-EDITOR-149, criterion 5), when the entity itself draws no mesh or sprite (REQ-EDITOR-149, criterion 1) and no descendant of it draws (criterion 2). A decal draws nothing of its own. (CPU)
 8. The same scene shows the same decals in the Viewport, in Play in the Viewport, in Play in a window, and in a built game that reads only its packs. Their pictures are those of REQ-RND-087. The packs of the built game hold the textures of the decals' materials. (GPU)
 
 ## Verification
 
 - Criterion 1: a test `req_rnd_089_a_scene_keeps_its_decals` in `crates/vibe-engine/tests/`, which saves, reads and builds a scene with decals and compares every value.
-- Criteria 2, 3, 5, 6 and 7: tests with `egui_kittest` in the tests of the Hierarchy, the Inspector and the Viewport of `crates/vibe-editor/tests/`, named `req_rnd_089_*`. They cover both Create menus, the kind and its icon, and the marker.
+- Criteria 2, 3, 5, 6 and 7: tests with `egui_kittest` in the tests of the Hierarchy, the Inspector and the Viewport of `crates/vibe-editor/tests/`, named `req_rnd_089_*`. They cover both Create menus, the kind and its icon, and the marker: a decal alone, a decal on an entity with a mesh, and a decal with a child that draws.
+- Criterion 5, the picture: a test on the GPU that moves, turns and scales a decal with the tools and compares the next frame of the Viewport with the picture of the decal at its new place.
 - Criterion 4: a test of the Viewport that compares a picture with the decal selected and one without the selection. The picture of the game (`crates/vibe-engine/tests/render_features/decals.rs`) has no lines of the box.
 - Criterion 8: one scene with decals, drawn four ways: by the renderer of the Viewport, in Play in the Viewport, in Play in a window, and by a game built from the scene that reads only its packs. The four pictures are compared as the picture tests of REQ-RND-087 compare. A test of the build checks that the packs hold the textures of the decals.
 
