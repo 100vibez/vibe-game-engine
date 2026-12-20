@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-276 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | [Issue #932](https://github.com/100vibez/vibe-game-engine/issues/932) |
+| Status | Accepted |
+| Source | [Issue #932](https://github.com/100vibez/vibe-game-engine/issues/932), [maintainer acceptance, 20 December 2026](https://github.com/100vibez/vibe-game-engine/issues/932#issuecomment-7880487472) |
 | Crates | `vibe-editor`, `vibe-assets`, `vibe-scene`, `vibe-engine` |
 
 ## Requirement
@@ -34,7 +34,9 @@ picture placed there later.
 3. The editor, Play and a new standalone build load the original data through the references
    below, even after another file takes the old path. Preserve the values of unrelated
    fields, including ordinary text equal to the old path. Rewriting a document may change
-   formatting or drop comments. Files outside the operation stay byte-identical.
+   formatting or drop comments, except that a hand-written `.vsheet` must retain its
+   comments. Refuse the move before writing if a safe rewrite cannot preserve them.
+   Files outside the operation stay byte-identical.
 4. Saved scenes, unsaved edits in active and inactive tabs and recovery copies each follow
    the move independently. Saving or discarding edits preserves criterion 3. Never save
    unrelated edits as part of the move. A moved scene saves only at its new path. Move and
@@ -42,13 +44,19 @@ picture placed there later.
 5. On restart, `open_scenes.json` restores tab order and selection using the new path. For
    open and closed scenes, the [2D or 3D mode](REQ-EDITOR-148.md) in `scene_views.json`
    follows the project-relative path. A new scene at the old path inherits no preference.
-   If no tabs reopen, the editor opens `startup.default_scene`, whose relative path starts
-   in the content folder. Keep `startup.editor_startup_map` pointing to the same scene if
-   set. It does not choose which scene opens.
+   If a stale destination view has the same mode as the source, keep one entry at the
+   destination. Refuse different modes before writing and explain the conflict.
+   Recent entries and the current asset selection follow the original asset to its new
+   path. Reusing the old path must never redirect either to the replacement.
+   Resolve relative paths in both `startup.default_scene` and `startup.editor_startup_map`
+   from the content folder. Keep both pointing to their original scenes when set.
+   If no tabs reopen, the editor opens `startup.default_scene`. The stored
+   `startup.editor_startup_map` does not choose which scene opens.
 6. Refuse folders, unregistered sources and projects without exactly one content folder.
    Resolve aliases before testing containment. Refuse ambiguous aliases, any source or
-   destination outside that folder, invalid names and occupied targets, including sidecars,
-   companions, recovery copies and conflicting view keys. A move without a name or folder
+   destination outside that folder, destinations in hidden folders omitted from builds,
+   invalid names and occupied targets, including sidecars, companions, recovery copies
+   and conflicting view keys. A move without a name or folder
    change does nothing.
 7. Refuse a missing source, missing or damaged metadata, a source or sidecar changed since
    the request began, or a potential referrer that cannot be read or safely updated.
@@ -87,7 +95,7 @@ including a case-only rename. Give the reason and conflicting path where applica
 
 ## Verification
 
-Proposed tests in `crates/vibe-editor/tests/assets/operations.rs` exercise rename and move in
+Planned tests in `crates/vibe-editor/tests/assets/operations.rs` exercise rename and move in
 fresh disposable projects. The first four use a windowless `EditorSession`.
 
 - `req_editor_276_identity` (1–3). Prime the cache. Use two models sharing a buffer and
@@ -97,15 +105,22 @@ fresh disposable projects. The first four use a windowless `EditorSession`.
 - `req_editor_276_reopen` (3–5). Edit text on nonreferring entities in two referring tabs.
   Leave a third scene closed. Move the open start scene they reference with its recovery
   copy. Check disk before saving. Save one tab, discard the other and reuse the old path.
-  Recover at the new location. Check tab order, selection, both startup fields and startup
-  without remembered tabs. Restart after moving open and closed scenes with explicit 2D
-  and 3D modes. Verify a replacement at each old path inherits no mode. Repeat with a
-  texture used in an autosave.
+  Recover at the new location. Check tab order and active tab. Select the asset before
+  moving it and check the selection and recent entries after the move and after reuse.
+  Recheck recent entries after restart. Give the two startup fields distinct paths
+  relative to the content folder. Move each scene and verify both targets. Check that
+  remembered tabs take precedence and that the default scene opens without them.
+  Restart after moving open and closed scenes with explicit 2D and 3D modes. Include
+  a matching stale destination mode and verify one entry remains at the destination.
+  Verify a replacement at each old path inherits no mode. Repeat with a texture used
+  in an autosave.
 - `req_editor_276_refuse` (6–8). Try a folder, an unregistered file and a project with two
-  content folders. Check each name and path boundary, view key and autosave collisions,
-  an unreadable scene, an unsupported rewrite that names its referrer, changed sources,
-  damaged or replaced sidecars,
-  both history stacks in inactive tabs, a kept Play scene and a copied child. Hold Save
+  content folders. Try a destination inside a hidden folder omitted from builds and
+  a hand-written `.vsheet` whose comments cannot be safely preserved. Check the
+  explanation for conflicting source and destination view modes. Check each name
+  and path boundary, autosave collisions, an unreadable scene, an unsupported rewrite
+  that names its referrer, changed sources, damaged or replaced sidecars, both history
+  stacks in inactive tabs, a kept Play scene and a copied child. Hold Save
   and Open Project pending separately. Check each other busy state and compilation alone.
   Compare bytes, registry, tabs, histories and clipboard, allowing only external changes.
 - `req_editor_276_recover` (9). Have a test file writer fail the first reference write after
@@ -117,7 +132,8 @@ fresh disposable projects. The first four use a windowless `EditorSession`.
   save and discard, compare vertices, pixels, decoded audio samples and spawned entities
   with the originals in the editor and as reported by one fixture game in Play and a
   relocated [build](REQ-EDITOR-275.md) with the source unavailable at standalone launch.
-  Also move a picture referenced only by an unused sheet and read that sheet back.
+  Also move a picture referenced only by an unused hand-written `.vsheet`. Read it
+  back and check the new picture target and the original comments.
 
 Run the last test separately with a GPU and the build prerequisites. It is ignored by default.
 
@@ -132,6 +148,8 @@ and retry in a fresh session once the old undo and clipboard state is no longer 
 The operation never clears history to proceed.
 
 External renames and UI entry points, including cancellation, are outside this session
-contract. New folder, Duplicate, Delete, Undo and Redo of the operation itself and visual
-checks remain open under #932. [GUID lookup](../assets/REQ-ASSET-014.md) remains proposed.
+contract. Before implementation, check existing coverage and link child issues under
+[#932](https://github.com/100vibez/vibe-game-engine/issues/932) for New folder, Duplicate,
+Delete, Undo and Redo of file operations, and Assets pane controls and visual checks.
+[GUID lookup](../assets/REQ-ASSET-014.md) remains proposed.
 Review test-only fault injection and any new Unicode case-folding dependency at G3.
