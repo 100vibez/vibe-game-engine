@@ -97,7 +97,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] Physical units: lux, candela and cd/m², and the exposure of the camera in EV100 (#658, ADR-0040, REQ-RND-047).
 - [x] Local exposure: a region far brighter than middle grey, such as a daylit window seen from a room, keeps its detail (#967, #999, ADR-0125, REQ-RND-075).
 - [x] The sun's shadows reach over what a camera far from the scene shows, and a floor does not shadow itself in large cascades (#872, ADR-0117, REQ-RND-072).
-- [ ] REQ-RND-024 criterion 4: 1,024 lamps within 1 ms on the Apple M5 (#482).
+- [x] REQ-RND-024 criterion 4 (#482). On the Apple M5, 1,024 lamps added [0.736 ms across the camera path](../measurements/2026-12-m5-lamps/README.md). Nine of 300 views exceeded 1 ms.
 - [ ] Area lights. No source was studied yet.
 
 ## Step 8: Motion
