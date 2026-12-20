@@ -30,6 +30,8 @@ Until issue #126 the window asked for a new frame after every frame. An idle edi
 
 ## Verification
 
+In `crates/vibe-editor/src/window/mod.rs`, `req_editor_005_queued_redraws_after_exit_do_not_draw` checks that queued callbacks draw no more frames after exit is requested (criterion 1). `req_editor_005_exit_stops_redraw_requests_and_repeated_exit` checks that the editor then neither requests another frame nor exits again when a deadline is due (criteria 1 and 6).
+
 `req_editor_005_window_presents_frames` in `crates/vibe-editor/tests/window.rs` covers criteria 1 and 2; it has a time limit of 60 s, after which it fails and says how many frames were presented. `req_editor_005_idle_window_draws_no_frames` covers criteria 4 and 6: it runs the editor for 8 s with no input and checks that the last frame was presented at least 1 s before the end. The binary has its own `main`, because a window needs the main thread, and starts itself again for each test, because a process can have only one event loop. The tests are reported as ignored when the machine has no display. Criteria 3 and 5 are checked by inspection of `crates/vibe-editor/src/window/`: the set-up returns `WindowError`, and a frame that was not presented sets the next one 100 ms later.
 
 ## Notes

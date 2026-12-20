@@ -287,6 +287,41 @@ impl App {
     }
 }
 
+/// A queued redraw can still arrive after exit was requested and before the GPU is dropped.
+fn handle_redraw(exiting: bool, draw: impl FnOnce()) {
+    if !exiting {
+        draw();
+    }
+}
+
+/// The action to take before the event loop sleeps.
+#[derive(Debug, PartialEq, Eq)]
+enum BeforeWait {
+    Exiting,
+    Exit,
+    Redraw,
+    Wait,
+}
+
+/// An exit already in progress takes precedence over both the deadline and a due redraw.
+fn before_wait(
+    exiting: bool,
+    now: Instant,
+    deadline: Option<Instant>,
+    next_redraw: Option<Instant>,
+) -> BeforeWait {
+    if exiting {
+        return BeforeWait::Exiting;
+    }
+    if deadline.is_some_and(|at| now >= at) {
+        return BeforeWait::Exit;
+    }
+    if next_redraw.is_some_and(|at| now >= at) {
+        return BeforeWait::Redraw;
+    }
+    BeforeWait::Wait
+}
+
 impl ApplicationHandler<Wake> for App {
     /// Another thread has something to show: the next frame is due now.
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, _event: Wake) {
@@ -328,7 +363,9 @@ impl ApplicationHandler<Wake> for App {
             // The shell asks about unsaved changes first; the frame exits once it may.
             WindowEvent::CloseRequested => self.shell.request_exit(),
             WindowEvent::Resized(size) => gpu.resize(size.width, size.height),
-            WindowEvent::RedrawRequested => return self.redraw(event_loop),
+            WindowEvent::RedrawRequested => {
+                return handle_redraw(event_loop.exiting(), || self.redraw(event_loop));
+            }
             WindowEvent::Occluded(occluded) => self.seen_visible |= !occluded,
             _ => {}
         }
@@ -354,21 +391,56 @@ impl ApplicationHandler<Wake> for App {
     /// Asks for the frame that is due, ends a run whose time is over, and otherwise lets the
     /// event loop sleep until the next frame is due or input arrives.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        let now = Instant::now();
-        if self.deadline.is_some_and(|deadline| now >= deadline) {
-            self.exit(event_loop);
-            return;
-        }
-        if self.next_redraw.is_some_and(|due| due <= now) {
-            self.next_redraw = None;
-            if let Some(gpu) = &self.gpu {
-                gpu.request_redraw();
+        match before_wait(
+            event_loop.exiting(),
+            Instant::now(),
+            self.deadline,
+            self.next_redraw,
+        ) {
+            BeforeWait::Exiting => return,
+            BeforeWait::Exit => return self.exit(event_loop),
+            BeforeWait::Redraw => {
+                self.next_redraw = None;
+                if let Some(gpu) = &self.gpu {
+                    gpu.request_redraw();
+                }
             }
+            BeforeWait::Wait => {}
         }
         let wake = match (self.next_redraw, self.deadline) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
         event_loop.set_control_flow(wake.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{before_wait, handle_redraw, BeforeWait, Instant};
+
+    #[test]
+    fn req_editor_005_exit_stops_redraw_requests_and_repeated_exit() {
+        let now = Instant::now();
+        let due = Some(now);
+        let future = Some(now + std::time::Duration::from_secs(1));
+        assert_eq!(before_wait(false, now, future, future), BeforeWait::Wait);
+        assert_eq!(before_wait(false, now, future, due), BeforeWait::Redraw);
+        assert_eq!(before_wait(false, now, None, None), BeforeWait::Wait);
+        assert_eq!(before_wait(false, now, None, due), BeforeWait::Redraw);
+        assert_eq!(before_wait(false, now, due, due), BeforeWait::Exit);
+        assert_eq!(before_wait(true, now, None, due), BeforeWait::Exiting);
+        assert_eq!(before_wait(true, now, due, due), BeforeWait::Exiting);
+    }
+
+    #[test]
+    fn req_editor_005_queued_redraws_after_exit_do_not_draw() {
+        let mut presented = 0;
+        // Two more redraw callbacks arrive before the event loop finishes exiting.
+        for _ in 0..5 {
+            let exiting = presented >= 3;
+            handle_redraw(exiting, || presented += 1);
+        }
+        assert_eq!(presented, 3);
     }
 }
