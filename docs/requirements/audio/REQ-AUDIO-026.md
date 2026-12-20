@@ -39,7 +39,7 @@ The choices of this proposal, and why:
 The setup of REQ-AUDIO-025 applies, with the floor's `Surface` on the floor's collider entity, unless a criterion says otherwise. The tests listen through the offline output, without a sound device, with the `AudioListener` 1.6 m above the floor where the character starts.
 
 1. **The surface of the ground.**
-   - On a floor with the shipped gravel, each step of REQ-AUDIO-025 starts one voice, with the samples that REQ-AUDIO-024 computes for gravel and the step's force, gap and seed.
+   - On a floor with the shipped gravel, each step of REQ-AUDIO-025 starts one voice. After the silence of its delay, the voice gives the samples that REQ-AUDIO-024 computes for gravel and the step's force, gap and seed.
    - On a floor without a `Surface`, the steps start no voice, and the stride goes on: a walk onto a gravel floor sounds the first step there at its place in the stride.
    - A `Surface` whose file is still loading, missing or wrong, or has no `[steps]` (the shipped stone), starts no voice for that step. The step is not delayed: the next step sounds as it would have.
 2. **The ground of each step.**
@@ -50,11 +50,14 @@ The setup of REQ-AUDIO-025 applies, with the floor's `Surface` on the floor's co
    - A character that walks 4 m to the left of the listener is louder in the left channel.
    - A step beyond 500 m starts no voice.
    - In 2D, the position (x, y) is placed at (x, y, 0).
-4. **The timing.** The first sample of a step's voice is mixed at its delay (REQ-AUDIO-025, criterion 6) after the start of the frame that runs its fixed step.
+4. **The timing.**
+   - The voice of a step starts in the frame that runs its fixed step. The limit (REQ-AUDIO-012) admits or refuses it in that frame. Its first sample is mixed with the first sample of an `AudioSource` that a system starts in that frame.
+   - The first round(delay × 48,000) samples of the voice are silent, and the samples of the step follow. The delay is that of REQ-AUDIO-025. An admitted voice counts in the limit from its first sample, its silence included.
+   - Both feet of a landing start their voices in the frame of the landing. In the output, their sounds begin the difference of their delays apart, within one sample.
 5. **The cadence in the output.**
    - Walking on gravel for 10 s, 20 voices of steps start at 1.4 m/s and 40 at 2.8 m/s.
    - The root mean square of the output is higher at 2.8 m/s than at 1.4 m/s.
-6. **A landing from higher is louder.** On gravel, over 20 seeds, the median peak of the output in the 0.3 s after a landing from 2 m is higher than after a landing from 0.5 m.
+6. **A landing from higher is louder.** On gravel, with the seeds of the output 1 to 20, the peak of the output is taken in the 0.4 s from the first sample of the landing's first voice. The median peak of a landing from 2 m is higher than that of a landing from 0.5 m.
 7. **The limit on sounds.**
    - The voices of steps count in `AudioSettings::max_voices`. They have a priority below the default priority of an `AudioSource` (0), by default −1.
    - With `max_voices` 1 and one looped `AudioSource` of the default priority, no step starts, and the source keeps its voice.
@@ -89,6 +92,6 @@ The ignored test `req_audio_026_walks_are_written_as_wav_files` writes, for list
   - how a game changes the priority, the volume and the distances of steps;
   - how tests read the voices of steps.
 - **A game that plays its own steps** does not give its character the component of REQ-AUDIO-025.
-- **Impacts of the character.** Steps do not come from the contacts of the physics. The controller makes its character's collider see every kind of pair (`CHARACTER_PAIRS` in `movement.rs`). Whether that collider also sends `ContactImpact` against the ground depends on its `impact_events` (REQ-PHYS-032). This requirement neither needs nor checks that. A game that wants only steps from its character leaves `impact_events` off, as it is by default.
+- **Impacts of the character.** Steps do not come from the contacts of the physics. The controller makes its character's collider see every kind of pair (`CHARACTER_PAIRS` in `movement.rs`). A pair sends a `ContactImpact` when either of its colliders has `impact_events` (REQ-PHYS-032, `crates/vibe-physics/src/events.rs`), so a ground that asks for impacts can send them for the character too. This requirement neither needs nor checks that. A game that wants only steps from its character can mark the character as voiced by the game, which silences every pair it is part of (REQ-AUDIO-014, criterion 2, proposed).
 - **Depends on** REQ-AUDIO-024 and REQ-AUDIO-025. Issue #979 also depends on #977, whose REQ-AUDIO-014 is proposed. This requirement uses only what is on `develop`: the voice of a computed sound, the limit and `Surface`.
 - **The demo's use of steps** is step 8 of ADR-0124 (#982), not this requirement.

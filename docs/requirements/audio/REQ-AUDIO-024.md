@@ -39,17 +39,24 @@ The prototype `steps.py` and the numbers it was heard with:
   - Gravel: 2,600 grains a second of 1.2 ms, four resonances from 900 Hz to 8 kHz, a low-pass at 11 kHz and a thud at 140 Hz.
   - Snow: 9,000 a second of 0.6 ms, three resonances from 700 Hz to 3.2 kHz, two low-passes at 3.8 kHz and a thud at 90 Hz.
 - **Grass.** A thud at 180 Hz, a swish of noise between 2.5 and 9 kHz that follows the force, and stems: grains at 160 a second through resonances at 2.6 and 5.2 kHz.
-- **A board.** The modes of a plate at 88 Hz, under a hard heel and a softer toe. A scuff is noise at 1.8 kHz shaped by the force. A creak comes in 3 of 10 steps: a train of pulses at 30 to 70 a second through the board's resonances.
+- **A board.** The modes of a plate at 88 Hz, under a hard heel and a softer toe. A scuff is noise at 1.8 kHz shaped by the force. A creak comes in 3 of 10 steps: a train of pulses through the board's resonances, whose rate starts between 30 and 45 a second and wanders, never below 20.
 
-In `steps.py` the board's heel and toe strike at speeds drawn without the force (`wood`), so a heavier step on wood is no louder there. Issue #979 asks that the force grows with the speed, so this proposal makes the speeds of the board follow the force.
+In `steps.py` the board's heel and toe strike at speeds drawn without the force (`wood`). Only the quiet scuff follows the force, so the modes of a heavier step on wood are no louder there. Issue #979 asks that the force grows with the speed, so this proposal makes the speeds of the board follow the force.
 
 The study heard eight steps at 110 a minute on each surface ("steps-grass", "steps-gravel", "steps-wood", "steps-snow" in `tools/sound-study/sounds.py`). Sand, which issue #979 names, has no model or numbers in the study and was not heard. A designer can describe it with the grain model and other numbers. No file for sand is shipped by this requirement.
 
 ## Acceptance criteria
 
-The tests render steps at 48 kHz without a sound device, with the seeds 1 to 20 where a criterion says "for 20 seeds", and the seed 1 otherwise.
+The tests render each step alone at 48 kHz without a sound device, over its whole length.
+- **Nominal values.** Unless a criterion says otherwise, the force is 1, the gap 0.105 s, and the seeds are 1 to 20. A criterion holds for each of the steps that it names, unless it names a median.
+- **Measures.**
+  - The root mean square of a step is taken over all its samples.
+  - Its spectrum is the power of its discrete Fourier transform, zero-padded to the next power of two.
+  - A share of energy is the power in a band divided by the power from 20 Hz to 20 kHz.
+  - The centroid is the mean frequency from 20 Hz to 20 kHz, weighted by the power.
+  - A ratio of medians is the median over the seeds of one force, divided by that of the other.
 - **Shipped.** "The shipped steps" are those of the four shipped files with a `[steps]` table: gravel, snow and grass, new, and wood, which also keeps its `[impact]`.
-- **Force and gap.** The force is a factor of the step's force: 1 is the step of the study, and REQ-AUDIO-025 sets it between 0.5 and 2. The gap is in seconds, from 0.085 to 0.125 in the study.
+- **Force and gap.** The force is a factor of the step's force: 1 is the step of the study. REQ-AUDIO-025 gives forces from 0.3825 to 2.2. The gap is in seconds, from 0.085 to 0.125 in the study.
 - **Parts.** A part of a step (the force over time, a layer, the grains it starts) is read alone, as the model gives it to a test.
 - **Thresholds.** Those marked (proposed) are chosen by this proposal, not taken from the study.
 
@@ -58,25 +65,26 @@ The tests render steps at 48 kHz without a sound device, with the seeds 1 to 20 
    - Another seed, force or gap gives other samples.
 2. **The force of the foot.** For a gap g and a force factor w:
    - the force over time has its peak at 12 ms, of w within 1 %;
-   - it has a second rise that starts at g, within one sample;
+   - the force of the ball of the foot alone, as the model gives it, is 0 before g and starts at g, within one sample;
    - it is 0 after g + 220 ms.
-3. **A harder step is louder.** For each of the shipped steps, over 20 seeds (proposed):
-   - the median root mean square of a step of force 2 is at least 1.5 times that of force 1, and that of force 1 at least 1.5 times that of force 0.5;
-   - on the board, the speeds of the heel and the toe are proportional to the force.
+3. **A harder step is louder.** For each of the shipped steps (proposed):
+   - the ratio of the medians of the root mean square, of force 2 to force 1, is at least 1.5, and so is that of force 1 to force 0.5;
+   - on the board, the speeds with which the heel and the toe strike are proportional to the force.
 
-   A median, because the grains of one seed differ between two forces. In the prototype, over the seeds 1 to 20, the median ratios of force 2 to 1 were 2.4 on gravel, 2.3 on snow and 3.5 on grass. The smallest single ratios were 1.4, 1.7 and 2.6.
-4. **The models keep their character** (proposed), over 20 steps with gaps drawn as in REQ-AUDIO-025:
-   - gravel has a higher spectral centroid than snow;
-   - snow has at least 90 % of its energy from 20 Hz to 20 kHz below 4 kHz;
-   - grass has at least 20 % of its energy above 2.5 kHz;
-   - on the board, the modes of the toe start at the gap, within one sample;
-   - on wood, 30 % ± 10 % of 200 steps creak.
+   Medians, because the grains of one seed differ between two forces. For scale only, the prototype at the nominal gap gave ratios of 2.4 and 2.2 on gravel, 2.2 and 2.4 on snow, and 3.5 and 2.9 on grass.
+4. **The models keep their character** (proposed), at the nominal values:
+   - the median centroid of gravel is higher than that of snow;
+   - each step on snow has at least 90 % of its energy below 4 kHz;
+   - each step on grass has at least 20 % of its energy above 2.5 kHz;
+   - on the board, the modes of the toe alone start at the gap, within one sample;
+   - on wood, of the 200 steps of the seeds 1 to 200, from 40 to 80 creak (30 % ± 10 points).
 
-   In the prototype, over the seeds 1 to 10 at force 1, the centroid was 4.8 to 5.5 kHz on gravel and 1.7 to 2.1 kHz on snow. Snow had 96 to 98 % of its energy below 4 kHz, and grass 28 to 51 % above 2.5 kHz.
+   For scale only, the prototype at the nominal values gave median centroids of 4.9 kHz on gravel and 1.8 kHz on snow. The least shares were 96 % below 4 kHz on snow and 30 % above 2.5 kHz on grass.
 5. **A step ends.**
-   - Every step of the shipped steps ends within 0.6 s of its start (proposed).
-   - Its last 10 ms are below 10^-4 of its peak.
-6. **The level.** No sample of a shipped step is above −1 dBFS, at force 2, for gaps of 0.085 and 0.125 s and 20 seeds.
+   For each of the shipped steps, the seeds 1 to 20, the gaps 0.085 and 0.125 s and the forces 0.3825 and 2.2:
+   - every step ends within 0.6 s of its start (proposed);
+   - its last 10 ms are below 10^-4 of its peak.
+6. **The level.** No sample of a shipped step is above −1 dBFS at the force of 2.2, the most that REQ-AUDIO-025 gives, for the gaps 0.085, 0.105 and 0.125 s and the seeds 1 to 20.
 7. **The file.**
    - A `[steps]` table names its model and its numbers, each with a default. A field that a model does not have, or a value of the wrong kind, fails with its line, as the other fields of a `.vsurface` do.
    - A file without `[steps]` still loads, with no steps, as the shipped glass, metal and stone do.

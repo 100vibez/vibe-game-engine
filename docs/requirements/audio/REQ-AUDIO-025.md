@@ -13,7 +13,7 @@
 
 A component of footsteps on a character of the character controller SHALL give the character steps from what the controller wrote in each fixed step (`CharacterState`), in 3D and in 2D.
 - **Walking.** While the character is grounded, it SHALL take a step each time the distance that it moved along the ground reaches its stride. The force of the step SHALL grow with the speed. The feet SHALL alternate.
-- **A landing.** When the character becomes grounded after it fell, it SHALL land on both feet. The force SHALL grow with the vertical speed of the fixed step before.
+- **A landing.** When the character becomes grounded after it fell, it SHALL land on both feet. The force SHALL grow with the downward speed of the fixed step before.
 - **In the air.** A character that is not grounded, sliding included, SHALL take no step.
 - **Variation.** Each step SHALL vary in time, force, gap from heel to toe and resonances, from a seed of its own.
 - **Repeatable.** The steps SHALL depend only on the fixed steps, not on how the fixed steps fall into frames.
@@ -32,17 +32,20 @@ What the controller gives, checked on `develop` (`crates/vibe-physics/src/charac
 The choices of this proposal, and why:
 - **The distance moved, not what the game asks.** `CharacterMotion::walk` is what the game asks. A character that walks into a wall moves nothing, so it takes no step. The distance is the horizontal part of the translation: x and z in 3D, x in 2D. A walk down a slope or a stair is counted by its horizontal distance.
 - **The first step after half a stride.** The distance starts at half a stride when the component is added and at each landing. A stride of 0.7 m at 1.4 m/s is half a second, and a walk would otherwise be silent for that long. A character that stops keeps the distance it walked since its last step, as a foot that is mid-stride.
-- **A landing needs a fall.** A character that was placed on the ground starts not grounded with a vertical speed of 0. A landing therefore needs a vertical speed below 0 in the fixed step before, or every character would land when it appears.
-- **Forces.** The study heard steps of force 1, at 110 steps a minute. This proposal makes the force a walk at 1.4 m/s, and a landing at 3 m/s (a fall of about 0.46 m). Both are kept between 0.5 and 2, the forces that REQ-AUDIO-024 keeps below −1 dBFS.
+- **A landing needs a fall.** A character that was placed on the ground starts not grounded with a vertical speed of 0. A landing therefore needs a vertical speed below 0 in the fixed step before, or every character would land when it appears. The vertical speed of a fall is negative (`blocked` in `movement.rs`), so the force of a landing comes from its magnitude, the downward speed.
+- **Forces.** The study heard steps of force 1, at 110 steps a minute. This proposal gives force 1 to a walk at 1.4 m/s, and to a landing at 3 m/s (a fall of about 0.46 m). The base force is kept between 0.5 and 2. The second foot and the variation then make the force of a step from 0.3825 to 2.2. REQ-AUDIO-024, criterion 6, keeps the shipped steps below −1 dBFS at 2.2.
 - **Variation as in the study.** The study varies each step within 12 ms in time, by 0.85 to 1.1 in force, and by 85 to 125 ms in the gap from heel to toe. The two feet differ: the second is at 0.9 of the first.
   - A step of a game cannot come before the fixed step that causes it, so it is only delayed, by 0 to 12 ms.
   - The study has no landing. Both feet with a short gap between them is new here.
+- **A delay inside the voice.** The voice of a step starts in the frame that runs its fixed step, as any sound that a system starts in that frame. Its delay is silence at the start of the voice. Both feet of a landing can therefore start in the frame of the landing, 30 to 60 ms apart, and the limit decides on both in that frame.
 - **Steps, not frames.** As for impacts (REQ-AUDIO-014, proposed), the controller moves in fixed steps, so counting steps in them makes them repeatable at any rate of the display.
 
 ## Acceptance criteria
 
 The character has a capsule of radius 0.3 m and height 1.8 m on a static floor with its top at y = 0, with the default `CharacterController`, gravity 9.81 m/s², fixed steps of 1/60 s, a stride of 0.7 m and the seed 1, unless a criterion says otherwise.
-- **Reading the steps.** The tests read the steps that the engine takes: the character, the fixed step, the foot, the force, the delay, the gap from heel to toe and the seed. How they read them is chosen at G3.
+- **Reading the steps.** The tests read the steps that the engine takes: the character, the fixed step, whether it is of a landing, the foot, the base force, the force, the delay, the gap from heel to toe and the seed. How they read them is chosen at G3.
+- **The force of a step** is its base force (criteria 4 and 7), times 1 for the first foot and 0.9 for the second, times the factor of criterion 6. It is not kept within a range after that, so it lies from 0.3825 to 2.2.
+- **The delay** of a step is in seconds, from the first sample of its voice to the start of its sound (REQ-AUDIO-026, criterion 4).
 - **Speed.** The speed of a fixed step is the length of the horizontal part of its translation divided by the length of the step.
 - **Thresholds.** Those marked (proposed) are chosen by this proposal.
 
@@ -56,25 +59,26 @@ The character has a capsule of radius 0.3 m and height 1.8 m on a static floor w
    - A character that walks into a wall and does not move takes no step.
    - Walking down a slope of 30° counts the horizontal distance moved: the number of steps is that distance less half a stride, divided by the stride, plus one, rounded down.
 3. **The feet.**
-   - Steps alternate between the two feet.
-   - The force of the second foot is 0.9 of the first, before the variation of criterion 6.
-4. **The force of a walk.** The force of a step is the speed of its fixed step divided by 1.4 m/s, kept between 0.5 and 2 (proposed).
-   - At 0.7, 1.4, 2.8 and 4.2 m/s, the forces are 0.5, 1, 2 and 2, before the variation of criterion 6.
-5. **None in the air.**
-   - A jump at 1.4 m/s takes no step from the fixed step that leaves the ground to the one that lands.
+   - Walking steps alternate between the two feet, the first and the second.
+   - A landing puts down first the foot that would have walked next, then the other. The next walking step is again on the foot after the landing's second.
+4. **The base force of a walk** is the speed of its fixed step divided by 1.4 m/s, kept between 0.5 and 2 (proposed).
+   - At 0.7, 1.4, 2.8 and 4.2 m/s, the base forces are 0.5, 1, 2 and 2.
+5. **No walking step in the air.**
+   - A jump at 1.4 m/s takes no walking step from the fixed step that leaves the ground to the one that lands. The landing of criterion 7 is the only step in that time.
    - A character that slides down a slope too steep for it takes no step.
    - Walking off a ledge takes no step while it falls.
-6. **Variation.** Over 200 steps, each step's values are drawn from its seed:
-   - a delay from 0 to 12 ms after the start of its fixed step;
-   - a factor of its force from 0.85 to 1.1;
+6. **Variation.** The first 200 walking steps of a walk at 1.4 m/s draw these values from their seeds:
+   - a delay from 0 to 12 ms;
+   - a factor of the force from 0.85 to 1.1;
    - a gap from heel to toe from 0.085 to 0.125 s;
    - the tuning of the resonances, as REQ-AUDIO-024 draws it.
 
-   Each value stays within its range, and no two steps of the 200 have the same three values.
+   Each value stays within its range, and no two of the 200 steps have the same delay, factor and gap.
 7. **A landing.**
-   - A fall from 0.5 m gives one landing, in the fixed step in which the character becomes grounded: two steps, one for each foot, the second 30 to 60 ms after the first (proposed).
-   - The force of the landing is the vertical speed of the fixed step before, divided by 3 m/s and kept between 0.5 and 2 (proposed).
-   - Before the variation of criterion 6, a landing from 2 m has a force at least 1.5 times that of a landing from 0.5 m.
+   - A fall from 0.5 m gives one landing, in the fixed step in which the character becomes grounded. It is two steps in that fixed step, one for each foot.
+   - The delay of the first foot is drawn as in criterion 6. The delay of the second is that of the first plus 30 to 60 ms (proposed), drawn from its own seed.
+   - The base force of both is the downward speed of the fixed step before (the vertical speed with its sign turned), divided by 3 m/s and kept between 0.5 and 2 (proposed).
+   - A landing from 2 m has a base force at least 1.5 times that of a landing from 0.5 m.
    - The walking step after a landing comes half a stride later.
    - A character placed on the floor becomes grounded without a fall, and takes no landing.
 8. **Seeds and frames.**
