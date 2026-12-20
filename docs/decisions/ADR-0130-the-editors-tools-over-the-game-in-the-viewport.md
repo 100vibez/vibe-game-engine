@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance. See the amendment of 2026-12-20 for #1096 |
 | Date | 2026-12-16 |
-| Serves | Issue #951, found by #920; [REQ-EDITOR-273](../requirements/editor/REQ-EDITOR-273.md), [REQ-CORE-027](../requirements/core/REQ-CORE-027.md). Changes REQ-EDITOR-250 (criterion 3), REQ-EDITOR-252 (criterion 6) and REQ-EDITOR-253 (criterion 2) |
+| Serves | Issue #951, found by #920; [REQ-EDITOR-273](../requirements/editor/REQ-EDITOR-273.md), [REQ-CORE-027](../requirements/core/REQ-CORE-027.md). Changes REQ-EDITOR-250 (criterion 3), REQ-EDITOR-252 (criterion 6) and REQ-EDITOR-253 (criterion 2). The amendment serves [REQ-EDITOR-278](../requirements/editor/REQ-EDITOR-278.md) |
 | Follows | [ADR-0076](ADR-0076-play-in-the-viewport.md) ("Input goes back to the editor"), [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md), [ADR-0137](ADR-0137-frames-as-iosurfaces-on-macos.md), [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md) and [ADR-0120](ADR-0120-the-edit-message-and-what-stop-does-with-edits.md): version 8 of the channel (6 is Restart Scene, #993; 7 is assets read again, #997) |
 
 ## Context
@@ -84,6 +84,12 @@ Option 1.3, in this order: **1.1 now**, 2.1, 3.1, 4.1, 5.1 and 6.1. Option 1.2 i
 - **While the editor has the input** the Viewport shows the tools (Select, Move, Rotate, Scale, the space and snapping; not Focus or the choices of the view, which are the editor's camera), the outline of the selection and the gizmo at the game's places. A drag of a handle starts from the game's place and sets the transform at each frame of the editor, also while the pointer holds still. A click selects what is under it, with Ctrl (Cmd) added or taken out, in the Hierarchy too.
 - **The release keys toggle**, and the pill of REQ-EDITOR-253 gives the input to the game when clicked; its hint says so.
 - **An edit that sets the position, rotation or scale of a dynamic body sets its velocity to zero** in the game (REQ-CORE-027).
+
+### Amendment of 2026-12-20 for the Play input strip (#1096)
+
+For embedded Play, apply the decision above to the game picture below the strip, or to the whole pane when the strip is hidden. During resize, stretch the last displayed frame over the current picture until the new frame is shown. A frame waiting to be shown does not change the mapping. Subtract the current picture origin and scale each axis from picture points to displayed frame pixels for pointer input and picking. Use the inverse for the outline and gizmo, with the view and places of that frame.
+
+The strip is outside the picture. A drag begun in the picture still receives its release over the strip. The editor’s input button also accepts a fresh Space or Enter press while focused (REQ-EDITOR-252 and 278). The frame and channel protocol are unchanged.
 
 ## Consequences
 
