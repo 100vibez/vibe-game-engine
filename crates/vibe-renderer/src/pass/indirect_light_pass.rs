@@ -10,8 +10,9 @@ use glam::Vec3;
 
 use crate::csm::cascade_center;
 use crate::gi::{
-    scene_triangles, Bvh, LightSources, ProbeGrid, ProbeGridUniform, ProbeResources,
-    ProbeVolumeUniform, Probes, Schedule, Transition, ViewLine, VolumeLayout, MAX_VOLUMES,
+    scene_triangles, Arrival, Arrivals, Bvh, LightSources, ProbeGrid, ProbeGridUniform,
+    ProbeResources, ProbeVolumeUniform, Probes, Schedule, Transition, ViewLine, VolumeLayout,
+    MAX_VOLUMES,
 };
 use crate::objects::ObjectTable;
 
@@ -37,6 +38,8 @@ struct State {
     before: Option<(ProbeGridUniform, [ProbeVolumeUniform; MAX_VOLUMES])>,
     /// The picture passing from older probes (ADR-0140).
     transition: Transition,
+    /// Scenes of the rays that arrive one soon after another (ADR-0140).
+    arrivals: Arrivals,
 }
 
 /// Keeps the probes up to date with the light and the scene.
@@ -70,6 +73,7 @@ impl IndirectLightPass {
                 corners: None,
                 before: None,
                 transition: Transition::default(),
+                arrivals: Arrivals::default(),
             }),
         }
     }
@@ -77,8 +81,9 @@ impl IndirectLightPass {
 
 impl IndirectLightPass {
     /// Whether the probes rest: they have measured the light of the scene as it is, no
-    /// newer scene for their rays is being prepared, and the picture does not pass from
-    /// older probes any more.
+    /// newer scene for their rays is being prepared, the picture does not pass from older
+    /// probes any more, and they do not follow arrivals that they still have to begin anew
+    /// for.
     #[must_use]
     pub fn rests(&self) -> bool {
         let state = self.state.lock().expect("probes lock poisoned");
@@ -86,6 +91,7 @@ impl IndirectLightPass {
             && state.coming.is_none()
             && !state.outdated
             && state.transition.copy().is_none()
+            && !state.arrivals.following()
     }
 }
 
@@ -163,6 +169,20 @@ impl State {
     fn plan(&mut self, grid: &ProbeGrid, (scene, volumes, light, moved): (bool, bool, bool, bool)) {
         let volume_probes = self.volumes.probes();
         let probes = grid.probes() + volume_probes;
+        let transition = self.transition.copy().is_some();
+        match self.arrivals.next_frame(scene, volumes, transition) {
+            Arrival::AsDecided => {}
+            Arrival::Follow => {
+                self.schedule.follow(probes);
+                return;
+            }
+            Arrival::BeginOnce => {
+                // Once, from the first probe, with a transition.
+                self.schedule.begin_anew(probes, true);
+                log::debug!("Indirect light: the probes begin anew after following arrivals");
+                return;
+            }
+        }
         if scene || volumes {
             // Only a change of the volumes begins with them (ADR-0119); other arrivals go on
             // in turn, so that none of the probes waits (ADR-0140).
@@ -299,6 +319,7 @@ impl Node for IndirectLightPass {
             // from nothing.
             state.schedule.stop();
             state.transition.stop();
+            state.arrivals.forget();
             state.before = None;
             if scene_changed {
                 state.probes.switch_off(ctx.queue);

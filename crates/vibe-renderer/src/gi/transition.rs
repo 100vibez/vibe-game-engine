@@ -16,7 +16,7 @@ pub const TRANSITION_FRAMES: u32 = 118;
 /// The weight of the probes being measured at the end of the first stage.
 const FIRST_STAGE_WEIGHT: f32 = 0.6;
 /// Frames of the first stage, and of the second.
-const FIRST_STAGE: u32 = 29;
+pub(crate) const FIRST_STAGE: u32 = 29;
 const SECOND_STAGE: u32 = 90;
 
 /// How much the probes being measured count in frame `k` of a transition, the frame of its

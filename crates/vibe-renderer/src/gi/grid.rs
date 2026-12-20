@@ -168,6 +168,14 @@ impl Schedule {
         self.again = (self.next != 0).then_some(probes);
     }
 
+    /// Follows a scene that arrived soon after another as a change of the light: the probes
+    /// keep their history, and do not begin anew from the first probe meanwhile (ADR-0140,
+    /// amendment of 2026-12-20).
+    pub fn follow(&mut self, probes: u32) {
+        self.again = None;
+        self.restart(probes);
+    }
+
     /// Begins anew from the first probe, when the beginning of the scene did not and each
     /// probe has been measured since.
     fn begin_from_the_first(&mut self, probes: u32) {
