@@ -5,7 +5,7 @@
 | ID | REQ-RND-080 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #950, found in #920; REQ-RND-071; REQ-RND-020; `docs/decisions/ADR-0138-probes-begin-anew-when-the-scene-changes.md` |
 | Crates | `vibe-renderer` |
 
@@ -55,7 +55,7 @@ Not measured: a change of glow, the Courtyard, other GPUs and other graphics bac
 | Criterion | Test |
 |---|---|
 | 1 to 4, 6 | Picture tests on the GPU in `crates/vibe-engine/tests/render_features/probe_material.rs`, which record the region in every frame after the change |
-| 5 | A picture test in the same file; and `req_rnd_071_the_probes_end_the_same_whenever_the_content_arrived` in `crates/vibe-engine/tests/render_features/probe_history.rs` for REQ-RND-071, criterion 1. Holding back the preparation of the scene of the rays needs a way for tests to do so, which the design has to provide |
+| 5 | A picture test in the same file; and `req_rnd_071_the_probes_end_the_same_whenever_the_content_arrived` in `crates/vibe-engine/tests/render_features/probe_history.rs` for REQ-RND-071, criterion 1. The test holds back the preparation of the scene of the rays with `HeadlessRenderer::hold_probe_scenes` (ADR-0140) |
 
 ## Notes
 

@@ -8,7 +8,7 @@ const MAX_MOVES: u32 = 5u;
 // Part of the spacing that a probe may be moved.
 const MAX_OFFSET: f32 = 0.45;
 
-@group(0) @binding(0) var<uniform> probe_grid: ProbeGrid;
+@group(0) @binding(0) var<uniform> probe_grids: ProbeGrids;
 @group(0) @binding(1) var<storage, read_write> probe_states: array<ProbeState>;
 @group(0) @binding(2) var<storage, read> rays: array<vec4<f32>>;
 @group(0) @binding(3) var<storage, read_write> light_memory: array<vec4<f32>>;
@@ -19,7 +19,7 @@ const MAX_OFFSET: f32 = 0.45;
 
 
 fn probe_in_slot(slot: u32) -> u32 {
-    return probe_in_order((probe_grid.first_probe + slot) % measured_probes());
+    return probe_in_order((probe_grids.now.first_probe + slot) % measured_probes());
 }
 
 /// Part that the new measurement has. Later ones count more than early ones, which did not
@@ -57,9 +57,9 @@ fn update_light(
     let direction = pixel_direction(pixel.xy, LIGHT_PIXELS);
     var sum = vec3<f32>(0.0);
     var weights = 0.0;
-    for (var ray = 0u; ray < probe_grid.rays; ray = ray + 1u) {
+    for (var ray = 0u; ray < probe_grids.now.rays; ray = ray + 1u) {
         let weight = max(dot(direction, ray_direction(ray, turn)), 0.0);
-        sum += weight * rays[group.x * probe_grid.rays + ray].rgb;
+        sum += weight * rays[group.x * probe_grids.now.rays + ray].rgb;
         weights += weight;
     }
     let place = index * LIGHT_PIXELS * LIGHT_PIXELS + pixel.y * LIGHT_PIXELS + pixel.x;
@@ -82,10 +82,10 @@ fn update_depth(
     let limit = 2.0 * probe_place(index).spacing;
     var sum = vec2<f32>(0.0);
     var weights = 0.0;
-    for (var ray = 0u; ray < probe_grid.rays; ray = ray + 1u) {
+    for (var ray = 0u; ray < probe_grids.now.rays; ray = ray + 1u) {
         let weight = pow(max(dot(direction, ray_direction(ray, turn)), 0.0), 50.0);
         if weight > 0.001 {
-            var distance = rays[group.x * probe_grid.rays + ray].a;
+            var distance = rays[group.x * probe_grids.now.rays + ray].a;
             // Seen from inside, a wall has to look close, so that no light comes through.
             distance = min(select(distance, -0.2 * distance, distance < 0.0), limit);
             sum += weight * vec2<f32>(distance, distance * distance);
@@ -107,7 +107,7 @@ fn update_depth(
 /// use.
 @compute @workgroup_size(64)
 fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
-    if id.x >= probe_grid.update_count {
+    if id.x >= probe_grids.now.update_count {
         return;
     }
     let index = probe_in_slot(id.x);
@@ -132,8 +132,8 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
     var free_direction = vec3<f32>(0.0);
     // Directions in which the probe sees the back of a face that it lies on.
     var touching = vec3<f32>(0.0);
-    for (var ray = 0u; ray < probe_grid.rays; ray = ray + 1u) {
-        let distance = rays[id.x * probe_grid.rays + ray].a;
+    for (var ray = 0u; ray < probe_grids.now.rays; ray = ray + 1u) {
+        let distance = rays[id.x * probe_grids.now.rays + ray].a;
         let direction = ray_direction(ray, turn);
         if distance < 0.0 {
             backs += 1.0;
@@ -155,7 +155,7 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
     }
-    let inside = backs / f32(probe_grid.rays) > 0.25;
+    let inside = backs / f32(probe_grids.now.rays) > 0.25;
 
     if moves < MAX_MOVES {
         var step = vec3<f32>(0.0);
@@ -182,6 +182,6 @@ fn update_state(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     let use_flag = select(1u, 0u, inside);
-    state.flags = use_flag | (moves << 1u) | ((probe_grid.epoch & 0xfffffffu) << 4u);
+    state.flags = use_flag | (moves << 1u) | ((probe_grids.now.epoch & 0xfffffffu) << 4u);
     probe_states[index] = state;
 }

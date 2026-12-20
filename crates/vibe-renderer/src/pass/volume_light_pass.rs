@@ -24,6 +24,8 @@ const ENTRIES: [&str; 3] = ["first_volume", "second_volume", "grid"];
 /// Finds the light of the probes for each pixel.
 pub struct VolumeLightPass {
     pipelines: [ComputePipeline; 3],
+    /// The same, for the copy that the picture passes from (ADR-0140).
+    old_pipelines: [ComputePipeline; 3],
     upsample: ComputePipeline,
     frame_layout: BindGroupLayout,
     probes_layout: BindGroupLayout,
@@ -36,24 +38,16 @@ impl VolumeLightPass {
     /// Creates the pass and its pipelines.
     #[must_use]
     pub fn new(device: &Device) -> Self {
-        let source = [
-            shader_file!("volume_light.wgsl"),
-            shader_file!("rgb9e5.wgsl"),
-            shader_file!("probes_volumes.wgsl"),
-            shader_file!("probes.wgsl"),
-            shader_file!("probe_common.wgsl"),
-            shader_file!("octahedral.wgsl"),
-        ]
-        .concat();
-        let module = crate::shader::create_shader_module(device, &source, "Volume Light");
+        let module = crate::shader::create_shader_module(device, &source(), "Volume Light");
         let (frame_layout, probes_layout) = layouts(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Volume Light"),
             bind_group_layouts: &[Some(&frame_layout), Some(&probes_layout)],
             immediate_size: 0,
         });
-        let pipelines = ENTRIES.map(|entry| pipeline(device, &module, &layout, entry));
-        let upsample = pipeline(device, &module, &layout, "upsample");
+        let pipelines = ENTRIES.map(|entry| pipeline(device, &module, &layout, (entry, false)));
+        let old_pipelines = ENTRIES.map(|entry| pipeline(device, &module, &layout, (entry, true)));
+        let upsample = pipeline(device, &module, &layout, ("upsample", false));
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Volume Light Probes"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -62,6 +56,7 @@ impl VolumeLightPass {
         });
         Self {
             pipelines,
+            old_pipelines,
             upsample,
             frame_layout,
             probes_layout,
@@ -78,8 +73,9 @@ impl VolumeLightPass {
         }
         let half = (size.width.div_ceil(2), size.height.div_ceil(2));
         let made = Targets {
-            light: light_buffer(device, queue, "Volume Light", (size.width, size.height)),
-            samples: light_buffer(device, queue, "Volume Light Samples", half),
+            light: light_buffer(device, queue, "Volume Light", (size.width, size.height), 1),
+            // Those of the probes being measured, then those of the copy (ADR-0140).
+            samples: light_buffer(device, queue, "Volume Light Samples", half, 2),
         };
         *target = Some((size, made.clone()));
         made
@@ -115,6 +111,7 @@ impl VolumeLightPass {
                 targets.samples.as_entire_binding(),
             ]),
         });
+        let passing = probes.passing;
         let probes = self.probes_group(ctx.bind_groups, &probes);
         let mut pass = ctx
             .encoder
@@ -125,7 +122,8 @@ impl VolumeLightPass {
         pass.set_bind_group(0, &frame, &[]);
         pass.set_bind_group(1, &probes, &[]);
         let half = (size.width.div_ceil(2), size.height.div_ceil(2));
-        for pipeline in &self.pipelines {
+        let old = self.old_pipelines.iter().filter(|_| passing);
+        for pipeline in self.pipelines.iter().chain(old) {
             pass.set_pipeline(pipeline);
             pass.dispatch_workgroups(half.0.div_ceil(GROUP), half.1.div_ceil(GROUP), 1);
         }
@@ -157,6 +155,19 @@ impl VolumeLightPass {
     }
 }
 
+/// The shader of the pass.
+fn source() -> String {
+    [
+        shader_file!("volume_light.wgsl"),
+        shader_file!("rgb9e5.wgsl"),
+        shader_file!("probes_volumes.wgsl"),
+        shader_file!("probes.wgsl"),
+        shader_file!("probe_common.wgsl"),
+        shader_file!("octahedral.wgsl"),
+    ]
+    .concat()
+}
+
 /// The light of each pixel, and of each sample.
 #[derive(Clone)]
 struct Targets {
@@ -164,14 +175,16 @@ struct Targets {
     samples: Arc<Buffer>,
 }
 
-/// A buffer for the light of `width` × `height` pixels, which begins with the width.
+/// A buffer for the light of `sets` times `width` × `height` pixels, which begins with the
+/// width.
 fn light_buffer(
     device: &Device,
     queue: &Queue,
     label: &str,
     (width, height): (u32, u32),
+    sets: u64,
 ) -> Arc<Buffer> {
-    let pixels = u64::from(width) * u64::from(height);
+    let pixels = sets * u64::from(width) * u64::from(height);
     let buffer = device.make_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
         size: HEADER_BYTES + pixels * PIXEL_BYTES,
@@ -182,18 +195,24 @@ fn light_buffer(
     Arc::new(buffer)
 }
 
+/// The pipeline of an entry point, which reads the probes being measured or, with `old`, the
+/// copy that the picture passes from.
 fn pipeline(
     device: &Device,
     module: &wgpu::ShaderModule,
     layout: &PipelineLayout,
-    entry: &str,
+    (entry, old): (&str, bool),
 ) -> ComputePipeline {
+    let constants = [("PROBE_SET_OLD", f64::from(u8::from(old)))];
     device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(entry),
         layout: Some(layout),
         module,
         entry_point: Some(entry),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        compilation_options: wgpu::PipelineCompilationOptions {
+            constants: &constants,
+            ..Default::default()
+        },
         cache: None,
     })
 }
@@ -212,8 +231,13 @@ fn layouts(device: &Device) -> (BindGroupLayout, BindGroupLayout) {
         view_dimension: wgpu::TextureViewDimension::D2,
         multisampled: false,
     };
+    // The pictures of the probes: layer 0 for those being measured, 1 for the copy.
+    let layers = T::Texture {
+        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+        view_dimension: wgpu::TextureViewDimension::D2Array,
+        multisampled: false,
+    };
     let read_only = wgpu::BufferBindingType::Storage { read_only: true };
-    let filtered = wgpu::TextureSampleType::Float { filterable: true };
     let frame = [
         buffer(wgpu::BufferBindingType::Uniform),
         texture(wgpu::TextureSampleType::Float { filterable: false }),
@@ -224,8 +248,8 @@ fn layouts(device: &Device) -> (BindGroupLayout, BindGroupLayout) {
     let probes = [
         buffer(wgpu::BufferBindingType::Uniform),
         buffer(read_only),
-        texture(filtered),
-        texture(filtered),
+        layers,
+        layers,
         T::Sampler(wgpu::SamplerBindingType::Filtering),
         buffer(read_only),
     ];
@@ -259,4 +283,27 @@ fn entries<const N: usize>(
         .zip(resources)
         .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use wgpu::naga;
+
+    // ADR-0140: the entry points read the probes being measured or the copy, as a constant of
+    // their pipeline says, so the shader has to declare it.
+    #[test]
+    fn the_shader_is_valid_and_declares_its_constants() {
+        let module = naga::front::wgsl::parse_str(&super::source()).expect("parses");
+        let flags = naga::valid::ValidationFlags::all();
+        naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
+            .validate(&module)
+            .expect("valid");
+        let mut names: Vec<_> = module
+            .overrides
+            .iter()
+            .filter_map(|(_, o)| o.name.as_deref())
+            .collect();
+        names.sort_unstable();
+        assert_eq!(names, ["PROBE_RAYS", "PROBE_SET_OLD"]);
+    }
 }

@@ -118,7 +118,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 
 - [x] Light probes that measure indirect light with rays. Since 2026-12-12: a surface reads all eight probes of its cell (#832, REQ-RND-063), the grid of a large scene lies where the view comes down into it (#838, REQ-RND-066), a probe on a face is moved out along its normal (#843, REQ-RND-069), and the probes begin anew when the scene of their rays changes (#892, REQ-RND-071).
 - [x] Volumes of probes: boxes around a room, with probes closer together than the scene's grid, read at half resolution before the deferred lighting (#893, #1004, ADR-0119, REQ-RND-073).
-- [ ] A change of a material makes the probes start again, so the picture flashes for half a second (#950).
+- [x] A change of the colour or glow of a surface passes from the light of the probes before to the new light over 118 frames, without a flash (#950, ADR-0140, REQ-RND-080).
 - [ ] Objects that move as part of the rays.
 - [ ] The bounced light of a lamp that moves, measured first (#764).
 - [x] Reflection probes: boxes placed by hand, drawn when the scene changes (#763, ADR-0095, REQ-RND-060 to 062).

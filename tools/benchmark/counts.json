@@ -14,7 +14,7 @@
         "textures": 65,
         "bind_groups": 95,
         "pipelines": 40,
-        "uploaded_bytes": 38636628
+        "uploaded_bytes": 38636708
       },
       "frames": {
         "draw_calls": 1098,
@@ -35,7 +35,7 @@
         "textures": 65,
         "bind_groups": 95,
         "pipelines": 40,
-        "uploaded_bytes": 38678884
+        "uploaded_bytes": 38678964
       },
       "frames": {
         "draw_calls": 1098,
@@ -56,7 +56,7 @@
         "textures": 257,
         "bind_groups": 159,
         "pipelines": 40,
-        "uploaded_bytes": 53267540
+        "uploaded_bytes": 53267620
       },
       "frames": {
         "draw_calls": 8769,

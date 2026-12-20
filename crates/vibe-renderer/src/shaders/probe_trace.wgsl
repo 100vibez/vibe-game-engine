@@ -56,10 +56,10 @@ struct LightingUniform {
 
 const MAX_LAMPS_PER_RAY: u32 = 64u;
 
-@group(0) @binding(0) var<uniform> probe_grid: ProbeGrid;
+@group(0) @binding(0) var<uniform> probe_grids: ProbeGrids;
 @group(0) @binding(1) var<storage, read> probe_states: array<ProbeState>;
-@group(0) @binding(2) var probe_light: texture_2d<f32>;
-@group(0) @binding(3) var probe_depth: texture_2d<f32>;
+@group(0) @binding(2) var probe_light: texture_2d_array<f32>;
+@group(0) @binding(3) var probe_depth: texture_2d_array<f32>;
 @group(0) @binding(4) var probe_sampler: sampler;
 @group(0) @binding(5) var<storage, read> probe_volumes: array<ProbeVolume>;
 @group(1) @binding(0) var<storage, read> nodes: array<Node>;
@@ -215,13 +215,13 @@ fn direct_light(position: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec3<f32> 
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
-    let total = probe_grid.update_count * probe_grid.rays;
+    let total = probe_grids.now.update_count * probe_grids.now.rays;
     let slot = id.x;
     if slot >= total {
         return;
     }
-    let ray = slot % probe_grid.rays;
-    let order = (probe_grid.first_probe + slot / probe_grid.rays) % measured_probes();
+    let ray = slot % probe_grids.now.rays;
+    let order = (probe_grids.now.first_probe + slot / probe_grids.now.rays) % measured_probes();
     let index = probe_in_order(order);
     let place = probe_place(index);
     let state = probe_states[index];
@@ -247,7 +247,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let normal = normalize(cross(t.edge1, t.edge2));
     let position = origin + direction * hit.distance + normal * 0.002 * place.spacing;
     let albedo = unpack4x8unorm(t.albedo).rgb;
-    let seed = (index * probe_grid.rays + ray) * 31u + measured * 1013u;
+    let seed = (index * probe_grids.now.rays + ray) * 31u + measured * 1013u;
     let direct = direct_light(position, normal, seed);
     // What the probes measured before brings light that has bounced more often.
     let bounced = light_from_probes(position, normal, -direction, normal, normal);

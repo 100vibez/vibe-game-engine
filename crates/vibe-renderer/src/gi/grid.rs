@@ -131,6 +131,9 @@ pub struct Schedule {
     scene_first: u32,
     /// Frames until everything is measured well enough.
     left: u32,
+    /// The probes of the scene, when its beginning anew did not start from the first probe:
+    /// once each of them was measured, it begins anew once more, from the first (ADR-0140).
+    again: Option<u32>,
 }
 
 impl Schedule {
@@ -146,15 +149,36 @@ impl Schedule {
     /// scene end the same, whichever scenes they saw before: those of content that was still
     /// arriving, in whatever order and at whatever time it arrived (issue #892).
     ///
-    /// With volumes, measuring begins with them, nearest the camera first (ADR-0119).
-    pub fn begin_anew(&mut self, probes: u32, volumes: bool) {
-        if volumes {
+    /// When the volumes changed, measuring begins with them, nearest the camera first
+    /// (ADR-0119). Otherwise it goes on from the next probe in turn, so that scenes that
+    /// arrive in every frame cannot keep the later probes from being measured. Once each
+    /// probe was measured, and no other scene arrived meanwhile, it begins anew once more
+    /// from the first probe, so that the probes end as a fresh start of the scene would
+    /// (ADR-0140).
+    pub fn begin_anew(&mut self, probes: u32, volumes_changed: bool) {
+        if volumes_changed {
             self.next = 0;
         }
+        // Fewer probes than before: the next one in turn has to exist.
+        self.next %= probes.max(1);
         self.restart(probes);
         self.scene_epoch = self.epoch;
         self.measured = 0;
         self.scene_first = self.next;
+        self.again = (self.next != 0).then_some(probes);
+    }
+
+    /// Begins anew from the first probe, when the beginning of the scene did not and each
+    /// probe has been measured since.
+    fn begin_from_the_first(&mut self, probes: u32) {
+        let Some(count) = self.again else {
+            return;
+        };
+        if count != probes || self.measured < probes {
+            return;
+        }
+        self.next = 0;
+        self.begin_anew(probes, false);
     }
 
     /// Measures again after the grid moved. The probes of the cells that came into the grid
@@ -179,6 +203,7 @@ impl Schedule {
     /// those of the grid, in turn.
     pub fn next_frame(&mut self, grid: &ProbeGrid, volumes: &VolumeLayout) -> ProbeGridUniform {
         let probes = grid.probes() + volumes.probes();
+        self.begin_from_the_first(probes);
         let update_count = if self.rests() {
             0
         } else {
@@ -208,133 +233,4 @@ impl Schedule {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn covers(grid: &ProbeGrid, point: Vec3) -> bool {
-        let place = point / grid.spacing - grid.first_cell.as_vec3();
-        place.cmpge(Vec3::ZERO).all() && place.cmple((grid.count - 1).as_vec3()).all()
-    }
-
-    #[test]
-    fn a_grid_covers_its_scene() {
-        for size in [
-            Vec3::new(1.0, 1.0, 1.0),
-            Vec3::new(36.0, 16.0, 22.0),
-            Vec3::new(30.0, 0.1, 30.0),
-        ] {
-            let min = Vec3::new(-3.0, 1.0, 7.0);
-            let grid = ProbeGrid::for_scene(min, min + size, ViewLine::at(Vec3::ZERO));
-            assert!(grid.probes() <= MAX_PROBES, "{grid:?}");
-            assert!(covers(&grid, min) && covers(&grid, min + size), "{grid:?}");
-        }
-    }
-
-    #[test]
-    fn the_grid_of_a_large_scene_follows_the_camera() {
-        let eye = Vec3::new(300.0, 2.0, 0.0);
-        let far = Vec3::splat(1000.0);
-        let mut grid = ProbeGrid::for_scene(-far, far, ViewLine::at(eye));
-        assert!(grid.probes() <= MAX_PROBES);
-        assert!(covers(&grid, eye) && !covers(&grid, Vec3::ZERO));
-        assert!(!grid.follow(ViewLine::at(eye + Vec3::X * 0.1)));
-        assert!(grid.follow(ViewLine::at(Vec3::ZERO)));
-        assert!(covers(&grid, Vec3::ZERO) && !covers(&grid, eye));
-    }
-
-    #[test]
-    fn every_probe_is_measured_and_then_the_grid_rests() {
-        let grid = ProbeGrid::for_scene(
-            Vec3::ZERO,
-            Vec3::new(36.0, 16.0, 22.0),
-            ViewLine::at(Vec3::ZERO),
-        );
-        let mut schedule = Schedule::default();
-        assert!(schedule.rests());
-        schedule.restart(grid.probes());
-        let mut measured = vec![0; grid.probes() as usize];
-        while !schedule.rests() {
-            let frame = schedule.next_frame(&grid, &VolumeLayout::default());
-            for slot in 0..frame.update_count {
-                measured[((frame.first_probe + slot) % grid.probes()) as usize] += 1;
-            }
-        }
-        assert!(measured.iter().all(|count| *count >= ROUNDS - 1));
-        assert_eq!(
-            schedule
-                .next_frame(&grid, &VolumeLayout::default())
-                .update_count,
-            0
-        );
-    }
-
-    // REQ-RND-066, criterion 4
-    #[test]
-    fn after_a_move_only_the_new_cells_begin_anew() {
-        let far = Vec3::splat(1000.0);
-        let mut grid = ProbeGrid::for_scene(-far, far, ViewLine::at(Vec3::ZERO));
-        let mut schedule = Schedule::default();
-        schedule.restart(grid.probes());
-        let before = schedule.next_frame(&grid, &VolumeLayout::default()).epoch;
-        while !schedule.rests() {
-            schedule.next_frame(&grid, &VolumeLayout::default());
-        }
-        assert!(grid.follow(ViewLine::at(Vec3::X * 10.0)));
-        schedule.resume(grid.probes());
-        assert!(!schedule.rests());
-        // The probes keep what they measured: the epoch is the same.
-        assert_eq!(
-            schedule.next_frame(&grid, &VolumeLayout::default()).epoch,
-            before
-        );
-    }
-
-    // REQ-RND-071: the measurements of each probe are counted from the change of the scene,
-    // whatever the light does, so that its rays keep turning while the light changes in
-    // every frame.
-    #[test]
-    fn measurements_are_counted_from_the_change_of_the_scene() {
-        let grid = ProbeGrid::for_scene(
-            Vec3::ZERO,
-            Vec3::new(36.0, 16.0, 22.0),
-            ViewLine::at(Vec3::ZERO),
-        );
-        let mut schedule = Schedule::default();
-        schedule.begin_anew(grid.probes(), false);
-        for _ in 0..3 {
-            schedule.next_frame(&grid, &VolumeLayout::default());
-        }
-        schedule.restart(grid.probes());
-        let after_light = schedule.next_frame(&grid, &VolumeLayout::default());
-        assert_eq!(after_light.measured, 3 * PROBES_PER_FRAME);
-        assert_eq!(after_light.scene_first, 0);
-        assert_ne!(after_light.epoch, after_light.scene_epoch);
-
-        schedule.begin_anew(grid.probes(), false);
-        let after_scene = schedule.next_frame(&grid, &VolumeLayout::default());
-        assert_eq!(after_scene.measured, 0);
-        assert_eq!(after_scene.scene_first, after_scene.first_probe);
-        assert_eq!(after_scene.epoch, after_scene.scene_epoch);
-    }
-
-    #[test]
-    fn the_uniform_has_the_layout_of_the_shader() {
-        assert_eq!(std::mem::size_of::<ProbeGridUniform>(), 64);
-        assert_eq!(std::mem::offset_of!(ProbeGridUniform, scene_epoch), 28);
-        assert_eq!(std::mem::offset_of!(ProbeGridUniform, epoch), 44);
-        assert_eq!(std::mem::offset_of!(ProbeGridUniform, measured), 48);
-    }
-
-    #[test]
-    fn a_huge_scene_has_a_grid_that_follows_the_camera() {
-        for size in [
-            Vec3::new(10_000.0, 330.0, 10_000.0),
-            Vec3::splat(3_300.0),
-            Vec3::splat(1e9),
-        ] {
-            let grid = ProbeGrid::for_scene(-size * 0.5, size * 0.5, ViewLine::at(Vec3::ZERO));
-            assert!(grid.follows(), "{size}: {grid:?}");
-            assert!(grid.count.element_product() <= MAX_PROBES as i32);
-        }
-    }
-}
+mod tests;

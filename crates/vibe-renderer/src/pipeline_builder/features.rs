@@ -108,6 +108,24 @@ impl FrameFeatures {
         self.indirect_light.as_ref().is_some_and(Probes::measure)
     }
 
+    /// Whether the probes rest: they have measured the light of the scene as it is, and no
+    /// scene for their rays is being prepared or held back. `None` without probes, or before
+    /// their first frame, so that a missing pass is not taken for rest.
+    #[must_use]
+    pub fn probes_rest(&self) -> Option<bool> {
+        self.indirect_light.as_ref().and_then(Probes::rests)
+    }
+
+    /// Holds back the scenes of the rays of the probes that have been prepared, so that a
+    /// test can make a change while the scene of an earlier one waits; `false` lets them in
+    /// again. The first scene is prepared in its frame and is not held. Without probes it
+    /// does nothing.
+    pub fn hold_probe_scenes(&self, on: bool) {
+        if let Some(probes) = &self.indirect_light {
+            probes.hold(on);
+        }
+    }
+
     /// Chooses the features of `config`. A feature that stays chosen is kept with what it
     /// made and measured, and gets the settings of now; one that is no longer chosen is
     /// dropped, since it would miss what changes until it is chosen again.
@@ -422,5 +440,23 @@ mod tests {
         config.indirect_light = IndirectLight::SkyOnly;
         features.update(&config);
         assert!(features.indirect_light.is_none());
+    }
+
+    // ADR-0140: a missing pass of probes is not taken for rest.
+    #[test]
+    fn without_a_pass_of_probes_nothing_is_said_to_rest() {
+        let mut config = RenderConfig::default();
+        config.indirect_light = IndirectLight::SkyOnly;
+        let mut features = FrameFeatures::default();
+        features.update(&config);
+        features.hold_probe_scenes(true);
+        assert_eq!(features.probes_rest(), None);
+
+        config.indirect_light = IndirectLight::Probes;
+        features.update(&config);
+        features.hold_probe_scenes(true);
+        // Chosen, but its pass is made in the first frame.
+        assert_eq!(features.probes_rest(), None);
+        assert!(!features.measures_light());
     }
 }

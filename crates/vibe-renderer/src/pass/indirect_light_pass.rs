@@ -1,6 +1,7 @@
 //! Measures the indirect light of the scene. See [`crate::gi`].
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use wgpu::Device;
@@ -9,7 +10,8 @@ use glam::Vec3;
 
 use crate::csm::cascade_center;
 use crate::gi::{
-    scene_triangles, Bvh, LightSources, ProbeGrid, Probes, Schedule, ViewLine, VolumeLayout,
+    scene_triangles, Bvh, LightSources, ProbeGrid, ProbeGridUniform, ProbeResources,
+    ProbeVolumeUniform, Probes, Schedule, Transition, ViewLine, VolumeLayout, MAX_VOLUMES,
 };
 use crate::objects::ObjectTable;
 
@@ -29,18 +31,33 @@ struct State {
     coming: Option<JoinHandle<Bvh>>,
     /// Whether something changed after that had begun.
     outdated: bool,
+    /// The corners of the scene of the rays, from which the grid was laid.
+    corners: Option<(Vec3, Vec3)>,
+    /// How the probes were read in the frame before: their grid and their volumes.
+    before: Option<(ProbeGridUniform, [ProbeVolumeUniform; MAX_VOLUMES])>,
+    /// The picture passing from older probes (ADR-0140).
+    transition: Transition,
 }
 
 /// Keeps the probes up to date with the light and the scene.
 pub struct IndirectLightPass {
     state: Mutex<State>,
+    /// While on, a scene of the rays that has been prepared is not taken, so that tests can
+    /// let changes overlap (ADR-0140).
+    hold: Arc<AtomicBool>,
 }
 
 impl IndirectLightPass {
     /// Creates the pass and its probes.
     #[must_use]
     pub fn new(device: &Device) -> Self {
+        Self::with_hold(device, Arc::default())
+    }
+
+    /// Creates the pass with a hold that its renderer keeps.
+    pub(crate) fn with_hold(device: &Device, hold: Arc<AtomicBool>) -> Self {
         Self {
+            hold,
             state: Mutex::new(State {
                 probes: Probes::new(device),
                 grid: None,
@@ -50,18 +67,25 @@ impl IndirectLightPass {
                 built: false,
                 coming: None,
                 outdated: false,
+                corners: None,
+                before: None,
+                transition: Transition::default(),
             }),
         }
     }
 }
 
 impl IndirectLightPass {
-    /// Whether the probes rest: they have measured the light of the scene as it is, and no
-    /// newer scene for their rays is being prepared.
+    /// Whether the probes rest: they have measured the light of the scene as it is, no
+    /// newer scene for their rays is being prepared, and the picture does not pass from
+    /// older probes any more.
     #[must_use]
     pub fn rests(&self) -> bool {
         let state = self.state.lock().expect("probes lock poisoned");
-        state.schedule.rests() && state.coming.is_none() && !state.outdated
+        state.schedule.rests()
+            && state.coming.is_none()
+            && !state.outdated
+            && state.transition.copy().is_none()
     }
 }
 
@@ -70,17 +94,19 @@ impl State {
     ///
     /// The first time, the frame waits for it. Later, it is prepared in the background, and
     /// the rays use the old one until then. Objects that move are not part of it.
-    fn update_scene(&mut self, device: &Device, table: &ObjectTable, view: ViewLine) -> bool {
+    ///
+    /// While `held`, a scene that has been prepared waits.
+    fn update_scene(
+        &mut self,
+        device: &Device,
+        table: &ObjectTable,
+        view: ViewLine,
+        held: bool,
+    ) -> bool {
         self.outdated |= !table.still_changes().is_empty()
             || !table.settled().is_empty()
             || table.surfaces_changed();
-        let mut ready = None;
-        if let Some(coming) = self.coming.take_if(|coming| coming.is_finished()) {
-            match coming.join() {
-                Ok(bvh) => ready = Some(bvh),
-                Err(_) => log::error!("The scene for indirect light could not be prepared"),
-            }
-        }
+        let mut ready = take_prepared(&mut self.coming, held, &mut self.outdated);
         if !self.built || (self.outdated && self.coming.is_none()) {
             let triangles = scene_triangles(table.trace_objects());
             self.outdated = false;
@@ -95,9 +121,10 @@ impl State {
             return false;
         };
         self.probes.set_scene(device, &bvh);
-        self.grid = bvh
-            .corners()
-            .map(|(min, max)| ProbeGrid::for_scene(min, max, view));
+        // A grid that follows the view keeps its place while the corners stay (ADR-0140).
+        let corners = bvh.corners();
+        self.grid = grid_for(corners, (self.corners, self.grid), view);
+        self.corners = corners;
         log::debug!(
             "Indirect light: {} triangles, {:?}",
             bvh.triangles.len(),
@@ -107,27 +134,104 @@ impl State {
     }
 
     /// Brings the volumes of probes up to date with the scene's. Returns whether they
-    /// changed.
+    /// changed, and the buffers of the probes if they had to grow for them.
     fn update_volumes(
         &mut self,
         device: &Device,
         queue: &wgpu::Queue,
         resources: &PassResources,
         eye: Vec3,
-    ) -> bool {
+    ) -> (bool, Option<ProbeResources>) {
         let volumes = VolumeLayout::lay_out(&resources.probe_volumes, eye, &self.volumes);
         if volumes == self.volumes {
-            return false;
+            return (false, None);
         }
-        self.probes.set_volumes(device, queue, &volumes);
+        let replaced = self.probes.replace_volumes(device, queue, &volumes);
         log::debug!(
             "Indirect light: {} volumes, {} probes",
             volumes.volumes().len(),
             volumes.probes()
         );
         self.volumes = volumes;
-        true
+        (true, replaced)
     }
+}
+
+impl State {
+    /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
+    /// the light, or the place of the grid.
+    fn plan(&mut self, grid: &ProbeGrid, (scene, volumes, light, moved): (bool, bool, bool, bool)) {
+        let volume_probes = self.volumes.probes();
+        let probes = grid.probes() + volume_probes;
+        if scene || volumes {
+            // Only a change of the volumes begins with them (ADR-0119); other arrivals go on
+            // in turn, so that none of the probes waits (ADR-0140).
+            self.schedule
+                .begin_anew(probes, volumes && volume_probes > 0);
+        } else if light {
+            self.schedule.restart(probes);
+        } else if moved {
+            self.schedule.resume(probes);
+        }
+    }
+
+    /// Measures the probes of a frame, and keeps what the picture passes from when they
+    /// began anew in it (ADR-0140). `replaced` are the buffers of the probes, if they grew
+    /// in this frame.
+    fn measure(
+        &mut self,
+        ctx: &mut NodeContext<'_>,
+        frame: &ProbeGridUniform,
+        replaced: Option<&ProbeResources>,
+        sources: &LightSources<'_>,
+    ) {
+        // A scene arrived, the volumes changed, or the scene begins anew once more from the
+        // first probe.
+        let began_anew = self
+            .before
+            .is_some_and(|(last, _)| last.scene_epoch != frame.scene_epoch);
+        let started = self.transition.next_frame(began_anew, self.before.as_ref());
+        let transition = &self.transition;
+        let kept = (started, replaced);
+        self.probes
+            .keep_copy(ctx.queue, ctx.encoder, transition, kept);
+        let encoding = (ctx.queue, &mut *ctx.encoder);
+        self.probes
+            .measure(ctx.bind_groups, encoding, (frame, transition), sources);
+        self.before = Some((*frame, self.volumes.uniform()));
+    }
+}
+
+/// The scene of the rays that has been prepared, unless `held`, when it waits. One that could
+/// not be prepared is prepared again: `outdated` is set (ADR-0140).
+fn take_prepared(
+    coming: &mut Option<JoinHandle<Bvh>>,
+    held: bool,
+    outdated: &mut bool,
+) -> Option<Bvh> {
+    let prepared = coming.take_if(|coming| !held && coming.is_finished())?;
+    let joined = prepared.join();
+    if joined.is_err() {
+        log::error!("The scene for indirect light could not be prepared");
+        *outdated = true;
+    }
+    joined.ok()
+}
+
+/// The corners of a scene of the rays, if it has any surface.
+type Corners = Option<(Vec3, Vec3)>;
+
+/// The grid for a scene of the rays with `corners`. One that follows the view keeps its
+/// place while the corners stay those it was laid from (ADR-0140).
+fn grid_for(
+    corners: Corners,
+    (laid_from, grid): (Corners, Option<ProbeGrid>),
+    view: ViewLine,
+) -> Option<ProbeGrid> {
+    if corners == laid_from && grid.is_some() {
+        return grid;
+    }
+    corners.map(|(min, max)| ProbeGrid::for_scene(min, max, view))
 }
 
 /// The line along which the camera looks, from the camera, or for an orthographic camera
@@ -168,22 +272,19 @@ impl Node for IndirectLightPass {
         let mut state = self.state.lock().expect("probes lock poisoned");
 
         let view = view_line(resources, &table);
-        let scene_changed = state.update_scene(ctx.device, &table, view);
-        let volumes_changed = state.update_volumes(ctx.device, ctx.queue, resources, view.from);
+        let held = self.hold.load(Ordering::Relaxed);
+        let scene_changed = state.update_scene(ctx.device, &table, view, held);
+        let (volumes_changed, replaced) =
+            state.update_volumes(ctx.device, ctx.queue, resources, view.from);
         let light_changed = state.light != resources.light_version;
         state.light = resources.light_version;
         if let Some(mut grid) = state.grid {
             let moved = grid.follow(view);
             state.grid = Some(grid);
-            let volumes = state.volumes.probes();
-            let probes = grid.probes() + volumes;
-            if scene_changed || volumes_changed {
-                state.schedule.begin_anew(probes, volumes > 0);
-            } else if light_changed {
-                state.schedule.restart(probes);
-            } else if moved {
-                state.schedule.resume(probes);
-            }
+            state.plan(
+                &grid,
+                (scene_changed, volumes_changed, light_changed, moved),
+            );
             let state = &mut *state;
             let frame = state.schedule.next_frame(&grid, &state.volumes);
             let sources = LightSources {
@@ -191,15 +292,16 @@ impl Node for IndirectLightPass {
                 sky,
                 sky_sampler,
             };
-            state
-                .probes
-                .measure(ctx.bind_groups, ctx.queue, ctx.encoder, &frame, &sources);
+            state.measure(ctx, &frame, replaced.as_ref(), &sources);
         } else {
             // A scene without surfaces has no probes, so what was left to measure of the
-            // scene before is not measured any more (issue #791).
+            // scene before is not measured any more (issue #791), and the picture passes
+            // from nothing.
             state.schedule.stop();
+            state.transition.stop();
+            state.before = None;
             if scene_changed {
-                state.probes.disable(ctx.queue);
+                state.probes.switch_off(ctx.queue);
             }
         }
 
@@ -207,3 +309,6 @@ impl Node for IndirectLightPass {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

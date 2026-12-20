@@ -42,14 +42,27 @@ struct VolumeLight {
 @group(0) @binding(3) var<storage, read_write> volume_light: VolumeLight;
 // The same for the samples, at every second pixel in each direction.
 @group(0) @binding(4) var<storage, read_write> samples: VolumeLight;
-@group(1) @binding(0) var<uniform> probe_grid: ProbeGrid;
+@group(1) @binding(0) var<uniform> probe_grids: ProbeGrids;
 @group(1) @binding(1) var<storage, read> probe_states: array<ProbeState>;
-@group(1) @binding(2) var probe_light: texture_2d<f32>;
-@group(1) @binding(3) var probe_depth: texture_2d<f32>;
+@group(1) @binding(2) var probe_light: texture_2d_array<f32>;
+@group(1) @binding(3) var probe_depth: texture_2d_array<f32>;
 @group(1) @binding(4) var probe_sampler: sampler;
 @group(1) @binding(5) var<storage, read> volume_buffer: array<ProbeVolume>;
 // The volumes, read once for each workgroup: from a buffer, each pixel would wait for them.
-var<workgroup> probe_volumes: array<ProbeVolume, MAX_PROBE_VOLUMES>;
+// Those of the probes being measured, then those of the copy (ADR-0140).
+var<workgroup> probe_volumes: array<ProbeVolume, 16>;
+
+// Whether the entry points read the copy that the picture passes from, into the second half
+// of the samples, rather than the probes being measured (ADR-0140). `upsample` mixes the two.
+override PROBE_SET_OLD: bool = false;
+
+/// The set of probes that the entry points read.
+fn reading() -> ProbeSet {
+    if PROBE_SET_OLD {
+        return probes_old();
+    }
+    return probes_now();
+}
 
 /// What the probes are asked for at a pixel, as the deferred lighting asks for it.
 struct Asked {
@@ -118,16 +131,18 @@ fn add_light(pixel: u32, so_far: SoFar, light: ProbeLight, share: f32) {
     write_light(pixel, ProbeLight(first, second, trust), so_far.second);
 }
 
-/// Reads the volumes into the memory of the workgroup.
+/// Reads the volumes of the set being read into the memory of the workgroup, at their places in
+/// the buffer. The copy's are read only by the pipelines of the copy, while the picture passes.
 fn read_volumes(local: u32) {
+    let at = reading().volumes + local;
     if local < MAX_PROBE_VOLUMES {
-        probe_volumes[local] = volume_buffer[local];
+        probe_volumes[at] = volume_buffer[at];
     }
     workgroupBarrier();
 }
 
 fn volumes() -> u32 {
-    return min(probe_grid.volume_count, MAX_PROBE_VOLUMES);
+    return min(reading().grid.volume_count, MAX_PROBE_VOLUMES);
 }
 
 /// The pixel of a sample, and the index of the sample. `None` outside of the picture.
@@ -140,7 +155,8 @@ struct Sample {
 fn sample_of(id: vec3<u32>) -> Sample {
     let pixel = id.xy * 2u;
     let inside = all(pixel < textureDimensions(gbuffer_depth));
-    return Sample(pixel, id.y * samples.width + id.x, inside);
+    let half = select(0u, samples.width * samples.height, PROBE_SET_OLD);
+    return Sample(pixel, half + id.y * samples.width + id.x, inside);
 }
 
 /// The first volume that covers each sample. It writes every sample of the picture, and
@@ -162,12 +178,13 @@ fn first_volume(
         return;
     }
     let asked = asked_at(taken.pixel, depth);
-    let covering = covering_volumes(asked.position);
+    let which = reading();
+    let covering = covering_volumes(asked.position, which);
     if covering.chosen.x >= volumes() {
         write_light(taken.index, none, false);
         return;
     }
-    let cage = volume_cage(probe_volumes[covering.chosen.x]);
+    let cage = volume_cage(probe_volumes[which.volumes + covering.chosen.x], which);
     let light = light_in_cage(cage, asked.position, asked.flat_normal, asked.viewer, asked.first, asked.second, asked.both);
     let second = SoFar(none, covering.chosen.y < volumes());
     add_light(taken.index, second, light, covering.weights.x * light.trust);
@@ -189,8 +206,9 @@ fn second_volume(
         return;
     }
     let asked = asked_at(taken.pixel, textureLoad(gbuffer_depth, vec2<i32>(taken.pixel), 0));
-    let covering = covering_volumes(asked.position);
-    let cage = volume_cage(probe_volumes[covering.chosen.y]);
+    let which = reading();
+    let covering = covering_volumes(asked.position, which);
+    let cage = volume_cage(probe_volumes[which.volumes + covering.chosen.y], which);
     let light = light_in_cage(cage, asked.position, asked.flat_normal, asked.viewer, asked.first, asked.second, asked.both);
     add_light(taken.index, so_far, light, (1.0 - so_far.light.trust) * covering.weights.y * light.trust);
 }
@@ -211,7 +229,7 @@ fn grid(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     let asked = asked_at(taken.pixel, depth);
-    let light = light_in_cage(grid_cage(), asked.position, asked.flat_normal, asked.viewer, asked.first, asked.second, asked.both);
+    let light = light_in_cage(grid_cage(reading()), asked.position, asked.flat_normal, asked.viewer, asked.first, asked.second, asked.both);
     add_light(taken.index, so_far, light, (1.0 - so_far.light.trust) * light.trust);
 }
 
@@ -254,10 +272,10 @@ fn upsample(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let index = (id.y * volume_light.width + id.x) * 3u;
     let pixel = surface_at(id.xy);
-    var first = vec3<f32>(0.0);
-    var second = vec3<f32>(0.0);
-    var trust = 0.0;
+    var now = Taken(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    var old = now;
     var total = 0.0;
+    let mixing = probe_grids.weight < 1.0;
     // The nearest sample, for a pixel that no sample is like.
     var nearest = id.xy / 2u;
     var nearest_weight = 0.0;
@@ -275,22 +293,41 @@ fn upsample(@builtin(global_invocation_id) id: vec3<u32>) {
                 nearest = at;
                 nearest_weight = like;
             }
-            let taken = read_light(at.y * samples.width + at.x).light;
-            first += weight * taken.first;
-            second += weight * taken.second;
-            trust += weight * taken.trust;
+            now = add_taken(now, at, weight, false);
+            if mixing {
+                old = add_taken(old, at, weight, true);
+            }
             total += weight;
         }
         if total < 1e-4 {
-            let taken = read_light(nearest.y * samples.width + nearest.x).light;
-            first = taken.first;
-            second = taken.second;
-            trust = taken.trust;
+            now = add_taken(Taken(vec3<f32>(0.0), vec3<f32>(0.0), 0.0), nearest, 1.0, false);
+            if mixing {
+                old = add_taken(Taken(vec3<f32>(0.0), vec3<f32>(0.0), 0.0), nearest, 1.0, true);
+            }
             total = 1.0;
         }
     }
     let scale = 1.0 / max(total, 1e-6);
-    volume_light.words[index] = pack_rgb9e5(first * scale);
-    volume_light.words[index + 1u] = pack_rgb9e5(second * scale);
-    volume_light.words[index + 2u] = pack2x16float(vec2<f32>(trust * scale, 0.0));
+    var light = ProbeLight(now.first * scale, now.second * scale, now.trust * scale);
+    if mixing {
+        let copy = ProbeLight(old.first * scale, old.second * scale, old.trust * scale);
+        light = mix_shared_probe_light(copy, light, probe_grids.weight);
+    }
+    volume_light.words[index] = pack_rgb9e5(light.first);
+    volume_light.words[index + 1u] = pack_rgb9e5(light.second);
+    volume_light.words[index + 2u] = pack2x16float(vec2<f32>(light.trust, 0.0));
+}
+
+/// Sums of the samples around a pixel, each times its weight.
+struct Taken {
+    first: vec3<f32>,
+    second: vec3<f32>,
+    trust: f32,
+}
+
+/// Adds the sample `at`, of the probes being measured or of the copy, times `weight`.
+fn add_taken(sum: Taken, at: vec2<u32>, weight: f32, old: bool) -> Taken {
+    let half = select(0u, samples.width * samples.height, old);
+    let taken = read_light(half + at.y * samples.width + at.x).light;
+    return Taken(sum.first + weight * taken.first, sum.second + weight * taken.second, sum.trust + weight * taken.trust);
 }
