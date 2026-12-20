@@ -5,10 +5,24 @@ use egui_kittest::Harness;
 use serde_json::json;
 use tempfile::TempDir;
 use vibe_editor::session::EditorSession;
+use vibe_editor::shell::theme::tokens;
 use vibe_editor::shell::{install_theme, EditorShell};
 use vibe_scene::ComponentData;
 
-use super::{click, click_viewport, id, level, shell};
+use super::{click, click_viewport, id, level, shell, Shell};
+
+/// Spread the markers so that seven translucent discs do not blend at the same pixels.
+/// Floor and the selected Exit still coincide under the gizmo. Camera is local to Player.
+fn marker_x(name: &str) -> f32 {
+    match name {
+        "Sun" => -3.0,
+        "Player" => -2.0,
+        "Camera" => 1.0,
+        "Crate" => 2.0,
+        "Group" => 3.0,
+        _ => 0.0,
+    }
+}
 
 /// A scene with an entity of each kind, a disabled one, one hidden and one locked.
 fn kinds(dir: &TempDir) -> EditorSession {
@@ -33,6 +47,7 @@ fn kinds(dir: &TempDir) -> EditorSession {
         let id = id(&session, name);
         let document = session.active_document_mut().expect("scene");
         let entity = document.get_entity_mut(id).expect("entity");
+        entity.transform.position.x = marker_x(name);
         for (component, value) in components {
             entity
                 .components
@@ -49,6 +64,18 @@ fn kinds(dir: &TempDir) -> EditorSession {
     session
 }
 
+/// Check the first two pixels and the fill beside them at one pixel per point.
+/// The final snapshot shows the inactive selection, after these other states have gone.
+fn check_player(harness: &mut Shell, edge: egui::Color32, fill: egui::Color32) {
+    let row = harness.get_by_label("Player").rect();
+    assert_eq!(row.height(), 24.0);
+    let picture = harness.render().expect("picture of the editor");
+    let (x, y) = (row.left() as u32, row.center().y as u32);
+    for (offset, colour) in [edge, edge, fill].into_iter().enumerate() {
+        assert_eq!(picture.get_pixel(x + offset as u32, y).0, colour.to_array());
+    }
+}
+
 #[test]
 fn req_editor_110_the_rows_match_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
@@ -62,8 +89,11 @@ fn req_editor_110_the_rows_match_the_snapshot() {
         );
     harness.run();
     // Player selected with the focus, then Exit selected from elsewhere: without it.
-    harness.get_by_label("Player").click();
+    harness.get_by_label("Player").hover();
     harness.run();
+    check_player(&mut harness, tokens::BG_HOVER, tokens::BG_HOVER);
+    click(&mut harness, "Player");
+    check_player(&mut harness, tokens::ACCENT, tokens::SELECTION);
     click_viewport(&mut harness);
     let exit = id(&harness.state().session, "Exit");
     harness.state_mut().session.set_selection(vec![exit]);
