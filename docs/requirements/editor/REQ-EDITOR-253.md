@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-253 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #859; ADR-0076, "Input goes back to the editor"; issue #951, ADR-0130 |
 | Crates | `vibe-editor` |
 
@@ -26,6 +26,6 @@ The same click or key does different things depending on who has the input; a us
 
 ## Verification
 
-For the strip, add the layout and handoff checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
+For the strip, see the layout and handoff checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
 
-`req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys` in `crates/vibe-editor/tests/play_game/viewport.rs` finds the labels of both states, and `req_editor_273_the_viewport_picks_and_drags_the_gizmo_over_the_game` in `crates/vibe-editor/tests/play_game/game_tools.rs` clicks the pill; the look is judged by eye on screenshots of the editor playing the demo, in both states.
+`req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys` in `crates/vibe-editor/tests/play_game/viewport.rs` checks the full accessible label and button name, and `req_editor_273_the_viewport_picks_and_drags_the_gizmo_over_the_game` in `crates/vibe-editor/tests/play_game/game_tools.rs` activates the button through the test harness. The `req_editor_278_handoff_*` tests in `viewport/strip.rs` check pointer presses and releases. Judge both states by eye on screenshots of the editor playing the demo.

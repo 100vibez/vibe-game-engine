@@ -7,6 +7,8 @@
 //! and write each report of input that they get into `inputs.txt` in the project, and each
 //! edit of the scene into `edits.txt` (`live_edits.rs`).
 
+mod strip;
+
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -156,7 +158,12 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             Received::Nothing | Received::Closed => return,
         };
         match message {
-            ToGame::Size { width, height, .. } => {
+            ToGame::Size {
+                width,
+                height,
+                scale,
+            } => {
+                strip::record_size(width, height, scale);
                 let set = frames
                     .as_ref()
                     .map_or(1, |(set, _): &(FrameSet, _)| set.set + 1);
@@ -262,8 +269,6 @@ fn hand_over(
     };
     link.send(&frame).expect("sent");
 }
-
-// The tests.
 
 /// The reports of input that the game got, one on a line.
 fn inputs(session: &EditorSession) -> Vec<String> {
@@ -430,19 +435,13 @@ fn press_at(harness: &mut crate::support::Shell, pos: egui::Pos2, pressed: bool)
     });
 }
 
-/// The centre of the Viewport pane, as the shell laid it out.
-fn viewport_centre(shell: &EditorShell) -> egui::Pos2 {
-    shell.viewport.rect.center()
-}
-
 #[test]
 fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys() {
     let dir = TempDir::new().expect("temp dir");
     let session = playing(&dir, "viewport::program_for_the_viewport");
     let mut harness = harness_of(EditorShell::new(session));
     harness.run();
-    assert!(harness.query_by_label("The game has the input").is_some());
-    assert!(harness.query_by_label("Shift+F1").is_some());
+    assert!(harness.query_by_label(strip::STATUS).is_some());
     // No GPU shows a frame here: Play is still starting (REQ-EDITOR-102).
     assert!(harness.query_all_by_label("Starting the game").count() > 0);
 
@@ -454,7 +453,7 @@ fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys(
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F1);
     harness.run();
     assert!(!harness.state().session.game_has_input());
-    assert!(harness.query_by_label("The editor has the input").is_some());
+    assert!(harness.query_by_label(strip::BUTTON).is_some());
     wait_for_input(&harness.state().session, "Focused(false)");
     let before = inputs(&harness.state().session).len();
     harness.key_press(egui::Key::A);
@@ -466,20 +465,18 @@ fn req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys(
 
     // A click into the Viewport stays with the editor, whose tools work on the game's
     // picture (REQ-EDITOR-273); the release keys give the input to the game again.
-    let centre = viewport_centre(harness.state());
+    let centre = harness.state().viewport.rect.center();
     harness.hover_at(centre);
     press_at(&mut harness, centre, true);
     harness.run();
     assert!(!harness.state().session.game_has_input());
     press_at(&mut harness, centre, false);
     harness.run();
-    assert!(harness
-        .query_by_label("or a click here gives it to the game")
-        .is_some());
+    assert!(harness.query_by_label(strip::BUTTON).is_some());
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F1);
     harness.run();
     assert!(harness.state().session.game_has_input());
-    assert!(harness.query_by_label("The game has the input").is_some());
+    assert!(harness.query_by_label(strip::STATUS).is_some());
     wait_for_input(&harness.state().session, "Focused(true)");
     press_at(&mut harness, centre, true);
     harness.run();

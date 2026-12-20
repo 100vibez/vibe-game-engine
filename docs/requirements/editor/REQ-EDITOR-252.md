@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-252 |
 | Area | Editor |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #859, the maintainer's point; ADR-0076, "Input goes back to the editor"; issue #951, ADR-0130, option 5.1 |
 | Crates | `vibe-editor` |
 
@@ -28,6 +28,6 @@ A game that holds the pointer and takes every key would otherwise leave the user
 
 ## Verification
 
-For the strip, add the handoff checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
+For the strip, see the handoff checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
 
 Unit tests `req_editor_252_*` in `crates/vibe-editor/src/shell/play_input/tests.rs` (criteria 2, 4, 5, 6) and `crates/vibe-editor/src/preferences/play.rs` (criterion 3); `req_editor_250_play_starts_the_game_for_the_viewport_with_the_channel` (criterion 1) and `req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys` in `crates/vibe-editor/tests/play_game/viewport.rs`, which drives the shell with the keys and the clicks and reads what the game got.

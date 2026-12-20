@@ -52,9 +52,9 @@ const WORK_WATCH_INTERVAL: std::time::Duration = std::time::Duration::from_milli
 pub struct ViewportLink {
     /// The texture that holds the rendered scene, once a renderer is attached.
     pub texture: Option<egui::TextureId>,
-    /// The size of the pane in physical pixels, as of the last frame.
+    /// The size of the picture in physical pixels, as of the last frame.
     pub size_px: [u32; 2],
-    /// The rectangle of the pane in points, as of the last frame.
+    /// The rectangle of the picture in points, as of the last frame.
     pub rect: egui::Rect,
     /// What the window measures for the statistics of the pane (REQ-EDITOR-146).
     pub stats: ViewportStats,
@@ -131,11 +131,21 @@ impl EditorShell {
 
     /// Draws the whole editor into `ui`, or only the welcome window while it is shown.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        self.ui_with_game_frame(ui, |_| {});
+    }
+
+    /// Take the frame to be displayed before projecting the tools. Swapping the
+    /// texture afterwards would put the previous camera over the new picture.
+    pub(crate) fn ui_with_game_frame(&mut self, ui: &mut egui::Ui, show: impl FnOnce(&mut Self)) {
         let ctx = ui.ctx().clone();
         self.watch_game(&ctx);
+        if self.session.game_in_viewport() {
+            show(self);
+        }
         // Before the shortcuts: the keys of a game that has the input are not the editor's.
-        self.play_input
-            .route(&ctx, &mut self.session, self.viewport.rect);
+        self.viewport_state.focus_picture =
+            self.play_input
+                .route(&ctx, &mut self.session, self.viewport.rect);
         self.shortcuts(&ctx);
         self.autosave(&ctx);
         self.watch_background_work(&ctx);

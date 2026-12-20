@@ -240,10 +240,88 @@ fn req_editor_273_the_viewport_picks_and_drags_the_gizmo_over_the_game() {
 
     // The pill gives the input to the game.
     harness
-        .get_by_label("or a click here gives it to the game")
+        .get_by_label_contains("or a click here gives it to the game")
         .click();
     harness.run();
     assert!(harness.state().session.game_has_input());
     assert!(harness.query_by_label("Move tool").is_none());
     harness.state_mut().session.stop();
+}
+
+#[test]
+fn req_editor_278_tools_pick_and_drag_on_stretched_and_resized_frames() {
+    for (width, shown) in [(960., false), (1380., false), (960., true), (1380., true)] {
+        let dir = TempDir::new().expect("project");
+        let (mut session, cube) = playing_with_cube(&dir, Vec3::ZERO);
+        session.set_selection(vec![cube]);
+        session.set_game_input(false);
+        session.gizmo_mode = GizmoMode::Translate;
+        let mut h = harness_of(EditorShell::new(session));
+        h.set_pixels_per_point(1.5);
+        h.run();
+        run_until(&mut h, |s| {
+            s.session.game_place(cube).is_some()
+                && s.session.game_camera().expect("camera").1 == s.viewport.size_px
+        });
+        let old = h.state().viewport.size_px;
+        h.set_size(egui::vec2(width, 630.));
+        h.run();
+        assert_ne!(old, h.state().viewport.size_px);
+        if shown {
+            run_until(&mut h, |s| {
+                s.session.game_camera().expect("camera").1 == s.viewport.size_px
+            });
+        }
+        let drawn = on_screen(h.state(), GAME_SHIFT);
+        check_strip(&mut h, cube, drawn);
+        let size = (GAME_CAMERA - GAME_SHIFT).length() * 0.15;
+        let handle = on_screen(h.state(), GAME_SHIFT + Vec3::X * size * 0.4);
+        let button = h.get_by_label_contains("Give the input").rect();
+        drag(
+            &mut h,
+            handle,
+            egui::pos2(handle.x + 30., button.center().y),
+        );
+        assert!(!h.state().session.is_dragging_transform());
+        assert!(!h.state().session.game_has_input());
+        let position = moved_and_sent(&mut h.state_mut().session, cube);
+        assert!(position.x > GAME_SHIFT.x);
+        assert_eq!((position.y, position.z), (0., 0.));
+        h.state_mut().session.set_selection(Vec::new());
+        click(&mut h, drawn);
+        super::step_until(&mut h, |s| !s.session.game_pick_waits());
+        assert_eq!(h.state().session.selection(), [cube]);
+        assert_eq!(
+            h.state().session.game_camera().expect("camera").1 == old,
+            !shown
+        );
+        h.state_mut().session.stop();
+    }
+}
+
+fn check_strip(h: &mut Shell, cube: Uuid, drawn: egui::Pos2) {
+    let button = h.get_by_label_contains("Give the input").rect();
+    let strip = button.center();
+    assert!(h.get_by_label("Move tool").rect().top() >= button.bottom());
+    h.hover_at(strip);
+    for key in [egui::Key::Q, egui::Key::W, egui::Key::E, egui::Key::R] {
+        h.key_press(key);
+        h.run();
+        assert_eq!(h.state().session.gizmo_mode, GizmoMode::Translate);
+    }
+    h.event(egui::Event::Zoom(1.2));
+    h.run();
+    drag(h, strip, drawn);
+    assert!(!h.state().session.game_pick_waits());
+    assert_eq!(h.state().session.selection(), [cube]);
+    assert!(!h.state().session.is_dragging_transform());
+    assert!(!h.state().session.game_has_input());
+    assert!(h
+        .output()
+        .shapes
+        .iter()
+        .any(|s| matches!(&s.shape, egui::Shape::Path(path)
+        if path.closed && path.points.len() >= 4
+        && egui::Rect::from_points(&path.points).contains(drawn)
+        && s.clip_rect.top() >= button.bottom())));
 }

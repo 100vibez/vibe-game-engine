@@ -13,6 +13,7 @@ mod game_view;
 mod gizmo;
 mod gizmo_2d;
 mod gizmos_menu;
+mod input_strip;
 mod markers;
 mod menu;
 mod menus;
@@ -38,9 +39,40 @@ pub(crate) const SELECTION_COLOUR: egui::Color32 = super::theme::tokens::VIEWPOR
 /// What the Viewport pane remembers between frames.
 #[derive(Default)]
 pub(super) struct ViewportState {
+    pub(super) focus_picture: bool,
     gizmo: gizmo::GizmoState,
     menu: menu::MenuState,
     controls: controls::ControlsState,
+}
+
+/// Keep the pane intact for the play frame. Only the picture determines the
+/// size sent to the game and the bounds of pointer input and editor tools.
+fn picture(
+    ui: &mut egui::Ui,
+    session: &mut EditorSession,
+    link: &mut ViewportLink,
+    focus: bool,
+) -> egui::Response {
+    let mut rect = ui.available_rect_before_wrap();
+    let strip = input_strip::Strip::layout(ui, rect, session);
+    if let Some(strip) = &strip {
+        rect.min.y = strip.bottom();
+    }
+    let scale = ui.ctx().pixels_per_point();
+    link.rect = rect;
+    // A pane with no area asks for 0, and the picture keeps its last size. A negative size
+    // turns into 0 too.
+    link.size_px = pixels(rect, scale);
+    let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
+    input_strip::show(ui, &response, session, strip, focus);
+    response
+}
+
+fn pixels(rect: egui::Rect, scale: f32) -> [u32; 2] {
+    [
+        (rect.width() * scale).round() as u32,
+        (rect.height() * scale).round() as u32,
+    ]
 }
 
 /// Draws the Viewport pane.
@@ -50,16 +82,8 @@ pub(super) fn show(
     link: &mut ViewportLink,
     state: &mut ViewportState,
 ) {
-    let rect = ui.available_rect_before_wrap();
-    let scale = ui.ctx().pixels_per_point();
-    link.rect = rect;
-    // A pane with no area asks for 0, and the picture keeps its last size. A negative size
-    // turns into 0 too.
-    link.size_px = [
-        (rect.width() * scale).round() as u32,
-        (rect.height() * scale).round() as u32,
-    ];
-    let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
+    let response = picture(ui, session, link, std::mem::take(&mut state.focus_picture));
+    let rect = response.rect;
     if session.game_in_viewport() {
         show_game(ui, &response, session, link, state);
         return;
@@ -104,6 +128,32 @@ pub(super) fn show(
     overlays(ui, rect, session, link, state);
 }
 
+fn primary_click(response: &egui::Response) -> bool {
+    // egui also accepts a click just outside a widget within its interaction radius.
+    // Require both endpoints inside, even for a short movement across the edge.
+    let id = response.id.with("pressed_inside");
+    let mut pressed = response
+        .ctx
+        .data(|d| d.get_temp::<bool>(id).unwrap_or_default());
+    let mut complete = false;
+    response.ctx.input(|input| {
+        for event in &input.events {
+            if let egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: down,
+                ..
+            } = event
+            {
+                complete = !down && pressed && response.rect.contains(*pos);
+                pressed = *down && response.rect.contains(*pos);
+            }
+        }
+    });
+    response.ctx.data_mut(|d| d.insert_temp(id, pressed));
+    complete && response.clicked_by(egui::PointerButton::Primary)
+}
+
 /// Draws the game that plays in the pane of `response`. While the game has the pointer and
 /// the keys of the pane, the editor's tools wait; otherwise they work on the game's picture
 /// (REQ-EDITOR-273).
@@ -115,14 +165,15 @@ fn show_game(
     state: &mut ViewportState,
 ) {
     let rect = response.rect;
+    let clip = ui.clip_rect();
+    ui.set_clip_rect(clip.intersect(rect));
     game_view::show(ui, rect, session, link);
-    let tools = if session.game_has_input() {
+    if session.game_has_input() || link.size_px.contains(&0) {
         state.gizmo.stop(session);
-        None
     } else {
-        Some(game_tools::show(ui, response, session, state))
-    };
-    game_view::indicator(ui, rect, session, tools);
+        game_tools::show(ui, response, session, state);
+    }
+    ui.set_clip_rect(clip);
 }
 
 /// What floats over the picture: the controls, the axis gizmo, the statistics and the

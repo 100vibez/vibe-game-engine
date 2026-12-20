@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-250 |
 | Area | Editor |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #859; ADR-0076, step 2; ADR-0103 |
 | Crates | `vibe-editor`, `vibe-engine` |
 
@@ -31,7 +31,7 @@ A review of the editor found that the game running in a window of its own is wha
 
 | Criterion | Test |
 |---|---|
-| 1, 2 | Planned layout and resize checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification) |
+| 1, 2 | Layout and resize checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification) |
 | 1, 7 | `req_editor_250_play_starts_the_game_for_the_viewport_with_the_channel` in `crates/vibe-editor/tests/play_game/viewport.rs` |
 | 2 | `req_editor_250_the_viewport_shows_the_frames_of_the_game` (needs a GPU) |
 | 5 | `req_editor_250_play_in_a_window_starts_the_game_without_the_channel`, `req_editor_250_settings_chooses_play_in_a_window` in `tests/top_bar.rs`, `req_editor_250_preferences_without_the_section_play_in_the_viewport` in `src/preferences/play.rs`, and the tests of REQ-EDITOR-084 and REQ-EDITOR-086, which play in a window |

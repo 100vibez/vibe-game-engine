@@ -59,6 +59,12 @@ impl GameSight {
 }
 
 impl EditorSession {
+    /// Pixel bounds of the last displayed frame, including games without a scene camera.
+    pub(crate) fn game_frame_size(&self) -> Option<[u32; 2]> {
+        let size = self.viewport_game.as_ref()?.sight.size;
+        (!size.contains(&0)).then_some(size)
+    }
+
     /// The view of the camera of the game in the frame that the Viewport shows, in pixels of
     /// the frame, with the size of the frame in pixels. `None` without a game in the Viewport,
     /// before its first frame, and while no camera of the game is active.
