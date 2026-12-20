@@ -46,6 +46,7 @@ fn has_display() -> bool {
 fn window_presents_frames() -> Result<(), Failed> {
     let dir = tempfile::TempDir::new()?;
     let preferences_path = dir.path().join("preferences.json");
+    let start = Instant::now();
     let report = run(RunOptions {
         preferences_path: Some(preferences_path.clone()),
         exit_after_frames: Some(FRAMES),
@@ -53,9 +54,15 @@ fn window_presents_frames() -> Result<(), Failed> {
         ..RunOptions::default()
     })?;
     if report.frames_presented != FRAMES {
+        let hint = if report.frames_presented < FRAMES {
+            " Is the window hidden or the display off?"
+        } else {
+            ""
+        };
         return Err(format!(
-            "presented {} of {FRAMES} frames in {} s; is the window hidden or the display off?",
+            "presented {} of {FRAMES} frames in {:.3} s (time limit {} s).{hint}",
             report.frames_presented,
+            start.elapsed().as_secs_f64(),
             FRAME_TIME_LIMIT.as_secs()
         )
         .into());
