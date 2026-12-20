@@ -48,8 +48,8 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Play runs the program of the game; Stop ends it; its output in the Console; writing the component types | 078 to 081, 230 |
 | Build makes a folder with the program, the packs and the project file; Run Build | 082, 083 |
 | Progress of Play and Build: stage, Cargo's units, time, Cancel, start of the game, first error | 084 to 087 |
-| The game in the Viewport, the input given to it and back; on macOS its frames as IOSurfaces (ADR-0076, ADR-0137) | 250 to 253 (pill still over the picture), 256 |
-| The gizmo, the outline and picking over the game in the Viewport, from the camera and places that the game sends (ADR-0130, #1009) | 273 (tools still share the pane with the pill) |
+| The game in the Viewport, the input given to it and back; on macOS its frames as IOSurfaces (ADR-0076, ADR-0137) | 250 to 253, 256, 278 (input strip above the picture) |
+| The gizmo, the outline and picking over the game in the Viewport, from the camera and places that the game sends (ADR-0130, #1009) | 273 (tools and picking use the displayed frame below the strip) |
 | The build in the background when the game's code changes (ADR-0114) | 257 to 260 |
 | Edits during Play reach the game: values, entities, the scene's settings, Restart Scene, changed content files, shaders from the sources; Stop keeps the edits (ADR-0115) | 261 to 264, 267 to 269 |
 | Long work in the status bar, toasts and the bell; import, save and open as tasks (ADR-0070, ADR-0073) | 150 to 156, 190 to 194 |
@@ -57,8 +57,6 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
 | The project's render settings in the viewport, Project Settings with categories and search (ADR-0045) | 095, 096, 217, 218 |
-
-The rows above describe the current editor. Requirements 250–253 and 273 are back at `Accepted` for the strip in REQ-EDITOR-278 (#1096).
 
 Some of these requirements are `Implemented` and not yet `Verified`; `python3 scripts/requirements_index.py --check` prints the counts, and the requirements index of the book, which `scripts/requirements_index.py` generates, lists each one with its status.
 
@@ -96,7 +94,7 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
-| Inspect the whole game picture without the Play input indicator covering text | #1096 | REQ-EDITOR-278 accepted at Medium. The strip and related changes to 250–253 and 273 still need implementation and verification. |
+| Inspect the whole game picture without the Play input indicator covering text | #1096 | REQ-EDITOR-278 and the changes to 250–253 and 273 are implemented. Native macOS inspection with matching standalone and embedded pictures remains open. |
 | Each scene keeps its view of the viewport | #748 | |
 | Unlit and Wireframe view modes | #705 | |
 | A model dropped into the viewport lands on the surface under the pointer | #674 | |

@@ -20,26 +20,31 @@ use super::{controls, tool_keys, View, ViewportState, SELECTION_COLOUR};
 const OUTLINE_WIDTH: f32 = 2.0;
 
 /// Draws the tools over the game's picture in the pane of `response`, and carries out what the
-/// pointer and the keys do with them. Gives the rectangle of the tools' controls.
+/// pointer and the keys do with them.
 pub(super) fn show(
     ui: &mut egui::Ui,
     response: &egui::Response,
     session: &mut EditorSession,
     state: &mut ViewportState,
-) -> egui::Rect {
+) {
     let rect = response.rect;
-    let tools = controls::show_tools(ui, rect, session);
+    controls::show_tools(ui, rect, session);
+    let clicked = super::primary_click(response);
     let Some(view) = View::of_game(rect, session) else {
         // No camera of the game to draw the gizmo with: a drag in progress ends.
         state.gizmo.stop(session);
-        return tools;
+        return;
     };
     let alt = ui.input(|input| input.modifiers.alt);
-    let on_handle = state.gizmo.interact(ui, response, &view, session, alt);
-    if response.clicked() && !alt && !on_handle {
+    let outside = ui.input(|i| i.pointer.press_origin().is_some_and(|p| !rect.contains(p)));
+    let on_handle = state
+        .gizmo
+        .interact(ui, response, &view, session, alt || outside);
+    let over = ui.input(|i| i.pointer.hover_pos().is_some_and(|p| rect.contains(p)));
+    if clicked && !alt && !on_handle {
         pick(ui, response, &view, session);
     }
-    if response.hovered() && !ui.ctx().text_edit_focused() {
+    if over && response.hovered() && !ui.ctx().text_edit_focused() {
         tool_keys(ui, session);
     }
     let painter = ui.painter_at(rect);
@@ -47,7 +52,6 @@ pub(super) fn show(
         paint_outline(&painter, &view, &points);
     }
     state.gizmo.paint(&painter, &view, session);
-    tools
 }
 
 /// Draws the outline of what `points` cover in the picture; nothing when a point is behind

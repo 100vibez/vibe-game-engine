@@ -92,13 +92,12 @@ pub(super) fn show(
 
 /// Draws the tools and the group of the space and snapping over the pane `rect`, without
 /// Focus and the choices of the view: over the picture of a game, which the game's camera
-/// draws (REQ-EDITOR-273). Gives the rectangle that they take.
-pub(super) fn show_tools(ui: &mut Ui, rect: Rect, session: &mut EditorSession) -> Rect {
+/// draws (REQ-EDITOR-273).
+pub(super) fn show_tools(ui: &mut Ui, rect: Rect, session: &mut EditorSession) {
     let row = UiBuilder::new()
         .max_rect(bar(rect))
         .layout(Layout::left_to_right(Align::Center));
-    let tools = ui.scope_builder(row, |ui| left_side(ui, session, false));
-    tools.response.rect
+    ui.scope_builder(row, |ui| left_side(ui, session, false));
 }
 
 /// The tools, and the group of the space, snapping and, with `focus`, Focus.

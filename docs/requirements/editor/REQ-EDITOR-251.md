@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-251 |
 | Area | Editor |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #859; ADR-0076, decision 2.1 |
 | Crates | `vibe-editor` |
 
@@ -28,6 +28,6 @@ A game without a window cannot read the system's input (ADR-0076); the editor re
 
 ## Verification
 
-For the strip, add the handoff and resize checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
+For the strip, see the handoff and resize checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
 
 Unit tests in `crates/vibe-editor/src/shell/play_input/tests.rs` and `crates/vibe-editor/src/shell/play_input/keys.rs`, named `req_editor_251_*` (criteria 1 to 5), and `req_editor_251_252_the_input_goes_to_the_game_and_back_with_the_release_keys` in `crates/vibe-editor/tests/play_game/viewport.rs`, where a game gets a key. Criterion 6 is checked by inspection of `PlayInput::hold_pointer` (`crates/vibe-editor/src/shell/play_input.rs`) and `Gpu::follow_commands` (`crates/vibe-editor/src/window/gpu.rs`); it is to be checked by hand in the editor with the demo, whose player holds the pointer after a click into the Viewport.

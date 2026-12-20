@@ -10,6 +10,7 @@ const AREA: Area = Area {
         max: egui::pos2(300.0, 150.0),
     },
     scale: 2.0,
+    frame: None,
 };
 
 fn release() -> egui::KeyboardShortcut {

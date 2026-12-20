@@ -3,7 +3,7 @@
 //! the editor otherwise.
 //!
 //! The game has the input when Play starts. The release keys (Shift+F1 by default), a click
-//! outside the Viewport and the editor's window losing the focus give it back to the editor;
+//! outside the game picture and the editor's window losing the focus give it back to the editor;
 //! the release keys again, or a click on the pill of the Viewport, give it to the game. While
 //! the editor has the input, a click into the Viewport is the editor's: it selects what the
 //! game draws there, or grabs the gizmo (REQ-EDITOR-273). While the game has the input, the
@@ -26,23 +26,32 @@ enum Step {
     Send(WindowReport),
 }
 
-/// The place of the Viewport, for the pointer's place in the game.
+/// The place of the picture, for the pointer's place in the game.
 #[derive(Debug, Clone, Copy)]
 struct Area {
-    /// The Viewport, in points.
+    /// The picture, in points.
     rect: egui::Rect,
+    /// The displayed size can differ from the requested size on either axis.
+    frame: Option<[u32; 2]>,
     /// Pixels to a point.
     scale: f32,
 }
 
 impl Area {
-    /// The place of `pos` in the game: in pixels from the top left corner of the Viewport.
-    fn moved_to(self, pos: egui::Pos2) -> WindowReport {
-        let local = (pos - self.rect.min) * self.scale;
-        WindowReport::PointerMoved {
-            x: local.x,
-            y: local.y,
+    fn contains(self, point: egui::Pos2) -> bool {
+        self.rect.is_positive() && self.rect.contains(point)
+    }
+
+    /// The place of `pos` in the game: in pixels from the top left corner of the picture.
+    fn pixel(self, pos: egui::Pos2) -> Option<egui::Vec2> {
+        if !self.contains(pos) {
+            return None;
         }
+        let scale = match self.frame {
+            Some([w, h]) => egui::vec2(w as f32, h as f32) / self.rect.size(),
+            None => egui::Vec2::splat(self.scale),
+        };
+        Some((pos - self.rect.min) * scale)
     }
 }
 
@@ -57,8 +66,10 @@ pub(super) struct PlayInput {
     /// game when the editor takes the input.
     keys: Vec<KeyCode>,
     buttons: Vec<MouseButton>,
-    /// Whether the pointer was in the Viewport.
-    inside: bool,
+    /// Last position in displayed pixels, absent outside the picture.
+    pointer: Option<egui::Vec2>,
+    /// Return focus to the picture on a keyboard handoff, never on a click elsewhere.
+    focus_picture: bool,
     /// Whether the window was told to hold the pointer.
     pointer_held: bool,
     /// Whether the window has the focus at the end of the events of this frame. A window
@@ -76,10 +87,12 @@ impl PlayInput {
         ctx: &egui::Context,
         session: &mut EditorSession,
         viewport: egui::Rect,
-    ) {
-        if session.game_in_viewport() && viewport.is_positive() {
+    ) -> bool {
+        self.focus_picture = false;
+        if session.game_in_viewport() {
             let area = Area {
                 rect: viewport,
+                frame: session.game_frame_size(),
                 scale: ctx.pixels_per_point(),
             };
             let release = session.preferences.play.release_shortcut();
@@ -98,6 +111,7 @@ impl PlayInput {
             };
         }
         self.hold_pointer(ctx, session.game_holds_pointer());
+        self.focus_picture
     }
 
     /// Takes from `input` what goes to the game, and gives what it does.
@@ -114,6 +128,17 @@ impl PlayInput {
             _ => None,
         });
         self.focused_at_end = last_focus.unwrap_or(true);
+        // A resize or a newly displayed frame can change the pixel under a still pointer.
+        let moved = events
+            .iter()
+            .any(|e| matches!(e, egui::Event::PointerMoved(_)));
+        let pointer = input
+            .pointer
+            .hover_pos()
+            .filter(|pos| !moved && area.pixel(*pos) != self.pointer);
+        if let Some(pos) = pointer {
+            self.pointer_moved(pos, area, &mut steps);
+        }
         let mut kept = Vec::with_capacity(events.len());
         for event in events {
             if self.event(&event, area, release, &mut steps) {
@@ -167,15 +192,16 @@ impl PlayInput {
             }
             egui::Event::WindowFocused(false) => {
                 if !self.focused_at_end {
+                    self.focus_picture = false;
                     self.give(false, steps);
                 }
                 true
             }
             egui::Event::PointerGone => {
-                if self.has_input && self.inside {
+                if self.has_input && self.pointer.is_some() {
                     steps.push(Step::Send(WindowReport::PointerLeft));
                 }
-                self.inside = false;
+                self.pointer = None;
                 true
             }
             _ => true,
@@ -210,8 +236,9 @@ impl PlayInput {
             }
             return !releases;
         }
-        if releases {
+        if releases && !repeat {
             self.give(false, steps);
+            self.focus_picture = true;
         } else if !repeat {
             let key = keys::key_code(physical_key.unwrap_or(*key));
             self.key(key, *pressed, steps);
@@ -228,7 +255,7 @@ impl PlayInput {
         area: Area,
         steps: &mut Vec<Step>,
     ) {
-        if !(self.has_input && self.inside) {
+        if !(self.has_input && self.pointer.is_some()) {
             return;
         }
         let delta = match unit {
@@ -271,18 +298,18 @@ impl PlayInput {
 
     /// The pointer moved to `pos`: into the Viewport, in it, or out of it.
     fn pointer_moved(&mut self, pos: egui::Pos2, area: Area, steps: &mut Vec<Step>) {
-        let inside = area.rect.contains(pos);
+        let pixel = area.pixel(pos);
         if self.has_input {
-            if inside && !self.inside {
+            if pixel.is_some() && self.pointer.is_none() {
                 steps.push(Step::Send(WindowReport::PointerEntered));
             }
-            if inside {
-                steps.push(Step::Send(area.moved_to(pos)));
-            } else if self.inside {
+            if let Some(egui::Vec2 { x, y }) = pixel {
+                steps.push(Step::Send(WindowReport::PointerMoved { x, y }));
+            } else if self.pointer.is_some() {
                 steps.push(Step::Send(WindowReport::PointerLeft));
             }
         }
-        self.inside = inside;
+        self.pointer = pixel;
     }
 
     /// A button went down or up at `pos`. A press outside the Viewport gives the input back
@@ -295,9 +322,10 @@ impl PlayInput {
         area: Area,
         steps: &mut Vec<Step>,
     ) {
-        let inside = area.rect.contains(pos);
+        let inside = area.contains(pos);
         let button = game_button(button);
         if pressed && !inside {
+            self.focus_picture = false;
             self.give(false, steps);
             return;
         }

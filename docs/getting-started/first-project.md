@@ -78,7 +78,7 @@ Try a timing game with the 3D scene above. A cube travels from left to right. Pr
 1. In the Hierarchy [rename the cube](../editor/entity-operations.md#renaming) to `Runner`. Keep its Y at 0.5.
 2. Click **+** in the Hierarchy and choose **Empty Entity**. Select the new row and rename it to `Status`. Use each name only once.
 3. With `Status` selected, click **Add Component** in the Inspector. Search for `text` and choose **Text On Screen**. Leave the text blank. The game fills in this component, called `TextOnScreen` in Rust, when it starts.
-4. Under **Text On Screen**, keep **Place** at **Top Left**. Set **Offset** X to `12` and Y to `44`. This moves the message below the input indicator in the Play viewport. Increase Y if the indicator still covers your text.
+4. Under **Text On Screen**, keep **Place** at **Top Left**. Set both **Offset** values to `0`. During Play, the input indicator sits above the game picture. If the editor’s tools cover your message, give control back to the game.
 5. Save the scene and close the editor. Open `Trail/Source/src/main.rs` (or `my-game/src/main.rs` for the older launcher). Change `let game = Game::new().project(project);` to `let game = Game::new().project(project).plugin(Race);`.
 6. Append the following code to the same `src/main.rs`. The plugin finds the objects you placed by name. Calling `scene_document` here would replace the scene chosen by the project.
 

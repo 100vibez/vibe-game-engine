@@ -219,6 +219,19 @@ impl Gpu {
         Some(frame)
     }
 
+    /// Register the game's texture together with its camera before drawing overlays.
+    fn interface(&mut self, ctx: &egui::Context, shell: &mut EditorShell) -> egui::FullOutput {
+        let input = self.egui_state.take_egui_input(&self.window);
+        // Even when egui repeats layout, take at most one frame of the game.
+        let mut game = Some((&mut self.viewport, &mut self.painter));
+        let mut show = |shell: &mut EditorShell| {
+            if let Some((viewport, painter)) = game.take() {
+                viewport.render(painter, shell);
+            }
+        };
+        ctx.run_ui(input, |ui| shell.ui_with_game_frame(ui, &mut show))
+    }
+
     /// Draws one frame of the shell and presents it. Returns how long egui can wait for the
     /// next frame when no input arrives, or `None` when the window gave no texture to draw
     /// into and nothing was presented.
@@ -228,8 +241,7 @@ impl Gpu {
         let frame = self.acquire()?;
         shell.render_model_thumbnails(&self.device, &self.queue);
 
-        let input = self.egui_state.take_egui_input(&self.window);
-        let mut output = ctx.run_ui(input, |ui| shell.ui(ui));
+        let mut output = self.interface(ctx, shell);
         self.egui_state
             .handle_platform_output(&self.window, output.platform_output);
         if let Some(viewport) = output.viewport_output.get(&egui::ViewportId::ROOT) {
@@ -237,7 +249,8 @@ impl Gpu {
         }
         // After the interface, so that the picture has the size of the pane, the camera and
         // the changes of this frame, as the gizmo and the markers have.
-        let has_news = self.viewport.render(&mut self.painter, shell);
+        let has_news =
+            !shell.session.game_in_viewport() && self.viewport.render(&mut self.painter, shell);
         let jobs = ctx.tessellate(output.shapes, output.pixels_per_point);
         for (id, deltas) in output.textures_delta.set.drain() {
             for delta in deltas {

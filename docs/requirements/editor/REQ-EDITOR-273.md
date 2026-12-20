@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-273 |
 | Area | Editor |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #951, found by #920; ADR-0130 |
 | Crates | `vibe-editor`, `vibe-engine` |
 
@@ -29,7 +29,7 @@ Edits of the scene reach the game in the Viewport (ADR-0115), but the editor dre
 
 ## Verification
 
-For the strip, add the layout and tools checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
+For the strip, see the layout and tools checks in [REQ-EDITOR-278](REQ-EDITOR-278.md#verification).
 
 `req_editor_273_*` in `crates/vibe-editor/tests/play_game/game_tools.rs`, with a game of the test that draws every entity 2 m from its place in the scene: the camera and the place of the selection that the game says (1, 3); a drag through the session that starts at the game's place and sends the position (4); picking at the game's place and not at the scene's, with Ctrl, and a click on nothing (5); and the shell with the release keys, the tools, a click that selects and a drag of the arrow of X that moves the entity along X from the game's place and reaches the game (2, 3, 4, 5). `req_editor_273_the_own_transform_is_the_place_under_the_parent` in `crates/vibe-editor/src/session/game_sight.rs` (3) and `req_editor_273_the_outline_goes_around_the_points_and_leaves_the_inner_ones_out` in `crates/vibe-editor/src/shell/viewport/game_tools.rs` (6). Criteria 6 and 7 and the look are judged on screenshots of the editor playing the demo, with the Box on the ledge selected, picked, lifted and let fall.
 
