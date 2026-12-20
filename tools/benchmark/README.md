@@ -30,6 +30,12 @@ The textures of the `materials` scenes are generated from the number of their ma
 
 Why these numbers: the renderer creates one bind group for the textures of each material and switches it between draws, and objects with the same material are drawn together. The objects and the camera are those of `objects-2500`, so the only difference is the number of materials. `materials-64` has about twice the 28 materials of Intel Sponza, each on about 40 objects, so drawing them together still saves work. `materials-1024` leaves two or three objects per material, so nearly every draw switches its textures, and its 3,072 textures are 40 times the 72 of Intel Sponza. Both have more textures than the 16 that a shader stage can read at the base level (`docs/rendering/design.md`), so on such a GPU they stay grouped by material. The textures are small, so that their number shows and not their size.
 
+## M5 lamp budget
+
+For REQ-RND-024 use the [six-object fixture and replay instructions](../../devlog/measurements/2026-12-m5-lamps/README.md).
+The opt-in `lamp-budget 0` and `lamp-budget 1024` commands emit JSON with every frame time.
+The stock `lights-1024` scene uses a different lamp layout and range.
+
 ## How it measures
 
 - 1920×1080, with every effect on, including `indirect_light`.

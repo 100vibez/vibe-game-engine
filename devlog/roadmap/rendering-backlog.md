@@ -53,7 +53,6 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks the
 | #285 | Spatial upscaling, as a baseline for #283 | After #283 |
 | #382 | Frames after the first make no GPU objects (REQ-RND-035) | Done, except criterion 6: `objects-10000` was 4.4% slower on an RTX 2080 Super. Measure again on today's `develop` |
 | #462 | Six optional fields of a material are left out of its text in a runtime scene | A decision |
-| #482 | REQ-RND-024 criterion 4: 1,024 lamps within 1 ms | Needs the Apple M5 |
 | #483 | REQ-RND-016, Sponza | The maintainer accepts the differences of criterion 5, and a person uses the keys of the viewer |
 | #497 | Text: fonts for other scripts | Open |
 | #705 | Unlit and Wireframe views for the editor | Open |
@@ -91,7 +90,6 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-016, Sponza | Implemented | Criterion 5 in part: the metal doors are too dark, and the maintainer has not accepted the other differences. Nobody has used the keys of the viewer by hand yet |
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
-| REQ-RND-024, clustered lamps | Implemented | Criterion 4: 1.1 ms for 1,024 lamps, where 1 ms is allowed (#482) |
 | REQ-RND-025, compressed textures | Implemented | Criteria 6, 8 and 9 are not met on every machine |
 | REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
 | REQ-RND-035, a still frame makes nothing | Implemented | Criterion 6: `objects-10000` is 4.4% slower, where 3% is allowed (#382) |
