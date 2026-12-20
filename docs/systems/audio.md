@@ -178,7 +178,7 @@ Measured on Linux (PipeWire 1.6 through its ALSA plugin, 48 kHz), idle and with 
 | 1024 | 13 ms | 64 ms | 77 ms | 1 in 8 runs |
 | 2048, what the engine asked for before | 29 ms | 128 ms | 157 ms | none |
 
-Measured on one Mac (Apple M5, macOS 27.3, built-in speakers at 44.1 kHz, issue #954). There were two runs idle, and two loaded by 8 busy threads and a release build of the workspace that ran through each whole run. The figures give the range over both conditions; the two are kept apart in [ADR-0122](../decisions/ADR-0122-the-buffer-of-the-sound-device.md).
+Measured on one Mac (Apple M5, macOS 27.3, built-in speakers at 44.1 kHz, issue #954). There were two runs idle, and two loaded by 8 busy threads and a release build of the workspace that ran through each whole run. The table gives the range across both conditions ([ADR-0122](../decisions/ADR-0122-the-buffer-of-the-sound-device.md) lists the idle and loaded results separately).
 
 | Buffer | First pull off the asking thread, median | Call to device, computed by cpal | Request to sound, estimate | Gaps |
 |---|---|---|---|---|
