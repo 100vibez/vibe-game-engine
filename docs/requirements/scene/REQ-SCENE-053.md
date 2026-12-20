@@ -11,13 +11,13 @@
 
 ## Requirement
 
-A game SHALL be able to name in `Game` a world that the engine opens when the game starts, as a system opens a world. The game SHALL be able to read the state of that request from its first startup system on, and SHALL find the failure of the request where it finds the failure of a first scene.
+A game SHALL be able to name in `Game` a world that the engine opens when the game starts, as a system opens a world, with a request that the game reads from its first startup system on and a failure that is reported where the failure of a first scene is.
 
 ## Rationale
 
 `Game::scene`, `Game::scene_embedded` and `Game::scene_document` give a game its first scene. It is the first request of `Scenes` (`Scenes::initial`), and it is spawned whole before the startup systems of the game run (REQ-SCENE-008, REQ-SCENE-025). If it fails, the resource `InitialSceneError` has the error (REQ-SCENE-002). A world is opened only by a system, with `Worlds::open` (REQ-SCENE-037). Its always loaded part is put into the running world over some frames when it comes from a pack (REQ-SCENE-039, criterion 10).
 
-So a game whose first level is a world needs a startup system of its own to open it. `Scenes::initial` is then `None`, and nothing tells the game that the world it starts with could not be opened. REQ-SCENE-037 lists this as a limit: "`Game` has no world as its first scene: a startup system opens it."
+So a game whose first level is a world needs a startup system of its own to open it. `Scenes::initial` is then `None`. A failure of that world is in the state of the request that the startup system keeps, and not in `InitialSceneError`, where a game looks for a failed first scene. REQ-SCENE-037 lists this as a limit: "`Game` has no world as its first scene: a startup system opens it."
 
 ## Acceptance criteria
 
@@ -32,15 +32,16 @@ So a game whose first level is a world needs a startup system of its own to open
 
 ## Verification
 
-Tests named `req_scene_053_*` in a new file, `crates/vibe-engine/tests/initial_world.rs`. Each test runs a `Game` turned into an app with `Game::into_app`, without a window, and updates it frame by frame. The worlds are those of `crates/vibe-engine/tests/town_pack/`, and the reader of the pack is behind a gate that the test opens, as the tests of REQ-SCENE-039 have. The tests check:
+Tests named `req_scene_053_*`. Those of criteria 1 to 6 and 8 are in a new file, `crates/vibe-engine/tests/initial_world.rs`. Each of them runs a `Game` turned into an app with `Game::into_app`, without a window, and updates it frame by frame. The worlds are those of `crates/vibe-engine/tests/town_pack/`, and the reader of the pack is behind a gate that the test opens, as the tests of REQ-SCENE-039 have. The tests check:
 
 - what a startup system records of the request, of `Worlds::initial()` and of the entities, with a pack and without one (criteria 2 and 3);
 - the world after each frame, with a budget of zero, compared frame by frame with the same game that opens the world from its first startup system (criterion 4);
 - a world with a layer on from the start (criterion 1);
 - a world that the pack does not have, and a text scene that is missing, with `InitialSceneError` read in each frame and the log collected as `req_scene_025_a_failed_load_is_written_to_the_log_once` collects it (criterion 5);
 - calls of the builder in both orders (criterion 6);
-- a value for `VIBE_START_SCENE` given to the game as `crates/vibe-engine/src/game/start_scene.rs` gives it (criterion 7);
 - a system that closes the world, and one that changes the scene (criterion 8).
+
+The test of criterion 7 is in the tests module of `crates/vibe-engine/src/game/start_scene.rs`, next to the `req_asset_023_*` tests. It gives the value of `VIBE_START_SCENE` to a game that names a world, as those tests give it, and does not set the variable in the environment of a test program that runs other games.
 
 ## Notes
 
@@ -55,7 +56,13 @@ The alternative that was looked at is to load the always loaded part whole befor
 
 **Where a failure is reported** (criterion 5) is `InitialSceneError`, the resource of a failed first scene. Its field `error` is an `Arc<SceneError>`, the same type that `WorldState::Failed` holds. A game that looks for it finds the failure of what it started with, scene or world. With a pack the failure can come some frames after the start, when the thread has read the header. Without a pack it comes in the first frame. In both cases it comes after the startup systems, unlike REQ-SCENE-008, criterion 5, for a scene.
 
-**The names** `Game::world`, `Game::world_with_layers` and `Worlds::initial` follow `Game::scene`, `Worlds::open_with_layers` and `Scenes::initial`. They are listed in the pull request for the maintainer.
+**The names** `Game::world`, `Game::world_with_layers` and `Worlds::initial` follow `Game::scene`, `Worlds::open_with_layers` and `Scenes::initial`. They are listed in the pull request for the maintainer. The issue asks for a world; `Game::world_with_layers`, a world with layers on from the start, goes beyond that and is listed as optional. Without it, a startup system turns the layers on (REQ-SCENE-038).
+
+**A cell that fails** in the world that the game starts with is a failed cell as REQ-SCENE-037 has it. It does not insert `InitialSceneError`, which is about the request of the world. That a failed cell is tried again is issue #714.
+
+**Play in the editor.** With `VIBE_START_SCENE` the game starts on a scene and opens no world (criterion 7). So the restart of the scene of Play in the Viewport (REQ-CORE-025) works on that scene as before.
+
+The implementing pull request also changes the documentation of `InitialSceneError`, which speaks of a scene given to `Game::scene`, `Game::scene_embedded` or `Game::scene_document` only.
 
 Not part of this requirement:
 
