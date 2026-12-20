@@ -25,31 +25,41 @@ Solid surfaces are drawn either deferred or forward (`RenderConfig::surface`, `S
 
 ## Acceptance criteria
 
-1. A decal is an entity with a `Transform`. Its box is the cube of side 1 around the origin of the entity, placed, turned and scaled by the `Transform`. It projects along one axis of its box, which the documentation of the decal names.
-2. A decal has the textures and values of a material: the base colour with its alpha, a normal map, and roughness with metallic. Each of these can be left out, and then the surface keeps its own value. The coverage of the decal at a point is the alpha of its colour times an opacity that the decal sets.
-3. Take a flat surface whose face is at right angles to the axis of the decal. Compare it with the same surface whose own material has the decal already blended into its textures, over the footprint of the box. Use the same light: the sun with its shadows, ambient occlusion, reflections and the probes. Inside the footprint, at most 1 % of the pixels differ by more than 8 of 255 in any channel. This holds with `surface` set to `Deferred` and to `Forward`.
-4. With the screen effects off, every pixel whose surface lies outside the box is equal, byte for byte, to the picture without the decal.
-5. Along the axis, the coverage falls to zero at the two faces of the box, over a distance that the decal sets. Further inside the box it is full. Between the two it falls steadily.
-6. The coverage falls with the angle between the face of the surface and the axis of the decal. It is full up to an angle and zero from a second angle on, and the decal sets both. With the defaults, a wall at right angles to a floor decal gets nothing of it, and no surface shows texels stretched along the axis.
-7. Where a surface inside the box has a step in depth, for example the edge of a box that stands on a floor with a decal, the pixels next to the step differ from the reference of criterion 3 no more than the other pixels do. No line of another level of the texture's mipmaps, or of another part of the texture, shows along the step.
-8. Where decals overlap, they are applied in the order of a value that each decal sets, and in a fixed order where the values are equal. Two still frames of the same view are equal. Decals with different values give the same picture in whichever order they were created.
-9. An entity with a mesh can be marked to take no decal. Its surfaces are then drawn as without any decal. Blended surfaces take no decal.
-10. With the camera moving and temporal anti-aliasing on, the decal stays on its place on the surface and leaves no trail. Each frame meets criterion 3 against its own reference.
-11. A decal that is moved, turned, scaled or changed is drawn at its new place, or with its new values, in the next frame.
-12. With `surface` set to `None`, no decal is drawn.
+**What a decal is**
+
+1. A decal is an entity with a `Transform`. Its box is the cube of side 1 around the origin of the entity, placed, turned and scaled by the `Transform`. In the coordinates of the box, x, y and z each run from −0.5 to 0.5. The decal projects along −y, from the face at y = 0.5 towards the face at y = −0.5, so a decal that is not turned marks a floor below it.
+2. A point of a surface in the box takes the texture coordinates u = x + 0.5 and v = z + 0.5. Seen from above the box along −y, with x to the right, the picture is not mirrored and its top row is at z = −0.5.
+3. A decal has the textures and values of a material: a base colour with its alpha, a normal map, a roughness and a metallic value. As for a `Material`, each value is the decal's factor times its texture, and roughness and metallic are read from the green and the blue channel of one texture.
+4. The decal says, for each of the four channels (colour, normal, roughness, metallic), whether it changes it. A channel that it does not change keeps the surface's own value. So a puddle can change roughness alone, and a crack colour and normal alone.
+5. The coverage at a point is the alpha of the base colour (factor times texture), times an opacity that the decal sets, times the fades of criteria 6 and 7. The alpha counts also when the decal does not change the colour: it is then the mask of the other channels. A decal without a colour texture has the factor's alpha everywhere. Each channel that the decal changes becomes the surface's value blended towards the decal's value by the coverage.
+
+**Where it shows**
+
+6. The coverage falls to zero at each of the six faces of the box. The decal sets two distances: one for the two faces along the axis, and one for the four faces across it. Within the distance of a face, the coverage falls steadily to zero at that face. Further inside it is full. A distance of zero leaves the edge to the alpha of the texture.
+7. The coverage falls with the angle between the geometric normal of the surface (that of its triangle, not of its normal map) and +y of the box, the direction back towards the face where the projection starts. It is full up to an angle and zero from a second angle on, and the decal sets both. With the defaults, a wall at right angles to a floor decal gets nothing of it, and a surface that faces away from the decal, at more than 90°, never gets anything. No surface shows texels stretched along the axis.
+8. Solid surfaces take decals, also those with holes (`alpha_cutoff`): a hole stays a hole and takes nothing. Blended surfaces take no decal. An entity with a mesh can be marked to take no decal, and its surfaces are then drawn as without any decal.
+9. Where decals overlap, they are applied in the order of a value that each decal sets, and in a fixed order where the values are equal. Two still frames of the same view are equal. Decals with different values give the same picture in whichever order they were created.
+
+**The picture, against a reference** (GPU)
+
+The reference of a test is the same scene without the decal, in which each surface in the box has, in its own material, textures that the test writes: the surface's values with the decal blended into them by the rules of criteria 1 to 7. The pictures are compared with a mask: only the pixels whose surface point lies in the box. A pixel differs when any of its channels differs by more than 8 of 255. The light of these tests is the sun with its shadows, ambient occlusion on the screen, `IndirectLight::SkyOnly`, and an exposure that the camera fixes. Bloom is off.
+
+10. On a flat surface at right angles to the axis, at most 1 % of the pixels in the mask differ. This holds with `Surface::Deferred` and with `Surface::Forward`, for every channel together and for each channel alone.
+11. Where a surface in the box has a step in depth, for example a box that stands on a floor with a decal over both, the reference bakes the decal into the floor and into the top of the box. Of the pixels within one pixel of the edge of the step, at most 1 % differ, as in criterion 10. No line of another level of the texture's mipmaps, or of another part of the texture, shows along the step.
+12. With reflections on the screen and a reflection probe around the scene, a floor of polished metal next to a wall with a decal mirrors the decal where the reference mirrors it, within 10 % in each channel at the pixels where it mirrors the middle of the decal. The captures of reflection probes show decals as the camera does (REQ-RND-060).
+13. With temporal anti-aliasing on, the scene and its reference are drawn over the same path of the camera, frame by frame from the same first frame. In each frame, at most 1 % of the pixels in the mask differ.
+14. A decal that is moved, turned, scaled or changed is drawn at its new place, or with its new values, in the next frame. The trail is the share of the pixels that the decal covered before the move and not after it which, in each of the frames after the move, differ from the picture without the decal. It is measured with temporal anti-aliasing on, and it stays within the limit of the study (Notes).
+
+**Outside the box** (GPU)
+
+15. With ambient occlusion, reflections on the screen, temporal anti-aliasing and bloom off, no reflection probe, `IndirectLight::SkyOnly` and a fixed exposure, every pixel whose surface point lies outside the box is equal, byte for byte, to the same pixel without the decal.
+16. With `Surface::None`, no decal is drawn.
 
 ## Verification
 
-Picture tests on the GPU, named `req_rnd_087_*`, in a new file, `crates/vibe-engine/tests/render_features/decals.rs`. Each test builds the scene of the decal and, for criteria 3, 7 and 10, its reference: the same surface with a texture that the test writes by blending the decal into the surface's own texture over the footprint of the box. The tests check:
+Picture tests on the GPU, named `req_rnd_087_*`, in a new file, `crates/vibe-engine/tests/render_features/decals.rs`, for criteria 5 to 16. Each test writes the textures of its reference as criteria 10 to 13 describe them. The comparison with a mask and every channel is a new function of the tests: `changed_pixels` in `crates/vibe-engine/tests/render_features/common.rs` counts only the green channel and has no mask.
 
-- criteria 3 and 7 for `Deferred` and `Forward`, with every channel and with each channel alone;
-- criterion 4 with `scripts/same_pictures.sh`-style byte equality on the pixels outside the box;
-- coverage along a line through the faces of the box (criterion 5) and at a row of angles (criterion 6);
-- two overlapping decals created in both orders (criterion 8);
-- a marked entity and a blended one inside the box (criterion 9);
-- a camera path of some frames (criterion 10), a decal that moves (criterion 11), and `surface: None` (criterion 12).
-
-The limits of the study (Notes) are measured as the study states.
+Unit tests without a GPU for criteria 1 to 5: the box, the texture coordinates, the reading of the textures and values, the channels that are changed, and the coverage at points of the box.
 
 ## Notes
 
@@ -58,9 +68,16 @@ The limits of the study (Notes) are measured as the study states.
 - decals that are drawn as boxes into the surface data after the solid objects (Persson, "Volume Decals", *GPU Pro 2*, 2011);
 - decals that are read in the shader of the surfaces from the lists of the clusters that lights already use (Sousa and Geffroy, *Advances in Real-Time Rendering*, SIGGRAPH 2016).
 
-The way a decal's normal is blended with that of the surface is part of the same study (Barré-Brisebois and Hill, "Blending in Detail", 2012). So are the lines along steps in depth that criterion 7 forbids (Wronski, "Fixing screen-space deferred decals", 2015). The study compares the candidates against criteria 3 to 10 and against shipped engines on the same machine. It proposes the limits of ADR-0007: the difference from the reference, the stability in motion, and the time of REQ-RND-088. They are added to these requirements before the code begins. The tolerance of criterion 3 is that of the existing picture tests (`changed_pixels` in `crates/vibe-engine/tests/render_features/common.rs`). It checks that the decal is painted into the material, and it is not a limit of quality.
+The way a decal's normal is blended with that of the surface is part of the same study (Barré-Brisebois and Hill, "Blending in Detail", 2012). So are the lines along steps in depth that criterion 11 forbids (Wronski, "Fixing screen-space deferred decals", 2015).
 
-The indirect light that the probes measure with rays comes from the colours of the materials of the scene (REQ-RND-080), without decals. A large decal of another colour therefore does not change the bounced light. This is not part of this requirement.
+**Limits that the study sets.** ADR-0007 asks that limits of quality, stability in motion, time and memory come from published work and shipped engines, before the code. These are not set here:
+
+- the limit of the trail of criterion 14;
+- the time and the memory of REQ-RND-088.
+
+The study proposes them and changes these requirements to name them. The requirements stay `Proposed` until then, and the code begins only when the maintainer has accepted them with the limits (ADR-0005, ADR-0007). The tolerance of criteria 10, 11 and 13 checks that the decal is painted into the material as stated. It is not a limit of quality, and the study does not loosen it.
+
+**Indirect light.** The probes measure the bounced light with rays against the materials of the scene (REQ-RND-080), without decals. A large decal of another colour therefore does not change the bounced light. That is why the tests use `IndirectLight::SkyOnly`. Decals in the rays of the probes are not part of this requirement.
 
 No glow: a decal has no emissive channel here. Glowing marks, and decals on blended surfaces, can be later requirements.
 
