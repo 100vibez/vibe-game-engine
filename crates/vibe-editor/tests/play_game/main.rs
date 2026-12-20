@@ -30,6 +30,7 @@ mod game_tools;
 mod live_edits;
 mod live_entities;
 mod live_settings;
+mod no_game;
 #[cfg(unix)]
 mod opening_build;
 mod progress;

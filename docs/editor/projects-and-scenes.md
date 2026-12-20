@@ -165,7 +165,8 @@ Use the [top bar](user-interface.md#top-bar) to run the active scene. The game r
 |---|---|
 | Viewport (default) | The game sends its frames to the Viewport. Scene edits reach the running game |
 | Play in a Window | The game opens its own window. The scene stays locked until Stop |
-| Project without a `[game]` section | The scene locks and the badge says Playing, but no program starts. [Check the Console, stop and connect a program](../reference/troubleshooting.md#playing-but-nothing-moves) |
+| No project open | The scene locks and the Viewport tab says **No project open**. No program starts. Stop, then open or create a project with a game program |
+| Project without a `[game]` section | The scene locks and the Viewport tab says **No game program**. No program starts. [Follow the steps in the Console to connect a program](../reference/troubleshooting.md#playing-but-nothing-moves) |
 
 1. Press **F5** to play. The editor writes the current scene, including unsaved edits, to `.vibe/Play/` when the project names a game. It builds or starts the program as described below.
 2. In the Viewport, press **Shift+F1** to return control to the editor. Click the input indicator or use the shortcut again to return control to the game. Change the shortcut with `play.release_keys` in [preferences](getting-started.md#settings).
@@ -190,7 +191,7 @@ package = "vibe-demo"        # built with `cargo build --package vibe-demo`, the
 
 For a package, Play uses a `dev` build. It can take over a build already in progress. Cargo can reuse unchanged outputs. The editor keeps in `.vibe/ComponentTypesProgram.json` which program last wrote `Components.vtypes`, and runs it to write them again only when that program or the file changed.
 
-The game gets the folder of the project as its first argument and runs in that folder. It starts on the scene that the environment variable `VIBE_START_SCENE` names, which a game made with `Game` does by itself. Every line that the program writes is shown in the Console after `game: `, errors and warnings in their colours, and so is its end: a game that fails to build or crashes is reported there, and the editor goes on. When the game ends by itself, play mode ends. Without a `[game]` section Play runs nothing, and says so in the Console.
+The game gets the folder of the project as its first argument and runs in that folder. It starts on the scene that the environment variable `VIBE_START_SCENE` names, which a game made with `Game` does by itself. Every line that the program writes is shown in the Console after `game: `, errors and warnings in their colours, and so is its end: a game that fails to build or crashes is reported there, and the editor goes on. When the game ends by itself, play mode ends. Without a `[game]` section Play runs nothing. The Viewport tab says **No game program**, and the Console says how to connect one.
 
 ### While the game is built and started
 

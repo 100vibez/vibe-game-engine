@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-277 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1093, editor trial #1091 |
+| Status | Verified |
+| Source | Issue #1093, editor trial #1091; accepted by the maintainer on 20 December 2026 at Medium priority |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -36,18 +36,16 @@ The table gives the literal text. The backticks used to format code are not disp
 
 ## Verification
 
-The following `req_editor_277_*` tests are planned.
+- `req_editor_277_play_guidance_*` in `crates/vibe-editor/tests/play_guidance.rs` checks criteria 1–4 with a scene outside a project and an existing project without `[game]`. They use the buttons and the shortcuts, both Play destinations and the shortcut spelling of macOS and of other systems. They compare the tooltip lines, the accessible name and description of Play, the Viewport tab label before and after another notice, while paused and resumed, the Console warning and both Build controls before, during and after play mode. They check that the scene stays locked through Pause and Resume and that Stop restores the scene, selection, camera, unsaved state and undo history, and the no-scene case of criterion 5.
+- `req_editor_277_reconnect_same_project` in `crates/vibe-editor/tests/play_game/no_game.rs` checks the warning, absence of a game process, refusal of edits and restoration after Stop. With an unsaved scene edit and an external change to the project name on disk, it closes the editor and saves the scene when asked, and checks that the name on disk survives. It adds a valid `[game]` section for the test program to the same `.vproject` file, reopens the project in a fresh session and checks that the saved scene survives, the guidance clears, Build is enabled when idle and Play receives a frame from the test program. After Stop and Save Project the program remains configured on disk.
+- `req_editor_277_configured_play` and `req_editor_277_configured_play_reports_errors_without_guidance` in the same file check criterion 5 with the lightweight test programs of `play_game/viewport.rs` and `play_game/progress.rs`, after the first frame or the window notification. They also cover an empty `[game]` section, a section naming both a package and a program, a missing executable and a failed compile, with the Console error and no guidance.
 
-- `req_editor_277_play_guidance` in `crates/vibe-editor/tests/top_bar.rs` checks criteria 1–4 with a scene outside a project and an existing project without `[game]`. Try each Play destination. Exercise buttons and shortcuts, compare the tooltip lines with the Stop shortcut on macOS and other platforms, and inspect the Play button’s name, description and the Viewport tab label in the AccessKit tree. Post another notice and check the tab again. Check both Build controls and the no-scene case of criterion 5.
-- `req_editor_277_reconnect_same_project` in `crates/vibe-editor/tests/play_game/main.rs` checks the warning, absence of a game process, refusal of edits and restoration after Stop. With unsaved scene edits and an external change to the project name on disk, close the editor and save the scene when asked. Check that the name on disk survives. Add a valid `[game]` section for the test program to that same `.vproject` file externally. Reopen the same project in a fresh session. Check that the saved scene survives, the guidance clears, Build is enabled when idle and Play receives a frame from the test program. Stop, save again and verify the program remains configured on disk.
-- `req_editor_277_configured_play` in `crates/vibe-editor/tests/play_game/main.rs` checks criterion 5 with the lightweight test programs in `play_game/viewport.rs` and `play_game/progress.rs`. Wait for the first frame or window notification before asserting success. Also exercise an empty `[game]` section, a section naming both a package and a program, a missing executable and a failed compile. Check the Console error and the absence of setup guidance.
+Separately, the ignored GPU check `req_editor_275_first_and_repeat_play` in `crates/vibe-editor/tests/new_project_game.rs` compiles real games for both connected templates ([REQ-EDITOR-275](REQ-EDITOR-275.md)) and checks their frames. The running labels and the absence of setup messages on Empty and Sun and Sky are inspected separately in the editor. A blank frame is expected for Empty.
 
-Separately, run the ignored GPU check `req_editor_275_first_and_repeat_play` in `crates/vibe-editor/tests/new_project_game.rs` for both connected templates ([REQ-EDITOR-275](REQ-EDITOR-275.md)). It compiles real games. Inspect Play on both Empty and Sun and Sky for the running label and absence of setup messages. A blank frame is expected for Empty.
-
-Inspect the intended change to `top_bar_play_mode` and screenshots of both missing cases, paused and resumed, at 1280 × 720 points. Check that the entire reason is legible in the tab strip, clear of the pane title and picture, and the controls keep their names and positions. Compare startup and both running states with their existing labels.
+The intended change to the snapshot `top_bar_play_mode` and screenshots of both missing cases, paused and resumed, at 1280 × 720 points are judged by eye: the entire reason is legible in the tab strip, clear of the pane title and picture, and the controls keep their names and positions.
 
 ## Notes
 
-At acceptance, amend the statement and criterion 2 of [REQ-EDITOR-102](REQ-EDITOR-102.md) to cover play mode without a program. Only that mode changes its active and paused labels. Extend [REQ-EDITOR-101, criterion 6](REQ-EDITOR-101.md) for the Play tooltip and accessible description. The Play fill continues to indicate play mode. Update the existing top bar tests, `top_bar_play_mode` snapshot and manual with the implementation.
+[REQ-EDITOR-102](REQ-EDITOR-102.md) states the tab labels of play mode without a program, and [REQ-EDITOR-101, criterion 6](REQ-EDITOR-101.md) the Play tooltip and accessible description. The Play fill continues to indicate play mode.
 
 [Play without a program](REQ-EDITOR-078.md), [scene locking](REQ-EDITOR-045.md), [Build](REQ-EDITOR-082.md) and [its top bar button](REQ-EDITOR-103.md) retain their rules. The input indicator over a running game is separate (#1096).

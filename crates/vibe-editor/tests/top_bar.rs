@@ -184,10 +184,11 @@ fn req_editor_101_the_tooltips_give_the_name_the_key_and_why() {
         "Restart Scene",
         "in place of a new Play"
     ));
+    // Without a project, how to Stop and why no game runs (REQ-EDITOR-277).
     assert!(tooltip_says(
         &mut harness,
         "Play",
-        "Stop it to edit the scene again"
+        "Stop (Shift+F5) to edit the scene."
     ));
     click(&mut harness, "Pause");
     assert!(tooltip_says(&mut harness, "Pause", "Resume (F6)"));
@@ -213,11 +214,13 @@ fn req_editor_101_the_viewport_toolbar_has_no_play_controls() {
 fn req_editor_102_the_frame_says_whether_the_game_plays_or_is_paused() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = harness_of(EditorShell::new(session_with_scene(&dir)));
-    let tabs = ["Playing", "Paused", "Starting the game"];
+    // Without a project the tab says so (REQ-EDITOR-277).
+    let tabs = ["No project open", "Paused · No project open", "Playing"];
     assert!(tabs.iter().all(|t| harness.query_by_label(t).is_none()));
 
     click(&mut harness, "Play");
-    let tab = rect_of(&harness, "Playing");
+    assert!(harness.query_by_label("Playing").is_none());
+    let tab = rect_of(&harness, "No project open");
     let viewport = harness.state().viewport.rect;
     assert!(tab.bottom() <= viewport.top(), "above the pane: {tab:?}");
     assert!(
@@ -226,7 +229,7 @@ fn req_editor_102_the_frame_says_whether_the_game_plays_or_is_paused() {
     );
 
     click(&mut harness, "Pause");
-    assert!(harness.query_by_label("Paused").is_some());
+    assert!(harness.query_by_label("Paused · No project open").is_some());
     click(&mut harness, "Stop");
     assert!(tabs.iter().all(|t| harness.query_by_label(t).is_none()));
 }

@@ -117,15 +117,16 @@ fn req_editor_050_the_play_keys_need_a_scene_and_no_dialog() {
     assert_eq!(play_state(&harness), PlayState::Editing);
 }
 
-/// Rests the pointer on the button `label` until its tooltip shows, and gives whether the
-/// tooltip `text` is shown.
+/// Rests the pointer on the button `label` until its tooltip shows, and gives whether a
+/// tooltip that contains `text` is shown: without a project Play's tooltip goes on to say why
+/// no game will run (REQ-EDITOR-277).
 fn tooltip_of(harness: &mut Shell, label: &str, text: &str) -> bool {
     let centre = harness.get_by_label(label).rect().center();
     harness.hover_at(centre);
     // The tooltip waits half a second; each step is a quarter.
     harness.run_steps(4);
     harness.run();
-    harness.query_by_label(text).is_some()
+    harness.query_by_label_contains(text).is_some()
 }
 
 #[test]
@@ -133,7 +134,7 @@ fn req_editor_050_each_play_button_shows_its_key() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_selected_cube(&dir);
     assert!(
-        harness.query_by_label("Play (F5)").is_none(),
+        harness.query_by_label_contains("Play (F5)").is_none(),
         "no tooltip yet"
     );
     assert!(tooltip_of(&mut harness, "Play", "Play (F5)"));

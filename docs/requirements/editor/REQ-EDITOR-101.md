@@ -24,12 +24,12 @@ REQ-EDITOR-029 put Play, Pause and Stop in the Viewport's toolbar as words, with
 3. In play mode Play is filled with `state.play`, its icon in `text.on-kind`, is disabled and is reported as on, so that it cannot be pressed twice; Pause and Stop are enabled, apart from Pause while a program of the game runs, which the editor cannot pause.
 4. A click on Pause pauses; while paused Pause is filled with `state.play` and reported as on, and a click on it resumes. A click on Stop leaves play mode. Outside play mode Stop is enabled while a program of the game runs, and ends it.
 5. While the game is built and started (REQ-EDITOR-086), Play shows a spinner in place of its icon and a bar of the progress under it.
-6. The tooltip of each button gives its name and shortcut: "Play (F5)", "Pause (F6)" ("Resume (F6)" while paused) and "Stop (Shift+F5)"; a disabled button adds a line that says why it cannot act.
+6. The tooltip of each button gives its name and shortcut: "Play (F5)", "Pause (F6)" ("Resume (F6)" while paused) and "Stop (Shift+F5)"; a disabled button adds a line that says why it cannot act. With an open scene and no project, or a project that names no program, Play's tooltip and accessible description say instead why no game will run and how to set one up, after how to Stop in play mode ([REQ-EDITOR-277](REQ-EDITOR-277.md), criterion 1).
 7. A button enabled shows `bg.hover` under the pointer and `bg.active` while pressed; a button that has the keyboard focus shows a ring of `accent`.
 
 ## Verification
 
-`req_editor_101_*` in `crates/vibe-editor/tests/top_bar.rs` checks criteria 1 to 4 and 6 through the shell, and that the buttons have left the Viewport's toolbar. Criterion 5 is checked by `req_editor_086_play_shows_that_the_game_starts_and_then_runs` in `crates/vibe-editor/tests/play_game/progress.rs`. The look of criteria 1, 3 and 7 is in the snapshot `top_bar_play_mode` and is judged by eye with screenshots of the real editor.
+`req_editor_101_*` in `crates/vibe-editor/tests/top_bar.rs` checks criteria 1 to 4 and 6 through the shell, and that the buttons have left the Viewport's toolbar; `req_editor_277_play_guidance_*` in `crates/vibe-editor/tests/play_guidance.rs` checks Play's tooltip and accessible description without a game. Criterion 5 is checked by `req_editor_086_play_shows_that_the_game_starts_and_then_runs` in `crates/vibe-editor/tests/play_game/progress.rs`. The look of criteria 1, 3 and 7 is in the snapshot `top_bar_play_mode` and is judged by eye with screenshots of the real editor.
 
 ## Notes
 

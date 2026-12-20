@@ -259,15 +259,19 @@ impl EditorShell {
             Action::SetLayout(preset) => self.tree = preset.tree(),
             Action::About => self.about(),
             Action::ProjectSettings => self.show_project_settings(),
-            _ => self.perform_play(action),
+            _ => self.perform_play(ctx, action),
         }
     }
 
-    /// The play controls, as the buttons of the viewport's toolbar.
-    fn perform_play(&mut self, action: Action) {
+    /// The play controls, as the buttons of the viewport's toolbar. Play gives the session
+    /// the shortcut of Stop as the interface writes it, for its warning (REQ-EDITOR-277).
+    fn perform_play(&mut self, ctx: &egui::Context, action: Action) {
         let session = &mut self.session;
         match action {
             Action::Play => {
+                if let Some(stop) = Action::Stop.shortcut() {
+                    session.set_stop_shortcut(ctx.format_shortcut(&stop));
+                }
                 session.play();
             }
             Action::PauseOrResume if session.play_state().is_paused() => {

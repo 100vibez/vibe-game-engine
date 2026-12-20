@@ -21,10 +21,10 @@ The generated launcher runs one update without opening a window. An empty list i
 
 ## Playing but nothing moves
 
-Open the Console and look for `Play does not run the game: the project names no program ([game])`. The orange **Playing** badge shows that the editor entered Play mode. In this case it has locked the scene without starting a program.
+If the Viewport tab says **No project open** or **No game program**, the editor entered Play mode and locked the scene without starting a program. The Console warning starts with `No game is running` and gives the reason and the steps. Hover over **Play** for the same steps.
 
 1. Press **Shift+F5** to stop. If **Build** remains grey, hover over it to see why.
-2. Save your changes and close the editor. [Connect the game program](../getting-started/first-project.md#connect-the-game) in the `.vproject` file. Check the package name and the relative path to its Cargo manifest.
+2. Without a project, open or create one with a game program. For a project without `[game]`, close the editor and save your scenes when asked. Do not use Save Project first: it writes the editor's copy of the project file. In a text editor, [connect the game program](../getting-started/first-project.md#connect-the-game) in the `.vproject` file. Check the package name and the relative path to its Cargo manifest.
 3. Reopen the project and run Play. Check the Console for compilation errors. A working launcher draws your scene. To make it respond to input, [register a gameplay plugin](../getting-started/first-project.md#give-the-scene-a-game-loop).
 
 If the game starts but the keys move the editor camera, return input to the game using the viewport input indicator or **Shift+F1**.

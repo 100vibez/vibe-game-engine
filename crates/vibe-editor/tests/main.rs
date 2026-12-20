@@ -31,6 +31,7 @@ mod new_scene;
 mod notifications;
 #[path = "play_game/main.rs"]
 mod play_game;
+mod play_guidance;
 mod play_mode;
 mod project_browser;
 mod project_settings;
