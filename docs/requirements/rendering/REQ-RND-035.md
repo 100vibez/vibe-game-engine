@@ -38,7 +38,7 @@ The design asks for it in step 3: "A frame in which nothing moves creates no GPU
 | 3, 4 | Tests that draw without a window in `crates/vibe-engine/tests/frame_counts.rs`, with lamps that cast shadows and a pane of glass, over the default frame, all features, forward lighting, half the size and each debug view. `later_frames_make_no_gpu_objects` checks criterion 3 for buffers, textures, bind groups and pipelines: the camera turns until it sees the scene, stands still, and then the objects move. `gpu_objects_are_made_again_only_in_the_frame_after_a_change` checks criterion 4 for the same four: sizes, settings and more lamps. `a_camera_that_moves_to_other_lamps_makes_no_shadow_maps` checks criterion 3 for a scene with more lamps than shadow maps |
 | 4 | What a change leaves behind is dropped: `a_run_drops_what_it_did_not_ask_for` in `crates/vibe-renderer/src/pass/kept_bind_groups/tests.rs` |
 | 5 | `scripts/same_pictures.sh`, reported in each pull request |
-| 6 | `vibe-benchmark`, run by hand and reported in the pull request. **Not met in one scene:** `objects-10000` is 4.4% slower on an RTX 2080 Super, where REQ-RND-031 allows 3% (see the notes) |
+| 6 | `vibe-benchmark`, run by hand and reported in the pull request. Missed on 2026-12-12 in one scene: `objects-10000` was 4.4% slower on an RTX 2080 Super, where REQ-RND-031 allows 3%. Measured on 2026-12-20 with a reconstructed pair of commits: within the limit in every scene on an Apple M5, the machine that REQ-RND-031 names, and on the RTX 2080 Super (see the notes) |
 
 ## Notes
 
@@ -54,7 +54,23 @@ Issue #382 did the work in three pull requests: the buffers of the view and the 
 
 **Speed.** Measured on 2026-12-12 on an RTX 2080 Super as REQ-RND-031, criterion 5, says, against 62f80be: median of five runs, in two rounds, the second with the other version first. `objects-10000` came out 2.9% and 5.9% slower, so the mean misses the limit. The other scenes are within it: `sponza` +1.5% and +1.9%, `objects-2500` -2.9% and -3.9%, `lights-64` -2.5% and -3.5%, `lights-1024` -0.6% and -0.7%, `materials-64` -0.9% and +1.2%, `materials-1024` -6.1% and -9.1%.
 
-In `objects-10000` the CPU part of a frame is not slower. The GPU takes up to 2 ms longer in about 50 of the 300 frames, always around the same place of the camera, for the same draw calls and the same pictures. The time comes back to that of the old version when some of the bind groups are made in every frame again, also ones that have nothing to do with each other, such as those of bloom, tone mapping, exposure and the sky together. The order of the textures in the pool and textures made beforehand do not change it. In the old version, light on solid objects took as long or longer near the same place when the passes were measured one by one. This looks like an effect of the driver or the GPU, but the cause is not known. No other GPU was measured.
+In `objects-10000` the CPU part of a frame is not slower. The GPU takes up to 2 ms longer in about 50 of the 300 frames, always around the same place of the camera, for the same draw calls and the same pictures. The time comes back to that of the old version when some of the bind groups are made in every frame again, also ones that have nothing to do with each other, such as those of bloom, tone mapping, exposure and the sky together. The order of the textures in the pool and textures made beforehand do not change it. In the old version, light on solid objects took as long or longer near the same place when the passes were measured one by one. This looks like an effect of the driver or the GPU, but the cause is not known. No other GPU was measured then.
+
+**Speed, measured on 2026-12-20** (issue #382) as REQ-RND-031, criterion 5, says. The pair is a reconstruction:
+- The text of #505 names only the old version, 62f80be.
+- The new version is taken as 05ea023, the last change to the renderer before be40f563, which wrote down the measurement and changed only documents.
+- Two subsequent merges, including the final commit of #505, changed benchmark sources.
+
+So it is not proven that the 2026-12-12 run used the same new version. Both machines measured the identical pair, built from `git archive` exports. Round 1 had the new version first. Round 2, with the old version first, was run as well, also where the rule does not need it.
+
+- **Apple M5, Metal.** Every scene is within the limit, and none reached 2% in round 1. Round 1 and round 2: `sponza` -0.1% and -0.8%, `objects-2500` -0.8% and -0.2%, `objects-10000` -1.4% and -1.8%, `lights-64` -0.8% and -0.5%, `lights-1024` -0.8% and -0.6%, `materials-64` -0.1% and -0.8%, `materials-1024` -0.1% and -1.1%. A difference below 2% is not a finding (REQ-RND-031), so these show neither a slowdown nor a speed-up. Before the start, CPU idle had to be at least 80% in every interval and 85% in the median, with the GPU at no more than 5% in each sample. Observed: a median of 89.8%, and the GPU at 0% in the samples before the start. The GPU was not watched during the series. At the checks before and after each run, the display was asleep and did not change, the machine ran on mains power, and no other build or benchmark ran.
+- **RTX 2080 Super, driver 615.78.08.** Every scene is within the limit by round 1. `objects-10000` came out -0.6% and +1.4%. In round 2 alone, `lights-1024` came out +5.9% and `materials-64` +3.9%, against -2.5% and -3.2% in round 1. The rule does not use round 2 when round 1 is below 2%.
+
+Two further measurements were made on `develop` at 7e714a48, on the RTX 2080 Super. They are not measurements of this change and do not decide this criterion, and no cause is drawn from them:
+- Against a version that makes every kept bind group anew, `lights-1024` was 4.0% and 4.4% slower with the kept groups. The other scenes are within the limit.
+- In a follow-up with matched controls, one version measured against itself differed by up to 4.0% in a single round. Keeping all bind groups was more than 3% slower in `lights-1024` and `materials-64` than making only one unrelated bind group anew. Against the version that makes all of them anew, keeping them was +1.3% in `lights-1024` in round 1, within the limit, and +4.1% in round 2.
+
+The details are in the milestones of 2026-12-20 on #382.
 
 The second half of the target of the design, that such a frame "uploads only the data of its views", is not part of this requirement. It stays a candidate in `devlog/roadmap/rendering-backlog.md`.
 
