@@ -494,6 +494,7 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 | Pull request | [PR metadata](.github/workflows/pr-check.yml), requirements and book |
 | Pull request selected by the [CI path filter](.github/workflows/ci.yml) | Also format, lint, code limits, basic tests (section 7.7), rustdoc, security and licences |
 | Push to `develop` or `main` | Requirements and book, all the Rust checks above, doctests and renderer counts (section 7.6) |
+| Pull request or push to `develop` or `main` that changes `vibe-text`, the fonts of its tests or the build settings | [Text on every system](.github/workflows/text-platforms.yml): the test of REQ-TEXT-001 criterion 2 on Linux, macOS and Windows |
 
 A pull request that changes only handbook prose under `devlog/` skips the Rust
 jobs in CI. Changes under `tools/` trigger them, including the site builder.

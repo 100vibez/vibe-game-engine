@@ -55,7 +55,7 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks the
 | #462 | Six optional fields of a material are left out of its text in a runtime scene | A decision |
 | #482 | REQ-RND-024 criterion 4: 1,024 lamps within 1 ms | Needs the Apple M5 |
 | #483 | REQ-RND-016, Sponza | The maintainer accepts the differences of criterion 5, and a person uses the keys of the viewer |
-| #496, #497 | Text: the same widths on macOS and Windows, fonts for other scripts | A CI job outside Linux for #496 |
+| #497 | Text: fonts for other scripts | Open |
 | #705 | Unlit and Wireframe views for the editor | Open |
 | #762 | Light and shadows in the air | One decision record with #770 |
 | #764 | The bounced light of a lamp that moves | Measure first |
@@ -69,7 +69,7 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks the
 | #931 | Time per frame of each level of the demo, with limits from shipped engines | A written plan before any run |
 | #950 | A change of a material makes the probes start again, so the picture flashes | Open |
 
-Closed since the first version of this page: #89 (counts), #90 (times per pass), #91 (benchmarks), #92 (fetching Sponza), #100 (a faster reference scene), #101 (text), #116 (the path tracer), #165 (Wayland), #168 (cloud machines), #181 (compressed textures on the RTX, fixed in #344), #184 (rays on the RTX), #196 (code limits in CI). The bugs and gaps that the tests of #474 found (#488 to #498) are closed, except #496 and #497.
+Closed since the first version of this page: #89 (counts), #90 (times per pass), #91 (benchmarks), #92 (fetching Sponza), #100 (a faster reference scene), #101 (text), #116 (the path tracer), #165 (Wayland), #168 (cloud machines), #181 (compressed textures on the RTX, fixed in #344), #184 (rays on the RTX), #196 (code limits in CI). The bugs and gaps that the tests of #474 found (#488 to #498) are closed, except #497.
 
 Closed since 2026-12-12, among others:
 
@@ -107,7 +107,7 @@ All other rendering requirements are verified: every criterion has a test.
 
 `python3 scripts/requirements_index.py --check` prints how many requirements have each status. The numbers are not written here, because every pull request that verifies a requirement would change them.
 
-Every file was checked against the code on 2026-12-12 (#471). The tests that the check found missing were written in #474. They found bugs, and some gaps needed a change of the code or a feature before they could be tested. Each had its own issue (#488 to #498); all are closed except #496 and #497. Each requirement names what is still open under *Verification*.
+Every file was checked against the code on 2026-12-12 (#471). The tests that the check found missing were written in #474. They found bugs, and some gaps needed a change of the code or a feature before they could be tested. Each had its own issue (#488 to #498); all are closed except #497. Each requirement names what is still open under *Verification*.
 
 ### Promised in the design or in a decision, without a requirement
 
