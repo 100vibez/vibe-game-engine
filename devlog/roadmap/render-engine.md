@@ -160,7 +160,7 @@ Next to the steps, see `docs/decisions/ADR-0014-2d-games.md` (accepted on 2026-1
 
 Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (accepted).
 
-- [x] Fonts and layout in their own crate (`vibe-text`), and the debug overlay on top (#101, #339). REQ-TEXT-002 and 004 are verified; 001 and 003 are implemented. The test of 001 criterion 2 runs on Linux, macOS and Windows (#496); 003 has tests missing (#497).
+- [x] Fonts and layout in their own crate (`vibe-text`), and the debug overlay on top (#101, #339). REQ-TEXT-002, 003 and 004 are verified; 001 is implemented. The test of 001 criterion 2 runs on Linux, macOS and Windows (#496). The tests of 003 lay out ten scripts with fonts of the tests (#497).
 - [x] Text on the screen for games (REQ-TEXT-005, verified; #484).
 - [x] Text in the world (REQ-TEXT-006, verified; #485).
 
