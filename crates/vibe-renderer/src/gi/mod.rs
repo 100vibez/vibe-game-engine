@@ -21,12 +21,12 @@ mod proxy;
 mod transition;
 mod volumes;
 
+pub(crate) use arrivals::{Arrival, Arrivals};
 pub use bvh::{Bvh, BvhNode, TraceTriangle};
 pub use follow::ViewLine;
 pub use grid::{ProbeGrid, ProbeGridUniform, Schedule};
 pub use probes::{LightSources, ProbeResources, Probes};
 pub use proxy::{scene_triangles, ProxyMesh, TraceObject};
-pub(crate) use arrivals::{Arrival, Arrivals};
 pub(crate) use transition::Transition;
 pub use volumes::{
     LaidVolume, ProbeVolume, ProbeVolumeUniform, VolumeLayout, VolumePlace, MAX_VOLUMES,
