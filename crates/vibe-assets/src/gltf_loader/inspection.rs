@@ -34,10 +34,9 @@ impl GltfLoader {
         let counts: Vec<_> = gltf.document.meshes().map(count).collect();
         let scene = Self::parse_gltf_document(gltf.document, data, path.parent())?;
         for texture in &scene.textures {
-            let picture = texture
-                .encoded()
-                .map_err(|e| GltfError::MissingData(e.to_string()))?;
-            picture.hash(&mut revision);
+            // Studio rendering tolerates unreadable images. Hash absence
+            // separately so repair invalidates the untextured picture.
+            texture.encoded().ok().hash(&mut revision);
         }
         let triangles = if scene.nodes.is_empty() {
             counts.into_iter().sum()

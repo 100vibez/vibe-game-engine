@@ -154,9 +154,21 @@ impl ThumbnailCache {
     /// The tile can use the source timestamp. Explicit inspection has also read
     /// the external files, so reject a picture that predates those bytes.
     pub(crate) fn check_model(&mut self, path: &Path, revision: u64) -> bool {
-        let stamp = self.stamp(path).and_then(|p| std::fs::read(p).ok());
-        if stamp.as_deref() == Some(&revision.to_le_bytes()[..]) {
+        let Some(stamp) = self.stamp(path) else {
             return true;
+        };
+        match std::fs::read(&stamp) {
+            Ok(bytes) if bytes == revision.to_le_bytes() => return true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                // Old studio pictures have only the source version. Keep that
+                // check and remember the dependencies from this inspection.
+                self.request_mesh_thumbnail(path);
+                if self.status(path) == ThumbnailStatus::Ready {
+                    let _ = std::fs::write(stamp, revision.to_le_bytes());
+                }
+                return true;
+            }
+            _ => {}
         }
         self.invalidate(path);
         self.rejected_models.insert(path.to_owned());

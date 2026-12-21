@@ -282,3 +282,81 @@ fn req_editor_064_at_most_one_picture_is_drawn_in_a_frame() {
         wait_for_picture(&mut harness, Some(&gpu), &format!("{name}.gltf"));
     }
 }
+
+fn chair_with_missing_image(content: &Path) -> PathBuf {
+    let model = write_triangle(content, "chair");
+    let mut scene: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&model).expect("model")).expect("json");
+    scene["images"] = serde_json::json!([{"uri":"chair_albedo.png"}]);
+    scene["textures"] = serde_json::json!([{"source":0}]);
+    scene["materials"][0]["name"] = serde_json::json!("Seat");
+    scene["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"] =
+        serde_json::json!({"index":0});
+    std::fs::write(&model, scene.to_string()).expect("fixture");
+    model
+}
+
+#[test]
+fn req_editor_292_missing_external_picture_keeps_the_mesh_and_repair_changes_revision() {
+    let dir = TempDir::new().expect("folder");
+    let path = chair_with_missing_image(dir.path());
+    let read = || vibe_assets::GltfLoader::inspect_file(&path).expect("readable mesh");
+    let missing = read();
+    assert_eq!(missing.triangles, Some(1));
+    assert_eq!(missing.scene.materials[0].name.as_deref(), Some("Seat"));
+    let picture = dir.path().join("chair_albedo.png");
+    image::RgbaImage::new(1, 1).save(&picture).expect("repair");
+    assert_ne!(missing.revision, read().revision);
+    std::fs::remove_file(picture).expect("remove again");
+    assert_eq!(missing.revision, read().revision);
+}
+
+#[test]
+fn req_editor_292_inspecting_an_unstamped_cached_chair_keeps_the_picture_without_a_gpu() {
+    crate::support::gpu_driver::keep_driver_loaded();
+    let dir = TempDir::new().expect("project");
+    let content = project(&dir);
+    let path = chair_with_missing_image(&content);
+    let Ok(context) = pollster::block_on(vibe_renderer::RenderContext::new_headless(160, 160))
+    else {
+        return;
+    };
+    let gpu = Gpu {
+        device: context.device,
+        queue: context.queue,
+    };
+    let mut first = shell(&dir, &content);
+    wait_for_picture(&mut first, Some(&gpu), "chair.gltf");
+    drop(first);
+    // Simulate an existing project whose studio pictures predate dependency stamps.
+    let stamp = std::fs::read_dir(cache_dir(&content))
+        .expect("cache")
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|p| p.extension().is_some_and(|ext| ext == "model-version"))
+        .expect("stamp");
+    std::fs::remove_file(&stamp).expect("legacy cache");
+    let mut second = shell(&dir, &content);
+    second.state_mut().session.select_asset(path);
+    let start = Instant::now();
+    while second.query_by_label("Preview of chair.gltf").is_none() {
+        assert!(start.elapsed() < TIMEOUT, "no cached preview");
+        frame(&mut second, None);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    second.get_by_label("1 triangle");
+    second.get_by_label("Material 0: Seat");
+    assert!(has_picture(&second, "chair.gltf"));
+    assert!(stamp.exists(), "first inspection records dependencies");
+    image::RgbaImage::new(1, 1)
+        .save(content.join("chair_albedo.png"))
+        .expect("repair");
+    second.get_by_label("Refresh").click();
+    second.run();
+    while second.query_by_label_contains("No GPU").is_none() {
+        assert!(start.elapsed() < TIMEOUT, "recheck after repair");
+        frame(&mut second, None);
+    }
+    assert!(!has_picture(&second, "chair.gltf"));
+    assert!(second.query_by_label("Preview of chair.gltf").is_none());
+}
