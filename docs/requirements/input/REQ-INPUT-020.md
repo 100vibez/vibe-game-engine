@@ -5,8 +5,8 @@
 | ID | REQ-INPUT-020 |
 | Area | Input |
 | Priority | High |
-| Status | Proposed |
-| Source | Issue #1185, needed by #913 (proposed REQ-DEMO-018 criteria 3 and 5 in #1186) |
+| Status | Accepted |
+| Source | Issue #1185, needed by #913 (REQ-DEMO-018 criteria 3 and 5 in #1186), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1185#issuecomment-7897065843) |
 | Crates | `vibe-input`, `vibe-core`, `vibe-engine` |
 
 ## Requirement
@@ -48,4 +48,4 @@ Planned windowless tests with generated reports, a controlled read and an in-mem
 
 A game could pause playback on its own and leave the file alone. Then a missed or different load could silently send actions to the wrong scene. Storing waits lets playback reject that divergence even when a load finishes immediately. It costs file versioning, validation and explicit refusal by an incompatible player.
 
-A separate mode keeps uninterrupted replay simple for games and existing fixtures such as the Courtyard. Amending every recording to require load identities would burden those users. Acceptance must cross-reference the exceptions above in REQ-INPUT-013 to 017. Design review must reconcile [ADR-0031](../../decisions/ADR-0031-recorded-input.md), the public interface, file compatibility and ownership of gameplay time versus loading updates. The game decides when a destination can accept input. The demo's scene changes and loading controls belong to #909. This proposal selects no scene loader or file layout.
+A separate mode keeps uninterrupted replay simple for games and existing fixtures such as the Courtyard. Amending every recording to require load identities would burden those users. REQ-INPUT-013 to 017 cross-reference the exceptions for this mode. Design review must reconcile [ADR-0031](../../decisions/ADR-0031-recorded-input.md), the public interface, file compatibility and ownership of gameplay time versus loading updates. The game decides when a destination can accept input. The demo's scene changes and loading controls belong to #909. This proposal selects no scene loader or file layout.

@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-017 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | Issue #913, the check of milestone M3 in #558 |
+| Status | Accepted |
+| Source | Issue #913, the check of milestone M3 in #558, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/913#issuecomment-7897065568) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -31,4 +31,4 @@ The last switch proves that the player finished the climb. A request to change s
 
 ## Notes
 
-At `4f6e0145`, `credits_text` in the fetch script includes the optional notice with the author. The project has Courtyard and Room. End depends on the Tower handover proposed in [REQ-DEMO-011](REQ-DEMO-011.md) (#912). Menu controls and transitions belong to #909 ([REQ-DEMO-004](REQ-DEMO-004.md) and [005](REQ-DEMO-005.md)), audio to #910 (REQ-DEMO-006 to 008). These proposals await acceptance. This requirement chooses neither a loading policy nor a soundtrack.
+At `4f6e0145`, `credits_text` in the fetch script includes the optional notice with the author. The project has Courtyard and Room. End depends on the Tower handover in [REQ-DEMO-011](REQ-DEMO-011.md) (#912). Menu controls and transitions belong to #909 ([REQ-DEMO-004](REQ-DEMO-004.md) and [005](REQ-DEMO-005.md)), audio to #910 (REQ-DEMO-006 to 008). REQ-DEMO-004 through REQ-DEMO-008 remain Proposed. Build the end scene after #909 through #912 and #1185. This requirement chooses neither a loading policy nor a soundtrack.

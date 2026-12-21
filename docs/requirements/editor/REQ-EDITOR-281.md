@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-281 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1034, third editor review |
+| Status | Accepted |
+| Source | Issue #1034, third editor review, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1034#issuecomment-7897070424) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -41,4 +41,4 @@ Planned tests in `crates/vibe-editor` with the prefix `req_editor_281_`:
 
 ## Notes
 
-The threshold and rounding are proposals. Before acceptance, amend REQ-EDITOR-216's statement and criteria 1 and 3 and reconcile REQ-EDITOR-272 criterion 8. The current formatter in `numbers.rs` chooses a shared precision for a row, adds places for small numbers and keeps at least one decimal for reals. Preserve the Gate alignment in REQ-EDITOR-216’s rationale and update its tests for the magnitude exception and shared reduction to zero places. Record the inclusive 90-point minimum and reserved column of criterion 2 in REQ-EDITOR-121 criteria 1 and 6.
+Values below 1,000 share precision within a row. Larger values and 1,000 itself round independently. Before implementation, amend REQ-EDITOR-216's statement and criteria 1 and 3 and reconcile REQ-EDITOR-272 criterion 8. The current formatter in `numbers.rs` chooses a shared precision for a row, adds places for small numbers and keeps at least one decimal for reals. Preserve the Gate alignment in REQ-EDITOR-216’s rationale and update its tests for the magnitude exception and shared reduction to zero places. Record the inclusive 90-point minimum and reserved column of criterion 2 in REQ-EDITOR-121 criteria 1 and 6.

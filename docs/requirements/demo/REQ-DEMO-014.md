@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-014 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)) |
+| Status | Accepted |
+| Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/911#issuecomment-7897068969) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -23,9 +23,9 @@ The demo has `Player`, `Pickup`, `PressurePlate`, `Door` and `LevelExit` (`demo/
 
 1. **The data.** (headless)
    - A `Lever` is on an entity with a collider that the player's ray for using things can hit.
-   - A `PoweredLight` is on the entity that carries the lamp's `PointLight` or `SpotLight`. It names its lever, and holds its delay in seconds, above zero.
+   - A `PoweredLight` is on the entity that carries the lamp's `PointLight` or `SpotLight`. It names its lever with one `EntityRef` and holds its delay in seconds, above zero.
    - The light that the lamp gives when lit is that light component, with the values that the editor set: its colour, intensity, range, angles and shadows.
-   - A door that the lever powers names the lever too.
+   - A powered door also names its lever with one `EntityRef`.
    - Every such name resolves to an entity with a `Lever` in the same scene.
 2. **In the editor.** (headless) The editor adds `Lever`, `PoweredLight` and what a powered door needs from Add Component (ADR-0028). It shows their fields with their kinds: an entity for a lever, a number for a delay. A scene saved by the editor and opened again has the same `Lever`, `PoweredLight` and powered door, the same names of levers and delays, and the same light components on the lamps.
 3. **Using the lever.** (headless) The player uses the lever with the action Use, while it carries nothing, when the ray from its eye hits the lever's collider first, within the player's reach. The power comes on in the fixed step that does the use. These do nothing to the lever:
@@ -59,18 +59,18 @@ The checks marked "headless" run without a window, a GPU or fetched content. Tho
 
 ## Notes
 
-**What #911 needs from #908.** A lamp that is unlit before the lever, and that lights while the game runs, is the case for which REQ-CORE-028 (proposed under #908) was written. Its own Notes leave the gameplay check of an initially inactive lamp, the "Archive power switch", to #908. Its Notes also record that branches disabled in the scene file are left out of the world. Whether a branch that is loaded with a level can start off is still open there. This requirement does not settle any question of #908. The Archive needs:
+**The Archive and #908.** REQ-CORE-028 and this requirement were accepted together. A branch disabled in the scene file is omitted. A loaded lamp branch instead starts inactive before its first frame. The Archive needs the following behaviour.
 
 - a lamp's light branch that is loaded with the level and is off before its first frame: no light, no shadow work, no glow, no sound and no physics events before the lever (REQ-CORE-028, criteria 1, 3 and 4, initial state);
 - each lamp turned on in the step that this requirement gives it, and seen in the next frame, as the same entity, with its light and shadow and no motion from before (REQ-CORE-028, criteria 1 and 3). REQ-CORE-028 applies every request of a frame at the next frame boundary, which is why criterion 6 keeps two lamps two steps apart;
 - an unlit lamp that costs no lamp work, so that the dark Archive is not paid for as if lit (REQ-CORE-028, criterion 4, which #908 checks with its counters);
 - the same again after Restart level.
 
-The public interface, whether a branch that is off in the scene file is kept, and the loading decision of #908 are left to #908.
+The public interface remains a design decision for #908.
 
 **The fixture stays.** The part that is turned on is the light and what glows, not the lamp's model. If the fetched lamp's glow is part of the material of its whole model, the level gives the lamp a separate glowing part. The pull request that makes the Archive records which.
 
-**How a lamp names its lever.** Issue #911 asks for a `Lever` with a list of the entities it powers, and for a `PoweredLight` with "its light when on". This requirement deviates from both, on purpose:
+**How a lamp names its lever.** Issue #911 asks for a `Lever` with a list of the entities it powers, and for a `PoweredLight` with "its light when on". The maintainer accepted one reference per target and the light component on the lamp itself.
 
 - The description of component types has no kind for a list of entities ([ADR-0028](../../decisions/ADR-0028-game-types-in-the-editor.md): "a list of entities ... not kinds yet"). So each target names its lever: the lamp's `PoweredLight` and the powered door each hold one `EntityRef` to the lever, as a `PressurePlate` names its door. The lamps can stay under `Lighting` and the doors under `Gameplay` ([REQ-DEMO-003](REQ-DEMO-003.md)).
 - The light when on is the lamp's own light component (criterion 1), which the editor already sets. It is not a copy in `PoweredLight`.

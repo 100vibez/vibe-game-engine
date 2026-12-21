@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-285 |
 | Area | Editor |
 | Priority | Low |
-| Status | Proposed |
-| Source | Issue #782, left from #753 (pull request #781); ADR-0073, consequence "The autosave still writes its copies on the interface thread" |
+| Status | Accepted |
+| Source | Issue #782, left from #753 (pull request #781); ADR-0073, consequence "The autosave still writes its copies on the interface thread", [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/782#issuecomment-7897067086) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -74,7 +74,7 @@ The following `req_editor_285_*` tests are planned, in a new test file next to `
 
 ## Notes
 
-At acceptance, amend the following:
+Before implementation, amend the following:
 
 - [REQ-EDITOR-046](REQ-EDITOR-046.md):
   - its statement says that a round starts only when autosave is on and the editor is not in play mode, that a round that started before Play may end during it (criterion 11), and that the copies are written off the interface thread;
@@ -83,7 +83,7 @@ At acceptance, amend the following:
 - [REQ-EDITOR-051](REQ-EDITOR-051.md), criterion 1: Save Project removes the copies of the scenes it writes.
 - ADR-0073: its consequence "The autosave still writes its copies on the interface thread" names this requirement.
 
-If [REQ-EDITOR-276](REQ-EDITOR-276.md) is accepted, a copy renamed with its scene follows criteria 6 and 7: a round that began before the rename leaves no copy at the old name.
+Under [REQ-EDITOR-276](REQ-EDITOR-276.md), a copy renamed with its scene follows criteria 6 and 7: a round that began before the rename leaves no copy at the old name.
 
 The wait of Save and Open Project is not changed. Both keep half a second (`QUIET_TIME`, REQ-EDITOR-191, REQ-EDITOR-192) until a comparison gives evidence. That comparison is planned, accepted and then run:
 

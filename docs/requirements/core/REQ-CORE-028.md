@@ -5,8 +5,8 @@
 | ID | REQ-CORE-028 |
 | Area | Core |
 | Priority | High |
-| Status | Proposed |
-| Source | [Issue #908](https://github.com/100vibez/vibe-game-engine/issues/908), demo milestone M3, gap G13 |
+| Status | Accepted |
+| Source | [Issue #908](https://github.com/100vibez/vibe-game-engine/issues/908), demo milestone M3, gap G13, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/908#issuecomment-7897068653) |
 | Crates | `vibe-core`, `vibe-engine`, `vibe-scene`, `vibe-renderer`, `vibe-physics`, `vibe-physics-2d`, `vibe-audio`, `vibe-editor` |
 
 ## Requirement
@@ -79,8 +79,8 @@ A switch outside the branch needs to find it again while it is off.
    A pending stop prevents even a brief restart. Otherwise resume a retained voice at its saved position, start a
    ready sound from the beginning or report its failure. Preserve explicit
    pause. Stopped and finished plays stay ended. Suspension itself never ends
-   a play or schedules removal. If the proposed REQ-AUDIO-013 in
-   [#948](https://github.com/100vibez/vibe-game-engine/issues/948) is adopted,
+   a play or schedules removal. Under REQ-AUDIO-013
+   ([#948](https://github.com/100vibez/vibe-game-engine/issues/948)),
    distinguish displacement from natural completion. Defer opt-in removal until
    the outcome has been readable for a full active Update after return.
 7. **Existing editor and scene behaviour.** Unchecking Enabled in the Inspector excludes that branch
@@ -142,7 +142,7 @@ commands, revision, device, raw counts and timings together under
 
 ## Notes
 
-High priority is proposed because the Archive depends on this behaviour.
+The Archive depends on this behaviour.
 No new interface is available from this proposal. The public API and how to
 skip inactive lamps before per-lamp extraction work are G3 decisions.
 
@@ -152,11 +152,11 @@ must ignore inactive occupants without waiting for an exit event. A fresh start
 on return lets it detect the overlap again.
 
 The [loading scope decision](https://github.com/100vibez/vibe-game-engine/issues/908#issuecomment-7880871243)
-keeps branches disabled in the scene file out of the world. It does not accept
-this requirement or a public API.
+keeps branches disabled in the scene file out of the world. The initial inactive
+state of a loaded branch is distinct from later requests. It prevents even a single lit frame before power.
 
 Before finalizing the design, check the [Archive power switch](https://github.com/100vibez/vibe-game-engine/issues/911).
-Can a game start an already loaded lamp branch off before its first frame?
+Start an already loaded lamp branch off before its first frame.
 Trace the first load and a level entered during play. Check for light or shadow work,
 sound samples and physics events before the lever is used. Then check that the lamps
 return in sequence with their original identities. Compare memory use, first-frame

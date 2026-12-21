@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-297 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1033 |
+| Status | Accepted |
+| Source | Issue #1033, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1033#issuecomment-7897071343) |
 | Crates | `vibe-editor`, `vibe-audio` |
 
 ## Requirement

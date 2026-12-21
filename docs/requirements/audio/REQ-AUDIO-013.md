@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-013 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #948, platformer sounds in #928 (PR #953), ADR-0027 |
+| Status | Accepted |
+| Source | Issue #948, platformer sounds in #928 (PR #953), ADR-0027, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/948#issuecomment-7897069468) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
 ## Requirement
@@ -41,10 +41,10 @@ Add `req_audio_013_*` tests in a new `completion.rs` under `crates/vibe-audio/te
 
 ## Notes
 
-The [failure cleanup decision](https://github.com/100vibez/vibe-game-engine/issues/948#issuecomment-7880802241) covers unavailable output, failed loads, refusal and displacement. Cleanup on explicit stop, cancelled waits and unexpected loop exhaustion, and the precedence of replay and replacement, remain proposals for G2.
+The [failure cleanup decision](https://github.com/100vibez/vibe-game-engine/issues/948#issuecomment-7880802241) covers unavailable output, failed loads, refusal and displacement. The same opt-in cleanup window applies to explicit stop, a cancelled wait and unexpected loop exhaustion. Replay or replacement supersedes pending cleanup. Settle whole-piece music completion with #939.
 
 The current WAV and Vorbis decoders can return end of input for corrupt or truncated data without reporting a mid-stream error. Such a one-shot can only be classified as natural completion. This outcome does not guarantee file integrity.
 
-For [#908](https://github.com/100vibez/vibe-game-engine/issues/908#issuecomment-7880871243), REQ-CORE-028 is reserved. Runtime deactivation is future work. Deactivation alone must never end a play or trigger removal. Keep disabled scene branches omitted at load time. When activation is supported, cover an initially inactive spawned entity and suspension through a parent. Defer playback, load results and cleanup while inactive. Test play and stop requests before applying pending results on reactivation, preserve explicit pause and allow a full active update before removal. These checks belong with #908.
+For [#908](https://github.com/100vibez/vibe-game-engine/issues/908#issuecomment-7880871243), REQ-CORE-028 is Accepted. Runtime deactivation is future work. Deactivation alone must never end a play or trigger removal. Keep disabled scene branches omitted at load time. When activation is supported, cover an initially inactive spawned entity and suspension through a parent. Defer playback, load results and cleanup while inactive. Test play and stop requests before applying pending results on reactivation, preserve explicit pause and allow a full active update before removal. These checks belong with #908.
 
 Keep the playback, scene defaults, waiting and admission rules of [REQ-AUDIO-001](REQ-AUDIO-001.md), [004](REQ-AUDIO-004.md), [005](REQ-AUDIO-005.md), [007](REQ-AUDIO-007.md), [011](REQ-AUDIO-011.md) and [012](REQ-AUDIO-012.md). The public interface, source setting and scene encoding require an accepted G3 decision before implementation. Platformer and demo adoption are separate.

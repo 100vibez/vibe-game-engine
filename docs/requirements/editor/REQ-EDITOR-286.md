@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-286 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1032, third editor review |
+| Status | Accepted |
+| Source | Issue #1032, third editor review, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1032#issuecomment-7897070772) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -37,8 +37,10 @@ Planned `req_editor_286_*` tests in `crates/vibe-editor/tests/viewport_tools`, u
 
 ## Notes
 
+A stack under the gizmo pivot has no badge. Reach it through Window > Viewport markers or F8.
+
 At `7e714a48`, `crates/vibe-editor/src/shell/viewport/markers/mod.rs` paints far to near and dims at the centre to 40%. Picking in `pick.rs` compares depth. The marker list does not reserve the rectangles painted later by `overlays`. The coordinates above come from scene transforms and the orthographic lens. The original review crops were unavailable for this proposal. #1149 changes only the Hierarchy fixture and picture. Its separate seven-marker control is evidence of coincident projections, not a reproduction of the review views.
 
-At acceptance reconcile REQ-EDITOR-024, 053, 071, 140 (actual control bounds and gaps), 147, 149, 157 (criterion 3 on edge membership and list-only access, replace criterion 6's dimming at the centre), 158 and the Window menu and shortcut documentation. Preserve REQ-EDITOR-140, 143 and 148 control and camera behavior and REQ-EDITOR-250 and 273 during Play, including any accepted #1096 strip. Review ADR-0053 and ADR-0101 at G3 before changing public marker reporting or depth sampling. The current 64-marker depth budget must not cap list membership.
+Before implementation, reconcile REQ-EDITOR-024, 053, 071, 140 (actual control bounds and gaps), 147, 149, 157 (criterion 3 on edge membership and list-only access, replace criterion 6's dimming at the centre), 158 and the Window menu and shortcut documentation. Preserve REQ-EDITOR-140, 143 and 148 control and camera behavior and REQ-EDITOR-250 and 273 during Play, including the strip of REQ-EDITOR-278. Review ADR-0053 and ADR-0101 at G3 before changing public marker reporting or depth sampling. The current 64-marker depth budget must not cap list membership.
 
-Separate candidate membership from the number of painted targets in the Courtyard tests. At the base the default test expects three lamps and Exit despite REQ-EDITOR-149 criterion 6 saying four lamps and Exit. Top expects ten entities. Account for #1141 adding ArcadeProbes in Top if integrated. Inspect affected editor pictures at implementation, including `viewport_gizmos_menu.png`, `viewport_move_gizmo.png`, `hierarchy_states.png` and `environment_courtyard_fog.png`. Keep the demo's pinned game pictures independent of editor overlays.
+Separate candidate membership from the number of painted targets in the Courtyard tests. At the base the default test expects three lamps and Exit despite REQ-EDITOR-149 criterion 6 saying four lamps and Exit. Top expects ten entities. Account for ArcadeProbes in Top (#1141). Inspect affected editor pictures at implementation, including `viewport_gizmos_menu.png`, `viewport_move_gizmo.png`, `hierarchy_states.png` and `environment_courtyard_fog.png`. Keep the demo's pinned game pictures independent of editor overlays.

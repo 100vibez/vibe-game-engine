@@ -37,4 +37,6 @@ Tests in `crates/vibe-engine/tests/recorded_input.rs`, with games put together b
 
 ## Notes
 
+[REQ-INPUT-020](REQ-INPUT-020.md) defines a separate mode for loads. Compare runs by game step across different loading delays. Waiting frames can differ without changing the game-step reports or milestones. The ordinary mode is unchanged.
+
 The same state on every machine needs, besides this, that the systems of the game and the physics give the same numbers on every machine for the same input and the same steps. Rapier does this between machines of the same kind of processor; between kinds (x86 and ARM) only with its feature `enhanced-determinism`, which the engine does not turn on (issue #600, decided by the maintainer; see [ADR-0031](../../decisions/ADR-0031-recorded-input.md), "Processors of another kind"). That is why criterion 4 promises the steps of a level and not the same numbers: a playthrough test checks what the run reaches, with room for a run that differs in the last bits, and does not compare positions with values from another machine. A recording that misses a step on another kind of processor is made again with a wider margin (a longer walk, a later act), not with the same numbers.

@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-294 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1033 |
+| Status | Accepted |
+| Source | Issue #1033, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1033#issuecomment-7897071343) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -32,4 +32,4 @@ Planned `req_editor_294_*` tests with `egui_kittest` in `crates/vibe-editor/test
 
 ## Notes
 
-At acceptance add full-name disclosure on hover and keyboard focus to the folder-tree line in `docs/editor/design.md`, Assets, alongside the full-width Hierarchy-style rows. This extends REQ-EDITOR-134. REQ-EDITOR-118 governs the Hierarchy, where Up and Down select and Right and Left expand or collapse branches or move selection. This proposal assigns no new arrow-key behavior to Assets. Disclosure must not consume those navigation keys. Keep the existing width range and default. Grid and List file labels retain their own rules under REQ-EDITOR-131 and REQ-EDITOR-132.
+Before implementation, add full-name disclosure on hover and keyboard focus to the folder-tree line in `docs/editor/design.md`, Assets, alongside the full-width Hierarchy-style rows. This extends REQ-EDITOR-134. REQ-EDITOR-118 governs the Hierarchy, where Up and Down select and Right and Left expand or collapse branches or move selection. This proposal assigns no new arrow-key behavior to Assets. Disclosure must not consume those navigation keys. Keep the existing width range and default. Grid and List file labels retain their own rules under REQ-EDITOR-131 and REQ-EDITOR-132.

@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-028 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #980, step 6 and the maintainer's verdict in [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), study #973 |
+| Status | Accepted |
+| Source | Issue #980, step 6 and the maintainer's verdict in [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), study #973, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/980#issuecomment-7897073282) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
 ## Requirement
@@ -38,5 +38,5 @@ Render without a device at 48 kHz. Use seed 1 unless stated. Read event times, l
 
 ## Notes
 
-- The shared voice path depends on #978 (Proposed). Apply its buffer, glide and lifetime rules to water at acceptance. The device thread computes the sounds under ADR-0124. G3 chooses names, test access and how to expose the controls. The game supplies fill so a different vessel need not fill in six seconds.
+- The shared voice path depends on #978 (Accepted). Apply its buffer, glide and lifetime rules to water during implementation. The device thread computes the sounds under ADR-0124. G3 chooses names, test access and how to expose the controls. The game supplies fill so a different vessel need not fill in six seconds.
 - The prototype adds a tiled room to drips. For the listening comparison drive pouring flow from zero to full over the first 0.25 s as in the example. Compare dry drops separately and label the room difference when listening. A general reverberator belongs to #981. Contact splashes use REQ-AUDIO-027. Rain remains #978 and the Inspector #983.

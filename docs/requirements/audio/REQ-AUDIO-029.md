@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-029 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #980, step 6 of [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), study #973 |
+| Status | Accepted |
+| Source | Issue #980, step 6 of [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), study #973, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/980#issuecomment-7897073282) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
 ## Requirement
@@ -36,5 +36,5 @@ Render without a device at 48 kHz, seed 1 unless stated. Planned tests:
 
 ## Notes
 
-- The shared voice path depends on #978 (Proposed). Apply its buffer, glide and lifetime rules to fire at acceptance. The device thread computes the sounds under ADR-0124. G3 chooses names and how tests read the layers and events. The Inspector is #983.
+- The shared voice path depends on #978 (Accepted). Apply its buffer, glide and lifetime rules to fire during implementation. The device thread computes the sounds under ADR-0124. G3 chooses names and how tests read the layers and events. The Inspector is #983.
 - Size as a relative level is a proposal. Changing crackle density or spectrum with size would change the model the maintainer heard. Compare that separately if requested. No simulated fire or recording is needed.

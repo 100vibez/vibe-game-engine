@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-016 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)) |
+| Status | Accepted |
+| Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/911#issuecomment-7897068969) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -94,7 +94,7 @@ The checks marked "headless" run without a window, a GPU or fetched content. Tho
 
 ## Notes
 
-**The limit of the time.** Milestone M4 of the roadmap sets the limits of each level's time per frame, from what shipped engines reach on the same machines. Criterion 9 only measures. A time before the power does not show that unlit lamps cost nothing. That is REQ-CORE-028 (proposed under #908), criterion 4, which #908 checks with counters of the renderer.
+**The limit of the time.** Milestone M4 of the roadmap sets the limits of each level's time per frame, from what shipped engines reach on the same machines. Criterion 9 only measures. A time before the power does not show that unlit lamps cost nothing. That is REQ-CORE-028 (#908), criterion 4, which #908 checks with counters of the renderer.
 
 **The chain of the route.** The points are only marks for the order of the lamps and for the tests. They draw nothing, and the editor shows them as children in the Hierarchy.
 
@@ -108,6 +108,6 @@ The checks marked "headless" run without a window, a GPU or fetched content. Tho
 
 - The scene change, its frame budget, Restart level and Main menu are REQ-DEMO-005 (proposed under #909).
 - The sounds of the lever and the lamps, and the ambience of the Archive, are REQ-DEMO-006 and REQ-DEMO-007 (proposed under #910). Their tests run in the Archive once it exists.
-- The lamps that start unlit and light while the game runs need #908 (REQ-CORE-028, proposed). See [REQ-DEMO-014](REQ-DEMO-014.md), Notes.
+- The lamps that start unlit and light while the game runs need #908 (REQ-CORE-028, Accepted). See [REQ-DEMO-014](REQ-DEMO-014.md), Notes.
 - The whole game in one recording and a picture of each level are #913.
 - The lever and the lamps are [REQ-DEMO-014](REQ-DEMO-014.md), and the plates [REQ-DEMO-015](REQ-DEMO-015.md).

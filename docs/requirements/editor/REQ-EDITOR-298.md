@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-298 |
 | Area | Editor |
 | Priority | Low |
-| Status | Proposed |
-| Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145 |
+| Status | Accepted |
+| Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/705#issuecomment-7897071976) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -41,7 +41,7 @@ The design of the editor names Unlit and Wireframe in the view mode. REQ-EDITOR-
 
 ## Notes
 
-At acceptance, these amendments are made explicitly:
+The following amendments are pending before implementation.
 
 - REQ-EDITOR-145, the requirement and criterion 1: the modes are Lit, Unlit, Wireframe, Depth, Shadow Cascades and Overdraw.
 - REQ-EDITOR-145, Notes: "The design names Unlit and Wireframe too…" is replaced by a reference to this requirement.

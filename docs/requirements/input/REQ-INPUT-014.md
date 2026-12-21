@@ -34,3 +34,7 @@ Unit tests in `crates/vibe-input/src/recording.rs`, and tests in `crates/vibe-in
 | 2 | `req_input_014_the_file_names_each_report_and_puts_a_frame_on_a_line`, which compares the whole text |
 | 3 | `req_input_014_a_missing_file_is_missing` |
 | 4 | `req_input_014_a_text_that_is_not_a_recording_is_refused`, with ten texts |
+
+## Notes
+
+[REQ-INPUT-020](REQ-INPUT-020.md) defines a separate mode for loads. The file also records the mode and ordered waits with their step, destination and occurrence. Ordinary playback rejects this file. The ordinary mode is unchanged.

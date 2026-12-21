@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-287 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | [Issue #675](https://github.com/100vibez/vibe-game-engine/issues/675) |
+| Status | Accepted |
+| Source | [Issue #675](https://github.com/100vibez/vibe-game-engine/issues/675), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/675#issuecomment-7897066752) |
 | Crates | `vibe-editor`, `vibe-renderer` |
 
 ## Requirement

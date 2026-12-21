@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-291 |
 | Area | Editor |
 | Priority | High |
-| Status | Proposed |
-| Source | Issue #861; ADR-0076, step 4 |
+| Status | Accepted |
+| Source | Issue #861; ADR-0076, step 4, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/861#issuecomment-7897066130) |
 | Crates | `vibe-editor`, `vibe-engine` |
 
 ## Requirement

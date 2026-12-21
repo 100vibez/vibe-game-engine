@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-013 |
 | Area | Demo |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #820, found in #795 |
+| Status | Accepted |
+| Source | Issue #820, found in #795, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/820#issuecomment-7897072286) |
 | Crates | `scripts/fetch_demo_content.py` (demo tooling) |
 
 ## Requirement

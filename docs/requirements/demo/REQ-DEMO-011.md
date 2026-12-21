@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-011 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)) |
+| Status | Accepted |
+| Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/912#issuecomment-7897068020) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -29,7 +29,7 @@ The end scene belongs to #913, which depends on this level. So this requirement 
    - `demo/project/Content/Scenes/Tower.vscene` is made and saved in the editor. When the editor opens the saved scene again, it is the same scene.
    - Its entities are grouped as [REQ-DEMO-003](REQ-DEMO-003.md) asks.
    - Its content is fetched by the fetch script, at its size in metres ([ADR-0041](../../decisions/ADR-0041-textures-at-their-size.md)), with its authors in `CREDITS.md`.
-2. **The last switch.** At the top, using the switch makes exactly one request to change to `Content/Scenes/End.vscene`, the end scene that #913 names. The request goes through the scene change of REQ-DEMO-005 (proposed under #909). A second use, while that change is pending or after it, makes no second request.
+2. **The last switch.** At the top, using the switch makes exactly one request to change to the end scene with the resolved content key `Scenes/End.vscene`. The request goes through the scene change of REQ-DEMO-005 (proposed under #909). A second use, while that change is pending or after it, makes no second request.
 3. **The far view.**
    - **Kept pictures.** `demo/game/tests/pictures.rs` keeps two pictures of the Tower from fixed views: one at the summit, looking out over the earlier levels, and one at the start of the climb. That test draws without a window, with a camera it places in code (`draw`), which is not the player's view. Both pictures are compared with the limits the test already uses.
    - **In the running game.** The same two views are also looked at in the game itself:
@@ -52,7 +52,7 @@ The end scene belongs to #913, which depends on this level. So this requirement 
 | Criterion | Test or check |
 |---|---|
 | 1 | `demo/game/tests/levels.rs`, as for the other levels, checks the Tower's groups, sizes and content. `python3 scripts/fetch_demo_content.py --check-credits` passes. The pull request that makes the Tower records the editor's commands used, and a check that opens the saved scene in the editor again and compares it |
-| 2 | Test `req_demo_011_the_last_switch_asks_once_for_the_end_scene` in `demo/game/tests/pieces.rs`, with a fixture that stands for the end scene and counts the requests. The real handover to the end scene is checked by #913 |
+| 2 | Test `req_demo_011_the_last_switch_asks_once_for_the_end_scene` in `demo/game/tests/pieces.rs`, with a fixture that stands for the end scene. Assert the resolved key `Scenes/End.vscene` and exactly one change request even after a second use. The real handover to the end scene is checked by #913 |
 | 3 | `demo/game/tests/pictures.rs`, with the views `tower_start` and `tower_top`, run with a GPU on fetched content. The pull request records the two captures from the running game under `VIBE_DEMO_VIEW`: the environment variables, the frame, the build and the steps, and the inspection of both views, including the earlier levels in the summit view |
 | 4 | `demo/game/tests/playthrough.rs`, with `demo/game/tests/recordings/tower.json`, made from the acts as `courtyard.json` is, with the ordered checks of criterion 4 |
 | 5 | The route tests of REQ-DEMO-005 (proposed under #909), once the Archive and the Tower exist |
@@ -66,4 +66,4 @@ The end scene belongs to #913, which depends on this level. So this requirement 
 - The sounds of the level belong to REQ-DEMO-006 and REQ-DEMO-007, proposed under #910.
 - The platform and the stack are [REQ-DEMO-009](REQ-DEMO-009.md) and [REQ-DEMO-010](REQ-DEMO-010.md).
 
-**The destination.** `Content/Scenes/End.vscene` is the name that #913 gives the end scene. If #913 names it otherwise, this criterion follows that name.
+**The destination.** The scene is `Content/Scenes/End.vscene`. The request uses the key relative to the content root.

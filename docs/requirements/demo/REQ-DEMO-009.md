@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-009 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)) |
+| Status | Accepted |
+| Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/912#issuecomment-7897068020) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -68,6 +68,6 @@ Level 3 of the demo, the Tower, is climbed partly by riding a moving platform. T
 - **1.0 m/s:** above about 1.2 m/s at 60 Hz, the same measurements showed the character overlapping a rising platform.
 - **5 %** is a proposed margin.
 
-**Alternative route.** The route could go round in a loop instead of back and forth. Back and forth is proposed because a stop at each end needs no return path.
+**Alternative route.** The route could go round in a loop instead of back and forth. The route goes back and forth because a stop at each end needs no return path.
 
 **Related.** The change of scene at the top is [REQ-DEMO-011](REQ-DEMO-011.md).

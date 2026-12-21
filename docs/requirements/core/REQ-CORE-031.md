@@ -5,8 +5,8 @@
 | ID | REQ-CORE-031 |
 | Area | Core |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1008; ADR-0130, option 1.2 in its second form |
+| Status | Accepted |
+| Source | Issue #1008; ADR-0130, option 1.2 in its second form, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1008#issuecomment-7897071645) |
 | Crates | `vibe-engine` |
 
 ## Requirement
@@ -60,7 +60,7 @@ The pictures are compared with a frame drawn by a scene camera at the same place
 
 The editor's side is REQ-EDITOR-295.
 
-At acceptance, REQ-CORE-027, criterion 1, is amended explicitly to read: "The view of a frame is that of the camera that drew it, in pixels of the frame: the editor's camera while the editor gives one (REQ-CORE-031), else the active camera of the game's world when the frame was drawn; without either it is none."
+Before implementation, amend REQ-CORE-027 criterion 1 to read as follows. "The view of a frame is that of the camera that drew it, in pixels of the frame: the editor's camera while the editor gives one (REQ-CORE-031), else the active camera of the game's world when the frame was drawn; without either it is none."
 
 Left to G3:
 
@@ -68,7 +68,4 @@ Left to G3:
 - the version of the channel. #861 (REQ-CORE-029, REQ-CORE-030) also adds to the channel; neither fixes a version number for the other, and each pull request takes the next number when it is merged;
 - how the renderer is given the camera without touching the world.
 
-Questions for the maintainer at acceptance:
-
-- whether exposure should instead follow the editor's camera (criterion 3);
-- whether a game may opt in to knowing that it is seen from the editor's camera. It does not, here.
+Exposure follows the game's camera. The game has no opt-in to detect the editor's camera and keeps its own view for gameplay.
