@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-052 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #714, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/714#issuecomment-7897067484) |
 | Crates | `vibe-engine` |
 
@@ -29,13 +29,13 @@ A read can fail temporarily. Today a failed cell stays empty until the world clo
 
 ## Verification
 
-Planned windowless tests in `crates/vibe-engine/tests/world_retry.rs`, each for content without a layer and for a named layer, using small packs. Follow the tests in `world_loading.rs` and `world_layers_on.rs` for holding reads and `open_world.rs` for counting log entries. The gate in `town_pack/yard.rs` only holds reads. Add a test reader that can fail a selected entry, return damaged bytes or serve its original content on demand.
+Windowless tests in `crates/vibe-engine/tests/world_retry.rs` use the switchable reader in `crates/vibe-engine/tests/world_retry/reader.rs` to hold reads, return errors or damaged bytes and serve the original entry again.
 
-- **1–3** — `req_scene_052_one_failure`: fail one entry, count reads and error logs across frames, travel and layer switches. Check immediate answers for duplicate, missing, stale and inapplicable requests. Compare other cells, layers at the same coordinates and a second open world.
-- **4–5** — `req_scene_052_when_wanted`: check cell, layer and world before the next frame, during a held read and after release. Move the load point before the check, test both distance boundaries, remove the point, disable and re-enable a layer, and close before the check.
-- **5–7** — `req_scene_052_fresh_attempt`: fail a read, return invalid bytes, then supply the original entry on successive requests. Count one error per failure. Check read order and thread, one unit per frame at zero budget, final handle, IDs and readiness. Separately force a later unit to fail spawning as in `world_parts.rs` and check rollback and another attempt.
-- **6** — `req_scene_052_dropped_attempt`: leave removal range, switch off a layer or close during a held retry. Deliver the stale result after a new load was requested. Check entities and IDs also when dropped after the first unit.
+- **1–3** — `req_scene_052_one_failure`, `req_scene_052_only_the_named_content` and `req_scene_052_text_has_no_cells` check error persistence, logging, refusal and isolation across layers and worlds.
+- **4–5** — `req_scene_052_game_system_retries_before_the_next_check`, `req_scene_052_when_wanted` and `req_scene_052_off_layer` check immediate readiness, the next frame, distance boundaries, absent load points, close before the check and disabled layers.
+- **5–7** — `req_scene_052_fresh_attempt` and `req_scene_052_nearest_first` check background reads, ordering, frame budgets, damaged bytes, spawn rollback, error counts, IDs and the final spawn handle.
+- **6** — `req_scene_052_dropped_attempt` and `req_scene_052_close_or_disable_during_retry` check removal, layer changes and reopening while a result is delayed.
 
 ## Notes
 
-Before implementation, reconcile [REQ-SCENE-037](REQ-SCENE-037.md) criteria 10–11 and its no-retry note, and the layer and readiness notes of [REQ-SCENE-038](REQ-SCENE-038.md). Retain [REQ-SCENE-039](REQ-SCENE-039.md) loading rules and [REQ-SCENE-041](REQ-SCENE-041.md) memory bounds. Retrying does not replace the pack, reopen the always loaded part or retry a text scene. Design review determines the public interface and how to distinguish refusal reasons. Implementation must update the descriptions of `Worlds` and `CellState::Failed` that rule out retries.
+ADR-0143 defines `Worlds::retry_cell` and its return values. [REQ-SCENE-037](REQ-SCENE-037.md) criteria 10–11 and [REQ-SCENE-038](REQ-SCENE-038.md) describe readiness and layer state after a retry. The [REQ-SCENE-039](REQ-SCENE-039.md) loading rules and [REQ-SCENE-041](REQ-SCENE-041.md) memory bounds still apply. Retrying does not replace the pack, reopen the always loaded part or retry a text scene.
