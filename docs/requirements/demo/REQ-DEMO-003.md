@@ -19,8 +19,8 @@ A review of the demo found its levels read as a blockout: 55 boxes on a grid, on
 
 ## Acceptance criteria
 
-1. The entities without a parent of `Courtyard.vscene` and `Room.vscene` are exactly `Floor`, `Gameplay`, `Lighting`, `Props` and `Walls`, and none of them has a component.
-2. The player, the box, the plate, the gate, the exit and the ledge of the courtyard, and the player and the exit of the room, are under `Gameplay`, and each has a collider of a box, capsule, sphere or cylinder.
+1. The entities without a parent of `Courtyard.vscene`, `Room.vscene` and `Archive.vscene` are exactly `Floor`, `Gameplay`, `Lighting`, `Props` and `Walls`, and none of them has a component.
+2. The player, the box, the plate, the gate, the exit and the ledge of the courtyard, the player and the exit of the room, and the player, both boxes, both plates, the gate, the lever, the powered door and the exit of the Archive are under `Gameplay`, and each has a collider of a box, capsule, sphere or cylinder.
 3. `scripts/fetch_demo_content.json` gives each material the size of its pictures (`metres`), and each material of a level with the mapping `Box` and a fetched picture repeats once in that many metres.
 
 ## Verification

@@ -11,6 +11,9 @@
 //! cargo test -p vibe-demo --test levels -- --ignored
 //! ```
 
+#[path = "levels/archive.rs"]
+mod archive;
+
 use std::path::{Path, PathBuf};
 
 use vibe_demo::{game, FETCHED_CONTENT, PROJECT_FOLDER};
@@ -18,9 +21,10 @@ use vibe_engine::assets::project::Project;
 use vibe_engine::scene::{EntityData, SceneDocument};
 
 /// The levels of the demo, by their files in the project.
-const LEVELS: [&str; 2] = [
+const LEVELS: [&str; 3] = [
     "Content/Scenes/Courtyard.vscene",
     "Content/Scenes/Room.vscene",
+    "Content/Scenes/Archive.vscene",
 ];
 
 /// The manifest of the fetched content, which lists each file by its path in the folder of
@@ -96,12 +100,26 @@ const GROUPS: [&str; 5] = ["Floor", "Gameplay", "Lighting", "Props", "Walls"];
 
 /// The pieces of the puzzles of each level, whose colliders are primitives so that the
 /// playthrough is the same with and without the fetched content.
-const PIECES: [(&str, &[&str]); 2] = [
+const PIECES: [(&str, &[&str]); 3] = [
     (
         LEVELS[0],
         &["Box", "Exit", "Gate", "Ledge", "Plate", "Player"],
     ),
     (LEVELS[1], &["Exit", "Player"]),
+    (
+        LEVELS[2],
+        &[
+            "Player",
+            "Exit",
+            "BoxLeft",
+            "BoxRight",
+            "PlateLeft",
+            "PlateRight",
+            "Gate",
+            "Lever",
+            "PowerDoor",
+        ],
+    ),
 ];
 
 /// A level, read as the game reads it.
