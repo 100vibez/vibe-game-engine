@@ -125,6 +125,7 @@ impl EditorSession {
                 .map_err(|e| io::Error::other(e.to_string()))
         };
         writes.push(FileWrite::with(file, Box::new(write_descriptor)));
+        self.keep_view();
         self.remember_open_scenes();
         let kind = SaveKind::Project {
             scenes,
@@ -300,7 +301,7 @@ impl EditorSession {
         };
         scene.saved_as(path.to_path_buf(), save.revision);
         let name = scene.display_name().to_owned();
-        self.keep_mode_of_saved(save.tab_id, path);
+        self.keep_tab_view(save.tab_id);
         name
     }
 

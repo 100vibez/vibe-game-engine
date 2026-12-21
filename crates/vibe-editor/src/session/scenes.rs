@@ -64,6 +64,7 @@ impl EditorSession {
         if self.refused_in_play("create a scene") {
             return;
         }
+        self.keep_view();
         let scene = self.scenes.new_scene_with(fill);
         let name = scene.display_name().to_string();
         self.reset_cameras();
@@ -72,13 +73,14 @@ impl EditorSession {
 
     /// Opens a scene file, or activates it when it is already open.
     ///
-    /// A scene that was not open is first seen from its active camera, when it has one
+    /// A scene without a kept view is first seen from its active camera, when it has one
     /// (REQ-EDITOR-170). Returns `true` when the scene is now the active one. Refused in play
     /// mode; a notice says so.
     pub fn open_scene(&mut self, path: &Path) -> bool {
         if self.refused_in_play("open a scene") {
             return false;
         }
+        self.keep_view();
         let was_open = self.scenes.find_by_path(path).is_some();
         match self.scenes.open_scene(path) {
             Ok((_, scene)) => {
@@ -92,9 +94,9 @@ impl EditorSession {
                 self.add_recent_file(&path_str);
                 self.look_for_autosave(tab_id);
                 if !was_open {
-                    self.open_in_its_mode(tab_id);
-                    self.look_from_scene_camera();
+                    self.open_in_its_mode();
                 }
+                self.show_tab(false);
                 true
             }
             Err(e) => {
@@ -108,7 +110,18 @@ impl EditorSession {
     ///
     /// Refused in play mode, which belongs to the scene it started in.
     pub fn activate_scene(&mut self, tab_id: u64) -> bool {
-        self.play_state.is_editing() && self.scenes.set_active_by_tab_id(tab_id)
+        if !self.play_state.is_editing() {
+            return false;
+        }
+        if self.active_tab_id() == Some(tab_id) {
+            return true;
+        }
+        self.keep_view();
+        if !self.scenes.set_active_by_tab_id(tab_id) {
+            return false;
+        }
+        self.show_tab(false);
+        true
     }
 
     /// Closes the open scene `tab_id` without saving it. Returns `true` when it was closed.
@@ -122,9 +135,14 @@ impl EditorSession {
         let Some(index) = self.scenes.find_by_tab_id(tab_id) else {
             return false;
         };
+        let active = self.active_tab_id() == Some(tab_id);
+        self.keep_tab_view(tab_id);
         let Some(scene) = self.scenes.close_scene(index) else {
             return false;
         };
+        if active {
+            self.show_tab(false);
+        }
         // The user saved the scene or chose not to: its autosaved copy has no use.
         if let Some(path) = scene.path() {
             autosave::remove_copy(path);
