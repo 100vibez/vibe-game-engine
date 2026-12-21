@@ -216,6 +216,18 @@ pub fn run(app: &mut App, count: u32) {
     run_frames(app, count, 1);
 }
 
+/// Runs frames of `steps` fixed steps until `done`, at most `frames` of them; fails if it is
+/// not done by then.
+pub fn run_until(app: &mut App, (frames, steps): (u32, u32), done: impl Fn(&App) -> bool) {
+    for _ in 0..frames {
+        if done(app) {
+            return;
+        }
+        run_frames(app, 1, steps);
+    }
+    assert!(done(app), "not done after {frames} frames");
+}
+
 /// The steps taken so far.
 pub fn taken(app: &App) -> Vec<Footstep> {
     let taken = &app.world().resource::<Taken>().0;

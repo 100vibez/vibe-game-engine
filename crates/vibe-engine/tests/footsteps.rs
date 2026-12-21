@@ -3,5 +3,7 @@
 
 #[path = "footsteps/common.rs"]
 mod common;
+#[path = "footsteps/landing.rs"]
+mod landing;
 #[path = "footsteps/walking.rs"]
 mod walking;

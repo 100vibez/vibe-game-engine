@@ -150,16 +150,16 @@ fn req_audio_025_only_the_distance_moved_counts() {
 fn req_audio_025_the_feet_alternate() {
     let (mut app, character) = on_a_floor(0.7);
     walk(&mut app, character, Vec3::X * 1.4);
-    while taken_by(&app, character).len() < 3 {
-        run(&mut app, 1);
-    }
+    run_until(&mut app, (300, 1), |app| {
+        taken_by(app, character).len() >= 3
+    });
     jump(&mut app, character);
-    while !taken_by(&app, character).iter().any(|step| step.landing) {
-        run(&mut app, 1);
-    }
-    while taken_by(&app, character).len() < 6 {
-        run(&mut app, 1);
-    }
+    run_until(&mut app, (300, 1), |app| {
+        taken_by(app, character).iter().any(|step| step.landing)
+    });
+    run_until(&mut app, (300, 1), |app| {
+        taken_by(app, character).len() >= 6
+    });
     let steps = taken_by(&app, character);
     let kinds: Vec<(bool, Foot)> = steps.iter().map(|step| (step.landing, step.foot)).collect();
     let (first, second) = (Foot::First, Foot::Second);
