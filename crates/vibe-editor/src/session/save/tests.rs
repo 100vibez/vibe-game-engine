@@ -3,7 +3,7 @@
 //! chooses the order in which they end.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -62,22 +62,27 @@ fn held_save(session: &mut EditorSession, file: &Path, gate: &Arc<Gate>, now: In
     );
 }
 
-#[test]
-fn req_editor_285_a_save_that_ends_during_a_round_restarts_the_interval_at_its_end() {
-    let dir = tempfile::tempdir().expect("a folder");
-    let mut session = EditorSession::with_preferences_path(dir.path().join("preferences.json"));
+/// A session with autosave on, an interval of 60 seconds, and a scene saved at `start` in
+/// `folder/level.vscene` with a change since. Gives the session and the file.
+fn changed_scene(folder: &Path, start: Instant) -> (EditorSession, PathBuf) {
+    let mut session = EditorSession::with_preferences_path(folder.join("preferences.json"));
     session.preferences.auto_save = true;
     session.preferences.auto_save_interval_secs = 60;
     session.new_scene();
     session.create_entity("Cube");
-    let file = dir.path().join("level.vscene");
+    let file = folder.join("level.vscene");
+    let saved = session.save_active_scene_as(&file, start);
+    assert_eq!(saved, SaveOutcome::Saved);
+    session.create_entity("Cone");
+    (session, file)
+}
+
+#[test]
+fn req_editor_285_a_save_that_ends_during_a_round_restarts_the_interval_at_its_end() {
+    let dir = tempfile::tempdir().expect("a folder");
     let start = Instant::now();
     let at = |secs| start + Duration::from_secs(secs);
-    assert_eq!(
-        session.save_active_scene_as(&file, at(0)),
-        SaveOutcome::Saved
-    );
-    session.create_entity("Cone");
+    let (mut session, file) = changed_scene(dir.path(), at(0));
 
     // A Save asked for at 59 is held; the round of 60 starts and is held too.
     let save_disk = Arc::new(Gate::default());
