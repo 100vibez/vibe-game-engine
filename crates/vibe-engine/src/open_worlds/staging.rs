@@ -118,12 +118,7 @@ impl Staging {
         {
             return Advance::Wait;
         }
-        let leaving = replaced_handles(world, request);
-        let gone = |entity: Entity| {
-            let scene = world.get::<InScene>(entity);
-            scene.is_some_and(|scene| leaving.contains(&scene.0))
-        };
-        if let Some(clash) = SceneSpawner::live_clash(world, &self.ids, gone) {
+        if let Some(clash) = self.clash(world, request) {
             return Advance::Fail(clash);
         }
         for root in &self.roots {
@@ -132,6 +127,18 @@ impl Staging {
         self.step = Step::TurningOn;
         frame_trace::note(world, TraceEvent::AssetsReady(request));
         Advance::Wait
+    }
+
+    /// An id of the change that an entity has that stays after the handover: one that is
+    /// not of a scene that the change removes. Checked when the roots are turned on, and
+    /// again at the handover before anything is removed, for what came in between.
+    pub fn clash(&self, world: &World, request: SceneRequest) -> Option<SceneError> {
+        let leaving = replaced_handles(world, request);
+        let gone = |entity: Entity| {
+            let scene = world.get::<InScene>(entity);
+            scene.is_some_and(|scene| leaving.contains(&scene.0))
+        };
+        SceneSpawner::live_clash(world, &self.ids, gone)
     }
 
     /// The handover, after the old scenes are removed: the ids become live and the marks go.

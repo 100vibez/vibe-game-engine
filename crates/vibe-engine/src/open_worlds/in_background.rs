@@ -251,10 +251,36 @@ impl Worlds {
         fail(world, request, Arc::new(error));
     }
 
+    /// Drops the scenes asked for before `request` that are still on their way: a change
+    /// that waits for its assets can be overtaken by a later one, which then stays alone.
+    fn drop_earlier(&mut self, world: &mut World, request: SceneRequest) {
+        let earlier: Vec<SceneRequest> = self
+            .scenes
+            .keys()
+            .filter(|r| **r < request)
+            .copied()
+            .collect();
+        for dropped in earlier {
+            if let Some(mut scene) = self.scenes.remove(&dropped) {
+                scene.part.remove(world);
+            }
+            if let Some(mut scenes) = world.get_resource_mut::<Scenes>() {
+                scenes.forget(dropped);
+            }
+        }
+    }
+
     fn hand_over(&mut self, world: &mut World, request: SceneRequest, spawn: SceneHandle) {
         let Some(mut scene) = self.scenes.remove(&request) else {
             return;
         };
+        // Nothing is removed before it is sure that the ids of the change can be live.
+        if let Some(clash) = scene.staging.as_ref().and_then(|s| s.clash(world, request)) {
+            scene.part.remove(world);
+            fail(world, request, Arc::new(clash));
+            return;
+        }
+        self.drop_earlier(world, request);
         remove_scenes_before(world, request);
         let staging = scene.staging.take();
         if let Some(Err(error)) = staging.map(|staging| staging.hand_over(world, spawn)) {
@@ -268,11 +294,8 @@ impl Worlds {
     }
 }
 
-/// Removes every scene that was asked for before `request`, whose scene is a change of
-/// scene and is loaded now.
-///
-/// Each of them is loaded or has ended: scenes are read in the order of their requests,
-/// and their units are put in that order, so none of them is on its way still.
+/// Removes every scene that was asked for before `request` and is loaded now. Those still
+/// on their way were dropped just before ([`Worlds::drop_earlier`]).
 fn remove_scenes_before(world: &mut World, request: SceneRequest) {
     if let Some(mut scenes) = world.remove_resource::<Scenes>() {
         scenes.remove_loaded_before(world, request);

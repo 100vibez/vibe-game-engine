@@ -39,6 +39,12 @@ impl Scenes {
         })
     }
 
+    /// Notes that a request still in the background was dropped by a later change.
+    pub(crate) fn forget(&mut self, request: SceneRequest) {
+        self.entries.remove(&request);
+        self.states.insert(request, SceneState::Removed);
+    }
+
     pub(super) fn replacing(&self) -> Vec<SceneRequest> {
         let mut loaded = self.loaded();
         loaded.extend(self.draining().map(|(id, _)| id));
