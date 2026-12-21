@@ -380,12 +380,15 @@ fn req_editor_287_the_actions_reach_a_game_in_the_viewport() {
 #[test]
 fn req_editor_287_locked_scene_takes_priority() {
     let dir = TempDir::new().expect("folder");
-    let mut s = session_playing_with(&dir, Some(GAME));
+    let mut s = session_playing_with(&dir, Some("program_that_plays"));
     s.add_sun();
     s.preferences.play.in_window = true;
-    // The test program writes events to disk, it never creates a window.
+    // The Viewport stub exits without a channel. This windowless stub stays in Play.
     assert!(s.play());
+    wait_until(&mut s, super::plays);
+    assert!(!s.scene_editable());
     let mut h = crate::picture_sun::environment(s);
     crate::picture_sun::unavailable(&h, "Scene editing is locked");
+    assert!(!h.state().session.scene_editable());
     assert!(h.state_mut().session.stop());
 }
