@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use glam::Vec3;
-use vibe_engine::audio::{AudioOutput, AudioOutputKind, AudioSettings, StepSound};
+use vibe_engine::audio::{AudioOutput, AudioOutputKind, AudioSettings, AudioSystems, StepSound};
 use vibe_engine::core::{Clock, FixedTime};
 use vibe_engine::ecs::EventReader;
 use vibe_engine::physics::{
@@ -74,7 +74,11 @@ fn listen(
 /// 1/60 s, and a listener at `ear` that looks along -z. The clock stands still until [`run`]
 /// moves it.
 pub fn world_with(voices: usize, ear: Vec3) -> App {
-    let files = Files::default();
+    world_of(&Files::default(), voices, ear)
+}
+
+/// The same with the files of a test.
+pub fn world_of(files: &Files, voices: usize, ear: Vec3) -> App {
     for (name, text) in [
         (
             GRAVEL,
@@ -118,7 +122,7 @@ pub fn world_with(voices: usize, ear: Vec3) -> App {
     app.insert_resource(Taken::default());
     app.insert_resource(Started::default());
     app.insert_resource(Frames::default());
-    app.add_system_in(Phase::Derive, listen);
+    app.add_system_in(Phase::Derive, listen.after(AudioSystems));
     let place = Transform::from_position(ear);
     app.world_mut().spawn((
         AudioListener::default(),
