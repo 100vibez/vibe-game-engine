@@ -11,7 +11,7 @@
 use std::time::Duration;
 
 use vibe_assets::{
-    AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfScene, Handle, HdrImage,
+    AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle, HdrImage, Model,
 };
 use vibe_audio::{Sound, SoundDescription, StreamedSound};
 use vibe_core::ecs::{Resource, World};
@@ -112,7 +112,7 @@ fn is_done(world: &World, named: Named) -> bool {
         state.is_some_and(|state| state.is_loaded() || state.is_failed())
     }
     match named {
-        Named::Model(id) => done::<GltfScene>(world, id),
+        Named::Model(id) => done::<Model>(world, id),
         Named::Image(id) => done::<EncodedImage>(world, id),
         Named::Sky(id) => done::<HdrImage>(world, id),
         Named::Sound(id) => done::<Sound>(world, id),

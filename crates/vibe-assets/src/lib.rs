@@ -46,7 +46,7 @@
 //! ## Asset Loaders
 //!
 //! Built-in loaders for common formats:
-//! - GLTF/GLB 3D models ([`GltfLoader`])
+//! - 3D models ([`Model`], read by [`read_model`]); glTF and GLB files by [`GltfLoader`]
 //! - Textures: PNG, JPG, WebP ([`TextureLoader`])
 //! - HDR environment maps ([`HdrLoader`])
 //! - Equirectangular to cubemap conversion ([`equirect_to_cubemap`])
@@ -82,7 +82,7 @@
 //! | [`vmeta`] | Sidecar metadata files |
 //! | [`guid`] | Persistent asset identifiers |
 //! | [`AssetUri`] | Asset URI parsing |
-//! | [`gltf_loader`] | GLTF/GLB model loading |
+//! | [`gltf_loader`] | The reader of glTF and GLB files |
 //! | [`texture`] | Texture loading |
 //! | [`hdr`] | HDR image loading |
 //! | [`equirect`] | Equirectangular to cubemap conversion |
@@ -97,6 +97,7 @@ mod handle;
 pub mod hdr;
 pub mod index;
 mod load_state;
+mod model;
 mod names;
 pub mod pack;
 mod pack_build;
@@ -120,15 +121,16 @@ pub mod vmeta;
 // Re-exports
 pub use encoded_image::EncodedImage;
 pub use equirect::{equirect_to_cubemap, CubeFace, Cubemap};
-pub use gltf_loader::{
-    GltfAlphaMode, GltfError, GltfLoader, GltfMaterial, GltfMesh, GltfPrimitive, GltfScene,
-    GltfTexture,
-};
+pub use gltf_loader::GltfLoader;
 pub use guid::AssetGuid;
 pub use handle::{AssetId, Handle, HandleUntyped};
 pub use hdr::{HdrError, HdrImage, HdrLoader};
 pub use index::{IndexEntry, IndexHeader, IndexReader, IndexWriter, INDEX_MAGIC, INDEX_VERSION};
 pub use load_state::LoadState;
+pub use model::{
+    read_model, AlphaMode, MeshInModel, MeshPart, Model, ModelError, ModelMaterial, ModelNode,
+    ModelTexture, MODEL_FORM_VERSION,
+};
 pub use names::AssetNames;
 pub use pack::{
     ChunkHeader, CodecError, CompressionCodec, PackError, PackHeader, PackReader, PackWriter,
@@ -136,6 +138,7 @@ pub use pack::{
 };
 pub use pack_build::{
     build_asset_pack, build_asset_pack_files, guid_of_name, AssetPackError, AssetPackReport,
+    LeftOut,
 };
 pub use packer::{PackResult, Packer, PackerConfig};
 pub use path::{AssetMeta, AssetPath, AssetType, AssetTypeId};

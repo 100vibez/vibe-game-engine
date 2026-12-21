@@ -1,6 +1,6 @@
 //! The texture of a model's material, made ready for the thumbnail shader.
 
-use vibe_assets::gltf_loader::GltfTexture;
+use vibe_assets::ModelTexture;
 
 use super::MeshThumbnailRenderer;
 
@@ -10,7 +10,7 @@ impl MeshThumbnailRenderer {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        gltf_texture: &GltfTexture,
+        gltf_texture: &ModelTexture,
     ) -> Option<wgpu::BindGroup> {
         // Decode image data
         let img = match gltf_texture.decode() {

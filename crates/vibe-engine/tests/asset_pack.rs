@@ -13,7 +13,7 @@ use std::thread::{self, ThreadId};
 use std::time::Duration;
 
 use asset_files::*;
-use vibe_engine::assets::{build_asset_pack, AssetRoot, GltfScene, HdrImage};
+use vibe_engine::assets::{build_asset_pack, AssetRoot, HdrImage, Model};
 use vibe_engine::ecs::{EventReader, ResMut};
 use vibe_engine::prelude::*;
 use vibe_engine::resource;
@@ -74,8 +74,8 @@ fn req_asset_013_every_asset_is_read_from_the_pack_and_no_file_of_the_root() {
 
     settle(&mut app);
 
-    let models = app.world().resource::<Assets<GltfScene>>();
-    let model = handle::<GltfScene>(&app, MODEL);
+    let models = app.world().resource::<Assets<Model>>();
+    let model = handle::<Model>(&app, MODEL);
     assert_eq!(models.get(&model).map(|scene| scene.meshes.len()), Some(1));
     let images = app.world().resource::<Assets<EncodedImage>>();
     let size = |name: &str| {

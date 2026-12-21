@@ -34,7 +34,7 @@ Tests named `req_asset_011_*` in `vibe-engine`, with a reader that counts and a 
 
 ### As built (issue #406)
 
-The resource `AssetHolds` holds an asset: `hold` takes the table of names and a name, and gives the handle. The type of the handle says which kind of asset the name is: `GltfScene` for a model, `EncodedImage` for a picture of a material, `HdrImage` for a sky picture. `end` takes the handle and ends one hold. `count` gives the number of holds of a handle.
+The resource `AssetHolds` holds an asset: `hold` takes the table of names and a name, and gives the handle. The type of the handle says which kind of asset the name is: `Model` for a model, `EncodedImage` for a picture of a material, `HdrImage` for a sky picture. `end` takes the handle and ends one hold. `count` gives the number of holds of a handle.
 
 A hold is a use of REQ-ASSET-010. The engine counts new holds and ended holds in the phase `Derive`, before it loads, so a held asset starts to load in the frame of the hold. A model that is held is loaded with the pictures of its file. The renderer makes its copies when the first entity uses the asset, not at the hold.
 

@@ -1,12 +1,12 @@
 //! Tests of the conversion from file to engine materials.
 
 use super::*;
-use vibe_assets::gltf_loader::GltfTexture;
+use vibe_assets::ModelTexture;
 
 // REQ-RND-009, criterion 2
 #[test]
 fn values_of_a_file_are_used_as_they_are() {
-    let source = GltfMaterial {
+    let source = ModelMaterial {
         base_color: [0.1, 0.2, 0.3, 0.4],
         metallic: 0.5,
         roughness: 0.6,
@@ -23,7 +23,7 @@ fn values_of_a_file_are_used_as_they_are() {
 // REQ-RND-059, criteria 1 and 2
 #[test]
 fn the_glow_is_the_colour_times_the_strength_times_the_luminance_of_the_file() {
-    let source = GltfMaterial {
+    let source = ModelMaterial {
         emissive: [1.0, 0.5, 0.25],
         emissive_strength: 100.0,
         ..Default::default()
@@ -33,14 +33,14 @@ fn the_glow_is_the_colour_times_the_strength_times_the_luminance_of_the_file() {
     let emitted = material.emissive * material.emissive_intensity;
     assert_eq!(emitted, Vec3::new(68_300.0, 34_150.0, 17_075.0));
 
-    let (material, _) = to_material(&GltfMaterial::default(), 683.0, |_, _, _| None);
+    let (material, _) = to_material(&ModelMaterial::default(), 683.0, |_, _, _| None);
     assert_eq!(material.emissive * material.emissive_intensity, Vec3::ZERO);
 }
 
 // REQ-RND-009, criterion 3
 #[test]
 fn a_part_without_a_material_uses_the_default_of_gltf() {
-    let (material, _) = to_material(&GltfMaterial::default(), 1.0, |_, _, _| None);
+    let (material, _) = to_material(&ModelMaterial::default(), 1.0, |_, _, _| None);
     assert_eq!(material.base_color, Vec4::ONE);
     assert_eq!((material.metallic, material.roughness), (1.0, 1.0));
     assert_eq!(material.emissive, Vec3::ZERO);
@@ -49,11 +49,11 @@ fn a_part_without_a_material_uses_the_default_of_gltf() {
 // REQ-RND-010, criteria 3 and 5
 #[test]
 fn each_image_is_loaded_once_for_each_use() {
-    let texture = |image_index| GltfTexture {
+    let texture = |image_index| ModelTexture {
         image_index,
         ..Default::default()
     };
-    let scene = GltfScene {
+    let scene = ModelData {
         nodes: vec![],
         meshes: vec![],
         materials: vec![],
@@ -62,7 +62,7 @@ fn each_image_is_loaded_once_for_each_use() {
         picture_settings: Default::default(),
         emissive_luminance: 1.0,
     };
-    let material = GltfMaterial {
+    let material = ModelMaterial {
         base_color_texture_index: Some(0),
         emissive_texture_index: Some(1),
         normal_texture_index: Some(1),

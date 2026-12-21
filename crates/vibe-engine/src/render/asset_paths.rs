@@ -10,7 +10,7 @@
 //! handle that the table of names gives for the text, so it is the one in the handle
 //! components of REQ-ASSET-003.
 
-use vibe_assets::{AssetId, AssetNames, AssetRoot, GltfScene, HdrImage, Texture};
+use vibe_assets::{AssetId, AssetNames, AssetRoot, HdrImage, Model, Texture};
 use vibe_core::ecs::World;
 use vibe_renderer::{Material, MeshSource, Skybox, TextLook};
 use vibe_text::FontFile;
@@ -30,7 +30,7 @@ pub(crate) type TextureIds = [Option<AssetId>; 5];
 /// The handle of the model that a mesh source names.
 pub(super) fn model_id(names: &mut AssetNames, source: &MeshSource) -> Option<AssetId> {
     match source {
-        MeshSource::Asset(path) => Some(names.handle::<GltfScene>(path).id()),
+        MeshSource::Asset(path) => Some(names.handle::<Model>(path).id()),
         MeshSource::Primitive(_) => None,
     }
 }
@@ -197,7 +197,7 @@ mod tests {
         let scene = extract_scene_data(&mut world, (1, 1));
         let names = world.get_resource::<AssetNames>().expect("the table");
 
-        let hero = names.find::<GltfScene>("models/hero.glb").map(|h| h.id());
+        let hero = names.find::<Model>("models/hero.glb").map(|h| h.id());
         let models: Vec<_> = scene.entities.iter().map(|entity| entity.model).collect();
         assert!(hero.is_some());
         assert_eq!(models.iter().filter(|model| **model == hero).count(), 2);

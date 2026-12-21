@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use glam::{Mat3, Mat4, Vec2, Vec3};
-use vibe_assets::gltf_loader::{GltfPrimitive, GltfScene};
+use vibe_assets::{MeshPart, Model};
 use vibe_renderer::vertex::Vertex;
 use vibe_renderer::{GpuMesh, MeshData, PrimitiveType};
 
@@ -27,11 +27,11 @@ impl MeshCache {
 
 /// Merges everything that uses the same material, by the index of the material
 /// in the file.
-pub(super) fn merge_by_material(scene: &GltfScene) -> BTreeMap<Option<usize>, MeshData> {
+pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<Option<usize>, MeshData> {
     let mut merged = BTreeMap::new();
     for node in &scene.nodes {
         let transform = Mat4::from_cols_array_2d(&node.transform);
-        for primitive in &scene.meshes[node.mesh_index].primitives {
+        for primitive in &scene.meshes[node.mesh_index].parts {
             let mesh = merged
                 .entry(primitive.material_index)
                 .or_insert_with(|| MeshData {
@@ -44,7 +44,7 @@ pub(super) fn merge_by_material(scene: &GltfScene) -> BTreeMap<Option<usize>, Me
     merged
 }
 
-fn append_primitive(merged: &mut MeshData, primitive: &GltfPrimitive, transform: Mat4) {
+fn append_primitive(merged: &mut MeshData, primitive: &MeshPart, transform: Mat4) {
     let positions: Vec<Vec3> = primitive
         .positions
         .iter()

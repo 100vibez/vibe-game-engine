@@ -1,0 +1,59 @@
+//! What a glTF file has that a model does not carry (REQ-ASSET-018, criterion 8).
+
+use std::collections::BTreeSet;
+
+use gltf::mesh::Mode;
+use gltf::Semantic;
+
+/// The extensions that the reader takes into a model.
+const READ: [&str; 2] = [
+    "KHR_materials_emissive_strength",
+    "KHR_materials_transmission",
+];
+
+/// What the file of `document` has that the reader leaves out of the model, each as a short
+/// line such as `animations: 2`, in a fixed order.
+pub(super) fn of(document: &gltf::Document) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut count = |count: usize, what: &str| {
+        if count > 0 {
+            found.push(format!("{what}: {count}"));
+        }
+    };
+    count(document.animations().count(), "animations");
+    count(document.skins().count(), "skins");
+    count(document.cameras().count(), "cameras");
+    count(
+        document.scenes().count().saturating_sub(1),
+        "scenes besides the one read",
+    );
+    let parts = || document.meshes().flat_map(|mesh| mesh.primitives());
+    count(
+        parts().filter(|p| p.morph_targets().len() > 0).count(),
+        "mesh parts with morph targets",
+    );
+    let not_triangles = parts().filter(|p| p.mode() != Mode::Triangles).count();
+    count(not_triangles, "mesh parts that are not lists of triangles");
+    let attributes: BTreeSet<String> = parts()
+        .flat_map(|part| part.attributes().map(|(semantic, _)| semantic))
+        .filter(|s| {
+            !matches!(
+                s,
+                Semantic::Positions | Semantic::Normals | Semantic::TexCoords(0)
+            )
+        })
+        .map(|semantic| semantic.to_string())
+        .collect();
+    if !attributes.is_empty() {
+        let names: Vec<_> = attributes.into_iter().collect();
+        found.push(format!("vertex attributes: {}", names.join(", ")));
+    }
+    let extensions: Vec<_> = document
+        .extensions_used()
+        .filter(|name| !READ.contains(name))
+        .collect();
+    if !extensions.is_empty() {
+        found.push(format!("extensions: {}", extensions.join(", ")));
+    }
+    found
+}

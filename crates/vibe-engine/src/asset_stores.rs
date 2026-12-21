@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use vibe_assets::{
-    AssetId, Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid,
+    AssetId, Assets, EncodedImage, Handle, HdrImage, LoadState, Model, Sheet, TileGrid,
 };
 use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::World;
@@ -26,7 +26,7 @@ pub(crate) enum Found<T> {
 /// The stores of a world, as the renderer reads them.
 #[derive(Clone, Copy)]
 pub(crate) struct Stores<'a> {
-    models: Option<&'a Assets<GltfScene>>,
+    models: Option<&'a Assets<Model>>,
     images: Option<&'a Assets<EncodedImage>>,
     skies: Option<&'a Assets<HdrImage>>,
     fonts: Option<&'a Assets<FontFile>>,
@@ -49,7 +49,7 @@ impl<'a> Stores<'a> {
     /// [`Self::with_sheets`], [`Self::with_tiles`], [`Self::with_surfaces`] and
     /// [`Self::with_descriptions`].
     pub fn new(
-        models: &'a Assets<GltfScene>,
+        models: &'a Assets<Model>,
         images: &'a Assets<EncodedImage>,
         skies: &'a Assets<HdrImage>,
         fonts: &'a Assets<FontFile>,
@@ -128,7 +128,7 @@ impl<'a> Stores<'a> {
     }
 
     /// A model.
-    pub fn model(&self, id: AssetId) -> Found<&'a GltfScene> {
+    pub fn model(&self, id: AssetId) -> Found<&'a Model> {
         find(self.models, id)
     }
 
@@ -178,7 +178,7 @@ impl<'a> Stores<'a> {
     }
 
     /// A loaded model, to give to a thread. Nothing is copied.
-    pub fn shared_model(&self, id: AssetId) -> Option<Arc<GltfScene>> {
+    pub fn shared_model(&self, id: AssetId) -> Option<Arc<Model>> {
         self.models?.share(id)
     }
 

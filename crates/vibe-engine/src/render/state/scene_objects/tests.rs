@@ -5,8 +5,8 @@ use std::io::Cursor;
 use std::time::Duration;
 
 use glam::Mat4;
-use vibe_assets::gltf_loader::{GltfMesh, GltfNode, GltfPrimitive};
-use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, HdrImage};
+use vibe_assets::{AssetNames, Assets, EncodedImage, HdrImage, Model};
+use vibe_assets::{MeshInModel, MeshPart, ModelNode};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
@@ -18,23 +18,23 @@ use crate::render::extraction::extract_scene_data;
 use crate::render::test_gpu::headless;
 use crate::render::TextureSettings;
 
-fn triangle() -> GltfScene {
-    let primitive = GltfPrimitive {
+fn triangle() -> Model {
+    let primitive = MeshPart {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         normals: None,
         uvs: None,
         indices: Some(vec![0, 1, 2]),
         material_index: None,
     };
-    let mesh = GltfMesh {
+    let mesh = MeshInModel {
         name: None,
-        primitives: vec![primitive],
+        parts: vec![primitive],
     };
-    let node = GltfNode {
+    let node = ModelNode {
         mesh_index: 0,
         transform: Mat4::IDENTITY.to_cols_array_2d(),
     };
-    GltfScene {
+    Model {
         nodes: vec![node],
         meshes: vec![mesh],
         materials: Vec::new(),
@@ -104,9 +104,9 @@ fn req_asset_005_an_asset_that_is_loaded_later_is_drawn_from_then_on() {
     assert!(state.copies.waits.is_waiting());
 
     let names = world.resource::<AssetNames>();
-    let model = names.find::<GltfScene>("late.gltf").expect("a handle");
+    let model = names.find::<Model>("late.gltf").expect("a handle");
     let image = names.find::<EncodedImage>("late.png").expect("a handle");
-    let mut models = Assets::<GltfScene>::default();
+    let mut models = Assets::<Model>::default();
     models.insert_with_id(model.id(), triangle());
     world.insert_resource(models);
     let after_model = update(&mut state, &mut world);
@@ -143,8 +143,8 @@ fn req_asset_009_a_frame_takes_one_finished_copy_with_a_budget_of_zero() {
     // The handles are made when the world is read. Every asset is loaded before a frame.
     extract_scene_data(&mut world, (1, 1));
     let names = world.resource::<AssetNames>();
-    let model = names.find::<GltfScene>("now.gltf").expect("a handle");
-    let mut models = Assets::<GltfScene>::default();
+    let model = names.find::<Model>("now.gltf").expect("a handle");
+    let mut models = Assets::<Model>::default();
     models.insert_with_id(model.id(), triangle());
     let mut images = Assets::<EncodedImage>::default();
     for name in pictures {

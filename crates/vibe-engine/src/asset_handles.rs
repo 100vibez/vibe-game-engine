@@ -16,7 +16,7 @@ pub use sprite::{SpriteAnimationAssets, SpriteAssets};
 pub use surface::SurfaceAssets;
 pub use tiles::TileLayerAssets;
 
-use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, Handle, HdrImage, Sheet, TileGrid};
+use vibe_assets::{AssetNames, Assets, EncodedImage, Handle, HdrImage, Model, Sheet, TileGrid};
 use vibe_audio::{
     AudioSource, AudioSystems, Sound, SoundDescription, StreamedSound, Surface, SurfaceSounds,
 };
@@ -49,14 +49,14 @@ use crate::tile_layer::TileLayer;
 /// primitive shape has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MeshAssets {
-    model: Handle<GltfScene>,
+    model: Handle<Model>,
 }
 vibe_core::component!(MeshAssets);
 
 impl MeshAssets {
     /// The model.
     #[must_use]
-    pub fn model(&self) -> Handle<GltfScene> {
+    pub fn model(&self) -> Handle<Model> {
         self.model
     }
 }
@@ -67,14 +67,14 @@ impl MeshAssets {
 /// from the model that the `Mesh` of the entity draws has none: [`MeshAssets`] has it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColliderAssets {
-    model: Handle<GltfScene>,
+    model: Handle<Model>,
 }
 vibe_core::component!(ColliderAssets);
 
 impl ColliderAssets {
     /// The model.
     #[must_use]
-    pub fn model(&self) -> Handle<GltfScene> {
+    pub fn model(&self) -> Handle<Model> {
         self.model
     }
 }
@@ -376,7 +376,7 @@ fn derive_handles<T: NamesAssets>(
 /// The table of names, the stores, the events and the notes of the systems.
 fn insert_resources(app: &mut App) {
     app.insert_resource(AssetNames::default());
-    app.insert_resource(Assets::<GltfScene>::default());
+    app.insert_resource(Assets::<Model>::default());
     app.insert_resource(Assets::<EncodedImage>::default());
     app.insert_resource(Assets::<HdrImage>::default());
     app.insert_resource(Assets::<FontFile>::default());
@@ -401,7 +401,7 @@ fn insert_resources(app: &mut App) {
 /// systems that derive the handle components, count the uses of the assets, load them, mark
 /// the entities and remove the assets that nothing uses.
 ///
-/// The stores are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for
+/// The stores are the resources `Assets<Model>` for models, `Assets<EncodedImage>` for
 /// the pictures of materials and sprites, `Assets<HdrImage>` for sky pictures,
 /// `Assets<FontFile>` for fonts, `Assets<Sound>` and `Assets<StreamedSound>` for sounds,
 /// `Assets<SoundDescription>` for `.vsound` files, `Assets<Sheet>` for sheets,

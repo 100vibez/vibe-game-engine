@@ -1,6 +1,6 @@
 //! The marks on entities whose assets are not all loaded (REQ-ASSET-007).
 
-use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid};
+use vibe_assets::{Assets, EncodedImage, Handle, HdrImage, LoadState, Model, Sheet, TileGrid};
 use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Commands, Entity, Query, Res, ResMut, With};
 use vibe_text::FontFile;
@@ -55,7 +55,7 @@ type Marked<'a> = (
 
 /// The stores that the states are read from.
 type Stores<'w> = (
-    Res<'w, Assets<GltfScene>>,
+    Res<'w, Assets<Model>>,
     Res<'w, Assets<EncodedImage>>,
     Res<'w, Assets<HdrImage>>,
     Res<'w, Assets<FontFile>>,

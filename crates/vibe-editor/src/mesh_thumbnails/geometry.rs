@@ -3,7 +3,7 @@
 use glam::camera::rh::proj::directx;
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec2, Vec3};
-use vibe_assets::gltf_loader::{GltfAlphaMode, GltfPrimitive, GltfScene};
+use vibe_assets::{AlphaMode, MeshPart, Model};
 use vibe_renderer::mesh::MeshData;
 use vibe_renderer::vertex::Vertex;
 
@@ -206,7 +206,7 @@ impl MeshThumbnailRenderer {
         Some(proj * view)
     }
 
-    pub(super) fn primitive_to_mesh_data(primitive: &GltfPrimitive) -> MeshData {
+    pub(super) fn primitive_to_mesh_data(primitive: &MeshPart) -> MeshData {
         let num_vertices = primitive.positions.len();
 
         log::debug!(
@@ -241,7 +241,7 @@ impl MeshThumbnailRenderer {
     }
 
     /// Gets the material color and texture index for a primitive.
-    pub(super) fn material_of(scene: &GltfScene, material_index: Option<usize>) -> Look {
+    pub(super) fn material_of(scene: &Model, material_index: Option<usize>) -> Look {
         let material = material_index.and_then(|index| scene.materials.get(index));
         let Some(material) = material else {
             return Look {
@@ -251,8 +251,8 @@ impl MeshThumbnailRenderer {
             };
         };
         let alpha_cutoff = match material.alpha_mode {
-            GltfAlphaMode::Mask { cutoff } => cutoff,
-            GltfAlphaMode::Opaque | GltfAlphaMode::Blend => 0.0,
+            AlphaMode::Mask { cutoff } => cutoff,
+            AlphaMode::Opaque | AlphaMode::Blend => 0.0,
         };
         Look {
             base_color: material.base_color,

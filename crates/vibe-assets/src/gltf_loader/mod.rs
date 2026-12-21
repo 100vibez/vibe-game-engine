@@ -1,106 +1,26 @@
-//! GLTF model loading functionality.
+//! The reader of glTF and GLB files: the one code that names the format (REQ-ASSET-017).
 //!
-//! Provides structures and loaders for parsing GLTF and GLB files,
-//! extracting mesh data, materials, and embedded textures.
+//! It reads a file into a [`Model`], with mesh data, materials and the pictures inside the
+//! file. It runs in the build step, in the editor and in a game without a pack.
 
 mod buffers;
 mod inspection;
 pub use inspection::InspectedModel;
+mod left_out;
 mod materials;
 
 use std::path::Path;
-use thiserror::Error;
 
+use crate::model::{MeshInModel, MeshPart, Model, ModelError, ModelNode};
 use crate::{AssetReader, PictureSettings};
 
-pub use materials::{
-    emissive_luminance, GltfAlphaMode, GltfMaterial, GltfTexture, BLENDER_EMISSIVE_LUMINANCE,
-    GLTF_EMISSIVE_LUMINANCE,
-};
+pub use materials::{emissive_luminance, BLENDER_EMISSIVE_LUMINANCE, GLTF_EMISSIVE_LUMINANCE};
 
-/// Error type for GLTF loading operations.
-#[derive(Debug, Error)]
-pub enum GltfError {
-    /// IO error while reading file.
-    #[error("IO error: {0}")]
-    IoError(#[from] std::io::Error),
-
-    /// GLTF parsing failed.
-    #[error("Parse error: {0}")]
-    ParseError(String),
-
-    /// Required data is missing from the GLTF file.
-    #[error("Missing data: {0}")]
-    MissingData(String),
-
-    /// Unsupported GLTF feature encountered.
-    #[error("Unsupported feature: {0}")]
-    UnsupportedFeature(String),
-}
-
-/// A single primitive within a GLTF mesh.
-#[derive(Debug, Clone)]
-pub struct GltfPrimitive {
-    /// Vertex positions.
-    pub positions: Vec<[f32; 3]>,
-
-    /// Vertex normals (optional).
-    pub normals: Option<Vec<[f32; 3]>>,
-
-    /// Texture coordinates (UV mapping, optional).
-    pub uvs: Option<Vec<[f32; 2]>>,
-
-    /// Index buffer for indexed rendering (optional).
-    pub indices: Option<Vec<u32>>,
-
-    /// Index of the material to use for this primitive.
-    pub material_index: Option<usize>,
-}
-
-/// A mesh loaded from a GLTF file.
-#[derive(Debug, Clone)]
-pub struct GltfMesh {
-    /// Optional name of the mesh.
-    pub name: Option<String>,
-
-    /// Primitives that make up this mesh.
-    pub primitives: Vec<GltfPrimitive>,
-}
-
-/// A mesh placed in the scene of a GLTF file.
-#[derive(Debug, Clone, PartialEq)]
-pub struct GltfNode {
-    /// Index into [`GltfScene::meshes`].
-    pub mesh_index: usize,
-
-    /// Column-major transform relative to the file's origin.
-    pub transform: [[f32; 4]; 4],
-}
-
-/// The complete scene loaded from a GLTF file.
-#[derive(Debug, Clone)]
-pub struct GltfScene {
-    /// Placed meshes of the default scene, with parent transforms applied.
-    pub nodes: Vec<GltfNode>,
-
-    /// All meshes in the scene.
-    pub meshes: Vec<GltfMesh>,
-
-    /// All materials in the scene.
-    pub materials: Vec<GltfMaterial>,
-
-    /// All textures in the scene.
-    pub textures: Vec<GltfTexture>,
-
-    /// How textures are made from the pictures inside the file and read. The loader gives the
-    /// defaults. The engine sets what the import settings of the file say.
-    pub picture_settings: PictureSettings,
-
-    /// The luminance in cd/m² of an emissive value of 1 in this file: the emissive colour
-    /// times the strength of a material times this is the luminance of its glow. The loader
-    /// gives the value of the program that wrote the file ([`emissive_luminance`]). The engine
-    /// sets what the import settings of the file say (REQ-RND-059).
-    pub emissive_luminance: f32,
+#[cfg(test)]
+thread_local! {
+    /// How often the reader read a file on this thread, for the tests that a game with a pack
+    /// does not call it (REQ-ASSET-018, criterion 2).
+    pub(crate) static CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// GLTF file loader.
@@ -115,8 +35,8 @@ impl GltfLoader {
     ///
     /// # Returns
     ///
-    /// A `GltfScene` containing all loaded meshes, materials, and textures.
-    pub fn load_from_bytes(bytes: &[u8]) -> Result<GltfScene, GltfError> {
+    /// A `Model` containing all loaded meshes, materials, and textures.
+    pub fn load_from_bytes(bytes: &[u8]) -> Result<Model, ModelError> {
         // Detect if this is GLB (binary) or GLTF (JSON)
         if bytes.len() >= 4 && &bytes[0..4] == b"glTF" {
             Self::load_glb_from_bytes(bytes)
@@ -133,27 +53,51 @@ impl GltfLoader {
     ///
     /// # Returns
     ///
-    /// A `GltfScene` containing all loaded meshes, materials, and textures.
-    pub fn load_from_file(path: impl AsRef<Path>) -> Result<GltfScene, GltfError> {
+    /// A `Model` containing all loaded meshes, materials, and textures.
+    pub fn load_from_file(path: impl AsRef<Path>) -> Result<Model, ModelError> {
         Self::load_with(&AssetReader::default(), path)
     }
 
     /// Loads a GLTF or GLB file, and reads it through `reader` (REQ-ASSET-004).
     ///
     /// Buffers in separate files are read through `reader`, too. Images in separate files
-    /// are read later, by [`GltfTexture::encoded_with`].
+    /// are read later, by [`ModelTexture::encoded_with`](crate::ModelTexture::encoded_with).
     ///
     /// # Errors
     ///
     /// Returns an error if the file or one of its buffers cannot be read, or if it is not
     /// a valid GLTF file.
-    pub fn load_with(reader: &AssetReader, path: impl AsRef<Path>) -> Result<GltfScene, GltfError> {
+    pub fn load_with(reader: &AssetReader, path: impl AsRef<Path>) -> Result<Model, ModelError> {
         let path = path.as_ref();
-        let bytes = reader.read(path)?;
+        Self::load_bytes_with(reader, path, &reader.read(path)?)
+    }
+
+    /// Loads the GLTF or GLB file `path` whose bytes are `bytes`, as [`Self::load_with`] does.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::load_with`].
+    pub fn load_bytes_with(
+        reader: &AssetReader,
+        path: &Path,
+        bytes: &[u8],
+    ) -> Result<Model, ModelError> {
+        Self::read_for_pack(reader, path, bytes).map(|(model, _)| model)
+    }
+
+    /// Loads the file `path`, whose bytes are `bytes`, for the build step, and names what the
+    /// file has that a [`Model`] does not carry (REQ-ASSET-018, criterion 8).
+    pub(crate) fn read_for_pack(
+        reader: &AssetReader,
+        path: &Path,
+        bytes: &[u8],
+    ) -> Result<(Model, Vec<String>), ModelError> {
         let gltf =
-            gltf::Gltf::from_slice(&bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
+            gltf::Gltf::from_slice(bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
+        let left_out = left_out::of(&gltf.document);
         let buffers = buffers::read(&gltf.document, gltf.blob, path.parent(), reader)?;
-        Self::parse_gltf_document(gltf.document, buffers, path.parent())
+        let model = Self::parse_gltf_document(gltf.document, buffers, path.parent())?;
+        Ok((model, left_out))
     }
 
     /// Load a binary GLB file from bytes.
@@ -164,20 +108,20 @@ impl GltfLoader {
     ///
     /// # Returns
     ///
-    /// A `GltfScene` containing all loaded meshes, materials, and textures.
-    pub fn load_glb_from_bytes(bytes: &[u8]) -> Result<GltfScene, GltfError> {
+    /// A `Model` containing all loaded meshes, materials, and textures.
+    pub fn load_glb_from_bytes(bytes: &[u8]) -> Result<Model, ModelError> {
         // Use import_slice which correctly handles GLB format and extracts
         // the BIN chunk properly (passing full GLB bytes as blob is wrong)
         let (document, buffer_data, _images) =
-            gltf::import_slice(bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
+            gltf::import_slice(bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
 
         Self::parse_gltf_document(document, buffer_data, None)
     }
 
     /// Load a JSON GLTF file from bytes (without external resources).
-    fn load_gltf_json_from_bytes(bytes: &[u8]) -> Result<GltfScene, GltfError> {
+    fn load_gltf_json_from_bytes(bytes: &[u8]) -> Result<Model, ModelError> {
         let gltf =
-            gltf::Gltf::from_slice(bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
+            gltf::Gltf::from_slice(bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
 
         // For JSON GLTF, we can't easily load external buffers without a base path
         // This will only work for GLTF files with embedded data URIs
@@ -186,7 +130,7 @@ impl GltfLoader {
         Self::parse_gltf(gltf, buffer_data)
     }
 
-    /// Parse a GLTF Document with buffer data into a `GltfScene`.
+    /// Parse a GLTF Document with buffer data into a `Model`. Every reading of a file comes here.
     ///
     /// This is used by `import_slice` which returns a `Document` directly.
     /// `folder` is where images in separate files are found.
@@ -195,7 +139,9 @@ impl GltfLoader {
         document: gltf::Document,
         buffer_data: Vec<gltf::buffer::Data>,
         folder: Option<&Path>,
-    ) -> Result<GltfScene, GltfError> {
+    ) -> Result<Model, ModelError> {
+        #[cfg(test)]
+        CALLS.with(|calls| calls.set(calls.get() + 1));
         let mut meshes = Vec::new();
         let mut materials = Vec::new();
         let mut textures = Vec::new();
@@ -222,7 +168,7 @@ impl GltfLoader {
                 let positions = reader
                     .read_positions()
                     .ok_or_else(|| {
-                        GltfError::MissingData("Mesh positions are required".to_string())
+                        ModelError::MissingData("Mesh positions are required".to_string())
                     })?
                     .collect::<Vec<[f32; 3]>>();
 
@@ -244,7 +190,7 @@ impl GltfLoader {
                 // Get material index
                 let material_index = primitive.material().index();
 
-                primitives.push(GltfPrimitive {
+                primitives.push(MeshPart {
                     positions,
                     normals,
                     uvs,
@@ -253,9 +199,9 @@ impl GltfLoader {
                 });
             }
 
-            meshes.push(GltfMesh {
+            meshes.push(MeshInModel {
                 name: mesh.name().map(String::from),
-                primitives,
+                parts: primitives,
             });
         }
 
@@ -267,7 +213,7 @@ impl GltfLoader {
             Self::collect_nodes(&node, glam::Mat4::IDENTITY, &mut nodes);
         }
 
-        Ok(GltfScene {
+        Ok(Model {
             nodes,
             meshes,
             materials,
@@ -278,10 +224,10 @@ impl GltfLoader {
     }
 
     /// Collects a node and its children, with transforms relative to the file.
-    fn collect_nodes(node: &gltf::Node, parent: glam::Mat4, nodes: &mut Vec<GltfNode>) {
+    fn collect_nodes(node: &gltf::Node, parent: glam::Mat4, nodes: &mut Vec<ModelNode>) {
         let transform = parent * glam::Mat4::from_cols_array_2d(&node.transform().matrix());
         if let Some(mesh) = node.mesh() {
-            nodes.push(GltfNode {
+            nodes.push(ModelNode {
                 mesh_index: mesh.index(),
                 transform: transform.to_cols_array_2d(),
             });
@@ -291,14 +237,14 @@ impl GltfLoader {
         }
     }
 
-    /// Parse a GLTF structure with buffer data into a `GltfScene`.
+    /// Parse a GLTF structure with buffer data into a `Model`.
     ///
     /// This is used for JSON GLTF files parsed with `Gltf::from_slice`.
     #[allow(clippy::needless_pass_by_value)]
     fn parse_gltf(
         gltf: gltf::Gltf,
         buffer_data: Vec<gltf::buffer::Data>,
-    ) -> Result<GltfScene, GltfError> {
+    ) -> Result<Model, ModelError> {
         // Delegate to the document parser (Gltf wraps Document)
         Self::parse_gltf_document(gltf.document, buffer_data, None)
     }

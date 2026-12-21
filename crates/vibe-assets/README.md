@@ -6,15 +6,18 @@ those names against the asset root and loads the data in the background. See
 [Rendering Basics](https://docs-next.vibe-engine.com/rendering/basics#where-files-are-read-from)
 for paths, handles and load states.
 
-## Inspect a glTF model
+## Inspect a model
+
+`read_model` reads a model file into a `Model`. From a pack it reads the form of the engine
+that the build step wrote; from files it reads the glTF or GLB file.
 
 ```rust,no_run
-use vibe_assets::{GltfError, GltfLoader};
+use vibe_assets::{read_model, AssetReader, ModelError};
 
-fn main() -> Result<(), GltfError> {
-    let model = GltfLoader::load_from_file("models/king.glb")?;
+fn main() -> Result<(), ModelError> {
+    let model = read_model(&AssetReader::default(), "models/king.glb")?;
     for mesh in &model.meshes {
-        for part in &mesh.primitives {
+        for part in &mesh.parts {
             println!("{:?}: {} vertices", mesh.name, part.positions.len());
         }
     }

@@ -5,7 +5,7 @@
 | ID | REQ-ASSET-017 |
 | Area | Assets |
 | Priority | Medium |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #468; decision 3 of `docs/decisions/ADR-0017-file-formats.md`; `devlog/research/study-file-formats.md` |
 | Crates | `vibe-assets`, `vibe-engine`, `vibe-renderer`, `vibe-editor` |
 

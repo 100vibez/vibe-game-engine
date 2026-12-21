@@ -4,7 +4,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use vibe_assets::{AssetId, GltfScene};
+use vibe_assets::{AssetId, Model};
 use vibe_physics::{CookedShape, MeshOfModel};
 
 use super::geometry;
@@ -22,7 +22,7 @@ pub(super) struct Key {
 /// models, not copied.
 pub(super) struct Job {
     pub key: Key,
-    pub model: Arc<GltfScene>,
+    pub model: Arc<Model>,
 }
 
 /// A shape that was cooked, or why it could not be.

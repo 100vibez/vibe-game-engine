@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use vibe_assets::{AssetReader, GltfError, GltfLoader};
+use vibe_assets::{AssetReader, GltfLoader, ModelError};
 
 /// Files in memory, and how often each was read.
 #[derive(Clone, Default)]
@@ -98,7 +98,7 @@ fn req_asset_004_a_model_is_read_through_the_reader_of_the_caller() {
     let files = game_files();
     let scene = GltfLoader::load_with(&files.reader(), "models/hero.gltf").expect("the model");
 
-    let primitive = &scene.meshes[0].primitives[0];
+    let primitive = &scene.meshes[0].parts[0];
     assert_eq!(primitive.positions[1], [1.0, 0.0, 0.0]);
     assert_eq!(files.reads_of("models/hero.gltf"), 1);
     assert_eq!(files.reads_of("models/hero.bin"), 1);
@@ -136,11 +136,11 @@ fn req_asset_004_copies_of_a_reader_share_it() {
 fn req_asset_004_a_missing_file_is_an_error() {
     let no_model = Memory::default();
     let result = GltfLoader::load_with(&no_model.reader(), "models/hero.gltf");
-    assert!(matches!(result, Err(GltfError::IoError(_))));
+    assert!(matches!(result, Err(ModelError::IoError(_))));
 
     let no_buffer = Memory::new(&[("models/hero.gltf", model())]);
     let result = GltfLoader::load_with(&no_buffer.reader(), "models/hero.gltf");
-    assert!(matches!(result, Err(GltfError::IoError(_))));
+    assert!(matches!(result, Err(ModelError::IoError(_))));
     assert_eq!(no_buffer.reads_of("models/hero.bin"), 1);
 }
 
@@ -152,5 +152,5 @@ fn req_asset_004_a_short_buffer_is_an_error() {
         ("models/hero.bin", vec![0; 10]),
     ]);
     let result = GltfLoader::load_with(&files.reader(), "models/hero.gltf");
-    assert!(matches!(result, Err(GltfError::ParseError(_))));
+    assert!(matches!(result, Err(ModelError::ParseError(_))));
 }

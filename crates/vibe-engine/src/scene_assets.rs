@@ -3,13 +3,12 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::path::Path;
 
 use uuid::Uuid;
 use vibe_assets::{
-    build_asset_pack_files, AssetPackError, AssetPackReport, AssetPath, AssetReader, AssetRoot,
-    GltfLoader,
+    build_asset_pack_files, read_model, AssetPackError, AssetPackReport, AssetPath, AssetReader,
+    AssetRoot,
 };
 use vibe_audio::{AudioSource, Surface};
 use vibe_renderer::{Material, Mesh, MeshSource, Skybox, Sprite, TextInWorld, TextOnScreen};
@@ -153,8 +152,9 @@ impl SceneAssets {
 /// Finds the assets that the scenes name: every model, picture, sky picture, font, sound,
 /// sheet, file of tiles and file of a surface that a `Mesh`, a `Material`, a `Sprite`, a
 /// `SpriteAnimation`, a `TileLayer`, a `Skybox`, a `TextOnScreen`, a `TextInWorld`, an
-/// `AudioSource` or a `Surface` of an entity names, every file that such a model names as a file of its own (a buffer, and a picture that
-/// one of its materials shows), and the picture of every such sheet.
+/// `AudioSource` or a `Surface` of an entity names, every picture file that one of the materials
+/// of such a model shows, and the picture of every such sheet. The buffers of a model are not
+/// assets of their own: the build step writes them into the form of the model (REQ-ASSET-018).
 ///
 /// Each scene is read from `sources`, with the entities of its instances put in and their
 /// changes applied, as the spawner does. Only the entities that are spawned count: one
@@ -315,25 +315,15 @@ fn files_named_by(entity: &EntityData) -> Vec<String> {
     files
 }
 
-/// The files that a model names as files of its own, by their names under the root: the
-/// buffers that the loader reads with the model, and the pictures that its materials show.
+/// The picture files that the materials of a model show, by their names under the root.
 fn files_of_model(
     model: &str,
     root: &AssetRoot,
     reader: &AssetReader,
     from: &NamedBy,
 ) -> Result<Vec<String>, SceneAssetsError> {
-    let read: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
-    let noting = {
-        let (read, reader) = (Arc::clone(&read), reader.clone());
-        AssetReader::new(move |file| {
-            let mut read = read.lock().unwrap_or_else(PoisonError::into_inner);
-            read.push(file.to_owned());
-            reader.read(file)
-        })
-    };
     let file = root.file_of(model);
-    let scene = GltfLoader::load_with(&noting, &file).map_err(|error| SceneAssetsError::Asset {
+    let scene = read_model(reader, &file).map_err(|error| SceneAssetsError::Asset {
         name: model.to_owned(),
         from: from.clone(),
         error: error.to_string(),
@@ -341,8 +331,6 @@ fn files_of_model(
     let used = used_textures(&scene);
     let pictures = scene.textures.iter().enumerate();
     let pictures = pictures.filter(|(index, _)| used.contains(index));
-    let pictures = pictures.filter_map(|(_, texture)| texture.path.clone());
-    let read = std::mem::take(&mut *read.lock().unwrap_or_else(PoisonError::into_inner));
-    let files = read.into_iter().chain(pictures);
-    Ok(files.map(|file| name_under(root, &file)).collect())
+    let pictures = pictures.filter_map(|(_, texture)| texture.path.as_deref());
+    Ok(pictures.map(|file| name_under(root, file)).collect())
 }

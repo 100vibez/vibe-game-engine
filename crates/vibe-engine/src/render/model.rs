@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use glam::{Vec3, Vec4};
-use vibe_assets::gltf_loader::{GltfAlphaMode, GltfMaterial, GltfScene};
 use vibe_assets::gpu_texture::TextureContent;
 use vibe_assets::AssetId;
+use vibe_assets::{AlphaMode, Model as ModelData, ModelMaterial};
 use vibe_renderer::objects::SurfaceKind;
 use vibe_renderer::work::WorkCounter;
 use vibe_renderer::{GpuMesh, Material};
@@ -36,7 +36,7 @@ pub(super) struct ModelPart {
 /// of each.
 pub(super) struct ModelCopies {
     meshes: Vec<GpuMesh>,
-    sources: Vec<GltfMaterial>,
+    sources: Vec<ModelMaterial>,
 }
 
 /// Asks the threads for the copies of a model. `counter` counts their buffers towards the
@@ -45,7 +45,7 @@ pub(super) fn request(
     copies: &mut Copies,
     device: &wgpu::Device,
     (id, file): (AssetId, &str),
-    scene: Arc<GltfScene>,
+    scene: Arc<ModelData>,
 ) {
     if !copies.models.insert(id) {
         return;
@@ -65,7 +65,7 @@ pub(super) fn request(
 /// Makes the meshes of a model, one for each material that the file uses.
 fn make_copies(
     device: &wgpu::Device,
-    scene: &GltfScene,
+    scene: &ModelData,
     counter: Option<&WorkCounter>,
 ) -> Result<ModelCopies, String> {
     let mut meshes = merge_by_material(scene);
@@ -73,9 +73,9 @@ fn make_copies(
     if meshes.is_empty() {
         return Err("the file contains no triangles".to_string());
     }
-    let file_default = GltfMaterial::default();
+    let file_default = ModelMaterial::default();
     let source = |index: &Option<usize>| index.and_then(|index| scene.materials.get(index));
-    let sources: Vec<GltfMaterial> = meshes
+    let sources: Vec<ModelMaterial> = meshes
         .keys()
         .map(|index| source(index).unwrap_or(&file_default).clone())
         .collect();
@@ -108,7 +108,7 @@ pub(super) struct Model {
     file: String,
     meshes: Arc<[GpuMesh]>,
     /// What the file says about the material of each mesh.
-    sources: Vec<GltfMaterial>,
+    sources: Vec<ModelMaterial>,
     parts: Option<Arc<[ModelPart]>>,
 }
 
@@ -168,7 +168,7 @@ impl Model {
     fn ask_for_textures(
         &self,
         stores: Stores<'_>,
-        scene: &Arc<GltfScene>,
+        scene: &Arc<ModelData>,
         textures: &mut Textures,
         copies: &mut Copies,
     ) -> bool {
@@ -198,7 +198,7 @@ impl Model {
     fn source(
         &self,
         stores: Stores<'_>,
-        scene: &Arc<GltfScene>,
+        scene: &Arc<ModelData>,
         texture: usize,
         copies: &mut Copies,
         waits: &mut bool,
@@ -222,7 +222,7 @@ impl Model {
     fn ask_for_spread(
         &self,
         stores: Stores<'_>,
-        scene: &Arc<GltfScene>,
+        scene: &Arc<ModelData>,
         (roughness, normals): (usize, usize),
         textures: &mut Textures,
         copies: &mut Copies,
@@ -245,7 +245,7 @@ impl Model {
     fn make_parts(
         &mut self,
         stores: Stores<'_>,
-        scene: &GltfScene,
+        scene: &ModelData,
         textures: &Textures,
     ) -> Arc<[ModelPart]> {
         let texture = |texture: usize, content, normals: Option<usize>| {
@@ -270,7 +270,7 @@ impl Model {
                 material.emissive_texture = Some(texture_name(&self.file, image));
                 factor = -factor;
             }
-            let blend = source.alpha_mode == GltfAlphaMode::Blend;
+            let blend = source.alpha_mode == AlphaMode::Blend;
             ModelPart {
                 mesh: mesh.clone(),
                 kind: if factor == 0.0 {
@@ -307,8 +307,8 @@ fn waits_for(
 }
 
 /// The roughness texture and the normal map of each material that has both, once each.
-fn spread_pairs(materials: &[&GltfMaterial]) -> BTreeSet<(usize, usize)> {
-    let pair = |material: &&GltfMaterial| {
+fn spread_pairs(materials: &[&ModelMaterial]) -> BTreeSet<(usize, usize)> {
+    let pair = |material: &&ModelMaterial| {
         Some((
             material.metallic_roughness_texture_index?,
             material.normal_texture_index?,
@@ -322,7 +322,7 @@ fn spread_pairs(materials: &[&GltfMaterial]) -> BTreeSet<(usize, usize)> {
 fn spread_id(
     stores: Stores<'_>,
     model: AssetId,
-    scene: &GltfScene,
+    scene: &ModelData,
     (roughness, normals): (usize, usize),
 ) -> Option<(usize, TextureId)> {
     let picture = |texture: usize| {
@@ -342,11 +342,11 @@ fn texture_id(stores: Stores<'_>, model: AssetId, texture: usize, image: usize) 
     }
 }
 
-fn surface_kind(mode: GltfAlphaMode) -> SurfaceKind {
+fn surface_kind(mode: AlphaMode) -> SurfaceKind {
     match mode {
-        GltfAlphaMode::Opaque => SurfaceKind::Opaque,
-        GltfAlphaMode::Mask { .. } => SurfaceKind::Masked,
-        GltfAlphaMode::Blend => SurfaceKind::Transparent,
+        AlphaMode::Opaque => SurfaceKind::Opaque,
+        AlphaMode::Mask { .. } => SurfaceKind::Masked,
+        AlphaMode::Blend => SurfaceKind::Transparent,
     }
 }
 
@@ -356,7 +356,7 @@ fn texture_name(path: &str, image: usize) -> String {
 }
 
 /// The textures of a material, and what they hold.
-fn material_textures(material: &GltfMaterial) -> [(Option<usize>, TextureContent); 5] {
+fn material_textures(material: &ModelMaterial) -> [(Option<usize>, TextureContent); 5] {
     [
         (material.base_color_texture_index, TextureContent::Color),
         (
@@ -373,7 +373,7 @@ fn material_textures(material: &GltfMaterial) -> [(Option<usize>, TextureContent
 /// of 1 in the file (REQ-RND-059). `texture` returns the name and the place of a texture that
 /// could be loaded.
 fn to_material(
-    source: &GltfMaterial,
+    source: &ModelMaterial,
     luminance: f32,
     texture: impl Fn(usize, TextureContent, Option<usize>) -> Option<(String, TextureId)>,
 ) -> (Material, MaterialTextures) {
@@ -396,8 +396,8 @@ fn to_material(
         normal_scale: source.normal_scale,
         ao_strength: source.occlusion_strength,
         alpha_cutoff: match source.alpha_mode {
-            GltfAlphaMode::Mask { cutoff } => Some(cutoff),
-            GltfAlphaMode::Opaque | GltfAlphaMode::Blend => None,
+            AlphaMode::Mask { cutoff } => Some(cutoff),
+            AlphaMode::Opaque | AlphaMode::Blend => None,
         },
         base_color_texture: base_color,
         metallic_roughness_texture: metallic_roughness,
@@ -418,10 +418,10 @@ struct ImageUse {
 }
 
 /// Collects the images that materials use, by their index in the file.
-fn used_images(scene: &GltfScene, materials: &[&GltfMaterial]) -> BTreeMap<usize, ImageUse> {
+fn used_images(scene: &ModelData, materials: &[&ModelMaterial]) -> BTreeMap<usize, ImageUse> {
     let mut images = BTreeMap::new();
     // The roughness of a material with a normal map is made with it, see `spread_pairs`.
-    let plain = |material: &&&GltfMaterial| {
+    let plain = |material: &&&ModelMaterial| {
         let has_normals = material.normal_texture_index.is_some();
         material_textures(material)
             .into_iter()

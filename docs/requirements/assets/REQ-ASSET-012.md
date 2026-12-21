@@ -21,8 +21,8 @@ The rationale describes the code before issue #449.
 
 ## Acceptance criteria
 
-1. A function of the engine takes the asset root, the names of assets and a place to write, and writes one pack with the bytes of each file.
-2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every file that such a model names as a file of its own.
+1. A function of the engine takes the asset root, the names of assets and a place to write, and writes one pack with the bytes of each file. A model is written in the form of the engine, made from its file and its buffers (REQ-ASSET-018).
+2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every picture file that such a model shows. The buffers of a model are inside its form in the pack (REQ-ASSET-018).
 3. An asset is found in the pack by its name in the one spelling of REQ-ASSET-002.
 4. A name whose file is missing stops the build with an error that names the asset and, when it came from a scene, the scene and the entity.
 5. The same input gives the same bytes.
@@ -51,7 +51,7 @@ The functions are `build_asset_pack(root, reader, names, pack, index)`, which wr
 
 **By name** (criterion 3). The index of a pack is by GUID. The GUID of an asset is `guid_of_name(name)`: the UUID of version 5 of the name in its one spelling, in a fixed namespace. So no table of names is stored, and two spellings of one path find one asset. The pack does not hold the names themselves.
 
-**The same bytes** (criterion 5). The assets are written sorted by name, each name once. The id of the build is made from the GUID, the size and a hash of the content of each asset, so it is the same for the same input and changes with one byte of one file. Chunks are compressed with zstd at its default level.
+**The same bytes** (criterion 5). The assets are written sorted by name, each name once. The id of the build is made from the GUID, the size and a hash of the content of each asset, so it is the same for the same input and changes with one byte of one file. The content of a model is its form (REQ-ASSET-018), made from the model file and its buffers: one byte of a buffer file changes it, and one that the form does not carry does not. Chunks are compressed with zstd at its default level.
 
 **Errors** (criterion 4). Every file is read once before anything is written. A file that cannot be read is `AssetPackError::Asset`, with the name and the file. Each file is read a second time when it is written; one that changed in between is `AssetPackError::Changed`. The files are written under other names and put in their places at the end, so a failed build leaves an earlier pack as it was.
 
@@ -69,7 +69,7 @@ Criterion 2, and the scene and the entity in the error of criterion 4. Criterion
 
 **Which assets.** The model of a `Mesh`, the five pictures of a `Material` and the picture of a `Skybox`: the fields from which the engine derives its handle components (REQ-ASSET-003). The list of the pictures of a material is one function that both use.
 
-**The files of a model.** Each model is read once, through a reader that notes every file that the loader asks for; these are the buffers that the model keeps in files of their own. The pictures are those that one of its materials shows, which are the ones that the engine loads with the model.
+**The files of a model.** Each model is read once. The pictures are those that one of its materials shows, which are the ones that the engine loads with the model. Until REQ-ASSET-018 (issue #1226) the buffers that a model keeps in files of their own were listed too; the build step now writes them into the form of the model.
 
 **Errors.** A scene that cannot be read or is not valid is `SceneAssetsError::Scene`. A model that cannot be read is found while the assets are listed; a picture is found when the pack is built. Both are `SceneAssetsError::Asset`, with the asset, the scene that was given to the build step, and the id and the name of the entity. For an entity of an instance the id is the derived one.
 
@@ -91,7 +91,7 @@ Criterion 6 is built, so every criterion is met and the status is `Verified`. Th
 
 **The bytes of a build from nothing.** The same content compresses to the same bytes, so a pack with copied bytes is the pack of a build from nothing. Tests compare the two files with such a build after each change of a list of changes, and with every byte of the old pack damaged in turn.
 
-**The version of the build step** is a number in the code, `PACK_BUILD_VERSION`, and is part of the id of a build. It is raised when the build step gives other bytes for the same files, for example with another compression. A pack of an older build step is then written again whole. So the id of a build is another number than before this issue, for the same files.
+**The version of the build step** is a number in the code, `PACK_BUILD_VERSION`, and is part of the id of a build. It is raised when the build step gives other bytes for the same files, for example with another compression. A pack of an older build step is then written again whole. Version 2 writes each model in the form of the engine (REQ-ASSET-018, issue #1226). So the id of a build is another number than before this issue, for the same files.
 
 **`build_asset_pack`**, which writes to two writers, has no earlier pack: it writes everything, as before.
 

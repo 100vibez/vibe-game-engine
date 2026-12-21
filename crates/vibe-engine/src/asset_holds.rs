@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use vibe_assets::{AssetNames, EncodedImage, GltfScene, Handle, HdrImage, Sheet, TileGrid};
+use vibe_assets::{AssetNames, EncodedImage, Handle, HdrImage, Model, Sheet, TileGrid};
 use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Res, ResMut};
 use vibe_core::Time;
@@ -34,17 +34,17 @@ mod kinds {
 }
 use kinds::{Kind, OfKind};
 
-/// A kind of asset that a game can hold: a model (`GltfScene`), a picture of a material
+/// A kind of asset that a game can hold: a model (`Model`), a picture of a material
 /// (`EncodedImage`), a sky picture (`HdrImage`), a font (`FontFile`), a sound, decoded
 /// (`Sound`) or for streaming (`StreamedSound`), a sheet with its picture (`Sheet`), the
 /// tiles of a layer of a tile map (`TileGrid`), the sounds of a surface (`SurfaceSounds`), or
 /// the description of a computed sound (`SoundDescription`).
 pub trait HeldAsset: OfKind {}
 
-impl OfKind for GltfScene {
+impl OfKind for Model {
     const KIND: Kind = Kind::Model;
 }
-impl HeldAsset for GltfScene {}
+impl HeldAsset for Model {}
 
 impl OfKind for EncodedImage {
     const KIND: Kind = Kind::Image;
@@ -119,12 +119,12 @@ fn named<T: HeldAsset>(handle: Handle<T>) -> Named {
 /// Two holds of one asset need two ends.
 ///
 /// ```
-/// use vibe_engine::assets::GltfScene;
+/// use vibe_engine::assets::Model;
 /// use vibe_engine::ecs::ResMut;
 /// use vibe_engine::prelude::*;
 ///
 /// fn hold_the_next_level(mut holds: ResMut<AssetHolds>, mut names: ResMut<AssetNames>) {
-///     let tree: Handle<GltfScene> = holds.hold(&mut names, "models/tree.glb");
+///     let tree: Handle<Model> = holds.hold(&mut names, "models/tree.glb");
 ///     // Later, when the level is over:
 ///     holds.end(tree);
 /// }

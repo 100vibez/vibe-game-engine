@@ -93,7 +93,7 @@ fn each_model_is_read_with_its_meshes_materials_and_pictures() {
         assert!(!model.materials.is_empty(), "{name} has no material");
         assert!(!model.textures.is_empty(), "{name} has no picture");
         for mesh in &model.meshes {
-            for primitive in &mesh.primitives {
+            for primitive in &mesh.parts {
                 let points = primitive.positions.len();
                 assert!(points >= 3, "a mesh of {name} has {points} points");
                 assert!(
