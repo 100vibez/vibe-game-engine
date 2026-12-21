@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-21: the pull request that added this record (#1208) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-21 |
 | Serves | [REQ-INPUT-020](../requirements/input/REQ-INPUT-020.md), issue #1185 |
 

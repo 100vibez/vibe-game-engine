@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-21: the pull request that added this record (#1219) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-21 |
 | Serves | [REQ-DEMO-014](../requirements/demo/REQ-DEMO-014.md), [REQ-DEMO-015](../requirements/demo/REQ-DEMO-015.md), [REQ-DEMO-016](../requirements/demo/REQ-DEMO-016.md), issue #911 |
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-21: the pull request that added this record (#1216) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-21 |
 | Serves | REQ-SCENE-054, REQ-SCENE-025, REQ-SCENE-037, REQ-SCENE-039, REQ-SCENE-044 and REQ-SCENE-045. Issue #713 |
 

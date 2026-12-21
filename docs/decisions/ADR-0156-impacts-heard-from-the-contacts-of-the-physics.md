@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-21: the pull request that added this record (#1215) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-21 |
 | Serves | Issue #977, [REQ-AUDIO-014](../requirements/audio/REQ-AUDIO-014.md); step 3 of [ADR-0124](ADR-0124-sounds-of-the-world-made-by-models.md). Builds on REQ-PHYS-032 (`ContactImpact`), REQ-AUDIO-010 (the hit on a surface), REQ-AUDIO-011 (a computed sound through the voice of a file) and REQ-AUDIO-012 (the limit on sounds) |
 
