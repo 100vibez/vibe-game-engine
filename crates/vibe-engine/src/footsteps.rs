@@ -39,7 +39,9 @@ pub const DEFAULT_STRIDE: f32 = 0.7;
 pub struct Footsteps {
     /// The distance walked along the ground from one step to the next, in metres. A stride
     /// shorter than 0.1 m counts as 0.1 m; one that is not a positive finite number gives no
-    /// walking steps, only landings.
+    /// walking steps, only landings. A fixed step takes at most four walking steps: a
+    /// character that moves further in one, as when it is placed somewhere else, drops the
+    /// rest of the distance.
     pub stride: f32,
     gait: Option<Gait>,
 }
