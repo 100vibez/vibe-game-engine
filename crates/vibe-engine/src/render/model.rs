@@ -16,6 +16,8 @@ use super::mesh_cache::merge_by_material;
 use super::textures::{MaterialTextures, PictureSource, TextureId, Textures};
 use crate::asset_loading::{Found, Named, Stores};
 
+mod glass;
+
 /// Everything in a model that uses the same material.
 pub(super) struct ModelPart {
     pub mesh: GpuMesh,
@@ -24,6 +26,8 @@ pub(super) struct ModelPart {
     pub textures: MaterialTextures,
     /// How the part is drawn. The file says it, and not the material's alpha.
     pub kind: SurfaceKind,
+    /// Transmission (negative with a map) and full coverage after the cutoff (ADR-0154).
+    pub glass: [f32; 2],
     /// Whether the file says that both sides are visible.
     pub double_sided: bool,
 }
@@ -180,6 +184,9 @@ impl Model {
             textures.request(&mut copies.makers, (place, &name), &contents, source);
             waits |= waits_for(textures, copies, place, &contents);
         }
+        for material in &materials {
+            waits |= self.ask_for_glass(stores, scene, material, textures, copies);
+        }
         for pair in spread_pairs(&materials) {
             waits |= self.ask_for_spread(stores, scene, pair, textures, copies);
         }
@@ -253,13 +260,28 @@ impl Model {
             view.map(|_| (texture_name(&self.file, image), id))
         };
         let parts = self.meshes.iter().zip(&self.sources).map(|(mesh, source)| {
-            let (material, textures) = to_material(source, scene.emissive_luminance, &texture);
+            let (mut material, mut ids) = to_material(source, scene.emissive_luminance, &texture);
+            let mut factor = source.transmission;
+            if let Some((image, id)) = self
+                .glass_id(stores, scene, source)
+                .filter(|(_, id)| textures.view(*id, TextureContent::Color).is_some())
+            {
+                ids[3] = Some(id);
+                material.emissive_texture = Some(texture_name(&self.file, image));
+                factor = -factor;
+            }
+            let blend = source.alpha_mode == GltfAlphaMode::Blend;
             ModelPart {
                 mesh: mesh.clone(),
-                kind: surface_kind(source.alpha_mode),
+                kind: if factor == 0.0 {
+                    surface_kind(source.alpha_mode)
+                } else {
+                    SurfaceKind::Transparent
+                },
+                glass: [factor, f32::from(!blend && factor != 0.0)],
                 double_sided: source.double_sided,
                 material,
-                textures,
+                textures: ids,
             }
         });
         let parts: Arc<[ModelPart]> = parts.collect();

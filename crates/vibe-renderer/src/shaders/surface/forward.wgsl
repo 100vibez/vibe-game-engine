@@ -8,7 +8,7 @@ struct ModelUniform {
     base_color: vec4<f32>,
     // metallic (x), roughness (y), emissive_strength (z), normal_scale (w)
     metallic_roughness: vec4<f32>,
-    // Using vec4 for better alignment (xyz = emissive color, w = unused padding)
+    // Using vec4 for better alignment (xyz = emission, w = transmission, negative for a map)
     emissive_color: vec4<f32>,
     // texture_flags (x), ao_strength (y), alpha cutoff or 0 (z), padding (w)
     // Flags: bit 0 = base_color, bit 1 = metallic_roughness, bit 2 = normal,
@@ -16,7 +16,7 @@ struct ModelUniform {
     texture_params: vec4<f32>,
     // Model matrix of the frame before.
     previous_model: mat4x4<f32>,
-    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z).
+    // How the textures are placed: repeats across and down (xy), 1 for box mapping (z), full coverage on glass (w).
     texture_mapping: vec4<f32>,
 }
 
@@ -217,9 +217,14 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
         surface.metallic *= sampled.g;
     }
     surface.roughness = widened_roughness(surface.roughness, curvature);
+    transmission = abs(model.emissive_color.w);
     surface.emissive = model.emissive_color.xyz * model.metallic_roughness.z * camera.exposure.x;
     if has_texture(flags, HAS_EMISSIVE_TEXTURE) {
-        surface.emissive *= textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w).rgb;
+        let glow = textureSampleBias(emissive_texture, emissive_sampler, in.uv, camera.camera_position.w);
+        surface.emissive *= glow.rgb;
+        if model.emissive_color.w < 0.0 {
+            transmission *= glow.a;
+        }
     }
     surface.occlusion = 1.0;
     if has_texture(flags, HAS_OCCLUSION_TEXTURE) {
@@ -227,5 +232,31 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
         surface.occlusion = mix(1.0, sampled, model.texture_params.y);
     }
     surface.pixel = vec2<i32>(in.clip_position.xy);
-    return vec4<f32>(light_of(surface), base_color.a);
+    let light = light_of(surface);
+    through_pane = transmission * (1.0 - surface.metallic) * energy.entered * surface.albedo;
+    return vec4<f32>(light, select(base_color.a, 1.0, model.texture_mapping.w > 0.0));
+}
+
+// ADR-0154. Each draw writes just one channel. Source alpha controls
+// the destination multiplier without attenuating emission a second time.
+var<private> through_pane: vec3<f32>;
+
+fn pane(in: VertexOutput, front: bool, channel: u32) -> vec4<f32> {
+    let light = shade(in, front);
+    return vec4<f32>(light.rgb * light.a, light.a * (1.0 - through_pane[channel]));
+}
+
+@fragment
+fn fs_red(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    return pane(in, front, 0u);
+}
+
+@fragment
+fn fs_green(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    return pane(in, front, 1u);
+}
+
+@fragment
+fn fs_blue(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    return pane(in, front, 2u);
 }

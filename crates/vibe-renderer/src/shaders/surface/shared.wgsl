@@ -535,13 +535,16 @@ fn through_air(light: vec3<f32>, air: Air) -> vec3<f32> {
 /// reflections takes them away where it knows better.
 var<private> mirrored_light: f32;
 
+// Only thin panes in the transparent pass send this share through the surface.
+var<private> transmission: f32;
+
 fn light_of(surface: Surface) -> vec3<f32> {
     let N = surface.normal;
     let V = surface.viewer;
-    let albedo = surface.albedo;
+    let albedo = surface.albedo * (1.0 - transmission);
     let metallic = surface.metallic;
     let roughness = clamp(surface.roughness, MIN_ROUGHNESS, 1.0);
-    let F0 = mix(vec3<f32>(DIELECTRIC_F0), albedo, metallic);
+    let F0 = mix(vec3<f32>(DIELECTRIC_F0), surface.albedo, metallic);
     flat_normal = surface.flat_normal;
     energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
 

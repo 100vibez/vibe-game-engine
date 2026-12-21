@@ -45,7 +45,7 @@ Each directory under `examples/` is a package you can run the same way:
 
 The demo is a first-person puzzle game. Its project in `demo/project/` opens in the Courtyard. The Rust package in `demo/game/` runs the game.
 
-Fetch the CC0 models, materials, sky and sounds first. The script checks the size and SHA-256 of each file against `scripts/fetch_demo_content.json`. Git ignores the downloaded files in `demo/project/Content/Fetched/`.
+Fetch the CC0 models, materials, sky and sounds first. The script checks the size and SHA-256 of each file against `scripts/fetch_demo_content.json`. A warning about a JPEG means that a blended material can appear opaque because the picture has no alpha channel. A verified file can still give this warning. Git ignores the downloaded files in `demo/project/Content/Fetched/`.
 
 ```bash
 python3 scripts/fetch_demo_content.py

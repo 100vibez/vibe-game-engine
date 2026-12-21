@@ -306,3 +306,40 @@ fn the_luminance_of_an_emissive_value_depends_on_the_program_that_wrote_the_file
     assert_eq!(blender, 683.0);
     assert_eq!(blender, BLENDER_EMISSIVE_LUMINANCE);
 }
+
+#[test]
+fn req_rnd_081_transmission_uses_the_texture_index_and_first_coordinates() {
+    let scene = load(
+        r#"
+        "extensionsUsed":["KHR_materials_transmission"],
+        "extensionsRequired":["KHR_materials_transmission"],
+        "images":[{"uri":"my%20image.png"},{"uri":"data:image/png;base64,AQID"}],
+        "textures":[{"source":1},{"source":0}],
+        "materials":[
+            {},
+            {"extensions":{"KHR_materials_transmission":{}}},
+            {"extensions":{"KHR_materials_transmission":{"transmissionFactor":0,"transmissionTexture":{"index":0}}}},
+            {"pbrMetallicRoughness":{"baseColorTexture":{"index":1}},
+             "extensions":{"KHR_materials_transmission":{"transmissionFactor":0.5,"transmissionTexture":{"index":1}}}},
+            {"extensions":{"KHR_materials_transmission":{"transmissionFactor":1,"transmissionTexture":{"index":0,"texCoord":1}}}}
+        ]"#,
+    );
+    let actual: Vec<_> = scene
+        .materials
+        .iter()
+        .map(|m| (m.transmission, m.transmission_texture_index))
+        .collect();
+    assert_eq!(
+        actual,
+        [
+            (0., None),
+            (0., None),
+            (0., Some(0)),
+            (0.5, Some(1)),
+            (1., None)
+        ]
+    );
+    assert_eq!(scene.textures[0].data, [1, 2, 3]);
+    assert_eq!(scene.textures[1].name.as_deref(), Some("2x3"));
+    assert_eq!(scene.materials[3].base_color_texture_index, Some(1));
+}
