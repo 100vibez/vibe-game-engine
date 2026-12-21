@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-024 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/979#issuecomment-7897066435) |
 | Crates | `vibe-audio` |
 
@@ -98,7 +98,7 @@ The tests render each step alone at 48 kHz without a sound device, over its whol
 - **Criteria 1 to 8:** unit tests of the models and of `surface.rs` in `crates/vibe-audio/src/`. They run for each pull request (`cargo nextest run --all-features --profile pr --lib --test editor` in `.github/workflows/ci.yml`), and alone with `cargo test -p vibe-audio --lib req_audio_024`.
 - **Criterion 9:** an ignored test in `crates/vibe-audio/src/cost.rs`, run by hand with `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1`.
 
-| Criterion | Planned test |
+| Criterion | Test |
 |---|---|
 | 1 | `req_audio_024_a_step_gives_the_same_samples_and_another_seed_others` |
 | 2 | `req_audio_024_the_force_has_a_heel_and_a_toe_after_the_gap` |
@@ -108,7 +108,7 @@ The tests render each step alone at 48 kHz without a sound device, over its whol
 | 6 | `req_audio_024_the_shipped_steps_stay_below_full_scale` |
 | 7 | `req_audio_024_a_surface_file_describes_its_steps` |
 | 8 | `req_audio_024_values_out_of_range_give_finite_samples` |
-| 9 | `processor_time_of_a_voice_on_the_device_thread`, with steps added |
+| 9 | `processor_time_of_a_voice_on_the_device_thread`, with the four shipped steps; the time to compute a step on the game thread in `processor_time_of_computing_a_step_on_the_game_thread` ([ADR-0162](../../decisions/ADR-0162-footsteps-computed-on-the-game-thread.md)) |
 
 ## Notes
 

@@ -2,14 +2,17 @@
 //! `.vsurface`, and the component that names that file.
 
 use serde::{Deserialize, Serialize};
-use vibe_assets::{read_toml, TomlError};
+use vibe_assets::TomlError;
 
+mod file;
+
+use crate::synth::StepsDescription;
 use crate::ImpactDescription;
 
 /// What a surface of the world sounds like: the content of a `.vsurface` file, TOML.
 ///
-/// Many entities share one file: the planks of a floor, the crates of a level. Today it
-/// describes the impact; footsteps on it are a later step of ADR-0124.
+/// Many entities share one file: the planks of a floor, the crates of a level. It describes
+/// the impact and the steps of characters on it.
 ///
 /// ```
 /// use vibe_audio::{Hit, ModeShape, SurfaceSounds};
@@ -28,6 +31,9 @@ use crate::ImpactDescription;
 pub struct SurfaceSounds {
     /// What a hit on it sounds like: the table `[impact]`. `None`, the default, is silence.
     pub impact: Option<ImpactDescription>,
+    /// What a step on it sounds like: the table `[steps]`, with its `model`. `None`, the
+    /// default, is silence (REQ-AUDIO-024, REQ-AUDIO-026).
+    pub steps: Option<StepsDescription>,
 }
 
 impl SurfaceSounds {
@@ -38,9 +44,9 @@ impl SurfaceSounds {
     /// # Errors
     ///
     /// A [`TomlError`] with the line, when the text is not TOML, names a field that a surface
-    /// does not have, or gives a value of the wrong kind.
+    /// or its model of steps does not have, or gives a value of the wrong kind.
     pub fn parse(text: &str) -> Result<Self, TomlError> {
-        read_toml(text)
+        file::read(text)
     }
 }
 
@@ -108,11 +114,94 @@ mod tests {
             ("[impact]\nmodes = 'sphere'\n", 2, "unknown variant"),
             ("[impact]\ncount = 'many'\n", 2, "invalid type"),
             ("[impact\n", 1, ""),
-            ("[steps]\n", 1, "unknown field"),
+            ("[steps]\nmodel = 'sand'\n", 2, "unknown variant"),
+            ("[steps]\nrate = 900.0\n", 1, "missing field `model`"),
+            (
+                "[steps]\nmodel = 'board'\nmodes = 'many'\n",
+                3,
+                "invalid type",
+            ),
+            (
+                "[impact]\nsize = 0.4\n\n[steps]\nrate = 900.0\nmodel = 'board'\n",
+                5,
+                "unknown field `rate`",
+            ),
+            ("[steps]\nmodel = 'grains'\n[extra]\n", 3, "unknown field"),
         ] {
             let error = SurfaceSounds::parse(text).expect_err(text);
             assert_eq!(error.line(), line, "{text}: {error}");
             assert!(error.to_string().contains(words), "{text}: {error}");
+        }
+    }
+
+    /// REQ-AUDIO-024, criterion 7: a `[steps]` table names its model and the numbers that it
+    /// changes; a field of another model fails with its line; a file without steps loads, and
+    /// one with only steps has no impact; the shipped steps have the numbers of the study.
+    #[test]
+    fn req_audio_024_a_surface_file_describes_its_steps() {
+        use crate::synth::{GrainSteps, StepsDescription};
+
+        let text = "[steps]\nmodel = 'grains'\nrate = 9000.0\n";
+        let only_steps = SurfaceSounds::parse(text).expect("steps");
+        let rate = GrainSteps {
+            rate: 9000.0,
+            ..GrainSteps::default()
+        };
+        assert_eq!(only_steps.steps, Some(StepsDescription::Grains(rate)));
+        assert_eq!(only_steps.impact, None, "a hit on it is silent");
+        let text = "[steps]\nmodel = 'grass'\nfundamental = 88.0\n";
+        let error = SurfaceSounds::parse(text).expect_err("a field of another model");
+        assert_eq!(error.line(), 3, "{error}");
+        assert!(error.to_string().contains("unknown field"), "{error}");
+
+        for text in [
+            include_str!("../../../assets/surfaces/glass.vsurface"),
+            include_str!("../../../assets/surfaces/metal.vsurface"),
+            include_str!("../../../assets/surfaces/stone.vsurface"),
+        ] {
+            let surface = SurfaceSounds::parse(text).expect("a shipped surface");
+            assert!(surface.impact.is_some() && surface.steps.is_none());
+        }
+
+        the_shipped_steps_have_the_numbers_of_the_study();
+    }
+
+    /// The four shipped steps: the defaults of their models, which are the numbers of the
+    /// study, and those of snow.
+    fn the_shipped_steps_have_the_numbers_of_the_study() {
+        use crate::synth::{BoardSteps, GrainSteps, GrassSteps, StepsDescription};
+
+        let steps = |text| SurfaceSounds::parse(text).expect("a shipped surface").steps;
+        let snow = GrainSteps {
+            rate: 9000.0,
+            grain: 0.0006,
+            shape: 0.75,
+            bands: vec![[700.0, 1.2, 0.6], [1700.0, 1.6, 0.8], [3200.0, 1.8, 0.4]],
+            lowpass: 3800.0,
+            lowpasses: 2,
+            thud: 90.0,
+            thud_level: 0.6,
+            volume: 0.08,
+        };
+        for (text, expected) in [
+            (
+                include_str!("../../../assets/surfaces/gravel.vsurface"),
+                StepsDescription::Grains(GrainSteps::default()),
+            ),
+            (
+                include_str!("../../../assets/surfaces/snow.vsurface"),
+                StepsDescription::Grains(snow),
+            ),
+            (
+                include_str!("../../../assets/surfaces/grass.vsurface"),
+                StepsDescription::Grass(GrassSteps::default()),
+            ),
+            (
+                include_str!("../../../assets/surfaces/wood.vsurface"),
+                StepsDescription::Board(BoardSteps::default()),
+            ),
+        ] {
+            assert_eq!(steps(text), Some(expected));
         }
     }
 }

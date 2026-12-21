@@ -18,8 +18,11 @@ impl AudioOutput {
             .filter(|impact| !impact.playing.player.empty())
             .map(|impact| held_by(Holder::Impact(impact.id), &impact.playing));
         let weather = self.weather.held().map(|(key, voice)| held_by(key, voice));
+        let steps = (self.steps.iter())
+            .filter(|step| !step.playing.player.empty())
+            .map(|step| held_by(Holder::Step(step.id), &step.playing));
         let admission = admit(
-            sources.chain(impacts).chain(weather).collect(),
+            sources.chain(impacts).chain(weather).chain(steps).collect(),
             ranks,
             self.max_voices,
         );
@@ -28,6 +31,7 @@ impl AudioOutput {
                 Holder::Source(entity) => self.give_way(entity),
                 Holder::Weather(key) => self.release_weather(key),
                 Holder::Impact(id) => self.impact_gives_way(id),
+                Holder::Step(id) => self.step_gives_way(id),
             }
         }
         admission.start

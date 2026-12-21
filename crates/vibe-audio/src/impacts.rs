@@ -100,7 +100,7 @@ pub fn impact_seed(step: u64, pair: (Entity, Entity), entity: Entity) -> u64 {
 /// Mixes what is hashed into a seed, eight bytes at a time, with the generator of the synth:
 /// integer operations only, so the seed is the same on every machine and with every
 /// compiler, which the hasher of the standard library does not promise.
-struct Mixer(u64);
+pub(crate) struct Mixer(pub u64);
 
 impl Hasher for Mixer {
     fn write(&mut self, bytes: &[u8]) {

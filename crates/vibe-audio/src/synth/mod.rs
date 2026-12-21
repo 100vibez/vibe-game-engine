@@ -14,7 +14,8 @@
 //! sample at a time.
 //!
 //! [`ImpactVoice`] is one hit on a surface (ADR-0124): a bank of damped resonators, one for
-//! each mode of the object, driven by the force of the contact.
+//! each mode of the object, driven by the force of the contact. [`StepsDescription`] makes
+//! one step on a surface from the force of a foot: grains, grass or a floor board.
 //!
 //! All their arithmetic is exact to the bit on every machine: no function of the system's
 //! math library is called, so a seed gives the same samples everywhere.
@@ -28,6 +29,7 @@ mod mix;
 mod noise;
 pub(crate) mod random;
 mod resonators;
+pub(crate) mod steps;
 mod voice;
 pub(crate) mod weather;
 
@@ -39,4 +41,5 @@ pub use filter::{Filter, FilterMode};
 pub use impact::ImpactVoice;
 pub use mix::Mix;
 pub use noise::{Noise, NoiseColour};
+pub use steps::{Band, BoardSteps, GrainSteps, GrassSteps, Step, StepsDescription};
 pub use voice::ComputedVoice;

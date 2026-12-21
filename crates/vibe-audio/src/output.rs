@@ -14,6 +14,7 @@ use crate::ended::{Ends, SoundEnd};
 use crate::impacts::ImpactPlaying;
 use crate::limit::Rank;
 use crate::sounds::Play;
+use crate::step_voices::StepPlaying;
 use crate::synth::random::Random;
 use crate::systems::speed_of;
 use crate::voice::Controls;
@@ -138,6 +139,8 @@ pub(crate) enum Holder {
     Source(Entity),
     /// A voice of a hit, by its number.
     Impact(u64),
+    /// A voice of a step, by its number.
+    Step(u64),
     Weather(crate::weather::Key),
 }
 
@@ -155,7 +158,9 @@ pub struct AudioOutput {
     pub(crate) fading: Vec<(Entity, Playing)>,
     /// The voices of hits on surfaces that play, which no entity has (REQ-AUDIO-014).
     pub(crate) impacts: Vec<ImpactPlaying>,
-    /// The voices of hits that gave way and fade out, kept until they end.
+    /// The voices of steps of characters that play, which no entity has (REQ-AUDIO-026).
+    pub(crate) steps: Vec<StepPlaying>,
+    /// The voices of hits and steps that gave way and fade out, kept until they end.
     pub(crate) impacts_fading: Vec<Playing>,
     /// The most sounds that play at once, from the settings.
     max_voices: usize,
@@ -193,6 +198,7 @@ impl Default for AudioOutput {
             voices: HashMap::new(),
             fading: Vec::new(),
             impacts: Vec::new(),
+            steps: Vec::new(),
             impacts_fading: Vec::new(),
             max_voices: DEFAULT_MAX_VOICES,
             started: 0,
@@ -231,11 +237,11 @@ impl AudioOutput {
     }
 
     /// The number of sounds that play or are paused, at most
-    /// [`AudioSettings::max_voices`]: sources, weather and hits on surfaces. The
+    /// [`AudioSettings::max_voices`]: sources, weather, hits on surfaces and steps. The
     /// sounds that gave way and fade out are not counted.
     #[must_use]
     pub fn voices(&self) -> usize {
-        self.voices.len() + self.impacts.len() + self.weather.held().count()
+        self.voices.len() + self.impacts.len() + self.weather.held().count() + self.steps.len()
     }
 
     /// Whether the sound of an entity was asked to play and waits for its sound to be

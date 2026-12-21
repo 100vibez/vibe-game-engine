@@ -1,6 +1,8 @@
 //! The time that the thread of the sound device takes for one voice, through the whole path
 //! of a sound: the voice with its gains, the player of the library, and the mixer. The default
-//! of [`AudioSettings::max_voices`] is chosen from it (REQ-AUDIO-012).
+//! of [`AudioSettings::max_voices`] is chosen from it (REQ-AUDIO-012). A step is computed
+//! whole on the game thread when its voice starts, so the device thread only mixes its samples;
+//! the time to compute one step is printed apart (REQ-AUDIO-024, ADR-0162).
 //!
 //! Ignored by default; run by hand on a quiet machine, in release:
 //!
@@ -18,7 +20,7 @@ use crate::computed::{Computed, ComputedSource};
 use crate::output::{AudioOutput, AudioOutputKind, AudioSettings, DEFAULT_DEVICE_BUFFER};
 use crate::sound::Sound;
 use crate::sounds::Play;
-use crate::synth::ImpactVoice;
+use crate::synth::{ImpactVoice, Step};
 use crate::voice::Samples;
 use crate::{AudioSource, Hit, ImpactDescription, SoundDescription, SurfaceSounds};
 
@@ -43,6 +45,50 @@ impl ComputedSource for Hits {
         ImpactVoice::new(&self.0, hit, rate)
     }
 }
+
+/// A step at a walk of 1.4 m/s, computed before the measure, again at its end as the device
+/// thread plays it: its samples alone.
+struct Steps(Vec<f32>);
+
+impl ComputedSource for Steps {
+    type Samples = std::vec::IntoIter<f32>;
+
+    fn samples(&self, _: u64, _: u32) -> Self::Samples {
+        self.0.clone().into_iter()
+    }
+}
+
+/// The samples of a step at a walk of 1.4 m/s on a shipped surface.
+fn step(text: &str, seed: u64) -> Vec<f32> {
+    let surface = SurfaceSounds::parse(text).expect("a shipped surface");
+    let steps = surface.steps.expect("steps");
+    let step = Step {
+        force: 1.0,
+        gap: 0.1,
+        seed,
+    };
+    steps.render(step, RATE)
+}
+
+/// The shipped surfaces with steps.
+const STEPS: [(&str, &str); 4] = [
+    (
+        "gravel",
+        include_str!("../../../assets/surfaces/gravel.vsurface"),
+    ),
+    (
+        "snow",
+        include_str!("../../../assets/surfaces/snow.vsurface"),
+    ),
+    (
+        "grass",
+        include_str!("../../../assets/surfaces/grass.vsurface"),
+    ),
+    (
+        "wood",
+        include_str!("../../../assets/surfaces/wood.vsurface"),
+    ),
+];
 
 fn surface(text: &str) -> ImpactDescription {
     let surface = SurfaceSounds::parse(text).expect("a shipped surface");
@@ -86,7 +132,15 @@ fn play(kind: &str, seed: u64) -> Play {
         ))),
         "impact wood" => hits(include_str!("../../../assets/surfaces/wood.vsurface")),
         "impact metal" => hits(include_str!("../../../assets/surfaces/metal.vsurface")),
-        _ => panic!("no kind {kind}"),
+        _ => {
+            let name = kind.strip_prefix("steps ").expect("a kind");
+            let (_, text) = STEPS
+                .iter()
+                .find(|(surface, _)| *surface == name)
+                .expect("steps");
+            let steps = Steps(step(text, seed));
+            Play::File(Box::new(Computed::new(steps, seed, rate, true)))
+        }
     }
 }
 
@@ -153,6 +207,10 @@ fn processor_time_of_a_voice_on_the_device_thread() {
         "wind 5 1",
         "wind 20 0",
         "wind 20 1",
+        "steps gravel",
+        "steps snow",
+        "steps grass",
+        "steps wood",
     ] {
         let time = median((0..RUNS).map(|_| mix(kind, VOICES)).collect()) - empty;
         let per_second = time / f64::from(SECONDS);
@@ -163,6 +221,26 @@ fn processor_time_of_a_voice_on_the_device_thread() {
             per_second * 100.0,
             per_second * period * 1e3,
             period * 1e3
+        );
+    }
+}
+
+#[test]
+#[ignore = "a measure, run by hand in release"]
+fn processor_time_of_computing_a_step_on_the_game_thread() {
+    for (name, text) in STEPS {
+        let times = (0..RUNS).map(|run| {
+            let start = Instant::now();
+            for seed in 0..VOICES {
+                black_box(step(text, (run * VOICES + seed) as u64));
+            }
+            start.elapsed().as_secs_f64() / VOICES as f64
+        });
+        let length = step(text, 0).len() as f64 / f64::from(RATE);
+        let time = median(times.collect());
+        println!(
+            "steps {name}: {:.2} ms to compute a step of {length:.2} s",
+            time * 1e3
         );
     }
 }

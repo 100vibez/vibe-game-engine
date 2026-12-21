@@ -1,0 +1,14 @@
+# Snow: many small, soft grains, darker than gravel, after the study of ADR-0124
+# (tools/sound-study/steps.py). It has steps and no impact.
+
+[steps]
+model = "grains"
+rate = 9000.0
+grain = 0.0006
+shape = 0.75
+bands = [[700.0, 1.2, 0.6], [1700.0, 1.6, 0.8], [3200.0, 1.8, 0.4]]
+lowpass = 3800.0
+lowpasses = 2
+thud = 90.0
+thud_level = 0.6
+volume = 0.08

@@ -1,0 +1,14 @@
+# Gravel: grains under the foot, after the study of ADR-0124 (tools/sound-study/steps.py).
+# It has steps and no impact.
+
+[steps]
+model = "grains"
+rate = 2600.0
+grain = 0.0012
+shape = 0.55
+bands = [[900.0, 1.6, 0.5], [2300.0, 2.2, 0.9], [4800.0, 2.5, 0.7], [8000.0, 2.0, 0.35]]
+lowpass = 11000.0
+lowpasses = 1
+thud = 140.0
+thud_level = 1.4
+volume = 0.085
