@@ -91,6 +91,14 @@ impl Step<'_> {
             }
             let start = (body.shape.as_ref(), &body.moved(walk));
             let hit = ground_under(queries, start, self.skin(), super::GROUND_REACH - rise)?;
+            // At a side the projected shape may already intersect the box.
+            // Only a fall from above the top can leave it out of the sweep.
+            let collider = queries.colliders.get(hit.collider)?;
+            let top =
+                collider.position().translation.y + collider.shape().as_cuboid()?.half_extents.y;
+            if body.shape.compute_aabb(&body.start).mins.y < top - SETTLED {
+                return None;
+            }
             Deck::at(queries, hit.collider)
         });
         let Some(deck) = deck else {

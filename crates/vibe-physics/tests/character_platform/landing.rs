@@ -51,3 +51,32 @@ fn req_phys_033_landing_has_only_walk_even_at_reversal() {
         }
     }
 }
+
+#[test]
+fn req_phys_033_falling_into_a_deck_side_keeps_the_collision() {
+    for hz in [60, 120] {
+        let mut rig = spawn(hz, 1.0, -1.45, RigidBodyType::KinematicPositionBased);
+        // The lower hemisphere is below the top. The deck is a wall here.
+        rig.app
+            .world_mut()
+            .get_mut::<Transform>(rig.rider)
+            .expect("rider")
+            .position
+            .y -= 0.6;
+        steps(&mut rig.app, 1);
+        walk(&mut rig.app, rig.rider, 4.0 * Vec3::X);
+        let start = rig.at();
+        for i in 0..hz / 3 {
+            if i == hz / 10 {
+                assert!(rig.at().x > start.x + 0.1);
+                walk(&mut rig.app, rig.rider, Vec3::NEG_X);
+            }
+            rig.step(Vec3::Z);
+            let relative = rig.at() - rig.deck_at();
+            assert!(relative.x <= -1.0 - RADIUS, "{hz} Hz: {relative}");
+            assert!(!rig.state().grounded);
+        }
+        assert!(rig.at().x < start.x);
+        assert!(rig.at().y < start.y - 0.2);
+    }
+}
