@@ -58,7 +58,6 @@ The open issues of the renderer on 2026-12-16, checked with `gh`. #86 tracks the
 | #765 | Hide the repeats of a texture on large surfaces | Backlog |
 | #770 | The air of aerial perspective is shadowed | With #762 |
 | #818 | Decals | Backlog |
-| #820 | Glass of glTF models: transmission, and opacity in a JPEG | Open |
 | #861 | Play in the Viewport: shared textures with DirectX 12 and Vulkan | After #860 (done) |
 | #863 | Sometimes 22 to 35 s to the first picture | Find the cause |
 | #905 | The study of highlights of normal maps, from the start | REQ-RND-057 misses limits A to D |
@@ -90,7 +89,7 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
 | REQ-RND-047 to 049, light units, a sky lit by its sun, a picture of the sky set by its illuminance | Implemented | Each criterion names a test or a review. The status was not moved to `Verified` |
 | REQ-RND-057, highlights of normal maps | Implemented | Limits A to D of the study are missed with the way that was built (ADR-0098). The study is repeated (#905) |
-| REQ-RND-059, the glow of a model file | Implemented | Criterion 6 is inspected with the glass of the lamps made clear by hand, as transmission is not read (#820) |
+| REQ-RND-059, the glow of a model file | Implemented | Criterion 6 was inspected again with the original glass under REQ-RND-081 (#820) |
 | REQ-RND-060 to 062, reflection probes | Implemented | Each criterion names a test, a review or a measurement by hand. The status was not moved to `Verified` |
 | REQ-RND-073, volumes of probes | Implemented | Criterion 9 is measured by hand. The status was not moved to `Verified` |
 | REQ-RND-074, shaders read from the sources | Implemented | Criterion 4 is checked by inspection. The status was not moved to `Verified` |
@@ -163,7 +162,6 @@ Each line needs a requirement with limits before its code begins (ADR-0007). The
 | ~~Controls in the editor for features and quality~~ | Done: Project Settings (ADR-0045) and REQ-RND-052 |
 | A debug view of how full the clusters of lights are | roadmap, step 7 |
 | Lights of glTF files are imported | ADR-0001; REQ-RND-059, Notes |
-| The glass of glTF models | #820 |
 
 ## 5. Code
 

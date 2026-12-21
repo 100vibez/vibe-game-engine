@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#886) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | [REQ-EDITOR-148](../requirements/editor/REQ-EDITOR-148.md). Issue #855. Replaces decision A of [ADR-0080](ADR-0080-the-2d-mode-of-the-viewport.md) |
 

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use vibe_core::ecs::{EventReader, OptionalRes, Res, ResMut};
 use vibe_core::{Clock, FixedTime, WindowHandle, WindowReport};
 
-use crate::InputRecording;
+use crate::{InputLoads, InputRecording};
 
 /// Records the input of a run, frame by frame, for [`InputPlayer`](crate::InputPlayer) to
 /// play again.
@@ -34,6 +34,7 @@ use crate::InputRecording;
 #[derive(Debug, Default)]
 pub struct InputRecorder {
     state: State,
+    loads: InputLoads,
     /// The lengths of the frames of the clock before the start, to put back after the stop.
     clock_before: Option<ClockFrames>,
     /// The lengths to put back into the clock in the next frame, after a stop.
@@ -54,17 +55,40 @@ enum State {
 impl InputRecorder {
     /// Starts a recording with the next frame. During a recording, starts a new one.
     pub fn start(&mut self) {
+        self.loads = InputLoads::default();
         self.state = State::Starting;
+    }
+
+    /// Record game steps in version 2. Declare each load through [Self::loads].
+    pub fn start_with_loads(&mut self) {
+        self.start();
+        self.loads = InputLoads::new();
+    }
+
+    /// Requests, live loading controls and the reason for an interrupted run.
+    pub fn loads(&mut self) -> &mut InputLoads {
+        &mut self.loads
+    }
+
+    pub(crate) fn steps(&self) -> bool {
+        self.loads.enabled && self.is_recording()
     }
 
     /// Ends the recording and gives it: every frame since the start. Without a recording, a
     /// recording of no frames. From the next frame, the clock gives the frames the lengths
     /// that it gave before the start.
     pub fn stop(&mut self) -> InputRecording {
-        let recording = match std::mem::take(&mut self.state) {
+        let mut recording = match std::mem::take(&mut self.state) {
             State::Recording(recording) => recording,
             State::Idle | State::Starting => InputRecording::new(FixedTime::default().step()),
         };
+        if self.loads.enabled {
+            recording
+                .waits
+                .get_or_insert_default()
+                .extend(self.loads.take_wait());
+            self.loads.stop();
+        }
         if let Some(before) = self.clock_before.take() {
             self.put_back = Some(before);
         }
@@ -75,7 +99,7 @@ impl InputRecorder {
     /// Whether a recording runs, or starts with the next frame.
     #[must_use]
     pub fn is_recording(&self) -> bool {
-        !matches!(self.state, State::Idle)
+        !matches!(self.state, State::Idle) && self.loads.failure().is_none()
     }
 
     /// Waits until one step has passed since the last recorded frame started.
@@ -122,6 +146,12 @@ pub(crate) fn record_input(
     if let Some(frames) = recorder.put_back.take() {
         frames.put_back(&mut clock);
     }
+    if recorder.loads.failure().is_some() {
+        if let Some(before) = recorder.clock_before.take() {
+            before.put_back(&mut clock);
+        }
+        return;
+    }
     if matches!(recorder.state, State::Starting) {
         recorder.clock_before.get_or_insert(ClockFrames::of(&clock));
         recorder.state = State::Recording(InputRecording::new(fixed.step()));
@@ -129,6 +159,17 @@ pub(crate) fn record_input(
     let State::Recording(recording) = &mut recorder.state else {
         return;
     };
+    if recorder.loads.enabled {
+        if recorder.loads.waiting() {
+            clock.set_frame(Duration::ZERO);
+            recorder.last_frame = None;
+            return;
+        }
+        recording
+            .waits
+            .get_or_insert_default()
+            .extend(recorder.loads.advance());
+    }
     let step = recording.step();
     clock.set_frame(step);
     recording.push_frame(input);

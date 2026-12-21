@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-13: the pull request that added this record (#569) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-13 |
 | Serves | REQ-INPUT-008 to REQ-INPUT-012. Issue #564, item G5 of the [demo game plan](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/roadmap/demo-game.md) |
 

@@ -11,6 +11,7 @@ use vibe_core::ecs::Entity;
 
 use crate::components::AudioSource;
 use crate::computed::Computed;
+use crate::ended::{Ends, SoundEnd};
 use crate::impacts::ImpactPlaying;
 use crate::limit::{admit, Held, Rank};
 use crate::sounds::Play;
@@ -147,6 +148,8 @@ pub(crate) struct Playing {
     pub rank: Rank,
     /// When it started: a smaller number is older.
     pub started: u64,
+    /// Whether it was looped when it started.
+    pub looped: bool,
 }
 
 /// What names a sound that holds a voice.
@@ -182,6 +185,8 @@ pub struct AudioOutput {
     pub(crate) unplayable: HashSet<String>,
     /// The things that were said once in the log.
     pub(crate) said: Said,
+    /// How the plays ended, and which take their entity away.
+    pub(crate) ends: Ends,
     /// Draws the seed of each play of a computed sound.
     seeds: Random,
 }
@@ -209,6 +214,7 @@ impl Default for AudioOutput {
             waiting: HashMap::new(),
             unplayable: HashSet::new(),
             said: Said::default(),
+            ends: Ends::default(),
             seeds: Random::new(SEEDS),
         }
     }
@@ -243,6 +249,18 @@ impl AudioOutput {
     #[must_use]
     pub fn is_waiting(&self, entity: Entity) -> bool {
         self.waiting.contains_key(&entity)
+    }
+
+    /// How the last play of the sound of an entity ended, from the frame in which the engine
+    /// sees the end until the sound is played again or its source is replaced. `None` while
+    /// it plays, is paused or waits, and for a source that never played.
+    ///
+    /// A source that is [`despawned_when_ended`](AudioSource::despawned_when_ended) keeps its
+    /// entity for one more frame, so that the systems of the game read the end in their next
+    /// update (REQ-AUDIO-013).
+    #[must_use]
+    pub fn ended(&self, entity: Entity) -> Option<SoundEnd> {
+        self.ends.of(entity)
     }
 
     /// The next `frames` frames of an offline output, as pairs of a left and a right sample.
@@ -311,6 +329,7 @@ impl AudioOutput {
         let Some(voice) = self.voices.remove(&entity) else {
             return;
         };
+        self.ends.end(entity, SoundEnd::Displaced);
         if voice.player.is_paused() {
             voice.player.stop();
             return;
@@ -344,7 +363,8 @@ impl AudioOutput {
         let speed = speed_of(source.pitch);
         let rank = Rank::of(source, gains);
         let playing = self.new_voice(samples, (source.spatial, paused), (gains, speed), rank);
-        if let Some(playing) = playing {
+        if let Some(mut playing) = playing {
+            playing.looped = source.looped;
             self.voices.insert(entity, playing);
         }
     }

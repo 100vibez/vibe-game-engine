@@ -201,6 +201,7 @@ impl AudioOutput {
             controls,
             rank,
             started,
+            looped: false,
         })
     }
 

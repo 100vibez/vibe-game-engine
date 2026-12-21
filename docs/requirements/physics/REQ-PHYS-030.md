@@ -37,6 +37,6 @@ Tests named `req_phys_030_*` in `crates/vibe-physics-2d/src/tests/character/`, t
 
 The defaults of `CharacterController` are in metres. A game whose units are tiles of 1 sets the step height, the snap, the skin and the jump height to its scale.
 
-As in 3D, the character is not carried by a moving platform, and acceleration and control in the air belong to the game (ADR-0025).
+Platform carry ([REQ-PHYS-033](REQ-PHYS-033.md)) applies only in 3D. In 2D the rider stays put when the deck moves sideways (`req_phys_030_a_stationary_rider_does_not_gain_3d_carry`). Acceleration and control in the air belong to the game (ADR-0113).
 
 **In a game (issue #902).** `examples/platformer` moves its character, a box of 0.625 × 0.875, with the controller: a step height and a snap of 0.25, a skin of 0.01 and a jump of 2.4 tiles, under a gravity of 30. Its tests in `examples/platformer/tests/play/moves.rs` show the landing, the jump onto a platform, the pit and the planks; a scene file names the controller `CharacterController2d` (REQ-PHYS-007).

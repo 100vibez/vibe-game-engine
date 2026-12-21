@@ -5,11 +5,11 @@
 //! axis on a strip of the axis colour at its left; dragging the strip drags the number. A
 //! colour is a swatch that opens a picker, and its parts in the same row.
 
+use super::colour::{self, Edit};
 use egui::{Color32, Sense};
-use uuid::Uuid;
 
 use super::drag::Rate;
-use super::fields::{NumberSpec, MIXED};
+use super::fields::NumberSpec;
 use super::{numbers, Fields, NumberChange};
 use crate::shell::theme::{self, tokens};
 
@@ -69,15 +69,21 @@ pub(super) fn vector(
     mixed: &[bool],
 ) -> Option<(usize, NumberChange)> {
     let count = values.len().max(1) as f32;
-    let gap = tokens::SPACE_2 + 1.0;
-    let width = ((ui.available_width() - gap * (count - 1.0)) / count).floor();
+    let gap = if ui.available_width() / count < 28.0 {
+        0.0
+    } else {
+        tokens::SPACE_2 + 1.0
+    };
+    let width = (ui.available_width() - gap * (count - 1.0)) / count;
+    let width = if spec.has_unit { width } else { width.floor() };
+    let mark_width = (width * 0.45).min(STRIP_WIDTH);
     let mut change = None;
     ui.spacing_mut().item_spacing.x = 0.0;
     // In a narrow pane the numbers take a smaller type, so that they stay in their fields.
-    if width - STRIP_WIDTH < NARROW_NUMBER {
+    if width - mark_width < NARROW_NUMBER {
         ui.style_mut().override_font_id = Some(egui::FontId::proportional(theme::SMALL_SIZE));
     }
-    let spec = row_spec(ui, spec, values, mixed, width - STRIP_WIDTH);
+    let spec = row_spec(ui, spec, values, mixed, width - mark_width);
     for (index, value) in values.iter_mut().enumerate() {
         if index > 0 {
             ui.add_space(gap);
@@ -86,10 +92,10 @@ pub(super) fn vector(
         let spec = spec
             .clone()
             .mixed(is_mixed)
-            .width(width - STRIP_WIDTH)
+            .width(width - mark_width)
             .joined();
         let (letter, colour) = mark(index, letters);
-        let strip = strip(ui, &letter, colour);
+        let strip = strip(ui, &letter, colour, mark_width);
         let dragged = fields.drag_by(ui, &strip, value, &spec);
         let typed = fields.number_with(ui, value, &spec, &format!("{name} {letter}"));
         if let Some(found) = typed.or(dragged) {
@@ -102,7 +108,7 @@ pub(super) fn vector(
 /// `spec` with one count of decimals for the row of `values` in fields of `width` points, so
 /// that the numbers of a row line up (REQ-EDITOR-216), and one size for their drags: the
 /// largest of them (REQ-EDITOR-272).
-fn row_spec(
+pub(super) fn row_spec(
     ui: &egui::Ui,
     spec: &NumberSpec,
     values: &[f64],
@@ -131,8 +137,8 @@ pub(super) fn row_size(values: &[f64]) -> f64 {
 }
 
 /// The strip with the letter of an axis, at the left of its number field.
-fn strip(ui: &mut egui::Ui, letter: &str, colour: Color32) -> egui::Response {
-    let size = egui::vec2(STRIP_WIDTH, tokens::FIELD_HEIGHT);
+fn strip(ui: &mut egui::Ui, letter: &str, colour: Color32, width: f32) -> egui::Response {
+    let size = egui::vec2(width, tokens::FIELD_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, Sense::drag());
     let radius = egui::CornerRadius {
         nw: tokens::RADIUS_FIELD,
@@ -149,7 +155,7 @@ fn strip(ui: &mut egui::Ui, letter: &str, colour: Color32) -> egui::Response {
         rect.center() + egui::vec2(BAR_WIDTH / 2.0, 0.0),
         egui::Align2::CENTER_CENTER,
         letter,
-        egui::FontId::new(LETTER_SIZE, theme::semibold()),
+        egui::FontId::new(LETTER_SIZE.min(width), theme::semibold()),
         colour,
     );
     response
@@ -165,7 +171,8 @@ pub(super) fn colour(
     name: &str,
     items: &[f64],
     mixed: &[bool],
-) -> Option<(Vec<f64>, Option<Uuid>)> {
+    outside: bool,
+) -> Option<Edit> {
     let count = items.len() as f32;
     let width = ui.available_width();
     // In a narrow pane the parts take a smaller type and less room between them, so that
@@ -186,8 +193,7 @@ pub(super) fn colour(
     if narrow {
         ui.style_mut().override_font_id = Some(egui::FontId::proportional(theme::SMALL_SIZE));
     }
-    let any_mixed = mixed.iter().any(|mixed| *mixed);
-    let mut change = swatch(fields, ui, name, items, swatch_width, any_mixed);
+    let mut change = colour::swatch(fields, ui, name, items, swatch_width, mixed, outside);
     let parts = 0.0..=1.0;
     let spec = NumberSpec::new(Rate::across(&parts))
         .range(parts)
@@ -199,56 +205,8 @@ pub(super) fn colour(
         let label = format!("{name} {}", PARTS.get(index).copied().unwrap_or("?"));
         let spec = spec.clone().mixed(is_mixed);
         if let Some(typed) = fields.number_with(ui, &mut part, &spec, &label) {
-            let mut parts = items.to_vec();
-            parts[index] = part;
-            change = Some((parts, typed.drag));
+            change = Some(Edit::one(items, index, part, typed.drag));
         }
     }
     change
-}
-
-/// The button that shows a colour of three or four parts and opens a picker.
-fn swatch(
-    fields: &mut Fields<'_>,
-    ui: &mut egui::Ui,
-    name: &str,
-    items: &[f64],
-    width: f32,
-    mixed: bool,
-) -> Option<(Vec<f64>, Option<Uuid>)> {
-    #[allow(clippy::cast_possible_truncation)]
-    let part = |index: usize| items.get(index).copied().unwrap_or(1.0) as f32;
-    let mut rgba = egui::Rgba::from_rgba_unmultiplied(part(0), part(1), part(2), part(3));
-    let alpha = if items.len() > 3 {
-        egui::color_picker::Alpha::OnlyBlend
-    } else {
-        egui::color_picker::Alpha::Opaque
-    };
-    let response = ui
-        .scope(|ui| {
-            ui.spacing_mut().interact_size = egui::vec2(width, tokens::FIELD_HEIGHT);
-            egui::color_picker::color_edit_button_rgba(ui, &mut rgba, alpha)
-        })
-        .inner
-        .accessible_name(format!("{name} picker"));
-    if mixed {
-        let painter = ui.painter();
-        painter.rect_filled(response.rect.shrink(1.0), 3.0, tokens::BG_INPUT);
-        painter.text(
-            response.rect.center(),
-            egui::Align2::CENTER_CENTER,
-            MIXED,
-            egui::FontId::proportional(theme::BODY_SIZE),
-            tokens::TEXT_SECONDARY,
-        );
-    }
-    if response.clicked() {
-        fields.state.picker = Some(Uuid::new_v4());
-    }
-    if !response.changed() {
-        return None;
-    }
-    let parts = rgba.to_rgba_unmultiplied();
-    let colour = parts.iter().take(items.len()).map(|part| f64::from(*part));
-    Some((colour.collect(), fields.state.picker))
 }

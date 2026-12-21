@@ -1,0 +1,51 @@
+//! Pair the two pictures sharing the emission slot (ADR-0154).
+use super::{
+    texture_id, texture_name, waits_for, Copies, GltfMaterial, GltfScene, Model, Stores,
+    TextureContent, TextureId, Textures,
+};
+use std::sync::Arc;
+
+impl Model {
+    pub(super) fn glass_id(
+        &self,
+        stores: Stores<'_>,
+        scene: &GltfScene,
+        material: &GltfMaterial,
+    ) -> Option<(usize, TextureId)> {
+        if material.transmission == 0.0 {
+            return None;
+        }
+        let index = material.transmission_texture_index?;
+        let image = scene.textures.get(index)?.image_index;
+        let map = texture_id(stores, self.id, index, image).picture()?;
+        let glow = material.emissive_texture_index.and_then(|i| {
+            texture_id(stores, self.id, i, scene.textures.get(i)?.image_index).picture()
+        });
+        Some((image, TextureId::Glass(map, glow)))
+    }
+
+    pub(super) fn ask_for_glass(
+        &self,
+        stores: Stores<'_>,
+        scene: &Arc<GltfScene>,
+        material: &GltfMaterial,
+        textures: &mut Textures,
+        copies: &mut Copies,
+    ) -> bool {
+        let Some((image, id)) = self.glass_id(stores, scene, material) else {
+            return false;
+        };
+        let mut waits = false;
+        let mut picture = |i| self.source(stores, scene, i, copies, &mut waits);
+        let Some(map) = material.transmission_texture_index.and_then(&mut picture) else {
+            return waits;
+        };
+        let glow = material.emissive_texture_index.and_then(picture);
+        if waits {
+            return true;
+        }
+        let name = texture_name(&self.file, image);
+        textures.request_glass(&mut copies.makers, (id, &name), map, glow);
+        waits_for(textures, copies, id, &[TextureContent::Color])
+    }
+}

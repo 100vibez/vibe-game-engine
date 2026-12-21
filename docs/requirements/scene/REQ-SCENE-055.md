@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-055 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #716, the build report and authoring rule alternative, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/716#issuecomment-7897074144) |
 | Crates | `vibe-engine`, `vibe-scene` |
 
@@ -33,11 +33,24 @@ In the [measurement on #713](https://github.com/100vibez/vibe-game-engine/issues
 
 ## Verification
 
-Planned `req_scene_055_*` tests in `crates/vibe-engine/tests/scene_unit_report.rs`, without a GPU or a clock threshold.
+The `req_scene_055_*` tests are in `crates/vibe-engine/tests/scene_unit_report.rs`, unless named otherwise. They need no GPU and no clock. The report's types are recorded in [ADR-0145](../../decisions/ADR-0145-the-units-of-a-pack-in-its-report.md).
 
-- **1–3.** Read the resulting pack and compare the reported sizes and IDs with the runtime units. Independently assert hand-counted cases for an empty scene, a deep tree, disabled descendants, two instances, equal largest units, an A to B to C chain and a cycle of references. Include an always-loaded parent above two cell roots, joined always-loaded roots and two layers at the same coordinates. Check that the existing world reference report is unchanged.
-- **4–5.** Compare writer and file reports for several entries and ties. Check the order, strict warnings and an otherwise valid large unit. Build, reuse, then force a full build and compare unit results, build flags and output bytes. Change only a reference in an instance source and compare with a clean build.
-- **6–7.** Extend `crates/vibe-engine/tests/scene_pack_program.rs` to check the default output and requested report. Follow the guide on a clean project and verify both trees, the joining pair and the sizes before and after the reference is removed.
+- **1–3.**
+  - `each_part_has_the_units_of_the_runtime` builds a menu and two worlds. For every part, it reads the part from the pack and compares the reported counts and roots with `RuntimeScene::into_units`. It also checks that every part has its entry, in the order of the names.
+  - Hand-counted cases:
+    - `an_empty_scene_gives_three_zeros`;
+    - `a_deep_tree_is_one_unit_and_a_disabled_entity_counts_zero`;
+    - `a_chain_of_references_joins_three_trees` (A to B to C);
+    - `a_cycle_of_references_is_one_unit`;
+    - `two_instances_are_told_apart`: two instances of one scene whose members have the same name, joined to a tree of the level, with their derived ids and `source_ids`;
+    - `the_parts_of_a_world`: always loaded roots joined by a reference; a cell root whose parent is always loaded and does not join the cell's other content; two layers at the same coordinates.
+  - The tests of the world's reference report (REQ-SCENE-034, REQ-SCENE-040) are unchanged and pass.
+- **4–5.**
+  - `the_files_give_the_report_of_the_writer_and_size_never_stops_a_build` compares the writer's report with the files' report for several entries. It builds a unit of 2,000 entities with warnings treated as errors.
+  - `kept_scenes_give_the_units_of_a_build_from_nothing` covers a build that reuses kept scenes, a build of every scene, and a reference changed only in the source of an instance. Each result is compared with a build from nothing.
+  - `assert_same_as` in `tests/kept_project` compares the units in every REQ-SCENE-030 test, together with the pack and index bytes.
+- **6.** `req_scene_055_the_program_prints_the_units_when_asked` in `crates/vibe-engine/tests/scene_pack_program.rs`. Without `--units`, the output and the pack are as before. With `--units`, the program also prints the lines of the units.
+- **7.** The section "How large a unit is" of [Scene-Driven Games](../../scenes/scene-driven-games.md#how-large-a-unit-is). `the_example_of_the_guide` builds its yard with and without the reference. It checks both trees, the joining pair, and the sizes before and after the reference is removed.
 
 ## Notes
 

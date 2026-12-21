@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-14: the pull request that added this record (#781) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-EDITOR-190 to REQ-EDITOR-194. Issue #753; ADR-0070 |
 | Changes | ADR-0050, consequence 3 ("Large files are copied on the interface thread") |

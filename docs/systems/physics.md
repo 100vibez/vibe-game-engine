@@ -316,7 +316,11 @@ A game sets `CharacterMotion` in any phase; the steps read it until it changes. 
 
 **What it touches.** A sensor notices a character, also a sensor without a body: the collider of a character takes part in pairs with every kind of body. A character passes through sensors. A collider made in the same step as the character is seen by it from the next step. A character in a scene file has the entries `RigidBody`, `Collider` and `CharacterController` ([REQ-PHYS-024](../requirements/physics/REQ-PHYS-024.md)).
 
-Not done yet: a character is not carried by a moving platform that it stands on, has no limit of force when it pushes, and cannot crouch or swim. `vibe-physics-2d` has the same controller ([A character in 2D](#a-character-in-2d)).
+To carry a 3D character, give a horizontal box platform a `RigidBodyType::KinematicPositionBased` body. Move its `Transform` in `FixedStep` before `PhysicsSystems::Dim3`. Translate it without rotating, at up to 1 m/s. Leave the rider's transform to the controller. Set `walk` relative to the deck in world axes. Zero walk means riding along. A wall can stop the rider while the deck continues. Read `CharacterState::velocity` for the actual world velocity.
+
+A jump leaves the deck before it moves and takes no speed from it. When walking off, the character follows the rim until the shape loses support. A landing starts carry on the following step ([REQ-PHYS-033](../requirements/physics/REQ-PHYS-033.md)).
+
+A character has no limit of force when it pushes, and cannot crouch or swim. `vibe-physics-2d` has the same controller ([A character in 2D](#a-character-in-2d)).
 
 ## Configuration
 
@@ -537,7 +541,7 @@ fn steer(keyboard: Res<Keyboard>, mut players: Query<(&mut CharacterMotion, &Cha
 }
 ```
 
-The defaults of `CharacterController` are in metres, for a person of 1.8 m (ADR-0025). A game with other units sets the step height, the snap, the skin and the jump height to its scale. As in 3D, the character walks at the speed it is given at once, also in the air, and is not carried by a moving platform.
+The defaults of `CharacterController` are in metres, for a person of 1.8 m (ADR-0025). A game with other units sets the step height, the snap, the skin and the jump height to its scale. As in 3D, the character walks at the speed it is given at once, also in the air. In 2D a moving platform does not carry the character.
 
 ### One-way colliders
 
