@@ -191,22 +191,23 @@ fn the_closed_gate_stops_the_player() {
 }
 
 #[test]
-fn entering_the_exit_changes_to_the_room_and_its_exit_leads_back() {
+fn entering_the_exit_changes_to_the_archive() {
     let mut run = Run::start();
     assert_eq!(run.scene(), "Courtyard");
 
     run.put("Player", Vec3::new(0.0, STANDING, -21.0));
     run.frames(3);
-    assert_eq!(run.scene(), "Room");
+    assert_eq!(run.scene(), "Archive");
+    assert!(run.player().view.is_some());
+    assert_eq!(run.gate_open(), 0.0);
+    let lever = run.entity("Lever");
     assert!(
-        run.player().view.is_some(),
-        "the player of the room is set up"
+        !run.app
+            .world()
+            .get::<vibe_demo::Lever>(lever)
+            .expect("switch")
+            .powered
     );
-
-    run.put("Player", Vec3::new(0.0, STANDING, -4.0));
-    run.frames(3);
-    assert_eq!(run.scene(), "Courtyard");
-    assert!(!run.plate_pressed(), "the courtyard starts again");
 }
 
 /// The file of the project has the defaults, so that a player who changes it starts from
@@ -219,4 +220,26 @@ fn the_bindings_file_of_the_project_has_the_defaults() {
     let text = std::fs::read_to_string(&file).expect("the project has a file of bindings");
 
     assert_eq!(text, default_bindings().to_json());
+}
+
+#[test]
+fn the_standalone_room_still_leads_back_to_the_courtyard() {
+    let mut run = Run::start();
+    let file = run
+        .app
+        .world()
+        .resource::<Project>()
+        .scene_file("Scenes/Room.vscene")
+        .expect("room");
+    run.app
+        .world_mut()
+        .resource_mut::<Scenes>()
+        .change_to(SceneSource::File(file));
+    run.frames(3);
+    assert_eq!(run.scene(), "Room");
+    assert!(run.player().view.is_some());
+    run.put("Player", Vec3::new(0., STANDING, -4.));
+    run.frames(3);
+    assert_eq!(run.scene(), "Courtyard");
+    assert!(!run.plate_pressed());
 }

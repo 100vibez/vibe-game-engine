@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-014 |
 | Area | Demo |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/911#issuecomment-7897068969) |
 | Crates | `vibe-demo` |
 
@@ -17,7 +17,7 @@ The demo's `Lever` SHALL turn the power on once, in the fixed step in which the 
 
 Level 2 of the demo, the Archive, is "indoors and dark": "a lever turns the power on and the lamps light up one after another" ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)). It shows "lights changed by the game". Issue #911 asks for two components of the demo: `Lever`, with the lights or doors that it powers, and `PoweredLight`, with its delay after the power comes on and its light when on. Both are registered so that the editor adds them (ADR-0028).
 
-The demo has `Player`, `Pickup`, `PressurePlate`, `Door` and `LevelExit` (`demo/game/src/components.rs`). A plate names its door with an `EntityRef`, and a door opens while every plate that names it is pressed. The action Use releases what the player carries, and otherwise picks up the `Pickup` that a ray from the eye hits within reach (`demo/game/src/carry.rs`). Nothing in the demo turns a light on or off. The fetched content has a power box for the lever and an industrial wall lamp for the lamps of the Archive (`scripts/fetch_demo_content.json`).
+Before the Archive the demo had `Player`, `Pickup`, `PressurePlate`, `Door` and `LevelExit` (`demo/game/src/components.rs`). A plate names its door with an `EntityRef`, and a door opens while every plate that names it is pressed. The action Use releases what the player carries, and otherwise picks up the `Pickup` that a ray from the eye hits within reach (`demo/game/src/carry.rs`). At that point nothing in the demo turned a light on or off. The fetched content has a power box for the lever and an industrial wall lamp for the lamps of the Archive (`scripts/fetch_demo_content.json`).
 
 ## Acceptance criteria
 
@@ -50,12 +50,12 @@ The checks marked "headless" run without a window, a GPU or fetched content. Tho
 
 | Criterion | Test or check |
 |---|---|
-| 1 | `demo/game/tests/levels.rs` reads each `Lever`, `PoweredLight` and powered door of `Archive.vscene`: the collider of the lever, the light component next to each `PoweredLight`, that every name resolves to a lever of the scene, and that every delay is above zero |
-| 2 | A test of the editor that adds the components with the editor's commands, sets the fields and the light, saves, opens the scene again and compares. The pull request that makes the Archive records the commands used |
-| 3, 4, 10 | Tests `req_demo_014_*` in `demo/game/tests/pieces.rs` that drive the player with fixed steps. They cover a use within reach, a use while carrying a box (the box is released, and the power stays off), a use from too far, one with another collider first in the ray, and a second use. They read the step of the power and the events that are reported |
-| 5, 6, 8 | Tests `req_demo_014_*` with a GPU. They draw a lever, its fixtures and two lamps with different delays, with `IndirectLight::SkyOnly`, temporal anti-aliasing off and a fixed exposure, so that the history of probes does not enter. Each frame is compared with its control of criterion 5 or 6, and each channel of each pixel differs by at most one code value, as the picture controls of REQ-CORE-028 ask. The test reads which lamps have shadow maps |
-| 6, 7, 9 | Tests `req_demo_014_*` in `pieces.rs`, with fixed steps and with frames of 7 to 31 ms, and the use in the same step: the step and the frame of each lamp, and the opening of a powered door, with and without plates |
-| 11 | The restart test of REQ-DEMO-005, once the Archive exists, reads the lamps and doors after the restart |
+| 1 | `demo/game/tests/levels/archive.rs` reads each `Lever`, `PoweredLight` and powered door of `Archive.vscene`: the collider of the lever, the light component next to each `PoweredLight`, that every name resolves to a lever of the scene, and that every delay is above zero |
+| 2 | `crates/vibe-editor/tests/game_components/archive.rs` runs a test that adds the components with the editor's commands, sets the fields and the light, saves, opens the scene again and compares. The pull request that makes the Archive records the commands used |
+| 3, 4, 10 | Tests `req_demo_014_*` in `demo/game/tests/power.rs` that drive the player with fixed steps. They cover a use within reach, a use while carrying a box (the box is released, and the power stays off), a use from too far, one with another collider first in the ray, and a second use. They read the step of the power and the events that are reported |
+| 5, 6, 8 | Tests `req_demo_014_*` in `demo/game/tests/power_pictures.rs` with a GPU. They draw a lever, its fixtures and two lamps with different delays, with `IndirectLight::SkyOnly`, temporal anti-aliasing off and a fixed exposure, so that the history of probes does not enter. Each frame is compared with its control of criterion 5 or 6, and each channel of each pixel differs by at most one code value, as the picture controls of REQ-CORE-028 ask. The test reads which lamps have shadow maps |
+| 6, 7, 9 | Tests `req_demo_014_*` in `power.rs`, with fixed steps and with frames of 7 to 31 ms, and the use in the same step: the step and the frame of each lamp, and the opening of a powered door, with and without plates |
+| 11 | Pending #909. The restart test of REQ-DEMO-005 must read the lamps and doors after the restart |
 
 ## Notes
 

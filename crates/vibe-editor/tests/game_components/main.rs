@@ -5,6 +5,7 @@
 //! does it. Fields are found by their accessible name: the component, the path of the
 //! field and the part, such as "Door Offset X".
 
+mod archive;
 mod assets;
 mod entities;
 mod kinds;

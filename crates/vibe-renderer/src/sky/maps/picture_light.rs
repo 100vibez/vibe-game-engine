@@ -28,15 +28,8 @@ const LUMINANCE: [f32; 3] = [0.2126, 0.7152, 0.0722];
 /// green and blue from the top).
 #[must_use]
 pub fn measure(width: usize, pixels: &[f32]) -> PictureLight {
-    let luminance: Vec<f32> = pixels
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|p| (0..3).map(|c| finite(p[c]) * LUMINANCE[c]).sum())
-        .collect();
+    let (luminance, sun_limit) = luminances(width, pixels);
     let height = luminance.len() / width.max(1);
-    let upper = &luminance[..width * height.div_ceil(2)];
-    let sun_limit = SUN_FACTOR * median(upper);
     let mut horizontal = 0.0_f64;
     for (row, texels) in luminance.chunks_exact(width.max(1)).enumerate() {
         // The angle from the zenith in the middle of the row, and the solid angle of a texel.
@@ -54,6 +47,20 @@ pub fn measure(width: usize, pixels: &[f32]) -> PictureLight {
         sun_limit,
         horizontal: horizontal as f32,
     }
+}
+
+/// Linear luminances and the same cutoff for clipping and sun detection.
+pub(super) fn luminances(width: usize, pixels: &[f32]) -> (Vec<f32>, f32) {
+    let luminance: Vec<f32> = pixels
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|p| (0..3).map(|c| finite(p[c]) * LUMINANCE[c]).sum())
+        .collect();
+    let height = luminance.len() / width.max(1);
+    let upper = &luminance[..width * height.div_ceil(2)];
+    let sun_limit = SUN_FACTOR * median(upper);
+    (luminance, sun_limit)
 }
 
 fn finite(value: f32) -> f32 {

@@ -207,6 +207,10 @@
       }
     },
     {
+      "name": "Lever",
+      "default": {}
+    },
+    {
       "name": "LockedAxes",
       "default": {
         "rotation_x": false,
@@ -360,6 +364,35 @@
       "units": {
         "intensity": "cd",
         "range": "m"
+      }
+    },
+    {
+      "name": "PoweredDoor",
+      "default": {
+        "lever": null
+      },
+      "fields": {
+        "lever": {
+          "kind": "entity"
+        }
+      }
+    },
+    {
+      "name": "PoweredLight",
+      "default": {
+        "delay": 0.25,
+        "lever": null
+      },
+      "fields": {
+        "delay": {
+          "kind": "number"
+        },
+        "lever": {
+          "kind": "entity"
+        }
+      },
+      "units": {
+        "delay": "s"
       }
     },
     {

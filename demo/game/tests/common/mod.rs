@@ -88,6 +88,24 @@ impl Run {
         run
     }
 
+    /// Enter the Archive through the same file request that the exit makes.
+    pub fn archive() -> Self {
+        let mut run = Self::start();
+        let file = run
+            .app
+            .world()
+            .resource::<Project>()
+            .scene_file("Scenes/Archive.vscene")
+            .expect("content folder");
+        run.app
+            .world_mut()
+            .resource_mut::<Scenes>()
+            .change_to(SceneSource::File(file));
+        run.frames(2);
+        assert_eq!(run.scene(), "Archive");
+        run
+    }
+
     /// Runs one frame with these reports.
     pub fn frame(&mut self, reports: &[WindowReport]) {
         for report in reports {

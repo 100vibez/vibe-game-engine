@@ -10,6 +10,7 @@
 //! there goes to each of them, as one undo step (ADR-0066).
 
 mod add;
+mod alignment;
 mod apply;
 mod axes;
 mod colour;
@@ -126,6 +127,7 @@ enum Part {
 
 /// A change the user made this frame. Applied after the pane is drawn.
 enum Action {
+    Align(alignment::Alignment, alignment::Change),
     SetEnabled(Vec<Uuid>, bool),
     SetTransform(Uuid, Transform, Option<Uuid>),
     /// One number of a part of the transform of each entity, in degrees for the rotation.
