@@ -139,7 +139,9 @@ impl Game {
             let root = root.clone();
             SceneSources::new(move |path| SceneDocument::load(root.file_of(path)))
         };
+        let reader = AssetReader::default();
         let settings = ScenePackSettings {
+            models: Some(crate::model_boxes(&root, &reader)),
             kept_in: Some(project.paths().built_dir.join(KEPT_SCENES)),
             ..ScenePackSettings::default()
         };
@@ -147,7 +149,6 @@ impl Game {
         let scenes =
             build_scene_pack_files(&names, &sources, &self.components, settings, pack, index)
                 .map_err(BuildPacksError::Scenes)?;
-        let reader = AssetReader::default();
         let assets = assets_of_scenes(&names, &sources, &root, &reader)
             .and_then(|assets| {
                 let (pack, index) = (&packs.assets, &packs.asset_index);

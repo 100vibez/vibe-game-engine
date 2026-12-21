@@ -22,7 +22,7 @@ Last compared with the code: 2026-12-06.
 |---|---|---|---|
 | A text form that people can read and review | ✅&nbsp;Yes | JSON, indented | |
 | The same file for the editor, for code and for a game | ✅&nbsp;Yes | One data model, `SceneDocument` | |
-| A version of the format in the file | ✅&nbsp;Yes | The field `format_version`, now 2; a newer file is refused, an older one is read ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)) | |
+| A version of the format in the file | ✅&nbsp;Yes | The field `format_version`, now 3; only the current version is read ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)) | |
 | A file of an older version is brought up to date when read | ❌&nbsp;No | There is one version | With the first change of the format |
 | Saving without a change writes the same bytes | ✅&nbsp;Yes | Components and metadata are sorted by name ([REQ-SCENE-017](../requirements/scene/REQ-SCENE-017.md)) | |
 | A field that a type does not have is reported | ✅&nbsp;Yes | A warning that names entity, component and field ([REQ-SCENE-014](../requirements/scene/REQ-SCENE-014.md)) | |

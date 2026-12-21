@@ -392,3 +392,36 @@ fn req_editor_287_locked_scene_takes_priority() {
     assert!(!h.state().session.scene_editable());
     assert!(h.state_mut().session.stop());
 }
+
+#[test]
+fn req_editor_280_pose_edits_and_undo_reach_the_running_game() {
+    let dir = TempDir::new().expect("project");
+    let (mut session, id) = session_with_lamp(&dir);
+    let shape = |x| {
+        ComponentData(json!({
+            "shape":{"Box":{"half_extents":[0.5,0.5,0.5]}},
+            "local_position":[x,0.,0.],
+            "local_rotation_degrees":[0.,0.,0.]
+        }))
+    };
+    session
+        .active_document_mut()
+        .expect("scene")
+        .get_entity_mut(id)
+        .expect("entity")
+        .components
+        .insert("Collider".to_owned(), shape(0.));
+    let mut session = play_in_viewport(session);
+    assert!(session.set_component(id, "Collider", shape(2.), None));
+    assert!(session.undo());
+    assert!(session.redo());
+    let got = wait_for_edits(&mut session, 3);
+    for (edit, x) in got.iter().zip([2., 0., 2.]) {
+        assert_eq!(edit.changed[0].id, id);
+        assert_eq!(
+            patch(edit, "Collider"),
+            &json!({"local_position":[x,0.,0.]})
+        );
+    }
+    assert!(session.stop());
+}

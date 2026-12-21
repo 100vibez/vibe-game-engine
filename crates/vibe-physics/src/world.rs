@@ -95,14 +95,22 @@ impl PhysicsWorld {
     }
 
     /// Adds a body for an entity. The collider that the entity has already is attached to
-    /// it, at the pose of the body.
-    pub(crate) fn add_body(&mut self, entity: Entity, body: RigidBody) {
+    /// it with its relative pose.
+    pub(crate) fn add_body(&mut self, entity: Entity, body: RigidBody, relative: Pose) {
         let handle = self.bodies.insert(body);
         self.entity_to_body.insert(entity, handle);
         self.body_to_entity.insert(handle, entity);
         if let Some(collider) = self.entity_to_collider.get(&entity).copied() {
             self.colliders
                 .set_parent(collider, Some(handle), &mut self.bodies);
+            #[cfg(dim3)]
+            {
+                let attached = &mut self.colliders[collider];
+                attached.set_position_wrt_parent(relative);
+                attached.set_position(*self.bodies[handle].position() * relative);
+            }
+            #[cfg(dim2)]
+            let _ = relative;
         }
     }
 
@@ -111,10 +119,7 @@ impl PhysicsWorld {
     pub(crate) fn add_collider(&mut self, entity: Entity, collider: Collider) {
         let handle = match self.entity_to_body.get(&entity).copied() {
             Some(body) => {
-                // The library reads the pose of a collider that gets a parent as its pose
-                // under the parent. The collider of an entity is where its body is.
-                let mut collider = collider;
-                collider.set_position(Pose::IDENTITY);
+                // Creation supplied the pose relative to the body.
                 self.colliders
                     .insert_with_parent(collider, body, &mut self.bodies)
             }

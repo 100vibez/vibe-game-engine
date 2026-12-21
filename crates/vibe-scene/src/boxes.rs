@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -84,6 +84,39 @@ pub enum Extent {
     /// The box of a model file, in the space of the entity. The build step asks its
     /// [`ModelBoxes`] for it.
     Model(String),
+    /// A shape scaled on its own axes before a local rotation and displacement.
+    /// The displacement uses signed scale, and the dimensions use absolute scale.
+    Placed {
+        /// The unscaled bounds of the geometry.
+        bounds: PlacedBounds,
+        /// Displacement from the entity's pivot.
+        position: Vec3,
+        /// Orientation relative to the entity.
+        rotation: Quat,
+    },
+}
+
+/// Bounds of placed geometry before the entity transform.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PlacedBounds {
+    /// An axis-aligned local bounding box.
+    Box(AxisBox),
+    /// An asset file; None takes the name from the entity's Mesh.
+    Model {
+        /// The explicit model file, or the entity's Mesh when omitted.
+        file: Option<String>,
+        /// The particular mesh when the shape selects one.
+        mesh: Option<ModelMesh>,
+    },
+}
+
+/// Identifies a mesh within a model asset.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ModelMesh {
+    /// Index in the model's list of meshes.
+    Index(usize),
+    /// Mesh name.
+    Name(String),
 }
 
 type BoxOfModel = dyn Fn(&str) -> Result<AxisBox, String> + Send + Sync;
@@ -93,13 +126,27 @@ type BoxOfModel = dyn Fn(&str) -> Result<AxisBox, String> + Send + Sync;
 /// The scene crate reads no model. A caller that has the reader of assets gives the
 /// function; `vibe-engine` has one.
 #[derive(Clone)]
-pub struct ModelBoxes(Arc<BoxOfModel>);
+pub struct ModelBoxes(Arc<BoxOfModel>, Arc<BoxOfPlacedModel>);
+
+type BoxOfPlacedModel = dyn Fn(&str, Option<&ModelMesh>) -> Result<AxisBox, String> + Send + Sync;
 
 impl ModelBoxes {
     /// Boxes from a function, which gets the path as the component names it. Its error
     /// says why the model cannot be read.
     pub fn new(box_of: impl Fn(&str) -> Result<AxisBox, String> + Send + Sync + 'static) -> Self {
-        Self(Arc::new(box_of))
+        let box_of: Arc<BoxOfModel> = Arc::new(box_of);
+        let whole = box_of.clone();
+        Self(box_of, Arc::new(move |file, _| whole(file)))
+    }
+
+    /// Supplies a separate reader for the bounds of collider models, including named
+    /// meshes that do not have a node.
+    pub fn with_placed(
+        mut self,
+        box_of: impl Fn(&str, Option<&ModelMesh>) -> Result<AxisBox, String> + Send + Sync + 'static,
+    ) -> Self {
+        self.1 = Arc::new(box_of);
+        self
     }
 }
 
@@ -113,6 +160,7 @@ impl std::fmt::Debug for ModelBoxes {
 struct Models<'a> {
     boxes: &'a ModelBoxes,
     known: HashMap<String, AxisBox>,
+    placed: HashMap<(String, Option<ModelMesh>), AxisBox>,
     scene: &'a str,
 }
 
@@ -132,6 +180,29 @@ impl Models<'_> {
         self.known.insert(file.to_owned(), found);
         Ok(found)
     }
+
+    fn placed_box_of(
+        &mut self,
+        file: &str,
+        mesh: Option<ModelMesh>,
+        entity: &EntityData,
+    ) -> Result<AxisBox, SceneError> {
+        let key = (file.to_owned(), mesh);
+        if let Some(known) = self.placed.get(&key) {
+            return Ok(*known);
+        }
+        let found = (self.boxes.1)(file, key.1.as_ref()).map_err(|error| {
+            SceneError::Model(Box::new(ModelError {
+                scene: self.scene.to_owned(),
+                entity: entity.id,
+                name: entity.name.clone(),
+                file: file.to_owned(),
+                error,
+            }))
+        })?;
+        self.placed.insert(key, found);
+        Ok(found)
+    }
 }
 
 /// The boxes of the entities of a scene, in the coordinates of the world, by the id of
@@ -143,6 +214,40 @@ pub struct EntityBoxes {
 }
 
 impl EntityBoxes {
+    /// Checks model files named by placed colliders, even in a scene that is not a world.
+    /// This does not require the files of unrelated visible meshes.
+    pub fn check_placed_models(
+        scene: &SceneDocument,
+        sources: &SceneSources,
+        registry: &ComponentRegistry,
+        models: &ModelBoxes,
+    ) -> Result<(), SceneError> {
+        let whole = scene.without_instances(sources)?;
+        let mut models = Models {
+            boxes: models,
+            known: HashMap::new(),
+            placed: HashMap::new(),
+            scene: &scene.name,
+        };
+        let data = spawned_entities(&whole).into_iter().flat_map(|entity| {
+            entity
+                .components
+                .iter()
+                .map(move |(name, data)| (entity, name, data))
+        });
+        for (entity, name, data) in data {
+            let Some(Extent::Placed {
+                bounds: bounds @ PlacedBounds::Model { .. },
+                ..
+            }) = registry.extent_of(name, data.as_json())
+            else {
+                continue;
+            };
+            placed_bounds(bounds, entity, registry, &mut models)?;
+        }
+        Ok(())
+    }
+
     /// Computes the box of each entity that is spawned from a text scene.
     ///
     /// The entities of every instance are put in from `sources`, and the scene is checked,
@@ -183,6 +288,7 @@ impl EntityBoxes {
         let mut models = Models {
             boxes: models,
             known: HashMap::new(),
+            placed: HashMap::new(),
             scene: &scene.name,
         };
         let mut alone = HashMap::with_capacity(spawned.len());
@@ -271,6 +377,16 @@ fn box_of(
             Extent::Local(local) => local.transformed(place),
             Extent::Around(radius) => ball(position, radius),
             Extent::Model(file) => models.box_of(&file, entity)?.transformed(place),
+            Extent::Placed {
+                bounds,
+                position,
+                rotation,
+            } => {
+                let Some(local) = placed_bounds(bounds, entity, registry, models)? else {
+                    continue;
+                };
+                local.transformed(&placed_matrix(place, position, rotation))
+            }
         };
         found = Some(found.map_or(part, |so_far| so_far.joined(part)));
     }
@@ -306,4 +422,38 @@ fn with_everything_under(
         }
     }
     whole
+}
+
+fn placed_bounds(
+    bounds: PlacedBounds,
+    entity: &EntityData,
+    registry: &ComponentRegistry,
+    models: &mut Models,
+) -> Result<Option<AxisBox>, SceneError> {
+    let (file, mesh) = match bounds {
+        PlacedBounds::Box(local) => return Ok(Some(local)),
+        PlacedBounds::Model {
+            file: Some(file),
+            mesh,
+        } => (file, mesh),
+        PlacedBounds::Model { file: None, mesh } => {
+            let Some(data) = entity.components.get("Mesh") else {
+                return Ok(None);
+            };
+            let Some(Extent::Model(file)) = registry.extent_of("Mesh", data.as_json()) else {
+                return Ok(None);
+            };
+            (file, mesh)
+        }
+    };
+    models.placed_box_of(&file, mesh, entity).map(Some)
+}
+
+fn placed_matrix(world: &Mat4, offset: Vec3, turn: Quat) -> Mat4 {
+    let (scale, rotation, position) = world.to_scale_rotation_translation();
+    Mat4::from_scale_rotation_translation(
+        scale.abs(),
+        rotation * turn,
+        position + rotation * (scale * offset),
+    )
 }

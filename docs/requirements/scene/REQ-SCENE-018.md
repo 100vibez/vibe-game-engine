@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-018 |
 | Area | Scene |
 | Priority | High |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #244; step 1 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 
@@ -28,7 +28,7 @@ A scene cannot refer to another scene. A thing that appears a thousand times is 
 7. The spawner gets a source through a value that the caller can replace. The default reads the path as a file, relative to the working directory, as the path of a mesh is. A test, or a game that has its scenes as text in the program, gives its own.
 8. Reading a document and writing it keeps the instance as it was written: the entities of the source are not copied into the file.
 9. A document can be turned into a document that has no instance and that spawns the same world. The build step of ADR-0011 (step 2) uses this.
-10. A file with an instance has the format version 2, and the engine writes version 2. A file of version 1 is read with no change to its meaning. REQ-SCENE-016 holds for version 3 and later.
+10. A file with an instance uses the current format version. Instances were introduced in version 2. The reader and writer follow REQ-SCENE-016.
 11. The validity rules of REQ-SCENE-001 hold for the scene after its instances are put in: an unknown parent, a cycle of parents and a duplicate id are refused in the same way.
 
 ## Verification
@@ -45,7 +45,7 @@ The ids of the entities of an instance are REQ-SCENE-019. A scene that contains 
 
 The path is relative to the working directory because the other paths in a scene are. A path relative to the file that names it is easier to move with its folder, and was not chosen because a scene in memory has no folder. This is a choice that the maintainer can change before the work starts.
 
-This is the first change of the format, and it only adds a field. So bringing a version 1 file up to date is reading it. An older engine refuses a version 2 file (REQ-SCENE-016); without that it would read the scene and leave the instances out without a word.
+Version 2 introduced instances. Version 3 adds collider poses and refuses older scene versions under ADR-0165.
 
 How the editor shows and edits an instance is not part of this requirement. Criterion 8 makes sure that the editor does not destroy one when it saves.
 
@@ -57,7 +57,7 @@ No limit on the number of instances or on the depth is set here. ADR-0011 asks f
 - Criterion 9 is `SceneDocument::without_instances(&SceneSources)`. The spawner calls it for a scene that has an instance and spawns the result, so the two cannot differ. `SceneSpawner::check` runs the same steps and the checks of REQ-SCENE-001 without spawning.
 - Criterion 7 is the resource `SceneSources` of the world: `SceneSources::new(function)`, and `SceneSources::files()` when the world has none.
 - Criterion 6 is `SceneError::Instance`, with the id and name of the instance, the path and the error of the source. For a source deep in other sources, each level wraps the error of the level below. A source is checked alone (REQ-SCENE-001) when it is read.
-- Criterion 10: `SCENE_FORMAT_VERSION` is 2. A document that was read has version 2 whatever its file said, so it is written as version 2.
+- Criterion 10: the instance test checks the current format version and the meaning of a scene after its earlier header is updated.
 - A source that many instances name is read once in one spawn.
 - A disabled instance is not spawned, and neither are the entities of its source (REQ-SCENE-004). Its source is still read and checked, so that criterion 9 gives the whole document.
 - The settings `AmbientLight` and `FogSettings` on an entity of a source are not turned into resources by `Game`: it reads them from the entities that are written in the scene itself. No requirement asks for more.

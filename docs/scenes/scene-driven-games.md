@@ -155,7 +155,7 @@ Limits:
 
 - A file is read when it is asked for. A scene file that changes on disk is not loaded again by itself.
 - A component type of the game has to be registered before a scene can have it: `Game::new().register_component::<Health>("Health")` ([REQ-SCENE-006](../requirements/scene/REQ-SCENE-006.md)). A name that is not registered is left out with a warning.
-- You can [place one scene inside another](scene-format.md#a-scene-inside-a-scene) in format version 2. Loading creates entities at runtime. There is no tool that turns the scene into Rust code.
+- You can [place one scene inside another](scene-format.md#a-scene-inside-a-scene) in format version 3. Loading creates entities at runtime. There is no tool that turns the scene into Rust code.
 
 ## Scenes from a pack
 

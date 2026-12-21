@@ -7,6 +7,7 @@
 
 mod axis_gizmo;
 mod camera;
+mod collider_outline;
 mod controls;
 mod game_tools;
 mod game_view;
@@ -110,6 +111,7 @@ pub(super) fn show(
         drop_asset(&response, &view, session);
     }
     sprite_outline::paint(&ui.painter_at(rect), &view, session);
+    collider_outline::paint(&ui.painter_at(rect), &view, session);
     state.gizmo.paint(&ui.painter_at(rect), &view, session);
     controls_on_top(ui, start..controls_end);
 }

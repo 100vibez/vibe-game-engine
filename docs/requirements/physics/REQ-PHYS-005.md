@@ -21,7 +21,7 @@ The rationale describes the code before issue #306.
 
 ## Acceptance criteria
 
-1. A collider-only entity at position (5, 0, 0) blocks a ray cast aimed at (5, 0, 0) and not one aimed at the origin.
+1. A collider-only entity with identity local collider pose at position (5, 0, 0) blocks a ray cast aimed at (5, 0, 0) and not one aimed at the origin.
 2. An entity given a `RigidBody` and a `Collider` in the same frame always ends up with the collider attached to that body.
 3. A unit box collider on an entity with scale (2, 1, 1) has half-extents (1, 0.5, 0.5).
 4. A collider added to an entity that already has a body is attached to it.
@@ -34,7 +34,7 @@ Tests named `req_phys_005_*` in `crates/vibe-physics/tests/poses.rs`, with a `vi
 
 **As built (issue #306).** The world pose is computed by physics from the `Transform` of the entity and of its parents, because the fixed step runs before the frame computes `GlobalTransform`. The same holds for the pose at which a body is created. An entity without a `Transform` is where its parent is, or at the origin.
 
-The scale is the scale of the entity in the world. A round shape with a scale that differs between the axes becomes a convex shape with flat faces. A negative scale counts as positive.
+The scale is the scale of the entity in the world. A round shape with a scale that differs between the axes becomes a convex shape with flat faces. The dimensions use absolute scale. REQ-PHYS-034 adds the local turn after scaling and uses signed scale for the displacement.
 
 Criterion 2 is tested with the two systems in both orders. A body that is created attaches the collider that the entity has already, and a collider that is created is attached to the body that is there.
 

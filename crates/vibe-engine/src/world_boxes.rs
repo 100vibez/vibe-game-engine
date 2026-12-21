@@ -3,8 +3,8 @@
 
 use glam::{Mat4, Vec3};
 use vibe_assets::{AssetReader, AssetRoot, GltfLoader, GltfScene};
-use vibe_physics::{Collider, ColliderShape};
-use vibe_scene::{AxisBox, Extent, ModelBoxes};
+use vibe_physics::{Collider, ColliderShape, MeshOfModel};
+use vibe_scene::{AxisBox, Extent, ModelBoxes, ModelMesh, PlacedBounds};
 
 /// The boxes of model files, for [`EntityBoxes::of`](vibe_scene::EntityBoxes::of).
 ///
@@ -26,9 +26,21 @@ use vibe_scene::{AxisBox, Extent, ModelBoxes};
 #[must_use]
 pub fn model_boxes(root: &AssetRoot, reader: &AssetReader) -> ModelBoxes {
     let (root, reader) = (root.clone(), reader.clone());
+    let (placed_root, placed_reader) = (root.clone(), reader.clone());
     ModelBoxes::new(move |file| {
         let model = GltfLoader::load_with(&reader, root.file_of(file));
         Ok(box_of_model(&model.map_err(|error| error.to_string())?))
+    })
+    .with_placed(move |file, mesh| {
+        let model = GltfLoader::load_with(&placed_reader, placed_root.file_of(file))
+            .map_err(|error| error.to_string())?;
+        let mesh = mesh.map(|mesh| match mesh {
+            ModelMesh::Index(index) => MeshOfModel::Index(*index),
+            ModelMesh::Name(name) => MeshOfModel::Name(name.clone()),
+        });
+        let places = crate::model_colliders::geometry::placed(&model, mesh.as_ref())?;
+        let (points, _) = crate::model_colliders::geometry::points(&model, &places)?;
+        AxisBox::around(points).ok_or_else(|| "the collider model has no vertices".to_owned())
     })
 }
 
@@ -46,7 +58,7 @@ fn box_of_model(model: &GltfScene) -> AxisBox {
 }
 
 /// What a collider adds to the box of its entity: the box of its shape, which moves, turns
-/// and scales with the entity as the collider does. A shape made from a model adds nothing.
+/// and scales with the entity as the collider does, including a separate model.
 pub(crate) fn extent_of_collider(collider: &Collider) -> Option<Extent> {
     let upright = |radius: f32, half_height: f32| {
         let corner = Vec3::new(radius, half_height, radius);
@@ -75,8 +87,27 @@ pub(crate) fn extent_of_collider(collider: &Collider) -> Option<Extent> {
         } => upright(*radius, *half_height),
         ColliderShape::ConvexHull { points } => AxisBox::around(points.iter().copied()),
         ColliderShape::TriMesh { vertices, .. } => AxisBox::around(vertices.iter().copied()),
-        // The points are in the model, which the box of its `Mesh` covers.
-        ColliderShape::ModelTriMesh(_) | ColliderShape::ModelConvexHull(_) => None,
+        ColliderShape::ModelTriMesh(model) | ColliderShape::ModelConvexHull(model) => {
+            let mesh = model.mesh.as_ref().map(|mesh| match mesh {
+                MeshOfModel::Index(index) => ModelMesh::Index(*index),
+                MeshOfModel::Name(name) => ModelMesh::Name(name.clone()),
+            });
+            return Some(placed(
+                collider,
+                PlacedBounds::Model {
+                    file: model.model.clone(),
+                    mesh,
+                },
+            ));
+        }
     };
-    found.map(Extent::Local)
+    found.map(|local| placed(collider, PlacedBounds::Box(local)))
+}
+
+fn placed(collider: &Collider, bounds: PlacedBounds) -> Extent {
+    Extent::Placed {
+        bounds,
+        position: collider.local_position,
+        rotation: collider.local_rotation(),
+    }
 }

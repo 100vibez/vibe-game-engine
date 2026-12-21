@@ -19,6 +19,7 @@ use vibe_engine::scene::{SceneDocument, SceneError};
 use vibe_engine::{Game, InitialSceneError, RENDERING_FILE};
 
 const SCENE: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-000000000001",
     "name": "Start",
     "entities": [

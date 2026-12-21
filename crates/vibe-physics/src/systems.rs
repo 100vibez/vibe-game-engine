@@ -117,7 +117,13 @@ fn local_pose(entity: Entity, world: &PhysicsWorld, query: &Query<Moved>) -> Opt
         }
         Some((local, parent.map(|parent| parent.0)))
     });
-    let under = above.inverse() * Mat4::from_rotation_translation(rotation, position);
+    #[cfg(dim3)]
+    let scale = Place::of(plain_matrix(entity, query)).scale;
+    #[cfg(dim3)]
+    let world_pose = Mat4::from_scale_rotation_translation(scale, rotation, position);
+    #[cfg(dim2)]
+    let world_pose = Mat4::from_rotation_translation(rotation, position);
+    let under = above.inverse() * world_pose;
     let (_, rotation, position) = under.to_scale_rotation_translation();
     Some((position, rotation))
 }
@@ -162,7 +168,11 @@ pub(crate) fn pose_of(body: &RigidBody) -> (Vec3, Quat) {
 #[cfg(dim3)]
 fn write_pose(transform: &mut Transform, position: Vec3, rotation: Quat) {
     transform.position = position;
-    transform.rotation = rotation;
+    // Decomposition puts any reflection on X. Restore the authored scale signs
+    // without adding the compensating rotation to the entity a second time.
+    let signs = Vec3::ONE.copysign(transform.scale);
+    let (_, sign_turn, _) = Mat4::from_scale(signs).to_scale_rotation_translation();
+    transform.rotation = rotation * sign_turn.inverse();
 }
 
 /// The simulation has two dimensions, so the depth of the entity is kept.

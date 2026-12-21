@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-280 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #673, part of #558 |
+| Status | Implemented |
+| Source | Issue #673, part of #558, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/673#issuecomment-7916853112) |
 | Crates | `vibe-editor`, `vibe-engine`, `vibe-physics` |
 
 ## Requirement
@@ -23,18 +23,20 @@ The Inspector changes sizes and surface properties (REQ-EDITOR-072). A marker id
 2. One committed entry, reset or complete drag makes one undo step. Cancel restores the starting values. Undo, Redo, save and reopen restore the corresponding pose. For a common Collider section, mixed axes and changing one axis follow REQ-EDITOR-124. A malformed offset is shown as invalid and preserved until explicitly corrected or reset.
 3. In the 3D editing view, each selected, visible, enabled entity with a valid collider has a wire outline with a visible stroke (at least 3:1 contrast against each of the light and dark test surfaces) at the pose of REQ-PHYS-034, even for a sensor or an entity with a visible mesh. A box shows its edges, curved shapes show their profile and extent, a hull shows the hull edges and a triangle mesh shows triangle edges. For a model use the selected meshes at their node placements. The outline shows through the entity's own mesh, is clipped to the view and updates by the next drawn frame after an edit, drag, Undo, Redo or selection change when geometry is ready.
 4. A hidden or disabled ancestor suppresses the wire as for its descendants' meshes. Deselecting or removing the collider removes the wire. Pending, invalid or failed geometry shows no stale or substitute shape and the Inspector distinguishes waiting from failure. A missing visual model does not hide a valid primitive. The wire takes no pointer input, moves no gizmo and leaves marker visibility and picking unchanged. It is a separate overlay. It contributes nothing to the selection silhouette, gap closing or line width of REQ-EDITOR-240.
-5. The wire belongs to the editor's scene view and never appears on the game's picture. For these fields REQ-EDITOR-261 governs editability in place of the blanket Play lock in REQ-EDITOR-072 criterion 7. While playing in the Viewport the fields remain editable. Changes, Undo and Redo reach the game and change contacts per REQ-PHYS-034. With Play in a Window or without a game the scene stays locked. After Stop the outline reflects the retained scene under REQ-EDITOR-262.
+5. The wire belongs to the editor's scene view and never appears on the game's picture. For these fields REQ-EDITOR-261 governs editability, as for the other physics fields in REQ-EDITOR-072 criterion 7. While playing in the Viewport the fields remain editable. Changes, Undo and Redo reach the game and change contacts per REQ-PHYS-034. With Play in a Window or without a game the scene stays locked. After Stop the outline reflects the retained scene under REQ-EDITOR-262.
 
 ## Verification
 
-Planned `req_editor_280_*` tests:
+Tests named `req_editor_280_*`:
 
-- **1–2.** In `crates/vibe-editor/tests/inspector_physics.rs` drive the fields by accessible names. Type a negative displacement and a 90° turn, drag over several frames, cancel, reset, undo and redo. Compare the saved data of two differently placed entities, including omitted and unknown fields. Reopen, spawn and compare the axes and origins as in REQ-SCENE-050. Exercise malformed values and shape changes.
-- **3–4.** In `crates/vibe-editor/tests/viewport_tools` use the box of REQ-PHYS-034 under a parent. Project independently calculated corners and compare drawn edge midpoints within two physical pixels in perspective and orthographic views at one and two pixels per point. Check each shape family, an asymmetric generated model, a held then completed load, missing file, visibility transitions, clipping, selection through a wire and gizmo drags. Measure the stroke against white and black unlit boxes away from corners and inspect repeated pictures. Move just the wire across a selected mesh and check that its silhouette outline stays put and retains its width away from the wire. Confirm alignment by rays on both sides of the drawn boundary in the spawned scene.
-- **5.** Extend the connected Game tests in `crates/vibe-editor/tests/play_game` to check the edit, Undo and Redo messages, the game picture without wire and the locked window and no-game modes. In a running fixture move the collider of a gate across a dynamic box's path. Verify a hit, a miss after Undo and a hit after Redo with the box returned to its starting conditions each time. Check the outline on Stop with Keep Edits on and off.
+- `crates/vibe-editor/tests/inspector_physics/offsets.rs` types a signed displacement and turn, checks preserved fields, spawning, Undo and Redo.
+- `crates/vibe-editor/src/session/collider_preview.rs` checks an unmeshed box wire after scaling and rotation, hidden selection and deselection. `crates/vibe-editor/src/session/collider_preview_model_tests.rs` checks waiting for a model, its node placement and loss of the file.
+- The Hierarchy snapshot test covers the visible sensor wire and the two Inspector rows. `crates/vibe-editor/tests/play_game/live_edits.rs` checks the pose edits, Undo and Redo messages reaching the game. The existing Play tests check the lock and kept edits.
+
+Remaining verification includes the full mixed-axis, reset, drag and cancel matrix, projected-edge/contrast tests at both display scales and live contact controls with game input and Stop.
 
 ## Notes
 
 At `7e714a48`, `crates/vibe-editor/src/shell/inspector/physics.rs` offers no offset. The marker rules in `shell/viewport/markers/rule.rs` concern icons. This proposal adds no marker group, collider handles, 2D controls or physics simulation in the editor.
 
-Acceptance requires amending REQ-EDITOR-072 criterion 7 and its Notes to match REQ-EDITOR-250, 261 and 262, revisiting its Verified status and clarifying that REQ-EDITOR-240 criterion 2 measures the selection pass before editor overlays. The proposal depends on REQ-PHYS-034 and REQ-SCENE-050. G3 must account for sharing geometry with the game, large model costs and live edits under ADR-0030 and ADR-0115. It does not choose a rendering or channel API.
+ADR-0165 reconciles REQ-EDITOR-072 with REQ-EDITOR-250, 261 and 262. The wire is drawn after the selection pass measured by REQ-EDITOR-240 criterion 2. The implementation uses the same cooked model geometry as the game, with a bounded background queue and the existing edit channel.

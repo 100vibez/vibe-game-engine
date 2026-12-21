@@ -229,7 +229,7 @@ fn req_phys_025_a_scene_names_the_shapes_made_from_models() {
             "Collider": collider,
         }})
     };
-    let scene = json!({"id": uuid("scene"), "name": "Models", "entities": [
+    let scene = json!({"format_version": 3, "id": uuid("scene"), "name": "Models", "entities": [
         entity("own", json!({"shape": {"ModelTriMesh": {}}})),
         entity("file", json!({"shape": {"ModelConvexHull": {"model": PYRAMID, "mesh": 0}},
             "friction": 0.9})),
@@ -328,4 +328,35 @@ fn req_phys_026_a_change_of_scale_resizes_the_shape() {
         .scale = Vec3::ONE;
     steps(&mut app, 1);
     assert_eq!(height_of(&app, 1.5, 0.0), None);
+}
+
+#[test]
+fn req_phys_034_model_instances_keep_independent_poses_after_node_placement() {
+    let mut app = app(&files());
+    let make = |x| {
+        file_shape(LEVEL, Some(MeshOfModel::Name("Pillar".to_owned())))
+            .with_local_pose(Vec3::X * x, Vec3::Y * 90.)
+    };
+    let a = app
+        .world_mut()
+        .spawn((Transform::default(), RigidBodyType::Static, make(10.)));
+    let b = app
+        .world_mut()
+        .spawn((Transform::default(), RigidBodyType::Static, make(-10.)));
+    settle(&mut app);
+    for (x, id) in [(10., a), (-10., b)] {
+        let hit = hit_from_above(&app, x, -5.).expect("placed pillar");
+        assert_eq!(hit.0, id);
+        assert!(close(hit.1, 2., 1e-4));
+    }
+    assert!(hit_from_above(&app, 5., 0.).is_none());
+    app.world_mut()
+        .get_mut::<Collider>(a)
+        .expect("collider")
+        .local_position
+        .x = 20.;
+    steps(&mut app, 1);
+    assert!(hit_from_above(&app, 10., -5.).is_none());
+    assert_eq!(hit_from_above(&app, 20., -5.).expect("moved").0, a);
+    assert_eq!(hit_from_above(&app, -10., -5.).expect("unchanged").0, b);
 }

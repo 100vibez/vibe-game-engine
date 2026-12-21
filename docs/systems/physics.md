@@ -109,7 +109,7 @@ fn follow(
 
 ## Components
 
-**Place in the world.** A body or a collider is created where its entity is in the world: the `Transform` of the entity and those of its parents are multiplied. An entity without a `Transform` is where its parent is, or at the origin. The pose of a body is written back only to an entity that has a `Transform`.
+**Place in the world.** A body or a collider with identity local pose is created where its entity is in the world: the `Transform` of the entity and those of its parents are multiplied. An entity without a `Transform` is where its parent is, or at the origin. The pose of a body is written back only to an entity that has a `Transform`.
 
 **From a scene file.** A scene gives an entity `RigidBody` and `Collider` entries, which a game reads as `RigidBodyType` and `Collider` ([Scene Format](../scenes/scene-format.md#physics), [REQ-SCENE-003](../requirements/scene/REQ-SCENE-003.md)). `Velocity`, `GravityScale`, `Damping`, `LockedAxes`, `Ccd`, `CollisionGroups` and `ExternalForce` are entries of their own names; `ExternalImpulse` is not in a scene ([REQ-SCENE-043](../requirements/scene/REQ-SCENE-043.md)).
 
@@ -179,9 +179,11 @@ Not followed: a change of the `Transform` of a parent does not move the body or 
 
 **A shape that cannot be built.** A convex hull without three points that span it, or a triangle mesh with no triangle or with an index that names no vertex, gives no collider. A warning in the log names the entity and the shape, once for each change of the component. The body of the entity is created as usual ([REQ-PHYS-012](../requirements/physics/REQ-PHYS-012.md)).
 
-**Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, friction, restitution, density, sensor switch and impacts. It stays the same collider, so a contact that exists goes on.
+**Changes.** When the `Collider` component changes, the collider in Rapier gets the new shape, local pose, friction, restitution, density, sensor switch and impacts. It stays the same collider, so a contact that exists goes on.
 
-**Without a body.** A collider whose entity has no `RigidBodyType` is placed where the entity is, and follows the `Transform` of the entity.
+**Local collider pose (3D).** Set `local_position` in metres and `local_rotation_degrees` in XYZ degrees to displace and turn a collider against its entity. Omitted values are zero. The displacement follows the signed scale and the body pose, while shape dimensions use absolute scale before the turn (REQ-PHYS-034). The body origin remains the entity pivot.
+
+**Without a body.** A collider whose entity has no `RigidBodyType` follows the entity transform with its local pose applied.
 
 ### Colliders from models
 

@@ -17,6 +17,7 @@ use vibe_engine::InitialSceneError;
 mod scenes_from_pack;
 
 const MENU: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-0000000000a0",
     "name": "Menu",
     "entities": [
@@ -25,6 +26,7 @@ const MENU: &str = r#"{
 }"#;
 
 const LEVEL: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-0000000000b0",
     "name": "Level",
     "entities": [
@@ -39,6 +41,7 @@ const LEVEL: &str = r#"{
 }"#;
 
 const BROKEN: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-0000000000c0",
     "name": "Broken",
     "entities": [
@@ -53,6 +56,7 @@ const BROKEN: &str = r#"{
 /// A scene that fails, with names that no other scene of this file has, so that its line in
 /// the log is found among the lines that other tests write at the same time.
 const LOGGED: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-0000000000d0",
     "name": "Logged",
     "entities": [

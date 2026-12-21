@@ -20,6 +20,7 @@ use vibe_engine::{InitialSceneError, SceneSource, Scenes};
 
 /// A scene that is not a world.
 const MENU: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-0000000000a0",
     "name": "Menu",
     "entities": [

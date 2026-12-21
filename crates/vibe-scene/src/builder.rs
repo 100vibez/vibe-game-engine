@@ -26,7 +26,6 @@
 use crate::{ComponentData, EntityData, SceneDocument};
 use glam::{Mat3, Quat, Vec3, Vec4};
 use serde::Serialize;
-use serde_json::json;
 use uuid::Uuid;
 use vibe_renderer::{Camera, Material, Mesh, MeshSource, PrimitiveType, Projection};
 
@@ -268,50 +267,6 @@ impl<'a> EntityBuilder<'a> {
     #[must_use]
     pub fn with_physics(self, body_type: RigidBodyType) -> Self {
         self.rigid_body(body_type)
-    }
-
-    /// Adds a collider of the given shape. The other values of the collider (friction,
-    /// density and so on) are left out of the scene and take the defaults of the physics
-    /// crate.
-    #[must_use]
-    pub fn collider(mut self, shape: &ColliderShape) -> Self {
-        let data = ComponentData::from(json!({ "shape": shape.to_scene() }));
-        self.entity.components.insert("Collider".to_string(), data);
-        self
-    }
-
-    /// Adds a box collider.
-    #[must_use]
-    pub fn collider_box(self, half_x: f32, half_y: f32, half_z: f32) -> Self {
-        self.collider(&ColliderShape::Box {
-            half_x,
-            half_y,
-            half_z,
-        })
-    }
-
-    /// Adds a sphere collider.
-    #[must_use]
-    pub fn collider_sphere(self, radius: f32) -> Self {
-        self.collider(&ColliderShape::Sphere { radius })
-    }
-
-    /// Adds a capsule collider.
-    #[must_use]
-    pub fn collider_capsule(self, radius: f32, half_height: f32) -> Self {
-        self.collider(&ColliderShape::Capsule {
-            radius,
-            half_height,
-        })
-    }
-
-    /// Adds a cylinder collider.
-    #[must_use]
-    pub fn collider_cylinder(self, radius: f32, half_height: f32) -> Self {
-        self.collider(&ColliderShape::Cylinder {
-            radius,
-            half_height,
-        })
     }
 
     // ===== Hierarchy Methods =====

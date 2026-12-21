@@ -8,6 +8,7 @@ use vibe_engine::{component_registry, Game};
 
 /// A floor, and a character 2 m over it that only names a step height.
 const CHARACTER: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-000000000001",
     "name": "Character",
     "entities": [

@@ -195,7 +195,10 @@ pub fn assets_of_scenes<S: AsRef<str>>(
                 entity: entity.id,
                 entity_name: entity.name.clone(),
             };
-            if let Some(model) = model_of(entity) {
+            for model in [model_of(entity), collider_model_of(entity)]
+                .into_iter()
+                .flatten()
+            {
                 let model = AssetPath::new(model).as_str().to_owned();
                 models.entry(model).or_insert_with(|| from.clone());
             }
@@ -228,6 +231,13 @@ fn model_of(entity: &EntityData) -> Option<String> {
         MeshSource::Asset(model) => Some(model),
         MeshSource::Primitive(_) => None,
     }
+}
+
+/// A collider may name a model independently of the visible mesh.
+fn collider_model_of(entity: &EntityData) -> Option<String> {
+    let collider: vibe_physics::Collider = entity.get_component("Collider")?.to_value().ok()?;
+    let (model, _) = collider.shape.model_shape()?;
+    model.model.clone().or_else(|| model_of(entity))
 }
 
 /// The sheets that the `SpriteAnimation` and the `TileLayer` of an entity name.

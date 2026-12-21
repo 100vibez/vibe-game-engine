@@ -89,6 +89,21 @@ pub(super) fn collider(
     if let Some((shape, drag)) = shape_rows(component, fields, ui, value_of("shape")) {
         component.set(fields, "shape", shape, drag);
     }
+    component.row_with_label(
+        fields,
+        ui,
+        &["local_position"],
+        "Position",
+        value_of("local_position"),
+    );
+    component.row_with_label(
+        fields,
+        ui,
+        &["local_rotation_degrees"],
+        "Rotation",
+        value_of("local_rotation_degrees"),
+    );
+    geometry_status(fields, ui);
     component.row(fields, ui, "sensor", value_of("sensor"));
     for (key, range) in SURFACE {
         surface_row(component, fields, ui, (key, value_of(key)), range);
@@ -99,6 +114,25 @@ pub(super) fn collider(
     // What the type does not have is shown like the values of any other component.
     for (key, value) in values.iter().filter(|(key, _)| defaults.get(key).is_none()) {
         component.row(fields, ui, key, value);
+    }
+}
+
+fn geometry_status(fields: &mut Fields<'_>, ui: &mut egui::Ui) {
+    use crate::session::WireStatus;
+    let message = |status: &WireStatus| match status {
+        WireStatus::Waiting => Some("Waiting for collider model"),
+        WireStatus::Failed => Some("Collider model failed"),
+        WireStatus::Invalid => Some("Invalid collider geometry or pose"),
+        WireStatus::Ready(_) => None,
+    };
+    if let Some(text) = fields
+        .session
+        .collider_previews()
+        .iter()
+        .filter(|preview| fields.targets.contains(&preview.id))
+        .find_map(|preview| message(&preview.status))
+    {
+        summary(fields, ui, text);
     }
 }
 

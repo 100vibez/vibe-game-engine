@@ -74,6 +74,7 @@ fn body(world: &World, entity: Entity) -> Option<(u32, u32)> {
 /// A scene with an instance that has two changes, with the fields in another order than
 /// the engine writes them.
 const WITH_CHANGES: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-0000000000f0",
     "name": "Room",
     "entities": [{
