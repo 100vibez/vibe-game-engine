@@ -10,6 +10,7 @@ use std::sync::Arc;
 use vibe_assets::{AssetPath, AssetReader, AssetRoot};
 use vibe_core::ecs::World;
 
+use crate::frame_trace::TraceEvent;
 use crate::game::{read_scene, spawn_document, InitialSceneError, SceneSource};
 use crate::open_worlds::{drop_from_background, in_background, load_in_background};
 use crate::open_worlds::{load_text_in_background, TextRead};
@@ -300,6 +301,7 @@ impl Scenes {
         from: SceneSource,
         alone: bool,
     ) {
+        crate::frame_trace::note(world, TraceEvent::Requested(request));
         if let (Some(_), SceneSource::File(path)) = (&self.pack, &from) {
             if load_in_background(world, request, name_in_pack(world, path), alone) {
                 self.states.insert(request, SceneState::Loading);

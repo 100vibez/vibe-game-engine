@@ -234,7 +234,9 @@ fn draw(
         .filter(|request| request.should_capture(frame));
     let captured = wanted.map(|request| capture(render_state, output.texture(), &request));
 
+    crate::frame_trace::note_present(world, false);
     output.present(&render_state.context.queue);
+    crate::frame_trace::note_present(world, true);
     render_state.next_frame();
     captured
 }

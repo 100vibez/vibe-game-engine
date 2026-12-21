@@ -366,6 +366,10 @@ impl Game {
         self.app.insert_resource(scenes);
         self.app.add_system_in(
             Phase::Input,
+            world_system(crate::frame_trace::enter_frame).before(vibe_core::StartOfFrame),
+        );
+        self.app.add_system_in(
+            Phase::Input,
             // A menu of a scene loaded in this frame takes the input and commands of the frame.
             world_system(do_scene_and_world_requests)
                 .after(WindowInput)

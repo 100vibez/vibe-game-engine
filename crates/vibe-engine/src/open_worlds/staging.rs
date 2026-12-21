@@ -11,6 +11,7 @@ use uuid::Uuid;
 use vibe_core::ecs::{Entity, World};
 
 use crate::asset_marks::WaitingForAssets;
+use crate::frame_trace::{self, TraceEvent};
 use crate::scene::{EntityIdMap, InScene, SceneError, SceneHandle, SceneSpawner};
 use crate::scenes::{SceneRequest, Scenes};
 
@@ -129,6 +130,7 @@ impl Staging {
             world.set_active(*root, true);
         }
         self.step = Step::TurningOn;
+        frame_trace::note(world, TraceEvent::AssetsReady(request));
         Advance::Wait
     }
 

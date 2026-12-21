@@ -21,6 +21,7 @@ use vibe_engine::ecs::{Entity, Without};
 use vibe_engine::ecs::{Query, Res};
 use vibe_engine::prelude::*;
 use vibe_engine::scene::{EntityIdMap, SceneError};
+use vibe_engine::{FrameTrace, TraceEvent};
 
 /// Loads the menu in one frame, and makes an entity of the game in code.
 fn with_the_menu(app: &mut App) -> SceneRequest {
@@ -380,4 +381,48 @@ fn req_scene_045_a_load_in_the_background_is_not_a_change() {
     assert_eq!(names(&mut app), camp_and(5, &["Hut", "Mine", "Title"]));
     let scenes = app.world().resource::<Scenes>();
     assert_eq!(scenes.loaded(), [menu, level, hut]);
+}
+
+/// ADR-0166, decision 6: with `FrameTrace` a change notes, frame by frame, its request, its
+/// read, its last unit, its assets and its handover, the handover one frame after the roots
+/// were turned on. Without a window no picture is presented.
+#[test]
+fn req_scene_045_a_change_is_traced_frame_by_frame() {
+    let mut app = Game::new().resource(FrameTrace::default()).into_app();
+    let old = scene("Old", vec![point(71, "Old", 0.0, 0.0)]);
+    let mut scenes = app.world_mut().resource_mut::<Scenes>();
+    scenes.load(SceneSource::Document(old));
+    app.update();
+    let hut = scene("Hut", vec![point(51, "Hut", 0.0, 0.0)]);
+    let mut scenes = app.world_mut().resource_mut::<Scenes>();
+    let request = scenes.change_to_in_background(SceneSource::Document(hut));
+    assert!(until_settled(&mut app, request).is_loaded());
+    let trace = app.world().resource::<FrameTrace>();
+    let records = trace.records();
+    let at = |event: TraceEvent| {
+        let found = records.iter().find(|record| record.events.contains(&event));
+        found
+            .map(|record| record.frame)
+            .expect("the event is traced")
+    };
+    let frames = [
+        at(TraceEvent::Requested(request)),
+        at(TraceEvent::Read(request)),
+        at(TraceEvent::LastUnitPut(request)),
+        at(TraceEvent::AssetsReady(request)),
+        at(TraceEvent::HandedOver(request)),
+    ];
+    assert!(
+        frames.windows(2).all(|pair| pair[0] <= pair[1]),
+        "{frames:?}"
+    );
+    assert_eq!(frames[4], frames[3] + 1, "{frames:?}");
+    assert!(records
+        .windows(2)
+        .all(|pair| pair[0].entry_ns < pair[1].entry_ns));
+    let numbers: Vec<u64> = records.iter().map(|record| record.frame).collect();
+    assert_eq!(numbers, (0..records.len() as u64).collect::<Vec<_>>());
+    assert!(records
+        .iter()
+        .all(|record| record.before_present_ns.is_none()));
 }

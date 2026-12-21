@@ -17,6 +17,7 @@ use super::reading::{ReadId, ReadScene, What};
 use super::staging::{Advance, Staging};
 use super::text::TextRead;
 use super::Worlds;
+use crate::frame_trace::{self, TraceEvent};
 use crate::scene::{RuntimeEntity, SceneDocument, SceneError, SceneHandle, SceneSpawner};
 use crate::scene_settings::insert_settings_of;
 use crate::scenes::{SceneRequest, SceneState, Scenes};
@@ -144,6 +145,7 @@ impl Worlds {
                     scene.settings = read.settings;
                     scene.document = read.document;
                 }
+                frame_trace::note(world, TraceEvent::Read(request));
             }
             Err(error) => {
                 self.scenes.remove(&request);
@@ -170,6 +172,7 @@ impl Worlds {
             Part::Putting(_) => return true,
             Part::Loaded(_) if scene.staging.is_some() => {
                 scene.staging.as_mut().map(Staging::all_put);
+                frame_trace::note(world, TraceEvent::LastUnitPut(request));
                 return false;
             }
             Part::Loaded(spawn) => Ok(*spawn),
@@ -261,6 +264,7 @@ impl Worlds {
         }
         scene.alone = false;
         Self::scene_is_loaded(world, request, &scene, spawn);
+        frame_trace::note(world, TraceEvent::HandedOver(request));
     }
 }
 

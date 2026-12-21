@@ -74,8 +74,10 @@ pub use editor_channel::EDITOR_CHANNEL;
 pub use vibe_renderer::shader_files::SHADER_SOURCES;
 
 // Game builder for scene-driven development
+mod frame_trace;
 mod game;
 mod impact_sounds;
+pub use frame_trace::{FrameRecord, FrameTrace, TraceEvent};
 pub use game::write_render_choices;
 pub use game::{
     read_render_choices, rendering_file, BuildPacksError, Game, InitialSceneError,
