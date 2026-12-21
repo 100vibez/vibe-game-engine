@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-025 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/979#issuecomment-7897066435) |
 | Crates | `vibe-engine`, `vibe-audio` |
 
@@ -88,9 +88,9 @@ The character has a capsule of radius 0.3 m and height 1.8 m on a static floor w
 
 ## Verification
 
-Integration tests in `crates/vibe-engine/tests/footsteps.rs`, with the 2D case behind the feature `physics-2d`. They drive the fixed step and the frames themselves, without a sound device. Pull requests do not run them: the workflow "Full tests" does (`cargo nextest run --all-features` in `.github/workflows/full-tests.yml`), and alone `cargo test -p vibe-engine --all-features --test footsteps`.
+Integration tests in `crates/vibe-engine/tests/footsteps.rs` (`footsteps/walking.rs` for criteria 1–5, `footsteps/landing.rs` for criteria 6–9, with their shared parts in `footsteps/common.rs`), with the 2D case behind the feature `physics-2d`. They drive the fixed step and the frames themselves, without a sound device, and read the steps from the event `Footstep` ([ADR-0162](../../decisions/ADR-0162-footsteps-computed-on-the-game-thread.md)). The gait also has unit tests in `crates/vibe-engine/src/footsteps/gait.rs`, and `a_suspended_character_takes_no_step` checks that a suspended character takes no step (REQ-CORE-028). Pull requests do not run them: the workflow "Full tests" does (`cargo nextest run --all-features` in `.github/workflows/full-tests.yml`), and alone `cargo test -p vibe-engine --all-features --test footsteps`.
 
-| Criterion | Planned test |
+| Criterion | Test |
 |---|---|
 | 1 | `req_audio_025_steps_come_at_the_cadence_of_the_speed` |
 | 2 | `req_audio_025_only_the_distance_moved_counts` |
