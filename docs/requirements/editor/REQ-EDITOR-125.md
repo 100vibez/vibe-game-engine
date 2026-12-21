@@ -22,7 +22,7 @@ The Inspector started with a Name label and field, an Enabled check box on its o
 1. The first row has the Enabled box, the icon of the kind of the entity in the colour of its kind (camera, light, sky, character, mesh, sprite, tile layer, collider, empty, or another entity), and the name as a field over the rest of the row.
 2. Under it the kind is written in words; its tooltip has the id of the entity.
 3. The tags are chips under the name, each with a button that removes it, followed by a short field that adds one.
-4. With nothing selected, or no scene, the pane shows the select icon in a circle, "Nothing selected" and "Select an entity in the Viewport or the Hierarchy to see and change its components."
+4. A selected asset takes precedence even without an open scene (REQ-EDITOR-292). With neither a valid entity nor an asset selected, the pane shows the select icon in a circle, "Nothing selected" and "Select an entity in the Viewport or the Hierarchy to see and change its components."
 
 ## Verification
 

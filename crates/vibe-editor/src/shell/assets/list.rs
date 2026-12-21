@@ -90,7 +90,14 @@ pub(super) fn show(
             paint_background(ui, rect, index, selected, response.hovered());
             paint_row(ui, rect, entry, columns, now, thumbnails);
         }
-        response.act(entry, listing.root, selected, actions);
+        response.act(
+            ui,
+            entry,
+            listing.root,
+            selected,
+            actions,
+            thumbnails.scenes.reason(&entry.path),
+        );
     }
     let height = tokens::ROW_HEIGHT * (listing.entries.len() + 1) as f32;
     let rect = Rect::from_min_size(origin, egui::vec2(width, height));
