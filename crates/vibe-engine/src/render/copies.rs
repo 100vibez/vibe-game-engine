@@ -305,7 +305,7 @@ mod tests {
         waits.for_asset(Named::Model(model));
         waits.for_asset(Named::Model(model));
         assert!(waits.is_waiting() && !waits.is_over(stores));
-        let mut models = vibe_assets::Assets::<vibe_assets::GltfScene>::default();
+        let mut models = vibe_assets::Assets::<vibe_assets::Model>::default();
         let failed = vibe_assets::LoadState::Failed("no such file".to_string());
         models.set_load_state(&vibe_assets::Handle::new(model), failed);
         assert!(waits.is_over(Stores::new(&models, &images, &skies, &fonts)));

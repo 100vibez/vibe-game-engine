@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use glam::Vec3;
 use image::{ImageFormat, Rgba, RgbaImage};
-use vibe_assets::{AssetNames, AssetRoot, Assets, GltfScene};
+use vibe_assets::{AssetNames, AssetRoot, Assets, Model};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
@@ -244,9 +244,9 @@ fn base64_of(bytes: &[u8]) -> String {
 /// The first corner of the first mesh of the model in the store.
 fn corner(world: &World) -> [f32; 3] {
     let names = world.resource::<AssetNames>();
-    let handle = names.find::<GltfScene>(MODEL).expect("a handle");
+    let handle = names.find::<Model>(MODEL).expect("a handle");
     let scene = world
-        .resource::<Assets<GltfScene>>()
+        .resource::<Assets<Model>>()
         .get(&handle)
         .expect("loaded");
     scene.meshes[0].primitives[0].positions[0]

@@ -10,7 +10,7 @@ use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use vibe_assets::{Assets, EncodedImage, GltfScene, Handle, HdrImage, LoadState, Sheet, TileGrid};
+use vibe_assets::{Assets, EncodedImage, Handle, HdrImage, LoadState, Model, Sheet, TileGrid};
 use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Entity, OptionalRes, Res, ResMut};
 use vibe_core::Time;
@@ -60,7 +60,7 @@ struct Uses {
 
 /// The stores, as the removal writes them.
 pub(crate) struct StoresMut<'a> {
-    pub models: &'a mut Assets<GltfScene>,
+    pub models: &'a mut Assets<Model>,
     pub images: &'a mut Assets<EncodedImage>,
     pub skies: &'a mut Assets<HdrImage>,
     pub fonts: &'a mut Assets<FontFile>,
@@ -242,7 +242,7 @@ impl AssetUses {
 
 /// The stores and the pictures of the models, for the system that removes.
 type Stores<'w> = (
-    ResMut<'w, Assets<GltfScene>>,
+    ResMut<'w, Assets<Model>>,
     ResMut<'w, Assets<EncodedImage>>,
     ResMut<'w, Assets<HdrImage>>,
     ResMut<'w, Assets<FontFile>>,

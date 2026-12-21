@@ -83,7 +83,7 @@ impl<R: Read + Seek + Send + 'static> Pack<R> {
     }
 
     fn into_reader(self) -> AssetReader {
-        AssetReader::new(move |file| self.read(file))
+        AssetReader::of_pack(move |file| self.read(file))
     }
 
     /// Reads the asset whose file under the root is `file`.

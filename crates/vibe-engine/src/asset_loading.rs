@@ -1,7 +1,7 @@
 //! Loading the assets that entities name, into the stores of the world (REQ-ASSET-005 to 008).
 //!
 //! A store, `Assets<T>`, holds the data and the state of every asset of one kind: models
-//! (`GltfScene`), the pictures of materials (`EncodedImage`), sky pictures (`HdrImage`), fonts
+//! (`Model`), the pictures of materials (`EncodedImage`), sky pictures (`HdrImage`), fonts
 //! (`FontFile`), sounds, decoded (`Sound`) or for streaming (`StreamedSound`), sheets
 //! (`Sheet`), the tiles of layers of tile maps (`TileGrid`), the sounds of surfaces
 //! (`SurfaceSounds`), and the descriptions of computed sounds (`SoundDescription`).
@@ -18,8 +18,8 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use vibe_assets::{
-    AssetId, AssetNames, AssetPath, AssetReader, AssetRoot, Assets, EncodedImage, GltfScene,
-    Handle, HandleUntyped, HdrImage, LoadState, Sheet, TileGrid,
+    AssetId, AssetNames, AssetPath, AssetReader, AssetRoot, Assets, EncodedImage, Handle,
+    HandleUntyped, HdrImage, LoadState, Model, Sheet, TileGrid,
 };
 use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{
@@ -181,7 +181,7 @@ pub(crate) fn note_changed<H: AssetHandles>(
 
 /// The stores and the pictures of the models, for the system that loads.
 type StoresMut<'w> = (
-    ResMut<'w, Assets<GltfScene>>,
+    ResMut<'w, Assets<Model>>,
     ResMut<'w, Assets<EncodedImage>>,
     ResMut<'w, Assets<HdrImage>>,
     ResMut<'w, Assets<FontFile>>,

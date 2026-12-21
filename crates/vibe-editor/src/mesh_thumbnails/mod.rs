@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use vibe_assets::gltf_loader::{GltfLoader, GltfScene};
+use vibe_assets::{GltfLoader, Model};
 
 mod draw;
 mod geometry;
@@ -171,7 +171,7 @@ impl MeshThumbnailRenderer {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        scene: &GltfScene,
+        scene: &Model,
     ) -> Option<Vec<u8>> {
         let textures = self.scene_textures(device, queue, scene);
         let parts = Self::scene_parts(scene, &textures);

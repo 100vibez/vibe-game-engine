@@ -9,7 +9,7 @@ mod asset_files;
 use std::time::Duration;
 
 use asset_files::*;
-use vibe_engine::assets::{GltfScene, HdrImage};
+use vibe_engine::assets::{HdrImage, Model};
 use vibe_engine::core::Clock;
 use vibe_engine::ecs::{Res, ResMut};
 use vibe_engine::prelude::*;
@@ -42,11 +42,11 @@ fn pictures(app: &App) -> usize {
 }
 
 fn models(app: &App) -> usize {
-    app.world().resource::<Assets<GltfScene>>().len()
+    app.world().resource::<Assets<Model>>().len()
 }
 
 fn model_state(app: &App, name: &str) -> LoadState {
-    let models = app.world().resource::<Assets<GltfScene>>();
+    let models = app.world().resource::<Assets<Model>>();
     models.load_state(&handle(app, name))
 }
 
@@ -280,7 +280,7 @@ fn end<T: HeldAsset>(app: &mut App, handle: Handle<T>) {
 fn req_asset_011_a_held_asset_is_loaded_without_an_entity() {
     fn hold_them(mut holds: ResMut<AssetHolds>, mut names: ResMut<AssetNames>) {
         if names.is_empty() {
-            let model: Handle<GltfScene> = holds.hold(&mut names, MODEL);
+            let model: Handle<Model> = holds.hold(&mut names, MODEL);
             let sky: Handle<HdrImage> = holds.hold(&mut names, DAY);
             assert_eq!(names.find(MODEL), Some(model));
             assert_eq!(names.find(DAY), Some(sky));

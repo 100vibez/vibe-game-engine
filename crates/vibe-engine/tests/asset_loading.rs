@@ -7,7 +7,7 @@
 mod asset_files;
 
 use asset_files::*;
-use vibe_engine::assets::{GltfScene, HdrImage};
+use vibe_engine::assets::{HdrImage, Model};
 use vibe_engine::ecs::{EventReader, Query, Res, ResMut, With};
 use vibe_engine::prelude::*;
 use vibe_engine::resource;
@@ -24,8 +24,8 @@ fn req_asset_005_the_store_answers_loaded_with_the_data_or_failed_with_the_reaso
 
     settle(&mut app);
 
-    let models = app.world().resource::<Assets<GltfScene>>();
-    let model = handle::<GltfScene>(&app, MODEL);
+    let models = app.world().resource::<Assets<Model>>();
+    let model = handle::<Model>(&app, MODEL);
     assert_eq!(models.load_state(&model), LoadState::Loaded);
     assert_eq!(models.get(&model).map(|scene| scene.meshes.len()), Some(1));
 
@@ -227,7 +227,7 @@ fn req_asset_008_a_failed_asset_is_not_read_again() {
 
     assert!(image_state(&app, "textures/broken.png").is_failed());
     assert!(image_state(&app, MISSING).is_failed());
-    let models = app.world().resource::<Assets<GltfScene>>();
+    let models = app.world().resource::<Assets<Model>>();
     for model in ["models/broken.gltf", "models/none.gltf"] {
         assert!(
             models.load_state(&handle(&app, model)).is_failed(),
@@ -260,7 +260,7 @@ fn req_asset_008_a_model_is_loaded_without_a_picture_that_failed() {
     settle(&mut app);
     settle(&mut app);
 
-    let models = app.world().resource::<Assets<GltfScene>>();
+    let models = app.world().resource::<Assets<Model>>();
     assert_eq!(models.load_state(&handle(&app, MODEL)), LoadState::Loaded);
     assert!(image_state(&app, "models/gone.png").is_failed());
     assert_eq!(files.reads_of("models/gone.png"), 1);

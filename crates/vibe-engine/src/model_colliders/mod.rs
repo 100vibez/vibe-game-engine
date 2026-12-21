@@ -18,7 +18,7 @@ pub use geometry::cook_model_collider;
 
 use std::collections::{HashMap, HashSet};
 
-use vibe_assets::{AssetNames, Assets, GltfScene, Handle, LoadState};
+use vibe_assets::{AssetNames, Assets, Handle, LoadState, Model};
 use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, Res, ResMut};
 use vibe_physics::{Collider, CookedShape, ModelShapeState};
 
@@ -74,17 +74,17 @@ impl ModelColliders {
     }
 
     /// Whether a shape is kept whose model is no longer loaded.
-    fn has_unloaded(&self, models: &Assets<GltfScene>) -> bool {
+    fn has_unloaded(&self, models: &Assets<Model>) -> bool {
         !self.cooked.keys().all(|key| is_loaded(models, key))
     }
 
     /// Forgets the shapes of the models that are no longer loaded.
-    fn forget_unloaded(&mut self, models: &Assets<GltfScene>) {
+    fn forget_unloaded(&mut self, models: &Assets<Model>) {
         self.cooked.retain(|key, _| is_loaded(models, key));
     }
 
     /// Starts to cook a shape, unless it is cooked or being cooked.
-    fn start(&mut self, key: &Key, models: &Assets<GltfScene>) {
+    fn start(&mut self, key: &Key, models: &Assets<Model>) {
         if self.cooked.contains_key(key) || self.cooking.contains(key) {
             return;
         }
@@ -106,12 +106,12 @@ impl ModelColliders {
     }
 }
 
-fn is_loaded(models: &Assets<GltfScene>, key: &Key) -> bool {
+fn is_loaded(models: &Assets<Model>, key: &Key) -> bool {
     models.load_state(&Handle::new(key.model)) == LoadState::Loaded
 }
 
 /// What the system reads: the models and their names.
-type Models<'w> = (Res<'w, Assets<GltfScene>>, Res<'w, AssetNames>);
+type Models<'w> = (Res<'w, Assets<Model>>, Res<'w, AssetNames>);
 
 /// The colliders, with the handles of the models that they can be made from.
 type Colliders<'w, 's> = Query<
@@ -226,7 +226,7 @@ enum Request {
     /// The shape of the model that the entity draws, and the entity draws none.
     NoModel { convex: bool },
     /// The shape of a model.
-    Shape { model: Handle<GltfScene>, key: Key },
+    Shape { model: Handle<Model>, key: Key },
 }
 
 fn request(colliders: &Colliders<'_, '_>, entity: Entity) -> Request {
@@ -257,7 +257,7 @@ fn request(colliders: &Colliders<'_, '_>, entity: Entity) -> Request {
 /// while the collider still waits.
 fn make(
     work: &mut ModelColliders,
-    (models, names): (&Assets<GltfScene>, &AssetNames),
+    (models, names): (&Assets<Model>, &AssetNames),
     colliders: &mut Colliders<'_, '_>,
     entity: Entity,
 ) -> bool {

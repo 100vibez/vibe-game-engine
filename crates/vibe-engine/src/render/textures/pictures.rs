@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use vibe_assets::{AssetId, EncodedImage, GltfScene, PictureSettings};
+use vibe_assets::{AssetId, EncodedImage, Model, PictureSettings};
 
 use super::MaterialTextures;
 
@@ -70,7 +70,7 @@ pub(in crate::render) enum PictureSource {
     /// A picture of the store.
     File(EncodedImage),
     /// A picture inside the file of a model: the model, and the index of the texture.
-    InModel(Arc<GltfScene>, usize),
+    InModel(Arc<Model>, usize),
 }
 
 impl PictureSource {

@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
-use vibe_assets::gltf_loader::{GltfAlphaMode, GltfLoader, GltfPrimitive, GltfScene};
 use vibe_assets::AssetPath;
+use vibe_assets::{AlphaMode, GltfLoader, MeshPart, Model};
 use vibe_renderer::{MeshData, MeshSource, Ray};
 
 use crate::picking::{ray_aabb_intersection, Aabb};
@@ -52,7 +52,7 @@ impl Shape {
         }])
     }
 
-    fn of_model(model: &GltfScene) -> Option<Self> {
+    fn of_model(model: &Model) -> Option<Self> {
         let parts = model.nodes.iter().flat_map(|node| {
             let place = Mat4::from_cols_array_2d(&node.transform);
             let mesh = model.meshes.get(node.mesh_index);
@@ -144,7 +144,7 @@ fn triangles(indices: &[u32], point: impl Fn(&u32) -> Option<Vec3>) -> Vec<[Vec3
 }
 
 /// The triangles of a primitive of a model, at the place of its node.
-fn part_of(model: &GltfScene, primitive: &GltfPrimitive, place: Mat4) -> Part {
+fn part_of(model: &Model, primitive: &MeshPart, place: Mat4) -> Part {
     let positions = &primitive.positions;
     let point = |index: &u32| {
         let position = positions.get(*index as usize)?;
@@ -163,7 +163,7 @@ fn part_of(model: &GltfScene, primitive: &GltfPrimitive, place: Mat4) -> Part {
     let material = primitive.material_index;
     let material = material.and_then(|index| model.materials.get(index));
     let both_sides = material.is_some_and(|material| {
-        material.double_sided || matches!(material.alpha_mode, GltfAlphaMode::Blend)
+        material.double_sided || matches!(material.alpha_mode, AlphaMode::Blend)
     });
     Part {
         corners,

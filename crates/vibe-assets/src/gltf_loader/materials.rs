@@ -1,164 +1,8 @@
 //! Materials and textures of GLTF files.
 
-use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use super::GltfError;
-use crate::texture::{Texture, TextureError, TextureLoader};
-use crate::AssetReader;
-
-/// A texture embedded in or referenced by a GLTF file.
-#[derive(Debug, Clone, Default)]
-pub struct GltfTexture {
-    /// Optional name of the texture.
-    pub name: Option<String>,
-
-    /// Encoded image data, such as the contents of a PNG file. Empty if the
-    /// image is a separate file, or if it could not be read.
-    pub data: Vec<u8>,
-
-    /// MIME type of the image (e.g., "image/png", "image/jpeg").
-    pub mime_type: Option<String>,
-
-    /// Path of the image if it is a separate file. It is read by [`Self::decode`].
-    pub path: Option<PathBuf>,
-
-    /// Index of the image in the file. Textures can share an image.
-    pub image_index: usize,
-}
-
-impl GltfTexture {
-    /// Returns the encoded image, such as the contents of a PNG file. An image in a file
-    /// of its own is read from the disk.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the file cannot be read.
-    pub fn encoded(&self) -> Result<Cow<'_, [u8]>, TextureError> {
-        self.encoded_with(&AssetReader::default())
-    }
-
-    /// Returns the encoded image, as [`Self::encoded`] does. An image in a file of its own
-    /// is read through `reader` (REQ-ASSET-004).
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the file cannot be read.
-    pub fn encoded_with(&self, reader: &AssetReader) -> Result<Cow<'_, [u8]>, TextureError> {
-        Ok(match &self.path {
-            Some(path) => Cow::Owned(reader.read(path)?),
-            None => Cow::Borrowed(&self.data),
-        })
-    }
-
-    /// Reads and decodes the image.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the image is missing or cannot be decoded.
-    pub fn decode(&self) -> Result<Texture, TextureError> {
-        match &self.path {
-            Some(path) => TextureLoader::load_from_file(path),
-            None => TextureLoader::load_from_bytes(&self.data),
-        }
-    }
-}
-
-/// How a material uses the alpha of its base color.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub enum GltfAlphaMode {
-    /// Alpha is ignored and the surface is solid.
-    #[default]
-    Opaque,
-    /// The surface has holes where alpha is below the cutoff.
-    Mask {
-        /// The alpha at which the surface begins.
-        cutoff: f32,
-    },
-    /// The surface is blended with what is behind it.
-    Blend,
-}
-
-/// Material properties from a GLTF file.
-///
-/// Texture indices point into [`GltfScene::textures`](super::GltfScene::textures).
-#[derive(Debug, Clone)]
-pub struct GltfMaterial {
-    /// Optional name of the material.
-    pub name: Option<String>,
-
-    /// Base color factor (RGBA).
-    pub base_color: [f32; 4],
-
-    /// Metallic factor (0.0 = dielectric, 1.0 = metallic).
-    pub metallic: f32,
-
-    /// Roughness factor (0.0 = smooth, 1.0 = rough).
-    pub roughness: f32,
-
-    /// Emissive color (RGB), each component from 0 to 1.
-    pub emissive: [f32; 3],
-
-    /// The factor of the extension `KHR_materials_emissive_strength`, which multiplies
-    /// [`Self::emissive`] and has no unit. 1 without the extension. The unit of the product is
-    /// [`GltfScene::emissive_luminance`](super::GltfScene::emissive_luminance) (REQ-RND-059).
-    pub emissive_strength: f32,
-
-    /// Fraction of light entering the surface that passes through it (REQ-RND-081).
-    pub transmission: f32,
-    /// Texture whose linear red channel multiplies the transmission factor.
-    pub transmission_texture_index: Option<usize>,
-
-    /// Strength of the normal texture.
-    pub normal_scale: f32,
-
-    /// Strength of the occlusion texture.
-    pub occlusion_strength: f32,
-    /// Whether the back of the surface is visible, too.
-    pub double_sided: bool,
-
-    /// How alpha is used.
-    pub alpha_mode: GltfAlphaMode,
-
-    /// Index of the base color texture, if any.
-    pub base_color_texture_index: Option<usize>,
-
-    /// Index of the metallic-roughness texture, if any.
-    pub metallic_roughness_texture_index: Option<usize>,
-
-    /// Index of the normal texture, if any.
-    pub normal_texture_index: Option<usize>,
-
-    /// Index of the occlusion texture, if any.
-    pub occlusion_texture_index: Option<usize>,
-
-    /// Index of the emissive texture, if any.
-    pub emissive_texture_index: Option<usize>,
-}
-
-impl Default for GltfMaterial {
-    fn default() -> Self {
-        Self {
-            name: None,
-            base_color: [1.0, 1.0, 1.0, 1.0],
-            metallic: 1.0,
-            roughness: 1.0,
-            emissive: [0.0, 0.0, 0.0],
-            emissive_strength: 1.0,
-            transmission: 0.0,
-            transmission_texture_index: None,
-            normal_scale: 1.0,
-            occlusion_strength: 1.0,
-            double_sided: false,
-            alpha_mode: GltfAlphaMode::Opaque,
-            base_color_texture_index: None,
-            metallic_roughness_texture_index: None,
-            normal_texture_index: None,
-            occlusion_texture_index: None,
-            emissive_texture_index: None,
-        }
-    }
-}
+use crate::model::{AlphaMode, ModelError, ModelMaterial, ModelTexture};
 
 // Meshes have one set of texture coordinates.
 fn usable(
@@ -179,13 +23,13 @@ fn usable(
 }
 
 /// Parses a GLTF material into our material structure.
-pub(super) fn parse_material(material: &gltf::Material) -> GltfMaterial {
+pub(super) fn parse_material(material: &gltf::Material) -> ModelMaterial {
     let pbr = material.pbr_metallic_roughness();
     let normal = material.normal_texture();
     let occlusion = material.occlusion_texture();
 
     let glass = material.transmission();
-    GltfMaterial {
+    ModelMaterial {
         transmission: glass
             .as_ref()
             .map_or(0.0, gltf::material::Transmission::transmission_factor),
@@ -206,11 +50,11 @@ pub(super) fn parse_material(material: &gltf::Material) -> GltfMaterial {
             .as_ref()
             .map_or(1.0, gltf::material::OcclusionTexture::strength),
         alpha_mode: match material.alpha_mode() {
-            gltf::material::AlphaMode::Opaque => GltfAlphaMode::Opaque,
-            gltf::material::AlphaMode::Mask => GltfAlphaMode::Mask {
+            gltf::material::AlphaMode::Opaque => AlphaMode::Opaque,
+            gltf::material::AlphaMode::Mask => AlphaMode::Mask {
                 cutoff: material.alpha_cutoff().unwrap_or(0.5),
             },
-            gltf::material::AlphaMode::Blend => GltfAlphaMode::Blend,
+            gltf::material::AlphaMode::Blend => AlphaMode::Blend,
         },
         base_color_texture_index: pbr
             .base_color_texture()
@@ -261,9 +105,9 @@ pub(super) fn parse_texture(
     texture: &gltf::Texture,
     buffer_data: &[gltf::buffer::Data],
     folder: Option<&Path>,
-) -> GltfTexture {
+) -> ModelTexture {
     let image = texture.source();
-    let mut result = GltfTexture {
+    let mut result = ModelTexture {
         name: image.name().map(String::from),
         image_index: image.index(),
         ..Default::default()
@@ -307,7 +151,7 @@ pub(super) fn parse_data_uri(uri: &str) -> Option<(Option<String>, Vec<u8>)> {
 
 /// Simple base64 decoder (basic implementation).
 #[allow(clippy::cast_possible_truncation)]
-pub(super) fn base64_decode(input: &str) -> Result<Vec<u8>, GltfError> {
+pub(super) fn base64_decode(input: &str) -> Result<Vec<u8>, ModelError> {
     const BASE64_CHARS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
     let input = input.trim();
@@ -322,7 +166,7 @@ pub(super) fn base64_decode(input: &str) -> Result<Vec<u8>, GltfError> {
 
         let value = BASE64_CHARS
             .find(ch)
-            .ok_or_else(|| GltfError::ParseError("Invalid base64 character".to_string()))?
+            .ok_or_else(|| ModelError::ParseError("Invalid base64 character".to_string()))?
             as u32;
 
         buffer = (buffer << 6) | value;

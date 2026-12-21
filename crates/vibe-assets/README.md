@@ -9,9 +9,9 @@ for paths, handles and load states.
 ## Inspect a glTF model
 
 ```rust,no_run
-use vibe_assets::{GltfError, GltfLoader};
+use vibe_assets::{ModelError, GltfLoader};
 
-fn main() -> Result<(), GltfError> {
+fn main() -> Result<(), ModelError> {
     let model = GltfLoader::load_from_file("models/king.glb")?;
     for mesh in &model.meshes {
         for part in &mesh.primitives {

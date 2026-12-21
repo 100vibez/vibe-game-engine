@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use glam::{Mat3, Mat4, Vec3};
-use vibe_assets::gltf_loader::GltfScene;
+use vibe_assets::Model;
 use vibe_renderer::mesh::MeshData;
 
 use super::MeshThumbnailRenderer;
@@ -24,7 +24,7 @@ impl MeshThumbnailRenderer {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        scene: &GltfScene,
+        scene: &Model,
     ) -> HashMap<usize, wgpu::BindGroup> {
         let mut textures = HashMap::new();
         let used = scene
@@ -50,7 +50,7 @@ impl MeshThumbnailRenderer {
     /// The parts of `scene`: the primitives of the meshes its nodes place, moved by the nodes'
     /// transforms; every mesh where it is when the file places none.
     pub(super) fn scene_parts<'a>(
-        scene: &GltfScene,
+        scene: &Model,
         textures: &'a HashMap<usize, wgpu::BindGroup>,
     ) -> Vec<Part<'a>> {
         let placements: Vec<(usize, Mat4)> = if scene.nodes.is_empty() {

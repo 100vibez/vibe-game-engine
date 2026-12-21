@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use super::materials::parse_data_uri;
-use super::GltfError;
+use crate::model::ModelError;
 use crate::AssetReader;
 
 /// Returns the data of every buffer of a file, in the order of the file.
@@ -15,17 +15,17 @@ pub(super) fn read(
     mut blob: Option<Vec<u8>>,
     folder: Option<&Path>,
     reader: &AssetReader,
-) -> Result<Vec<gltf::buffer::Data>, GltfError> {
+) -> Result<Vec<gltf::buffer::Data>, ModelError> {
     let mut buffers = Vec::new();
     for buffer in document.buffers() {
         let mut data = match buffer.source() {
             gltf::buffer::Source::Bin => blob.take().ok_or_else(|| {
-                GltfError::MissingData("The binary part of the file is missing".to_string())
+                ModelError::MissingData("The binary part of the file is missing".to_string())
             })?,
             gltf::buffer::Source::Uri(uri) => from_uri(uri, folder, reader)?,
         };
         if data.len() < buffer.length() {
-            return Err(GltfError::ParseError(format!(
+            return Err(ModelError::ParseError(format!(
                 "Buffer {} has {} bytes, and the file says {}",
                 buffer.index(),
                 data.len(),
@@ -39,10 +39,10 @@ pub(super) fn read(
     Ok(buffers)
 }
 
-fn from_uri(uri: &str, folder: Option<&Path>, reader: &AssetReader) -> Result<Vec<u8>, GltfError> {
+fn from_uri(uri: &str, folder: Option<&Path>, reader: &AssetReader) -> Result<Vec<u8>, ModelError> {
     if let Some(data_uri) = uri.strip_prefix("data:") {
         let data = parse_data_uri(data_uri).map(|(_, data)| data);
-        return data.ok_or_else(|| GltfError::ParseError("A data URI is broken".to_string()));
+        return data.ok_or_else(|| ModelError::ParseError("A data URI is broken".to_string()));
     }
     let name = urlencoding::decode(uri).unwrap_or_else(|_| uri.into());
     let name = name

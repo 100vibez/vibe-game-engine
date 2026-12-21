@@ -2,7 +2,7 @@
 //! This runs on the thread that cooks (REQ-PHYS-028).
 
 use glam::{Mat4, Vec3};
-use vibe_assets::{GltfPrimitive, GltfScene};
+use vibe_assets::{MeshPart, Model};
 use vibe_physics::{CookedShape, MeshOfModel};
 
 /// Cooks the triangles, or the convex hull, of the meshes of `model` that `mesh` names, or
@@ -11,7 +11,7 @@ use vibe_physics::{CookedShape, MeshOfModel};
 /// A mesh is where the nodes of the file place it, as it is drawn. A named mesh that no
 /// node places is taken at the origin of the model.
 pub fn cook_model_collider(
-    model: &GltfScene,
+    model: &Model,
     mesh: Option<&MeshOfModel>,
     convex: bool,
 ) -> Result<CookedShape, String> {
@@ -27,7 +27,7 @@ pub fn cook_model_collider(
 
 /// The meshes that are used, each with a place where the model puts it.
 pub(crate) fn placed(
-    model: &GltfScene,
+    model: &Model,
     mesh: Option<&MeshOfModel>,
 ) -> Result<Vec<(usize, Mat4)>, String> {
     let placed = model
@@ -51,7 +51,7 @@ pub(crate) fn placed(
 
 /// The points of every placed mesh in the space of the model, and the triangles.
 pub(crate) fn points(
-    model: &GltfScene,
+    model: &Model,
     placed: &[(usize, Mat4)],
 ) -> Result<(Vec<Vec3>, Vec<[u32; 3]>), String> {
     let mut vertices = Vec::new();
@@ -72,7 +72,7 @@ pub(crate) fn points(
 /// fill a last triangle are left out.
 fn add_triangles(
     triangles: &mut Vec<[u32; 3]>,
-    primitive: &GltfPrimitive,
+    primitive: &MeshPart,
     first: u32,
 ) -> Result<(), String> {
     let count = u32::try_from(primitive.positions.len()).map_err(|_| too_many())?;
@@ -99,7 +99,7 @@ fn too_many() -> String {
 }
 
 /// The place of a mesh in the list of meshes of the model.
-fn index_of(model: &GltfScene, mesh: &MeshOfModel) -> Option<usize> {
+fn index_of(model: &Model, mesh: &MeshOfModel) -> Option<usize> {
     match mesh {
         MeshOfModel::Index(index) => (*index < model.meshes.len()).then_some(*index),
         MeshOfModel::Name(name) => model

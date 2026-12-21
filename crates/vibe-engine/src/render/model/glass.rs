@@ -1,6 +1,6 @@
 //! Pair the two pictures sharing the emission slot (ADR-0154).
 use super::{
-    texture_id, texture_name, waits_for, Copies, GltfMaterial, GltfScene, Model, Stores,
+    texture_id, texture_name, waits_for, Copies, Model, ModelData, ModelMaterial, Stores,
     TextureContent, TextureId, Textures,
 };
 use std::sync::Arc;
@@ -9,8 +9,8 @@ impl Model {
     pub(super) fn glass_id(
         &self,
         stores: Stores<'_>,
-        scene: &GltfScene,
-        material: &GltfMaterial,
+        scene: &ModelData,
+        material: &ModelMaterial,
     ) -> Option<(usize, TextureId)> {
         if material.transmission == 0.0 {
             return None;
@@ -27,8 +27,8 @@ impl Model {
     pub(super) fn ask_for_glass(
         &self,
         stores: Stores<'_>,
-        scene: &Arc<GltfScene>,
-        material: &GltfMaterial,
+        scene: &Arc<ModelData>,
+        material: &ModelMaterial,
         textures: &mut Textures,
         copies: &mut Copies,
     ) -> bool {

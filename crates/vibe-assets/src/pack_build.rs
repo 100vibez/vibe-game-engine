@@ -11,16 +11,20 @@ use thiserror::Error;
 use uuid::Uuid;
 use xxhash_rust::xxh64::xxh64;
 
+use crate::model::pack_form;
 use crate::pack::{ChunkHeader, CompressionCodec, PackError, PackWriter};
-use crate::{AssetGuid, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId, IndexWriter};
+use crate::{
+    AssetGuid, AssetPath, AssetReader, AssetRoot, AssetType, AssetTypeId, IndexWriter, ModelError,
+};
 
 use old::OldPack;
 use settings::names_of_settings;
 
 /// The version of the build step. It is raised when the build step gives other bytes for
 /// the same files, for example with another compression. It is part of the id of a build,
-/// so a pack of an older build step is written again whole.
-const PACK_BUILD_VERSION: u32 = 1;
+/// so a pack of an older build step is written again whole. Version 2 writes models in the form
+/// of the engine (REQ-ASSET-018).
+const PACK_BUILD_VERSION: u32 = 2;
 
 /// How the bytes of an asset are compressed in a pack.
 const CODEC: CompressionCodec = CompressionCodec::Zstd;
@@ -59,6 +63,16 @@ pub enum AssetPackError {
         /// What the reader said.
         error: io::Error,
     },
+    /// The source file of a model could not be read into a model.
+    #[error("The model '{name}' cannot be read from '{file}': {error}")]
+    Model {
+        /// The name of the model, in its one spelling.
+        name: String,
+        /// The file that was read for it.
+        file: String,
+        /// What the reader of its format said.
+        error: ModelError,
+    },
     /// The file of an asset changed while the pack was built.
     #[error("The asset '{name}' changed while the pack was built")]
     Changed {
@@ -83,7 +97,8 @@ pub enum AssetPackError {
 pub struct AssetPackReport {
     /// The names of the assets in the pack, each in its one spelling, sorted.
     pub names: Vec<String>,
-    /// The bytes of all the files together.
+    /// The bytes of all the assets together, as the pack holds them before compression. A
+    /// model counts with the size of its form.
     pub bytes: u64,
     /// The id of the build, which the pack and its index both carry. It is made from the
     /// names and the content of the files, so the same input gives the same id.
@@ -94,16 +109,31 @@ pub struct AssetPackReport {
     /// The names of the assets whose bytes in the pack are those of the pack that was
     /// there: their content did not change, so they were not compressed again.
     pub kept: Vec<String>,
+    /// What model files have that the form of the engine in the pack does not carry, by model,
+    /// sorted by name (REQ-ASSET-018, criterion 8).
+    pub left_out: Vec<LeftOut>,
 }
 
-/// One asset of a build: its name, its GUID in the pack, the file that is read for it, and
-/// the size and the hash of its content at the first reading.
+/// What the source file of a model has that its form in a pack does not carry
+/// (REQ-ASSET-018, criterion 8).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftOut {
+    /// The name of the model, in its one spelling.
+    pub model: String,
+    /// What is left out, each a short phrase, such as `2 animations`.
+    pub what: Vec<String>,
+}
+
+/// One asset of a build: its name, its GUID in the pack, the file that is read for it, the
+/// size and the hash of its content at the first reading, and for a model what its form leaves
+/// out. The content of a model is its form; that of any other asset, its file.
 struct Entry {
     name: AssetPath,
     guid: AssetGuid,
     file: String,
     size: u64,
     hash: u64,
+    left_out: Vec<String>,
 }
 
 impl Entry {
@@ -113,6 +143,10 @@ impl Entry {
 }
 
 /// Writes the files of the named assets into a pack and its index.
+///
+/// A model is read from its source file and written in the form of the engine, under the name
+/// of its source file (REQ-ASSET-018). Its buffers are inside the form; the pictures that it
+/// names stay assets of their own, which are named to the build like any other asset.
 ///
 /// Each name is read against `root` through `reader`, as a game reads it. The asset is
 /// found in the pack by [`guid_of_name`]. A name that is given two times, also in two
@@ -130,7 +164,8 @@ impl Entry {
 /// # Errors
 ///
 /// [`AssetPackError::Asset`] for the first name whose file cannot be read, and for a `.vmeta`
-/// file that is there and is not valid, and [`AssetPackError::Pack`] when writing fails.
+/// file that is there and is not valid, [`AssetPackError::Model`] for a model file that its
+/// reader refuses, and [`AssetPackError::Pack`] when writing fails.
 pub fn build_asset_pack<N: AsRef<str>>(
     root: &AssetRoot,
     reader: &AssetReader,
@@ -245,7 +280,7 @@ fn write(
 /// Reads the file of an entry a second time and compresses it. A file that is not the one
 /// of the first reading is an error.
 fn compressed(reader: &AssetReader, entry: &Entry) -> Result<Vec<u8>, AssetPackError> {
-    let data = read(reader, entry)?;
+    let (data, _) = content(reader, entry)?;
     if data.len() as u64 != entry.size || xxh64(&data, 0) != entry.hash {
         return Err(AssetPackError::Changed { name: entry.name() });
     }
@@ -264,6 +299,14 @@ fn report(
         build_id,
         written,
         kept,
+        left_out: entries
+            .iter()
+            .filter(|entry| !entry.left_out.is_empty())
+            .map(|entry| LeftOut {
+                model: entry.name(),
+                what: entry.left_out.clone(),
+            })
+            .collect(),
     }
 }
 
@@ -289,13 +332,28 @@ fn entries<N: AsRef<str>>(
             name,
             size: 0,
             hash: 0,
+            left_out: Vec::new(),
         };
-        let data = read(reader, &entry)?;
+        let (data, left_out) = content(reader, &entry)?;
         entry.size = data.len() as u64;
         entry.hash = xxh64(&data, 0);
+        entry.left_out = left_out;
         entries.push(entry);
     }
     Ok(entries)
+}
+
+/// The content of an asset in the pack: the form of the engine for a model, with what it leaves
+/// out, and the bytes of the file for any other asset.
+fn content(reader: &AssetReader, entry: &Entry) -> Result<(Vec<u8>, Vec<String>), AssetPackError> {
+    if AssetType::from_path(&entry.name) != AssetType::Mesh {
+        return Ok((read(reader, entry)?, Vec::new()));
+    }
+    pack_form(reader, Path::new(&entry.file)).map_err(|error| AssetPackError::Model {
+        name: entry.name(),
+        file: entry.file.clone(),
+        error,
+    })
 }
 
 fn read(reader: &AssetReader, entry: &Entry) -> Result<Vec<u8>, AssetPackError> {

@@ -1,5 +1,6 @@
 //! Information used when inspecting a model or validating a cached preview.
-use super::{buffers, AssetReader, GltfError, GltfLoader, GltfScene};
+use super::{buffers, AssetReader, GltfLoader};
+use crate::model::{Model, ModelError};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::Path;
@@ -7,7 +8,7 @@ use std::path::Path;
 /// A model together with facts that the render meshes alone do not retain.
 pub struct InspectedModel {
     /// The same placed meshes, materials and textures as an ordinary load.
-    pub scene: GltfScene,
+    pub scene: Model,
     /// Triangles across placements, absent if any placed primitive is not a triangle list.
     pub triangles: Option<usize>,
     /// Cache discriminator for the source, external buffers and encoded pictures.
@@ -20,11 +21,11 @@ impl GltfLoader {
     /// # Errors
     ///
     /// Returns the parse or read error if a required file cannot be loaded.
-    pub fn inspect_file(path: &Path) -> Result<InspectedModel, GltfError> {
+    pub fn inspect_file(path: &Path) -> Result<InspectedModel, ModelError> {
         let reader = AssetReader::default();
         let bytes = reader.read(path)?;
         let gltf =
-            gltf::Gltf::from_slice(&bytes).map_err(|e| GltfError::ParseError(e.to_string()))?;
+            gltf::Gltf::from_slice(&bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
         let data = buffers::read(&gltf.document, gltf.blob, path.parent(), &reader)?;
         let mut revision = DefaultHasher::new();
         bytes.hash(&mut revision);

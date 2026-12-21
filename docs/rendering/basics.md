@@ -162,7 +162,7 @@ The engine starts to load an asset in the frame in which an entity names it. Oth
 
 The renderer then makes its own copies of a loaded asset: the textures of a picture, and the meshes of a model. Threads make them too, so frames go on, and the entity is drawn without the asset until its copies are there. A model without a `Material` appears when its meshes and all the textures of its file are made.
 
-- **The stores** are the resources `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts, `Assets<Sound>` and `Assets<StreamedSound>` for sounds ([Audio](../systems/audio.md#sounds-are-assets)), and `Assets<Sheet>` for [sheets](sheets.md). `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
+- **The stores** are the resources `Assets<Model>` for models, `Assets<EncodedImage>` for the pictures of materials, `Assets<HdrImage>` for sky pictures, `Assets<FontFile>` for fonts, `Assets<Sound>` and `Assets<StreamedSound>` for sounds ([Audio](../systems/audio.md#sounds-are-assets)), and `Assets<Sheet>` for [sheets](sheets.md). `load_state` answers for a handle with `Loaded`, `Failed` with the reason, or `Loading`. `get` gives the data of a loaded asset.
 - **The events** `AssetLoaded` and `AssetFailed` are sent once for each asset, with its handle and its name.
 - **The marks** are components that the engine keeps on entities. `WaitingForAssets` is on an entity that names an asset that is not loaded yet, and `FailedAssets` is on one that names an asset that failed.
 
@@ -210,7 +210,7 @@ A handle alone does not keep an asset. To keep one loaded without an entity, for
 
 ```rust,ignore
 fn hold_the_next_level(mut holds: ResMut<AssetHolds>, mut names: ResMut<AssetNames>) {
-    let tree: Handle<GltfScene> = holds.hold(&mut names, "models/tree.glb");
+    let tree: Handle<Model> = holds.hold(&mut names, "models/tree.glb");
     // Later, when the level is over:
     holds.end(tree);
 }

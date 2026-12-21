@@ -6,8 +6,8 @@
 use std::path::Path;
 
 use vibe_assets::{
-    AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, GltfLoader, GltfScene,
-    Handle, HdrImage, HdrLoader, ImportSettings, LoadState, Sheet, TileGrid,
+    read_model, AssetId, AssetNames, AssetReader, AssetRoot, Assets, EncodedImage, Handle,
+    HdrImage, HdrLoader, ImportSettings, LoadState, Model, Sheet, TileGrid,
 };
 use vibe_audio::{Sound, SoundDescription, StreamedSound, SurfaceSounds};
 use vibe_core::ecs::{Resource, World};
@@ -18,7 +18,7 @@ use crate::asset_stores::Stores;
 
 /// What the file of an asset holds, read and decoded.
 pub(crate) enum Content {
-    Model(GltfScene),
+    Model(Model),
     Image(EncodedImage),
     Sky(HdrImage),
     Font(FontFile),
@@ -32,7 +32,7 @@ pub(crate) enum Content {
 
 /// An asset whose file names pictures. It becomes loaded after them.
 pub(crate) enum WithPictures {
-    Model(GltfScene),
+    Model(Model),
     Sheet(Sheet),
 }
 
@@ -41,7 +41,7 @@ pub(crate) fn read(reader: &AssetReader, named: Named, file: &str) -> Result<Con
     let bytes = || reader.read(file).map_err(|err| err.to_string());
     match named {
         Named::Model(_) => {
-            let mut scene = GltfLoader::load_with(reader, file).map_err(|err| err.to_string())?;
+            let mut scene = read_model(reader, file).map_err(|err| err.to_string())?;
             let settings = import_settings(reader, file);
             scene.picture_settings = settings.picture();
             if let Some(luminance) = emissive_luminance(&settings, file) {
@@ -140,7 +140,7 @@ pub(crate) fn load(world: &mut World, wanted: &[Named]) {
 /// them, and put back after.
 pub(crate) struct TakenStores {
     names: AssetNames,
-    models: Assets<GltfScene>,
+    models: Assets<Model>,
     images: Assets<EncodedImage>,
     skies: Assets<HdrImage>,
     fonts: Assets<FontFile>,
@@ -246,7 +246,7 @@ pub(crate) struct Loader<'a> {
     pub reader: AssetReader,
     pub root: AssetRoot,
     pub names: &'a mut AssetNames,
-    pub models: &'a mut Assets<GltfScene>,
+    pub models: &'a mut Assets<Model>,
     pub images: &'a mut Assets<EncodedImage>,
     pub skies: &'a mut Assets<HdrImage>,
     pub fonts: &'a mut Assets<FontFile>,
@@ -384,7 +384,7 @@ impl Loader<'_> {
 
     /// Notes the pictures that the materials of a model name as files of their own, each
     /// with the handle of its name, and returns them.
-    fn images_of(&mut self, model: AssetId, scene: &GltfScene) -> Vec<AssetId> {
+    fn images_of(&mut self, model: AssetId, scene: &Model) -> Vec<AssetId> {
         let used = used_textures(scene);
         let mut images = Vec::with_capacity(scene.textures.len());
         for (index, texture) in scene.textures.iter().enumerate() {
@@ -432,8 +432,8 @@ impl Loader<'_> {
 }
 
 /// The textures of a file that one of its materials shows.
-pub(crate) fn used_textures(scene: &GltfScene) -> Vec<usize> {
-    let of_material = |material: &vibe_assets::GltfMaterial| {
+pub(crate) fn used_textures(scene: &Model) -> Vec<usize> {
+    let of_material = |material: &vibe_assets::ModelMaterial| {
         [
             material.base_color_texture_index,
             material.metallic_roughness_texture_index,

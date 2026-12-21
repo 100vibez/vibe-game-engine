@@ -4,8 +4,8 @@ use std::io::Cursor;
 use std::time::Duration;
 
 use glam::Mat4;
-use vibe_assets::gltf_loader::{GltfMesh, GltfNode, GltfPrimitive};
-use vibe_assets::{AssetNames, Assets, EncodedImage, GltfScene, HdrImage};
+use vibe_assets::{AssetNames, Assets, EncodedImage, HdrImage, Model};
+use vibe_assets::{MeshOfModel, MeshPart, ModelNode};
 use vibe_core::ecs::{Entity, World};
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
@@ -21,23 +21,23 @@ use crate::render::TextureSettings;
 const MODEL: &str = "triangle.gltf";
 const PICTURE: &str = "red.png";
 
-fn triangle() -> GltfScene {
-    let primitive = GltfPrimitive {
+fn triangle() -> Model {
+    let primitive = MeshPart {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         normals: None,
         uvs: None,
         indices: Some(vec![0, 1, 2]),
         material_index: None,
     };
-    let mesh = GltfMesh {
+    let mesh = MeshOfModel {
         name: None,
         primitives: vec![primitive],
     };
-    let node = GltfNode {
+    let node = ModelNode {
         mesh_index: 0,
         transform: Mat4::IDENTITY.to_cols_array_2d(),
     };
-    GltfScene {
+    Model {
         nodes: vec![node],
         meshes: vec![mesh],
         materials: Vec::new(),
@@ -84,7 +84,7 @@ fn spawn(world: &mut World) -> [Entity; 2] {
 
 fn named(world: &World) -> [Named; 2] {
     let names = world.resource::<AssetNames>();
-    let model = names.find::<GltfScene>(MODEL).expect("a handle");
+    let model = names.find::<Model>(MODEL).expect("a handle");
     let image = names.find::<EncodedImage>(PICTURE).expect("a handle");
     [Named::Model(model.id()), Named::Image(image.id())]
 }
@@ -92,7 +92,7 @@ fn named(world: &World) -> [Named; 2] {
 /// Puts the data of the two assets into the stores, as loading does.
 fn load(world: &mut World) {
     let [model, image] = named(world);
-    let mut models = world.remove_resource::<Assets<GltfScene>>();
+    let mut models = world.remove_resource::<Assets<Model>>();
     let mut images = world.remove_resource::<Assets<EncodedImage>>();
     let models_mut = models.get_or_insert_with(Default::default);
     let images_mut = images.get_or_insert_with(Default::default);
@@ -106,7 +106,7 @@ fn load(world: &mut World) {
 /// removal system and a wait of zero.
 fn remove(world: &mut World) {
     let mut uses = world.remove_resource::<AssetUses>().unwrap_or_default();
-    let mut models = world.remove_resource::<Assets<GltfScene>>().expect("them");
+    let mut models = world.remove_resource::<Assets<Model>>().expect("them");
     let mut images = world
         .remove_resource::<Assets<EncodedImage>>()
         .expect("them");

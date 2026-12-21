@@ -2,10 +2,11 @@
 
 use super::materials::base64_decode;
 use super::*;
+use crate::model::{AlphaMode, ModelMaterial, ModelTexture};
 
 #[test]
 fn test_gltf_texture_creation() {
-    let texture = GltfTexture {
+    let texture = ModelTexture {
         name: Some("test_texture".to_string()),
         data: vec![0, 1, 2, 3],
         mime_type: Some("image/png".to_string()),
@@ -19,7 +20,7 @@ fn test_gltf_texture_creation() {
 
 #[test]
 fn test_gltf_material_default() {
-    let material = GltfMaterial::default();
+    let material = ModelMaterial::default();
 
     assert_eq!(material.base_color, [1.0, 1.0, 1.0, 1.0]);
     assert_eq!(material.metallic, 1.0);
@@ -29,7 +30,7 @@ fn test_gltf_material_default() {
 
 #[test]
 fn test_gltf_material_creation() {
-    let material = GltfMaterial {
+    let material = ModelMaterial {
         name: Some("metal".to_string()),
         base_color: [0.8, 0.8, 0.8, 1.0],
         metallic: 0.9,
@@ -47,7 +48,7 @@ fn test_gltf_material_creation() {
 
 #[test]
 fn test_gltf_primitive_creation() {
-    let primitive = GltfPrimitive {
+    let primitive = MeshPart {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         normals: Some(vec![[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]]),
         uvs: Some(vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
@@ -64,9 +65,9 @@ fn test_gltf_primitive_creation() {
 
 #[test]
 fn test_gltf_mesh_creation() {
-    let mesh = GltfMesh {
+    let mesh = MeshOfModel {
         name: Some("test_mesh".to_string()),
-        primitives: vec![GltfPrimitive {
+        primitives: vec![MeshPart {
             positions: vec![[0.0, 0.0, 0.0]],
             normals: None,
             uvs: None,
@@ -81,7 +82,7 @@ fn test_gltf_mesh_creation() {
 
 #[test]
 fn test_gltf_scene_creation() {
-    let scene = GltfScene {
+    let scene = Model {
         nodes: vec![],
         meshes: vec![],
         materials: vec![],
@@ -108,13 +109,13 @@ fn test_base64_decode() {
 
 #[test]
 fn test_gltf_error_display() {
-    let error = GltfError::ParseError("test error".to_string());
+    let error = ModelError::ParseError("test error".to_string());
     assert_eq!(error.to_string(), "Parse error: test error");
 
-    let error = GltfError::MissingData("positions".to_string());
+    let error = ModelError::MissingData("positions".to_string());
     assert_eq!(error.to_string(), "Missing data: positions");
 
-    let error = GltfError::UnsupportedFeature("feature".to_string());
+    let error = ModelError::UnsupportedFeature("feature".to_string());
     assert_eq!(error.to_string(), "Unsupported feature: feature");
 }
 
@@ -175,7 +176,7 @@ fn test_gltf_loader_no_garbage_data() {
 }
 
 /// Writes a file with the given materials and textures, and loads it.
-fn load(content: &str) -> GltfScene {
+fn load(content: &str) -> Model {
     let folder = tempfile::tempdir().expect("create folder");
     let path = folder.path().join("model.gltf");
     let json = format!(r#"{{"asset":{{"version":"2.0"}},{content}}}"#);
@@ -258,17 +259,17 @@ fn the_alpha_mode_is_read_with_its_defaults() {
     assert_eq!(
         modes,
         [
-            GltfAlphaMode::Opaque,
-            GltfAlphaMode::Opaque,
-            GltfAlphaMode::Mask { cutoff: 0.5 },
-            GltfAlphaMode::Mask { cutoff: 0.25 },
-            GltfAlphaMode::Blend,
+            AlphaMode::Opaque,
+            AlphaMode::Opaque,
+            AlphaMode::Mask { cutoff: 0.5 },
+            AlphaMode::Mask { cutoff: 0.25 },
+            AlphaMode::Blend,
         ]
     );
 }
 
 /// Loads a file written by `generator`, with these materials.
-fn load_written_by(generator: Option<&str>, materials: &str) -> GltfScene {
+fn load_written_by(generator: Option<&str>, materials: &str) -> Model {
     let folder = tempfile::tempdir().expect("create folder");
     let path = folder.path().join("lamp.gltf");
     let generator = generator.map_or(String::new(), |name| format!(r#","generator":"{name}""#));
@@ -293,7 +294,7 @@ fn the_emissive_strength_of_a_material_is_read() {
     assert_eq!(lamp.emissive, [1.0, 0.5, 0.25]);
     assert_eq!(lamp.emissive_strength, 100.0);
     assert_eq!(plain.emissive_strength, 1.0);
-    assert_eq!(GltfMaterial::default().emissive_strength, 1.0);
+    assert_eq!(ModelMaterial::default().emissive_strength, 1.0);
 }
 
 // REQ-RND-059, criteria 2 and 3

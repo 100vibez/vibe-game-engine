@@ -9,7 +9,7 @@ mod asset_files;
 use std::time::Duration;
 
 use asset_files::*;
-use vibe_engine::assets::GltfScene;
+use vibe_engine::assets::Model;
 use vibe_engine::ecs::{Res, ResMut};
 use vibe_engine::prelude::*;
 
@@ -106,7 +106,7 @@ fn req_asset_009_a_model_is_loaded_after_its_pictures() {
     fn look(
         mut states: ResMut<States>,
         names: Res<AssetNames>,
-        models: Res<Assets<GltfScene>>,
+        models: Res<Assets<Model>>,
         images: Res<Assets<EncodedImage>>,
     ) {
         let model = names.find(MODEL).map(|model| models.load_state(&model));
@@ -147,7 +147,7 @@ fn req_asset_009_a_model_does_not_wait_for_a_picture_that_failed() {
 
     settle(&mut app);
 
-    let models = app.world().resource::<Assets<GltfScene>>();
+    let models = app.world().resource::<Assets<Model>>();
     assert_eq!(models.load_state(&handle(&app, MODEL)), LoadState::Loaded);
     assert!(image_state(&app, "models/gone.png").is_failed());
 }

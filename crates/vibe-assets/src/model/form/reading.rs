@@ -1,0 +1,248 @@
+//! Reading a model from the form of the engine.
+
+use std::path::Path;
+
+use super::{MAGIC, MODEL_FORM_VERSION};
+use crate::model::{
+    AlphaMode, MeshOfModel, MeshPart, Model, ModelError, ModelMaterial, ModelNode, ModelTexture,
+};
+use crate::PictureSettings;
+
+/// Reads a model from the form of the engine. `folder` is the folder of the model file, which
+/// the names of picture files are relative to.
+///
+/// # Errors
+///
+/// [`ModelError::OtherForm`] for a form of another version, and [`ModelError::NotTheForm`] for
+/// bytes that are not the form or are cut short.
+pub(crate) fn decode(bytes: &[u8], folder: Option<&Path>) -> Result<Model, ModelError> {
+    let mut input = Reader(bytes);
+    if input.take(MAGIC.len())? != MAGIC {
+        return Err(ModelError::NotTheForm(
+            "it does not start as the form".into(),
+        ));
+    }
+    let found = input.u32()?;
+    if found != MODEL_FORM_VERSION {
+        let expected = MODEL_FORM_VERSION;
+        return Err(ModelError::OtherForm { found, expected });
+    }
+    let emissive_luminance = input.f32()?;
+    let nodes = input.list(|input| {
+        let mesh_index = input.len()?;
+        let mut transform = [[0.0; 4]; 4];
+        for value in transform.iter_mut().flatten() {
+            *value = input.f32()?;
+        }
+        Ok(ModelNode {
+            mesh_index,
+            transform,
+        })
+    })?;
+    let meshes = input.list(|input| {
+        let name = input.text()?;
+        let primitives = input.list(part)?;
+        Ok(MeshOfModel { name, primitives })
+    })?;
+    let materials = input.list(material)?;
+    let textures = input.list(|input| texture(input, folder))?;
+    if !input.0.is_empty() {
+        return Err(ModelError::NotTheForm(
+            "bytes are left after the model".into(),
+        ));
+    }
+    Ok(Model {
+        nodes,
+        meshes,
+        materials,
+        textures,
+        picture_settings: PictureSettings::default(),
+        emissive_luminance,
+    })
+}
+
+fn part(input: &mut Reader) -> Result<MeshPart, ModelError> {
+    let positions = input.vectors::<3>()?;
+    let normals = input.maybe(Reader::vectors::<3>)?;
+    let uvs = input.maybe(Reader::vectors::<2>)?;
+    let indices = input.maybe(|input| input.list(Reader::u32))?;
+    let material_index = input.maybe(Reader::len)?;
+    Ok(MeshPart {
+        positions,
+        normals,
+        uvs,
+        indices,
+        material_index,
+    })
+}
+
+fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
+    let name = input.text()?;
+    let base_color = input.floats::<4>()?;
+    let (metallic, roughness) = (input.f32()?, input.f32()?);
+    let emissive = input.floats::<3>()?;
+    let emissive_strength = input.f32()?;
+    let transmission = input.f32()?;
+    let (normal_scale, occlusion_strength) = (input.f32()?, input.f32()?);
+    let double_sided = input.flag()?;
+    let alpha_mode = match input.u8()? {
+        0 => AlphaMode::Opaque,
+        1 => AlphaMode::Mask {
+            cutoff: input.f32()?,
+        },
+        2 => AlphaMode::Blend,
+        _ => return Err(ModelError::NotTheForm("an alpha mode is unknown".into())),
+    };
+    let mut indices = [None; 6];
+    for index in &mut indices {
+        *index = input.maybe(Reader::len)?;
+    }
+    let [base, metal, normal, occlusion, emissive_texture, glass] = indices;
+    Ok(ModelMaterial {
+        name,
+        base_color,
+        metallic,
+        roughness,
+        emissive,
+        emissive_strength,
+        transmission,
+        transmission_texture_index: glass,
+        normal_scale,
+        occlusion_strength,
+        double_sided,
+        alpha_mode,
+        base_color_texture_index: base,
+        metallic_roughness_texture_index: metal,
+        normal_texture_index: normal,
+        occlusion_texture_index: occlusion,
+        emissive_texture_index: emissive_texture,
+    })
+}
+
+fn texture(input: &mut Reader, folder: Option<&Path>) -> Result<ModelTexture, ModelError> {
+    let name = input.text()?;
+    let size = input.len()?;
+    let data = input.take(size)?.to_vec();
+    let mime_type = input.text()?;
+    let path = input.text()?.map(|name| match folder {
+        Some(folder) => folder.join(name),
+        None => name.into(),
+    });
+    let image_index = input.len()?;
+    Ok(ModelTexture {
+        name,
+        data,
+        mime_type,
+        path,
+        image_index,
+    })
+}
+
+/// The bytes of a form that are not read yet.
+struct Reader<'a>(&'a [u8]);
+
+impl<'a> Reader<'a> {
+    fn take(&mut self, size: usize) -> Result<&'a [u8], ModelError> {
+        if size > self.0.len() {
+            return Err(ModelError::NotTheForm("it is cut short".into()));
+        }
+        let (taken, rest) = self.0.split_at(size);
+        self.0 = rest;
+        Ok(taken)
+    }
+
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], ModelError> {
+        let mut array = [0; N];
+        array.copy_from_slice(self.take(N)?);
+        Ok(array)
+    }
+
+    fn u8(&mut self) -> Result<u8, ModelError> {
+        Ok(self.array::<1>()?[0])
+    }
+
+    fn u32(&mut self) -> Result<u32, ModelError> {
+        self.array().map(u32::from_le_bytes)
+    }
+
+    fn f32(&mut self) -> Result<f32, ModelError> {
+        self.array().map(f32::from_le_bytes)
+    }
+
+    fn len(&mut self) -> Result<usize, ModelError> {
+        Ok(self.u32()? as usize)
+    }
+
+    fn flag(&mut self) -> Result<bool, ModelError> {
+        match self.u8()? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(ModelError::NotTheForm("a flag is neither 0 nor 1".into())),
+        }
+    }
+
+    fn floats<const N: usize>(&mut self) -> Result<[f32; N], ModelError> {
+        let mut values = [0.0; N];
+        for value in &mut values {
+            *value = self.f32()?;
+        }
+        Ok(values)
+    }
+
+    /// A value when its flag is set.
+    fn maybe<T>(
+        &mut self,
+        read: impl FnOnce(&mut Self) -> Result<T, ModelError>,
+    ) -> Result<Option<T>, ModelError> {
+        if self.flag()? {
+            read(self).map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn text(&mut self) -> Result<Option<String>, ModelError> {
+        self.maybe(|input| {
+            let size = input.len()?;
+            let text = std::str::from_utf8(input.take(size)?);
+            let text = text.map_err(|_| ModelError::NotTheForm("a name is not UTF-8".into()));
+            Ok(text?.to_owned())
+        })
+    }
+
+    /// A count, then that many values. A count that the bytes left cannot hold is an error
+    /// before anything is made for it: every value takes at least one byte.
+    fn list<T>(
+        &mut self,
+        mut read: impl FnMut(&mut Self) -> Result<T, ModelError>,
+    ) -> Result<Vec<T>, ModelError> {
+        let count = self.len()?;
+        if count > self.0.len() {
+            return Err(ModelError::NotTheForm("it is cut short".into()));
+        }
+        (0..count).map(|_| read(self)).collect()
+    }
+
+    /// A count of floats, then the floats, in vectors of `N`.
+    fn vectors<const N: usize>(&mut self) -> Result<Vec<[f32; N]>, ModelError> {
+        let count = self.len()?;
+        if !count.is_multiple_of(N) {
+            return Err(ModelError::NotTheForm("vectors are cut short".into()));
+        }
+        let bytes = self.take(count.checked_mul(4).unwrap_or(usize::MAX))?;
+        let floats = bytes.chunks_exact(4).map(|b| {
+            let mut word = [0; 4];
+            word.copy_from_slice(b);
+            f32::from_le_bytes(word)
+        });
+        let floats: Vec<f32> = floats.collect();
+        Ok(floats
+            .chunks_exact(N)
+            .map(|v| {
+                let mut vector = [0.0; N];
+                vector.copy_from_slice(v);
+                vector
+            })
+            .collect())
+    }
+}

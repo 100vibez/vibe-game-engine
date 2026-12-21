@@ -27,6 +27,8 @@ type Read = dyn Fn(&Path) -> io::Result<Vec<u8>> + Send + Sync;
 #[derive(Clone)]
 pub struct AssetReader {
     read: Arc<Read>,
+    /// Whether the reader reads a pack, whose models are in the form of the engine.
+    pack: bool,
 }
 vibe_core::resource!(AssetReader);
 
@@ -39,7 +41,26 @@ impl AssetReader {
     pub fn new(read: impl Fn(&Path) -> io::Result<Vec<u8>> + Send + Sync + 'static) -> Self {
         Self {
             read: Arc::new(read),
+            pack: false,
         }
+    }
+
+    /// A reader of a pack, which gives every model in the form of the engine (REQ-ASSET-018).
+    pub(crate) fn of_pack(
+        read: impl Fn(&Path) -> io::Result<Vec<u8>> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            read: Arc::new(read),
+            pack: true,
+        }
+    }
+
+    /// Whether the reader reads a pack ([`AssetReader::of_pack_files`],
+    /// [`AssetReader::of_pack_bytes`]). Its models are in the form of the engine, which the build
+    /// step wrote, and are read without the reader of their source format (REQ-ASSET-018).
+    #[must_use]
+    pub fn reads_a_pack(&self) -> bool {
+        self.pack
     }
 
     /// Reads all bytes of a file.
@@ -61,6 +82,8 @@ impl Default for AssetReader {
 
 impl fmt::Debug for AssetReader {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("AssetReader").finish_non_exhaustive()
+        f.debug_struct("AssetReader")
+            .field("pack", &self.pack)
+            .finish_non_exhaustive()
     }
 }

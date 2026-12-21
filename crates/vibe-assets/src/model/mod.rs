@@ -1,0 +1,155 @@
+//! A model in memory, in a type of the engine that no file format names (REQ-ASSET-017).
+//!
+//! The reader of a source format gives a [`Model`]. The build step writes it into a pack in the
+//! form of the engine, and a game that is given a pack reads that form (REQ-ASSET-018).
+
+mod form;
+mod material;
+
+use std::path::Path;
+
+use thiserror::Error;
+
+use crate::{AssetReader, GltfLoader, PictureSettings};
+
+pub use form::MODEL_FORM_VERSION;
+pub(crate) use form::{decode, encode};
+pub use material::{AlphaMode, ModelMaterial, ModelTexture};
+
+/// Why a model was not read.
+#[derive(Debug, Error)]
+pub enum ModelError {
+    /// IO error while reading file.
+    #[error("IO error: {0}")]
+    IoError(#[from] std::io::Error),
+
+    /// The source file is not valid.
+    #[error("Parse error: {0}")]
+    ParseError(String),
+
+    /// Required data is missing from the source file.
+    #[error("Missing data: {0}")]
+    MissingData(String),
+
+    /// The source file uses something that is not supported.
+    #[error("Unsupported feature: {0}")]
+    UnsupportedFeature(String),
+
+    /// The model in a pack is in a form of another version of the build step.
+    #[error(
+        "The model in the pack has the form of version {found}, and this game reads version \
+         {expected}: build the pack again"
+    )]
+    OtherForm {
+        /// The version of the form in the pack.
+        found: u32,
+        /// The version that this game reads ([`MODEL_FORM_VERSION`]).
+        expected: u32,
+    },
+
+    /// The model in a pack is not in the form of the engine, or is cut short.
+    #[error("The model in the pack is not in the form of the engine ({0}): build the pack again")]
+    NotTheForm(String),
+}
+
+/// One part of a mesh: vertices with one material.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MeshPart {
+    /// Vertex positions.
+    pub positions: Vec<[f32; 3]>,
+
+    /// Vertex normals (optional).
+    pub normals: Option<Vec<[f32; 3]>>,
+
+    /// Texture coordinates (UV mapping, optional).
+    pub uvs: Option<Vec<[f32; 2]>>,
+
+    /// Index buffer for indexed rendering (optional).
+    pub indices: Option<Vec<u32>>,
+
+    /// Index of the material to use for this primitive.
+    pub material_index: Option<usize>,
+}
+
+/// A mesh of a model.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MeshOfModel {
+    /// Optional name of the mesh.
+    pub name: Option<String>,
+
+    /// Primitives that make up this mesh.
+    pub primitives: Vec<MeshPart>,
+}
+
+/// A mesh placed in a model.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelNode {
+    /// Index into [`Model::meshes`].
+    pub mesh_index: usize,
+
+    /// Column-major transform relative to the origin of the model.
+    pub transform: [[f32; 4]; 4],
+}
+
+/// A model in memory: what the engine uses of a model file (REQ-ASSET-017).
+///
+/// The reader of a source format gives it, and so does the form of the engine in a pack
+/// (REQ-ASSET-018).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Model {
+    /// Placed meshes, with the transforms of their parents applied.
+    pub nodes: Vec<ModelNode>,
+
+    /// All meshes of the model.
+    pub meshes: Vec<MeshOfModel>,
+
+    /// All materials of the model.
+    pub materials: Vec<ModelMaterial>,
+
+    /// All textures of the model.
+    pub textures: Vec<ModelTexture>,
+
+    /// How textures are made from the pictures of the model and read. A reader gives the
+    /// defaults. The engine sets what the import settings of the file say. The form in a pack
+    /// does not carry it.
+    pub picture_settings: PictureSettings,
+
+    /// The luminance in cd/m² of an emissive value of 1 in this file: the emissive colour
+    /// times the strength of a material times this is the luminance of its glow. The loader
+    /// gives the value of the program that wrote the file
+    /// ([`emissive_luminance`](crate::gltf_loader::emissive_luminance)). The engine
+    /// sets what the import settings of the file say (REQ-RND-059).
+    pub emissive_luminance: f32,
+}
+
+/// Reads the model of the file `file` through `reader`.
+///
+/// A reader of a pack ([`AssetReader::reads_a_pack`]) gives the model in the form of the engine,
+/// which the build step wrote (REQ-ASSET-018), and the reader of the source format is not called.
+/// Any other reader gives the source file, which the reader of its format reads.
+///
+/// # Errors
+///
+/// When the file cannot be read, when the source file is not valid, and when the model in a pack
+/// is not in the form of this version of the engine.
+pub fn read_model(reader: &AssetReader, file: impl AsRef<Path>) -> Result<Model, ModelError> {
+    let file = file.as_ref();
+    let bytes = reader.read(file)?;
+    if reader.reads_a_pack() {
+        return decode(&bytes, file.parent());
+    }
+    GltfLoader::load_bytes_with(reader, file, &bytes)
+}
+
+/// The model of the source file `file` in the form of the engine, and what the source file has
+/// that the form does not carry, for the build step (REQ-ASSET-018).
+pub(crate) fn pack_form(
+    reader: &AssetReader,
+    file: &Path,
+) -> Result<(Vec<u8>, Vec<String>), ModelError> {
+    let (model, left_out) = GltfLoader::read_for_pack(reader, file)?;
+    Ok((encode(&model, file.parent()), left_out))
+}
+
+#[cfg(test)]
+mod tests;
