@@ -1,5 +1,6 @@
 //! A stereo source. Only the mixer owns the filters, glides and sample clock.
 use super::{Arc, AtomicU64, Kind, Ordering, Weather};
+use crate::synth::water::{Drips, Fire, Pour, Stream};
 use crate::synth::weather::{Glide, Rain, Wind};
 use rodio::{ChannelCount, SampleRate, Source};
 use std::time::Duration;
@@ -7,10 +8,15 @@ use std::time::Duration;
 enum Model {
     Rain(Box<Rain>),
     Wind(Box<Wind>),
+    Drip(Box<Drips>),
+    Stream(Box<Stream>),
+    Pour(Box<Pour>),
+    Fire(Box<Fire>),
 }
 
 pub(super) struct Samples {
     model: Model,
+    kind: Kind,
     target: Arc<AtomicU64>,
     a: Glide,
     b: Glide,
@@ -37,9 +43,14 @@ impl Samples {
         let model = match kind {
             Kind::Rain => Model::Rain(Box::new(Rain::new(seed, rate.get()))),
             Kind::Wind => Model::Wind(Box::new(Wind::new(seed, rate.get()))),
+            Kind::Drip => Model::Drip(Box::new(Drips::new(seed, rate.get()))),
+            Kind::Stream => Model::Stream(Box::new(Stream::new(seed, rate.get()))),
+            Kind::Pour => Model::Pour(Box::new(Pour::new(seed, rate.get()))),
+            Kind::Fire => Model::Fire(Box::new(Fire::new(seed, rate.get()))),
         };
         Self {
             model,
+            kind,
             target,
             a: Glide::new(rate.get()),
             b: Glide::new(rate.get()),
@@ -78,10 +89,7 @@ impl Samples {
             self.fade = Some(self.fade_frames() as u32);
             return;
         }
-        let top = match self.model {
-            Model::Rain(_) => 10000.,
-            Model::Wind(_) => 20.,
-        };
+        let top = self.kind.maximum();
         self.a.set(a, top);
         self.b.set(f32::from_bits((word >> 32) as u32), 1.);
     }
@@ -114,6 +122,10 @@ impl Samples {
         let pair = match &mut self.model {
             Model::Rain(rain) => rain.frame(a),
             Model::Wind(wind) => wind.frame(a, b),
+            Model::Drip(drips) => drips.frame(a),
+            Model::Stream(stream) => stream.frame(a),
+            Model::Pour(pour) => pour.frame(a, b),
+            Model::Fire(fire) => fire.frame(a),
         };
         Some(pair.map(|x| x * gain))
     }

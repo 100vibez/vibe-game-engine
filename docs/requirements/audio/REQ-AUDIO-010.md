@@ -11,7 +11,7 @@
 
 ## Requirement
 
-`vibe-audio` SHALL compute the samples of a hit on a surface from a description of its impact (the shape of its modes, a fundamental for a reference size, the damping and the internal friction of its material, the contact, the click of the contact and a low body), the speed of the hit, the size of the object and a seed, without a sound device, the same on every machine. The modes SHALL be damped two-pole resonators driven by half a sine of force whose length falls as the speed to the power −0.2 and grows with the size; the level SHALL grow as the speed to the power 0.85; the seed SHALL draw the point struck and the tuning; a mode that the contact hardly excites SHALL not be computed; a hit SHALL end when its slowest mode is 100 dB down. A file kind of its own, `.vsurface` (TOML), SHALL describe the impact of a surface; the engine SHALL load it as an asset that the component `Surface` names.
+`vibe-audio` SHALL compute the samples of a hit on a surface from a description of its impact (the shape of its modes, a fundamental for a reference size, the damping and the internal friction of its material, the contact, the click of the contact and a low body), the speed of the hit, the size of the object and a seed, without a sound device, the same on every machine. For solid impacts the modes SHALL be damped two-pole resonators driven by half a sine of force whose length falls as the speed to the power −0.2 and grows with the size; the level SHALL grow as the speed to the power 0.85; the seed SHALL draw the point struck and the tuning; a mode that the contact hardly excites SHALL not be computed; a hit SHALL end when its slowest mode is 100 dB down. Water impacts use the bubble model of REQ-AUDIO-027. A file kind of its own, `.vsurface` (TOML), SHALL describe the impact of a surface; the engine SHALL load it as an asset that the component `Surface` names.
 
 ## Rationale
 
@@ -21,6 +21,8 @@ ADR-0124 proposes that the engine computes the sounds of hits instead of playing
 
 1. The same description and hit (speed, size, seed) give the same samples; another seed, speed or size gives other samples.
 2. The samples of a fixed description and hit are a fixed sequence of bits, computed without the system's math library.
+Criteria 3–6 describe solid impacts; water uses REQ-AUDIO-027 criteria 3–4.
+
 3. A harder hit is louder (at least twice the peak for about three times the speed) and has a larger share of its energy above 2 kHz, for every shape of modes and for the four surfaces shipped. The level follows the speed to the power 0.85; a hit faster than 15 m/s sounds as one of 15 m/s.
 4. A hit ends when its slowest mode is 100 dB down: its length is that of the force and of the slowest decay to 10^-5, and its last samples are below 10^-4 of its peak. The four surfaces shipped stay below −1 dBFS at the fastest hit, for 20 seeds and sizes from a quarter to four times their reference.
 5. A short contact excites more modes than a long one, and the modes that a contact hardly excites (below 10^-3 of the loudest) are not computed. The modes are kept in groups of eight sorted by their decay, and a group stops when its slowest mode is 100 dB down.

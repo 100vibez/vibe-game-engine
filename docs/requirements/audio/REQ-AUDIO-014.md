@@ -51,7 +51,7 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
 - **Masses.** Each body has the density that gives the mass stated: a box of 0.4 m and 1 kg has a density of 15.625 kg/m³. At the default density of 1 kg/m³, a box of 0.4 m dropped from 1 m pushes with about 0.29 N·s, below the threshold, and is not heard.
 - **Asking.** "Asks" means `impact_events` with a threshold of 0.5 N·s (REQ-PHYS-032).
 - **Timing.** The tests drive the fixed step and the frames themselves, and listen through the offline output, without a sound device.
-- **Levels.** The **strength** of a voice is the peak of the samples that REQ-AUDIO-010 computes for its surface, speed, size and seed, or an estimate within 1 dB of it. Its **level** is its strength times the gain with which it is heard (`level_of`). The level of a hit is the largest level of its voices.
+- **Levels.** The **strength** of a voice is the peak of the samples that REQ-AUDIO-010 or REQ-AUDIO-027 computes for its surface, speed, size and seed, or an estimate within 1 dB of it. Its **level** is its strength times the gain with which it is heard (`level_of`). The level of a hit is the largest level of its voices.
 
 1. **Which entities sound.**
    - A wood box of 0.4 m and 1 kg that asks, dropped from 1 m onto a floor with the stone surface, gives one hit with two voices: one of the wood surface and one of the stone surface, at the same speed and point.

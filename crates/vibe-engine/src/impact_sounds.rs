@@ -218,12 +218,24 @@ fn hear(
     let default_volumes = AudioVolumes::default();
     let volumes = volumes.get().unwrap_or(&default_volumes);
     let mut voices = Vec::new();
-    for (entity, (moves, _, size)) in [(a, bodies[0]), (b, bodies[1])] {
+    for (entity, (moves, _, size), other_size) in
+        [(a, bodies[0], bodies[1].2), (b, bodies[1], bodies[0].2)]
+    {
         let Some(description) = surface_of(entity, surfaces, stores.get()) else {
             continue;
         };
-        let reference = description.size;
-        let size = if moves { size } else { reference };
+        let reference = if description.size.is_finite() {
+            description.size.clamp(0.01, 100.0)
+        } else {
+            vibe_audio::ImpactDescription::default().size
+        };
+        let size = if moves {
+            size
+        } else if description.modes == vibe_audio::ModeShape::Water {
+            other_size
+        } else {
+            reference
+        };
         let hit = Hit {
             speed,
             size: size.clamp(reference / 4.0, reference * 4.0),

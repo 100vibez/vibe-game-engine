@@ -21,6 +21,7 @@ pub use asset_files::{settle, Files};
 
 pub const WOOD: &str = "surfaces/wood.vsurface";
 pub const STONE: &str = "surfaces/stone.vsurface";
+pub const WATER: &str = "surfaces/water.vsurface";
 pub const MISSING: &str = "surfaces/missing.vsurface";
 pub const WRONG: &str = "surfaces/wrong.vsurface";
 pub const HUM: &str = "sounds/hum.wav";
@@ -64,6 +65,10 @@ fn app_of(files: &Files, step: Duration, voices: usize, ear: Vec3) -> App {
         (
             STONE,
             include_str!("../../../../assets/surfaces/stone.vsurface"),
+        ),
+        (
+            WATER,
+            include_str!("../../../../assets/surfaces/water.vsurface"),
         ),
     ] {
         files.write(name, text.as_bytes().to_vec());

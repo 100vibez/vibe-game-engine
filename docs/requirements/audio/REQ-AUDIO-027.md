@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-027 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #980, step 6 of [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), study #973, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/980#issuecomment-7897073282) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
@@ -27,15 +27,20 @@ A falling object can strike a surface whose sound depends on the impact. A recor
 
 ## Verification
 
-Use 48 kHz offline output without a device. Planned tests, with the criterion numbers in parentheses:
+Run the offline mixer at 48 kHz. Unit tests in `crates/vibe-audio/src/synth/water/` cover the model; integration tests in `crates/vibe-engine/tests/water_impacts.rs` use the shared impact test harness.
 
-- `req_audio_027_water_surface_round_trip` (1) loads old, conflicting and new files and compares seeded renders after packing in `crates/vibe-engine/tests/`.
-- `req_audio_027_bubbles_rise_and_decay` and `req_audio_027_splash_follows_the_hit` (3–4) isolate noise and bubbles, read the centre frequency set on the burst filter and inspect samples in `crates/vibe-audio/src/`.
-- `req_audio_027_water_sounds_once_per_hit` and `req_audio_027_splashes_share_the_impact_limit` (2, 4, 5) drive physics and controlled contacts in `crates/vibe-engine/tests/`, with 2D behind `physics-2d`. Compare the strength used for each hit with the rendered peak. At equal speed and seed, strike the same static pool with a pebble and a crate at 0.25 and 4 times its reference size. Check the lower starting pitches for the crate, the released hits, seeds and voice counts as well as the mix.
-- Inspect the waveform and spectrogram of both speeds for the attack, rising tracks and decay. Record the seed, speed, size, pictures and listening comparison with the first engine render. Compare the bubble separately with the study's drop.
+| Criterion | Test |
+|---|---|
+| 1 | `req_audio_027_water_surface_round_trip` in the water unit tests and `crates/vibe-engine/tests/surface_assets.rs` (strict field line, serialization, equal samples from loose and packed surfaces); the existing surface tests cover old files |
+| 2 | `req_audio_027_water_sounds_once_per_hit`, `req_audio_027_a_2d_ball_splashes` (with `physics-2d`), `req_audio_027_unloaded_water_misses_the_hit_and_a_sensor_is_silent`; the existing impact tests exercise the shared loading and contact path |
+| 3 | `req_audio_027_bubbles_rise_and_decay`, `req_audio_027_noise_and_bubble_pitches_follow_size` (the attack, pitch and envelope separately) |
+| 4 | `req_audio_027_splash_follows_the_hit`, `req_audio_027_noise_and_bubble_pitches_follow_size`, `req_audio_027_static_pool_uses_the_striking_size`, `req_audio_027_moving_water_uses_its_own_collider_size` |
+| 5 | `req_audio_027_splash_follows_the_hit` compares strength and full peak for the seeded cases. `req_audio_027_splashes_share_the_impact_limit` checks the window, count and distance. `req_audio_027_a_splash_refused_by_default_priority_never_starts_late` checks admission. REQ-AUDIO-014 covers the shared cutoff and rank path. |
+
+`req_audio_027_to_029_first_renders` in `crates/vibe-audio/src/synth/water/render.rs` writes offline WAV files for the comparison at seed 1, reference size 0.4 m and speeds 1 and 3 m/s, plus the 4 mm bubble. Run with `VIBE_WATER_EVIDENCE` set to the output directory. The listening comparison is a separate manual verification.
 
 ## Notes
 
-- #976 supplies the material path. Automatic playback depends on #977, now Accepted. Before implementation reconcile REQ-AUDIO-010's modal statement and criteria 3–6 and REQ-AUDIO-014's per-side rendering and strength with this alternative. Keep the solid tests. The physics still decides whether there is an impulse (REQ-PHYS-032). Entry into a non-solid volume without one would need a separate trigger.
+- #976 supplies the material path. Automatic playback uses #977. REQ-AUDIO-010 describes the solid model and this requirement the water alternative; REQ-AUDIO-014 shares their per-side strength and admission. The solid model tests remain applicable. The physics still decides whether there is an impulse (REQ-PHYS-032). Entry into a non-solid volume without one would need a separate trigger.
 - A static pool uses the striking object's size so that a pebble and a crate sound different even at the same speed.
 - The bubble law is from the study. Bubble count, size response, levels and limits above are proposals for object impacts. G3 covers the file spelling, model parameters and test access. Under ADR-0124 the device thread computes the samples with no new dependency. Recordings, steps and fluid simulation are outside this change.

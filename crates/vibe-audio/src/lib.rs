@@ -79,7 +79,7 @@ pub use synth::description::{Envelope, SoundDescription, Variation, Vibrato, Wav
 pub use synth::impact::description::{Hit, ImpactBody, ImpactClick, ImpactDescription, ModeShape};
 pub use systems::{AudioSystems, SMALLEST_PITCH};
 pub use volumes::AudioVolumes;
-pub use weather::{RainSound, WindSound};
+pub use weather::{DripSound, FireSound, PourSound, RainSound, StreamSound, WindSound};
 
 /// Version information for the audio crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

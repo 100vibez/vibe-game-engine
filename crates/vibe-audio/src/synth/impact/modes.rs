@@ -147,6 +147,7 @@ pub(super) fn modes(
         ModeShape::Bar => bar(count, point[0]),
         ModeShape::Shell => shell(count, point[0]),
         ModeShape::Random => random_solid(description, random),
+        ModeShape::Water => Vec::new(),
     };
     let highest = HIGHEST.min(0.47 * rate);
     let top = description.top / description.fundamental;

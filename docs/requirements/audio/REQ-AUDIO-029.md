@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-029 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #980, step 6 of [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), study #973, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/980#issuecomment-7897073282) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
@@ -28,13 +28,20 @@ The maintainer kept the whole fire model after hearing the study. In `tools/soun
 
 ## Verification
 
-Render without a device at 48 kHz, seed 1 unless stated. Planned tests:
+The 48 kHz pre-placement model tests are in `crates/vibe-audio/src/synth/water/fire.rs`. The control and component tests share the paths used by REQ-AUDIO-028.
 
-- In `crates/vibe-audio/src/`, `req_audio_029_fire_bands_and_flicker` (1) checks the isolated gains against both curves at each sample and the band responses. Drive the lapping and hiss filters separately with an impulse. The largest peaks in a 48,000-point spectrum must lie within 5% of the stated centres (proposed). `req_audio_029_crackles_cluster` (2) reads event times and click parameters without rendering the long count test. `req_audio_029_size_and_seed` (3, 6) compares both sides at equal times after a 100 ms settling period.
-- In `crates/vibe-audio/tests/`, `req_audio_029_fire_changes_in_place` and `req_audio_029_fire_obeys_the_limit` (3–5) drive a component through the offline output in 512-frame buffers. Check the glided control, gains, voice counts and the mix. With one slot, the fire voice cannot start while music plays. If the fire voice starts first, music displaces it (REQ-AUDIO-012 criterion 2). When music stops require silence until explicit restart. Test the 2 ms glide reversal separately as in REQ-AUDIO-023 criterion 3.
-- Inspect the waveform and spectrogram of 12 s at full size beside the study's `fire` (seed 52). Mark the low roar, middle band, hiss and clusters. If no pop occurs in the clip, inspect a separate pop. Record processor time at full size by the method in `crates/vibe-audio/src/cost.rs` alongside #978. Keep the settings, pictures and first engine render for the maintainer to compare by ear with the frozen study before tuning.
+| Criterion | Test |
+|---|---|
+| 1 | `req_audio_029_fire_bands_and_flicker`, `req_audio_029_lapping_and_hiss_bands` (isolated layer power and filter responses) |
+| 2 | `req_audio_029_crackles_cluster`, `req_audio_029_click_parameters`, `req_audio_029_fire_sides_have_independent_events` (counts at the two cluster extremes, pop proportion, click counts, lengths, gain and bands) |
+| 3 | `req_audio_029_size_and_seed` (sample-by-sample half-size and silence at zero) |
+| 4 | `req_audio_028_and_029_controls_share_buffer_and_glide_rules`, `req_audio_028_and_029_invalid_and_repeated_targets_keep_the_same_samples` |
+| 5 | `req_audio_029_fire_changes_in_place`, `req_audio_029_fire_obeys_the_limit` in `crates/vibe-audio/tests/water_fire.rs` |
+| 6 | `req_audio_029_size_and_seed`, the `fire_seeds_*` tests (seeds 1–20 at full size for twelve seconds per seed), and the deterministic schedules of the control tests |
+
+The ignored `req_audio_027_to_029_first_renders` test writes twelve seconds at seed 52 for comparison with the study. The cost at full size is measured using `processor_time_of_a_voice_on_the_device_thread` in `crates/vibe-audio/src/cost.rs`; the audio guide records the measured means. Listening and tuning by ear remain manual.
 
 ## Notes
 
-- The shared voice path depends on #978 (Accepted). Apply its buffer, glide and lifetime rules to fire during implementation. The device thread computes the sounds under ADR-0124. G3 chooses names and how tests read the layers and events. The Inspector is #983.
+- The shared voice path from #978 supplies the buffer, glide and lifetime rules for fire. The device thread computes the sounds under ADR-0124. G3 chooses names and how tests read the layers and events. The Inspector is #983.
 - Size as a relative level is a proposal. Changing crackle density or spectrum with size would change the model the maintainer heard. Compare that separately if requested. No simulated fire or recording is needed.
