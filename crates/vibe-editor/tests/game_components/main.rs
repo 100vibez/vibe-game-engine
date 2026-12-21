@@ -11,6 +11,7 @@ mod entities;
 mod kinds;
 mod offered;
 mod tags;
+mod tower;
 
 use std::path::{Path, PathBuf};
 

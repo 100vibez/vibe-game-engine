@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-010 |
 | Area | Demo |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/912#issuecomment-7897068020) |
 | Crates | `vibe-demo` |
 
@@ -40,12 +40,12 @@ The thresholds below come from the issue, with margins over the first measuremen
 
 | Criterion | Test or check |
 |---|---|
-| 1 | `demo/game/tests/levels.rs` reads `Tower.vscene`. For each stage that needs a stack, it bounds the best launch from every support that can be reached before the climb, without the ledge, with up to N − 1 boxes on it. Check every possible launch position along each moving platform’s full route. The bound uses the jump height, the step height, the size of the collider and the reach of the player's controller, and the test checks that it falls short of the ledge. It also counts the boxes. The recording of REQ-DEMO-011 criterion 4 shows that N boxes succeed |
-| 2 | `levels.rs` checks that no box starts on another |
-| 3, 5, 6 | `req_demo_010_*` in `demo/game/tests/pieces.rs`: a stack placed in code |
-| 4, 5, 6 | `req_demo_010_*` in `demo/game/tests/pieces.rs`: five releases of the demo player's own carry |
+| 1 | `demo/game/tests/levels/climb.rs` reads `Tower.vscene`. For each stage that needs a stack, it bounds the best launch from every support that can be reached before the climb, without the ledge, with up to N − 1 boxes on it. Check every possible launch position along each moving platform’s full route. The bound uses the jump height, the step height, the size of the collider and the reach of the player's controller, and the test checks that it falls short of the ledge. It also counts the boxes. The recording of REQ-DEMO-011 criterion 4 shows that N boxes succeed |
+| 2 | `levels/climb.rs` checks that no box starts on another |
+| 3, 5, 6 | `req_demo_010_*` in `demo/game/tests/pieces/stack.rs`: a stack placed in code |
+| 4, 5, 6 | `req_demo_010_*` in `demo/game/tests/pieces/stack.rs`: five releases of the demo player's own carry |
 
-All the tests in `pieces.rs` record the largest move and turn of each box, and of the player relative to the top box, in each fixed step.
+The tests in `pieces/stack.rs` report the largest move and turn of each box, and of the player relative to the top box, in each fixed step.
 
 The recording of [REQ-DEMO-011](REQ-DEMO-011.md) criterion 4 builds a stack and climbs it in play.
 
@@ -56,9 +56,9 @@ The bound covers the full route, including launches between stops.
 **Where the thresholds come from:**
 
 - **One minute and five boxes:** issue #912.
-- **5 mm and 1°:** proposed margins over the first measurements on #912. Five of the demo's crates, placed in code, alone or with a character on top, moved less than 0.5 mm and turned less than 0.001° in the minute after settling. A stack built by the carry has not been measured yet.
+- **5 mm and 1°:** proposed margins over the first measurements on #912. Five of the demo's crates, placed in code, alone or with a character on top, moved less than 0.5 mm and turned less than 0.001° in the minute after settling. The five-release fixture raises the camera between releases to reach each height. The level recording uses ordinary player input throughout.
 - **0.02 m:** the default skin of the character controller (ADR-0025).
 
 **Settling.** The first measurements on #912 settled in 35 to 39 steps (about 0.6 s), by 13 to 16 mm. This included the gaps at which the boxes were placed. Hence the second given to settling in criterion 6.
 
-**Not decided here:** the size and mass of the Tower's boxes. They are the level's content, at their size in metres ([REQ-DEMO-003](REQ-DEMO-003.md)).
+**Level data.** The Tower uses boxes of 1.1 × 0.8 × 1.1 m. They are the level's content, at their size in metres ([REQ-DEMO-003](REQ-DEMO-003.md)).

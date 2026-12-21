@@ -207,6 +207,10 @@
       }
     },
     {
+      "name": "LastSwitch",
+      "default": {}
+    },
+    {
       "name": "Lever",
       "default": {}
     },
@@ -327,6 +331,19 @@
       "default": {
         "source": {
           "Primitive": "Cube"
+        }
+      }
+    },
+    {
+      "name": "MovingPlatform",
+      "default": {
+        "speed": 1.0,
+        "stops": null,
+        "wait": 2.0
+      },
+      "fields": {
+        "stops": {
+          "kind": "entity"
         }
       }
     },

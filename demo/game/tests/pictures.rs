@@ -69,9 +69,21 @@ struct View {
     target: Vec3,
 }
 
-/// The views of the levels: the courtyard from beside the arcade, by the start, with the
+/// The climb and summit of the Tower, the courtyard from beside the arcade, by the start, with the
 /// ledge, the well, the plate and the gate, and the room towards its exit.
-const VIEWS: [View; 2] = [
+const VIEWS: [View; 4] = [
+    View {
+        name: "tower_start",
+        scene: "Content/Scenes/Tower.vscene",
+        eye: Vec3::new(3., 2.8, 5.),
+        target: Vec3::new(0., 1.7, -1.),
+    },
+    View {
+        name: "tower_top",
+        scene: "Content/Scenes/Tower.vscene",
+        eye: Vec3::new(0., 16.1, -21.),
+        target: Vec3::new(0., 0., -40.),
+    },
     View {
         name: "courtyard",
         scene: "Content/Scenes/Courtyard.vscene",

@@ -280,3 +280,20 @@ impl Run {
         scene.expect("a scene is loaded").name.clone()
     }
 }
+
+/// The third level without the earlier playthrough.
+pub fn tower() -> SceneDocument {
+    let path = std::path::Path::new(vibe_demo::PROJECT_FOLDER).join("Content/Scenes/Tower.vscene");
+    SceneDocument::load(path).expect("Tower")
+}
+
+impl Run {
+    /// Start a test scene with the real demo systems and the project's input bindings.
+    pub fn from_scene(scene: SceneDocument) -> Self {
+        let project = Project::open(&project_folder(std::iter::empty())).expect("demo");
+        let mut app = game(project).scene_document(scene).into_app();
+        let step = app.world().resource::<FixedTime>().step();
+        app.insert_resource(Clock::with_frames_of(step));
+        Self { app }
+    }
+}

@@ -170,3 +170,14 @@ pub struct PoweredDoor {
 vibe_engine::component!(Lever);
 vibe_engine::component!(PoweredLight);
 vibe_engine::component!(PoweredDoor);
+
+/// The final switch of the Tower, used once within reach.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(crate = "vibe_engine::advanced::serde")]
+pub struct LastSwitch {
+    #[serde(skip)]
+    pub(crate) pressed: bool,
+    #[serde(skip)]
+    pub(crate) sent: bool,
+}
+vibe_engine::component!(LastSwitch);
