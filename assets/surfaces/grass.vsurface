@@ -1,0 +1,14 @@
+# Grass on soft ground: a thud of the soil, a swish of blades and a few dry stems, after the
+# study of ADR-0124 (tools/sound-study/steps.py). It has steps and no impact.
+
+[steps]
+model = "grass"
+thud = 180.0
+thud_level = 1.6
+swish = [2500.0, 9000.0]
+swish_level = 0.11
+stems = 160.0
+stem = 0.0009
+stem_bands = [[2600.0, 2.0, 0.5], [5200.0, 2.0, 0.4]]
+lowpass = 12000.0
+volume = 0.2
