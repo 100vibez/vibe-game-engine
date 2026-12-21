@@ -21,10 +21,11 @@ use vibe_engine::assets::project::Project;
 use vibe_engine::scene::{EntityData, SceneDocument};
 
 /// The levels of the demo, by their files in the project.
-const LEVELS: [&str; 3] = [
+const LEVELS: [&str; 4] = [
     "Content/Scenes/Courtyard.vscene",
     "Content/Scenes/Room.vscene",
     "Content/Scenes/Archive.vscene",
+    "Content/Scenes/Tower.vscene",
 ];
 
 /// The manifest of the fetched content, which lists each file by its path in the folder of
@@ -100,7 +101,7 @@ const GROUPS: [&str; 5] = ["Floor", "Gameplay", "Lighting", "Props", "Walls"];
 
 /// The pieces of the puzzles of each level, whose colliders are primitives so that the
 /// playthrough is the same with and without the fetched content.
-const PIECES: [(&str, &[&str]); 3] = [
+const PIECES: [(&str, &[&str]); 4] = [
     (
         LEVELS[0],
         &["Box", "Exit", "Gate", "Ledge", "Plate", "Player"],
@@ -118,6 +119,12 @@ const PIECES: [(&str, &[&str]); 3] = [
             "Gate",
             "Lever",
             "PowerDoor",
+        ],
+    ),
+    (
+        LEVELS[3],
+        &[
+            "Player", "Lift", "Crate1", "Crate2", "Crate3", "Crate4", "Crate5", "Beacon",
         ],
     ),
 ];
@@ -219,3 +226,6 @@ fn req_demo_003_a_material_of_a_level_shows_its_pictures_at_their_size() {
         }
     }
 }
+
+#[path = "levels/climb.rs"]
+mod climb;

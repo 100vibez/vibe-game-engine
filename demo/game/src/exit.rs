@@ -42,3 +42,34 @@ pub(crate) fn leave_by_exits(
     log::info!("The player leaves for {}", file.display());
     scenes.change_to(SceneSource::File(file));
 }
+
+/// The change the last switch asked for, once, in the Update after Use.
+#[derive(Debug, Clone)]
+pub struct EndRequested {
+    /// File as resolved by the project.
+    pub file: PathBuf,
+    /// Handle of the actual change of scene.
+    pub request: SceneRequest,
+}
+event!(EndRequested);
+
+pub(crate) fn leave_tower(
+    mut switches: Query<&mut crate::LastSwitch>,
+    project: OptionalRes<Project>,
+    mut scenes: ResMut<Scenes>,
+    mut reports: vibe_engine::ecs::EventWriter<EndRequested>,
+) {
+    for mut switch in switches.iter_mut() {
+        if !switch.pressed || switch.sent {
+            continue;
+        }
+        switch.sent = true;
+        let key = "Scenes/End.vscene";
+        let file = project
+            .get()
+            .and_then(|p| p.scene_file(key))
+            .unwrap_or_else(|| PathBuf::from(key));
+        let request = scenes.change_to_in_background(SceneSource::File(file.clone()));
+        reports.send(EndRequested { file, request });
+    }
+}

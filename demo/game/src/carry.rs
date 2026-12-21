@@ -51,7 +51,7 @@ type Carriable<'a> = (
 );
 
 /// Does the use or the throw that a player asked for: drops or throws what it carries, or
-/// uses the nearest lever or pickup in reach.
+/// uses the nearest lever, switch or pickup in reach.
 pub(crate) fn use_things(
     physics: Res<PhysicsWorld>,
     mut players: Query<(Entity, &Player, &mut PlayerState, &Transform)>,
@@ -60,6 +60,7 @@ pub(crate) fn use_things(
     mut levers: Query<&mut Lever>,
     places: Query<(&Transform, Option<&Parent>)>,
     mut used: EventWriter<LeverUsed>,
+    mut switches: Query<&mut crate::LastSwitch>,
 ) {
     for (entity, player, mut state, transform) in players.iter_mut() {
         let (wants_use, wants_throw) = (state.wants_use, state.wants_throw);
@@ -82,7 +83,9 @@ pub(crate) fn use_things(
         let filter = QueryFilter::new().excluding(entity).without_sensors();
         let hit = physics.ray_cast_filtered(eye.origin, eye.direction, player.reach, true, &filter);
         let Some(hit) = hit else { continue };
-        if let Some(mut lever) = levers.get_mut(hit.entity) {
+        if let Some(mut switch) = switches.get_mut(hit.entity) {
+            switch.pressed = true;
+        } else if let Some(mut lever) = levers.get_mut(hit.entity) {
             if !lever.powered {
                 lever.powered = true;
                 used.send(LeverUsed {
