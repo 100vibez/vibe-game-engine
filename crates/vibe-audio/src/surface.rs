@@ -126,4 +126,67 @@ mod tests {
             assert!(error.to_string().contains(words), "{text}: {error}");
         }
     }
+
+    /// REQ-AUDIO-024, criterion 7: a `[steps]` table names its model and the numbers that it
+    /// changes; a field of another model fails with its line; a file without steps loads, and
+    /// one with only steps has no impact; the shipped steps have the numbers of the study.
+    #[test]
+    fn req_audio_024_a_surface_file_describes_its_steps() {
+        use crate::synth::{BoardSteps, GrainSteps, GrassSteps, StepsDescription};
+
+        let text = "[steps]\nmodel = 'grains'\nrate = 9000.0\n";
+        let only_steps = SurfaceSounds::parse(text).expect("steps");
+        let rate = GrainSteps {
+            rate: 9000.0,
+            ..GrainSteps::default()
+        };
+        assert_eq!(only_steps.steps, Some(StepsDescription::Grains(rate)));
+        assert_eq!(only_steps.impact, None, "a hit on it is silent");
+        let text = "[steps]\nmodel = 'grass'\nfundamental = 88.0\n";
+        let error = SurfaceSounds::parse(text).expect_err("a field of another model");
+        assert_eq!(error.line(), 1, "{error}");
+        assert!(error.to_string().contains("unknown field"), "{error}");
+
+        for text in [
+            include_str!("../../../assets/surfaces/glass.vsurface"),
+            include_str!("../../../assets/surfaces/metal.vsurface"),
+            include_str!("../../../assets/surfaces/stone.vsurface"),
+        ] {
+            let surface = SurfaceSounds::parse(text).expect("a shipped surface");
+            assert!(surface.impact.is_some() && surface.steps.is_none());
+        }
+
+        let steps = |text| SurfaceSounds::parse(text).expect("a shipped surface").steps;
+        let snow = GrainSteps {
+            rate: 9000.0,
+            grain: 0.0006,
+            shape: 0.75,
+            bands: vec![[700.0, 1.2, 0.6], [1700.0, 1.6, 0.8], [3200.0, 1.8, 0.4]],
+            lowpass: 3800.0,
+            lowpasses: 2,
+            thud: 90.0,
+            thud_level: 0.6,
+            volume: 0.08,
+        };
+        for (text, expected) in [
+            (
+                include_str!("../../../assets/surfaces/gravel.vsurface"),
+                StepsDescription::Grains(GrainSteps::default()),
+            ),
+            (
+                include_str!("../../../assets/surfaces/snow.vsurface"),
+                StepsDescription::Grains(snow),
+            ),
+            (
+                include_str!("../../../assets/surfaces/grass.vsurface"),
+                StepsDescription::Grass(GrassSteps::default()),
+            ),
+            (
+                include_str!("../../../assets/surfaces/wood.vsurface"),
+                StepsDescription::Board(BoardSteps::default()),
+            ),
+        ] {
+            assert_eq!(steps(text), Some(expected));
+        }
+    }
 }
