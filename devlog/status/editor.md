@@ -30,7 +30,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Viewport with the engine's picture, grid, outline and markers; camera, picking, context menu | 003, 004, 024, 028, 053, 068 to 071, 170, 180, 221, 240 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Controls over the viewport, snapping, the flying camera, the axis gizmo, orthographic views, view modes, statistics | 140 to 146 |
-| Markers: only for what draws nothing, sized and faded by distance, the Gizmos menu | 147, 149, 157, 158 |
+| Markers for entities that draw nothing, distance fading, Gizmos menu, stack badges and the Viewport markers list (manual display checks pending) | 147, 149, 157, 158, 286 |
 | The 2D mode of the viewport (ADR-0080, ADR-0110) | 148 |
 | Hierarchy: kinds and icons, search, hide and lock, drops between rows, keyboard | 006 to 010, 110 to 118 |
 | Inspector: words, a property grid, sections, search, several entities, units, choices as words, the Mesh section | 011 to 015, 067, 072, 088, 120 to 126, 213, 215, 216 |

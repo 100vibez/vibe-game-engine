@@ -463,3 +463,20 @@ fn show_size(h: &mut Shell, wanted: [u32; 2]) {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
+
+#[test]
+fn req_editor_286_f8_never_opens_markers_with_either_play_owner() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut h = harness(&dir, 1.0, 752.0);
+    for game in [true, false] {
+        if h.state().session.game_has_input() != game {
+            handoff(&mut h);
+        }
+        assert_eq!(h.state().session.game_has_input(), game);
+        h.key_press(Key::F8);
+        h.run();
+        assert!(h.query_by_label_contains("Viewport markers (").is_none());
+        assert!(h.state().viewport.markers.drawn.is_empty());
+    }
+    h.state_mut().session.stop();
+}

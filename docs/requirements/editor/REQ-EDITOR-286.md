@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-286 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #1032, third editor review, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1032#issuecomment-7897070772) |
 | Crates | `vibe-editor` |
 
@@ -28,7 +28,13 @@ At the Courtyard gate two lamps can project to one point beside the Exit marker.
 
 ## Verification
 
-Planned `req_editor_286_*` tests in `crates/vibe-editor/tests/viewport_tools`, using fresh preferences and explicit views:
+The `req_editor_286_*` tests in `crates/vibe-editor` cover the following cases.
+
+- `src/shell/viewport/markers/layout.rs` and `tests.rs` in the same directory check stack membership, ordering, placement and hit bounds (criteria 1–3).
+- `tests/viewport_tools/stacks.rs` and `tests/viewport_tools/clearance.rs` exercise layout, controls, selection, focus and gestures through the editor (criteria 1–6).
+- `tests/play_game/viewport/strip.rs` checks that Play suppresses the marker shortcut (criterion 6).
+
+Use the following fixtures for verification. Manual checks on standard and high-density displays remain open.
 
 - **1–3.** In a 640 × 360 point picture use Front orthographic, 45° vertical field of view, distance 10 m, target (0, 1.5, −16.25). Select Gate in the Courtyard hierarchy with medium icons and world axes. Isolate the three marker candidates in the test session while retaining Gate and its geometry. PassageLamp1Light and PassageLamp2Light project near (320, 161.75), Exit at (320, 180). With disc radii about 10.8 points and centres only 18.25 points apart, expect one stack in this order — PassageLamp1Light, Exit, PassageLamp2Light. In Select expect a single “3” badge centred on PassageLamp1Light. In Move, Rotate and Scale the gizmo centre coincides with Exit. Expect no badge or marker hit, including at the former badge. For each tool choose each member through Window and F8, restoring Gate between trials.
 - **1–3.** With the same lens and target (0, −1.03985, 0.6) in the Room, CeilingLampLight projects to picture-local (320, 24). Pan it across both control groups, the gap, the folded View button and back. Expect the complete marker in a wide enough gap and list-only access when clearance fails. Check painted and hit bounds in both wide and narrow panes, including a pane with no free room.
@@ -41,6 +47,6 @@ A stack under the gizmo pivot has no badge. Reach it through Window > Viewport m
 
 At `7e714a48`, `crates/vibe-editor/src/shell/viewport/markers/mod.rs` paints far to near and dims at the centre to 40%. Picking in `pick.rs` compares depth. The marker list does not reserve the rectangles painted later by `overlays`. The coordinates above come from scene transforms and the orthographic lens. The original review crops were unavailable for this proposal. #1149 changes only the Hierarchy fixture and picture. Its separate seven-marker control is evidence of coincident projections, not a reproduction of the review views.
 
-Before implementation, reconcile REQ-EDITOR-024, 053, 071, 140 (actual control bounds and gaps), 147, 149, 157 (criterion 3 on edge membership and list-only access, replace criterion 6's dimming at the centre), 158 and the Window menu and shortcut documentation. Preserve REQ-EDITOR-140, 143 and 148 control and camera behavior and REQ-EDITOR-250 and 273 during Play, including the strip of REQ-EDITOR-278. Review ADR-0053 and ADR-0101 at G3 before changing public marker reporting or depth sampling. The current 64-marker depth budget must not cap list membership.
+This change reconciles REQ-EDITOR-024, 053, 071, 140 (actual control bounds and gaps), 147, 149, 157 (criterion 3 on edge membership and list-only access, replace criterion 6's dimming at the centre), 158 and the Window menu and shortcut documentation. Preserve REQ-EDITOR-140, 143 and 148 control and camera behavior and REQ-EDITOR-250 and 273 during Play, including the strip of REQ-EDITOR-278. Review ADR-0053 and ADR-0101 at G3 before changing public marker reporting or depth sampling. The current 64-marker depth budget must not cap list membership.
 
 Separate candidate membership from the number of painted targets in the Courtyard tests. At the base the default test expects three lamps and Exit despite REQ-EDITOR-149 criterion 6 saying four lamps and Exit. Top expects ten entities. Account for ArcadeProbes in Top (#1141). Inspect affected editor pictures at implementation, including `viewport_gizmos_menu.png`, `viewport_move_gizmo.png`, `hierarchy_states.png` and `environment_courtyard_fog.png`. Keep the demo's pinned game pictures independent of editor overlays.

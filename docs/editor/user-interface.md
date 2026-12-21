@@ -77,6 +77,7 @@ See [Entity Operations](entity-operations.md).
 | Item | Action |
 |---|---|
 | Hierarchy, Viewport, Inspector, Environment, Assets, Console | Hides the pane when it is shown, shows it when it is hidden. The item of a shown pane is marked |
+| Viewport markers | Lists the markers in the current picture while editing, including those without a visible target (F8) |
 | Layout | A submenu with three arrangements, see below. A choice shows every pane |
 | Reset Layout | Shows every pane in the default arrangement |
 
@@ -117,7 +118,9 @@ The viewport shows the active scene from an orbit camera, drawn by the engine as
 - A grid lies on the XZ plane and reaches the horizon, with a line every metre and a brighter line every 10 metres. Where the lines of a metre would come closer together than a few pixels, they fade out and those of 10 metres take their place, and so on by tens; near the horizon the lines become an even tone. The X axis is red and the Z axis is blue. An orthographic view from the front, the back or a side has the grid across the axis it looks along, with the Y axis green.
 - A selected entity has an orange outline around its mesh, also where another mesh hides it.
 - An enabled entity that a game draws nothing for, and that holds nothing that a game draws, has a marker: the icon of its kind on a disc of the kind's colour, with a dark ring around it. The kind and its icon are those of the entity's row in the Hierarchy. The marker of a selected entity has an orange ring. A mesh whose file cannot be read, and a Cube, Plane or Sphere without a `Material`, has a marker too. A group of entities has none, and neither has the collider of something that is drawn: click what they hold, or their row in the Hierarchy.
-- A marker is smaller further away and fades out from 35 m; in an orthographic view it only follows the zoom. Where the scene is in front of it, it is dimmed, not hidden. The gizmo is drawn over the markers.
+- A marker is smaller further away and fades out from 35 m; in an orthographic view it only follows the zoom. Where the scene is in front of it, it is dimmed, not hidden. At the centre of a transform gizmo the marker or its whole stack is omitted.
+- Nearby markers share a count badge. Click it to choose a member. Right-click it to choose whose context menu to open. Use **Window > Viewport markers** or **F8** to reach the full list, including markers that lack space beside the controls or at an edge. Locked rows are unavailable. Hidden Gizmos groups are absent.
+- Up and Down move between available rows. Enter, Space or a click chooses one. Hold Ctrl (Cmd on macOS) to toggle selection. Escape or a press outside cancels.
 - The **Gizmos** button beside the grid opens a menu that shows or hides the markers of lights, cameras, audio, triggers, probes and other entities, and sets the icon size (Small, Medium, Large). The choices are kept in the preferences.
 - A scene without a light is lit by a light that the engine adds, as in a game. It is not part of the scene, and it is gone when the scene gets a light.
 - A model file that cannot be read is named in the Console. When the GPU has no room for all entities, the Console says how many are not drawn, and so does a message at the bottom of the viewport.

@@ -31,7 +31,7 @@ pub(super) fn entity_at(
     session: &mut EditorSession,
     markers: &MarkerLink,
 ) -> Option<Uuid> {
-    let on_markers = markers::under(point, view, session, markers);
+    let on_markers = markers::under(point, session, markers);
     let ray = view.ray(point);
     let entities = session.pickable_entities();
     let depth = |entity: &Visible| (entity.place.w_axis.truncate() - ray.origin).dot(ray.direction);

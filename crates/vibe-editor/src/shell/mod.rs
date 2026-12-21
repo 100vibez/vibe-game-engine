@@ -146,7 +146,11 @@ impl EditorShell {
         self.viewport_state.focus_picture =
             self.play_input
                 .route(&ctx, &mut self.session, self.viewport.rect);
-        self.shortcuts(&ctx);
+        let editing = self.session.play_state().is_editing() && !self.dialogs.is_open();
+        self.viewport_state.chooser.begin(&ctx, editing);
+        if !self.viewport_state.chooser.active() {
+            self.shortcuts(&ctx);
+        }
         self.autosave(&ctx);
         self.watch_background_work(&ctx);
         if self.dialogs.welcome_shown() {
@@ -155,6 +159,7 @@ impl EditorShell {
             return;
         }
         self.editor_ui(ui, &ctx);
+        self.viewport_state.chooser.finish();
     }
 
     /// Draws the editor: its bars, the panes, the toasts and the dialogs.

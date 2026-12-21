@@ -275,6 +275,52 @@ pub(super) fn centre(view: &View, session: &EditorSession) -> Option<egui::Pos2>
     view.project(Gizmo::current(session)?.position())
 }
 
+/// Project conservative bounds of the handle hit volumes used by pick_axis.
+/// Subdivide shafts and rings so badges can still fit between handles.
+pub(super) fn handle_bounds(view: &View, session: &EditorSession) -> Vec<egui::Rect> {
+    let Some(g) = Gizmo::current(session) else {
+        return vec![];
+    };
+    let size = g.size(view);
+    let mut bounds = vec![];
+    for axis in g.axes() {
+        let d = axis.direction();
+        if g.mode == GizmoMode::Rotate {
+            let u = d.any_orthonormal_vector();
+            let v = d.cross(u);
+            for i in 0..RING_SEGMENTS {
+                let t = std::f32::consts::TAU * i as f32 / RING_SEGMENTS as f32;
+                // The pick band is 0.15 wide on each side. Another 0.05
+                // covers the half interval to the neighbouring sample.
+                let offset = (u * t.cos() + v * t.sin()) * RING_RADIUS;
+                bounds.push(g.bounds(view, offset * size, 0.2 * size));
+            }
+        } else {
+            // Eight segments, each with half length 1/16, plus the 0.15
+            // picking radius. Include the scale box at the end.
+            for i in 0..=8 {
+                bounds.push(g.bounds(view, d * (size * i as f32 / 8.0), 0.2125 * size));
+            }
+        }
+    }
+    bounds
+}
+
+impl Gizmo {
+    fn bounds(&self, view: &View, offset: Vec3, radius: f32) -> egui::Rect {
+        let mut rect = egui::Rect::NOTHING;
+        for i in 0..8 {
+            let side = |bit| if i & bit == 0 { -radius } else { radius };
+            let corner = offset + Vec3::new(side(1), side(2), side(4));
+            let Some(p) = view.project(self.position() + self.frame * corner) else {
+                return view.rect;
+            };
+            rect.extend_with(p);
+        }
+        rect
+    }
+}
+
 /// Whether Escape was pressed in this frame; the key press is used up.
 fn escape_pressed(ui: &egui::Ui) -> bool {
     ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
