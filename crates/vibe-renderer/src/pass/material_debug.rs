@@ -8,6 +8,9 @@ use crate::work::CountedDevice;
 use crate::{shader, Transparent};
 use wgpu::{BindGroup, BindGroupLayout, Device, RenderPipeline, TextureFormat, TextureView};
 
+// wireframe.wgsl reads the vertex as twelve floats.
+const _: () = assert!(size_of::<Vertex>() == 48);
+
 pub(crate) struct MaterialDebug {
     camera: BindGroupLayout,
     fallback: BindGroup,
@@ -17,6 +20,8 @@ pub(crate) struct MaterialDebug {
 }
 
 struct Wire {
+    limit: u64,
+    warning: std::sync::Once,
     layout: BindGroupLayout,
     faces: Faces,
     under: TextureView,
@@ -162,6 +167,8 @@ impl MaterialDebug {
                 ..setup
             };
             Wire {
+                limit: u64::from(device.limits().max_storage_buffer_binding_size),
+                warning: std::sync::Once::new(),
                 layout: group,
                 faces: edge.faces(Layer::Edges),
                 under: underlay(device, size),
@@ -318,8 +325,12 @@ impl Node for MaterialDebug {
 }
 
 impl Wire {
-    fn bind(&self, ctx: &mut NodeContext, obj: &DrawObject) -> BindGroup {
-        ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
+    fn bind(&self, ctx: &mut NodeContext, obj: &DrawObject) -> Option<BindGroup> {
+        if !fits(self.limit, &obj.vertex_buffer, &obj.index_buffer) {
+            self.warning.call_once(|| log::warn!("Wireframe skips edges on meshes exceeding the storage binding limit of {} bytes",self.limit));
+            return None;
+        }
+        Some(ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Mesh corners"),
             layout: &self.layout,
             entries: &[
@@ -336,7 +347,7 @@ impl Wire {
                     resource: wgpu::BindingResource::TextureView(&self.under),
                 },
             ],
-        })
+        }))
     }
 
     fn draw(
@@ -385,4 +396,44 @@ fn buffers(obj: &DrawObject) -> (*const wgpu::Buffer, *const wgpu::Buffer) {
         std::sync::Arc::as_ptr(&obj.vertex_buffer),
         std::sync::Arc::as_ptr(&obj.index_buffer),
     )
+}
+
+fn fits(limit: u64, vertices: &wgpu::Buffer, indices: &wgpu::Buffer) -> bool {
+    vertices.size() <= limit && indices.size() <= limit
+}
+
+#[test]
+fn req_rnd_083_skip_oversized_edge_buffers() {
+    crate::test_gpu::keep_driver_loaded();
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let Ok(adapter) =
+        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+    else {
+        assert!(std::env::var_os("VIBE_REQUIRE_GPU").is_none(), "no adapter");
+        return;
+    };
+    let descriptor = wgpu::DeviceDescriptor {
+        required_limits: wgpu::Limits {
+            max_storage_buffer_binding_size: 65536,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let (device, queue) = pollster::block_on(adapter.request_device(&descriptor)).expect("device");
+    let view = MaterialDebug::new(&device, &queue, TextureFormat::Depth32Float, (8, 8), true);
+    let wire = view.wire.expect("edge pass");
+    assert_eq!(wire.limit, 65536);
+    let buffer = |size| {
+        device.make_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        })
+    };
+    let full = buffer(65536);
+    let large = buffer(65540);
+    assert!(fits(wire.limit, &full, &full));
+    assert!(!fits(wire.limit, &large, &full));
+    assert!(!fits(wire.limit, &full, &large));
 }

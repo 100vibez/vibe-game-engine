@@ -10,13 +10,16 @@ impl ObjectTable {
         pass: &mut RenderPass<'_>,
         list: &DrawList,
         pipeline: impl Fn(&DrawObject) -> &'a RenderPipeline,
-        mut geometry: impl FnMut(&DrawObject) -> BindGroup,
+        mut geometry: impl FnMut(&DrawObject) -> Option<BindGroup>,
     ) {
         pass.set_bind_group(1, self.bind_group.as_ref(), &[]);
         for batch in &list.batches {
             let object = &self.objects[batch.object as usize];
+            let Some(group) = geometry(object) else {
+                continue;
+            };
             pass.set_pipeline(pipeline(object));
-            pass.set_bind_group(2, &geometry(object), &[]);
+            pass.set_bind_group(2, &group, &[]);
             pass.draw_counted(object.indices.clone(), batch.instances.clone());
         }
     }

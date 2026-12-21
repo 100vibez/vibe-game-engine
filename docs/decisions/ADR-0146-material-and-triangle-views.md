@@ -26,7 +26,7 @@ For Wireframe, copy this colour target once. Read the position and index buffers
 
 ## Consequences and verification
 
-Exhaustive matches on either public enum need two more arms. No new project setting, scene property or device feature is required. The existing mesh buffers also allow storage reads. The wire shader must follow the vertex stride and index format. The buffers it binds must fit the device's storage binding limit.
+Exhaustive matches on either public enum need two more arms. No new project setting, scene property or device feature is required. The existing mesh buffers also allow storage reads. The wire shader must follow the vertex stride and index format. Each frame looks up bindings for every resident mesh. If either buffer exceeds the device's storage binding limit, keep the base colour, omit that mesh's edges and warn once per pass instance.
 
 Both views retain the ordinary scene work and add a material draw per batch. Wireframe adds one more draw per batch and a retained RGBA16Float picture (8 bytes per render pixel, about 15.8 MiB at 1920 × 1080). No second copy of the mesh is needed. The passes and their pipelines are built only for the chosen view.
 

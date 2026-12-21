@@ -257,7 +257,8 @@ fn frames_of_all_features() -> Vec<(&'static str, RenderConfig)> {
     frames
 }
 
-/// Cubes and lamps with a pane of glass and two texts in the world.
+/// Cubes, lamps, glass and two world texts. One is drawn only in front of the camera
+/// because it has the same size at every distance.
 fn cubes_lamps_glass_texts_and_a_sprite() -> SceneDocument {
     let mut doc = cubes_and_lamps();
     let glass = Material {
