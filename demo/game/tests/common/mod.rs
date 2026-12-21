@@ -8,7 +8,14 @@
 
 #![allow(dead_code)] // Each test file uses a part of it.
 
-use vibe_demo::{game, project_folder, Door, Pickup, Player, PlayerState, PressurePlate};
+pub mod gate;
+pub mod menu;
+
+use vibe_demo::change::FIRST_LEVEL;
+use vibe_demo::{
+    game, game_at, project_folder, Destination, Door, Pickup, Player, PlayerState, PressurePlate,
+    SceneChanges,
+};
 use vibe_engine::assets::project::Project;
 use vibe_engine::core::{Clock, FixedTime, WindowReport};
 use vibe_engine::input::{InputPlayer, InputRecorder, InputRecording};
@@ -72,17 +79,36 @@ fn units(degrees: f32) -> f32 {
 pub struct Run {
     /// The app of the game.
     pub app: App,
+    /// Whether a recording declares each change of scene as a load (REQ-INPUT-020), as
+    /// it does by default, and [`Run::frame`] waits for each change. A route that ends with
+    /// a change that fails records without, frame after frame.
+    pub loads: bool,
 }
 
 impl Run {
-    /// The demo on its project, after its first frame: the start scene is loaded.
+    /// The demo started directly in the Courtyard, after its first frames: the scene is
+    /// loaded and the demo plays it.
     #[must_use]
     pub fn start() -> Self {
         let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
-        let mut app = game(project).into_app();
+        let courtyard = Destination::of_key(Some(&project), FIRST_LEVEL);
+        Self::of(game_at(project, courtyard))
+    }
+
+    /// The demo on its project as a player starts it: on the title, after its first frames.
+    #[must_use]
+    pub fn title() -> Self {
+        let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+        Self::of(game(project))
+    }
+
+    /// A run of this game after its first frames.
+    #[must_use]
+    pub fn of(game: Game) -> Self {
+        let mut app = game.into_app();
         let step = app.world().resource::<FixedTime>().step();
         app.insert_resource(Clock::with_frames_of(step));
-        let mut run = Self { app };
+        let mut run = Self { app, loads: true };
         // The scene, then the state that the demo keeps, which it adds in the first frame.
         run.frames(2);
         run
@@ -106,8 +132,31 @@ impl Run {
         run
     }
 
-    /// Runs one frame with these reports.
+    /// Runs one frame with these reports. A change of scene that is pending after it is
+    /// waited for, frame after frame without input: the scene is read on a thread, and the
+    /// acts go on once it is there, as the steps of a recording do (REQ-INPUT-020).
     pub fn frame(&mut self, reports: &[WindowReport]) {
+        self.frame_alone(reports);
+        let start = std::time::Instant::now();
+        while self.loads
+            && self
+                .app
+                .world()
+                .resource::<SceneChanges>()
+                .pending()
+                .is_some()
+        {
+            assert!(
+                start.elapsed().as_secs() < 10,
+                "the change is still loading"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            self.app.update();
+        }
+    }
+
+    /// Runs one frame with these reports, and does not wait for a change of scene.
+    pub fn frame_alone(&mut self, reports: &[WindowReport]) {
         for report in reports {
             self.app.world_mut().send_event(report.clone());
         }
@@ -131,30 +180,62 @@ impl Run {
     /// Does the acts while the engine's `InputRecorder` records, and gives the recording: one
     /// frame for each frame that the acts ran.
     pub fn record(&mut self, acts: &[Act]) -> InputRecording {
-        self.app.world_mut().resource_mut::<InputRecorder>().start();
+        let loads = self.loads;
+        let mut recorder = self.app.world_mut().resource_mut::<InputRecorder>();
+        if loads {
+            recorder.start_with_loads();
+        } else {
+            recorder.start();
+        }
         self.play(acts);
         self.app.world_mut().resource_mut::<InputRecorder>().stop()
     }
 
     /// Plays a recording with the engine's `InputPlayer`, to its last frame. After each frame,
     /// `after` gets the run and the number of the frame of the recording that was played,
-    /// counted from 0.
+    /// counted from 0, once for each frame of the recording. Gives the reason when a load
+    /// of the recording failed, which stops it (REQ-INPUT-020).
     pub fn play_recording(
         &mut self,
         recording: InputRecording,
         mut after: impl FnMut(&mut Self, u64),
-    ) {
-        self.app
-            .world_mut()
-            .resource_mut::<InputPlayer>()
-            .play(recording);
+    ) -> Option<String> {
+        let mut player = self.app.world_mut().resource_mut::<InputPlayer>();
+        if self.loads {
+            player.play_with_loads(recording);
+        } else {
+            player.play(recording);
+        }
+        let (mut before, start) = (0, std::time::Instant::now());
         loop {
-            self.frame(&[]);
+            // The player waits for a load itself, frame after frame.
+            assert!(
+                start.elapsed().as_secs() < 60,
+                "the recording is still playing"
+            );
+            if self
+                .app
+                .world()
+                .resource::<SceneChanges>()
+                .pending()
+                .is_some()
+            {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            self.frame_alone(&[]);
             let player = self.app.world().resource::<InputPlayer>();
             let (played, ended) = (player.frames_played(), player.has_ended());
-            after(self, played.saturating_sub(1));
+            // A frame that waits, to start or for a load, plays no frame of the recording.
+            if played > before {
+                after(self, played - 1);
+                before = played;
+            }
             if ended {
-                return;
+                return None;
+            }
+            let mut player = self.app.world_mut().resource_mut::<InputPlayer>();
+            if let Some(failure) = player.loads().failure() {
+                return Some(failure.to_owned());
             }
         }
     }
@@ -291,9 +372,14 @@ impl Run {
     /// Start a test scene with the real demo systems and the project's input bindings.
     pub fn from_scene(scene: SceneDocument) -> Self {
         let project = Project::open(&project_folder(std::iter::empty())).expect("demo");
-        let mut app = game(project).scene_document(scene).into_app();
+        let level = Destination {
+            name: scene.name.clone(),
+            source: SceneSource::Document(scene),
+            title: false,
+        };
+        let mut app = game_at(project, level).into_app();
         let step = app.world().resource::<FixedTime>().step();
         app.insert_resource(Clock::with_frames_of(step));
-        Self { app }
+        Self { app, loads: true }
     }
 }

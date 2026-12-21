@@ -78,6 +78,7 @@ pub(crate) fn has_power(
 
 /// Advance before Use so the step of the lever itself is time zero.
 pub(crate) fn light_lamps(
+    mode: Res<crate::mode::Mode>,
     time: Res<Time>,
     mut commands: Commands,
     levers: Query<&Lever>,
@@ -86,6 +87,9 @@ pub(crate) fn light_lamps(
     places: Query<(&Transform, Option<&Parent>)>,
     mut lit: EventWriter<LampLit>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     let seconds = step_seconds(time.delta());
     for (entity, mut lamp, mut timer) in lamps.iter_mut() {
         if lamp.lit || !has_power(entity, lamp.lever.entity(), &levers, &warned, &mut commands) {

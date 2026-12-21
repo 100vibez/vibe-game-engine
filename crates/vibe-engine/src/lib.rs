@@ -74,14 +74,17 @@ pub use editor_channel::EDITOR_CHANNEL;
 pub use vibe_renderer::shader_files::SHADER_SOURCES;
 
 // Game builder for scene-driven development
+mod frame_trace;
 mod game;
 mod impact_sounds;
+pub use frame_trace::{FrameRecord, FrameTrace, TraceEvent};
 pub use game::write_render_choices;
 pub use game::{
     read_render_choices, rendering_file, BuildPacksError, Game, InitialSceneError,
     ProjectPacksReport, SceneSource, BUILD_PACKS, RENDERING_FILE, REPORT_SHOWN, SHOWN_LINE,
     START_SCENE, WRITE_COMPONENT_TYPES,
 };
+pub use open_worlds::Staged;
 pub use open_worlds::{
     CellState, LayerState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds,
 };
@@ -231,7 +234,7 @@ pub mod prelude {
     pub use crate::{
         CellState, LayerState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds,
     };
-    pub use crate::{Game, SceneRequest, SceneSource, SceneState, Scenes};
+    pub use crate::{Game, SceneRequest, SceneSource, SceneState, Scenes, Staged};
 
     // ===== ECS =====
     // The names that most games need. The whole list is `vibe_engine::ecs`.

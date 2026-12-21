@@ -7,8 +7,10 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
+use super::text::TextRead;
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, CellOfWorld, RuntimeEntity, RuntimeScene, SceneError, SceneSpawner};
+use crate::scene::{SceneDocument, SpawnWarning};
 use crate::scene_pack::PackedWorld;
 use crate::scene_settings::carriers_of_settings;
 
@@ -25,6 +27,8 @@ pub(super) enum What {
     Cell(String, Option<u32>, Cell),
     /// The scene with this name in the pack, which is not a world.
     Scene(PathBuf),
+    /// A text scene, read and built on the thread (ADR-0166, decision 1).
+    Text(Box<TextRead>),
 }
 
 /// What the thread has read. A part and a scene come divided into their units.
@@ -40,6 +44,11 @@ pub(super) struct ReadScene {
     pub units: Vec<Vec<RuntimeEntity>>,
     /// The entities of the scene that carry a setting of the scene.
     pub settings: Vec<RuntimeEntity>,
+    /// The text scene it was built from, which the world keeps as a resource once it is
+    /// loaded, as for a scene spawned from text. `None` for a packed scene.
+    pub document: Option<Box<SceneDocument>>,
+    /// What the spawner reports for the text scene.
+    pub warnings: Vec<SpawnWarning>,
 }
 
 /// A world as the thread gives it on.
@@ -59,7 +68,8 @@ pub(super) struct ReadWorld {
 
 struct Job {
     id: ReadId,
-    pack: Arc<PackedScenes>,
+    /// The pack of a packed read; `None` for a text scene, which brings what it needs.
+    pack: Option<Arc<PackedScenes>>,
     what: What,
 }
 
@@ -84,9 +94,17 @@ pub(super) struct Reader {
 impl Reader {
     /// Gives a read to the thread. Without a thread, it is done here.
     pub fn send(&mut self, pack: &Arc<PackedScenes>, what: What) -> ReadId {
+        self.give(Some(Arc::clone(pack)), what)
+    }
+
+    /// Gives the read of a text scene to the thread (ADR-0166, decision 1).
+    pub fn send_text(&mut self, text: TextRead) -> ReadId {
+        self.give(None, What::Text(Box::new(text)))
+    }
+
+    fn give(&mut self, pack: Option<Arc<PackedScenes>>, what: What) -> ReadId {
         self.next += 1;
         let id = ReadId(self.next);
-        let pack = Arc::clone(pack);
         let thread = self.thread.get_or_insert_with(start_thread);
         if let Err(mpsc::SendError(job)) = thread.jobs.send(Job { id, pack, what }) {
             self.read_here.push_back(work(job));
@@ -108,8 +126,22 @@ impl Reader {
     }
 }
 
-fn read(pack: &PackedScenes, what: &What) -> Read {
+fn read(pack: Option<&PackedScenes>, what: &What) -> Read {
+    let Some(pack) = pack else {
+        let scene = match what {
+            What::Text(text) => text.read(),
+            _ => Err(SceneError::RuntimeScene(
+                "a packed read without a pack".to_owned(),
+            )),
+        };
+        return match what {
+            What::World(_) => Read::World(Err(not_read(scene))),
+            What::Cell(..) => Read::Cell(Err(not_read(scene))),
+            What::Scene(_) | What::Text(_) => Read::Scene(scene),
+        };
+    };
     match what {
+        What::Text(text) => Read::Scene(text.read()),
         What::World(path) => Read::World(pack.world(path).and_then(divided)),
         What::Cell(world, layer, cell) => {
             let part = pack.cell(world, *layer, *cell);
@@ -119,13 +151,22 @@ fn read(pack: &PackedScenes, what: &What) -> Read {
     }
 }
 
+/// The error of a read that gave no world or cell.
+fn not_read(scene: Result<ReadScene, SceneError>) -> SceneError {
+    scene
+        .err()
+        .unwrap_or_else(|| SceneError::RuntimeScene("not a world".to_owned()))
+}
+
 /// Checks a scene as it is checked before it is spawned whole, and divides it.
-fn in_units(scene: RuntimeScene) -> Result<ReadScene, SceneError> {
+pub(super) fn in_units(scene: RuntimeScene) -> Result<ReadScene, SceneError> {
     SceneSpawner::check_runtime(&scene)?;
     let settings = carriers_of_settings(&scene);
     Ok(ReadScene {
         units: scene.into_units()?,
         settings,
+        document: None,
+        warnings: Vec::new(),
     })
 }
 
@@ -142,13 +183,13 @@ fn divided(world: PackedWorld) -> Result<ReadWorld, SceneError> {
 
 /// Does one read. A read that panics costs one part, and not the thread.
 fn work(job: Job) -> (ReadId, Read) {
-    let done = catch_unwind(AssertUnwindSafe(|| read(&job.pack, &job.what)));
+    let done = catch_unwind(AssertUnwindSafe(|| read(job.pack.as_deref(), &job.what)));
     let done = done.unwrap_or_else(|_| {
         let stopped = SceneError::RuntimeScene("its reader stopped with a panic".to_owned());
         match job.what {
             What::World(_) => Read::World(Err(stopped)),
             What::Cell(..) => Read::Cell(Err(stopped)),
-            What::Scene(_) => Read::Scene(Err(stopped)),
+            What::Scene(_) | What::Text(_) => Read::Scene(Err(stopped)),
         }
     });
     (job.id, done)

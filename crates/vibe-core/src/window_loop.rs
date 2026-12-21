@@ -5,7 +5,9 @@
 use crate::ecs::{Commands, EventReader};
 use crate::input_gate::InputGate;
 use crate::WindowReport;
-use crate::{App, KeyCode, MouseButton, PendingResize, TouchPhase, WindowConfig, WindowHandle};
+use crate::{
+    App, KeyCode, MouseButton, PendingResize, ScrollUnit, TouchPhase, WindowConfig, WindowHandle,
+};
 use std::collections::HashSet;
 use std::sync::Arc;
 use winit::{
@@ -53,12 +55,16 @@ fn report_of(event: &WindowEvent) -> Option<WindowReport> {
             button: MouseButton::from(*button),
             pressed: *state == ElementState::Pressed,
         },
-        WindowEvent::MouseWheel { delta, .. } => {
-            let (x, y) = match delta {
-                MouseScrollDelta::LineDelta(x, y) => (*x, *y),
-                MouseScrollDelta::PixelDelta(position) => (position.x as f32, position.y as f32),
+        WindowEvent::MouseWheel { delta, phase, .. } => {
+            let (x, y, unit) = match delta {
+                MouseScrollDelta::LineDelta(x, y) => (*x, *y, ScrollUnit::Lines),
+                MouseScrollDelta::PixelDelta(position) => {
+                    let (x, y) = (position.x as f32, position.y as f32);
+                    (x, y, ScrollUnit::Pixels)
+                }
             };
-            WindowReport::Scrolled { x, y }
+            let phase = TouchPhase::from(*phase);
+            WindowReport::Scrolled { x, y, unit, phase }
         }
         WindowEvent::Touch(touch) => WindowReport::Touch {
             id: touch.id,
@@ -308,7 +314,12 @@ mod tests {
                 button: MouseButton::Left,
                 pressed: true,
             },
-            WindowReport::Scrolled { x: 0.0, y: 1.0 },
+            WindowReport::Scrolled {
+                x: 0.0,
+                y: 1.0,
+                unit: crate::ScrollUnit::Lines,
+                phase: crate::TouchPhase::Moved,
+            },
             WindowReport::Touch {
                 id: 1,
                 x: 5.0,

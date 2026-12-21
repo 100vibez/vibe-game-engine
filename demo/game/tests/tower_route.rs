@@ -60,6 +60,8 @@ fn count(mut events: EventReader<EndRequested>, mut seen: ResMut<Requests>) {
 
 fn start() -> Run {
     let mut run = Run::from_scene(common::tower());
+    // The summit asks for the End, which the project does not have yet: no load to wait for.
+    run.loads = false;
     run.app.insert_resource(Requests::default());
     run.app.add_system_in(Phase::Derive, count);
     run.frames(2);
@@ -125,7 +127,7 @@ fn check(run: &mut Run, step: u64, frame: &Frame) {
 fn replay() -> Vec<Frame> {
     let mut run = start();
     let mut frames = Vec::new();
-    run.play_recording(
+    let failure = run.play_recording(
         InputRecording::read_file(FILE).expect("tower"),
         |run, step| {
             let state = run.character();
@@ -146,6 +148,7 @@ fn replay() -> Vec<Frame> {
             frames.push(frame);
         },
     );
+    assert_eq!(failure, None);
     frames
 }
 

@@ -1,4 +1,6 @@
 {
+  "version": 2,
+  "waits": [{"step":735,"destination":"Archive","occurrence":0}],
   "step_nanos": 16666666,
   "frame_count": 769,
   "frames": [

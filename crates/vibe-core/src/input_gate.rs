@@ -165,7 +165,12 @@ mod tests {
                 button: MouseButton::Left,
                 pressed: true,
             },
-            WindowReport::Scrolled { x: 0.0, y: 1.0 },
+            WindowReport::Scrolled {
+                x: 0.0,
+                y: 1.0,
+                unit: crate::ScrollUnit::Lines,
+                phase: crate::TouchPhase::Moved,
+            },
             WindowReport::Resized {
                 width: 640,
                 height: 480,

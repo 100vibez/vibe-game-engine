@@ -1,6 +1,7 @@
 //! What a registered component type adds to the box of its entity (REQ-SCENE-033).
 
 use std::any::{Any, TypeId};
+use std::sync::Arc;
 
 use glam::Vec3;
 use serde_json::Value;
@@ -9,14 +10,14 @@ use super::ComponentRegistry;
 use crate::boxes::{AxisBox, Extent};
 
 /// Reads the data of a component into its type, as the spawner of the type does.
-pub(super) type ReadAny = Box<dyn Fn(&Value) -> Result<Box<dyn Any>, String> + Send + Sync>;
+pub(super) type ReadAny = Arc<dyn Fn(&Value) -> Result<Box<dyn Any>, String> + Send + Sync>;
 
 /// Gives what a component adds to the box of its entity.
-pub(super) type ExtentOf = Box<dyn Fn(&dyn Any) -> Option<Extent> + Send + Sync>;
+pub(super) type ExtentOf = Arc<dyn Fn(&dyn Any) -> Option<Extent> + Send + Sync>;
 
 /// A reader for [`ReadAny`] from the reader of a type.
 pub(super) fn read_any<T: 'static>(read: fn(&Value) -> Result<T, String>) -> ReadAny {
-    Box::new(move |value| Ok(Box::new(read(value)?) as Box<dyn Any>))
+    Arc::new(move |value| Ok(Box::new(read(value)?) as Box<dyn Any>))
 }
 
 impl ComponentRegistry {
@@ -49,7 +50,7 @@ impl ComponentRegistry {
             log::warn!("The type {name} is not registered, so it adds nothing to a box");
             return;
         };
-        info.extent = Some(Box::new(move |component| {
+        info.extent = Some(Arc::new(move |component| {
             component.downcast_ref::<T>().and_then(extent)
         }));
     }

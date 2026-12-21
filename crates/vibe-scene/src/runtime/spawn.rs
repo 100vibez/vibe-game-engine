@@ -7,7 +7,9 @@ use vibe_core::ecs::{Entity, World};
 use super::{RuntimeEntity, RuntimeScene};
 use crate::entity_ref::{with_new_ids, NewIds};
 use crate::fields::setting_of;
-use crate::spawner::{spawn_entities, spawn_entities_of_part, with_registry};
+use crate::spawner::{
+    spawn_entities, spawn_entities_of_part, spawn_entities_staged, with_registry,
+};
 use crate::validate::{check, check_part};
 use crate::{
     ComponentRegistry, EncodedComponent, EntityIdMap, SceneError, SceneHandle, SceneSpawner,
@@ -120,6 +122,85 @@ impl SceneSpawner {
     ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
         with_registry(world, |world, registry| {
             spawn_unit(world, into, unit, registry)
+        })
+    }
+}
+
+impl SceneSpawner {
+    /// Spawns a unit of a scene that is staged for a change (ADR-0166), as
+    /// [`SceneSpawner::spawn_runtime_unit_reporting`] does, except that its ids go into
+    /// `staged` instead of the [`EntityIdMap`] of the world. A parent that is not in the unit
+    /// is looked up in `staged`, so an entity of the world with the same id is neither a
+    /// parent nor a clash; [`SceneSpawner::adopt_ids`] makes the ids live at the handover.
+    ///
+    /// # Errors
+    ///
+    /// As [`SceneSpawner::spawn_runtime_unit_reporting`]; a parent must be in `staged`.
+    pub fn spawn_runtime_unit_staged(
+        world: &mut World,
+        into: Option<SceneHandle>,
+        unit: &[RuntimeEntity],
+        staged: &mut EntityIdMap,
+    ) -> Result<(SceneHandle, Vec<SpawnWarning>), SceneError> {
+        with_registry(world, |world, registry| {
+            check_part(unit, |id| {
+                let known = staged.get_entity(id);
+                known.is_some_and(|entity| world.contains(entity))
+            })?;
+            let spawned: Vec<&RuntimeEntity> = unit.iter().collect();
+            let (mut new_ids, mut warnings) = (None, Vec::new());
+            let map = std::mem::take(staged);
+            let (map, handle) =
+                spawn_entities_staged(world, into, &spawned, map, |world, entity, data| {
+                    let mut read = Read {
+                        registry,
+                        new_ids: &mut new_ids,
+                        warnings: &mut warnings,
+                    };
+                    read.spawn_components(world, entity, data);
+                });
+            *staged = map;
+            Ok((handle?, warnings))
+        })
+    }
+
+    /// Makes the ids of a staged scene live: they enter the [`EntityIdMap`] of the world.
+    ///
+    /// # Errors
+    ///
+    /// [`SceneError::IdInWorld`] when the map of the world has one of the ids for an entity
+    /// that is alive; nothing enters the map then.
+    pub fn adopt_ids(world: &mut World, staged: EntityIdMap) -> Result<(), SceneError> {
+        if let Some(clash) = Self::live_clash(world, &staged, |_| false) {
+            return Err(clash);
+        }
+        let mut ids = world.remove_resource::<EntityIdMap>().unwrap_or_default();
+        ids.extend(staged);
+        world.insert_resource(ids);
+        Ok(())
+    }
+
+    /// The first id of `staged` that the map of the world has for an entity that is alive and
+    /// for which `leaving` is false, as the error that adopting it would give.
+    #[must_use]
+    pub fn live_clash(
+        world: &World,
+        staged: &EntityIdMap,
+        leaving: impl Fn(Entity) -> bool,
+    ) -> Option<SceneError> {
+        let ids = world.get_resource::<EntityIdMap>()?;
+        staged.iter().find_map(|(id, own)| {
+            let live = ids.get_entity(id)?;
+            let clash = live != own && world.contains(live) && !leaving(live);
+            clash.then(|| {
+                let name = world
+                    .get::<vibe_core::Name>(own)
+                    .map(|name| name.as_str().to_owned());
+                SceneError::IdInWorld {
+                    entity: id,
+                    name: name.unwrap_or_default(),
+                }
+            })
         })
     }
 }

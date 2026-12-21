@@ -7,18 +7,24 @@ use vibe_engine::ecs::EventReader;
 use vibe_engine::physics::CollisionStarted;
 use vibe_engine::prelude::*;
 
+use crate::change::{Destination, SceneChanges};
 use crate::components::{LevelExit, Player};
 
 /// Changes to the scene of the exit that a player entered in this frame. The scene is named
 /// by its path in the first content folder of the project, or by its path as it is when the
 /// game runs no project.
 pub(crate) fn leave_by_exits(
+    mut mode: ResMut<crate::mode::Mode>,
+    mut changes: ResMut<SceneChanges>,
     mut started: EventReader<CollisionStarted>,
     exits: Query<&LevelExit>,
     players: Query<(), With<Player>>,
     project: OptionalRes<Project>,
     mut scenes: ResMut<Scenes>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     let entered: Vec<&LevelExit> = started
         .read()
         .filter_map(|event| {
@@ -35,12 +41,11 @@ pub(crate) fn leave_by_exits(
     let Some(exit) = entered.first() else {
         return;
     };
-    let file = project
-        .get()
-        .and_then(|project| project.scene_file(&exit.scene));
-    let file = file.unwrap_or_else(|| PathBuf::from(&exit.scene));
-    log::info!("The player leaves for {}", file.display());
-    scenes.change_to(SceneSource::File(file));
+    let next = Destination::of_key(project.get(), &exit.scene);
+    if let SceneSource::File(file) = &next.source {
+        log::info!("The player leaves for {}", file.display());
+    }
+    changes.request(next, &mut scenes, &mut mode);
 }
 
 /// The change the last switch asked for, once, in the Update after Use.
@@ -55,8 +60,10 @@ event!(EndRequested);
 
 /// Below the lowest floor, a fallen player or crate restarts the Tower.
 /// Reload the whole puzzle so that lost crates and the platform return together.
-/// This also works before the demo's menu and Restart action are available.
+/// It is a change of scene as the exits make, with the loading view.
 pub(crate) fn leave_tower(
+    mut mode: ResMut<crate::mode::Mode>,
+    mut changes: ResMut<SceneChanges>,
     players: Query<&Transform, With<Player>>,
     crates: Query<&Transform, With<crate::Pickup>>,
     mut switches: Query<&mut crate::LastSwitch>,
@@ -64,6 +71,9 @@ pub(crate) fn leave_tower(
     mut scenes: ResMut<Scenes>,
     mut reports: vibe_engine::ecs::EventWriter<EndRequested>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     if switches.is_empty() {
         return;
     }
@@ -73,13 +83,9 @@ pub(crate) fn leave_tower(
         .chain(crates.iter())
         .any(|at| at.position.y < LOST_HEIGHT);
     if lost {
-        let key = "Scenes/Tower.vscene";
-        let file = project
-            .get()
-            .and_then(|p| p.scene_file(key))
-            .unwrap_or_else(|| PathBuf::from(key));
         log::info!("Restarting the Tower after a fall");
-        scenes.change_to(SceneSource::File(file));
+        let tower = Destination::of_key(project.get(), "Scenes/Tower.vscene");
+        changes.request(tower, &mut scenes, &mut mode);
         return;
     }
     for mut switch in switches.iter_mut() {
@@ -87,12 +93,12 @@ pub(crate) fn leave_tower(
             continue;
         }
         switch.sent = true;
-        let key = "Scenes/End.vscene";
-        let file = project
-            .get()
-            .and_then(|p| p.scene_file(key))
-            .unwrap_or_else(|| PathBuf::from(key));
-        let request = scenes.change_to_in_background(SceneSource::File(file.clone()));
-        reports.send(EndRequested { file, request });
+        let end = Destination::of_key(project.get(), "Scenes/End.vscene");
+        let SceneSource::File(file) = end.source.clone() else {
+            continue;
+        };
+        if let Some(request) = changes.request(end, &mut scenes, &mut mode) {
+            reports.send(EndRequested { file, request });
+        }
     }
 }

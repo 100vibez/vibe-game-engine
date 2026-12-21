@@ -13,7 +13,7 @@
 
 mod keys;
 
-use vibe_core::{KeyCode, MouseButton, WindowReport};
+use vibe_core::{KeyCode, MouseButton, ScrollUnit, TouchPhase, WindowReport};
 
 use crate::session::EditorSession;
 
@@ -183,8 +183,10 @@ impl PlayInput {
                 self.button(*pos, *button, *pressed, area, steps);
                 true
             }
-            egui::Event::MouseWheel { unit, delta, .. } => {
-                self.wheel(*unit, *delta, area, steps);
+            egui::Event::MouseWheel {
+                unit, delta, phase, ..
+            } => {
+                self.wheel(*unit, *delta, scroll_phase(*phase), area, steps);
                 true
             }
             egui::Event::MouseMoved(delta) => {
@@ -260,23 +262,25 @@ impl PlayInput {
     }
 
     /// The wheel turned: sent to the game while it has the input and the pointer is in the
-    /// Viewport, in lines, or in pixels for a wheel that measures in points.
+    /// Viewport, in lines, or in pixels for a wheel that measures in points, with the phase
+    /// of the gesture (ADR-0167).
     fn wheel(
         &mut self,
         unit: egui::MouseWheelUnit,
         delta: egui::Vec2,
+        phase: TouchPhase,
         area: Area,
         steps: &mut Vec<Step>,
     ) {
         if !(self.has_input && self.pointer.is_some()) {
             return;
         }
-        let delta = match unit {
-            egui::MouseWheelUnit::Point => delta * area.scale,
-            egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => delta,
+        let (delta, unit) = match unit {
+            egui::MouseWheelUnit::Point => (delta * area.scale, ScrollUnit::Pixels),
+            egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => (delta, ScrollUnit::Lines),
         };
         let (x, y) = (delta.x, delta.y);
-        steps.push(Step::Send(WindowReport::Scrolled { x, y }));
+        steps.push(Step::Send(WindowReport::Scrolled { x, y, unit, phase }));
     }
 
     /// A key that went down or up in the game.
@@ -407,6 +411,16 @@ fn game_button(button: egui::PointerButton) -> MouseButton {
         egui::PointerButton::Middle => MouseButton::Middle,
         egui::PointerButton::Extra1 => MouseButton::Other(3),
         egui::PointerButton::Extra2 => MouseButton::Other(4),
+    }
+}
+
+/// The phase of a scroll, from that of the interface library.
+fn scroll_phase(phase: egui::TouchPhase) -> TouchPhase {
+    match phase {
+        egui::TouchPhase::Start => TouchPhase::Started,
+        egui::TouchPhase::Move => TouchPhase::Moved,
+        egui::TouchPhase::End => TouchPhase::Ended,
+        egui::TouchPhase::Cancel => TouchPhase::Cancelled,
     }
 }
 

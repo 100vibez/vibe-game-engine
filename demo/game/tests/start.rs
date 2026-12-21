@@ -1,4 +1,5 @@
-//! The demo game starts on its project, without a window (REQ-ASSET-021, criterion 6), its
+//! The demo game starts on its project, without a window, on its title, and directly in a
+//! level (REQ-ASSET-021, criterion 6), its
 //! scene has the components of the demo (REQ-SCENE-042), and its scenes spawn without a
 //! warning (REQ-SCENE-015). It draws with the render settings of its project (REQ-RND-052),
 //! in a window with a dark title bar (REQ-CORE-018).
@@ -7,8 +8,10 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use vibe_demo::{game, project_folder, Door, LevelExit, Pickup, Player, PressurePlate};
+use vibe_demo::change::FIRST_LEVEL;
+use vibe_demo::{game, game_at, project_folder, Destination, TITLE_VIEW};
 use vibe_demo::{missing_content, FETCHED_CONTENT, PROJECT_FOLDER};
+use vibe_demo::{Door, LevelExit, Pickup, Player, PressurePlate};
 use vibe_engine::assets::project::Project;
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::core::{Name, WindowConfig, WindowTheme};
@@ -26,6 +29,31 @@ const GAMEPLAY: [&str; 9] = [
     "Box", "Camera", "Exit", "Gate", "Ground", "Ledge", "Plate", "Player", "Sun",
 ];
 
+/// What the title turns off of the Courtyard: the player, with its camera, and the exit.
+const LEFT_OUT: [&str; 3] = ["Camera", "Exit", "Player"];
+
+/// The names of the entities of the world, sorted.
+fn names_in(world: &mut World) -> Vec<String> {
+    let mut names: Vec<String> = world
+        .query::<&Name>()
+        .iter(world)
+        .map(|name| name.as_str().to_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// The names of the entities of a scene, sorted.
+fn names_of(scene: &SceneDocument) -> Vec<String> {
+    let mut written: Vec<String> = scene.entities.iter().map(|e| e.name.clone()).collect();
+    written.sort();
+    written
+}
+
+/// The demo starts on its title, which is the start scene of its project, the Courtyard: its
+/// first frame has every entity of the scene and the camera of the title, the player and
+/// exit are off, and the folder of the project is the asset root (REQ-ASSET-021, criterion
+/// 6; REQ-DEMO-004, criterion 1).
 #[test]
 fn req_asset_021_the_demo_runs_the_start_scene_of_its_project() {
     let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
@@ -36,20 +64,43 @@ fn req_asset_021_the_demo_runs_the_start_scene_of_its_project() {
 
     let world = app.world_mut();
     assert!(!world.contains_resource::<InitialSceneError>());
-    let mut names: Vec<String> = world
-        .query::<&Name>()
-        .iter(world)
-        .map(|name| name.as_str().to_owned())
-        .collect();
-    names.sort();
+    let names = names_in(world);
     let scene = world.get_resource::<SceneDocument>().expect("the scene");
     assert_eq!(scene.name, "Courtyard");
-    let mut written: Vec<String> = scene.entities.iter().map(|e| e.name.clone()).collect();
-    written.sort();
+    let mut expected = names_of(scene);
+    expected.push(TITLE_VIEW.to_owned());
+    expected.sort();
     assert_eq!(
-        names, written,
-        "the entities of the start scene are spawned"
+        names, expected,
+        "the entities of the start scene and the title view"
     );
+    let mut on = world.query::<(Entity, &Name)>();
+    let on: Vec<(Entity, String)> = on.iter(world).map(|(e, n)| (e, n.0.clone())).collect();
+    for (entity, name) in on {
+        let left_out = LEFT_OUT.contains(&name.as_str());
+        assert_eq!(world.is_active(entity), !left_out, "{name}");
+    }
+    let asset_root = world.get_resource::<AssetRoot>().expect("the asset root");
+    assert_eq!(asset_root.folder(), root);
+}
+
+/// Started directly in the Courtyard, the demo has its gameplay entities in the first frame
+/// (REQ-ASSET-021, criterion 6, as amended by REQ-DEMO-004).
+#[test]
+fn req_asset_021_a_direct_start_runs_the_courtyard() {
+    let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+    let root = project.root().to_path_buf();
+    let courtyard = Destination::of_key(Some(&project), FIRST_LEVEL);
+    let mut app = game_at(project, courtyard).into_app();
+
+    app.update();
+
+    let world = app.world_mut();
+    assert!(!world.contains_resource::<InitialSceneError>());
+    let names = names_in(world);
+    let scene = world.get_resource::<SceneDocument>().expect("the scene");
+    assert_eq!(scene.name, "Courtyard");
+    assert_eq!(names, names_of(scene), "the entities of the Courtyard");
     for name in GAMEPLAY {
         assert!(names.iter().any(|spawned| spawned == name), "{name}");
     }
@@ -84,7 +135,8 @@ fn the_project_folder_is_the_argument_or_the_one_of_the_repository() {
 #[test]
 fn req_scene_042_the_components_of_the_demo_are_read_from_its_scene() {
     let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
-    let mut app = game(project).into_app();
+    let courtyard = Destination::of_key(Some(&project), FIRST_LEVEL);
+    let mut app = game_at(project, courtyard).into_app();
 
     app.update();
 

@@ -7,12 +7,15 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use vibe_assets::{AssetPath, AssetRoot};
+use vibe_assets::{AssetPath, AssetReader, AssetRoot};
 use vibe_core::ecs::World;
 
+use crate::frame_trace::TraceEvent;
 use crate::game::{read_scene, spawn_document, InitialSceneError, SceneSource};
 use crate::open_worlds::{drop_from_background, in_background, load_in_background};
+use crate::open_worlds::{load_text_in_background, TextRead};
 use crate::packed_scenes::{spawn_runtime_scene, PackedScenes};
+use crate::scene::{ComponentRegistry, SceneSources};
 use crate::scene::{RuntimeScene, SceneDocument, SceneError, SceneHandle, SceneSpawner};
 
 /// One request to load a scene. [`Scenes::load`] and [`Scenes::change_to`] return it, and
@@ -165,9 +168,11 @@ impl Scenes {
     /// frame: read on another thread, and put into the world over some frames. The
     /// request is [`SceneState::Loading`] meanwhile.
     ///
-    /// It is so for a [`SceneSource::File`] in a game that was given a pack of scenes.
-    /// Every other scene is loaded as [`Scenes::load`] loads it, in one frame: a text
-    /// scene is not read on a thread.
+    /// A [`SceneSource::File`] comes from the pack of scenes of the game, when it has one.
+    /// Every other scene, a text file, an embedded scene or a document, is read and built on
+    /// the same thread with the registry, the sources and the [`AssetReader`] that the world
+    /// has in the frame of the request (ADR-0166). Only a world without the thread, which a
+    /// [`crate::Game`] always has, loads it as [`Scenes::load`] does, in one frame.
     pub fn load_in_background(&mut self, scene: SceneSource) -> SceneRequest {
         self.ask(Ask::LoadInBackground(scene))
     }
@@ -179,19 +184,17 @@ impl Scenes {
         self.ask(Ask::Change(scene))
     }
 
-    /// Asks for a change to this scene without a long frame. The scene is loaded as
-    /// [`Scenes::load_in_background`] loads it, next to the scenes that are there, and
-    /// the request is [`SceneState::Loading`] meanwhile. In the frame in which its last
-    /// unit appears, every scene that was asked for before this request is removed: one
-    /// that is loaded, and one that is still loading in the background.
+    /// Asks for a change to this scene without a long frame (ADR-0166). The scene is read
+    /// as [`Scenes::load_in_background`] reads it, and the request is
+    /// [`SceneState::Loading`] meanwhile. Its entities are staged: put into the world over
+    /// some frames, turned off and marked [`crate::Staged`], with ids of their own that
+    /// may be those of the scenes that the change replaces, as a restart has.
     ///
-    /// Until then the scenes that are loaded are whole, and their entities and those of
-    /// the new scene that have appeared are in the world together. So the new scene
-    /// cannot have an entity with the id of an entity of a loaded scene: the request then
-    /// fails, and nothing is removed. [`Scenes::change_to`] changes to such a scene.
-    ///
-    /// It is so for a [`SceneSource::File`] in a game that was given a pack of scenes.
-    /// For every other scene this is [`Scenes::change_to`].
+    /// Once every unit is in and no entity of the scene waits for an asset, the scene is
+    /// handed over in one step: if an id of it is live in a scene that stays, the request
+    /// fails and nothing is removed; otherwise every scene asked for before this request is
+    /// removed, loaded or still on its way, and the new scene is turned on. An asset that
+    /// failed does not hold the change.
     pub fn change_to_in_background(&mut self, scene: SceneSource) -> SceneRequest {
         self.ask(Ask::ChangeInBackground(scene))
     }
@@ -288,9 +291,9 @@ impl Scenes {
         }
     }
 
-    /// Starts to load a scene in the background: a scene with a path, from the pack of the
-    /// game, is given to the thread. Every other scene is loaded here. With `alone`, the
-    /// scenes that were asked for before it are removed when it is loaded.
+    /// Starts to load a scene in the background: a scene with a path from the pack of the
+    /// game, or else the text of the scene, is given to the thread. Only a world without
+    /// the thread loads it here. With `alone`, it is a change of scene.
     fn load_in_background_now(
         &mut self,
         world: &mut World,
@@ -298,11 +301,17 @@ impl Scenes {
         from: SceneSource,
         alone: bool,
     ) {
+        crate::frame_trace::note(world, TraceEvent::Requested(request));
         if let (Some(_), SceneSource::File(path)) = (&self.pack, &from) {
             if load_in_background(world, request, name_in_pack(world, path), alone) {
                 self.states.insert(request, SceneState::Loading);
                 return;
             }
+        }
+        let text = text_read(world, from.clone());
+        if load_text_in_background(world, request, name_of(&from), text, alone) {
+            self.states.insert(request, SceneState::Loading);
+            return;
         }
         self.load_now(world, request, from, alone);
     }
@@ -450,5 +459,28 @@ pub(crate) fn load_initial_scene(world: &mut World) {
     let state = scenes.and_then(|scenes| Some(scenes.state(scenes.initial()?)));
     if let Some(SceneState::Failed(error)) = state {
         world.insert_resource(InitialSceneError { error });
+    }
+}
+
+/// What the reader thread needs to read a text scene: copies of the registry, the sources of
+/// instances and the reader of files that the world has now (ADR-0166, decision 1).
+fn text_read(world: &World, from: SceneSource) -> TextRead {
+    let registry = world.get_resource::<ComponentRegistry>().cloned();
+    let sources = world.get_resource::<SceneSources>().cloned();
+    let files = world.get_resource::<AssetReader>().cloned();
+    TextRead::new(
+        from,
+        registry.unwrap_or_else(ComponentRegistry::with_builtins),
+        sources.unwrap_or_default(),
+        files.unwrap_or_default(),
+    )
+}
+
+/// The name of a scene for the log.
+fn name_of(from: &SceneSource) -> String {
+    match from {
+        SceneSource::File(path) => path.display().to_string(),
+        SceneSource::Embedded(_) => "embedded scene".to_owned(),
+        SceneSource::Document(document) => document.name.clone(),
     }
 }
