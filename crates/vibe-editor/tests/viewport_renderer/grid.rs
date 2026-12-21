@@ -31,7 +31,7 @@ fn start_view(dir: &TempDir) -> EditorShell {
 }
 
 /// Makes the pane `scale` pixels to a point, as on a screen of that density.
-pub(super) fn set_scale(shell: &mut EditorShell, scale: f32) {
+fn set_scale(shell: &mut EditorShell, scale: f32) {
     let [width, height] = SIZE.map(|size| size as f32 / scale);
     shell.viewport.rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
 }

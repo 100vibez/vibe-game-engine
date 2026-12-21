@@ -1,7 +1,6 @@
 //! REQ-EDITOR-289: compare display values before rounding either picture to bytes.
 use super::*;
 use crate::support::viewport::{gpu, SIZE};
-use crate::viewport_renderer::grid::set_scale;
 use vibe_engine::assets::AssetRoot;
 use vibe_engine::render::{SceneRenderer, TextureSettings};
 use vibe_renderer::RenderContext;
@@ -14,11 +13,11 @@ struct Picture {
 }
 
 impl Picture {
-    fn new(dir: &TempDir, shell: &EditorShell) -> Self {
+    fn new(dir: &TempDir, shell: &EditorShell, scale: u32) -> Self {
         let handles = gpu();
         let (device, queue) = (handles.2.clone(), handles.3.clone());
         let format = wgpu::TextureFormat::Rgba16Float;
-        let [width, height] = SIZE;
+        let [width, height] = SIZE.map(|pixels| pixels * scale);
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Unrounded display picture"),
             size: wgpu::Extent3d {
@@ -68,7 +67,7 @@ impl Picture {
     }
 
     fn read(&self) -> Vec<Vec3> {
-        let [width, height] = SIZE;
+        let (width, height) = (self.target.width(), self.target.height());
         let row = width * 8;
         let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Ground before rounding"),
@@ -124,7 +123,7 @@ fn level(bits: u16) -> f32 {
 
 fn turn(detail: &mut Picture, plain: &mut Picture, shell: &mut EditorShell, name: &str) -> f32 {
     let mut previous: Option<Vec<Vec3>> = None;
-    let tenth = shell.session.camera.fov / SIZE[1] as f32 / 10.;
+    let tenth = shell.session.camera.fov / detail.target.height() as f32 / 10.;
     let mut worst = 0_f32;
     for step in 0..5 {
         let residual: Vec<_> = detail
@@ -145,7 +144,7 @@ fn turn(detail: &mut Picture, plain: &mut Picture, shell: &mut EditorShell, name
                 .enumerate()
                 .max_by(|a, b| a.1.total_cmp(&b.1))
                 .expect("pixels");
-            let width = SIZE[0] as usize;
+            let width = detail.target.width() as usize;
             eprintln!(
                 "{name} turn {step}: {change} at {},{}",
                 index % width,
@@ -162,13 +161,16 @@ fn turn(detail: &mut Picture, plain: &mut Picture, shell: &mut EditorShell, name
 #[test]
 fn req_editor_289_ground_detail_stays_still_in_tenth_pixel_turns() {
     let dir = TempDir::new().expect("dir");
-    let mut detail = Picture::new(&dir, &detailed(&dir, View::Start));
-    let mut plain = Picture::new(&dir, &daylight(&dir, Some(FLOOR_ALBEDO), View::Start));
     let mut worst = 0_f32;
-    for scale in [1., 2.] {
+    for scale in [1, 2] {
+        let mut detail = Picture::new(&dir, &detailed(&dir, View::Start), scale);
+        let mut plain = Picture::new(
+            &dir,
+            &daylight(&dir, Some(FLOOR_ALBEDO), View::Start),
+            scale,
+        );
         for grazing in [false, true] {
             let mut shell = detailed(&dir, View::Start);
-            set_scale(&mut shell, scale);
             if grazing {
                 shell.session.camera.pitch = 1.0_f32.to_radians();
             }

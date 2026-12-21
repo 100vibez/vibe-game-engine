@@ -170,7 +170,13 @@ fn rows(
                 row("illuminance", "Illuminance");
                 row("rotation", "Rotation");
             } else {
-                physical_sky(ui, fields.session);
+                let indent = egui::Margin {
+                    left: super::super::row::MARK_ROOM as i8,
+                    ..egui::Margin::ZERO
+                };
+                egui::Frame::new().inner_margin(indent).show(ui, |ui| {
+                    physical_sky(ui, fields.session);
+                });
             }
         }
         Part::Sun => {

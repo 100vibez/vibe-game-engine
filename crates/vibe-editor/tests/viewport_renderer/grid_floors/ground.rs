@@ -166,6 +166,9 @@ fn req_editor_288_the_disc_is_visible_by_looking_towards_the_sun() {
     let picture = Viewport::new().settle(&mut shell).0;
     save("physical_sky_sun", &picture);
     let green = |x| picture[(x, 180)][1];
-    eprintln!("sun centre {}, beside {}", green(320), green(360));
-    assert!(green(320) > green(360));
+    // Radius 0.004653 radians at 45 degrees vertically spans about two pixels
+    // either side of the centre. The glow alone changes gradually over these six.
+    let inside = green(319).min(green(320));
+    let outside = green(316).max(green(323));
+    assert!(inside > outside.saturating_add(12), "{inside} vs {outside}");
 }
