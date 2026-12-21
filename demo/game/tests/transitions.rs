@@ -106,7 +106,7 @@ fn while_held(run: &mut Run, scene: &str, frames: usize) {
         run.frame(&[]);
         std::thread::sleep(Duration::from_millis(1));
         assert_eq!(mode(run), Mode::Loading);
-        assert_eq!(run.scene(), scene, "the old scene is still there");
+        assert_eq!(shows(run), scene, "the old scene is still there");
         assert_eq!(focused(run, Mode::Loading), QUIT);
         assert!(!run.app.world().resource::<CursorGrab>().is_grabbed());
     }
@@ -149,12 +149,12 @@ fn req_demo_005_routes_start_keeps_the_title_until_the_courtyard_is_ready() {
     let (mut run, gate) = gated(Run::title());
     gate.set(|gate| gate.held = Some(COURTYARD));
     key(&mut run, KeyCode::Enter);
-    while_held(&mut run, "Menu", 3);
+    while_held(&mut run, "title", 3);
     // Ignored while the change is pending: pause, Escape, a middle press.
     key(&mut run, KeyCode::Escape);
     run.frame(&[button(MouseButton::Middle, true)]);
     run.frame(&[button(MouseButton::Middle, false)]);
-    while_held(&mut run, "Menu", 3);
+    while_held(&mut run, "title", 3);
     // The press of Quit dragged off it is no press.
     let on_quit = over(&mut run, Mode::Loading, QUIT);
     run.frame(&[on_quit]);
@@ -162,11 +162,11 @@ fn req_demo_005_routes_start_keeps_the_title_until_the_courtyard_is_ready() {
     run.frame(&[WindowReport::PointerMoved { x: 2.0, y: 2.0 }]);
     run.frame(&[button(MouseButton::Left, false)]);
     assert!(!ended(&run));
-    while_held(&mut run, "Menu", 3);
+    while_held(&mut run, "title", 3);
     gate.set(|gate| gate.held = None);
     settle_alone(&mut run);
     assert_eq!(
-        (mode(&run), run.scene()),
+        (mode(&run), shows(&mut run)),
         (Mode::Playing, "Courtyard".into())
     );
     assert_eq!(heard(&run).1, [START], "one press, no Quit");
@@ -187,7 +187,7 @@ fn req_demo_005_quit_by_keyboard_ends_a_stalled_change() {
     let (mut run, gate) = gated(Run::title());
     gate.set(|gate| gate.held = Some(COURTYARD));
     key(&mut run, KeyCode::Enter);
-    while_held(&mut run, "Menu", 3);
+    while_held(&mut run, "title", 3);
     key(&mut run, KeyCode::Enter);
     assert!(ended(&run));
     assert!(run
@@ -206,7 +206,7 @@ fn req_demo_005_quit_by_mouse_ends_a_stalled_change() {
     let (mut run, gate) = gated(Run::title());
     gate.set(|gate| gate.held = Some(COURTYARD));
     click(&mut run, Mode::Title, START);
-    while_held(&mut run, "Menu", 3);
+    while_held(&mut run, "title", 3);
     click(&mut run, Mode::Loading, QUIT);
     assert!(ended(&run));
     gate.set(|gate| gate.held = None);
@@ -219,7 +219,7 @@ fn after_release(run: &mut Run) {
         run.frame(&[]);
         std::thread::sleep(Duration::from_millis(1));
         assert_eq!(playing(run, "Player"), 0);
-        assert_eq!(run.scene(), "Menu");
+        assert_eq!(shows(run), "title");
     }
     let world = run.app.world_mut();
     assert_eq!(world.query::<&Staged>().iter(world).count(), 0);
@@ -245,12 +245,12 @@ fn req_demo_005_a_failed_change_offers_retry() {
         .filter_map(|item| menu.items[item].button_name())
         .collect();
     assert_eq!(buttons, [RETRY, MAIN_MENU, QUIT]);
-    assert_eq!(run.scene(), "Menu", "the title is still there");
+    assert_eq!(shows(&mut run), "title", "the title is still there");
     gate.set(|gate| gate.failing = None);
     click(&mut run, Mode::Failed, RETRY);
     settle_alone(&mut run);
     assert_eq!(
-        (mode(&run), run.scene()),
+        (mode(&run), shows(&mut run)),
         (Mode::Playing, "Courtyard".into())
     );
 }
@@ -262,9 +262,11 @@ fn req_demo_005_a_failed_change_goes_back_to_the_title() {
     gate.set(|gate| gate.failing = Some(COURTYARD));
     key(&mut run, KeyCode::Enter);
     settle_alone(&mut run);
+    // The title is made of the Courtyard too: its file reads again.
+    gate.set(|gate| gate.failing = None);
     click(&mut run, Mode::Failed, MAIN_MENU);
     settle_alone(&mut run);
-    assert_eq!((mode(&run), run.scene()), (Mode::Title, "Menu".into()));
+    assert_eq!((mode(&run), shows(&mut run)), (Mode::Title, "title".into()));
 }
 
 /// Criterion 1: Restart level, after a direct start, gives the level as it began with the
@@ -292,6 +294,6 @@ fn req_demo_005_restart_and_main_menu_from_the_courtyard() {
     key(&mut run, KeyCode::Escape);
     click(&mut run, Mode::Paused, MAIN_MENU);
     settle_alone(&mut run);
-    assert_eq!((mode(&run), run.scene()), (Mode::Title, "Menu".into()));
+    assert_eq!((mode(&run), shows(&mut run)), (Mode::Title, "title".into()));
     assert_eq!(playing(&mut run, "Player"), 0);
 }

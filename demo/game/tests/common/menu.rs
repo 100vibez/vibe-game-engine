@@ -2,7 +2,7 @@
 //! for (REQ-DEMO-005): a screen for the mouse, the menu events heard, and the buttons.
 
 use vibe_demo::menus::ShownIn;
-use vibe_demo::Mode;
+use vibe_demo::{Mode, TitleTravel};
 use vibe_engine::core::{EndRequest, MouseButton, WindowReport};
 use vibe_engine::ecs::{Entity, EventReader, ResMut};
 use vibe_engine::prelude::*;
@@ -43,6 +43,16 @@ pub fn with_screen(mut run: Run) -> Run {
     // The first report of the pointer has no motion before it, so it cannot hover.
     run.frame(&[WindowReport::PointerMoved { x: 1.0, y: 1.0 }]);
     run
+}
+
+/// What is shown: `title` while the camera of the title is there, or else the name of the
+/// scene of the level.
+pub fn shows(run: &mut Run) -> String {
+    let world = run.app.world_mut();
+    if world.query::<&TitleTravel>().iter(world).next().is_some() {
+        return "title".to_owned();
+    }
+    run.scene()
 }
 
 pub fn mode(run: &Run) -> Mode {

@@ -40,7 +40,7 @@ fn req_demo_004_controls_by_keyboard() {
     key(&mut run, KeyCode::Enter);
     settle(&mut run);
     assert_eq!(
-        (mode(&run), run.scene()),
+        (mode(&run), shows(&mut run)),
         (Mode::Playing, "Courtyard".into())
     );
     assert_eq!(heard(&run).1, [START], "one press");
@@ -57,7 +57,7 @@ fn req_demo_004_controls_by_keyboard() {
     key(&mut run, KeyCode::Space);
     settle(&mut run);
     assert_eq!(
-        (mode(&run), run.scene()),
+        (mode(&run), shows(&mut run)),
         (Mode::Playing, "Courtyard".into())
     );
 
@@ -72,7 +72,7 @@ fn req_demo_004_controls_by_keyboard() {
     assert_eq!(focused(&mut run, Mode::Paused), MAIN_MENU);
     key(&mut run, KeyCode::Enter);
     settle(&mut run);
-    assert_eq!((mode(&run), run.scene()), (Mode::Title, "Menu".into()));
+    assert_eq!((mode(&run), shows(&mut run)), (Mode::Title, "title".into()));
     assert!(!ended(&run));
 
     key(&mut run, KeyCode::ArrowDown);
@@ -396,6 +396,54 @@ fn req_demo_004_wheel_after_resume_waits_for_a_gap() {
         "{modes:?}"
     );
     assert_eq!(modes[15], Mode::Paused);
+}
+
+/// REQ-DEMO-004, criterion 2, as G2 rules it: in a menu one notch of a wheel, or a line of
+/// a touchpad, moves the focus one item, down to the next; a fast wheel moves one item a
+/// frame until its notches are used.
+#[test]
+fn req_demo_004_one_notch_or_line_moves_one_item() {
+    let wheel = |y| scroll("Lines", "Moved", y);
+    let pad = |phase, y| scroll("Pixels", phase, y);
+    let escape = |pressed| format!(r#"{{"key":{{"key":"Escape","pressed":{pressed}}}}}"#);
+    let reports = [
+        (0, escape(true)),
+        (1, escape(false)),
+        (12, wheel(-1.0)),
+        (14, wheel(-1.0)),
+        (16, wheel(1.0)),
+        (18, wheel(-3.0)),
+        (24, pad("Started", -8.0)),
+        (25, pad("Moved", -8.0)),
+        (26, pad("Moved", -8.0)),
+    ];
+    let mut run = with_screen(Run::start());
+    run.loads = false;
+    let mut seen = Vec::new();
+    let input = recording(30, &merge(&reports));
+    let failure = run.play_recording(input, |run, frame| {
+        if frame >= 11 {
+            seen.push(focused(run, Mode::Paused));
+        }
+    });
+    assert_eq!(failure, None);
+    let at = |frame: u64| seen[(frame - 11) as usize].as_str();
+    assert_eq!(at(11), RESUME);
+    assert_eq!((at(12), at(13)), (RESTART, RESTART), "one notch, one item");
+    assert_eq!(at(14), MAIN_MENU);
+    assert_eq!(at(16), RESTART, "up one item");
+    let fast: Vec<&str> = (18..=21).map(at).collect();
+    assert_eq!(
+        fast,
+        [MAIN_MENU, QUIT, RESUME, RESUME],
+        "three notches, three frames"
+    );
+    assert_eq!(
+        (at(24), at(25)),
+        (RESUME, RESUME),
+        "16 pixels are less than a line"
+    );
+    assert_eq!(at(26), RESTART, "24 pixels are a line");
 }
 
 /// The reports of each frame in one entry, in order.

@@ -16,8 +16,8 @@ use vibe_engine::START_SCENE;
 
 use crate::mode::Mode;
 
-/// The scene of the title.
-pub const MENU_SCENE: &str = "Scenes/Menu.vscene";
+/// What the player is told of the title while it loads.
+pub const TITLE: &str = "Menu";
 
 /// The first level, which Start enters.
 pub const FIRST_LEVEL: &str = "Scenes/Courtyard.vscene";
@@ -47,7 +47,19 @@ impl Destination {
         Self {
             name,
             source: SceneSource::File(file),
-            title: key == MENU_SCENE,
+            title: false,
+        }
+    }
+
+    /// The title: the start scene of the project, the Courtyard, which the title shows
+    /// without its player and exits ([`crate::title`]).
+    #[must_use]
+    pub fn title(project: Option<&Project>) -> Self {
+        let file = project.and_then(Project::start_scene);
+        Self {
+            name: TITLE.to_owned(),
+            source: SceneSource::File(file.unwrap_or_else(|| PathBuf::from(FIRST_LEVEL))),
+            title: true,
         }
     }
 }
@@ -67,17 +79,26 @@ pub struct SceneChanges {
     pending: Option<(SceneRequest, Destination)>,
     level: Option<Destination>,
     failure: Option<Failure>,
+    on_title: bool,
 }
 vibe_engine::resource!(SceneChanges);
 
 impl SceneChanges {
-    /// The changes of a game whose first level, for a direct start, is `level`.
+    /// The changes of a game whose first level, for a direct start, is `level`. Without a
+    /// level the game starts on its title.
     #[must_use]
     pub fn starting_in(level: Option<Destination>) -> Self {
         Self {
+            on_title: level.is_none(),
             level,
             ..Self::default()
         }
+    }
+
+    /// Whether the start scene is shown as the title rather than played.
+    #[must_use]
+    pub fn starts_on_title(&self) -> bool {
+        self.on_title
     }
 
     /// Asks for a change to `destination`, unless one is pending. Gives the request of the
@@ -171,40 +192,23 @@ impl SceneChanges {
     }
 }
 
-/// The level of a direct start: the scene of `VIBE_START_SCENE` as it was at launch, or else
-/// the start scene of the project when it is not the title.
+/// The level of a direct start: the scene of `VIBE_START_SCENE` as it was at launch. Without
+/// it the demo starts on its title.
 #[must_use]
-pub fn direct_start(project: Option<&Project>) -> Option<Destination> {
-    if let Some(path) = std::env::var_os(START_SCENE).filter(|path| !path.is_empty()) {
-        let path = PathBuf::from(path);
-        let name = path
-            .file_stem()
-            .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-        let source = match SceneDocument::load(&path) {
-            Ok(document) => SceneSource::Document(document),
-            Err(_) => SceneSource::File(path),
-        };
-        let title = false;
-        return Some(Destination {
-            name,
-            source,
-            title,
-        });
-    }
-    let project = project?;
-    let file = project.start_scene()?;
-    if project.scene_file(MENU_SCENE).as_ref() == Some(&file) {
-        return None;
-    }
-    let name = file
+pub fn direct_start() -> Option<Destination> {
+    let path = std::env::var_os(START_SCENE).filter(|path| !path.is_empty())?;
+    let path = PathBuf::from(path);
+    let name = path
         .file_stem()
         .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-    let source = SceneSource::File(file);
-    let title = false;
+    let source = match SceneDocument::load(&path) {
+        Ok(document) => SceneSource::Document(document),
+        Err(_) => SceneSource::File(path),
+    };
     Some(Destination {
         name,
         source,
-        title,
+        title: false,
     })
 }
 

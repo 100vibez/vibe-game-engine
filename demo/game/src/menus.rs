@@ -13,9 +13,9 @@ use vibe_engine::ecs::EventReader;
 use vibe_engine::prelude::*;
 use vibe_engine::ui::{MenuInputFrom, MenuItem};
 
-use crate::change::{quit, Destination, SceneChanges, FIRST_LEVEL, MENU_SCENE};
+use crate::change::{quit, Destination, SceneChanges, FIRST_LEVEL};
 use crate::mode::Mode;
-use crate::scroll::{scrolled_down, ScrollGuard};
+use crate::scroll::ScrollGuard;
 use vibe_engine::assets::project::Project;
 
 /// The names of the buttons, which [`MenuPressed`] gives.
@@ -141,20 +141,18 @@ fn set_label(menu: &mut Menu, text: String) {
 
 /// Opens the pause menu from a level: Escape, a middle press or scrolling down. Runs before
 /// the player reads the actions, so the input that opens it moves nothing.
-/// Scrolling after Resume is left alone until it stops ([`crate::scroll`]).
+/// Scrolling after a change of mode is left alone until it stops ([`crate::scroll`]).
 pub(crate) fn open_pause(
-    (keyboard, mouse, time): (Res<Keyboard>, Res<Mouse>, Res<Time>),
-    mut reports: EventReader<WindowReport>,
-    mut guard: ResMut<ScrollGuard>,
+    (keyboard, mouse): (Res<Keyboard>, Res<Mouse>),
+    guard: Res<ScrollGuard>,
     mut mode: ResMut<Mode>,
 ) {
-    let scrolled_down = scrolled_down(&mut reports, &mut guard, &time, *mode);
     if !mode.plays() {
         return;
     }
     let escape = keyboard.just_pressed(KeyCode::Escape);
     let middle = mouse.just_pressed(MouseButton::Middle);
-    if escape || middle || scrolled_down {
+    if escape || middle || guard.scrolled_down() {
         *mode = Mode::Paused;
     }
 }
@@ -196,7 +194,7 @@ pub(crate) fn act_on_buttons(
                 changes.restart(&mut scenes, &mut mode);
             }
             (Mode::Paused | Mode::Failed, MAIN_MENU) => {
-                let menu = Destination::of_key(project, MENU_SCENE);
+                let menu = Destination::title(project);
                 changes.request(menu, &mut scenes, &mut mode);
             }
             (Mode::Failed, RETRY) => {

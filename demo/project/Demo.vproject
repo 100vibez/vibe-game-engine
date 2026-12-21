@@ -16,7 +16,7 @@ source_root = "Source"
 plugins_root = "Plugins"
 
 [startup]
-default_scene = "Scenes/Menu.vscene"
+default_scene = "Scenes/Courtyard.vscene"
 
 [targets]
 

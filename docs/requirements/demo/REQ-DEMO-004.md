@@ -6,7 +6,7 @@
 | Area | Demo |
 | Priority | High |
 | Status | Implemented |
-| Source | [Issue #909](https://github.com/100vibez/vibe-game-engine/issues/909), demo milestone M3; criterion 2 amended for scrolling after Resume (ADR-0167) |
+| Source | [Issue #909](https://github.com/100vibez/vibe-game-engine/issues/909), demo milestone M3; criterion 1 amended for a title made from the Courtyard as it is loaded, criterion 2 for scrolling after Resume (ADR-0167) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -23,7 +23,9 @@ time in `examples/platformer/src/menus.rs` and `mode.rs`.
 
 ## Acceptance criteria
 
-1. The project's start scene is `Scenes/Menu.vscene`. The first picture shows
+1. The title is made from the project's start scene, the Courtyard, as it is
+   loaded, without its player and exits, so that it follows every change to
+   the level; a direct start plays the scene instead. The first picture shows
    the title, Start and Quit over a view of the Courtyard. The camera travels
    slowly across it without moving a player or advancing a puzzle. Start enters
    a fresh Courtyard. Escape on the title does nothing. Quit from either

@@ -49,7 +49,7 @@ pub use components::{
 pub use exit::EndRequested;
 pub use mode::Mode;
 pub use power::{LampLit, LeverUsed};
-pub use title::TitleTravel;
+pub use title::{TitleTravel, TITLE_VIEW};
 pub use view::FixedView;
 
 /// The project folder of the demo in this repository, where the crate was built.
@@ -101,13 +101,11 @@ pub fn game(project: Project) -> Game {
         Some(view) => Game::new().resource(view),
         None => Game::new(),
     };
-    let changes = SceneChanges::starting_in(change::direct_start(Some(&project)));
+    let changes = SceneChanges::starting_in(change::direct_start());
     game.project(project)
         .window_theme(WindowTheme::Dark)
         .resource(actions)
         .resource(changes)
-        .register_component::<TitleTravel>("TitleTravel")
-        .describe_component(ComponentType::of::<TitleTravel>("TitleTravel"))
         .register_component::<Player>("Player")
         .register_component::<Pickup>("Pickup")
         .register_component::<PressurePlate>("PressurePlate")
@@ -154,6 +152,44 @@ fn lamp_type() -> ComponentType {
     lamp.field("delay", FieldKind::Number).unit("delay", "s")
 }
 
+/// The startup systems of the demo: the cursor, the menus, and the first mode with the title
+/// made from the start scene.
+fn add_startup_systems(app: &mut App) {
+    app.add_startup_system(player::free_cursor_with_escape);
+    app.add_startup_system(menus::spawn_menus);
+    // The start scene is in the world before the startup systems run.
+    app.add_startup_system(
+        (
+            mode::start_in_scene,
+            mode::hold_still,
+            title::leave_out_gameplay,
+            title::keep_title_view,
+        )
+            .chain(),
+    );
+}
+
+/// The systems of the demo in the fixed steps: the lamps, carrying, doors, platforms and
+/// plates.
+fn add_fixed_step_systems(app: &mut App) {
+    app.add_system_in(
+        Phase::FixedStep,
+        (
+            power::light_lamps,
+            carry::use_things,
+            carry::carry,
+            puzzle::move_doors,
+            platform::travel,
+        )
+            .chain()
+            .before(sync_removed_bodies),
+    );
+    app.add_system_in(
+        Phase::FixedStep,
+        puzzle::press_plates.after(sync_velocities_from_rapier),
+    );
+}
+
 /// The systems of the demo. [`game`] adds it.
 pub struct DemoPlugin;
 
@@ -164,6 +200,7 @@ impl Plugin for DemoPlugin {
         app.add_startup_system(power::start_dark);
         // Game loads the requested scene immediately before MenuControls.
         app.add_system_in(Phase::Input, power::start_dark.in_group(MenuControls));
+        app.add_system_in(Phase::Input, scroll::read_scrolls.in_group(MenuControls));
 
         app.add_event::<PlatformDeparted>();
         app.add_event::<EndRequested>();
@@ -173,10 +210,7 @@ impl Plugin for DemoPlugin {
         if !app.world().contains_resource::<SceneChanges>() {
             app.insert_resource(SceneChanges::default());
         }
-        app.add_startup_system(player::free_cursor_with_escape);
-        app.add_startup_system(menus::spawn_menus);
-        // The start scene is in the world before the startup systems run.
-        app.add_startup_system((mode::start_in_scene, mode::hold_still).chain());
+        add_startup_systems(app);
         app.add_system(
             (
                 change::follow_changes,
@@ -191,27 +225,14 @@ impl Plugin for DemoPlugin {
                 exit::leave_tower,
                 menus::show_menus,
                 mode::hold_still,
+                title::leave_out_gameplay,
+                title::keep_title_view,
                 title::travel_title_views,
                 loads::declare_loads,
             )
                 .chain(),
         );
-        app.add_system_in(
-            Phase::FixedStep,
-            (
-                power::light_lamps,
-                carry::use_things,
-                carry::carry,
-                puzzle::move_doors,
-                platform::travel,
-            )
-                .chain()
-                .before(sync_removed_bodies),
-        );
-        app.add_system_in(
-            Phase::FixedStep,
-            puzzle::press_plates.after(sync_velocities_from_rapier),
-        );
+        add_fixed_step_systems(app);
     }
 
     fn name(&self) -> &'static str {

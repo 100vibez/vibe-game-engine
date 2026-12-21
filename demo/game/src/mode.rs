@@ -9,7 +9,7 @@
 use vibe_engine::physics::PhysicsConfig;
 use vibe_engine::prelude::*;
 
-use crate::title::TitleTravel;
+use crate::change::SceneChanges;
 
 /// What the demo is doing. A resource.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -39,16 +39,17 @@ impl Mode {
     }
 }
 
-/// Decides the first mode from the start scene, at startup: the title when it has a [`TitleTravel`]
-/// view, and a level otherwise, as for a direct start or a scene the editor plays.
-pub(crate) fn start_in_scene(mut mode: ResMut<Mode>, views: Query<(), With<TitleTravel>>) {
+/// Decides the first mode at startup: the title when the game starts on it
+/// ([`SceneChanges::starting_in`]), and a level otherwise, as for a direct start, a scene
+/// the editor plays or a game made without [`crate::game`].
+pub(crate) fn start_in_scene(mut mode: ResMut<Mode>, changes: Res<SceneChanges>) {
     if *mode != Mode::Starting {
         return;
     }
-    *mode = if views.is_empty() {
-        Mode::Playing
-    } else {
+    *mode = if changes.starts_on_title() {
         Mode::Title
+    } else {
+        Mode::Playing
     };
 }
 

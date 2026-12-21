@@ -25,9 +25,11 @@ library gives momentum as `Moved` after the `Ended` of the gesture, with no mark
 2. A recording of input writes both (`"unit":"Lines"`, `"phase":"Moved"`). A recording made
    before this change, with a scroll in it, no longer reads; none in the repository has one.
 3. Momentum is told apart by time, without a new dependency or code that calls the system
-   directly: it streams without a gap, so after Resume the demo ignores every scroll until none
-   has come for 120 ms. After the gap a wheel counts at once, and a touchpad from the `Started`
-   of its next gesture.
+   directly: it streams without a gap, so after a change of mode, such as Resume or the pause
+   that a scroll opened, the demo ignores every scroll until none has come for 120 ms. After
+   the gap a wheel counts at once, and a touchpad from the `Started` of its next gesture.
+4. In a menu one line moves the focus one item: a notch of a wheel, or 20 pixels of a
+   touchpad. A fast wheel moves one item a frame until its lines are used.
 
 ## Options not taken
 

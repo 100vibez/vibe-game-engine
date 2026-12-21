@@ -371,7 +371,12 @@ impl Run {
     /// Start a test scene with the real demo systems and the project's input bindings.
     pub fn from_scene(scene: SceneDocument) -> Self {
         let project = Project::open(&project_folder(std::iter::empty())).expect("demo");
-        let mut app = game(project).scene_document(scene).into_app();
+        let level = Destination {
+            name: scene.name.clone(),
+            source: SceneSource::Document(scene),
+            title: false,
+        };
+        let mut app = game_at(project, level).into_app();
         let step = app.world().resource::<FixedTime>().step();
         app.insert_resource(Clock::with_frames_of(step));
         Self { app, loads: true }
