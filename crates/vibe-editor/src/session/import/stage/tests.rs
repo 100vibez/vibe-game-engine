@@ -254,11 +254,15 @@ fn req_editor_284_a_file_grown_or_shrunk_after_the_count_is_credited_its_count()
     );
     let planned = (2 * PIECE + KIB) as u64;
     assert!(watch.told.iter().all(|told| told.bytes.0 <= planned));
+    // The grown file is credited no more than its count, and the shrunk one only what it
+    // copied until its end: neither makes up for the other.
+    let mut before_last = watch.told.iter().filter(|told| told.files.0 < 2);
+    assert!(before_last.all(|told| told.bytes.0 <= (PIECE + KIB) as u64));
     let whole = watch.told.iter().position(|told| told.bytes.0 == planned);
     let whole = whole.expect("the whole is reached");
-    assert!(
-        watch.told[whole..].iter().all(|told| told.files.0 == 3),
-        "only once the last file is done"
+    assert_eq!(
+        watch.told[whole].files.0, 2,
+        "only while the last file is copied"
     );
     watch.assert_rises_to_the_whole();
 }

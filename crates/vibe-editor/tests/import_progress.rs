@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use tempfile::TempDir;
 use vibe_editor::session::{EditorSession, Share, TaskId, Units};
 use vibe_editor::shell::EditorShell;
@@ -61,17 +61,19 @@ fn req_editor_284_a_long_name_is_cut_and_the_rest_stays() {
         let rect = harness.get_by_label(label).rect();
         assert!(window.contains_rect(rect), "{label} at {rect:?}");
     }
-    let name = harness.get_by_label_contains("cliff_face").rect();
+    let name = harness.get_by_label(LONG).rect();
     assert!(name.width() <= DETAIL_WIDTH + 1.0, "{name:?}");
     let stage = harness.get_by_label("Copying the files").rect();
     let units = harness.get_by_label("3 / 8").rect();
     assert!(stage.right() <= name.left() + 0.5 && name.right() <= units.left() + 0.5);
 
+    let tip = format!("Import: Copying the files, {LONG}. Click for more");
+    // The summary carries the text for the accessibility tree; the tooltip adds a node.
+    let before = harness.query_all_by_label(&tip).count();
     harness.get_by_label("3 / 8").hover();
     wait_for_tooltip(&mut harness);
-    let tip = format!("Import: Copying the files, {LONG}. Click for more");
     assert!(
-        harness.query_by_label(&tip).is_some(),
+        harness.query_all_by_label(&tip).count() > before,
         "the tooltip gives it whole"
     );
 }
