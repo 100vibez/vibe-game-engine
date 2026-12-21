@@ -112,6 +112,18 @@ impl CameraView {
         }
     }
 
+    /// Orientation in world space, including the roll around the viewing direction.
+    #[must_use]
+    pub fn rotation(&self) -> Quat {
+        self.rotation
+    }
+
+    /// The height in world units at a depth of one unit, independent of display scaling.
+    #[must_use]
+    pub fn height_at_unit_depth(&self) -> f32 {
+        2.0 / self.scale.y
+    }
+
     /// Where the camera is in the world.
     #[must_use]
     pub fn position(&self) -> Vec3 {

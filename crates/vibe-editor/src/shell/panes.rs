@@ -119,7 +119,7 @@ impl PaneBehavior<'_> {
             Pane::Viewport => viewport::show(ui, self.session, self.viewport, self.viewport_state),
             Pane::Console => console::show(ui, self.console),
             Pane::Hierarchy => hierarchy::show(ui, self.session, self.hierarchy),
-            Pane::Inspector => inspector::show(ui, self.session, self.inspector),
+            Pane::Inspector => inspector::show(ui, self.session, self.inspector, self.assets),
             Pane::Environment => inspector::show_environment(ui, self.session, self.environment),
             Pane::Assets => assets::show(ui, self.session, self.assets),
         }

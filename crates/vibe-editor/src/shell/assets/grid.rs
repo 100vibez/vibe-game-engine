@@ -76,7 +76,14 @@ pub(super) fn show(
         if ui.is_rect_visible(rect) {
             paint(ui, rect, entry, metrics, selected, &response, thumbnails);
         }
-        response.act(entry, listing.root, selected, actions);
+        response.act(
+            ui,
+            entry,
+            listing.root,
+            selected,
+            actions,
+            thumbnails.scenes.reason(&entry.path),
+        );
     }
     let rect = Rect::from_min_size(origin, egui::vec2(width, height));
     ui.allocate_rect(rect, Sense::hover());
@@ -124,7 +131,9 @@ fn paint_card(ui: &mut Ui, card: Rect, entry: &Entry, thumbnails: &mut Thumbnail
         .rect_filled(card, tokens::RADIUS_FIELD, tokens::BG_INPUT);
     match picture(ui, entry, thumbnails) {
         Some(texture) => {
-            let space = if entry.kind == AssetKind::Model {
+            let space = if entry.kind == AssetKind::Scene {
+                card.with_max_y(card.bottom() - STRIP)
+            } else if entry.kind == AssetKind::Model {
                 card.shrink(card.width() * MODEL_INSET_SHARE)
             } else {
                 card
@@ -164,6 +173,7 @@ pub(super) fn picture(
 ) -> Option<egui::TextureHandle> {
     match entry.kind {
         AssetKind::Texture => thumbnails.texture(ui.ctx(), &entry.path).cloned(),
+        AssetKind::Scene => thumbnails.scenes.picture(ui.ctx(), &entry.path).cloned(),
         AssetKind::Model => thumbnails.model_texture(ui.ctx(), &entry.path).cloned(),
         _ => None,
     }

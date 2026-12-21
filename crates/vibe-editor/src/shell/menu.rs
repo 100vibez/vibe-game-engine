@@ -198,6 +198,9 @@ impl EditorShell {
             }
         }
         ui.separator();
+        self.viewport_state
+            .chooser
+            .window_item(ui, self.session.play_state().is_editing());
         ui.menu_button("Layout", |ui| {
             // Every item is drawn: `filter` runs for all of them before the last is taken.
             let clicked = |preset: &LayoutPreset| ui.button(preset.label()).clicked();

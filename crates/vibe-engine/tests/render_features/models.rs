@@ -8,6 +8,7 @@ use vibe_engine::scene::SceneBuilderExt;
 use crate::common::*;
 
 mod files;
+mod glass;
 mod glow;
 
 use files::folder;

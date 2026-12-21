@@ -104,6 +104,11 @@ pub struct GltfMaterial {
     /// [`GltfScene::emissive_luminance`](super::GltfScene::emissive_luminance) (REQ-RND-059).
     pub emissive_strength: f32,
 
+    /// Fraction of light entering the surface that passes through it (REQ-RND-081).
+    pub transmission: f32,
+    /// Texture whose linear red channel multiplies the transmission factor.
+    pub transmission_texture_index: Option<usize>,
+
     /// Strength of the normal texture.
     pub normal_scale: f32,
 
@@ -140,6 +145,8 @@ impl Default for GltfMaterial {
             roughness: 1.0,
             emissive: [0.0, 0.0, 0.0],
             emissive_strength: 1.0,
+            transmission: 0.0,
+            transmission_texture_index: None,
             normal_scale: 1.0,
             occlusion_strength: 1.0,
             double_sided: false,
@@ -153,26 +160,38 @@ impl Default for GltfMaterial {
     }
 }
 
+// Meshes have one set of texture coordinates.
+fn usable(
+    material: &gltf::Material,
+    slot: &str,
+    texture: gltf::Texture,
+    coordinates: u32,
+) -> Option<usize> {
+    if coordinates == 0 {
+        return Some(texture.index());
+    }
+    log::warn!(
+        "The {slot} texture of material '{}' uses texture coordinates {coordinates}, \
+             which are not supported, and is left out",
+        material.name().unwrap_or("unnamed")
+    );
+    None
+}
+
 /// Parses a GLTF material into our material structure.
 pub(super) fn parse_material(material: &gltf::Material) -> GltfMaterial {
     let pbr = material.pbr_metallic_roughness();
     let normal = material.normal_texture();
     let occlusion = material.occlusion_texture();
 
-    // Meshes have one set of texture coordinates.
-    let usable = |slot: &str, texture: gltf::Texture, coordinates: u32| {
-        if coordinates == 0 {
-            return Some(texture.index());
-        }
-        log::warn!(
-            "The {slot} texture of material '{}' uses texture coordinates {coordinates}, \
-             which are not supported, and is left out",
-            material.name().unwrap_or("unnamed")
-        );
-        None
-    };
-
+    let glass = material.transmission();
     GltfMaterial {
+        transmission: glass
+            .as_ref()
+            .map_or(0.0, gltf::material::Transmission::transmission_factor),
+        transmission_texture_index: glass
+            .and_then(|t| t.transmission_texture())
+            .and_then(|info| usable(material, "transmission", info.texture(), info.tex_coord())),
         name: material.name().map(String::from),
         base_color: pbr.base_color_factor(),
         metallic: pbr.metallic_factor(),
@@ -195,17 +214,22 @@ pub(super) fn parse_material(material: &gltf::Material) -> GltfMaterial {
         },
         base_color_texture_index: pbr
             .base_color_texture()
-            .and_then(|info| usable("base colour", info.texture(), info.tex_coord())),
-        metallic_roughness_texture_index: pbr
-            .metallic_roughness_texture()
-            .and_then(|info| usable("metallic-roughness", info.texture(), info.tex_coord())),
+            .and_then(|info| usable(material, "base colour", info.texture(), info.tex_coord())),
+        metallic_roughness_texture_index: pbr.metallic_roughness_texture().and_then(|info| {
+            usable(
+                material,
+                "metallic-roughness",
+                info.texture(),
+                info.tex_coord(),
+            )
+        }),
         normal_texture_index: normal
-            .and_then(|info| usable("normal", info.texture(), info.tex_coord())),
+            .and_then(|info| usable(material, "normal", info.texture(), info.tex_coord())),
         occlusion_texture_index: occlusion
-            .and_then(|info| usable("occlusion", info.texture(), info.tex_coord())),
+            .and_then(|info| usable(material, "occlusion", info.texture(), info.tex_coord())),
         emissive_texture_index: material
             .emissive_texture()
-            .and_then(|info| usable("emissive", info.texture(), info.tex_coord())),
+            .and_then(|info| usable(material, "emissive", info.texture(), info.tex_coord())),
     }
 }
 

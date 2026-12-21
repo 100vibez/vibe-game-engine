@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-16: the pull request that added this record (#1042) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-16 |
 | Serves | Issue #947, found by #928; [REQ-UI-009](../requirements/ui/REQ-UI-009.md) |
 | Follows | [ADR-0029](ADR-0029-game-ui.md) (menus, "Input that a menu takes") |

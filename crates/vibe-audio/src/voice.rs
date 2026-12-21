@@ -73,6 +73,8 @@ pub(crate) struct Controls {
     right: AtomicU32,
     speed: AtomicU32,
     fading: AtomicBool,
+    held: AtomicBool,
+    unheard: AtomicBool,
 }
 
 impl Controls {
@@ -82,7 +84,24 @@ impl Controls {
             right: AtomicU32::new(gains.1.to_bits()),
             speed: AtomicU32::new(speed.to_bits()),
             fading: AtomicBool::new(false),
+            held: AtomicBool::new(false),
+            unheard: AtomicBool::new(false),
         }
+    }
+
+    /// Holds the playhead for explicit pause or an inactive entity.
+    pub(crate) fn hold(&self, held: bool) {
+        self.held.store(held, Ordering::Relaxed);
+    }
+
+    pub(crate) fn held(&self) -> bool {
+        self.held.load(Ordering::Relaxed)
+    }
+
+    /// With the listener suspended the source advances, but no old spatial gain
+    /// should reach the mixer, even while the gains are moving towards zero.
+    pub(crate) fn set_unheard(&self, unheard: bool) {
+        self.unheard.store(unheard, Ordering::Relaxed);
     }
 
     /// Fades the voice out over [`FADE_TIME`], after which it ends.
@@ -111,6 +130,64 @@ impl Controls {
         let left = f32::from_bits(self.left.load(Ordering::Relaxed));
         let right = f32::from_bits(self.right.load(Ordering::Relaxed));
         (left, right)
+    }
+}
+
+/// Silence at the mix rate, after resampling. Holding the decoder alone would
+/// still play samples buffered by the rate converter. The normal player polls
+/// pause periodically, which can also let part of a buffer through.
+pub(crate) struct Playback {
+    samples: rodio::source::UniformSourceIterator<Voice>,
+    controls: Arc<Controls>,
+    right: bool,
+    held: bool,
+    unheard: bool,
+}
+
+impl Playback {
+    pub(crate) fn new(voice: Voice, rate: SampleRate) -> Self {
+        Self {
+            controls: voice.controls.clone(),
+            samples: rodio::source::UniformSourceIterator::new(voice, STEREO, rate),
+            right: false,
+            held: false,
+            unheard: false,
+        }
+    }
+}
+
+impl Iterator for Playback {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<f32> {
+        if !self.right {
+            self.held = self.controls.held();
+            self.unheard = self.controls.unheard.load(Ordering::Relaxed);
+        }
+        self.right = !self.right;
+        if self.held {
+            return Some(0.0);
+        }
+        let sample = self.samples.next()?;
+        Some(if self.unheard { 0.0 } else { sample })
+    }
+}
+
+impl Source for Playback {
+    fn current_span_len(&self) -> Option<usize> {
+        None
+    }
+
+    fn channels(&self) -> ChannelCount {
+        STEREO
+    }
+
+    fn sample_rate(&self) -> SampleRate {
+        self.samples.sample_rate()
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        None
     }
 }
 

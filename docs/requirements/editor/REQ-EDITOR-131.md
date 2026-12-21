@@ -20,7 +20,7 @@ Tiles were coloured squares with the kind's name written on them (Model, Image, 
 ## Acceptance criteria
 
 1. The kinds are Folder, Model (`.gltf`, `.glb`), Texture (`.png`, `.jpg`, `.jpeg`), Sky (`.hdr`, `.exr`), Sound (`.ogg`, `.wav`, `.mp3`, `.flac`), Scene (REQ-EDITOR-060) and other files. Each has an icon of the generated table and a colour token of the design page; the kind of another file is written as its extension, as "TXT file", or "File" without one.
-2. The card is square, on `bg.input`, with a strip of 2 points of the kind's colour along its bottom. An image or a model with a picture shows it fitted into the card; any other file shows the kind's icon in the kind's colour.
+2. The card is square, on `bg.input`, with a strip of 2 points of the kind's colour along its bottom. An image, model or scene with a picture shows it fitted into the card; any other file shows the kind's icon in the kind's colour.
 3. The name of a file of a known kind is shown without its extension; another file and a folder show their whole name. The accessible name of the tile is the whole file name, and its tooltip gives the whole name, the kind and the path in the content folder.
 4. A name that fits the tile is one line. A longer one breaks after a separator (`_`, `-`, `.` or a space) near the end of the first line, or else where the line is full; when the rest is too long for the second line, that line is an ellipsis and as much of the end of the name as fits.
 5. Under the name, the kind in small text of `text.secondary`.

@@ -8,8 +8,6 @@
 
 use std::cmp::Ordering;
 
-use vibe_core::ecs::Entity;
-
 use crate::components::{AudioGroup, AudioSource};
 
 /// What decides whether a sound keeps its voice.
@@ -50,23 +48,23 @@ pub(crate) fn level_of((left, right): (f32, f32)) -> f32 {
     f32::midpoint(left * left, right * right).sqrt()
 }
 
-/// A sound that plays, as the limit sees it.
+/// A sound that plays, as the limit sees it, with what names it: `K`.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Held {
-    /// Its entity, or `None` for a sound that starts in this frame.
-    pub entity: Option<Entity>,
+pub(crate) struct Held<K> {
+    /// What names it, or `None` for a sound that starts in this frame.
+    pub entity: Option<K>,
     pub rank: Rank,
     /// When it started: a smaller number is older.
     pub started: u64,
 }
 
 /// What the limit decided for the sounds of a frame.
-#[derive(Debug, Default, PartialEq)]
-pub(crate) struct Admission {
+#[derive(Debug, PartialEq)]
+pub(crate) struct Admission<K> {
     /// For each new sound, in the order in which they were given, whether it starts.
     pub start: Vec<bool>,
     /// The sounds that play and give way to new ones.
-    pub give_way: Vec<Entity>,
+    pub give_way: Vec<K>,
 }
 
 /// Decides which of the `new` sounds start, when `held` play and the output has `max`
@@ -78,7 +76,7 @@ pub(crate) struct Admission {
 /// sound: of two of equal rank, the older gives way. A new sound that is weaker, or finds
 /// only sounds that never give way, does not start. A sound that starts in a frame never
 /// takes the voice of another that starts in the same frame.
-pub(crate) fn admit(mut held: Vec<Held>, new: &[Rank], max: usize) -> Admission {
+pub(crate) fn admit<K: Copy>(mut held: Vec<Held<K>>, new: &[Rank], max: usize) -> Admission<K> {
     let mut admission = Admission {
         start: vec![false; new.len()],
         give_way: Vec::new(),
@@ -112,7 +110,7 @@ pub(crate) fn admit(mut held: Vec<Held>, new: &[Rank], max: usize) -> Admission 
 
 /// The index of the weakest sound that may give way: not kept, the lowest priority, then
 /// the quietest, then the oldest.
-fn weakest(held: &[Held]) -> Option<usize> {
+fn weakest<K>(held: &[Held<K>]) -> Option<usize> {
     held.iter()
         .enumerate()
         .filter(|(_, sound)| !sound.rank.kept)
@@ -123,7 +121,7 @@ fn weakest(held: &[Held]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vibe_core::ecs::World;
+    use vibe_core::ecs::{Entity, World};
 
     fn effect(priority: i32, level: f32) -> Rank {
         Rank {
@@ -141,7 +139,7 @@ mod tests {
     }
 
     /// Sounds that play, each with its entity, started in the order given.
-    fn playing(ranks: &[Rank]) -> (Vec<Held>, Vec<Entity>) {
+    fn playing(ranks: &[Rank]) -> (Vec<Held<Entity>>, Vec<Entity>) {
         let mut world = World::new();
         let entities: Vec<Entity> = ranks.iter().map(|_| world.spawn(())).collect();
         let held = ranks
@@ -160,7 +158,7 @@ mod tests {
     #[test]
     fn free_voices_are_taken_and_then_the_loudest_new_sounds_start() {
         let new = [0.1, 0.9, 0.5, 0.7, 0.3].map(|level| effect(0, level));
-        let admission = admit(Vec::new(), &new, 3);
+        let admission = admit::<Entity>(Vec::new(), &new, 3);
         assert_eq!(admission.start, [false, true, true, true, false]);
         assert!(admission.give_way.is_empty());
     }
@@ -203,14 +201,14 @@ mod tests {
     #[test]
     fn sounds_of_one_frame_do_not_take_each_others_voices() {
         let new = [effect(0, 0.5); 6];
-        let admission = admit(Vec::new(), &new, 2);
+        let admission = admit::<Entity>(Vec::new(), &new, 2);
         assert_eq!(admission.start, [true, true, false, false, false, false]);
         assert!(admission.give_way.is_empty());
     }
 
     #[test]
     fn no_voice_starts_nothing() {
-        let admission = admit(Vec::new(), &[music(1.0), effect(0, 1.0)], 0);
+        let admission = admit::<Entity>(Vec::new(), &[music(1.0), effect(0, 1.0)], 0);
         assert_eq!(admission.start, [false, false]);
     }
 

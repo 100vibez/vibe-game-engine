@@ -56,13 +56,24 @@ fn facing_of(view: &glam::Mat4) -> [[f32; 4]; 3] {
 impl Views {
     fn of(resources: &PassResources) -> Self {
         let view = resources.camera_view;
+        let plain = if resources
+            .settings
+            .config
+            .debug
+            .mode
+            .is_some_and(|mode| mode.material())
+        {
+            1.0
+        } else {
+            0.0
+        };
         let (width, height) = resources.target_size;
         Self {
             drawn: (resources.camera_projection * view).to_cols_array_2d(),
             now: (resources.camera_projection_unjittered * view).to_cols_array_2d(),
             before: resources.prev_view_proj.to_cols_array_2d(),
             camera_position: resources.camera_position.extend(1.0).to_array(),
-            target_size: [width as f32, height as f32, 0.0, 0.0],
+            target_size: [width as f32, height as f32, plain, 0.0],
             toward_viewer: view
                 .row(2)
                 .with_w(resources.camera_projection.w_axis.w)

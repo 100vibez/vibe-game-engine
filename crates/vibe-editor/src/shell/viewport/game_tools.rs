@@ -28,6 +28,9 @@ pub(super) fn show(
     state: &mut ViewportState,
 ) {
     let rect = response.rect;
+    if session.take_camera_switch() {
+        state.gizmo.stop(session);
+    }
     controls::show_tools(ui, rect, session);
     let clicked = super::primary_click(response);
     let Some(view) = View::of_game(rect, session) else {
@@ -44,7 +47,8 @@ pub(super) fn show(
     if clicked && !alt && !on_handle {
         pick(ui, response, &view, session);
     }
-    if over && response.hovered() && !ui.ctx().text_edit_focused() {
+    let flying = !state.gizmo.is_dragging() && steer(ui, response, session, &view);
+    if over && !flying && response.hovered() && !ui.ctx().text_edit_focused() {
         tool_keys(ui, session);
     }
     let painter = ui.painter_at(rect);
@@ -52,6 +56,33 @@ pub(super) fn show(
         paint_outline(&painter, &view, &points);
     }
     state.gizmo.paint(&painter, &view, session);
+}
+
+/// Move only the Play camera. The tools above always project through the displayed frame.
+fn steer(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    session: &mut EditorSession,
+    view: &View,
+) -> bool {
+    let Some(camera) = session.play_camera_mut() else {
+        return false;
+    };
+    let flying = !camera.two_d && super::camera::fly(ui, response, camera);
+    if camera.two_d {
+        super::camera::input_2d(ui, response, view, camera);
+    } else if !flying {
+        super::camera::input(ui, response, camera);
+    }
+    if !flying
+        && response.hovered()
+        && !ui.ctx().text_edit_focused()
+        && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F))
+    {
+        session.focus_on_selection();
+    }
+    session.send_play_camera();
+    flying
 }
 
 /// Draws the outline of what `points` cover in the picture; nothing when a point is behind

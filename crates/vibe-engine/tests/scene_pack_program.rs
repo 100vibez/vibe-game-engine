@@ -297,3 +297,42 @@ fn req_scene_026_the_program_keeps_what_it_built() {
         "the folder has what was built"
     );
 }
+
+/// REQ-SCENE-055, criterion 6: the program prints the units of each scene only when it is
+/// asked to, and its other lines stay as they are.
+#[test]
+fn req_scene_055_the_program_prints_the_units_when_asked() {
+    let game = Game::new("scene_055_program_units");
+
+    let plain = game.run(&["--pack", "plain.vpack", ONE, TWO]);
+    let asked = game.run(&["--pack", "asked.vpack", "--units", ONE, TWO]);
+
+    assert_eq!(
+        (plain.code, asked.code),
+        (Some(0), Some(0)),
+        "{}",
+        asked.err
+    );
+    assert!(!plain.out.contains("units of"), "{}", plain.out);
+    let of_units = |line: &&str| line.starts_with("units of ") || line.starts_with("  ");
+    let (units, rest): (Vec<&str>, Vec<&str>) = asked.out.lines().partition(of_units);
+    assert_eq!(
+        rest.join("\n"),
+        plain.out.trim_end().replace("plain", "asked")
+    );
+    assert_eq!(
+        game.bytes("asked.vpack"),
+        game.bytes("plain.vpack"),
+        "the same pack"
+    );
+    let maple = Uuid::from_u128(2);
+    assert_eq!(
+        units,
+        [
+            "units of levels/one.vscene: 2 units, 3 entities, the largest has 2".to_owned(),
+            format!("  tree Maple ({maple}): 2 entities"),
+            "units of levels/two.vscene: 1 unit, 1 entity, the largest has 1".to_owned(),
+            format!("  tree Floor ({}): 1 entity", Uuid::from_u128(1)),
+        ]
+    );
+}

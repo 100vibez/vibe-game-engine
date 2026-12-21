@@ -29,6 +29,7 @@ pub mod advanced {
     pub use rapier3d;
 }
 
+mod activation;
 mod changes;
 mod character;
 mod components;

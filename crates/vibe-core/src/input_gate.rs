@@ -61,9 +61,20 @@ impl InputGate {
     }
 }
 
+/// A route for live input after focus and capture checks, before playback
+/// suppresses the devices. Return true to keep the report out of gameplay.
+/// The input plugin uses this to serve a loading view (REQ-INPUT-020).
+#[doc(hidden)]
+pub struct InputRoute(pub fn(&mut World, WindowReport) -> bool);
+crate::resource!(InputRoute);
+
 /// Hands a report over to the world, unless it is input and a recording plays in place of the
 /// devices (REQ-INPUT-015).
 pub(crate) fn hand_over(world: &mut World, report: WindowReport) {
+    let route = world.get_resource::<InputRoute>().map(|route| route.0);
+    if report.is_input() && route.is_some_and(|take| take(world, report)) {
+        return;
+    }
     let held = world.get_resource::<InputSource>() == Some(&InputSource::Recording);
     if held && report.is_input() {
         return;

@@ -15,11 +15,11 @@ use crate::components::{Ccd, CollisionGroups, Damping, GravityScale, LockedAxes}
 use crate::world::PhysicsWorld;
 
 /// The components of an entity that change how its body moves.
-pub(crate) type Modifiers = (
-    Option<&'static GravityScale>,
-    Option<&'static Damping>,
-    Option<&'static LockedAxes>,
-    Option<&'static Ccd>,
+pub(crate) type Modifiers<'a> = (
+    Option<&'a GravityScale>,
+    Option<&'a Damping>,
+    Option<&'a LockedAxes>,
+    Option<&'a Ccd>,
 );
 
 /// Gives a new body what the components of its entity ask for.

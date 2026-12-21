@@ -132,10 +132,20 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, lines: &[String; 3]) -> Rect {
                 .layout_no_wrap(line.clone(), font.clone(), TEXT_PRIMARY)
         })
         .collect();
+    // Reserve room for rate changes without moving a neighbouring badge.
+    let rate_width = ui
+        .painter()
+        .layout_no_wrap(
+            "99999 fps  9999.9 ms".to_owned(),
+            font.clone(),
+            TEXT_PRIMARY,
+        )
+        .size()
+        .x;
     let width = galleys
         .iter()
         .map(|galley| galley.size().x)
-        .fold(0.0, f32::max);
+        .fold(rate_width, f32::max);
     let height: f32 = galleys.iter().map(|galley| galley.size().y).sum();
     let size = egui::vec2(width, height) + 2.0 * PADDING;
     let corner = Pos2::new(rect.left() + MARGIN, rect.bottom() - MARGIN - size.y);
@@ -155,7 +165,7 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, lines: &[String; 3]) -> Rect {
 
 /// Draws `text` in a pill at the bottom centre of the pane `rect`, above `below` when it
 /// would cover it.
-pub(super) fn message(ui: &mut Ui, rect: Rect, text: &str, below: Option<Rect>) {
+pub(super) fn message(ui: &mut Ui, rect: Rect, text: &str, below: Option<Rect>) -> Rect {
     let font = egui::FontId::proportional(BODY_SIZE);
     let wrap = (rect.width() - 4.0 * MARGIN).max(80.0);
     let galley = ui
@@ -185,6 +195,7 @@ pub(super) fn message(ui: &mut Ui, rect: Rect, text: &str, below: Option<Rect>) 
     let inner = area.shrink2(PADDING);
     let label = egui::Label::new(egui::RichText::new(text).color(TEXT_PRIMARY)).selectable(false);
     ui.put(inner, label);
+    area
 }
 
 #[cfg(test)]

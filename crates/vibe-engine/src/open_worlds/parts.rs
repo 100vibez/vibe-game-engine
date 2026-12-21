@@ -20,6 +20,7 @@ pub(super) enum Part {
     Putting(Units),
     /// All of it is in the running world, as this spawn.
     Loaded(SceneHandle),
+    Removing(SceneHandle),
     /// It could not be read or spawned.
     Failed(Arc<SceneError>),
 }
@@ -78,16 +79,21 @@ impl Part {
     /// Takes the part out of the running world: what is there of it is removed, and what
     /// is on its way never appears. A failed part stays failed.
     pub fn remove(&mut self, world: &mut World) {
-        let spawn = match self {
-            Self::Loaded(spawn) => Some(*spawn),
-            Self::Putting(units) => units.spawn,
-            Self::Failed(_) => return,
-            Self::NotLoaded | Self::Reading(_) => None,
-        };
-        // The handle is of this world and was not removed, so this does not fail.
+        if matches!(self, Self::Failed(_)) {
+            return;
+        }
+        let spawn = self.spawn();
         if let Some(Err(error)) = spawn.map(|spawn| SceneSpawner::despawn(world, spawn)) {
             log::warn!("{error}");
         }
         *self = Self::NotLoaded;
+    }
+
+    pub fn spawn(&self) -> Option<SceneHandle> {
+        match self {
+            Self::Loaded(spawn) | Self::Removing(spawn) => Some(*spawn),
+            Self::Putting(units) => units.spawn,
+            _ => None,
+        }
     }
 }

@@ -47,6 +47,8 @@ mod components;
 mod computed;
 #[cfg(test)]
 mod cost;
+mod ended;
+mod impacts;
 mod limit;
 mod output;
 mod plugin;
@@ -60,12 +62,14 @@ mod voice;
 mod volumes;
 
 pub use components::{AudioGroup, AudioListener, AudioSource, Rolloff};
+pub use ended::SoundEnd;
+pub use impacts::{impact_seed, ImpactSound, ImpactVoices, ImpactsByGame, IMPACT_PRIORITY};
 pub use output::{
     AudioOutput, AudioOutputKind, AudioSettings, DeviceBuffer, OutputStatus, DEFAULT_DEVICE_BUFFER,
     DEFAULT_MAX_VOICES,
 };
 pub use plugin::AudioPlugin;
-pub use sound::{Sound, SoundError, StreamedSound};
+pub use sound::{RecordingOutput, Sound, SoundError, StreamedSound};
 pub use spatial::{channel_gains, distance_gain, heard, pan_of, Heard, SMALLEST_MIN_DISTANCE};
 pub use surface::{Surface, SurfaceSounds};
 pub use synth::description::{Envelope, SoundDescription, Variation, Vibrato, Wave};

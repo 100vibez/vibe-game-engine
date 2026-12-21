@@ -269,3 +269,30 @@ fn req_rnd_070_a_factor_that_means_nothing_moves_nothing() {
     read(&mut world);
     assert!(world.get_resource::<LayerShifts>().is_none());
 }
+
+#[test]
+fn req_core_031_an_editor_lens_keeps_the_players_exposure_grid_and_layer_shift() {
+    use crate::editor_channel::{FileFrameSender, PlayInEditor};
+    use vibe_renderer::CameraExposure;
+
+    let mut world = world_with(at(10., 4., 10.), flat());
+    let camera = world.resource::<TheCamera>().0;
+    world.insert(camera, CameraExposure::new(8.));
+    world.insert(camera, PixelArtView::new(10.));
+    let layer = world.spawn((sprite(), at(1., 2., 0.), Parallax::new([0.5, 0.25])));
+    let player = read(&mut world);
+    let mut channel = PlayInEditor::new(Box::new(FileFrameSender::default()));
+    let lens = Camera::perspective(70., 0.4, 55.);
+    channel.camera.editor = Some((at(20., 6., 22.).to_matrix(), lens.projection));
+    world.insert_resource(channel);
+    let editor = read(&mut world);
+    assert_eq!(editor.camera.position, Vec3::new(20., 6., 22.));
+    assert_eq!((editor.camera.near, editor.camera.far), (0.4, 55.));
+    assert_eq!(editor.camera.projection, lens.projection_matrix(1.));
+    assert!(editor.camera.art_grid.is_some());
+    assert_eq!(editor.exposure, CameraExposure::new(8.).exposure());
+    assert_eq!(sprite_at(&editor, layer), sprite_at(&player, layer));
+    assert_ne!(sprite_at(&editor, layer), Vec3::new(1., 2., 0.));
+    world.remove_resource::<PlayInEditor>();
+    assert_eq!(read(&mut world).camera.position, player.camera.position);
+}

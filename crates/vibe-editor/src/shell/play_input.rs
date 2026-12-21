@@ -22,6 +22,7 @@ use crate::session::EditorSession;
 enum Step {
     /// Gives the input to the game (`true`) or back to the editor.
     Give(bool),
+    SwitchCamera,
     /// Sends a report to the game.
     Send(WindowReport),
 }
@@ -60,6 +61,7 @@ impl Area {
 pub(super) struct PlayInput {
     /// Whether the game has the input, as the routing of this frame sees it.
     has_input: bool,
+    camera_keys: Option<egui::KeyboardShortcut>,
     /// The modifiers that the game was told are down.
     modifiers: egui::Modifiers,
     /// The keys and buttons that the game was told are down, so that they come up in the
@@ -97,10 +99,12 @@ impl PlayInput {
             };
             let release = session.preferences.play.release_shortcut();
             self.has_input = session.game_has_input();
+            self.camera_keys = Some(session.preferences.play.camera_shortcut());
             let steps = ctx.input_mut(|input| self.take(input, area, release));
             for step in steps {
                 match step {
                     Step::Give(to_game) => session.set_game_input(to_game),
+                    Step::SwitchCamera => session.switch_play_camera(),
                     Step::Send(report) => session.send_game_input(report),
                 }
             }
@@ -228,6 +232,15 @@ impl PlayInput {
         };
         let releases =
             *pressed && *key == release.logical_key && modifiers.matches_exact(release.modifiers);
+        let switches = self.camera_keys.is_some_and(|keys| {
+            *key == keys.logical_key && modifiers.matches_exact(keys.modifiers)
+        });
+        if !self.has_input && switches {
+            if *pressed && !repeat {
+                steps.push(Step::SwitchCamera);
+            }
+            return false;
+        }
         if !self.has_input {
             if releases && !repeat {
                 // The modifiers of the keys are down already: the game is not told them.

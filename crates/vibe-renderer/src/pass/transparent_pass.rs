@@ -44,10 +44,9 @@
 //! ```
 
 use wgpu::{
-    BindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, ColorTargetState, Device,
-    FragmentState, LoadOp, MultisampleState, Operations, PipelineLayout, PrimitiveState, Queue,
-    RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
-    RenderPipeline, Sampler, StoreOp, TextureFormat, VertexState,
+    BindGroup, Device, LoadOp, Operations, Queue, RenderPassColorAttachment,
+    RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline, Sampler, StoreOp,
+    TextureFormat,
 };
 
 use crate::objects::create_objects_layout;
@@ -59,11 +58,13 @@ use crate::pbr::{
 };
 use crate::shader;
 use crate::texture_utils::DefaultTextures;
-use crate::vertex::Vertex;
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use super::surface_inputs::{surface_groups, SurfaceLayouts, SurfaceSamplers};
 use crate::work::{CountedDevice, CountedQueue};
+
+mod layers;
+use layers::Layers;
 
 /// Transparent pass for rendering alpha-blended geometry.
 ///
@@ -82,8 +83,7 @@ use crate::work::{CountedDevice, CountedQueue};
 pub struct TransparentPass {
     /// The render pipeline configured for alpha blending.
     pipeline: RenderPipeline,
-    /// Pipeline layout (kept for potential recreation).
-    _pipeline_layout: PipelineLayout,
+    layers: Layers,
     /// Surface/HDR format for the pipeline.
     surface_format: TextureFormat,
     /// The versions of the slots that its shader contains.
@@ -179,68 +179,14 @@ impl TransparentPass {
         let source = surface.source(SurfaceEntry::Forward);
         let shader_module = shader::create_shader_module(device, &source, "Transparent Shader");
 
-        // Alpha blending configuration
-        let alpha_blend = BlendState {
-            color: BlendComponent {
-                src_factor: BlendFactor::SrcAlpha,
-                dst_factor: BlendFactor::OneMinusSrcAlpha,
-                operation: BlendOperation::Add,
-            },
-            alpha: BlendComponent {
-                src_factor: BlendFactor::One,
-                dst_factor: BlendFactor::OneMinusSrcAlpha,
-                operation: BlendOperation::Add,
-            },
+        let layers = Layers {
+            layout: pipeline_layout,
+            shader: shader_module,
+            surface_format,
+            depth_format,
+            channels: Default::default(),
         };
-
-        // Create pipeline with alpha blending and depth read-only
-        let pipeline = device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Transparent Render Pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: VertexState {
-                module: &shader_module,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::desc())],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(FragmentState {
-                module: &shader_module,
-                entry_point: Some("fs_main"),
-                targets: &[Some(ColorTargetState {
-                    format: surface_format,
-                    blend: Some(alpha_blend),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                // No backface culling for transparent geometry
-                // (both sides may be visible)
-                cull_mode: None,
-                polygon_mode: wgpu::PolygonMode::Fill,
-                unclipped_depth: false,
-                conservative: false,
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth_format,
-                // Read depth for testing, but don't write
-                // (transparent objects shouldn't occlude each other)
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: MultisampleState {
-                count: 1,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = layers.pipeline(device, "fs_main", wgpu::ColorWrites::ALL);
 
         // Create default textures for materials
         let default_textures = DefaultTextures::new(device, queue);
@@ -266,7 +212,7 @@ impl TransparentPass {
 
         Self {
             pipeline,
-            _pipeline_layout: pipeline_layout,
+            layers,
             surface_format,
             shader: surface,
             camera_bind_group_layout,
@@ -391,7 +337,14 @@ impl Node for TransparentPass {
 
         let table = resources.object_table()?;
         let material = Some((4, &self.untextured));
-        table.draw(&mut pass, list, 2, material, |_| &self.pipeline);
+        table.draw_layers(
+            &mut pass,
+            list,
+            2,
+            material,
+            |_| &self.pipeline,
+            Some(&|| self.layers.channels(ctx.device)),
+        );
 
         Ok(())
     }

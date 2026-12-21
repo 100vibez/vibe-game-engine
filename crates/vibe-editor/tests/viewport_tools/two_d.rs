@@ -83,7 +83,7 @@ fn looks_along_minus_z(camera: &OrbitCamera) -> bool {
 }
 
 /// Chooses `item` in the menu of the projection.
-fn choose(harness: &mut Shell, item: &str) {
+pub(super) fn choose(harness: &mut Shell, item: &str) {
     click_button(harness, "Projection");
     click_button(harness, item);
 }

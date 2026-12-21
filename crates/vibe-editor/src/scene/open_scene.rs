@@ -68,6 +68,9 @@ pub struct OpenScene {
     /// Whether the viewport shows the scene in the 2D mode: a view of the user, not a change
     /// of the scene (REQ-EDITOR-148, ADR-0110).
     two_d: bool,
+    /// Last views of this tab. The active mode is refreshed before leaving or saving.
+    pub(crate) orbit: Option<crate::viewport::OrbitCamera>,
+    pub(crate) plane: Option<crate::viewport::OrbitCamera>,
 }
 
 impl OpenScene {
@@ -106,6 +109,8 @@ impl OpenScene {
             created_as,
             view_flags: ViewFlags::default(),
             two_d: false,
+            orbit: None,
+            plane: None,
         }
     }
 
@@ -150,6 +155,8 @@ impl OpenScene {
             created_as: None,
             view_flags: ViewFlags::default(),
             two_d: false,
+            orbit: None,
+            plane: None,
         })
     }
 

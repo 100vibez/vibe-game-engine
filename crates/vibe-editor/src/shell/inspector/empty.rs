@@ -51,7 +51,7 @@ pub(super) fn state(ui: &mut egui::Ui, icon: char, title: &str, hint: &str) {
 }
 
 /// An asset selected in the Assets pane: its name and its path.
-pub(super) fn asset(ui: &mut egui::Ui, path: &Path) {
+pub(super) fn asset(ui: &mut egui::Ui, path: &Path, details: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(
             tokens::PANE_MARGIN_X as i8,
@@ -75,5 +75,6 @@ pub(super) fn asset(ui: &mut egui::Ui, path: &Path) {
                 ui.label(egui::RichText::new("Path").color(tokens::TEXT_SECONDARY));
                 ui.add(egui::Label::new(path.display().to_string()).wrap());
             });
+            details(ui);
         });
 }

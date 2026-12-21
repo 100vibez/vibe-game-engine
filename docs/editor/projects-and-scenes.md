@@ -151,9 +151,9 @@ Closing a scene discards its undo history.
 
 **Edit > Autosave** turns autosave on and off. It is off at first, and the choice is kept.
 
-When it is on, every five minutes at first, the editor writes a copy of each scene that has unsaved changes and a file. The copy goes to a hidden file next to the scene, such as `.level.vscene.autosave`. The scene file itself is not written, so you can still close a scene without its changes.
+When it is on, every five minutes at first, the editor writes a copy of each scene that has unsaved changes and a file. The copy goes to a hidden file next to the scene, such as `.level.vscene.autosave`. The scene file itself is not written, so you can still close a scene without its changes. The copies are written in the background, so a slow disk does not hold the editor, and nothing appears in the status bar. Each copy is first written under another hidden name and then put in place, so a write that fails, for example on a full disk, leaves the earlier copy as it was; the Console says so.
 
-A copy is removed when its scene is saved or closed. If the editor did not close in order, the copy is still there: when you open the scene again, the editor asks whether to **Recover** the autosaved changes or **Discard** them. Recovered changes are unsaved until you save the scene.
+A copy is removed when its scene is saved, also by Save Project, or closed. If the editor did not close in order, the copy is still there: when you open the scene again, the editor asks whether to **Recover** the autosaved changes or **Discard** them. Recovered changes are unsaved until you save the scene.
 
 Nothing is autosaved in play mode. A scene that was never saved has no file and gets no copy. **Settings > Autosave Every** sets the interval to 1, 5, 10 or 30 minutes; the choice is kept, and it does not turn autosave on. Another interval can be written as the setting `auto_save_interval_secs` of the [preferences file](getting-started.md#settings), in seconds; the menu then marks no choice.
 
@@ -171,6 +171,10 @@ Use the [top bar](user-interface.md#top-bar) to run the active scene. The game r
 1. Press **F5** to play. The editor writes the current scene, including unsaved edits, to `.vibe/Play/` when the project names a game. It builds or starts the program as described below.
 2. In the Viewport, press **Shift+F1** to return control to the editor. The strip above the picture shows who has control. To give control back to the game, use the shortcut again, click the indicator or Tab to it and press **Space** or **Enter**. In a narrow pane, hover over the indicator for the full shortcut. The shortcut still works if the pane is too small to show the strip. Change the shortcut with `play.release_keys` in [preferences](getting-started.md#settings).
 3. With the editor in control, select a mesh and drag a gizmo. The game receives each movement. You can also use the Inspector, add or delete entities, change the environment, undo and redo. Scene tabs and commands to open, create or close scenes stay disabled. You can save the active scene manually. Autosave waits until Play ends.
+
+   To look behind the player, press **Shift+F2** or click **Game camera** beside the input indicator. Orbit, pan, zoom or fly as in the scene view. Select an object in the Hierarchy and press **F** over the picture to focus on it. In 2D the camera stays in the plane. The game keeps its own camera for gameplay, sound and exposure.
+
+   Press **Shift+F2** again to return to the player. The label follows the displayed frame. In narrow panes the button disappears but the shortcut works. Set `play.camera_keys` to a different shortcut from `play.release_keys`. Giving input back restores the game camera. Restart Scene keeps your Play view and Stop discards it.
 4. To restart the scene in the Viewport, press **Ctrl+Shift+F5** (Cmd+Shift+F5 on macOS). The game spawns the edited scene again and keeps its own resources and entities. **Pause** (F6) is disabled while a game program runs.
 5. Press **Shift+F5** with the editor in control to stop. By default the editor keeps the edits you made during Viewport Play and their undo history. Choose **Edit > Undo Changes Made During Play** before the next change to that scene to undo them together.
 

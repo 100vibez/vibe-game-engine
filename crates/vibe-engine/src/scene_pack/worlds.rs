@@ -6,6 +6,7 @@ use vibe_scene::{
     SpawnWarning, WorldHeader, WorldParts,
 };
 
+use super::units::{part_units, PartUnits, UnitPart};
 use super::{Entries, ScenePackError, ScenePackSettings};
 
 /// What the build step found in one world.
@@ -44,13 +45,13 @@ pub(super) fn cell_name(world: &str, layer: Option<u32>, cell: Cell) -> String {
 }
 
 /// Builds the world of one name and adds its header and its parts to the entries of the
-/// pack.
+/// pack, and the units of each part to `units`.
 pub(super) fn build(
     name: &str,
     sources: &SceneSources,
     registry: &ComponentRegistry,
     settings: &ScenePackSettings,
-    entries: &mut Entries,
+    (entries, units): (&mut Entries, &mut Vec<PartUnits>),
 ) -> Result<BuiltWorldReport, ScenePackError> {
     let failed = |error| ScenePackError::Scene {
         scene: name.to_owned(),
@@ -65,18 +66,22 @@ pub(super) fn build(
     let world = BuiltWorld::build(&scene, sources, registry, models, settings.grid);
     let world = world.map_err(failed)?;
     entries.add(name.to_owned(), world.header.to_bytes().map_err(failed)?)?;
-    let cells = world
-        .header
-        .cells
-        .iter()
-        .map(|cell| cell_name(name, cell.layer, cell.cell));
-    let parts: Vec<(String, RuntimeScene)> = [always_loaded_name(name)]
-        .into_iter()
-        .chain(cells)
-        .zip([world.always_loaded].into_iter().chain(world.cells))
-        .collect();
-    for (part, scene) in parts {
-        entries.add(part, scene.to_bytes().map_err(failed)?)?;
+    let cells = world.header.cells.iter().map(|cell| {
+        let part = UnitPart::Cell {
+            cell: cell.cell,
+            layer: cell.layer,
+        };
+        (cell_name(name, cell.layer, cell.cell), part)
+    });
+    let parts: Vec<((String, UnitPart), RuntimeScene)> =
+        [(always_loaded_name(name), UnitPart::AlwaysLoaded)]
+            .into_iter()
+            .chain(cells)
+            .zip([world.always_loaded].into_iter().chain(world.cells))
+            .collect();
+    for ((entry, part), scene) in parts {
+        units.push(part_units(name, entry.clone(), part, &scene).map_err(failed)?);
+        entries.add(entry, scene.to_bytes().map_err(failed)?)?;
         entries.scenes.push(scene);
     }
     Ok(BuiltWorldReport {

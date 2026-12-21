@@ -123,7 +123,7 @@ impl Worlds {
             Part::Putting(_) => return true,
             Part::Loaded(spawn) => Ok(*spawn),
             Part::Failed(error) => Err(Arc::clone(error)),
-            Part::NotLoaded | Part::Reading(_) => return false,
+            Part::NotLoaded | Part::Reading(_) | Part::Removing(_) => return false,
         };
         let Some(scene) = self.scenes.remove(&request) else {
             return false;

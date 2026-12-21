@@ -19,7 +19,7 @@ The Inspector shows the selected asset, so the editor has one selection: an asse
 
 ## Acceptance criteria
 
-1. A click on a file makes its full path the session's selected asset, clears the entity selection of the active scene, and shows the tile selected.
+1. Tab reaches files with visible focus in Grid and List. Enter or Space selects the focused file without opening it (REQ-EDITOR-292). A click on a file makes its full path the session's selected asset, clears the entity selection of the active scene, and shows the tile selected.
 2. Selecting entities clears the selected asset (REQ-EDITOR-001); selecting an asset through the session clears the selected entities.
 3. A click on the empty space of the grid leaves no asset selected. A click on a folder changes no selection.
 4. A double click on a scene file opens the scene, or makes it the active one if it is open already.

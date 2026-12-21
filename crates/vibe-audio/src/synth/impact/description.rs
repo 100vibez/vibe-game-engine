@@ -171,7 +171,7 @@ impl Default for ImpactDescription {
 /// struck and the tuning.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hit {
-    /// The speed along the normal of the contact in m/s, kept from 0 to 30. The ringing grows
+    /// The speed along the normal of the contact in m/s, kept from 0 to [`Hit::FASTEST`]. The ringing grows
     /// as the speed to the power 0.85, and the click as the power 1.5.
     pub speed: f32,
     /// The size of the object in metres: against the description's
@@ -179,6 +179,11 @@ pub struct Hit {
     pub size: f32,
     /// Draws the point struck, the tuning and the noise of the click.
     pub seed: u64,
+}
+
+impl Hit {
+    /// The fastest hit in m/s: a faster one sounds as this one (REQ-AUDIO-010, criterion 3).
+    pub const FASTEST: f32 = super::voice::FASTEST;
 }
 
 impl ImpactDescription {

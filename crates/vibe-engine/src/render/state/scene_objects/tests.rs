@@ -213,3 +213,47 @@ fn req_asset_005_a_sky_picture_that_is_loaded_later_is_shown_from_then_on() {
     assert_eq!(after, before + 1);
     assert_eq!(update(&mut state, &mut world), after);
 }
+
+#[test]
+fn req_core_028_a_returning_mesh_is_still_and_available_to_indirect_light() {
+    use glam::Vec3;
+    use vibe_core::Parent;
+    use vibe_renderer::{ProbeVolume, ReflectionProbe};
+
+    let Some(mut state) = state() else { return };
+    let mut world = World::new();
+    let parent = world.spawn(Transform::default());
+    let mesh = world.spawn((
+        Parent(parent),
+        Transform::default(),
+        Mesh::cube(),
+        Material::default(),
+        ProbeVolume::default(),
+        ReflectionProbe::default(),
+    ));
+    assert!(update(&mut state, &mut world) > 0);
+    world.get_mut::<Transform>(mesh).expect("mesh").position = Vec3::X;
+    update(&mut state, &mut world);
+    let mut volumes = std::sync::Arc::from([]);
+    for on in [false, false, true] {
+        world.set_active(parent, on);
+        world.apply_activation();
+        world.get_mut::<Transform>(parent).expect("rig").position = Vec3::Y;
+        world.get_mut::<Transform>(mesh).expect("mesh").position = Vec3::Z;
+        update(&mut state, &mut world);
+        let data = extract_scene_data(&mut world, (64, 64));
+        state.probe_volumes(&data, &mut volumes);
+        let probes = state.reflection_probes(&data);
+        assert_eq!(volumes.len(), usize::from(on));
+        assert_eq!(probes.places.len(), usize::from(on));
+        let table = state.objects.read().expect("objects");
+        assert_eq!(table.objects().is_empty(), !on);
+        assert!(table.objects().iter().all(|object| !object.moving));
+        let transforms: Vec<_> = table.trace_objects().map(|(_, place)| place).collect();
+        if on {
+            assert_eq!(transforms, [Mat4::from_translation(Vec3::Y + Vec3::Z)]);
+        } else {
+            assert!(transforms.is_empty());
+        }
+    }
+}

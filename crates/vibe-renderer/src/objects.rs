@@ -11,6 +11,8 @@
 mod blended;
 mod bounds;
 mod changes;
+mod corners;
+mod draw;
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -18,12 +20,12 @@ use std::sync::{Arc, Mutex};
 
 use glam::{Mat4, Vec3};
 use vibe_core::ecs::Entity;
-use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue, RenderPass, RenderPipeline};
+use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue};
 
 use crate::culling::Frustum;
 use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
-use crate::work::{CountedDevice, CountedPass, CountedQueue};
+use crate::work::{CountedDevice, CountedQueue};
 use changes::{changed_places, surfaces_differ};
 
 pub use blended::BlendOrder;
@@ -423,45 +425,6 @@ impl ObjectTable {
         first
     }
 
-    /// Draws a list. The table is bound at the group `table`.
-    ///
-    /// `material` is the group of the textures, and the ones for objects without any.
-    /// `pipeline` chooses how an object is drawn.
-    pub fn draw<'a>(
-        &self,
-        pass: &mut RenderPass<'_>,
-        list: &DrawList,
-        table: u32,
-        material: Option<(u32, &BindGroup)>,
-        pipeline: impl Fn(&DrawObject) -> &'a RenderPipeline,
-    ) {
-        pass.set_bind_group(table, self.bind_group.as_ref(), &[]);
-        let mut last: Option<&DrawObject> = None;
-        for batch in &list.batches {
-            let object = &self.objects[batch.object as usize];
-            let chosen = pipeline(object);
-            if last.is_none_or(|last| !std::ptr::eq(pipeline(last), chosen)) {
-                pass.set_pipeline(chosen);
-            }
-            let same_mesh = last.is_some_and(|last| {
-                Arc::ptr_eq(&last.vertex_buffer, &object.vertex_buffer)
-                    && Arc::ptr_eq(&last.index_buffer, &object.index_buffer)
-            });
-            if !same_mesh {
-                pass.set_vertex_buffer(0, object.vertex_buffer.slice(..));
-                pass.set_index_buffer(object.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            }
-            if let Some((group, none)) = material {
-                let textures = |object: &DrawObject| object.material.as_ref().map(Arc::as_ptr);
-                if last.map(textures) != Some(textures(object)) {
-                    pass.set_bind_group(group, object.material.as_deref().unwrap_or(none), &[]);
-                }
-            }
-            pass.draw_indexed_counted(object.indices.clone(), 0, batch.instances.clone());
-            last = Some(object);
-        }
-    }
-
     /// Simplified copies of the objects that do not move, and their places.
     pub fn trace_objects(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> {
         let moving: HashSet<u32> = self
@@ -496,8 +459,7 @@ impl ObjectTable {
         &self.settled
     }
 
-    /// Number of the frame that the changes are of. Every frame has the next one, so who
-    /// misses a number has missed changes.
+    /// Consecutive frame number. A gap means the reader missed changes.
     #[must_use]
     pub(crate) fn frame(&self) -> u32 {
         self.frame

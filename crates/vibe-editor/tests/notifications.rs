@@ -143,6 +143,8 @@ fn req_editor_150_the_status_bar_matches_the_snapshot() {
     let mut session = scene(&dir);
     let id = session.start_background_task("Play", "Compiling the game", true);
     session.update_background_task(id, None, units(112, 240));
+    // What the first task works on stands beside its stage (REQ-EDITOR-284).
+    session.report_background_detail(id, Some("vibe-renderer, naga"), None);
     session.start_background_task("Thumbnails", "Drawing the pictures", false);
     session.post_toast(Toast::new(
         ToastLevel::Warning,
