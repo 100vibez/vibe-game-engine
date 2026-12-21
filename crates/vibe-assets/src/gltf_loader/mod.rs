@@ -54,7 +54,7 @@ impl GltfLoader {
     /// Loads a GLTF or GLB file, and reads it through `reader` (REQ-ASSET-004).
     ///
     /// Buffers in separate files are read through `reader`, too. Images in separate files
-    /// are read later, by [`ModelTexture::encoded_with`].
+    /// are read later, by [`ModelTexture::encoded_with`](crate::ModelTexture::encoded_with).
     ///
     /// # Errors
     ///
