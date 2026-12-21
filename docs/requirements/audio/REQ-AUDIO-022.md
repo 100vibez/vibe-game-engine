@@ -105,7 +105,7 @@ The tests render the voice at 48 kHz without a sound device, with the seeds 1 to
 |---|---|
 | 1 | `req_audio_022_the_gusts_swing_the_strength_with_the_speed_and_the_gustiness` |
 | 2 | `req_audio_022_the_whistle_and_the_body_rise_with_the_strength` |
-| 3 | `req_audio_022_more_speed_is_louder_and_none_is_silence` |
+| 3 | `req_audio_022_more_speed_is_louder_and_none_is_silence`, `req_audio_022_no_wind_is_silent_at_every_gustiness` |
 | 4 | `req_audio_022_leaves_rustle_only_in_strong_gusts_and_the_buffet_is_low` |
 | 5 | `req_audio_022_the_right_side_hears_each_gust_later` |
 | 6 | `req_audio_022_values_out_of_range_are_kept_in_range` |

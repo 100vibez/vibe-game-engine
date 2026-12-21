@@ -565,7 +565,6 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 ## Not working yet
 
 - `AudioOutput::is_playing` and `AudioOutput::ended` report on `AudioSource`. They cannot tell a game whether rain or wind was refused or displaced. If the output cannot open, the request is consumed. A weather component does not retry automatically.
-
 - Only WAV and Ogg Vorbis files are read: no MP3, FLAC or Opus.
 - No music of notes in patterns (issue #939). One `.vsound` file is one voice: no arpeggio, no high-pass or band-pass filter in a description, and no layers of voices in one file. The editor does not edit or play `.vsound` files (issue #943).
 - A streamed sound is read whole into memory, not in parts from the disk.
