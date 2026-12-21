@@ -150,11 +150,17 @@ fn place_a_load_point(mut commands: Commands) {
 /// Runs the game until its world is open and ready, and gives what it had after each
 /// frame. Frames in which nothing changed are given once: how many frames a read takes
 /// depends on the thread.
-fn frames(app: &mut App, world: impl Fn(&App) -> WorldRequest) -> Vec<Frame> {
+fn frames(app: &mut App, gate: &Gate, world: impl Fn(&App) -> WorldRequest) -> Vec<Frame> {
     let mut frames: Vec<Frame> = Vec::new();
+    // A fast reader can finish in the update that starts it. Give both games
+    // the same first frame before the worker can return the walls.
+    gate.set(true);
     let started = Instant::now();
     loop {
         app.update();
+        if frames.is_empty() {
+            gate.set(false);
+        }
         let request = world(app);
         let worlds = app.world().resource::<Worlds>();
         let state = format!("{:?}", worlds.state(request)).replace(|c: char| c.is_numeric(), "");
@@ -184,15 +190,18 @@ fn frames(app: &mut App, world: impl Fn(&App) -> WorldRequest) -> Vec<Frame> {
 /// answer of `is_ready`. The always loaded part arrives over frames, one unit in each.
 #[test]
 fn req_scene_053_the_world_opens_as_if_the_first_startup_system_opened_it() {
-    let mut named = game(Some(&Gate::default())).world(YARD).into_app();
+    let gate = Gate::default();
+    let mut named = game(Some(&gate)).world(YARD).into_app();
     named.add_startup_system(place_a_load_point);
-    let mut by_system = game(Some(&Gate::default())).into_app();
+    let mut by_system = game(Some(&gate)).into_app();
     by_system.insert_resource(Opened::default());
     by_system.add_startup_system(open_yard);
     by_system.add_startup_system(place_a_load_point);
 
-    let of_named = frames(&mut named, |app| initial(app).expect("the initial world"));
-    let of_system = frames(&mut by_system, |app| {
+    let of_named = frames(&mut named, &gate, |app| {
+        initial(app).expect("the initial world")
+    });
+    let of_system = frames(&mut by_system, &gate, |app| {
         app.world()
             .resource::<Opened>()
             .0
@@ -202,10 +211,7 @@ fn req_scene_053_the_world_opens_as_if_the_first_startup_system_opened_it() {
     assert_eq!(of_named, of_system);
     // The walls came one in each frame, before the cell.
     let counts: Vec<usize> = of_named.iter().map(|(names, ..)| names.len()).collect();
-    assert!(
-        counts.starts_with(&[0, 1, 2, 3]) || counts.starts_with(&[1, 2, 3]),
-        "{counts:?}"
-    );
+    assert!(counts.starts_with(&[0, 1, 2, 3]), "{counts:?}");
     assert_eq!(
         of_named.last().map(|frame| frame.2.clone()),
         Some(vec![THE_CELL])

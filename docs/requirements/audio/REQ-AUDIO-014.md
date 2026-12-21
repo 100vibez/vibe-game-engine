@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-014 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #977; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 3 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/977#issuecomment-7897072561) |
 | Crates | `vibe-engine`, `vibe-audio` |
 
@@ -89,7 +89,7 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
    - A box that lands on its edge and then falls flat, as in REQ-PHYS-032, criterion 4, gives two hits, because the two events are more than 30 ms apart.
 7. **Once per landing, louder from higher.**
    - A box of 0.4 m and 1 kg dropped onto the floor gives one hit per landing.
-   - Dropped from 2 m, its peak is at least 1.5 times that of the same box dropped from 0.5 m.
+   - Dropped from 2 m, the median of its peaks over nine seeds is at least 1.5 times that of the same box dropped from 0.5 m. *Amended at G3 (#977): the accepted text compared one drop from each height. The seed of a hit changes how its modes ring: over nine seeds, one drop from 0.5 m peaks from 0.023 to 0.045, so one drop from each height can compare a loud seed with a quiet one.*
    - With restitution 0.5, it gives one hit for each bounce whose impulse goes above the threshold, each quieter than the one before.
    - Two boxes that land on the same floor in the same step give two hits, and the floor sounds in each. The same holds for a ball of the 2D physics.
 8. **Quiet hits.** A hit whose level is more than 40 dB below that of the loudest hit released in the same physics step starts no voice.
@@ -103,7 +103,7 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
      - in one frame, the first keeps the voice, because a sound that starts in a frame never takes the voice of another that starts in it;
      - in two frames, the second takes it, because of two equal sounds the older gives way.
 10. **The order, and what repeats.**
-    - The hits released in one frame are ordered by the step of their release, then by their pair. A pair is ordered by its lower entity, then the other, each by index and then generation. The voice of the pair's lower entity comes first.
+    - The hits released in one frame are ordered by the step of their release, then by their pair. A pair is ordered by its lower entity, then the other, each by the order of `Entity` (the number of times its place in the world was used before, then the place). The voice of the pair's lower entity comes first. *Amended at G3 (#977): the accepted text ordered each entity by index and then generation; `vibe_core::ecs` gives neither, only the order of `Entity`, and the two agree while no place of an entity was used again ([ADR-0156](../../decisions/ADR-0156-impacts-heard-from-the-contacts-of-the-physics.md)).*
     - The seed of each voice is made from the seed of the output, the step of the hit's first contact, the pair and the entity, and from nothing else. It does not depend on what the limit admits.
     - Two runs of the same scene, with the same frames, give the same samples.
     - **What stays the same at other frames.** Two runs with the same steps, with the listener still and only impacts playing, one at frames of 1/30 s and one at frames of 1/60 s, give the same hits: the same pairs, contacts, winners, steps of release, levels, points and seeds.
@@ -119,25 +119,25 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
 
 ## Verification
 
-Integration tests through the offline output, without a sound device, in `crates/vibe-engine/tests/impact_sounds.rs`, with the 2D cases behind the feature `physics-2d`. They run for each pull request.
+Integration tests through the offline output, without a sound device, in `crates/vibe-engine/tests/`: `impact_sounds.rs` (criteria 1–6), `impact_landings.rs` (criterion 7, with the 2D case behind the feature `physics-2d`) and `impact_limits.rs` (criteria 8–11), with their shared parts in `impact_common/mod.rs`. They run for each pull request. They drive the fixed step and the frames themselves. They read the hits that the engine releases from the event `ImpactHit`, the voices of hits that play from `AudioOutput::impacts`, and the samples that the output mixes ([ADR-0156](../../decisions/ADR-0156-impacts-heard-from-the-contacts-of-the-physics.md)).
 
-The tests drive the fixed step and the frames themselves. They read the hits that the engine releases: pair, contacts, entity, surface, step, speed, size, point, level and seed. They also read the samples that the output mixes. How they read the hits is chosen at G3.
-
-| Criterion | Planned test |
+| Criterion | Test |
 |---|---|
 | 1 | `req_audio_014_each_entity_with_a_surface_sounds`, `req_audio_014_an_entity_without_a_loaded_surface_is_silent` |
 | 2 | `req_audio_014_a_pair_that_the_game_voices_is_silent_on_both_sides` |
-| 3 | `req_audio_014_the_speed_is_the_impulse_through_the_masses` |
-| 4 | `req_audio_014_the_size_is_that_of_the_collider_and_a_floor_sounds_at_its_reference` |
+| 3 | `req_audio_014_the_speed_is_the_impulse_through_the_masses`, `req_audio_014_a_faster_hit_is_kept_to_the_range_of_the_surface` |
+| 4 | `req_audio_014_the_size_is_that_of_the_collider_and_a_floor_sounds_at_its_reference`; the octave between two sizes is REQ-AUDIO-010, criterion 6 |
 | 5 | `req_audio_014_a_hit_is_heard_from_its_point` |
-| 6 | `req_audio_014_contacts_of_a_pair_within_30_ms_are_one_hit`, `req_audio_014_a_hit_starts_when_its_window_closes` |
+| 6 | `req_audio_014_contacts_of_a_pair_within_30_ms_are_one_hit`, `req_audio_014_a_hit_starts_when_its_window_closes`, `req_audio_014_a_box_on_its_edge_and_then_flat_is_two_hits`; the window in steps, the winner and the cutoff also in the unit tests of `crates/vibe-engine/src/impact_sounds/hits.rs` |
 | 7 | `req_audio_014_a_box_is_heard_once_per_landing_and_louder_from_higher`, `req_audio_014_two_boxes_on_one_floor_are_two_hits`, `req_audio_014_a_2d_ball_is_heard_once_per_landing` |
-| 8 | `req_audio_014_a_hit_far_below_the_loudest_of_its_step_is_not_played` |
-| 9 | `req_audio_014_impacts_give_way_before_the_sounds_of_the_game_and_the_quietest_first`, `req_audio_014_equal_hits_in_one_frame_and_in_two` |
-| 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames` |
-| 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit` |
+| 8 | `req_audio_014_a_hit_far_below_the_loudest_of_its_step_is_not_played`, `req_audio_014_the_cutoff_hears_the_hits_from_where_the_listener_is_at_the_release` |
+| 9 | `req_audio_014_impacts_give_way_before_the_sounds_of_the_game_and_the_quietest_first`, `req_audio_014_equal_hits_in_one_frame_and_in_two`; the strength in `req_audio_014_the_strength_is_the_peak_of_the_hit` in `crates/vibe-audio/src/impacts.rs` |
+| 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames`, `req_audio_014_pairs_follow_the_order_of_entities_with_a_place_used_again` |
+| 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit`: it checks the decisions of the limit in each frame, and mixes nothing between frames |
 
-The ignored test `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` writes the box of criterion 7 and the pile of criterion 11 to `target/impacts/` for listening. It needs no device. The demo's use of impacts is step 8 of ADR-0124 (#982), not this requirement.
+Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 7 compares the medians of nine drops from each height, each after a different number of empty entities so that its hit has other seeds, as amended at G3. Criterion 10 orders pairs by the order of `Entity`, as amended at G3.
+
+The ignored test `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` in `impact_landings.rs` writes the box of criterion 7 and the pile of criterion 11 to `target/impacts/` for listening. It needs no device. The demo's use of impacts is step 8 of ADR-0124 (#982), not this requirement.
 
 ## Notes
 
@@ -149,6 +149,8 @@ The ignored test `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` write
   - how tests read the hits.
 
   ADR-0124 names the public parts of the earlier steps, and its "Public names" leaves the others to the pull request of their step.
+
+  [ADR-0156](../../decisions/ADR-0156-impacts-heard-from-the-contacts-of-the-physics.md) decides them.
 - **Decision.** Hold each hit to the end of its 30 ms window for a single attack. Compare levels at the release step so the cutoff is independent of frame rate.
 - **The demo.** #910 (pull request #1144) proposes recorded cues for the demo's box hits, with its own rule for the window, which also holds each hit until its window closes. Criterion 2 lets the demo voice a pair itself: neither collider of a recorded pair is then computed, also a floor with a `Surface`. A box and floor that should sound computed carry no mark.
 - **Footsteps** of a character are #979 (step 5), from `CharacterState`, not from the contacts of the physics. #979 decides whether a character's collider also asks for impacts, and can use the mark of criterion 2.

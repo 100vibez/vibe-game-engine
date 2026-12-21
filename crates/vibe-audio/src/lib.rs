@@ -48,6 +48,7 @@ mod computed;
 #[cfg(test)]
 mod cost;
 mod ended;
+mod impacts;
 mod limit;
 mod output;
 mod plugin;
@@ -62,6 +63,7 @@ mod volumes;
 
 pub use components::{AudioGroup, AudioListener, AudioSource, Rolloff};
 pub use ended::SoundEnd;
+pub use impacts::{impact_seed, ImpactSound, ImpactVoices, ImpactsByGame, IMPACT_PRIORITY};
 pub use output::{
     AudioOutput, AudioOutputKind, AudioSettings, DeviceBuffer, OutputStatus, DEFAULT_DEVICE_BUFFER,
     DEFAULT_MAX_VOICES,

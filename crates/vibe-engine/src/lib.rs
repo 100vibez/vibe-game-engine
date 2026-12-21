@@ -74,6 +74,7 @@ pub use vibe_renderer::shader_files::SHADER_SOURCES;
 
 // Game builder for scene-driven development
 mod game;
+mod impact_sounds;
 pub use game::write_render_choices;
 pub use game::{
     read_render_choices, rendering_file, BuildPacksError, Game, InitialSceneError,
@@ -98,6 +99,7 @@ mod sprite_animation;
 mod tile_colliders;
 mod tile_layer;
 mod world_boxes;
+pub use impact_sounds::{ImpactHit, ImpactHitVoice, ImpactSoundsPlugin};
 pub use parallax::Parallax;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
