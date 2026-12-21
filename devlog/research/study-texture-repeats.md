@@ -22,7 +22,8 @@ Read on `develop` at `e0bd1c82`.
   of whether the material has it.
 - `ModelUniformPbr` is 272 bytes. `pbr/uniforms.rs` writes `texture_mapping = [across, down, mode, 0.0]`,
   so the fourth component is free.
-- Imported textures are stored as BC7 (colours), BC5 (normals) or BC4 (one channel).
+- Imported textures are stored as BC7 (colours), BC5 (normals and metallic-roughness) or BC4
+  (occlusion). Without compression they are RGBA8 sRGB, RG8 or R8 (`gpu_texture/ktx2_file.rs`).
 
 ## 1. Sources
 
@@ -39,7 +40,8 @@ measurement. Reading the three papers is the first item under [To decide](#to-de
 
 ## 2. Candidates
 
-Both put a grid of triangles over the surface (2√3 cells across one repeat, as #765 proposes),
+Both put a grid of triangles over the surface, as #765 proposes (2√3 cells across one repeat is
+a choice of the prototype; #765 names no scale),
 give each corner an offset from a hash of its grid position, and read every map at the three
 offsets around the pixel. All five maps share the offsets and weights. Reads use
 `textureSampleGrad` with the derivatives of the coordinates before the offset, multiplied by
@@ -131,7 +133,9 @@ three candidates shows them.
 In all six cases (face-on at 64 and 8 pixels per repeat, perspective, bias 0 and −1) A gives the
 same picture as *off* to the last bit: largest difference 0, no pixel above 1/255. Reading with
 `textureSampleGrad` and the derivatives before the offset chooses the same level as the hardware
-does for `textureSampleBias`. Criterion 6's tolerance of 1/255 can stay.
+does for `textureSampleBias`. Criterion 6's tolerance of 1/255 can stay. Only A γ=3 was run in
+this experiment. The level depends on the derivatives alone, which γ and skipping do not change,
+but A γ=8 with skipping was not measured here.
 
 ### Time
 
@@ -167,21 +171,26 @@ range of A γ=3 is 3.54 to 3.73 ms.
 
 | | A | B |
 |---|---|---|
-| Extra textures bound | 0 | 8 (4 Gaussian maps, 4 tables), against a limit of 16 sampled textures per stage; the prototype alone uses 13 |
-| Extra lookups per pixel | 0 | 9 |
-| Extra resident bytes, five 1K maps | 0 | 22.4 MB for the Gaussian copies (+80% over 28.0 MB) and 88 KiB of tables |
+| Extra textures bound | 0 by design (the prototype binds all 13 textures and both samplers in every mode, so it does not show this) | 8 (4 Gaussian maps, 4 tables), against a limit of 16 sampled textures per stage, plus a clamping sampler for the tables unless an existing one is reused |
+| Extra lookups per pixel | 0, counted in the shader | 9 |
+| Extra resident bytes, five 1K maps | 0 by design | 22.4 MB for the Gaussian copies (+80% over 28.0 MB) and 88 KiB of tables |
 | Extra packed bytes | 0 | The Gaussian copies, unless every material using the texture opts in |
-| Preparation | None | A rank transform per map at import, and its interplay with BC7 and BC4 (not measured) |
+| Preparation | None | A rank transform per map at import, and its interplay with BC7, BC5 (metallic-roughness) and BC4 (not measured) |
 
 ## 5. Proposed limits
 
-For criterion 7 of REQ-RND-085, on the RTX 2080 SUPER, with the prototype's perspective plane
-and five 1K maps as the fixture until the engine's own test replaces it:
+For criterion 7 of REQ-RND-085, on the RTX 2080 SUPER, with the perspective plane and the five
+Rock051 1K maps of section 3 as the fixture until the engine's own test replaces it. Both time
+limits are **pass times**: the GPU time between the timestamps at the start and end of the pass
+that draws the surface, as the median of the differences paired within each frame (40 frames of
+warm-up, 400 measured, modes in rotated order). Frame time is not judged.
 
-1. **Ordinary materials:** the frame time of a material that does not opt in stays within 1% of
-   a shader without the option, at 1920 × 1080 and 3840 × 2160.
-2. **Opted-in surface:** at most **0.5 ms** added at 1920 × 1080 and **2.0 ms** at 3840 × 2160,
-   for a surface covering the picture. 0.5 ms is 3% of a 60 Hz frame; the 4K figure scales it by
+1. **Ordinary materials:** the pass time of a material that does not opt in, in the shipped
+   shader, is at most 1% above that of a shader built without the option, at 1920 × 1080 and
+   3840 × 2160.
+2. **Opted-in surface:** turning the option on adds at most **0.5 ms** of pass time at
+   1920 × 1080 and **2.0 ms** at 3840 × 2160, against the same material with the option off in a
+   shader built without it, for a surface covering the picture. 0.5 ms is 3% of a 60 Hz frame; the 4K figure scales it by
    the pixel count.
 3. **Resources:** no auxiliary lookups, no extra binding, no extra resident or packed bytes.
 4. **Reads:** the ceiling of 15 ordinary reads stays; it is reached in the worst path only.
@@ -190,10 +199,14 @@ and five 1K maps as the fixture until the engine's own test replaces it:
 For criterion 4 the numbers stand as written; the measurements show that they separate a plain
 mix (fails at 70%) from a sharpened one (85% and more). Criterion 6 stays at 1/255.
 
-Against these limits: **A with γ = 8 and skipping** passes all of them (0.27 ms, 1.39 ms).
-A γ=3 misses limit 2 (0.77 ms, 3.13 ms), and so does its skipping variant (0.53 ms, 2.31 ms).
+Against these limits: **A with γ = 8 and skipping** meets the measured limit 2 (0.27 ms,
+1.39 ms) and the numbers of criterion 4 (93%). Limits 3 and 4 hold for it by count in the shader,
+not by measurement: the prototype binds every resource in every mode. Limit 1 is **not met by the
+prototype**: with the option in the shared shader, ordinary materials pay 3.3% at 4K. Whether A
+meets limits 1 and 3 is shown only by the engine, with a separate pipeline for ordinary materials
+and one for A. A γ=3 misses limit 2 (0.77 ms, 3.13 ms), and so does its skipping variant (0.53 ms, 2.31 ms).
 **B** misses limits 2 and 3. Its better contrast (96% against 93% on the fixture) does not
-outweigh the time, the doubled texture memory and the preparation, and it breaks the shapes of
+outweigh the time, the extra texture memory (+80% plus the tables) and the preparation, and it breaks the shapes of
 structured textures.
 
 ## What it does not answer
@@ -215,6 +228,11 @@ structured textures.
 
 ## Reproduce
 
-In `scratch/texrep/` on the scratch branch: `cargo run --release -- quality ../../assets/textures out` and
-`cargo run --release -- timing ../../assets/textures out`. Each run takes
-under a minute on this machine.
+In `scratch/texrep/` on the branch `scratch/765-texture-repeat-prototype` at commit
+`19d09fe663dd1daac69d6d8b0f72a0413a13a9f0`: `cargo run --release -- quality ../../assets/textures out`
+and `cargo run --release -- timing ../../assets/textures out`. Each run takes under a minute on
+this machine and writes the tables to `out/quality.txt` and `out/timing.txt`.
+
+The square figure is `out/square-off-a3-b-a8s.png` unchanged. The rock figure is made from
+`out/rock-off-a3-b-a8s.png`, four 640 × 360 panels side by side (off, A γ=3, B, A γ=8 skip): the
+top 640 × 220 of each panel, arranged two by two in that order, saved as JPEG at quality 90.
