@@ -230,4 +230,35 @@ impl PhysicsWorld {
     pub fn colliders_mut(&mut self) -> &mut ColliderSet {
         &mut self.colliders
     }
+    /// What moves the collider of an entity, and its size, as a sound of an impact needs it
+    /// (REQ-AUDIO-014). `None` for an entity without a collider.
+    #[must_use]
+    pub fn collider_body(&self, entity: Entity) -> Option<ColliderBody> {
+        let collider = self.colliders.get(self.collider_handle(entity)?)?;
+        let extents = collider.shape().compute_local_aabb().extents();
+        let size = extents.max_element();
+        let body = collider.parent().and_then(|handle| self.bodies.get(handle));
+        let moves = body.is_some_and(|body| !body.is_fixed());
+        let inverse_mass = body.filter(|body| body.is_dynamic()).map_or(0.0, |body| {
+            body.mass_properties().effective_inv_mass.max_element()
+        });
+        Some(ColliderBody {
+            moves,
+            inverse_mass,
+            size,
+        })
+    }
+}
+
+/// What moves a collider, and its size ([`PhysicsWorld::collider_body`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ColliderBody {
+    /// Whether its body is dynamic or kinematic. A collider without a body, or on a fixed
+    /// one, does not move.
+    pub moves: bool,
+    /// One over the mass of its body when the body is dynamic, in 1/kg, else 0.
+    pub inverse_mass: f32,
+    /// The largest extent of its shape along its own axes, with the scale of its entity, in
+    /// metres: 1 for a ball of radius 0.5.
+    pub size: f32,
 }

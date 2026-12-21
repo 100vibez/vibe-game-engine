@@ -4,6 +4,7 @@ use vibe_core::ecs::SystemOrder;
 use vibe_core::systems::propagate_transforms;
 use vibe_core::{App, Phase, Plugin};
 
+use crate::impacts::ImpactVoices;
 use crate::output::AudioOutput;
 use crate::systems::{play_voices, start_sources, start_waiting, AudioSystems};
 use crate::volumes::AudioVolumes;
@@ -36,6 +37,7 @@ impl Plugin for AudioPlugin {
             return;
         }
         app.world_mut().insert_resource(AudioOutput::default());
+        app.world_mut().insert_resource(ImpactVoices::default());
         if !app.world().contains_resource::<AudioVolumes>() {
             app.world_mut().insert_resource(AudioVolumes::default());
         }

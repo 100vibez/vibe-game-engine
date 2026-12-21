@@ -9,6 +9,7 @@ use vibe_core::ecs::{
 use vibe_core::GlobalTransform;
 
 use crate::components::{AudioListener, AudioSource, Request};
+use crate::impacts::{heard_at_all, impact_rank, ImpactSound, ImpactVoices};
 use crate::limit::Rank;
 use crate::output::{AudioOutput, AudioSettings, Said};
 use crate::sound::{Sound, StreamedSound};
@@ -21,7 +22,7 @@ use crate::SoundDescription;
 pub const SMALLEST_PITCH: f32 = 0.01;
 
 /// The place and the rotation of the listener.
-type Ear = (Vec3, Quat);
+pub(crate) type Ear = (Vec3, Quat);
 
 /// The systems of sound, in the phase `Derive`. The engine's systems of the assets run
 /// before them, so that a sound that becomes loaded in a frame plays in that frame.
@@ -87,6 +88,19 @@ type Stores<'w> = (
     OptionalRes<'w, Assets<SoundDescription>>,
 );
 
+/// The settings of the output, as a system reads them.
+type Settings<'w> = OptionalRes<'w, AudioSettings>;
+
+/// Says once that sounds wait and the world has no asset stores.
+fn say_no_stores(said: &mut bool) {
+    if !std::mem::replace(said, true) {
+        log::warn!(
+            "Sounds wait to be loaded, and the world has no asset stores: \
+             the AssetPlugin of vibe-engine loads them"
+        );
+    }
+}
+
 /// A sound that waited and is loaded now: its entity, what it plays and whether it was
 /// paused.
 type Ready = (Entity, Play, bool);
@@ -97,16 +111,22 @@ type Ready = (Entity, Play, bool);
 /// limit does not start no longer waits.
 ///
 /// The sounds that start in one frame start in the order of their entities, so that each
-/// computed sound gets the same seed in every run of the same input.
+/// computed sound gets the same seed in every run of the same input. The voices of hits of
+/// the frame ask for voices with them, after them ([`ImpactVoices`]).
 pub(crate) fn start_waiting(
     mut output: ResMut<AudioOutput>,
     (names, sounds, streams, descriptions): Stores<'_>,
-    volumes: Res<AudioVolumes>,
+    (volumes, mut impacts, settings): (Res<AudioVolumes>, ResMut<ImpactVoices>, Settings<'_>),
     listeners: Query<&GlobalTransform, With<AudioListener>>,
     sources: Query<(&AudioSource, Option<&GlobalTransform>)>,
 ) {
-    if output.waiting.is_empty() {
+    let hits = impacts.take();
+    if output.waiting.is_empty() && hits.is_empty() {
         return;
+    }
+    if !hits.is_empty() {
+        // The first hit opens the output, as the first source does.
+        output.open(settings.get().copied().unwrap_or_default());
     }
     let stores = SoundStores {
         names: names.get(),
@@ -115,11 +135,9 @@ pub(crate) fn start_waiting(
         descriptions: descriptions.get(),
     };
     let output = &mut *output;
-    if !stores.exist() && !std::mem::replace(&mut output.said.no_stores, true) {
-        log::warn!(
-            "Sounds wait to be loaded, and the world has no asset stores: \
-             the AssetPlugin of vibe-engine loads them"
-        );
+    let waits = !output.waiting.is_empty();
+    if waits && !stores.exist() {
+        say_no_stores(&mut output.said.no_stores);
     }
     // A vector allocates only when a sound is ready, which is not in every frame.
     let mut ready: Vec<Ready> = Vec::new();
@@ -141,23 +159,27 @@ pub(crate) fn start_waiting(
         }
         false
     });
-    if ready.is_empty() {
+    if ready.is_empty() && hits.is_empty() {
         return;
     }
     ready.sort_unstable_by_key(|(entity, ..)| *entity);
     let ear = ear_of(&listeners, &mut output.said);
-    start_ready(output, ready, |entity| {
+    let hits: Vec<(ImpactSound, (f32, f32))> = (hits.into_iter())
+        .map(|hit| (hit, hit.gains(ear, &volumes)))
+        .filter(|(_, gains)| heard_at_all(*gains))
+        .collect();
+    start_ready(output, (ready, hits), |entity| {
         let (source, transform) = sources.get(entity)?;
         Some((source, gains_of(source, transform, ear, &volumes)))
     });
 }
 
-/// Starts the sounds that are ready, in their order, within the limit on voices: the sounds
-/// that give way to them fade out, and those that the limit refuses do not start.
-/// `heard` gives the source of an entity and its gains.
+/// Starts the sounds that are ready, in their order, then the voices of hits with their
+/// gains, within the limit on voices: the sounds that give way to them fade out, and those
+/// that the limit refuses do not start. `heard` gives the source of an entity and its gains.
 fn start_ready<'a>(
     output: &mut AudioOutput,
-    ready: Vec<Ready>,
+    (ready, hits): (Vec<Ready>, Vec<(ImpactSound, (f32, f32))>),
     heard: impl Fn(Entity) -> Option<(&'a AudioSource, (f32, f32))>,
 ) {
     let mut starts = Vec::with_capacity(ready.len());
@@ -166,14 +188,20 @@ fn start_ready<'a>(
             starts.push((entity, source, (play, paused), gains));
         }
     }
-    let ranks: Vec<Rank> = starts
+    let sources = starts
         .iter()
-        .map(|(_, source, _, gains)| Rank::of(source, *gains))
-        .collect();
-    let chosen = output.make_room(&ranks);
-    for ((entity, source, play, gains), chosen) in starts.into_iter().zip(chosen) {
+        .map(|(_, source, _, gains)| Rank::of(source, *gains));
+    let struck = hits.iter().map(|(hit, gains)| impact_rank(hit, *gains));
+    let ranks: Vec<Rank> = sources.chain(struck).collect();
+    let mut chosen = output.make_room(&ranks).into_iter();
+    for ((entity, source, play, gains), chosen) in starts.into_iter().zip(chosen.by_ref()) {
         if chosen {
             output.start(entity, source, play, gains);
+        }
+    }
+    for ((hit, gains), chosen) in hits.into_iter().zip(chosen) {
+        if chosen {
+            output.start_impact(hit, gains);
         }
     }
 }
@@ -197,6 +225,7 @@ pub(crate) fn play_voices(
         keep
     });
     output.fading.retain(|voice| !voice.player.empty());
+    output.play_impacts(ear, &volumes);
     let mut unheard = false;
     for (entity, voice) in &mut output.voices {
         let Some((source, transform)) = sources.get(*entity) else {
