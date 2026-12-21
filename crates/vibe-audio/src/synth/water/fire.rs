@@ -213,9 +213,8 @@ mod tests {
             });
             fire.frame(1.0);
             for (index, times) in starts.iter_mut().enumerate() {
-                if fire.sides[index].clicks.len() > survivors[index] {
-                    times.push(frame);
-                }
+                let began = fire.sides[index].clicks.len() > survivors[index];
+                times.extend(began.then_some(frame));
             }
         }
         assert!(starts.iter().all(|times| !times.is_empty()));
