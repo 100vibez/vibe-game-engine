@@ -1,0 +1,7 @@
+//! Footsteps of the character controller (REQ-AUDIO-025) and their sound on the surface of
+//! the ground (REQ-AUDIO-026). The 2D cases need the feature `physics-2d`.
+
+#[path = "footsteps/common.rs"]
+mod common;
+#[path = "footsteps/walking.rs"]
+mod walking;

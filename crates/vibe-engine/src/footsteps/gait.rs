@@ -5,6 +5,10 @@
 const WALK_OF_ONE: f32 = 1.4;
 /// The downward speed of a landing whose steps have force 1, in metres a second.
 const LANDING_OF_ONE: f32 = 3.0;
+/// The least downward speed of a landing, in metres a second: a fall of about 5 cm. The
+/// controller settles a character that was placed on the ground with one fixed step of
+/// gravity, slower than this, which is not a landing.
+const LANDING_FROM: f32 = 1.0;
 /// The range of the base force of a step.
 const BASE_FORCES: (f32, f32) = (0.5, 2.0);
 
@@ -93,7 +97,7 @@ impl Gait {
         if !seen.on_ground {
             return taken;
         }
-        if !was_on_ground && fell < 0.0 {
+        if !was_on_ground && fell <= -LANDING_FROM {
             let base_force = within(-fell / LANDING_OF_ONE);
             for foot in [self.next, self.next.other()] {
                 taken.push(Taken {
@@ -176,6 +180,13 @@ mod tests {
     #[test]
     fn a_character_placed_on_the_ground_does_not_land() {
         let mut gait = Gait::new(0.7);
+        let settling = Seen {
+            on_ground: false,
+            moved: 0.0,
+            speed: 0.0,
+            vertical_speed: -9.81 * STEP,
+        };
+        assert!(gait.advance(settling, 0.7).is_empty());
         assert!(gait.advance(walking(0.0), 0.7).is_empty());
     }
 }
