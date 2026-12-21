@@ -95,30 +95,30 @@ fn req_audio_022_the_whistle_and_the_body_rise_with_the_strength() {
     }
 }
 
-#[test]
-fn req_audio_022_more_speed_is_louder_and_none_is_silence() {
-    for seed in 1..=20 {
-        let mut previous = 0.;
-        for speed in [2.5, 5., 10., 20.] {
-            let mut wind = Wind::new(seed, RATE);
-            let (rms, _) = measure(|| wind.frame(speed, 0.));
-            assert!(rms > previous);
-            previous = rms;
-        }
+seed_pairs!(req_audio_022_more_speed_is_louder_and_none_is_silence);
+fn req_audio_022_more_speed_is_louder_and_none_is_silence(seed: u64) {
+    let mut previous = 0.;
+    for speed in [2.5, 5., 10., 20.] {
+        let mut wind = Wind::new(seed, RATE);
+        let (rms, _) = measure(|| wind.frame(speed, 0.));
+        assert!(rms > previous);
+        previous = rms;
     }
+}
+
+#[test]
+fn req_audio_022_no_wind_is_silent_at_every_gustiness() {
     for k in [0., 0.5, 1.] {
         let mut wind = Wind::new(1, RATE);
         assert_eq!(measure(|| wind.frame(0., k)), (0., 0.));
     }
 }
 
-#[test]
-fn req_audio_022_wind_stays_below_full_scale() {
-    for seed in 1..=20 {
-        let mut wind = Wind::new(seed, RATE);
-        let (_, max) = measure(|| wind.frame(20., 1.));
-        assert!(max <= 10_f32.powf(-0.05), "{seed} {max}");
-    }
+seed_pairs!(req_audio_022_wind_stays_below_full_scale);
+fn req_audio_022_wind_stays_below_full_scale(seed: u64) {
+    let mut wind = Wind::new(seed, RATE);
+    let (_, max) = measure(|| wind.frame(20., 1.));
+    assert!(max <= 10_f32.powf(-0.05), "{seed} {max}");
 }
 
 #[test]

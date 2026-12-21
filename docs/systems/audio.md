@@ -295,7 +295,7 @@ let engine = AudioSource::new("sounds/engine.ogg").looping().with_priority(10);
 | Wind, 20 m/s, gustiness 0 | 18,225 | 58.3 % | 6.22 ms |
 | Wind, 20 m/s, gustiness 1 | 21,960 | 70.3 % | 7.50 ms |
 
-All ten settings fit the 10.7 ms buffer on average. At 10,000 drops per second, 32 rain voices took 8.56 ms. The highest wind figure was 8.62 ms at 5 m/s with full gusts. These are averages on one machine. They leave less room for scheduling delays than the file and hit measurements above. A single rain voice already makes all the drops in a shower.
+All ten settings fit the 10.7 ms buffer on average. At 10,000 drops per second, 32 rain voices took 8.56 ms. The highest wind figure was 8.62 ms at 5 m/s with full gusts. These are means on one machine. The peak cost of an individual buffer was not measured. At about 80 % of the available time, a slower processor or a scheduling delay can cause an underrun. By comparison, the file and hit averages above would still fit at three times the measured cost. A single rain voice already makes all the drops in a shower.
 
 A game for fast machines sets more voices; one whose sound has gaps on a slow machine sets fewer, or a larger buffer. `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1` measures it again.
 
@@ -563,6 +563,8 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 ```
 
 ## Not working yet
+
+- `AudioOutput::is_playing` and `AudioOutput::ended` report on `AudioSource`. They cannot tell a game whether rain or wind was refused or displaced. If the output cannot open, the request is consumed. A weather component does not retry automatically.
 
 - Only WAV and Ogg Vorbis files are read: no MP3, FLAC or Opus.
 - No music of notes in patterns (issue #939). One `.vsound` file is one voice: no arpeggio, no high-pass or band-pass filter in a description, and no layers of voices in one file. The editor does not edit or play `.vsound` files (issue #943).

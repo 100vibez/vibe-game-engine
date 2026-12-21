@@ -143,8 +143,11 @@ impl AudioOutput {
         let Some(rate) = self.rate() else {
             return;
         };
+        let Some(entry) = self.weather.entries.get(&key) else {
+            return;
+        };
         self.weather.seed = self.weather.seed.wrapping_add(1);
-        let target = Arc::new(AtomicU64::new(pack(self.weather.entries[&key].values)));
+        let target = Arc::new(AtomicU64::new(pack(entry.values)));
         let samples = Samples::new(
             key.1,
             rate,
@@ -214,3 +217,6 @@ impl AudioOutput {
         self.start_weather(key, rank);
     }
 }
+
+#[cfg(test)]
+mod tests;

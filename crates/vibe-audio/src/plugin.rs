@@ -83,7 +83,8 @@ fn hold_inactive(world: &mut vibe_core::World) {
             }
         }
         for (entity, voice) in &output.fading {
-            if !world.is_active(*entity) {
+            // A despawned entity is not active either. Let its tail finish.
+            if world.contains(*entity) && !world.is_active(*entity) {
                 voice.controls.hold(true);
             }
         }

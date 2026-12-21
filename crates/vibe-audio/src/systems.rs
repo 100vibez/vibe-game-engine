@@ -346,7 +346,8 @@ pub(crate) fn play_voices(
 /// finishes, cut the tail permanently.
 fn update_fades(output: &mut AudioOutput, inactive: &Query<Entity, With<Inactive>>) {
     output.fading.retain(|(entity, voice)| {
-        if inactive.get(*entity).is_some() {
+        // A branch held before Input can be despawned before Derive.
+        if voice.controls.held() || inactive.get(*entity).is_some() {
             voice.controls.hold(true);
             voice.player.stop();
             return false;

@@ -1,5 +1,7 @@
 //! The sound output of the engine: the device or an offline mixer, and the voices that play.
 
+mod admission;
+
 use std::collections::{HashMap, HashSet};
 use std::num::NonZero;
 use std::sync::{Arc, Mutex};
@@ -13,7 +15,6 @@ use crate::components::AudioSource;
 use crate::computed::Computed;
 use crate::ended::{Ends, SoundEnd};
 use crate::impacts::ImpactPlaying;
-mod admission;
 use crate::limit::Rank;
 use crate::sounds::Play;
 use crate::synth::random::Random;

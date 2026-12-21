@@ -64,18 +64,16 @@ fn req_audio_021_the_bed_and_the_rumble_keep_their_bands() {
     assert!(band(&rumble, 20., 250.) >= 0.8);
 }
 
-#[test]
-fn req_audio_021_more_drops_give_more_energy_and_none_is_silence() {
+seed_pairs!(req_audio_021_more_drops_give_more_energy_and_none_is_silence);
+fn req_audio_021_more_drops_give_more_energy_and_none_is_silence(seed: u64) {
     // Includes criterion 8 on the same samples as criterion 4.
-    for seed in 1..=20 {
-        let mut previous = -1.;
-        for number in RATES {
-            let mut rain = Rain::new(seed, RATE);
-            let (rms, peak) = measure(|| rain.frame(number));
-            assert!(rms > previous && (number != 0. || rms == 0.));
-            assert!(peak <= 10_f32.powf(-0.05), "{seed} {number} {peak}");
-            previous = rms;
-        }
+    let mut previous = -1.;
+    for number in RATES {
+        let mut rain = Rain::new(seed, RATE);
+        let (rms, peak) = measure(|| rain.frame(number));
+        assert!(rms > previous && (number != 0. || rms == 0.));
+        assert!(peak <= 10_f32.powf(-0.05), "{seed} {number} {peak}");
+        previous = rms;
     }
 }
 

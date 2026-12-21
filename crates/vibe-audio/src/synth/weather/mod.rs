@@ -1,6 +1,35 @@
 //! Continuous stereo weather (ADR-0158). All storage is allocated before mixing.
 use super::{math, random::Random, Filter, FilterMode, Noise, NoiseColour};
 
+// Each seed renders several ten-second clips. Run pairs separately so that
+// one test stays within the CI time limit even when many run at once.
+#[cfg(test)]
+macro_rules! seed_pairs {
+    ($check:ident) => {
+        mod $check {
+            macro_rules! pair {
+                ($name:ident, $first:literal) => {
+                    #[test]
+                    fn $name() {
+                        super::$check($first);
+                        super::$check($first + 1);
+                    }
+                };
+            }
+            pair!(seeds_01_02, 1);
+            pair!(seeds_03_04, 3);
+            pair!(seeds_05_06, 5);
+            pair!(seeds_07_08, 7);
+            pair!(seeds_09_10, 9);
+            pair!(seeds_11_12, 11);
+            pair!(seeds_13_14, 13);
+            pair!(seeds_15_16, 15);
+            pair!(seeds_17_18, 17);
+            pair!(seeds_19_20, 19);
+        }
+    };
+}
+
 mod rain;
 mod wind;
 pub(crate) use rain::Rain;
