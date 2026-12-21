@@ -135,7 +135,7 @@ Integration tests through the offline output, without a sound device, in `crates
 | 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames` |
 | 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit` |
 
-Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 10 orders a pair by the order of `Entity`, generation and then index; it agrees with "index, then generation" while no place of an entity was used again (ADR-0156, "Consequences").
+Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 10's pairs are ordered by the order of `Entity`, generation and then index, because `vibe_core::ecs` gives neither the index nor the generation of an entity; the two orders agree while no place of an entity was used again (ADR-0156, "Consequences").
 
 The ignored test `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` in `impact_landings.rs` writes the box of criterion 7 and the pile of criterion 11 to `target/impacts/` for listening. It needs no device. The demo's use of impacts is step 8 of ADR-0124 (#982), not this requirement.
 
