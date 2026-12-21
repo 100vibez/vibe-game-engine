@@ -279,7 +279,7 @@ resolves at render size first.
 The swapchain uses `Fifo` with vsync and, without vsync, `Immediate`, then `Mailbox`
 (`context/present_mode.rs:15-42`). It allows two frames of latency
 (`desired_maximum_frame_latency = 2`, `context.rs:96-122`). The output is sRGB with 8 bits per
-channel; there is no HDR display output ([post-processing page](record-post.md#display-output)).
+channel; there is no HDR display output ([display page](record-display.md#display-output)).
 
 ## Points for a game's own passes
 
