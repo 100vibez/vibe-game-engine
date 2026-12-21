@@ -43,4 +43,6 @@ Criterion 7 needs a person and a real window, so the status is `Implemented` and
 
 ## Notes
 
+[REQ-INPUT-020](REQ-INPUT-020.md) defines a separate mode for loads. Count only game steps as recording frames. Loading updates consume no step, and the boundary clears held input. The ordinary mode is unchanged.
+
 **As built (#565).** `InputRecorder` of `vibe-input`, with `start`, `stop` and `is_recording`; `stop` gives an `InputRecording`. `InputPlugin` adds it, and its system runs at the start of the phase `Input`, before the clock, which it gives frames of the step with `Clock::set_frame`. `Clock::frame` and `Clock::use_machine` of `vibe-core` let it put the clock back. Which reports are input is `WindowReport::is_input`.

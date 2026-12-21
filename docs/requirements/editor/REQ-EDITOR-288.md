@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-288 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1031, third editor review |
+| Status | Accepted |
+| Source | Issue #1031, third editor review, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1031#issuecomment-7897071079) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -33,7 +33,7 @@ Planned `req_editor_288_*` tests in `crates/vibe-editor/tests/environment.rs`:
 
 ## Notes
 
-At acceptance replace the Sky clause of REQ-EDITOR-270 criterion 2 with “Sky of the first spawned Skybox (Picture and Intensity × always, Illuminance lux and Rotation ° only with a picture assigned, otherwise the physical sky and light source of REQ-EDITOR-288)”. Preserve accessible names `Skybox Picture`, `Skybox Intensity`, `Skybox Illuminance` and `Skybox Rotation` for the respective controls when present. Assert these names and visible units in both modes alongside the existing `environment.rs` checks for Sun angles, `Directional Light Intensity`, `Skybox Intensity` and `Camera Exposure EV100`. Review the `environment_new_scene` snapshot at implementation. Check ADR-0127 at G3.
+Before implementation, replace the Sky clause of REQ-EDITOR-270 criterion 2 with “Sky of the first spawned Skybox (Picture and Intensity × always, Illuminance lux and Rotation ° only with a picture assigned, otherwise the physical sky and light source of REQ-EDITOR-288)”. Preserve accessible names `Skybox Picture`, `Skybox Intensity`, `Skybox Illuminance` and `Skybox Rotation` for the respective controls when present. Assert these names and visible units in both modes alongside the existing `environment.rs` checks for Sun angles, `Directional Light Intensity`, `Skybox Intensity` and `Camera Exposure EV100`. Review the `environment_new_scene` snapshot at implementation. Check ADR-0127 at G3.
 
 This concerns the Environment pane only. #675 owns alignment with HDR pictures. The mode describes the scene setting, not file readiness or a measurement. The fallback in `render/extraction.rs` supplies the renderer's sun without adding an entity. Without that fallback or a scene sun, the built-in source in `render/state/sky.rs` gives no sky light (REQ-RND-048 criterion 5). Check the extracted direction count and illuminance before exposure in both cases. A dark screenshot alone cannot distinguish them.
 

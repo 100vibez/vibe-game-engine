@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-014 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #977; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 3 (study #973) |
+| Status | Accepted |
+| Source | Issue #977; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 3 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/977#issuecomment-7897072561) |
 | Crates | `vibe-engine`, `vibe-audio` |
 
 ## Requirement
@@ -15,11 +15,11 @@ The engine SHALL play an impact for the `ContactImpact` events that the physics 
 - **One hit per pair.** The contacts of one pair within 30 ms of simulated time SHALL be one hit. The hit SHALL be played once, as its loudest contact, when its window closes.
 - **Voices.** Each of the two entities that has a `Surface` whose file is loaded SHALL sound as the hit of REQ-AUDIO-010 on its surface, through the voice of a computed sound (REQ-AUDIO-011). An entity without one SHALL be silent, and so SHALL both entities of a pair that the game voices itself.
 - **Speed.** The speed of the hit SHALL be the impulse through the masses of the bodies that move.
-- **Size.** The size SHALL be that of the entity's collider, kept within the range of its surface.
+- **Size.** The size SHALL be that of the entity's collider, except that a static pool uses the striking collider's size. The size SHALL stay within the range of the sounding surface.
 - **Place.** The voice SHALL be placed at the point of the contact, and heard as a placed sound of the group `Effects`.
-- **Quiet hits.** A hit far quieter than the loudest hit released in the same frame SHALL not be played, as issue #977 asks.
+- **Quiet hits.** A hit far quieter than the loudest hit released in the same physics step SHALL not be played.
 - **The limit.** The voices of impacts SHALL obey the limit on sounds (REQ-AUDIO-012) at a priority below the default of a source, with a level that counts the strength of each voice.
-- **Repeatable.** The hits SHALL depend only on the steps of the physics, not on how the steps fall into frames: which contacts form them, which contact wins, the step in which each is released, and its seed. Which of them are played SHALL follow the frames: the comparison with the loudest of the frame, and the limit of REQ-AUDIO-012 in each frame.
+- **Repeatable.** The physics steps SHALL determine which contacts form each hit, the winner, the release step, the seed and the quiet hits dropped. The voice limit of REQ-AUDIO-012 SHALL still apply per frame.
 
 ## Rationale
 
@@ -38,12 +38,10 @@ The choices that this step has to make, and why:
   - For scale: from a request to the sound, the default buffer takes 36 ms on Linux, the only system measured (`docs/systems/audio.md`, "The buffer of the device").
 - **Steps and frames.** A frame runs zero to eight steps (`FixedTime::max_steps`).
   - **In steps.** The window, the winner, the release and the seed are counted in steps of the physics. In frames, they would change with the rate of the display.
-  - **In frames, as the issue asks.** Issue #977 compares a hit with "the loudest of the frame", and this proposal keeps that: a hit is compared with the loudest hit released in the same frame.
-    - Which hits share a frame changes with the schedule, so which quiet hits are dropped can change too. The limit also decides in each frame (REQ-AUDIO-012).
-    - Criterion 10 says what stays the same and what can change. Comparing within a step instead would make the dropping independent of the frames. That is the owner's choice (Notes).
+  - **Cutoff by step.** Compare hits released in the same physics step. Changing how many steps run in a frame cannot change this comparison. The limit on voices still applies in each frame (criteria 9–10).
 - **Seeds of their own.** The output draws a seed only for a sound that it admits (`AudioOutput::start`), so seeds drawn from it would change with every admission. A hit's seed is made from the seed of the output, its step and its pair instead. It is then the same whatever is admitted around it.
 - **The impulse is the measure** (ADR-0124, "What drives each model", and the maintainer's answer 2). Divided through the masses that move, it becomes the speed that the model takes. A heavy box and a light one at the same speed then sound at the same speed. They do not sound the same, because each sounds at its own size.
-- **A floor sounds at the reference size of its surface.** A static collider does not move as a whole when it is struck, and its extent (a floor of 100 m) says nothing about what rings. The size of every other collider is kept between a quarter and four times the reference size of its surface. That is the range in which REQ-AUDIO-010, criterion 4, keeps the shipped surfaces below −1 dBFS.
+- **A floor sounds at the reference size of its surface.** A static collider does not move as a whole when it is struck, and its extent (a floor of 100 m) says nothing about what rings. A static pool instead sounds at the size of the object striking it (REQ-AUDIO-027). Each size is kept between a quarter and four times the reference size of its surface. That is the range in which REQ-AUDIO-010, criterion 4, keeps the shipped surfaces below −1 dBFS.
 - **A priority below the default.** A pile of boxes makes tens of hits in a second (ADR-0124, "Measurements"). At a priority below the default, the hits use the free voices and give way to every sound of the game that keeps the default priority, music included. They never take a voice from such a sound. Of the hits themselves, the quietest gives way first, as ADR-0124 asks.
 - **The strength counts.** The limit ranks a sound by the gains with which it is heard (`level_of` in `crates/vibe-audio/src/limit.rs`). Both voices of one hit, and two hits at one place, would then tie. The level of a voice of an impact therefore counts its strength.
 
@@ -67,7 +65,7 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
    - Two balls of 1 kg that meet head on at 2 m/s each, without gravity, give a speed within 2 % of 4 m/s.
 4. **The size.** The size of the voice of an entity:
    - for a collider that is dynamic or kinematic, the largest extent of its shape along its own axes, with the scale of the entity: a ball of radius 0.5 m gives 1 m, and a box of 0.4 m with a scale of 2 gives 0.8 m;
-   - for a static collider, the reference size of its surface, whatever its extent.
+   - for a static collider, the reference size of its surface, whatever its extent, except that a static pool uses the striking collider's size under REQ-AUDIO-027 criterion 4.
 
    Each size is kept between a quarter and four times the reference size of its surface. Of two boxes of one surface, of 0.2 and 0.4 m, the larger rings an octave lower (REQ-AUDIO-010, criterion 6).
 5. **The place.** The voices of a hit are placed at the point of its loudest contact and heard from the `AudioListener`, as an `AudioSource` with `spatial`, the default rolloff and distances, in the group `Effects`.
@@ -94,9 +92,9 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
    - Dropped from 2 m, its peak is at least 1.5 times that of the same box dropped from 0.5 m.
    - With restitution 0.5, it gives one hit for each bounce whose impulse goes above the threshold, each quieter than the one before.
    - Two boxes that land on the same floor in the same step give two hits, and the floor sounds in each. The same holds for a ball of the 2D physics.
-8. **Quiet hits.** A hit whose level is more than 40 dB below that of the loudest hit released in the same frame starts no voice.
-   - Of two hits released in one frame at 1 m and at 200 m from the listener, with the same surfaces and speed, only the near one starts.
-   - Released in two frames, both start.
+8. **Quiet hits.** A hit whose level is more than 40 dB below that of the loudest hit released in the same physics step starts no voice.
+   - Of two hits released in one step at 1 m and at 200 m from the listener, with the same surfaces and speed, only the near one starts.
+   - With ample voices, release the hits in adjacent steps. Both start whether the steps run in one frame or two.
 9. **The limit on sounds.**
    - The voices of impacts count in `AudioSettings::max_voices`. They have a priority below the default priority of an `AudioSource` (0), by default −1. Their rank uses their level: of two voices of unequal level, the lower gives way first. The level follows the strength, which depends on the surface, the size and the seed as well as the speed, and stops growing above 15 m/s (REQ-AUDIO-010, criterion 3). Voices of equal rank are treated as in REQ-AUDIO-012.
    - Of the two voices of one hit, the louder takes a voice first. With one voice free, only the louder plays.
@@ -111,7 +109,7 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
     - **What stays the same at other frames.** Two runs with the same steps, with the listener still and only impacts playing, one at frames of 1/30 s and one at frames of 1/60 s, give the same hits: the same pairs, contacts, winners, steps of release, levels, points and seeds.
       - With the output not full and no hit below the cutoff of criterion 8, each voice gives the same samples from its own first sample on.
       - Each voice starts in the frame that runs the step of its release.
-    - **What can change.** Which frame runs a step, and so the time at which a voice starts in the mix, and which hits share a frame. With them can change which quiet hits criterion 8 drops and which voices the limit admits. The whole mix is the same only with the same frames.
+    - **What can change.** Which frame runs a step, when a voice starts in the mix and which voices the limit admits can change. Criterion 8 drops the same hits in either run. The whole mix is the same only with the same frames.
 11. **A pile of 50 boxes.** 50 wood boxes of 0.3 m and 1 kg that ask fall from heights of 1 to 3 m into a pile on the stone floor, with `max_voices` 32. One looped `AudioSource` of the default priority, and one of the group `Music`, play throughout.
     - The output is full: `AudioOutput::voices` reaches 32, and at least one voice of an impact is refused or gives way.
     - `AudioOutput::voices` never exceeds 32.
@@ -134,7 +132,7 @@ The tests drive the fixed step and the frames themselves. They read the hits tha
 | 5 | `req_audio_014_a_hit_is_heard_from_its_point` |
 | 6 | `req_audio_014_contacts_of_a_pair_within_30_ms_are_one_hit`, `req_audio_014_a_hit_starts_when_its_window_closes` |
 | 7 | `req_audio_014_a_box_is_heard_once_per_landing_and_louder_from_higher`, `req_audio_014_two_boxes_on_one_floor_are_two_hits`, `req_audio_014_a_2d_ball_is_heard_once_per_landing` |
-| 8 | `req_audio_014_a_hit_far_below_the_loudest_of_its_frame_is_not_played` |
+| 8 | `req_audio_014_a_hit_far_below_the_loudest_of_its_step_is_not_played` |
 | 9 | `req_audio_014_impacts_give_way_before_the_sounds_of_the_game_and_the_quietest_first`, `req_audio_014_equal_hits_in_one_frame_and_in_two` |
 | 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames` |
 | 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit` |
@@ -151,9 +149,7 @@ The ignored test `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` write
   - how tests read the hits.
 
   ADR-0124 names the public parts of the earlier steps, and its "Public names" leaves the others to the pull request of their step.
-- **For the owner:**
-  - **The window.** The hit is held to the end of its window, for one attack (Rationale). Starting the first contact at once would save up to 30 ms, but it plays a second attack when a louder contact follows. It needs the owner's decision, and this proposal does not take it.
-  - **The cutoff.** Criterion 8 keeps the frame of issue #977. The alternative is to compare a hit with the loudest that began in the same step, so that which quiet hits are dropped does not depend on the frames. The owner chooses; until then this proposal follows the issue.
+- **Decision.** Hold each hit to the end of its 30 ms window for a single attack. Compare levels at the release step so the cutoff is independent of frame rate.
 - **The demo.** #910 (pull request #1144) proposes recorded cues for the demo's box hits, with its own rule for the window, which also holds each hit until its window closes. Criterion 2 lets the demo voice a pair itself: neither collider of a recorded pair is then computed, also a floor with a `Surface`. A box and floor that should sound computed carry no mark.
 - **Footsteps** of a character are #979 (step 5), from `CharacterState`, not from the contacts of the physics. #979 decides whether a character's collider also asks for impacts, and can use the mark of criterion 2.
 - REQ-PHYS-032 sends contacts of one pair close in time as separate events. Its Notes leave merging them to the sound, which criterion 6 does.

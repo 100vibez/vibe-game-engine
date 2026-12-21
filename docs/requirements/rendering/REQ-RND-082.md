@@ -5,8 +5,8 @@
 | ID | REQ-RND-082 |
 | Area | Rendering |
 | Priority | Low |
-| Status | Proposed |
-| Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145 |
+| Status | Accepted |
+| Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/705#issuecomment-7897071976) |
 | Crates | `vibe-renderer` |
 
 ## Requirement
@@ -26,7 +26,7 @@ When a surface looks wrong, the first question is whether its material or its li
 2. **Holes and transparency.** The view draws what the frame draws, with the kind of each surface (opaque, with holes, or transparent):
    - A surface with holes (an alpha cutoff) has them at the same pixels as in the picture. What is behind a hole is seen.
    - With transparent objects drawn (`Transparent::SortedBlended`), each transparent surface is blended with its base colour and its alpha over what is behind it, in the order of the picture, also where several overlap. With `Transparent::None`, the setting of a 2D frame (`RenderConfig::for_2d`), they are not drawn, as in the picture.
-   - Glass that lets light through (REQ-RND-081, if accepted) keeps its coverage as REQ-RND-011 and REQ-RND-081, criterion 2, give it: its holes pass what is behind, and a blended pane is blended with its base colour and alpha as any transparent surface. Only the light that passes through the pane by transmission is left out, as that is light.
+   - Glass that lets light through (REQ-RND-081) keeps its coverage as REQ-RND-011 and REQ-RND-081, criterion 2, give it: its holes pass what is behind, and a blended pane is blended with its base colour and alpha as any transparent surface. Only the light that passes through the pane by transmission is left out, as that is light.
    - Sprites show the colours of their pictures (REQ-RND-044, criterion 1), and texts in the world their colour, in the order and with the depth test of the picture.
 3. **Where nothing is drawn.** Where no surface is drawn, the view shows one flat colour, the same in every scene and with every setting. The colour is chosen at G3.
 4. **The same places.** What is shown is at the same place of the screen as in the picture (REQ-RND-007), with perspective and orthographic cameras, at every render size, and with the fixed view of a game (ADR-0077; for pixel art, ADR-0043). The same objects are drawn as in the picture.
@@ -58,6 +58,4 @@ Left to G3:
 - whether `DebugVisualization` gets a new value, which is a change of public API and needs an accepted decision record;
 - whether the view is a technique under ADR-0005. It does not define a part of the picture of a game.
 
-Questions for the maintainer:
-- Should the glow of a material be added, so that a lamp's shade shows its colour? Criterion 1 leaves it out, as it is light.
-- Should the background of criterion 3 be the background of a frame without a surface, which a game chooses? Criterion 3 keeps it the same in every scene, so that colours compare across scenes.
+The maintainer chose Unlit without emissive glow and with a fixed background so colours can be compared across scenes.

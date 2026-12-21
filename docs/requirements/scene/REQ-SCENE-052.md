@@ -5,8 +5,8 @@
 | ID | REQ-SCENE-052 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #714 |
+| Status | Accepted |
+| Source | Issue #714, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/714#issuecomment-7897067484) |
 | Crates | `vibe-engine` |
 
 ## Requirement
@@ -38,4 +38,4 @@ Planned windowless tests in `crates/vibe-engine/tests/world_retry.rs`, each for 
 
 ## Notes
 
-At acceptance reconcile [REQ-SCENE-037](REQ-SCENE-037.md) criteria 10–11 and its no-retry note, and the layer and readiness notes of [REQ-SCENE-038](REQ-SCENE-038.md). Retain [REQ-SCENE-039](REQ-SCENE-039.md) loading rules and [REQ-SCENE-041](REQ-SCENE-041.md) memory bounds. Retrying does not replace the pack, reopen the always loaded part or retry a text scene. Design review determines the public interface and how to distinguish refusal reasons. Implementation must update the descriptions of `Worlds` and `CellState::Failed` that rule out retries.
+Before implementation, reconcile [REQ-SCENE-037](REQ-SCENE-037.md) criteria 10–11 and its no-retry note, and the layer and readiness notes of [REQ-SCENE-038](REQ-SCENE-038.md). Retain [REQ-SCENE-039](REQ-SCENE-039.md) loading rules and [REQ-SCENE-041](REQ-SCENE-041.md) memory bounds. Retrying does not replace the pack, reopen the always loaded part or retry a text scene. Design review determines the public interface and how to distinguish refusal reasons. Implementation must update the descriptions of `Worlds` and `CellState::Failed` that rule out retries.

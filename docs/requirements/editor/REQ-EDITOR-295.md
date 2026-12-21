@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-295 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1008; ADR-0130, option 1.2 in its second form |
+| Status | Accepted |
+| Source | Issue #1008; ADR-0130, option 1.2 in its second form, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1008#issuecomment-7897071645) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -40,7 +40,7 @@ Today, while the editor has the input during Play, the Viewport shows the tools 
    - Moving the camera sends the game only the camera. It sends no edit of the scene and no input to the game.
 4. **The tools.** The tools, the outline of the selection, the gizmo and picking of REQ-EDITOR-273 work on the frames drawn from the editor's camera, with the view that came with each frame. A frame drawn from the game's camera is still treated with its own view: the switch mixes no frame with the other camera's view. While the game's camera is shown, the Viewport is as REQ-EDITOR-273 says, without Focus.
    - A switch during a drag of a handle ends the drag where it is, as one undo step, as giving the input to the game does (REQ-EDITOR-273, criterion 2).
-5. **Saying which camera.** While the game plays in the Viewport, the input indicator (REQ-EDITOR-253, and REQ-EDITOR-278 if accepted) also says which camera the frame shown was drawn from, "Game camera" or "Editor camera", with the camera keys.
+5. **Saying which camera.** While the game plays in the Viewport, the input indicator (REQ-EDITOR-253, and REQ-EDITOR-278) also says which camera the frame shown was drawn from, "Game camera" or "Editor camera", with the camera keys.
    - The label follows the frame shown, not the request: after a switch it changes with the first frame drawn from the other camera.
    - Where REQ-EDITOR-278 shortens the strip for lack of room, the camera's name and its button go first, before the strip reaches its icon-only state at 24 usable points (REQ-EDITOR-278, criterion 2). The input's own icon and key cap then keep the room that they have without this requirement.
    - Even when the name and button are not shown, the indicator's accessible label still says which camera is shown and names the camera keys, and the camera keys still switch.
@@ -60,7 +60,7 @@ Today, while the editor has the input during Play, the Viewport shows the tools 
    - Keys reach the game as before.
    - G3 chooses how frames are matched to the change of camera that they follow.
 7. **Restart Scene.** Restart Scene (REQ-EDITOR-268) keeps the camera that is shown. The game's world starts again, but the editor's camera stays where it was.
-8. **The scene's own view.** The editor's camera in Play neither reads nor changes the view of the scene in the Viewport, which Stop shows as before Play. That view is the one of REQ-EDITOR-282, if accepted.
+8. **The scene's own view.** The editor's camera in Play neither reads nor changes the view of the scene in the Viewport, which Stop shows as before Play. That view is the one of REQ-EDITOR-282.
 9. **Where there is no switch.** With "Play in a Window" (REQ-EDITOR-250) there is no button and the camera keys do nothing. A game that does not speak the version of the channel with the camera is refused, as every older game is.
 10. **A new size.** A new size of the Viewport keeps the editor's camera where it is, with the aspect of the picture that the game draws: the Viewport's, or that of the game's fixed view (ADR-0077; for pixel art, ADR-0043), which a new size of the pane does not change. This holds with frames through a file and with shared frames (REQ-EDITOR-256, REQ-EDITOR-291), and across a fallback from shared frames to a file.
 
@@ -87,11 +87,11 @@ The tests run with frames through a file on every system. With IOSurfaces on mac
 
 The game's side is REQ-CORE-031.
 
-At acceptance, these amendments are made explicitly:
+The following amendments are pending before implementation.
 
 - REQ-EDITOR-251: the editor sends the buttons to the game, except a press, and its release, held back by criterion 6 of this requirement.
 - REQ-EDITOR-273, criterion 2: "(not Focus or the choices of the view)" holds while the game's camera is shown. While the editor's camera is shown, Focus and the camera controls work, and Q, W, E and R choose no tool while the right button flies the camera (REQ-EDITOR-142, criterion 2).
 - The preference joins the list of REQ-EDITOR-252.
-- If REQ-EDITOR-278 (#1096) is accepted first, criterion 5 is placed in its strip. If REQ-EDITOR-282 (#748) is accepted first, criterion 8 names it as it stands.
+- Place criterion 5 in the strip of Verified REQ-EDITOR-278 (#1096). Criterion 8 preserves the scene view of REQ-EDITOR-282 (#748).
 
 Left to G3: the message that carries the camera, how often it is sent while the camera moves, the version of the channel, and the place of the button.

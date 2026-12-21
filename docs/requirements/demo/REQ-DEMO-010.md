@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-010 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)) |
+| Status | Accepted |
+| Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/912#issuecomment-7897068020) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -40,7 +40,7 @@ The thresholds below come from the issue, with margins over the first measuremen
 
 | Criterion | Test or check |
 |---|---|
-| 1 | `demo/game/tests/levels.rs` reads `Tower.vscene`. For each stage that needs a stack, it bounds the best launch from every support that can be reached before the climb, without the ledge, with up to N − 1 boxes on it. Each moving platform is taken at the highest and nearest points of its travel. The bound uses the jump height, the step height, the size of the collider and the reach of the player's controller, and the test checks that it falls short of the ledge. It also counts the boxes. The recording of REQ-DEMO-011 criterion 4 shows that N boxes succeed |
+| 1 | `demo/game/tests/levels.rs` reads `Tower.vscene`. For each stage that needs a stack, it bounds the best launch from every support that can be reached before the climb, without the ledge, with up to N − 1 boxes on it. Check every possible launch position along each moving platform’s full route. The bound uses the jump height, the step height, the size of the collider and the reach of the player's controller, and the test checks that it falls short of the ledge. It also counts the boxes. The recording of REQ-DEMO-011 criterion 4 shows that N boxes succeed |
 | 2 | `levels.rs` checks that no box starts on another |
 | 3, 5, 6 | `req_demo_010_*` in `demo/game/tests/pieces.rs`: a stack placed in code |
 | 4, 5, 6 | `req_demo_010_*` in `demo/game/tests/pieces.rs`: five releases of the demo player's own carry |
@@ -50,6 +50,8 @@ All the tests in `pieces.rs` record the largest move and turn of each box, and o
 The recording of [REQ-DEMO-011](REQ-DEMO-011.md) criterion 4 builds a stack and climbs it in play.
 
 ## Notes
+
+The bound covers the full route, including launches between stops.
 
 **Where the thresholds come from:**
 

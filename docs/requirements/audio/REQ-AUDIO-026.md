@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-026 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973) |
+| Status | Accepted |
+| Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/979#issuecomment-7897066435) |
 | Crates | `vibe-engine`, `vibe-audio` |
 
 ## Requirement
@@ -32,7 +32,7 @@ The choices of this proposal, and why:
 - **Silent, not delayed.** A file that is still loading, missing or wrong gives a silent step. The walk goes on, and the next step on a loaded surface sounds at its place in the stride. A step that waited for its file would sound out of time.
 - **The ground of the step.** A character that walks from gravel onto a wooden floor changes its sound at the first step on the floor, not at the next landing.
 - **At the character.** The controller does not give the point under the foot. The step is placed at the character's position after its fixed step. A listener on the character, as in a game in the first person, hears it from the middle. A listener elsewhere hears where the character walks.
-- **A priority below the default.** A crowd of characters can take many voices. At −1, steps use the free voices and give way to every sound that keeps the default priority. This is the priority that REQ-AUDIO-014 (proposed) gives impacts.
+- **A priority below the default.** A crowd of characters can take many voices. At −1, steps use the free voices and give way to every sound that keeps the default priority. This is the priority that REQ-AUDIO-014 gives impacts.
 
 ## Acceptance criteria
 
@@ -92,6 +92,6 @@ The ignored test `req_audio_026_walks_are_written_as_wav_files` writes, for list
   - how a game changes the priority, the volume and the distances of steps;
   - how tests read the voices of steps.
 - **A game that plays its own steps** does not give its character the component of REQ-AUDIO-025.
-- **Impacts of the character.** Steps do not come from the contacts of the physics. The controller makes its character's collider see every kind of pair (`CHARACTER_PAIRS` in `movement.rs`). A pair sends a `ContactImpact` when either of its colliders has `impact_events` and the impulse between them first goes above the threshold (REQ-PHYS-032, `crates/vibe-physics/src/events.rs`). A ground that asks for impacts can therefore send them for the character too. This requirement neither needs nor checks that. A game that wants only steps from its character can mark the character as voiced by the game, which silences every pair it is part of (REQ-AUDIO-014, criterion 2, proposed).
-- **Depends on** REQ-AUDIO-024 and REQ-AUDIO-025. Issue #979 also depends on #977, whose REQ-AUDIO-014 is proposed. This requirement uses only what is on `develop`: the voice of a computed sound, the limit and `Surface`.
+- **Impacts of the character.** Steps do not come from the contacts of the physics. The controller makes its character's collider see every kind of pair (`CHARACTER_PAIRS` in `movement.rs`). A pair sends a `ContactImpact` when either of its colliders has `impact_events` and the impulse between them first goes above the threshold (REQ-PHYS-032, `crates/vibe-physics/src/events.rs`). A ground that asks for impacts can therefore send them for the character too. This requirement neither needs nor checks that. A game that wants only steps from its character can mark the character as voiced by the game, which silences every pair it is part of (REQ-AUDIO-014, criterion 2).
+- **Depends on** REQ-AUDIO-024 and REQ-AUDIO-025. Issue #979 also depends on #977, whose REQ-AUDIO-014 is Accepted. This requirement uses only what is on `develop`: the voice of a computed sound, the limit and `Surface`.
 - **The demo's use of steps** is step 8 of ADR-0124 (#982), not this requirement.

@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-284 |
 | Area | Editor |
 | Priority | Low |
-| Status | Proposed |
-| Source | Issue #782, left from #753 (pull request #781) |
+| Status | Accepted |
+| Source | Issue #782, left from #753 (pull request #781), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/782#issuecomment-7897067086) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -63,7 +63,7 @@ The following `req_editor_284_*` tests are planned.
 
 ## Notes
 
-At acceptance, amend the following:
+Before implementation, amend the following:
 
 - [REQ-EDITOR-150](REQ-EDITOR-150.md), criterion 2, to read: "from the left, a spinner, the stage in Small text, what the task works on when it reports something (secondary text, cut with … and whole in its tooltip), the units as `112 / 240` in Mono, a bar of 140 points full to the share of the task…". The rest is unchanged. "The share of the units done" becomes "the share of the task", which is the units' share for every task except Import (this requirement).
 - [REQ-EDITOR-151](REQ-EDITOR-151.md), criterion 2, for the share of an import.

@@ -42,6 +42,6 @@ What a value of 1 means depends on the program that wrote the file. The specific
 
 ## Notes
 
-The glass of the lamps of Poly Haven uses `KHR_materials_transmission`, which the engine does not read: their glass is drawn opaque and hides the bulb. Criterion 6 is therefore inspected with the glass made clear by an alpha of 0.2. Transmission is issue #820.
+The earlier inspection of criterion 6 used an alpha of 0.2 to make the glass clear. Under [REQ-RND-081](REQ-RND-081.md), repeat it at EV100 8.5 with the original industrial wall lamp, without a substitute bulb or an alpha override. The luminance rules stay the same.
 
 The lights of a file (`KHR_lights_punctual`) are not read. If they are, those of the exporter of Blender are already in lux and candela, with the same 683 lm/W.

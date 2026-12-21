@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-283 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1034, third editor review, `docs/editor/design.md` (Inspector) |
+| Status | Accepted |
+| Source | Issue #1034, third editor review, `docs/editor/design.md` (Inspector), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1034#issuecomment-7897070424) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -35,6 +35,8 @@ Planned tests in `crates/vibe-editor` with the prefix `req_editor_283_`:
 
 ## Notes
 
-Keep REQ-EDITOR-074 criterion 3 and REQ-EDITOR-121 criterion 4. At acceptance correct the picker inspection path in REQ-EDITOR-074 from `crates/vibe-editor/src/shell/inspector/kinds.rs` to `crates/vibe-editor/src/shell/inspector/axes.rs`. Its test path `crates/vibe-editor/tests/game_components/kinds.rs` remains valid. Existing inline channel fields still clamp input as tested by `req_editor_074_a_colour_has_a_picker_and_parts_from_0_to_1`. Confirm the proposed sRGB convention for game-defined colours and the out-of-range policy before acceptance. No scene format or renderer change is proposed.
+The maintainer accepted the sRGB convention for game-defined colours and the out-of-range policy as written. Keep the RGB values when alpha is zero.
+
+Keep REQ-EDITOR-074 criterion 3 and REQ-EDITOR-121 criterion 4. Before implementation, correct the picker inspection path in REQ-EDITOR-074 from `crates/vibe-editor/src/shell/inspector/kinds.rs` to `crates/vibe-editor/src/shell/inspector/axes.rs`. Its test path `crates/vibe-editor/tests/game_components/kinds.rs` remains valid. Existing inline channel fields still clamp input as tested by `req_editor_074_a_colour_has_a_picker_and_parts_from_0_to_1`. No scene format or renderer change is proposed.
 
 The current swatch converts to premultiplied RGBA and back in `axes.rs` (lines 221 and 251 at `7e714a48`). At zero alpha the product alone cannot recover the original RGB. The design stage must address this risk and avoid rounding untouched channels.

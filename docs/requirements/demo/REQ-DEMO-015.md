@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-015 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)) |
+| Status | Accepted |
+| Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/911#issuecomment-7897068969) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -71,6 +71,6 @@ The checks marked "headless" run without a window, a GPU or fetched content: the
 
 **Not decided here:** where the plates and the door are, how far apart, and the speed and offset of the door. The level chooses them, and criteria 2 and 4 say what they have to give.
 
-**A plate and an inactive body.** REQ-CORE-028 (proposed under #908) notes that a pressure plate in #911 must ignore an occupant that is turned off. Nothing on the Archive's plates is turned off by this requirement. If the level turns off an entity that can rest on a plate, the plate follows the decision of #908.
+**A plate and an inactive body.** REQ-CORE-028 (#908) notes that a pressure plate in #911 must ignore an occupant that is turned off. Nothing on the Archive's plates is turned off by this requirement. If the level turns off an entity that can rest on a plate, the plate follows the decision of #908.
 
 **Related.** The lever behind the door is [REQ-DEMO-014](REQ-DEMO-014.md).

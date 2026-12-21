@@ -5,8 +5,8 @@
 | ID | REQ-CORE-029 |
 | Area | Core |
 | Priority | High |
-| Status | Proposed |
-| Source | Issue #861; ADR-0076, step 4 |
+| Status | Accepted |
+| Source | Issue #861; ADR-0076, step 4, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/861#issuecomment-7897066130) |
 | Crates | `vibe-engine` |
 
 ## Requirement
@@ -105,4 +105,4 @@ Issue #1008 also adds to the channel: a camera of the editor's for the game's fr
 
 The crates that the code needs, `ash` among them, are in `Cargo.lock` through `wgpu-hal`. Making them dependencies of `vibe-engine` is an issue of its own, as #903 was for macOS.
 
-At acceptance, the Notes of REQ-CORE-020 ("Windows and Linux keep frames through a file until step 4") and the last consequence of ADR-0137 point to this requirement and REQ-CORE-030.
+Before implementation, update the Notes of REQ-CORE-020 ("Windows and Linux keep frames through a file until step 4") and the last consequence of ADR-0137 to point to this requirement and REQ-CORE-030.

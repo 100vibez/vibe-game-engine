@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-025 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973) |
+| Status | Accepted |
+| Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/979#issuecomment-7897066435) |
 | Crates | `vibe-engine`, `vibe-audio` |
 
 ## Requirement
@@ -38,7 +38,7 @@ The choices of this proposal, and why:
   - A step of a game cannot come before the fixed step that causes it, so it is only delayed, by 0 to 12 ms.
   - The study has no landing. Both feet with a short gap between them is new here.
 - **A delay inside the voice.** The voice of a step starts in the frame that runs its fixed step, as any sound that a system starts in that frame. Its delay is silence at the start of the voice. Both feet of a landing can therefore start in the frame of the landing, 30 to 60 ms apart, and the limit decides on both in that frame.
-- **Steps, not frames.** As for impacts (REQ-AUDIO-014, proposed), the controller moves in fixed steps, so counting steps in them makes them repeatable at any rate of the display.
+- **Steps, not frames.** As for impacts (REQ-AUDIO-014), the controller moves in fixed steps, so counting steps in them makes them repeatable at any rate of the display.
 
 ## Acceptance criteria
 

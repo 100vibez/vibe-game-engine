@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-022 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #978; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 4 (study #973) |
+| Status | Accepted |
+| Source | Issue #978; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 4 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/978#issuecomment-7897072885) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
 ## Requirement
@@ -38,7 +38,7 @@ The figures of `air.py`, for a strength g from 0 to 1:
 | Sides | One curve of strength, the right side 0.35 s behind the left; independent noise on each side |
 
 `air.py` has no speed in m/s: its strength is a number from 0 to 1, around a fixed mean of 0.38 with fixed gusts. Issue #978 asks for a speed and a gustiness that the game sets.
-- **The speed.** This proposal maps the speed to a base strength b = min(speed / 20 m/s, 1). 20 m/s is within force 8 of the Beaufort scale of the World Meteorological Organization, a gale of 17.2 to 20.7 m/s. The full strength is the owner's choice (Notes).
+- **The speed.** The model maps the speed to a base strength b = min(speed / 20 m/s, 1). 20 m/s is within force 8 of the Beaufort scale of the World Meteorological Organization, a gale of 17.2 to 20.7 m/s.
 - **The gusts.** They keep `air.py`'s curves and its depth relative to its mean, (0.28 × swell + 0.34 × gusts) / 0.38, scaled by b and by the gustiness k:
   - s = b × (1 + k × (0.28 × swell + 0.34 × gusts) / 0.38), kept from 0 to 1.
   - A wind of 0 m/s therefore has no gusts and is silent, which a game that turns the wind off needs.
@@ -55,7 +55,7 @@ The tests render the voice at 48 kHz without a sound device, with the seeds 1 to
 - **Thresholds.** Those marked (proposed) are chosen by this proposal, not taken from the study.
 
 1. **The strength and its gusts.**
-   - With a gustiness of 0, the strength is constant at b.
+   - With a gustiness of 0, the strength is constant at b. The base strength rises in a straight line from 0 at 0 m/s to 1 at 20 m/s and stays at 1 above that speed.
    - With a gustiness of k, the strength follows the formula of the Rationale, with `air.py`'s swell of 0.12 random points a second and gusts of 0.5, each joined as in `air.py`.
    - At 5 m/s (b = 0.25), where the strength is never cut, the standard deviation of the strength over 120 s at k = 0.25 is half that at k = 0.5, within 5 % (proposed).
    - Most of the movement of the strength is slow. Take the strength 100 times a second over 600 s at 10 m/s and k = 1, and remove its mean. Estimate its spectrum by Welch's method, with windows of Hann of 4,096 points (about 41 s, bins of 0.024 Hz), half overlapping, leaving out the bin at 0 Hz. At least 90 % of the power is below 1 Hz (proposed).
@@ -120,10 +120,7 @@ The tests render the voice at 48 kHz without a sound device, with the seeds 1 to
   - the names of the component and of its fields (ADR-0124 proposes `WindSound { speed, gustiness }`);
   - where the model lives;
   - how a test reads the strength and the layers.
-- **For the owner:**
-  - **The full strength,** 20 m/s here, maps the game's speed to the prototype's strength.
-  - **The curve of the prototype.** `air.py` raised its strength to the power 1.4 and kept it above 0.03. Here the strength is in a straight line with the speed, with gusts in proportion to it, and 0 m/s is silence.
-  - **The gusts.** The study's notes found them slower than the name says. Faster gusts are a change of the model, to be tuned by ear against its first version, as ADR-0124's verdict says of every model.
+- **Decision.** Base strength reaches 1 at 20 m/s along a straight line from silence at zero. Tune gusts by ear later against the first version.
 - **The other requirements.** How the values reach the voice while it plays, and how they glide, is REQ-AUDIO-023. Rain is REQ-AUDIO-021.
 - **The demo.** #910 (pull request #1144) proposes recorded wind throughout the Tower of the demo. Whether the demo plays that recording or this model is for #910 and for step 8 of ADR-0124 (#982); a level that played both would hear wind twice.
 - **Where wind is heard.** It is heard from everywhere, not from a place. As a voice, it counts in the limit on sounds (REQ-AUDIO-012) at the priority of its source.

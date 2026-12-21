@@ -5,8 +5,8 @@
 | ID | REQ-RND-083 |
 | Area | Rendering |
 | Priority | Low |
-| Status | Proposed |
-| Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145 |
+| Status | Accepted |
+| Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/705#issuecomment-7897071976) |
 | Crates | `vibe-renderer` |
 
 ## Requirement

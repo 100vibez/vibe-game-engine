@@ -5,8 +5,8 @@
 | ID | REQ-SCENE-053 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #715; REQ-SCENE-037, which left it to later work |
+| Status | Accepted |
+| Source | Issue #715; REQ-SCENE-037, which left it to later work, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/715#issuecomment-7897073561) |
 | Crates | `vibe-engine` |
 
 ## Requirement
@@ -21,12 +21,12 @@ So a game whose first level is a world needs a startup system of its own to open
 
 ## Acceptance criteria
 
-1. `Game::world(path)` names a world by the path of its text scene, as `Worlds::open` does. `Game::world_with_layers(path, layers)` names it with the layers of those names on from the start, as `Worlds::open_with_layers` does.
+1. `Game::world(path)` names a world by the path of its text scene, as `Worlds::open` does.
 2. The world is the first request of `Worlds`. `Worlds::initial()` gives it, from the first startup system on. It is `None` for a game that names no world.
 3. Every startup system of the game finds the request in the state `Waiting` and no entity of the world. This holds with a pack and without one.
-4. From the first frame on, the world is opened as if the first startup system had called `Worlds::open` with the same path and layers. Frame by frame, the game has the same entities, the same state of the request, the same cells and the same answer of `Worlds::is_ready`. With a pack, the always loaded part arrives over frames as REQ-SCENE-039 has it. Without a pack, the text scene is spawned whole in the first frame, before the systems of the game.
+4. From the first frame on, the world is opened as if the first startup system had called `Worlds::open` with the same path. Frame by frame, the game has the same entities, the same state of the request, the same cells and the same answer of `Worlds::is_ready`. With a pack, the always loaded part arrives over frames as REQ-SCENE-039 has it. Without a pack, the text scene is spawned whole in the first frame, before the systems of the game.
 5. A world that cannot be opened makes the request `Failed` with the error. In the frame in which that happens, and before the systems of the game run, the engine inserts `InitialSceneError` with the same error. The error is written to the log once. Nothing of the world is in the running world.
-6. A game has one first scene or world. Of `Game::scene`, `Game::scene_embedded`, `Game::scene_document`, `Game::world`, `Game::world_with_layers`, and `Game::project` with a project that names a start scene, the one that is called last sets what the game starts with. A game that starts with a world has no initial scene: `Scenes::initial()` is `None`, and nothing is loaded before the startup systems.
+6. A game has one first scene or world. Of `Game::scene`, `Game::scene_embedded`, `Game::scene_document`, `Game::world`, and `Game::project` with a project that names a start scene, the one that is called last sets what the game starts with. A game that starts with a world has no initial scene: `Scenes::initial()` is `None`, and nothing is loaded before the startup systems.
 7. With `VIBE_START_SCENE` naming a scene file, the game starts on that scene as REQ-ASSET-023 has it, and opens no world. `Worlds::initial()` is then `None`.
 8. A system of the game closes the world with `Worlds::close`, as any world is closed. `Scenes::change_to` does not close it (REQ-SCENE-037).
 
@@ -36,7 +36,7 @@ Tests named `req_scene_053_*`. Those of criteria 1 to 6 and 8 are in a new file,
 
 - what a startup system records of the request, of `Worlds::initial()` and of the entities, with a pack and without one (criteria 2 and 3);
 - the world after each frame, with a budget of zero, compared frame by frame with the same game that opens the world from its first startup system (criterion 4);
-- a world with a layer on from the start (criterion 1);
+- the path passed to `Game::world` and the world it opens (criterion 1);
 - a world that the pack does not have, and a text scene that is missing, with `InitialSceneError` read in each frame and the log collected as `req_scene_025_a_failed_load_is_written_to_the_log_once` collects it (criterion 5);
 - calls of the builder in both orders (criterion 6);
 - a system that closes the world, and one that changes the scene (criterion 8).
@@ -52,11 +52,11 @@ The test of criterion 7 is in the tests module of `crates/vibe-engine/src/game/s
 
 A game finds what it needs in its systems once `Worlds::state(initial)` is `Open`, or once `Worlds::is_ready(initial)` is true for the cells around its load points. A startup system can spawn the load points, and the cells near them are asked for from the frame in which the world is open (REQ-SCENE-039). REQ-SCENE-008 is unchanged: it is about an initial scene, and a game that starts with a world has none.
 
-The alternative that was looked at is to load the always loaded part whole before the startup systems, with a pack too. It is listed for the maintainer. It gives the startup systems what REQ-SCENE-008 gives them for a scene, and it brings back the stop at the start.
+The maintainer chose startup systems that see the waiting request and no world entities, avoiding a synchronous load of the always-loaded part.
 
 **Where a failure is reported** (criterion 5) is `InitialSceneError`, the resource of a failed first scene. Its field `error` is an `Arc<SceneError>`, the same type that `WorldState::Failed` holds. A game that looks for it finds the failure of what it started with, scene or world. With a pack the failure can come some frames after the start, when the thread has read the header. Without a pack it comes in the first frame. In both cases it comes after the startup systems, unlike REQ-SCENE-008, criterion 5, for a scene.
 
-**The names** `Game::world`, `Game::world_with_layers` and `Worlds::initial` follow `Game::scene`, `Worlds::open_with_layers` and `Scenes::initial`. They are listed in the pull request for the maintainer. The issue asks for a world; `Game::world_with_layers`, a world with layers on from the start, goes beyond that and is listed as optional. Without it, a startup system turns the layers on (REQ-SCENE-038).
+**The names.** The entry points are `Game::world` and `Worlds::initial`. A startup system can turn layers on (REQ-SCENE-038).
 
 **A cell that fails** in the world that the game starts with is a failed cell as REQ-SCENE-037 has it. It does not insert `InitialSceneError`, which is about the request of the world. That a failed cell is tried again is issue #714.
 

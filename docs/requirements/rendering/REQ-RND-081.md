@@ -5,8 +5,8 @@
 | ID | REQ-RND-081 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #820, found in #795 |
+| Status | Accepted |
+| Source | Issue #820, found in #795, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/820#issuecomment-7897072286) |
 | Crates | `vibe-assets`, `vibe-engine`, `vibe-renderer` |
 
 ## Requirement
@@ -37,6 +37,6 @@ Planned tests, using generated models without downloads.
 
 ## Notes
 
-The future acceptance PR for #820 must include a separately reviewed amendment to the statement and criteria 1–2 of Verified REQ-RND-011, returning it to Accepted pending new verification. Its criterion 1 requires the hanging lamp’s `OPAQUE` glass to hide the bulb, contradicting criterion 2 here. Preserve that promise for zero transmission and distinguish coverage from transmitted light for glass. Reconcile the inspection note of REQ-RND-059, which uses alpha 0.2 today. No existing verification is extended by this proposal.
+The [decision on #820](https://github.com/100vibez/vibe-game-engine/issues/820#issuecomment-7897072286) changes REQ-RND-011 criteria 1–2 to distinguish coverage from transmission. Its `BLEND` rule stays unchanged, and REQ-RND-059 criterion 6 is checked again with the original lamp.
 
 Scope is direct viewing of thin panes. The normal-incidence check accounts for the light entering a dielectric (`surface_energy` in `crates/vibe-renderer/src/shaders/surface/shared.wgsl`). The 0.04 approximation does not prescribe a constant reflectance at other angles or roughnesses. G3 must address coloured blending, depth, texture availability and the interaction with metallic and rough surfaces. No promise of refraction, volume absorption, transmitted shadows, new indirect lighting or correct sorting of intersecting triangles. Preserve the material text fallback and round trip of #462 and REQ-SCENE-027. No new scene field is required here. Keep the demo's separate glow shapes and lights and #1141's pictures intact pending a separate visual review.

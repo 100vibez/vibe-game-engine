@@ -5,8 +5,8 @@
 | ID | REQ-SCENE-054 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #713, [removal measurements](https://github.com/100vibez/vibe-game-engine/issues/713#issuecomment-7894293803) |
+| Status | Accepted |
+| Source | Issue #713, [removal measurements](https://github.com/100vibez/vibe-game-engine/issues/713#issuecomment-7894293803), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/713#issuecomment-7897073864) |
 | Crates | `vibe-engine`, `vibe-scene` |
 
 ## Requirement
@@ -52,10 +52,10 @@ Repeat the paired release measurement on #713 as supporting evidence. Report pla
 
 ## Notes
 
-A packed world already has a waiting phase. Waiting for the old opening to close preserves that contract. A foreground scene load promises a result by the next frame, so games choosing gradual removal should wait for `Removed` before asking to load the same scene again.
+A packed world waits for the previous opening to close before reopening. Do not reload the same scene until gradual removal reports `Removed`.
 
-At acceptance amend REQ-SCENE-037 criteria 4–6, 10 and 13 for removal and reopening, REQ-SCENE-039 criteria 3, 5 and 9 and REQ-SCENE-044 criteria 3 and 4 for shared progress. The zero-budget placement examples apply when only placement is ready. Extend REQ-SCENE-025 criterion 5 and REQ-SCENE-045 criteria 3, 5 and 7 for voluntary removal and handover. Update one-frame removal notes and return changed verified requirements to Accepted for fresh verification.
+Before implementation, amend REQ-SCENE-037 criteria 4–6, 10 and 13 for removal and reopening, REQ-SCENE-039 criteria 3, 5 and 9 and REQ-SCENE-044 criteria 3 and 4 for shared progress. The zero-budget placement examples apply when only placement is ready. Extend REQ-SCENE-025 criterion 5 and REQ-SCENE-045 criteria 3, 5 and 7 for voluntary removal and handover. Update one-frame removal notes and return changed verified requirements to Accepted for fresh verification.
 
-Keep REQ-SCENE-038 criterion 5 tied to wanted cells. If REQ-SCENE-052 proceeds, its criterion 3 excludes closing worlds and its criterion 6 requires all units and IDs gone once removal completes. The first world of proposed REQ-SCENE-053 follows the same close rule. At design review settle public states and the opt-in call. Update the documentation of `WorldState`, `CellState`, `SceneState` and `WorldLoadSettings::budget` with implementation.
+Keep REQ-SCENE-038 criterion 5 tied to wanted cells. Apply REQ-SCENE-052 criteria 3 and 6 to gradual removal as follows. Treat a closing world as no longer open for retries. A dropped attempt must leave no units or IDs once removal completes. The first world of REQ-SCENE-053 follows the same close rule. At design review settle public states and the opt-in call. Update the documentation of `WorldState`, `CellState`, `SceneState` and `WorldLoadSettings::budget` with implementation.
 
 Layer switch-off, atomic handover, immediate scene removal, failure rollback and direct `SceneSpawner::despawn` stay outside the allowance. The measurement covered fixed colliders, one resident shared model and one offscreen machine.

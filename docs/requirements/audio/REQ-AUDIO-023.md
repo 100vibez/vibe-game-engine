@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-023 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #978; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), decision, point 6 (study #973) |
+| Status | Accepted |
+| Source | Issue #978; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), decision, point 6 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/978#issuecomment-7897072885) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
 ## Requirement
@@ -98,4 +98,4 @@ The tests render through the offline output, at 48 kHz in buffers of 512 frames,
   - how the values of one frame are kept together;
   - how a test reads the glided values and the gain;
   - the form of the glide within criteria 2 and 3.
-- **Scope.** This requirement covers rain and wind. Water and fire (#980) can name it when they are proposed. Music has its own controls (#939).
+- **Scope.** This requirement covers rain and wind. Water and fire (#980) share its voice rules under REQ-AUDIO-028 and REQ-AUDIO-029. Music has its own controls (#939).

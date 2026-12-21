@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-282 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | [Issue #748](https://github.com/100vibez/vibe-game-engine/issues/748); the Notes of [REQ-EDITOR-170](REQ-EDITOR-170.md) |
+| Status | Accepted |
+| Source | [Issue #748](https://github.com/100vibez/vibe-game-engine/issues/748); the Notes of [REQ-EDITOR-170](REQ-EDITOR-170.md), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/748#issuecomment-7897070096) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -114,7 +114,9 @@ It switches between them, quits, starts again, and records screenshots of each t
 
 ## Notes
 
-- **Changes to other requirements.** Accepting this requirement changes three others. Their files are left as they are in this proposal. The amendments are made, with the status changes below, by the pull request that accepts this requirement or by the one that implements it, as the maintainer decides.
+Keep one view per scene and mode with the existing zoom range. Decide the file format in a decision record at G3.
+
+- **Pending before implementation.** Amend these three requirements and update their statuses as described below.
   - **REQ-EDITOR-170** (Implemented).
     - Its Requirement reads "a new scene SHALL start with that view, and a scene opened from a file with the view of its active camera". The second part holds only for a scene with no 3D view kept (criterion 4 here).
     - Criterion 3 has two sentences. The first, on a scene opened from a file that was not open, holds for a first visit (criterion 4 here). The second reads: "Opening a scene without an active camera, opening a scene that is already open and switching to another open scene leave the camera as it is." This changes in three ways:
@@ -129,7 +131,7 @@ It switches between them, quits, starts again, and records screenshots of each t
     - Criterion 6: the sentence on a scene that opens in 2D ("as high as that camera's orthographic view") holds for a first visit only. The height of an orthographic camera is brought to the closest height within the range of the zoom (criterion 1 here): a camera that shows 1000 units is shown 414.21 units high, and nothing else is required of it. A perspective camera, or no usable camera, gives the height of the 2D start view.
     - Criterion 2: "8.3 units of the plane high" is the rounded value of 8.28427 units (2 × 10 × tan 22.5°), which criterion 4 here states exactly.
     - Its status goes back to Accepted, and becomes Verified again with tests of the changed criteria.
-  - **REQ-EDITOR-276** (Proposed; its acceptance is pull request #1135, which is open).
+  - **REQ-EDITOR-276** (Accepted in #1135).
     - In criterion 5, the views follow the move as the mode does.
     - In criteria 5 and 6, the comparison of modes uses the source's effective mode, and a stale destination view is always removed (criterion 9 here).
     - Its tests (`req_editor_276_reopen`, `req_editor_276_refuse`) gain those cases.

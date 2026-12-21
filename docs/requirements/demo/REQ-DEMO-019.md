@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-019 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | Issue #913, the check of milestone M3 in #558 |
+| Status | Accepted |
+| Source | Issue #913, the check of milestone M3 in #558, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/913#issuecomment-7897065568) |
 | Crates | `vibe-demo`, `vibe-engine` |
 
 ## Requirement
@@ -22,7 +22,7 @@ The recording can finish even when the picture is wrong. The current `demo/game/
 1. Keep separately named pictures in `demo/game/tests/pictures/` for at least these states:
    - Menu with title, Start and Quit at a fixed point in the opening camera movement.
    - Courtyard with the ledge, plate and gate.
-   - Archive at both `archive_rooms` and `archive_lever`, each before power and after the lamps have come on (four pictures under proposed REQ-DEMO-016, #911).
+   - Archive at both `archive_rooms` and `archive_lever`, each before power and after the lamps have come on (four pictures under REQ-DEMO-016, #911).
    - Tower at the start and at the summit looking back, following #912.
    - End with thanks, the first credits and the way back to Menu.
 2. Use the project's rendering settings and checked fetched content. Fix the scene, camera pose, simulation step, interface focus and visible text position for each view. Two runs from fresh starts with the same inputs must select the same views and states and independently pass criterion 3. Capture the complete scene after its assets are ready. A missing asset, absent interface, wrong puzzle state, skipped view or missing reference fails the check. The Menu and End pictures include their rendered text and controls.
@@ -38,6 +38,6 @@ The recording can finish even when the picture is wrong. The current `demo/game/
 
 ## Notes
 
-The sizes and limits are those of `pictures.rs` at `4f6e0145`. `HeadlessRenderer::new` in `crates/vibe-engine/src/render/headless.rs` spawns a scene document. It does not itself run the demo's systems. Reproducing the live interface and powered state, fixing animated views and capturing a pose at a replay checkpoint may require engine work. Review any public API separately before implementation. The checks complement #909's proposed moving title and pause inspections. Keep the Room check until its disposition is agreed under #911. Reuse the Archive views and the two views of proposed [REQ-DEMO-011](REQ-DEMO-011.md) if accepted. End depends on [REQ-DEMO-017](REQ-DEMO-017.md).
+The sizes and limits are those of `pictures.rs` at `4f6e0145`. `HeadlessRenderer::new` in `crates/vibe-engine/src/render/headless.rs` spawns a scene document. It does not itself run the demo's systems. Reproducing the live interface and powered state, fixing animated views and capturing a pose at a replay checkpoint may require engine work. Review any public API separately before implementation. The checks complement #909's proposed moving title and pause inspections. Keep the Room check until its disposition is agreed under #911. Reuse the Archive views and the two views of [REQ-DEMO-011](REQ-DEMO-011.md). End depends on [REQ-DEMO-017](REQ-DEMO-017.md).
 
-Record M3 on the demo roadmap and #558 only after the actual routes, sound and listening checks (#910), [whole recording and build](REQ-DEMO-018.md) and picture evidence are complete. This proposal marks no milestone complete.
+Record M3 on the demo roadmap and #558 only after the actual routes, sound and listening checks (#910), [whole recording and build](REQ-DEMO-018.md) and picture evidence are complete. Build these checks after #909 through #912 and #1185.

@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-293 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #1033 |
+| Status | Accepted |
+| Source | Issue #1033, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1033#issuecomment-7897071343) |
 | Crates | `vibe-editor`, `vibe-engine`, `vibe-scene` |
 
 ## Requirement
@@ -23,20 +23,22 @@ In `shell/assets/grid.rs`, only pictures and models supply a preview. A row of s
 2. With one active camera, use that camera including its parent transform and projection. Ignore inactive cameras. With several active cameras follow REQ-RND-033 criterion 4, with one warning for the ambiguity. Without an active camera show the scene icon with a reason. Never substitute the editor view.
 3. Before completion show the scene icon. Without a GPU show a current cached picture if available, or the icon with a reason if absent. A malformed scene, failed spawn or unreadable required dependency keeps the icon and exposes a reason on hover and keyboard focus. A failed request never shows the last successful scene in its place or prevents later scenes from appearing.
 4. Save of a changed scene invalidates its old picture. Unsaved changes and editor camera motion alone leave it unchanged. Refresh rechecks the saved scene and dependencies, including nested scenes and pictures. After Refresh, import, project switch or a supported move, discard stale results even if a path is reused. A repaired scene can be retried on Refresh.
-5. Generating thumbnails starts no game, scripts or sound and changes no scene tab, selection of entities, undo history, source files or dirty flags. Thumbnail reads and decoding run off the UI thread. Start at most one thumbnail render per UI frame across models and scenes together, sharing the model limit of REQ-EDITOR-064 criterion 3. While one is waiting for data the author can change folder or select another asset.
+5. Generating thumbnails starts no game, scripts or sound and changes no scene tab, selection of entities, undo history, source files or dirty flags. Thumbnail reads and decoding run off the UI thread. Start at most one render per UI frame across Inspector previews, model tiles and scene thumbnails together, sharing the model limit of REQ-EDITOR-064 criterion 3. While one is waiting for data the author can change folder or select another asset.
 
 ## Verification
 
 Planned `req_editor_293_*` tests in `crates/vibe-editor/tests/scene_thumbnails.rs`:
 
 - For 1–2 render a saved fixture with a parented camera looking at a centred red square facing it, an inactive camera looking at blue and an editor view looking away. Place contrasting markers just inside the left and right edges of the square view and another visible only at 16:9. Compare with a direct 160 × 160 scene-camera render at the same settings and settled frame count. Require both edge markers, exclude the wide-only marker and check that the red region’s width and height differ by at most one pixel. Check the fitted rectangle on 88-point and 160-point cards at 1× and 2× scale, with no clipping or overlap of the strip. Check Grid and List, accessible names, selection and double click. Swap activity and test perspective and orthographic projection. With both cameras active check stable choice from the two views and one warning. Disable both and remove both in separate cases.
-- For 3–5 delay one read across navigation and project change. Count renders per frame with both model and scene requests pending. Exercise invalid data between two successful pictures, absent GPU with and without a cached image, unsaved edits followed by Save, changed nested content, missing texture and repair, import and old-path reuse after a supported move. Check the icon and accessible reasons, unchanged session and file bytes, and zero game launches and audio starts.
+- For 3–5 delay one read across navigation and project change. Count renders per frame with Inspector previews, model tiles and scene thumbnails pending together. Exercise invalid data between two successful pictures, absent GPU with and without a cached image, unsaved edits followed by Save, changed nested content, missing texture and repair, import and old-path reuse after a supported move. Check the icon and accessible reasons, unchanged session and file bytes, and zero game launches and audio starts.
 
 ## Notes
 
+The render limit includes Inspector previews as well as model tiles and scene thumbnails.
+
 A camera stores no aspect ratio (REQ-RND-039 criterion 7). The proposed square matches the Grid card and 160 pixels matches its maximum logical side at 1×. At 2× a 160-point card spans 320 physical pixels before allowing for the strip. Fitting the 160-pixel scene picture enlarges it and can soften detail. The proposal prioritizes framing at a fixed render size. REQ-EDITOR-064 Notes explain the separate 256-pixel model preview for sharpness on an 88-point card at 2×. That model size stays unchanged.
 
-At acceptance make the following changes together:
+Before implementation, make the following changes together:
 
 - In the REQ-EDITOR-019 statement and criterion 3 exempt ready scene and model pictures from the general icon rule. Scenes retain their icon while pending or unavailable.
 - In REQ-EDITOR-131 criterion 2 include ready scenes among fitted card pictures. In REQ-EDITOR-132 criterion 3 give a ready scene the same picture in the List image slot.

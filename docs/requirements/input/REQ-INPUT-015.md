@@ -39,4 +39,6 @@ Tests in `crates/vibe-input/tests/playback.rs` with an app without a window, and
 
 ## Notes
 
+[REQ-INPUT-020](REQ-INPUT-020.md) defines a separate mode for loads. During waits the app still updates, but playback and game time do not advance. Only the loading view receives live input. The ordinary mode is unchanged.
+
 **As built (#565).** `InputPlayer` of `vibe-input`, with `play`, `play_file` and `stop`. Its system is the first of the phase `Input`, before the clock, so the reports it sends are where the window loop puts its own, between two frames. The window loop holds back the reports of input while the resource `InputSource` of `vibe-core` is `Recording`; the player sets it. This adds one thing to criterion 1 of [REQ-CORE-013](../core/REQ-CORE-013.md): the window loop reads `InputSource` before it hands a report over.

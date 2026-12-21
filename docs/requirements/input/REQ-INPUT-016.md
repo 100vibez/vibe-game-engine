@@ -32,3 +32,7 @@ Tests in `crates/vibe-input/tests/playback.rs` with an app without a window:
 |---|---|
 | 1, 2, 4 | `req_input_016_a_system_sees_that_the_recording_has_ended_in_its_last_frame` |
 | 3 | `req_input_016_a_recording_of_no_frames_ends_at_once` |
+
+## Notes
+
+[REQ-INPUT-020](REQ-INPUT-020.md) defines a separate mode for loads. Progress counts game steps, excluding waiting frames. An interrupted wait follows the failure and restoration rules of REQ-INPUT-020 criterion 7. The ordinary mode is unchanged.

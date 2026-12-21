@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-024 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973) |
+| Status | Accepted |
+| Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/979#issuecomment-7897066435) |
 | Crates | `vibe-audio` |
 
 ## Requirement

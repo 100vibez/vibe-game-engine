@@ -5,8 +5,8 @@
 | ID | REQ-AUDIO-030 |
 | Area | Audio |
 | Priority | Low |
-| Status | Proposed |
-| Source | Issue #982, step 8 of [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md) |
+| Status | Accepted |
+| Source | Issue #982, step 8 of [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/982#issuecomment-7897067765) |
 | Crates | `physics-demo` |
 
 ## Requirement
@@ -44,4 +44,4 @@ Planned tests in the `physics-demo` binary target, run with `cargo test -p physi
 
 ## Notes
 
-REQ-AUDIO-014 (#977), REQ-AUDIO-021 through REQ-AUDIO-023 (#978) and REQ-AUDIO-024 through REQ-AUDIO-026 (#979) are Proposed. Implementation depends on acceptance and delivery of those requirements. They own the models, timing and voice limits. The keys, materials, path and settings here are proposed choices for this example. Steady wind makes it easier to compare speeds. The manual check covers the picture and actual playback. Offline samples alone cannot establish either.
+REQ-AUDIO-014 (#977), REQ-AUDIO-021 through REQ-AUDIO-023 (#978) and REQ-AUDIO-024 through REQ-AUDIO-026 (#979) are Accepted. Implementation depends on delivery of those requirements. They own the models, timing and voice limits. The keys, materials, path and settings here are proposed choices for this example. Steady wind makes it easier to compare speeds. The manual check covers the picture and actual playback. Offline samples alone cannot establish either.

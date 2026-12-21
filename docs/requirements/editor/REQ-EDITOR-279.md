@@ -5,8 +5,8 @@
 | ID | REQ-EDITOR-279 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Proposed |
-| Source | Issue #674, found while the demo's levels were made in the editor (#660, #558) |
+| Status | Accepted |
+| Source | Issue #674, found while the demo's levels were made in the editor (#660, #558), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/674#issuecomment-7897069737) |
 | Crates | `vibe-editor` |
 
 ## Requirement
@@ -85,7 +85,9 @@ The following `req_editor_279_*` tests are planned.
 
 ## Notes
 
-At acceptance, amend the following:
+The pivot lands on the surface. Keep the direction by default, with Up and Front optional. Confirm delayed replies during Play at G3.
+
+Before implementation, amend the following:
 
 - [REQ-EDITOR-030](REQ-EDITOR-030.md): its statement ("at the point of the ground under the pointer"), criterion 2 and the note on misses become the fallback of this requirement. The note's "more than 100 units away" becomes "100 units or more away", as `ground_point` compares. Criterion 5 gains the shell path of criterion 9. That requirement is Verified, so its tests `req_editor_030_*` are run again with the change.
 - [REQ-EDITOR-140](REQ-EDITOR-140.md), criterion 2: the new button.
