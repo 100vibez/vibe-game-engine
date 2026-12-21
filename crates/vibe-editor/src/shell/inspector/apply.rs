@@ -16,6 +16,7 @@ use super::{Action, Part, TextTarget};
 /// Applies one change through an operation of the session, so that it can be undone.
 pub(super) fn apply(action: Action, session: &mut EditorSession) {
     match action {
+        Action::Align(pair, change) => pair.apply(session, change),
         Action::SetEnabled(entities, enabled) => {
             let verb = if enabled { "Enable" } else { "Disable" };
             let describe = format!("{verb} {}", count(&entities));

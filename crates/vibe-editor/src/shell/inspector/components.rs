@@ -130,7 +130,12 @@ impl Component<'_> {
             },
             link: None,
         };
-        let choice = section(ui, &header, |ui| self.show(fields, ui));
+        let choice = section(ui, &header, |ui| {
+            self.show(fields, ui);
+            if !self.view.is_several() && matches!(self.name, "Skybox" | "DirectionalLight") {
+                super::alignment::buttons(fields, ui, self.name, self.entity);
+            }
+        });
         if let Some(choice) = choice {
             self.choose(fields, choice);
         }
