@@ -44,6 +44,8 @@ The game always sends one immediate answer per request in channel order, so
 count successful requests and replies together for both picks and drops.
 Discard obsolete replies even when a newer operation is waiting. Cancel a
 pending drop on replacement, tab change, Stop or two seconds without a reply.
+Check elapsed time when the editor receives the reply. Restart Scene replaces
+the active scene's spawn, so discard its outstanding drop too.
 Changing input ownership after release leaves the request valid.
 
 ## Consequences

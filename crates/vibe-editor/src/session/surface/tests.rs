@@ -133,3 +133,27 @@ fn read(session: &EditorSession, child: Uuid) -> Transform {
         .expect("child")
         .transform
 }
+
+#[test]
+fn req_editor_279_sprites_and_markers_are_not_surfaces() {
+    let dir = tempfile::tempdir().expect("folder");
+    let mut s = empty(&dir);
+    let doc = s.active_document_mut().expect("scene");
+    let mut card = doc.spawn_empty("Card").into_entity();
+    let sprite =
+        vibe_renderer::Sprite::default().with_rect(vibe_renderer::PictureRect::new(0, 0, 4, 4));
+    card.components.insert(
+        "Sprite".into(),
+        vibe_scene::ComponentData::from_value(&sprite).expect("sprite"),
+    );
+    doc.add_entity(card);
+    let marker = doc.spawn_empty("Marker").into_entity();
+    doc.add_entity(marker);
+    let visible = s.visible_entities();
+    assert!(visible.iter().any(|e| matches!(e.look, Look::Sprite(_))));
+    assert!(visible.iter().any(|e| matches!(e.look, Look::Marker)));
+    let eye = Vec3::Z * 10.;
+    let hit = s.surface(&Ray::new(eye, Vec3::NEG_Z), eye, &[], None);
+    assert_eq!(hit.point, Vec3::Z * 5.);
+    assert_eq!(hit.normal, None);
+}

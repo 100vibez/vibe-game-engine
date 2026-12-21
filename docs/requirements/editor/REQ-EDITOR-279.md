@@ -73,10 +73,12 @@ Front is +Z, the side a glTF model faces by the glTF convention. It is not `Tran
 
 The following tests in `crates/vibe-editor` have the prefix `req_editor_279_` and need no window.
 
-- Criteria 1–4 and 10. `src/session/surface/tests.rs` checks the ground limit, distant and hidden meshes, tied faces and their transformed normals. `src/shapes.rs` checks a back face. `tests/viewport_tools/surface.rs` drops a tile on a locked wall, checks the turn and cycles the accessible choices at 1280 × 720. It also checks Off and 2D.
+- Criteria 1–4 and 10. `src/session/surface/tests.rs` checks the ground limit, distant and hidden meshes, tied faces and their transformed normals. `src/shapes.rs` checks a back face. `tests/viewport_tools/surface.rs` drops a tile on a locked wall, checks the turn and cycles the accessible choices and tooltips at 1280 × 720. It also checks Off and 2D.
 - Criteria 5–8. The same viewport tests drag handles in either space, change modifiers, check group movement, Rotate, Scale, Escape, undo and redo. The session tests cover an unselected child, a return to the start, a turned parent with uniform, uneven or zero scale, and a turn followed by a miss.
-- Criterion 9. `tests/play_game/game_tools/surface.rs` drops over a test game's displaced cube using delayed answers. It checks input ownership, missing camera, replacement, fallback, undo, expiry, Stop, changing the active scene and Shift Move.
+- Criterion 9. `tests/play_game/game_tools/surface.rs` drops over a test game's displaced cube using delayed answers. It checks input ownership, missing camera, replacement, fallback, undo, expiry, Stop, Restart Scene, changing the active scene and Shift Move.
 
 ## Notes
 
 ADR-0149 records the choice of triangle and the handling of delayed replies. The model's origin can put part of it below the surface. Dropping on the Hierarchy (REQ-EDITOR-116) still places it at the origin.
+
+Left out: lifting the model by its bounds, a free move without Shift, turning other selected roots, placing on sprites, and Shift drags during Play.

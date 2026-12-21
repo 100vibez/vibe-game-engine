@@ -58,6 +58,8 @@ struct DropModel {
     since: Instant,
 }
 
+const DROP_TIMEOUT: Duration = Duration::from_secs(2);
+
 impl GameSight {
     fn request(&mut self) -> u64 {
         self.sent += 1;
@@ -84,7 +86,7 @@ impl GameSight {
         if self
             .drop_model
             .as_ref()
-            .is_some_and(|d| d.request == self.received)
+            .is_some_and(|d| d.request == self.received && d.since.elapsed() < DROP_TIMEOUT)
         {
             self.drop_places = Some(places);
         } else if self.pick.is_some_and(|p| p.request == self.received) {
@@ -245,7 +247,7 @@ impl EditorSession {
             self.cancel_drop("the active scene changed");
             return;
         }
-        if pending.since.elapsed() >= Duration::from_secs(2) {
+        if sight.drop_places.is_none() && pending.since.elapsed() >= DROP_TIMEOUT {
             self.cancel_drop("no answer from the game within 2 seconds");
             return;
         }

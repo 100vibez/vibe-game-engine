@@ -70,7 +70,7 @@ The entity for a model is named after the file. In [2D mode](user-interface.md#2
 
 Use [Surface alignment](entity-operations.md#placing-on-a-surface) to turn the model as you drop it. One Undo removes it. Where there is no mesh, the origin lands on the ground (Y = 0) if the ray reaches it less than 100 units ahead. Otherwise the model goes 5 units along the ray without turning.
 
-During Play in the viewport, give the editor the input first. The game must show a camera view. The editor keeps the ray at release and waits for the game's latest positions, so a moving target may have shifted. You can give the game back the input while waiting. A second drop replaces the first. Switching scenes, stopping or waiting two seconds without a reply cancels the drop. Check the Console for the reason.
+During Play in the viewport, give the editor the input first. The game must show a camera view. The editor keeps the ray at release and waits for the game's latest positions, so a moving target may have shifted. You can give the game back the input while waiting. A second drop replaces the first. Switching or restarting scenes, stopping or waiting two seconds without a reply cancels the drop. Check the Console for the reason.
 
 The viewport draws the model as a game does. The entity gets one component, which names the file by its path from the project folder:
 

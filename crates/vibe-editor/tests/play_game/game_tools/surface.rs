@@ -82,7 +82,12 @@ fn req_editor_279_only_last_drop_lands_on_the_game_surface_even_after_focus_chan
 
 #[test]
 fn req_editor_279_stop_switch_and_expiry_discard_pending_answers() {
-    for reason in ["Play stopped", "active scene changed", "within 2 seconds"] {
+    for reason in [
+        "Play stopped",
+        "active scene changed",
+        "scene restarted",
+        "within 2 seconds",
+    ] {
         let dir = TempDir::new().expect("project");
         let mut h = started(&dir);
         let root = root_of(&h.state().session);
@@ -94,6 +99,7 @@ fn req_editor_279_stop_switch_and_expiry_discard_pending_answers() {
             "Play stopped" => {
                 s.stop();
             }
+            "scene restarted" => assert!(s.restart_scene()),
             "active scene changed" => {
                 s.scenes.new_scene();
             }
@@ -129,6 +135,13 @@ fn req_editor_279_game_input_and_absent_camera_refuse_before_a_request() {
     release(&mut h, to);
     fs::remove_file(root.join("no-camera")).expect("enable camera");
     run_until(&mut h, |shell| shell.session.game_camera().is_some());
+    h.get_by_label("Console").click();
+    h.run();
+    for reason in ["the game has input", "no game camera"] {
+        h.get_by_label(&format!("[WARN] Cannot drop a model: {reason}"));
+    }
+    h.get_by_label("Assets").click();
+    h.run();
     assert!(!root.join("asked").exists());
     assert!(robot(&h.state().session).is_none());
     fs::remove_file(root.join("hold")).expect("allow answer");

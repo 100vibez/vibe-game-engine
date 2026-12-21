@@ -138,7 +138,14 @@ fn req_editor_279_shift_does_not_change_rotate_or_scale() {
     h.set_size(egui::vec2(1280., 720.));
     h.run();
     for choice in ["Off", "Up", "Front"] {
-        click_button(&mut h, &format!("Surface alignment: {choice}"));
+        let label = format!("Surface alignment: {choice}");
+        let at = h.get_by_label(&label).rect().center();
+        h.hover_at(at);
+        h.run_steps(4);
+        h.get_by_label_contains(&format!("{label}. Click to cycle"));
+        click_button(&mut h, &label);
+        h.hover_at(egui::pos2(5., 5.));
+        h.run_steps(4);
     }
     click_button(&mut h, "Scale tool");
     h.event(egui::Event::ModifiersChanged(egui::Modifiers::SHIFT));
@@ -153,4 +160,54 @@ fn req_editor_279_shift_does_not_change_rotate_or_scale() {
     let turn = transform(&h, "Cube");
     assert_eq!(turn.position, Vec3::ZERO);
     assert!(turn.rotation.to_axis_angle().1 > 0.2);
+}
+
+#[test]
+fn req_editor_279_shift_move_ignores_snap_but_cannot_start_mid_drag() {
+    let dir = TempDir::new().expect("folder");
+    let mut h = moving(&dir);
+    start_slide(&mut h);
+    // Release Command as well as Shift. Snapping is now on, but must not round.
+    h.event(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
+    let target = Vec3::new(2.13, 0.18, 0.5);
+    let at = screen(&h, target);
+    h.hover_at(at);
+    h.run();
+    assert_near(transform(&h, "Lead").position, target, 0.001);
+    h.drop_at(at);
+    h.run();
+
+    let mut h = shell_with_selected_cube(&dir);
+    let from = screen(&h, Vec3::X);
+    let to = screen(&h, Vec3::new(2., 0.4, 0.));
+    h.hover_at(from);
+    h.drag_at(from);
+    h.run();
+    h.hover_at(from.lerp(to, 0.4));
+    h.run();
+    assert!(h.state().session.is_dragging_transform());
+    h.event(egui::Event::ModifiersChanged(egui::Modifiers::SHIFT));
+    h.hover_at(to);
+    h.run();
+    h.drop_at(to);
+    h.run();
+    let at = transform(&h, "Cube").position;
+    assert!(at.x > 0.1);
+    assert_eq!((at.y, at.z), (0., 0.));
+}
+
+#[test]
+fn req_editor_279_shift_in_2d_keeps_depth_and_axis() {
+    let dir = TempDir::new().expect("folder");
+    let at = Transform::from_xyz(0., 0., 2.);
+    let mut h = super::two_d::shell_2d(&dir, &[("Card", at, super::two_d::card())]);
+    let card = id(&h, "Card");
+    h.state_mut().session.set_selection(vec![card]);
+    click_button(&mut h, "Move tool");
+    click_button(&mut h, "Surface alignment: Off");
+    h.event(egui::Event::ModifiersChanged(egui::Modifiers::SHIFT));
+    drag_in_scene(&mut h, Vec3::new(1., 0., 2.), Vec3::new(2., 0.3, 2.));
+    let moved = transform(&h, "Card");
+    assert_near(moved.position, Vec3::new(1., 0., 2.), 0.03);
+    assert_eq!(moved.rotation, Quat::IDENTITY);
 }

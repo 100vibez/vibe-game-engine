@@ -105,6 +105,10 @@ fn req_editor_140_what_the_picture_leaves_out_is_said_at_the_bottom() {
 fn req_editor_145_the_view_mode_is_chosen_in_its_menu() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_selected_cube(&dir);
+    // Keep even the longer Overdraw pill unfolded alongside surface alignment.
+    // The narrow layout is exercised separately by REQ-EDITOR-140.
+    harness.set_size(egui::vec2(1440., 720.));
+    harness.run();
     assert_eq!(harness.state().session.view_mode, ViewMode::Lit);
     for mode in [ViewMode::Depth, ViewMode::Overdraw, ViewMode::Lit] {
         click_button(&mut harness, "View mode");
