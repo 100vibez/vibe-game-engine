@@ -527,7 +527,7 @@ fn spawn_crate(world: &mut World) {
 
 ## Rain and wind
 
-Add `RainSound` or `WindSound` to an entity to start one stereo voice each. Neither needs a file, a transform or a listener. Both use the Effects group.
+Add `RainSound` or `WindSound` to an entity to start one stereo voice each. Neither needs a file, a transform or a listener. Both use the Effects group ([ADR-0158](../decisions/ADR-0158-rain-and-wind-voices.md)).
 
 ```rust,no_run
 # use vibe_engine::prelude::*;
@@ -547,8 +547,6 @@ Change the fields in a game system while the sounds play.
 The fields start at zero. Values outside their ranges use the nearest end. A nonfinite value leaves that field at its last valid setting. At the start of each mix buffer a voice takes the latest settings together and glides to them in about 42 ms. An offline render call is one buffer. Live voices count blocks of the requested size, or the platform default for a system setting. A device can group the samples differently.
 
 Each voice counts toward [the limit](#how-many-sounds-play-at-once) even at zero strength. Set `priority` on either component to keep a sound ahead of quieter or less important effects. The default is 0. Remove a component to free its slot immediately and fade the sound over 5 ms. If a sound was refused or gave way, remove and add its component to try again. A new play gets a new seed.
-
-See [ADR-0158](../decisions/ADR-0158-rain-and-wind-voices.md) for the controls and measurements.
 
 ## From a scene file
 
