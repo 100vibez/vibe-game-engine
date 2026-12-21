@@ -237,3 +237,5 @@ fn req_core_027_a_body_that_edits_hold_in_place_does_not_gather_speed() {
     let place: vibe_core::Transform = super::edit_tests::component(&app, crate_id);
     assert!((place.position.y - 5.0).abs() < 0.05, "{place:?}");
 }
+
+mod camera;

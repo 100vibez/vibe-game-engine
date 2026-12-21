@@ -19,7 +19,7 @@ The editor draws its gizmo, the outline of the selection and picking over the ga
 
 ## Acceptance criteria
 
-1. The view of a frame is that of the active camera of the game's world when the frame was drawn, in pixels of the frame; without an active camera it is none.
+1. The view of a frame is that of the camera that drew it, in pixels of the frame. Use the editor's camera while the editor gives one (REQ-CORE-031), otherwise the game's active camera. Without either it is none.
 2. The places are the world matrices that the frame drew, between two steps of physics for a body; the parent's is the identity for an entity without a parent; an id that the world does not have is left out.
 3. `ToGame::Watch` replaces the list; an empty list ends it.
 4. `ToEditor::Places` answers at once, from the frame drawn last, sorted by id.

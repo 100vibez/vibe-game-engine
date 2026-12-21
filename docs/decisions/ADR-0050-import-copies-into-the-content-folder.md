@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-14: the pull request that added this record (#712) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-14 |
 | Serves | REQ-EDITOR-133. Issue #667; `docs/editor/design.md`, "Assets" |
 

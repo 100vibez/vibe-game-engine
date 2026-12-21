@@ -114,8 +114,10 @@ fn body(ui: &mut Ui, task: &TaskStatus) {
             .color(tokens::TEXT_PRIMARY);
         ui.add(Label::new(stage).selectable(false).truncate());
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // The share of the task, which for an import is that of its bytes.
+            let part = task.fraction().unwrap_or(0.0);
             let counts = match task.units {
-                Some(units) => format!("{}  ·  {}", units_text(units), percent_text(units)),
+                Some(units) => format!("{}  ·  {}", units_text(units), percent_text(part)),
                 None => "Counting".to_owned(),
             };
             let counts = RichText::new(counts).font(small_mono());
@@ -124,7 +126,7 @@ fn body(ui: &mut Ui, task: &TaskStatus) {
     });
     let (bar, _) =
         ui.allocate_exact_size(vec2(ui.available_width(), tokens::SPACE_4), Sense::hover());
-    progress_bar(ui, bar, task.units.map(|units| units.fraction()));
+    progress_bar(ui, bar, task.fraction());
     if let Some(detail) = &task.detail {
         let detail = RichText::new(detail).small().color(tokens::TEXT_SECONDARY);
         ui.add(Label::new(detail).selectable(false).truncate());

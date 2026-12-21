@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-13: the pull request that added this record (#581) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-13 |
 | Serves | [REQ-UI-001](../requirements/ui/REQ-UI-001.md) to [REQ-UI-007](../requirements/ui/REQ-UI-007.md). Issue #579, item G11 of `devlog/roadmap/demo-game.md` |
 

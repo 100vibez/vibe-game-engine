@@ -10,6 +10,7 @@ mod capture;
 mod config;
 mod copies;
 mod display_scale;
+mod editor_lens;
 mod extraction;
 #[cfg(feature = "encoder-block-compression")]
 mod gpu_encoder;
@@ -30,7 +31,7 @@ mod textures;
 mod tiles;
 
 pub use camera_controls::{FlyCameraPlugin, FlyCameraSettings};
-pub(crate) use camera_view::last_view;
+pub(crate) use camera_view::picture_view;
 pub use camera_view::CameraViewPlugin;
 pub use capture::RenderCaptureRequest;
 pub use config::RenderConfigResource;

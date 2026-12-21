@@ -513,12 +513,10 @@ impl RenderState {
         let _frame = self.context.work.frame();
         let prepared = self.prepare_timed(scene_data, stores, delta_time);
         {
-            let mut frame_resources = self
-                .graph_pipeline
-                .frame_resources
-                .lock()
-                .expect("graph frame resources lock poisoned");
-            sync_graph_frame_resources(&mut frame_resources, &prepared);
+            let shared = &self.graph_pipeline.frame_resources;
+            let mut frame = shared.lock().expect("graph frame resources lock poisoned");
+            sync_graph_frame_resources(&mut frame, &prepared);
+            frame.hold_exposure = scene_data.hold_exposure;
         }
 
         let mut textures = HashMap::new();

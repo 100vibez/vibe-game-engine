@@ -1,8 +1,8 @@
 //! Draw one vertex per corner so the shader can assign barycentric coordinates
 //! even when the mesh shares its vertices (REQ-RND-083).
-use super::{
-    BindGroup, CountedPass, DrawList, DrawObject, ObjectTable, RenderPass, RenderPipeline,
-};
+use super::{DrawList, DrawObject, ObjectTable};
+use crate::work::CountedPass;
+use wgpu::{BindGroup, RenderPass, RenderPipeline};
 
 impl ObjectTable {
     pub(crate) fn draw_corners<'a>(

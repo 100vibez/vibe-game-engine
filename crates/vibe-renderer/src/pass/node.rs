@@ -85,12 +85,7 @@ pub struct NodeContext<'a> {
     pub surface_format: TextureFormat,
 }
 
-/// Shared resources available to all passes during a frame.
-///
-/// This struct contains resources that are shared between passes,
-/// such as render targets, uniform buffers, and scene data.
-///
-/// # Interior Mutability
+/// Render targets, uniform buffers and scene data shared by the passes of a frame.
 ///
 /// `outputs` is a `RefCell`, so that a pass can give what it makes to the passes after it
 /// from its `run()` method, which takes `&PassResources`.
@@ -109,6 +104,8 @@ pub struct PassResources {
     pub frame_index: u64,
     /// Delta time in seconds.
     pub delta_time: f32,
+    /// Reuse the exposure buffer without metering this view (ADR-0151).
+    pub hold_exposure: bool,
     /// Surface format.
     pub surface_format: TextureFormat,
     /// Everything that can be drawn.
@@ -181,6 +178,7 @@ impl Default for PassResources {
             target_size: (1, 1),
             frame_index: 0,
             delta_time: 0.0,
+            hold_exposure: false,
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
             sprites: None,

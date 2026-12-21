@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#957) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-RND-074, REQ-EDITOR-263. Issue #926, step 7 of [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md) (its option 7.4) |
 

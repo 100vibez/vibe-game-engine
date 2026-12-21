@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-045 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Verified |
+| Status | Accepted |
 | Source | Issue #695; REQ-SCENE-044 left it open |
 | Crates | `vibe-engine` |
 
@@ -23,11 +23,11 @@ The maintainer chose the rule on 2026-12-14: the new scene loads in the backgrou
 
 1. A system asks for a change to a scene in the background. The request has the states of REQ-SCENE-044: loading, loaded with the spawn, or failed with the error.
 2. The new scene is loaded as REQ-SCENE-044 loads a scene: it is read off the main thread while frames go on, and its units are put into the running world within the budget of each frame.
-3. While the request is loading, every scene that is loaded stays whole and loaded. The units of the new scene that have appeared are in the world next to it.
+3. While the request is loading, every scene that is loaded stays whole and loaded. The units of the new scene that have appeared are in the world next to it. An independent gradual removal continues under REQ-SCENE-054.
 4. In the frame in which the last unit of the new scene appears, the scenes of criterion 5 are removed, the settings of the new scene become resources, and the request is loaded. This happens before the systems of the game run. So no system sees the new scene whole next to an old one, and none sees a frame that has neither.
-5. The scenes that are removed are those that were asked for before the change: a scene that is loaded, and a scene that was asked for in the background. What the game made in code stays, and an open world stays.
+5. The scenes that are removed are those that were asked for before the change: a scene that is loaded, and a scene that was asked for in the background. Handover also clears the remaining units of earlier scenes undergoing gradual removal. What the game made in code stays, and an open world stays.
 6. A scene that is asked for after the change stays, also when it is loaded before the change is done. Of two changes that load at once, the one that was asked for last is the scene at the end.
-7. A change that fails removes nothing. It fails as a scene of REQ-SCENE-044 fails (its criterion 9): the units that appeared are removed, and the scenes that were loaded are whole and loaded.
+7. A change that fails removes nothing. It fails as a scene of REQ-SCENE-044 fails (its criterion 9): the units that appeared are removed, and the scenes that were loaded are whole and loaded. Independent removals continue. A background change to the entry being removed fails before starting a read (REQ-SCENE-054).
 8. The new scene has no entity with the id of an entity of a loaded scene, because the two are in the world together for a time. A change to such a scene fails, and criterion 7 holds. `Scenes::change_to` does that change.
 9. A request to remove a change that is loading drops it: its units that appeared are removed, and the scenes that were loaded stay.
 10. A scene from text or from a document, and every scene of a game without a pack, has no thread. A change to it in the background is done as `Scenes::change_to` does it, in one frame.
@@ -58,7 +58,7 @@ Tests named `req_scene_045_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 - While the change loads, the old scenes and a part of the new one are in the running world together. The systems of the game and of the engine act on all of these entities. A game that goes from one level to another in the same place can change to a small scene first, with `Scenes::change_to`, and then to the level in the background.
 - The new scene cannot have an id of a loaded scene (criterion 8). So a level is not loaded again over itself in the background. The failure is found when the unit with that id is reached, after the units before it appeared.
 - Both scenes are in memory until the frame of the change.
-- The old scenes are removed in one frame, as before.
+- Handover removes the remaining units of old scenes in one frame.
 - The limits of REQ-SCENE-044 hold: a unit is not divided, and the scenes come after the cells of open worlds in a frame.
 - No time was measured.
 

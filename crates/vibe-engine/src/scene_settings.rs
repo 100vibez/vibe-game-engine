@@ -58,24 +58,11 @@ pub(crate) fn insert_scene_settings(world: &mut World, scene: &SceneDocument) ->
     insert_settings(world, &spawned)
 }
 
-/// Reads the settings of a runtime scene and inserts them, as [`insert_scene_settings`]
-/// does for the text scene that it was built from: the same resources and the same
-/// warnings. The entities that are read are those that the scene has itself; the build
-/// step left out the ones that are not spawned.
-pub(crate) fn insert_runtime_scene_settings(
-    world: &mut World,
-    scene: &RuntimeScene,
-) -> Vec<SpawnWarning> {
-    let own = scene.entities.iter();
-    let own: Vec<&RuntimeEntity> = own.filter(|entity| entity.source_ids.is_empty()).collect();
-    insert_settings(world, &own)
-}
-
 /// The names of the settings of a scene that become resources.
 const SETTINGS: [&str; 2] = SCENE_SETTINGS;
 
 /// The entities of a runtime scene that carry a setting of the scene, in their order:
-/// what [`insert_runtime_scene_settings`] reads of the scene. A thread that reads a scene
+/// a thread that reads a scene
 /// and gives it on in pieces keeps these, for [`insert_settings_of`].
 pub(crate) fn carriers_of_settings(scene: &RuntimeScene) -> Vec<RuntimeEntity> {
     let carries = |entity: &&RuntimeEntity| {
@@ -86,7 +73,7 @@ pub(crate) fn carriers_of_settings(scene: &RuntimeScene) -> Vec<RuntimeEntity> {
 }
 
 /// Inserts the settings that the entities of [`carriers_of_settings`] carry, with the
-/// warnings of [`insert_runtime_scene_settings`].
+/// warnings of [`insert_scene_settings`].
 pub(crate) fn insert_settings_of(
     world: &mut World,
     carriers: &[RuntimeEntity],

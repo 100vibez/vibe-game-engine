@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#949) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | Issue #920, step 1 of [ADR-0115](ADR-0115-changes-to-a-scene-reach-the-running-game.md); REQ-SCENE-046, REQ-SCENE-047, REQ-CORE-021, REQ-EDITOR-261, REQ-EDITOR-262. Issue #921, step 2: REQ-SCENE-048, REQ-CORE-022, REQ-EDITOR-264 ("Step 2: entities added and removed"). Issue #922, step 3: REQ-SCENE-049, REQ-CORE-023, REQ-EDITOR-267 ("Step 3: the settings of the scene and the render settings of the project"). Issue #923, step 4: REQ-CORE-025, REQ-EDITOR-268 ("Step 4: Restart Scene"). Issue #924, step 5: REQ-ASSET-029, REQ-CORE-026, REQ-EDITOR-269 ("Step 5: assets read again") |
 | Follows | [ADR-0103](ADR-0103-the-channel-to-the-editor-and-frames-through-a-file.md) and [ADR-0137](ADR-0137-frames-as-iosurfaces-on-macos.md): version 3 of the channel, version 4 with step 2, version 5 with step 3, version 6 with step 4, and version 7 with step 5 |

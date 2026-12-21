@@ -185,3 +185,20 @@ fn req_editor_272_the_fields_of_a_vector_drag_by_the_largest() {
     let z = f64::from(position(&harness).z);
     assert_between(z, 25.5, 27.5, "z on its strip with Shift");
 }
+
+#[test]
+fn req_editor_281_drags_start_at_the_stored_position() {
+    let dir = TempDir::new().expect("temp dir");
+    let drag_x = |x| {
+        let mut h = sky_shell(&dir, Vec3::new(x, 0., 0.));
+        assert_eq!(
+            h.get_by_label("Position X").value().as_deref(),
+            Some("0.12")
+        );
+        drag_field(&mut h, "Position X", 30., Modifiers::SHIFT);
+        position(&h).x
+    };
+    let a = drag_x(0.121);
+    let b = drag_x(0.124);
+    assert!(a > 0.121 && b - a > 0.002, "{a} and {b}");
+}

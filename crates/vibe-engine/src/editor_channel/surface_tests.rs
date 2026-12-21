@@ -376,3 +376,68 @@ fn req_core_020_surfaces_of_another_key_are_not_opened() {
     let refused = listener.open_receiver(&set).err().expect("not opened");
     assert!(refused.contains("in time"), "{refused}");
 }
+
+/// A resize, then a refusal while earlier pictures can still be in flight.
+fn camera_across_stores(mut listener: GameListener) {
+    let (device, _) = gpu().expect("Metal");
+    let mut editor = accept(&listener);
+    listener.check_hello(&next(&editor)).expect("hello");
+    let stores = listener.stores(Some(FrameGpu::of(&device)));
+    editor.send(&ToGame::Stores(stores)).expect("stores");
+    let place = glam::Mat4::from_translation(glam::Vec3::Z * 5.);
+    let projection = vibe_renderer::Camera::orthographic(7., 0.1, 50.).projection;
+    let request = CameraRequest {
+        serial: 16,
+        editor: Some((place, projection)),
+    };
+    editor.send(&ToGame::Camera(request)).expect("camera");
+    let resize = |width| ToGame::Size {
+        width,
+        height: 48,
+        scale: 2.,
+    };
+    editor.send(&resize(64)).expect("size");
+    let mut target = 1;
+    loop {
+        match next(&editor) {
+            ToEditor::Frames(set) => {
+                assert_eq!(set.set, target);
+                assert_eq!(matches!(set.store, FrameStore::Surface { .. }), target < 3);
+            }
+            ToEditor::Frame {
+                set, slot, view, ..
+            } => {
+                let camera = view.camera.expect("editor lens");
+                assert!(view.editor_camera && view.camera_serial == 16);
+                assert_eq!(camera.position().z, 5.);
+                assert_eq!(camera.size().x, if set == 1 { 64. } else { 80. });
+                if set == target {
+                    match target {
+                        1 => editor.send(&resize(80)).expect("resize"),
+                        2 => editor.send(&ToGame::Refused { set }).expect("fallback"),
+                        _ => return,
+                    }
+                    target += 1;
+                }
+                editor.send(&ToGame::Taken { set, slot }).expect("taken");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn req_core_031_an_editor_camera_survives_surface_resize_and_file_fallback() {
+    if gpu().is_none() {
+        eprintln!("No shareable Metal GPU, only file coverage available");
+        return;
+    }
+    let listener = GameListener::open().expect("port");
+    let variable = listener.variable().expect("address");
+    let editor = std::thread::spawn(move || camera_across_stores(listener));
+    let app = crate::Game::new().scene_document(cube_scene()).into_app();
+    let link = Link::connect(&variable).expect("connect");
+    let key = split(&variable).expect("key").1;
+    run_with(app, link, Box::new(ChosenSender::new(key)));
+    editor.join().expect("editor checked both stores");
+}

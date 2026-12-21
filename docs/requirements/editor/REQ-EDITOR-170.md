@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The camera of the viewport SHALL start with a view of the origin from a little above the ground in which the horizon lies in the upper part of the picture; a new scene SHALL start with that view, and a scene opened from a file with the view of its active camera.
+The camera of the viewport SHALL start with a view of the origin from a little above the ground in which the horizon lies in the upper part of the picture; a new scene SHALL start with that view, and a scene first opened in 3D without a kept view SHALL start at its active camera when usable.
 
 ## Rationale
 
@@ -21,13 +21,13 @@ The horizon lies a quarter of the height of the picture below its top edge. The 
 
 A new scene had the camera of the scene before it, wherever the user had left it. A new scene now starts with the start view, as Home puts it back (REQ-EDITOR-043).
 
-A scene made by someone is not empty, and the start view is not made for it: from 10 metres at the height of a person, the camera of the editor stood behind the back wall of the demo's courtyard and showed nothing but that wall. The editor keeps no view of the viewport for a scene (see Notes), but a scene has a view its author chose, that of its active camera: a scene opened from a file is first seen from there, looking where that camera looks.
+A scene made by someone is not empty, and the start view is not made for it: from 10 metres at the height of a person, the camera of the editor stood behind the back wall of the demo's courtyard and showed nothing but that wall. The active camera gives the first view in 3D. Later visits restore the user's view (REQ-EDITOR-282).
 
 ## Acceptance criteria
 
 1. The view the camera starts with, in perspective: the horizon is 0.24 to 0.26 of the height of the picture below its top edge; the origin is in the middle of the picture; the bottom edge of the picture shows the ground; the eye is 1.5 to 2.5 metres above the ground.
 2. File > New Scene and File > New Empty Scene put the camera back to the view it starts with, whatever the camera was before; the speed of the camera stays what the user chose (REQ-EDITOR-142).
-3. Opening a scene from a file that was not open puts the eye of the camera where the scene's active camera is and turns it to look where that camera looks, in perspective. Opening a scene without an active camera, opening a scene that is already open and switching to another open scene leave the camera as it is.
+3. On a first visit in 3D without a kept view, the editor looks in perspective from the scene's usable active camera along its direction, or starts at the start view without one. Opening an already open scene and switching tabs restore the chosen scene's own view (REQ-EDITOR-282, criteria 2 and 4).
 4. In the viewport's picture of a new scene, with the grid drawn, the sky is above the horizon: the top fifth of the picture is the blue of the sky, and the part below the horizon is not.
 
 ## Verification
@@ -41,4 +41,4 @@ A scene made by someone is not empty, and the start view is not made for it: fro
 
 ## Notes
 
-The editor keeps one camera for all open scenes and does not save it, neither with the scene nor with its own state: a scene opened again is seen from its camera again, and a switch between open scenes keeps the view. A view kept per scene, in the editor's state of the project, would be a requirement of its own (issue #748).
+[REQ-EDITOR-282](REQ-EDITOR-282.md) defines how later visits restore the views of a scene.

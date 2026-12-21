@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-295 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #1008; ADR-0130, option 1.2 in its second form, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1008#issuecomment-7897071645) |
 | Crates | `vibe-editor` |
 
@@ -66,32 +66,18 @@ Today, while the editor has the input during Play, the Viewport shows the tools 
 
 ## Verification
 
-Planned `req_editor_295_*` tests drive the session and the shell, with the game as the test program started again, as the tests of REQ-EDITOR-273 do (`crates/vibe-editor/tests/play_game/game_tools.rs`):
+The `req_editor_295_*` tests under `crates/vibe-editor/` use a connected test game and delayed display of its frames.
 
 | Criterion | Test |
 |---|---|
-| 1 | The key and the button with the editor's input, the key passed to the game with the game's input, a setting equal to the release keys refused |
-| 2 | The first switch starts at the view of the frame shown, with the editor's near and far; a tilted perspective game camera in a 2D scene gives an orthographic -Z camera at its X and Y; a switch with no game camera starts at the start view; a second switch resumes |
-| 3 | Orbit, pan, zoom, fly and Focus each move the camera, and the next frame's view follows; a 2D scene does not turn; Q and E while flying choose no tool; the messages to the game while the camera moves carry no edit and no input |
-| 4 | A click and a drag of a handle on an entity that the game's camera does not see; frames queued at the switch keep their own views; a switch during a drag ends it as one undo step |
-| 5 | The indicator's text in each state, beside the tests of REQ-EDITOR-253; with the frames from the other camera delayed, the label changes only with the first of them; the strip on both sides of each width where REQ-EDITOR-278 shortens it, and at 24 usable points, with the accessible label and the camera keys checked at each |
-| 6 | Each case of the criterion, and the focus lost without a switch. With the frames of the game's camera delayed after the input is given to the game: a click before the first of them reaches the game as neither press nor release; a press held across the first of them sends neither; a stale frame of the game's camera before pending frames of the editor's camera opens nothing; a click after a current frame of the game's camera reaches the game |
-| 7 | Restart Scene with the editor's camera shown |
-| 8 | The scene's view after Stop is the one before Play |
-| 9 | Play in a window; a game of the version before refused |
-| 10 | A new size with the editor's camera shown, with a game with a fixed view, and a forced fallback from shared frames to a file while the editor's camera is shown |
+| 1, 5 | `src/preferences/play.rs`, `tests/play_game/viewport/strip/camera.rs` and `tests/play_game/game_tools/camera.rs` check conflicting keys, game input, the button, the accessible label in narrow panes and its timing. REQ-EDITOR-278 covers the 24-point minimum. |
+| 2, 3 | `src/session/play_camera.rs` checks both projections, roll, clipping, the plane and missing views. The game tools tests exercise orbit, pan, zoom, fly, Q and E, planar navigation and Focus on a cube outside the original view. |
+| 4, 6 | The game tools tests pick the cube, switch during a handle drag, undo once, lose focus and hand input back. The session tests withhold clicks across stale frames and delayed releases. |
+| 7, 8, 10 | The game tools tests restart, resize, resume the free view and check the scene view after Stop. REQ-CORE-031 covers the fixed view, IOSurfaces and file fallback. |
+| 9 | `req_editor_250_play_in_a_window_starts_the_game_without_the_channel` in `tests/play_game/viewport.rs` and `req_core_019_the_editor_knows_its_game_by_the_key_and_the_version` in `crates/vibe-engine/src/editor_channel/tests.rs` check the channel boundary and rejection of the previous version. |
 
-The tests run with frames through a file on every system. With IOSurfaces on macOS, and with the shared frames of Linux and Windows once REQ-EDITOR-291 is built, they run where the machine's GPU can share. A test that finds none says in its output that it ran through a file only. No hardware run is claimed for this proposal.
+The connected shell tests use file frames. Full shared-frame checks with the shell, including Linux and Windows under REQ-EDITOR-291, remain open.
 
 ## Notes
 
-The game's side is REQ-CORE-031.
-
-The following amendments are pending before implementation.
-
-- REQ-EDITOR-251: the editor sends the buttons to the game, except a press, and its release, held back by criterion 6 of this requirement.
-- REQ-EDITOR-273, criterion 2: "(not Focus or the choices of the view)" holds while the game's camera is shown. While the editor's camera is shown, Focus and the camera controls work, and Q, W, E and R choose no tool while the right button flies the camera (REQ-EDITOR-142, criterion 2).
-- The preference joins the list of REQ-EDITOR-252.
-- Place criterion 5 in the strip of Verified REQ-EDITOR-278 (#1096). Criterion 8 preserves the scene view of REQ-EDITOR-282 (#748).
-
-Left to G3: the message that carries the camera, how often it is sent while the camera moves, the version of the channel, and the place of the button.
+See REQ-CORE-031 and ADR-0151 for the drawing camera and how each frame identifies the request. The Play camera is separate from the scene view of REQ-EDITOR-282.
