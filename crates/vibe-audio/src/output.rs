@@ -237,7 +237,7 @@ impl AudioOutput {
     }
 
     /// The number of sounds that play or are paused, at most
-    /// [`AudioSettings::max_voices`]: sources, weather, hits on surfaces and steps. The
+    /// [`AudioSettings::max_voices`]: sources, weather, continuous water and fire, hits on surfaces and steps. The
     /// sounds that gave way and fade out are not counted.
     #[must_use]
     pub fn voices(&self) -> usize {

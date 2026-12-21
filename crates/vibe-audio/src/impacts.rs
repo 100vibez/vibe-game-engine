@@ -74,12 +74,15 @@ impl ImpactSound {
 }
 
 impl ImpactDescription {
-    /// The strength of a hit: the largest absolute sample of its first 50 ms, at 48,000
-    /// samples a second. The attack of a hit is within them, and the ringing only decays
-    /// after it.
+    /// The strength of a hit at 48,000 samples a second. For solids the peak is estimated
+    /// from the first 50 ms; water uses the peak of the complete splash.
     #[must_use]
     pub fn strength(&self, hit: Hit) -> f32 {
-        let samples = (STRENGTH_SECONDS * STRENGTH_RATE as f32) as usize;
+        let samples = if self.modes == crate::ModeShape::Water {
+            STRENGTH_RATE as usize
+        } else {
+            (STRENGTH_SECONDS * STRENGTH_RATE as f32) as usize
+        };
         let voice = ImpactVoice::new(self, hit, STRENGTH_RATE);
         voice
             .take(samples)

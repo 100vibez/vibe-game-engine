@@ -161,3 +161,46 @@ fn req_audio_010_a_scene_file_gives_back_the_surface_and_the_editor_offers_its_f
         Some(&FieldKind::asset(&["vsurface"]))
     );
 }
+
+#[test]
+fn req_audio_027_water_surface_round_trip() {
+    let name = "surfaces/water.vsurface";
+    let files = Files::good();
+    let text = include_str!("../../../assets/surfaces/water.vsurface");
+    files.write(name, text.as_bytes().to_vec());
+    let mut scene = SceneDocument::new("Pool");
+    scene.entities = vec![EntityData::with_id(Uuid::from_u128(1), "Pool")
+        .with_component("Surface", ComponentData::from(json!({"file": name})))];
+    let (mut pack, mut index) = (Cursor::new(Vec::new()), Vec::new());
+    build_asset_pack(
+        &AssetRoot::default(),
+        &files.reader(),
+        &[name],
+        &mut pack,
+        &mut index,
+    )
+    .expect("water pack");
+    let mut packed = Game::new()
+        .scene_document(scene)
+        .asset_pack_bytes(pack.into_inner(), index)
+        .into_app();
+    settle(&mut packed);
+    packed.update();
+    let mut loose = app(&files);
+    loose.world_mut().spawn(Surface::new(name));
+    settle(&mut loose);
+    loose.update();
+    let hit = Hit {
+        speed: 3.0,
+        size: 0.4,
+        seed: 1,
+    };
+    let samples = |app: &App| {
+        let stores = app.world().resource::<Assets<SurfaceSounds>>();
+        let surface = stores.get(&handle(app, name)).expect("water");
+        let desc = surface.impact.expect("impact");
+        assert_eq!(desc.modes, ModeShape::Water);
+        desc.render(hit, 48000)
+    };
+    assert_eq!(samples(&packed), samples(&loose));
+}

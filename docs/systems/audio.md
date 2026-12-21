@@ -307,6 +307,18 @@ All ten settings fit the 10.7 ms buffer on average. At 10,000 drops per second, 
 
 A game for fast machines sets more voices; one whose sound has gaps on a slow machine sets fewer, or a larger buffer. `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1` measures it again.
 
+For the continuous water and fire models ([ADR-0163](../decisions/ADR-0163-water-and-fire.md)), one release measurement on the Intel Core i7-9700K, Linux, using the same offline mixer and 512-frame buffers:
+
+| Kind | µs per voice and second of sound | 32 voices: share of one core | 32 voices: mean time per 10.7 ms buffer |
+|---|---:|---:|---:|
+| Water impact, from its start, repeated | 7,502 | 24.0 % | 2.56 ms |
+| Drips, 10/s | 4,306 | 13.8 % | 1.47 ms |
+| Stream, full flow | 29,707 | 95.1 % | 10.14 ms |
+| Pour, full flow and fill | 26,957 | 86.3 % | 9.20 ms |
+| Fire, full size | 14,922 | 47.8 % | 5.09 ms |
+
+These are mean costs after subtracting the empty mixer, based on the median of five runs of two seconds of sound. Peak buffer time was not measured. Thirty-two full streams leave little headroom for the device callback; a game with many water emitters can use a smaller voice limit. The calculation of a splash's strength at contact is outside this device-thread measurement.
+
 ## The systems
 
 The systems of the plugin run in the phase `Derive`, after `propagate_transforms` has computed the world transforms of the frame, in the group `AudioSystems`. The systems of the assets run before that group, so a sound that becomes loaded in a frame plays in that frame. The plugin reads no file: `AssetPlugin`, also in `DefaultPlugins`, loads the sounds.
@@ -317,10 +329,11 @@ The systems of the plugin run in the phase `Derive`, after `propagate_transforms
 | `despawn_ended` | Despawns the entities whose play ended in an earlier frame and asked for it |
 | `forget_sourceless` | Stops and forgets the sounds of the entities that lost their source, so that they hold no voice when new sounds start |
 | `update_weather` | Publishes the latest settings for rain and wind and fades out removed sounds |
+| `update_placed` | Publishes the controls, placement and removals of continuous water and fire |
 | `start_waiting` | Starts each sound that waits and whose sound is now in its store, from its beginning, within the limit on voices: the sounds that give way fade out |
 | `play_voices` | Notes how the sounds that ran out ended, forgets them and the sounds that lost their source or have faded out, and gives every other one its gains, speed and rank for this frame |
 
-`start_waiting` also starts the voices of the hits that the engine released in the frame ([When things collide](#when-things-collide)), after the sources. New rain and wind voices follow the hits. They all compete for the same slots in one decision. Any of them can open the output.
+`start_waiting` also starts the voices of the hits that the engine released in the frame ([When things collide](#when-things-collide)), after the sources. New rain, wind, continuous water and fire voices follow the hits. They all compete for the same slots in one decision. Any of them can open the output.
 
 ## Sounds computed from a description
 
@@ -587,6 +600,24 @@ The fields start at zero. Values outside their ranges use the nearest end. A non
 
 Each voice counts toward [the limit](#how-many-sounds-play-at-once) even at zero strength. Set `priority` on either component to keep a sound ahead of quieter or less important effects. The default is 0. Remove a component to free its slot immediately and fade the sound over 5 ms. If a sound was refused or gave way, remove and add its component to try again. A new play gets a new seed.
 
+## Water and fire
+
+A `.vsurface` file with `[impact]` and `modes = "water"` makes a splash at the contact. Set `size` to the reference size in metres and `volume` to its gain. A static pool uses the size of the collider that strikes it; the other side keeps its own impact. The splash shares the same contact window and sound limit as solid impacts.
+
+A game can add one of these components at an entity to play a placed sound:
+
+```rust
+use vibe_engine::audio::{DripSound, FireSound, PourSound, StreamSound};
+let drips = DripSound { drops_per_second: 2.0 };
+let stream = StreamSound { flow: 0.5 };
+let pour = PourSound { flow: 1.0, fill: 0.25 };
+let fire = FireSound { size: 0.7 };
+```
+
+The drip rate ranges from 0 to 10 drops per second. Flow, fill and size range from zero to one. Write new values during play; the sound takes them together at a buffer boundary and glides to them. Fill is controlled by the game. It changes the pitch of the air resonance in a vessel; flow controls the noise and bubble rate. Each kind uses one voice, including at zero, with the default priority and distances of a spatial Effects sound. Removing the component fades the voice. Remove and add it again to restart after refusal or displacement.
+
+See [ADR-0163](../decisions/ADR-0163-water-and-fire.md), REQ-AUDIO-027, REQ-AUDIO-028 and REQ-AUDIO-029.
+
 ## From a scene file
 
 A scene gives an entity `AudioSource` and `AudioListener` entries. A field that is left out takes its default ([REQ-AUDIO-004](../requirements/audio/REQ-AUDIO-004.md)):
@@ -610,7 +641,7 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only.
 - A sound that gave way to another does not come back when a voice is free, and a sound that `stop` ends, or whose entity is despawned, is cut without a fade.
-- A game does not set the priority, group, volume or distances of the hits of the physics or of the steps, apart from the volume of `Effects`. No water or fire made by models.
+- A game does not set the priority, group, volume or distances of the hits of the physics or of the steps, apart from the volume of `Effects`.
 - A step that plays when its ground or its character is suspended is not held: it plays to its end, and no new step starts while the character is suspended.
 - The editor does not offer the sound components in its Inspector, and does not edit or play `.vsurface` files (issue #983).
 - No sound on the web.

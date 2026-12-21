@@ -36,7 +36,7 @@ pub(crate) use rain::Rain;
 pub(crate) use wind::Wind;
 
 #[cfg(test)]
-mod spectrum;
+pub(crate) mod spectrum;
 #[cfg(test)]
 mod tests;
 
@@ -88,7 +88,7 @@ impl Glide {
 }
 
 /// Random points joined by cosine steps and smoothed as in sound-study/dsp.py.
-struct Curve {
+pub(crate) struct Curve {
     rng: Random,
     ends: [f32; 2],
     step: u32,
@@ -99,7 +99,7 @@ struct Curve {
 }
 
 impl Curve {
-    fn new(seed: u64, rate: u32, hz: f32, poles: usize) -> Self {
+    pub(crate) fn new(seed: u64, rate: u32, hz: f32, poles: usize) -> Self {
         let mut rng = Random::new(seed);
         let ends = [rng.signed(), rng.signed()];
         Self {
@@ -113,7 +113,7 @@ impl Curve {
         }
     }
 
-    fn next(&mut self) -> f32 {
+    pub(crate) fn next(&mut self) -> f32 {
         if self.at == self.step {
             self.ends = [self.ends[1], self.rng.signed()];
             self.at = 0;
@@ -130,14 +130,14 @@ impl Curve {
     }
 }
 
-struct Band {
+pub(crate) struct Band {
     noise: Noise,
     high: Filter,
     low: Filter,
 }
 
 impl Band {
-    fn new(seed: u64, rate: u32, colour: NoiseColour, low: f32, high: f32) -> Self {
+    pub(crate) fn new(seed: u64, rate: u32, colour: NoiseColour, low: f32, high: f32) -> Self {
         let resonance = 1.0 - 0.5 / 0.7;
         Self {
             noise: Noise::new(colour, seed),
@@ -145,7 +145,7 @@ impl Band {
             low: Filter::new(FilterMode::LowPass, high, resonance, rate),
         }
     }
-    fn next(&mut self) -> f32 {
+    pub(crate) fn next(&mut self) -> f32 {
         let sample = self.noise.next().expect("noise never ends");
         self.low.process(self.high.process(sample))
     }

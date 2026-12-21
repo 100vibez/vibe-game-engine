@@ -132,6 +132,7 @@ fn play(kind: &str, seed: u64) -> Play {
         ))),
         "impact wood" => hits(include_str!("../../../assets/surfaces/wood.vsurface")),
         "impact metal" => hits(include_str!("../../../assets/surfaces/metal.vsurface")),
+        "impact water" => hits(include_str!("../../../assets/surfaces/water.vsurface")),
         _ => {
             let name = kind.strip_prefix("steps ").expect("a kind");
             let (_, text) = STEPS
@@ -197,6 +198,7 @@ fn processor_time_of_a_voice_on_the_device_thread() {
         "vsound pickup",
         "impact wood",
         "impact metal",
+        "impact water",
         "rain 70",
         "rain 300",
         "rain 1000",
@@ -211,6 +213,10 @@ fn processor_time_of_a_voice_on_the_device_thread() {
         "steps snow",
         "steps grass",
         "steps wood",
+        "drip 10",
+        "stream 1",
+        "pour 1 1",
+        "fire 1",
     ] {
         let time = median((0..RUNS).map(|_| mix(kind, VOICES)).collect()) - empty;
         let per_second = time / f64::from(SECONDS);
@@ -250,6 +256,10 @@ fn weather(name: &str) -> Option<(crate::weather::Kind, [f32; 2])> {
     let kind = match parts.next()? {
         "rain" => crate::weather::Kind::Rain,
         "wind" => crate::weather::Kind::Wind,
+        "drip" => crate::weather::Kind::Drip,
+        "stream" => crate::weather::Kind::Stream,
+        "pour" => crate::weather::Kind::Pour,
+        "fire" => crate::weather::Kind::Fire,
         _ => return None,
     };
     let number = parts.next()?.parse().expect("rate or speed");

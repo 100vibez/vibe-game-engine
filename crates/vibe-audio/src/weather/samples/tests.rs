@@ -127,3 +127,36 @@ fn req_audio_022_the_leaves_stay_smooth_across_nine_metres_per_second() {
         assert_eq!(old[0] > 0., speed > 9.);
     }
 }
+
+#[test]
+fn req_audio_028_and_029_controls_share_buffer_and_glide_rules() {
+    for kind in [Kind::Drip, Kind::Stream, Kind::Pour, Kind::Fire] {
+        let mut a = voice(kind);
+        let mut b = voice(kind);
+        let bound = kind.maximum() / 240.0;
+        for target in [
+            [kind.maximum(), 1.0],
+            [0.0, 0.0],
+            [0.5 * kind.maximum(), 0.5],
+        ] {
+            publish(&a, [0.0, 0.0]);
+            publish(&a, target);
+            publish(&b, target);
+            next_buffer(&a);
+            next_buffer(&b);
+            for _ in 0..512 {
+                let old = a.applied;
+                assert_eq!(a.frame(), b.frame());
+                assert!((a.applied[0] - old[0]).abs() <= bound + 1e-5);
+                assert!((a.applied[1] - old[1]).abs() <= 1.0 / 240.0 + 1e-6);
+                publish(&a, target);
+            }
+        }
+        publish(&a, [0.0, 1.0]);
+        next_buffer(&a);
+        for _ in 0..24000 {
+            a.frame().expect("voice stays");
+        }
+        assert_eq!(a.frame(), Some([0.0; 2]), "{kind:?}");
+    }
+}
