@@ -33,7 +33,6 @@
     "examples/all-features-demo/src/main.rs": 772,
     "examples/emissive-demo/src/main.rs": 552,
     "examples/multi-light-demo/src/main.rs": 578,
-    "examples/physics-demo/src/main.rs": 623,
     "examples/scene-test/src/main.rs": 636
   },
   "function_lines": {
@@ -70,7 +69,6 @@
     "crates/vibe-renderer/src/tonemapping.rs": 1,
     "examples/all-features-demo/src/main.rs": 5,
     "examples/ibl-demo/src/main.rs": 1,
-    "examples/physics-demo/src/main.rs": 3,
     "examples/scene-test/src/main.rs": 5,
     "examples/ssr-demo/src/main.rs": 1
   },
@@ -90,7 +88,6 @@
     "crates/vibe-renderer/src/objects.rs": 1,
     "crates/vibe-renderer/src/sky/maps.rs": 2,
     "crates/vibe-scene/src/document.rs": 3,
-    "examples/physics-demo/src/main.rs": 2,
     "tools/reference/src/flip.rs": 1
   },
   "unwrap": {
