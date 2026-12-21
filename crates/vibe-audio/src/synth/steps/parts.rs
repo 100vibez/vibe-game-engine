@@ -18,12 +18,12 @@ const TOE_LEVEL: [f32; 2] = [0.55, 0.8];
 
 /// A number in [`low`, `high`).
 pub(crate) fn between(random: &mut Random, [low, high]: [f32; 2]) -> f32 {
-    low + (high - low) * 0.5 * (random.signed() + 1.0)
+    low + (high - low) * f32::midpoint(random.signed(), 1.0)
 }
 
 /// A number in [0, 1).
 pub(crate) fn chance(random: &mut Random) -> f32 {
-    0.5 * (random.signed() + 1.0)
+    f32::midpoint(random.signed(), 1.0)
 }
 
 /// The force of the foot over time: the heel, then the ball of the foot from `gap` seconds,
@@ -40,6 +40,7 @@ pub(crate) fn force(gap: f32, weight: f32, toe: f32, rate: f32) -> Vec<f32> {
 }
 
 /// The force of the ball of the foot alone, as [`force`] uses it, before its level.
+#[cfg(test)]
 pub(crate) fn toe_alone(gap: f32, rate: f32) -> Vec<f32> {
     let length = ((gap + AFTER_GAP) * rate) as usize;
     (0..length)
@@ -108,7 +109,11 @@ pub(crate) fn biquad(signal: &[f32], kind: Kind, freq: f32, q: f32, rate: f32) -
     let alpha = sin / (2.0 * q.max(0.05));
     let b = match kind {
         Kind::Low => [(1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0],
-        Kind::High => [(1.0 + cos) / 2.0, -(1.0 + cos), (1.0 + cos) / 2.0],
+        Kind::High => [
+            f32::midpoint(1.0, cos),
+            -(1.0 + cos),
+            f32::midpoint(1.0, cos),
+        ],
         Kind::Band => [alpha, 0.0, -alpha],
     };
     let a0 = 1.0 + alpha;

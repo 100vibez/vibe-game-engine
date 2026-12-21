@@ -15,6 +15,7 @@ use crate::ended::{Ends, SoundEnd};
 use crate::impacts::ImpactPlaying;
 use crate::limit::{admit, Held, Rank};
 use crate::sounds::Play;
+use crate::step_voices::StepPlaying;
 use crate::synth::random::Random;
 use crate::systems::speed_of;
 use crate::voice::{Controls, STEREO};
@@ -160,6 +161,8 @@ pub(crate) enum Holder {
     Source(Entity),
     /// A voice of a hit, by its number.
     Impact(u64),
+    /// A voice of a step, by its number.
+    Step(u64),
 }
 
 /// The sound output and the sounds that play. The engine keeps it as a resource.
@@ -175,7 +178,9 @@ pub struct AudioOutput {
     pub(crate) fading: Vec<(Entity, Playing)>,
     /// The voices of hits on surfaces that play, which no entity has (REQ-AUDIO-014).
     pub(crate) impacts: Vec<ImpactPlaying>,
-    /// The voices of hits that gave way and fade out, kept until they end.
+    /// The voices of steps of characters that play, which no entity has (REQ-AUDIO-026).
+    pub(crate) steps: Vec<StepPlaying>,
+    /// The voices of hits and steps that gave way and fade out, kept until they end.
     pub(crate) impacts_fading: Vec<Playing>,
     /// The most sounds that play at once, from the settings.
     max_voices: usize,
@@ -212,6 +217,7 @@ impl Default for AudioOutput {
             voices: HashMap::new(),
             fading: Vec::new(),
             impacts: Vec::new(),
+            steps: Vec::new(),
             impacts_fading: Vec::new(),
             max_voices: DEFAULT_MAX_VOICES,
             started: 0,
@@ -250,11 +256,11 @@ impl AudioOutput {
     }
 
     /// The number of sounds that play or are paused, at most
-    /// [`AudioSettings::max_voices`]: those of sources and those of hits on surfaces. The
-    /// sounds that gave way and fade out are not counted.
+    /// [`AudioSettings::max_voices`]: those of sources, of hits on surfaces and of steps.
+    /// The sounds that gave way and fade out are not counted.
     #[must_use]
     pub fn voices(&self) -> usize {
-        self.voices.len() + self.impacts.len()
+        self.voices.len() + self.impacts.len() + self.steps.len()
     }
 
     /// Whether the sound of an entity was asked to play and waits for its sound to be
@@ -326,11 +332,16 @@ impl AudioOutput {
         let impacts = (self.impacts.iter())
             .filter(|impact| !impact.playing.player.empty())
             .map(|impact| held_by(Holder::Impact(impact.id), &impact.playing));
-        let admission = admit(sources.chain(impacts).collect(), ranks, self.max_voices);
+        let steps = (self.steps.iter())
+            .filter(|step| !step.playing.player.empty())
+            .map(|step| held_by(Holder::Step(step.id), &step.playing));
+        let held = sources.chain(impacts).chain(steps).collect();
+        let admission = admit(held, ranks, self.max_voices);
         for holder in admission.give_way {
             match holder {
                 Holder::Source(entity) => self.give_way(entity),
                 Holder::Impact(id) => self.impact_gives_way(id),
+                Holder::Step(id) => self.step_gives_way(id),
             }
         }
         admission.start

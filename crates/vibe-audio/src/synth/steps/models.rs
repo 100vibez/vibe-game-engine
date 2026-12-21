@@ -116,7 +116,7 @@ pub(crate) fn board(
     let width = ((contact * rate) as usize).max(2);
     // Half a sine of unit area, so the response does not depend on the width.
     let pulse: Vec<f32> = (0..width)
-        .map(|i| 2.0 / width as f32 * sin_turns(0.5 * (i as f32 + 0.5) / width as f32))
+        .map(|i| 2.0 / width as f32 * sin_turns(f32::midpoint(i as f32, 0.5) / width as f32))
         .collect();
     let mut resonators = Resonators::new(modes, rate, width);
     (0..length)

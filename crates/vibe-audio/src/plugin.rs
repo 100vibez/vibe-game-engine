@@ -6,6 +6,7 @@ use vibe_core::{App, Phase, Plugin};
 
 use crate::impacts::ImpactVoices;
 use crate::output::AudioOutput;
+use crate::step_voices::StepVoices;
 use crate::systems::{
     despawn_ended, forget_sourceless, play_voices, start_sources, start_waiting, AudioSystems,
 };
@@ -40,6 +41,7 @@ impl Plugin for AudioPlugin {
         }
         app.world_mut().insert_resource(AudioOutput::default());
         app.world_mut().insert_resource(ImpactVoices::default());
+        app.world_mut().insert_resource(StepVoices::default());
         app.before_input(hold_inactive);
         if !app.world().contains_resource::<AudioVolumes>() {
             app.world_mut().insert_resource(AudioVolumes::default());

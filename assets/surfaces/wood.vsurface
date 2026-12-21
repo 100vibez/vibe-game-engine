@@ -26,3 +26,25 @@ length = 0.006
 frequency = 118.0
 damping = 45.0
 level = 0.9
+
+# The steps on a floor of boards on joists: a plate that the heel and the ball of the foot
+# strike, and now and then a creak (ADR-0124, tools/sound-study/steps.py).
+[steps]
+model = "board"
+fundamental = 88.0
+aspect = 3.5
+stiffness_ratio = 0.25
+modes = 90
+top = 7000.0
+damping = 24.0
+internal_friction = 0.02
+tilt = 0.12
+heel = [0.9, 1.1]
+toe = [0.35, 0.5]
+contact = [0.00035, 0.0006]
+scuff = 1800.0
+scuff_level = 0.04
+creak = 0.3
+creak_bands = [[620.0, 9.0, 1.0], [1150.0, 9.0, 0.7], [2300.0, 6.0, 0.3]]
+creak_level = 0.35
+volume = 0.03

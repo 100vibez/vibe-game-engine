@@ -17,6 +17,7 @@ use crate::output::{AudioOutput, AudioSettings, Said};
 use crate::sound::{Sound, StreamedSound};
 use crate::sounds::{Found, Play, SoundStores};
 use crate::spatial::{channel_gains, heard, Heard};
+use crate::step_voices::{step_rank, StepSound, StepVoices};
 use crate::volumes::{non_negative, AudioVolumes};
 use crate::SoundDescription;
 
@@ -139,6 +140,14 @@ type Stores<'w> = (
 /// The settings of the output, as a system reads them.
 type Settings<'w> = OptionalRes<'w, AudioSettings>;
 
+/// The volumes, the queues of hits and steps of the frame, and the settings.
+type OneShotQueues<'w> = (
+    Res<'w, AudioVolumes>,
+    ResMut<'w, ImpactVoices>,
+    ResMut<'w, StepVoices>,
+    Settings<'w>,
+);
+
 /// A sound that waited and is loaded now: its entity, what it plays and whether it was
 /// paused.
 type Ready = (Entity, Play, bool);
@@ -154,17 +163,18 @@ type Ready = (Entity, Play, bool);
 pub(crate) fn start_waiting(
     mut output: ResMut<AudioOutput>,
     (names, sounds, streams, descriptions): Stores<'_>,
-    (volumes, mut impacts, settings): (Res<AudioVolumes>, ResMut<ImpactVoices>, Settings<'_>),
+    (volumes, mut impacts, mut steps, settings): OneShotQueues<'_>,
     listeners: Query<&GlobalTransform, (With<AudioListener>, Active)>,
     sources: Query<(&AudioSource, Option<&GlobalTransform>)>,
     inactive: Query<Entity, With<Inactive>>,
 ) {
-    let hits = impacts.take();
-    if output.waiting.is_empty() && hits.is_empty() {
+    let (hits, steps) = (impacts.take(), steps.take());
+    let struck = !hits.is_empty() || !steps.is_empty();
+    if output.waiting.is_empty() && !struck {
         return;
     }
-    if !hits.is_empty() {
-        // The first hit opens the output, as the first source does.
+    if struck {
+        // The first hit or step opens the output, as the first source does.
         output.open(settings.get().copied().unwrap_or_default());
     }
     let stores = SoundStores {
@@ -178,16 +188,13 @@ pub(crate) fn start_waiting(
         warn_if_missing(&stores, &mut output.said);
     }
     let mut ready = take_ready(output, &stores, (&sources, &inactive));
-    if ready.is_empty() && hits.is_empty() {
+    if ready.is_empty() && !struck {
         return;
     }
     ready.sort_unstable_by_key(|(entity, ..)| *entity);
     let ear = ear_of(&listeners, &mut output.said);
-    let hits: Vec<(ImpactSound, (f32, f32))> = (hits.into_iter())
-        .map(|hit| (hit, hit.gains(ear, &volumes)))
-        .filter(|(_, gains)| heard_at_all(*gains))
-        .collect();
-    start_ready(output, (ready, hits), |entity| {
+    let heard = OneShots::heard(hits, steps, ear, &volumes);
+    start_ready(output, (ready, heard), |entity| {
         let (source, transform) = sources.get(entity)?;
         Some((source, gains_of(source, transform, ear, &volumes)))
     });
@@ -245,7 +252,7 @@ fn warn_if_missing(stores: &SoundStores<'_>, said: &mut Said) {
 /// that the limit refuses do not start. `heard` gives the source of an entity and its gains.
 fn start_ready<'a>(
     output: &mut AudioOutput,
-    (ready, hits): (Vec<Ready>, Vec<(ImpactSound, (f32, f32))>),
+    (ready, heard_now): (Vec<Ready>, OneShots),
     heard: impl Fn(Entity) -> Option<(&'a AudioSource, (f32, f32))>,
 ) {
     let mut starts = Vec::with_capacity(ready.len());
@@ -257,8 +264,9 @@ fn start_ready<'a>(
     let sources = starts
         .iter()
         .map(|(_, source, _, gains)| Rank::of(source, *gains));
-    let struck = hits.iter().map(|(hit, gains)| impact_rank(hit, *gains));
-    let ranks: Vec<Rank> = sources.chain(struck).collect();
+    let struck = (heard_now.hits.iter()).map(|(hit, gains)| impact_rank(hit, *gains));
+    let stepped = (heard_now.steps.iter()).map(|(step, gains)| step_rank(step, *gains));
+    let ranks: Vec<Rank> = sources.chain(struck).chain(stepped).collect();
     let mut chosen = output.make_room(&ranks).into_iter();
     for ((entity, source, play, gains), chosen) in starts.into_iter().zip(chosen.by_ref()) {
         if chosen {
@@ -267,10 +275,44 @@ fn start_ready<'a>(
             output.ends.end(entity, SoundEnd::Refused);
         }
     }
-    for ((hit, gains), chosen) in hits.into_iter().zip(chosen) {
+    for ((hit, gains), chosen) in heard_now.hits.into_iter().zip(chosen.by_ref()) {
         if chosen {
             output.start_impact(hit, gains);
         }
+    }
+    for ((step, gains), chosen) in heard_now.steps.into_iter().zip(chosen) {
+        if chosen {
+            output.start_step(step, gains);
+        }
+    }
+}
+
+/// The voices of hits and steps of a frame that would be heard, with their gains.
+struct OneShots {
+    hits: Vec<(ImpactSound, (f32, f32))>,
+    steps: Vec<(StepSound, (f32, f32))>,
+}
+
+impl OneShots {
+    /// Those of `hits` and `steps` that the listener at `ear` would hear at all.
+    fn heard(
+        hits: Vec<ImpactSound>,
+        steps: Vec<StepSound>,
+        ear: Option<Ear>,
+        volumes: &AudioVolumes,
+    ) -> Self {
+        let hits = (hits.into_iter())
+            .map(|hit| (hit, hit.gains(ear, volumes)))
+            .filter(|(_, gains)| heard_at_all(*gains))
+            .collect();
+        let steps = (steps.into_iter())
+            .map(|step| {
+                let gains = step.gains(ear, volumes);
+                (step, gains)
+            })
+            .filter(|(_, gains)| heard_at_all(*gains))
+            .collect();
+        Self { hits, steps }
     }
 }
 
@@ -310,6 +352,7 @@ pub(crate) fn play_voices(
     });
     update_fades(output, &inactive);
     output.play_impacts(ear, &volumes);
+    output.play_steps(ear, &volumes);
     let mut unheard = false;
     for (entity, voice) in &mut output.voices {
         let Some((source, transform)) = sources.get(*entity) else {

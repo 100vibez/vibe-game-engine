@@ -4,12 +4,13 @@
 use serde::{Deserialize, Serialize};
 use vibe_assets::{read_toml, TomlError};
 
+use crate::synth::StepsDescription;
 use crate::ImpactDescription;
 
 /// What a surface of the world sounds like: the content of a `.vsurface` file, TOML.
 ///
-/// Many entities share one file: the planks of a floor, the crates of a level. Today it
-/// describes the impact; footsteps on it are a later step of ADR-0124.
+/// Many entities share one file: the planks of a floor, the crates of a level. It describes
+/// the impact and the steps of characters on it.
 ///
 /// ```
 /// use vibe_audio::{Hit, ModeShape, SurfaceSounds};
@@ -28,6 +29,9 @@ use crate::ImpactDescription;
 pub struct SurfaceSounds {
     /// What a hit on it sounds like: the table `[impact]`. `None`, the default, is silence.
     pub impact: Option<ImpactDescription>,
+    /// What a step on it sounds like: the table `[steps]`, with its `model`. `None`, the
+    /// default, is silence (REQ-AUDIO-024, REQ-AUDIO-026).
+    pub steps: Option<StepsDescription>,
 }
 
 impl SurfaceSounds {
@@ -108,7 +112,10 @@ mod tests {
             ("[impact]\nmodes = 'sphere'\n", 2, "unknown variant"),
             ("[impact]\ncount = 'many'\n", 2, "invalid type"),
             ("[impact\n", 1, ""),
-            ("[steps]\n", 1, "unknown field"),
+            ("[steps]\nmodel = 'sand'\n", 2, "unknown variant"),
+            // The table is read whole before its model chooses its fields, so a wrong value in
+            // it is reported at the line of the table.
+            ("[steps]\nmodel = 'board'\nmodes = 'many'\n", 1, "invalid type"),
         ] {
             let error = SurfaceSounds::parse(text).expect_err(text);
             assert_eq!(error.line(), line, "{text}: {error}");

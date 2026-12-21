@@ -1,49 +1,19 @@
 //! REQ-AUDIO-024, criteria 1 to 6 and 8: the steps of the shipped surfaces, rendered alone at
 //! 48 kHz.
 
-use serde::Deserialize;
-use vibe_assets::read_toml;
-
 use super::models::strikes;
 use super::parts::{force, toe_alone, toe_level};
 use super::*;
 use crate::synth::random::Random;
+use crate::SurfaceSounds;
 
 const RATE: u32 = 48_000;
 const GAP: f32 = 0.105;
 
-/// The `[steps]` of the wood that `assets/surfaces/wood.vsurface` gets with them.
-pub(crate) const WOOD_STEPS: &str = r#"
-[steps]
-model = "board"
-fundamental = 88.0
-aspect = 3.5
-stiffness_ratio = 0.25
-modes = 90
-top = 7000.0
-damping = 24.0
-internal_friction = 0.02
-tilt = 0.12
-heel = [0.9, 1.1]
-toe = [0.35, 0.5]
-contact = [0.00035, 0.0006]
-scuff = 1800.0
-scuff_level = 0.04
-creak = 0.3
-creak_bands = [[620.0, 9.0, 1.0], [1150.0, 9.0, 0.7], [2300.0, 6.0, 0.3]]
-creak_level = 0.35
-volume = 0.03
-"#;
-
-#[derive(Deserialize)]
-struct File {
-    steps: StepsDescription,
-}
-
+/// The steps of a shipped `.vsurface` file.
 fn parsed(text: &str) -> StepsDescription {
-    read_toml::<File>(text)
-        .expect("a description of steps")
-        .steps
+    let surface = SurfaceSounds::parse(text).expect("a surface");
+    surface.steps.expect("a description of steps")
 }
 
 /// The four shipped steps, by name.
@@ -65,7 +35,10 @@ pub(crate) fn shipped() -> [(&'static str, StepsDescription); 4] {
                 "../../../../../assets/surfaces/grass.vsurface"
             )),
         ),
-        ("wood", parsed(WOOD_STEPS)),
+        (
+            "wood",
+            parsed(include_str!("../../../../../assets/surfaces/wood.vsurface")),
+        ),
     ]
 }
 
@@ -90,8 +63,8 @@ fn peak(samples: &[f32]) -> f32 {
 fn median(mut values: Vec<f32>) -> f32 {
     values.sort_by(f32::total_cmp);
     let middle = values.len() / 2;
-    if values.len() % 2 == 0 {
-        0.5 * (values[middle - 1] + values[middle])
+    if values.len().is_multiple_of(2) {
+        f32::midpoint(values[middle - 1], values[middle])
     } else {
         values[middle]
     }
