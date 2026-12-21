@@ -1,4 +1,5 @@
 //! Base colours and triangle edges with the camera's lists (REQ-RND-082/083).
+use super::kept_bind_groups::KeptBindGroups;
 use super::{Node, NodeContext, NodeError, PassResources, HDR_FORMAT};
 use crate::objects::{create_objects_layout, DrawObject};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
@@ -325,22 +326,32 @@ impl Node for MaterialDebug {
 }
 
 impl Wire {
-    fn bind(&self, ctx: &mut NodeContext, obj: &DrawObject) -> Option<BindGroup> {
-        if !fits(self.limit, &obj.vertex_buffer, &obj.index_buffer) {
-            self.warning.call_once(|| log::warn!("Wireframe skips edges on meshes exceeding the storage binding limit of {} bytes",self.limit));
+    fn bind(
+        &self,
+        groups: &mut KeptBindGroups,
+        vertices: &wgpu::Buffer,
+        indices: &wgpu::Buffer,
+    ) -> Option<BindGroup> {
+        if vertices.size() > self.limit || indices.size() > self.limit {
+            self.warning.call_once(|| {
+                log::warn!(
+                    "Wireframe skips edges above the {} byte binding limit",
+                    self.limit
+                );
+            });
             return None;
         }
-        Some(ctx.bind_groups.get(&wgpu::BindGroupDescriptor {
+        Some(groups.get(&wgpu::BindGroupDescriptor {
             label: Some("Mesh corners"),
             layout: &self.layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: obj.vertex_buffer.as_entire_binding(),
+                    resource: vertices.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: obj.index_buffer.as_entire_binding(),
+                    resource: indices.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
@@ -368,9 +379,9 @@ impl Wire {
         // Keep every resident mesh ready, even while the camera faces away.
         let mut groups = std::collections::HashMap::new();
         for obj in table.objects() {
-            groups
-                .entry(buffers(obj))
-                .or_insert_with(|| self.bind(ctx, obj));
+            groups.entry(buffers(obj)).or_insert_with(|| {
+                self.bind(ctx.bind_groups, &obj.vertex_buffer, &obj.index_buffer)
+            });
         }
         let mut pass = draw(ctx.encoder, hdr, depth, false);
         pass.set_bind_group(0, camera, &[]);
@@ -396,10 +407,6 @@ fn buffers(obj: &DrawObject) -> (*const wgpu::Buffer, *const wgpu::Buffer) {
         std::sync::Arc::as_ptr(&obj.vertex_buffer),
         std::sync::Arc::as_ptr(&obj.index_buffer),
     )
-}
-
-fn fits(limit: u64, vertices: &wgpu::Buffer, indices: &wgpu::Buffer) -> bool {
-    vertices.size() <= limit && indices.size() <= limit
 }
 
 #[test]
@@ -433,7 +440,8 @@ fn req_rnd_083_skip_oversized_edge_buffers() {
     };
     let full = buffer(65536);
     let large = buffer(65540);
-    assert!(fits(wire.limit, &full, &full));
-    assert!(!fits(wire.limit, &large, &full));
-    assert!(!fits(wire.limit, &full, &large));
+    let mut groups = KeptBindGroups::new(&device);
+    assert!(wire.bind(&mut groups, &full, &full).is_some());
+    assert!(wire.bind(&mut groups, &large, &full).is_none());
+    assert!(wire.bind(&mut groups, &full, &large).is_none());
 }

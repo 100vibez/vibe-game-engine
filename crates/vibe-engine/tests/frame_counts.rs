@@ -1,4 +1,5 @@
 //! The renderer counts its work in every frame (REQ-RND-013).
+//!
 //! The scenes are drawn offscreen and only the counts are compared; no picture is read.
 //! Without a GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
@@ -19,7 +20,6 @@ use vibe_engine::renderer::{
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 const SIZE: u32 = 64;
-
 /// The sphere of `mesh_sphere`.
 const SPHERE: PrimitiveType = PrimitiveType::Sphere { subdivisions: 16 };
 
