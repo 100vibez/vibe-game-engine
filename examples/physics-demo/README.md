@@ -52,8 +52,9 @@ from its place: right of the middle sounds from the right.
 1. **Hits.** Wait for the five cubes to land. Each landing sounds the wood
    of the cube and the stone of the platform. Press R. Press Space for one
    wooden cube, then S for one metal sphere. Press R between drops to hear
-   each landing alone. Pressing a drop key makes no sound by itself.
-   A hit is heard only when the object lands.
+   each landing alone. Pressing a drop key makes no sound by itself: a
+   lone drop is heard when it lands. Bodies that collide in the air also
+   sound.
 2. **Footsteps.** Press R so that nothing else sounds. Hold Right: the character
    walks 5 m on gravel, crosses the join and walks 5 m on wood. Listen for the
    change at the join. Hold Left to walk back. Release the key to stop.
@@ -75,7 +76,8 @@ how its surface sounds.
 **Hits.** Cubes and spheres report a contact whose impulse is above
 0.5 N·s. A body resting on the platform therefore stays silent. Each
 reported contact gives one voice for each surface of the pair. The speed of
-the hit is the impulse divided by the mass of the moving bodies. A harder
+the hit is the impulse times the sum of the inverse masses of the dynamic
+bodies; a static body, such as the platform, adds nothing. A harder
 hit is louder and brighter. A heavier body needs a larger impulse for the
 same speed. A larger body sounds lower: twice as large is an octave lower.
 The platform sounds at the reference size of stone.
