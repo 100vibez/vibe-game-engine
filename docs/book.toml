@@ -15,6 +15,8 @@ git-repository-url = "https://github.com/100vibez/vibe-game-engine"
 edit-url-template = "https://github.com/100vibez/vibe-game-engine/edit/develop/docs/{path}"
 site-url = "/vibe-game-engine/"
 no-section-label = false
+# Draws ```mermaid blocks; see the file for the pinned version and its hash.
+additional-js = ["theme/mermaid-init.js"]
 
 [output.html.fold]
 enable = true
