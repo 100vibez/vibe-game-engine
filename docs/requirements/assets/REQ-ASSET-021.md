@@ -6,7 +6,7 @@
 | Area | Assets |
 | Priority | High |
 | Status | Verified |
-| Source | Issue #561; `docs/decisions/ADR-0023-demo-and-game-projects.md`; G2 of `devlog/roadmap/demo-game.md` |
+| Source | Issue #561; `docs/decisions/ADR-0023-demo-and-game-projects.md`; G2 of `devlog/roadmap/demo-game.md`; criterion 6 amended for the title scene of REQ-DEMO-004 (issue #909) |
 | Crates | `vibe-engine` |
 
 ## Requirement
@@ -24,7 +24,7 @@ A game was given a scene by its path, and an asset root if it named one (REQ-ASS
 3. The title of the window is the name of the project, unless the game names another title after it. The project is a resource of the world.
 4. A project without a start scene leaves the initial scene of the game as it was: none, or the one that the game gave before.
 5. A start scene that does not exist is a failure of the initial scene (`InitialSceneError`), as for `Game::scene` (REQ-SCENE-002).
-6. The demo game, started on `demo/project` without a window, has the entities of the grey scene in its first frame, and the folder of the project as its asset root.
+6. The demo game, started on `demo/project` without a window, has the entities of the start scene of the project (its title scene, REQ-DEMO-004) in its first frame, and the folder of the project as its asset root.
 
 ## Verification
 

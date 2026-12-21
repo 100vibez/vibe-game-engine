@@ -46,6 +46,8 @@ fn script() -> Vec<Act> {
         look_up(5.5),
         turn_right(26.56),
         Hold(W, 277),
+        // One step in the Tower: a load of a recording resumes at a step (REQ-INPUT-020).
+        Wait(1),
     ]);
     acts
 }
@@ -206,13 +208,18 @@ fn replay(input: InputRecording) -> Vec<Step> {
     run.app.add_system_in(Phase::Update, observe);
     let lamps = std::array::from_fn(|i| run.entity(&format!("ReadingLamp{i:02}")));
     let mut steps = Vec::new();
-    run.play_recording(input, |run, frame| {
+    let failure = run.play_recording(input, |run, frame| {
+        if frame > EXIT {
+            return;
+        }
         assert_eq!(frame, steps.len() as u64);
         let now = step(run, &lamps);
         check_step(run, frame, &now);
         steps.push(now);
     });
+    assert_eq!(failure, None);
     assert_eq!(steps.len() as u64, EXIT + 1);
+    assert_eq!(run.scene(), "Tower");
     steps
 }
 

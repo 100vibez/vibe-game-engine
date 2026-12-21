@@ -1,6 +1,6 @@
 //! A game changes to another scene without a long frame (REQ-SCENE-045): the new scene is
-//! loaded in the background next to the scenes that are there, and takes their place in
-//! the frame in which its last unit appears.
+//! read in the background, staged inactive next to the scenes that are there, and takes
+//! their place in one handover (ADR-0166).
 //!
 //! The games have the camp of `town_pack/camp.rs` in a pack that they read through a gate.
 //! The scene that is there before the change is the menu of the pack, with one entity,
@@ -17,9 +17,11 @@ use town_pack::{
     game_reading, id, names, open, point, run, scene, sources, worlds, Pack, DISTANCES, MENU,
 };
 use vibe_engine::core::{App, Name};
+use vibe_engine::ecs::{Entity, Without};
 use vibe_engine::ecs::{Query, Res};
 use vibe_engine::prelude::*;
 use vibe_engine::scene::{EntityIdMap, SceneError};
+use vibe_engine::{FrameTrace, TraceEvent};
 
 /// Loads the menu in one frame, and makes an entity of the game in code.
 fn with_the_menu(app: &mut App) -> SceneRequest {
@@ -51,17 +53,41 @@ fn camp_and(units: usize, more: &[&str]) -> Vec<String> {
     names
 }
 
+/// The names of the entities that play: active and not staged for a change, sorted.
+fn shown(app: &mut App) -> Vec<String> {
+    let world = app.world_mut();
+    let mut query = world.query_filtered::<(Entity, &Name), Without<Staged>>();
+    let named: Vec<(Entity, String)> = query
+        .iter(world)
+        .map(|(entity, name)| (entity, name.0.clone()))
+        .collect();
+    let mut names: Vec<String> = named
+        .into_iter()
+        .filter(|(entity, _)| world.is_active(*entity))
+        .map(|(_, name)| name)
+        .collect();
+    names.sort();
+    names
+}
+
+/// How many entities are staged for a change.
+fn staged(app: &mut App) -> usize {
+    let world = app.world_mut();
+    world.query::<&Staged>().iter(world).count()
+}
+
 fn ambient_light(app: &App) -> Option<f32> {
     let light = app.world().get_resource::<AmbientLight>();
     light.map(|light| light.intensity)
 }
 
-/// Criteria 1, 2, 3 and 4: frames go on while the new scene is read, and the scene that
-/// is there stays whole. With a budget of zero one unit of the new scene appears in a
-/// frame, next to it. In the frame of the last unit the old scene is gone, the settings of
-/// the new one are resources, and the request is loaded. What the game made stays.
+/// Criteria 1, 2, 3 and 4 as ADR-0166 amends them: frames go on while the new scene is
+/// read, and the scene that is there plays alone. With a budget of zero one unit of the new
+/// scene is staged in a frame, inactive and marked. Then its roots turn on at a frame
+/// boundary, and in the next frame the old scene is gone, the settings of the new one are
+/// resources, and the request is loaded. What the game made stays.
 #[test]
-fn req_scene_045_the_old_scene_stays_whole_until_the_last_unit_of_the_new_one() {
+fn req_scene_045_the_new_scene_is_staged_until_one_handover() {
     let (mut app, gate) = game(Duration::ZERO);
     let menu = with_the_menu(&mut app);
     gate.set(true);
@@ -69,25 +95,40 @@ fn req_scene_045_the_old_scene_stays_whole_until_the_last_unit_of_the_new_one() 
     for _ in 0..20 {
         app.update();
         assert!(state(&app, level).is_loading());
-        assert!(state(&app, menu).is_loaded());
-        assert_eq!(names(&mut app), ["Mine", "Title"]);
+        assert_eq!(staged(&mut app), 0);
     }
-
     gate.set(false);
-    assert_eq!(until_more(&mut app, 2), camp_and(1, &["Mine", "Title"]));
-    for units in 2..=4 {
-        assert!(state(&app, level).is_loading());
+    let (whole, mut counts) = (after_units(5).len(), Vec::new());
+    let mut frames = 0;
+    while !state(&app, level).is_loaded() {
+        assert!(state(&app, level).is_loading(), "{:?}", state(&app, level));
         assert!(state(&app, menu).is_loaded());
+        assert_eq!(
+            shown(&mut app),
+            ["Mine", "Title"],
+            "the old scene plays alone"
+        );
         assert_eq!(ambient_light(&app), None);
+        let now = staged(&mut app);
+        if now > 0 || counts.last().is_some_and(|last| *last > 0) {
+            counts.push(now);
+        } else {
+            // The thread is still reading.
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        assert!(counts.len() < 100, "{counts:?}");
+        frames += 1;
+        assert!(frames < 50_000, "the camp is still read");
         app.update();
-        assert_eq!(names(&mut app), camp_and(units, &["Mine", "Title"]));
     }
-    assert!(state(&app, level).is_loading());
-
-    app.update();
-
-    assert_eq!(names(&mut app), camp_and(5, &["Mine"]));
-    assert!(state(&app, level).is_loaded());
+    assert!(counts.len() >= 5, "a unit a frame: {counts:?}");
+    assert!(
+        counts.windows(2).all(|pair| pair[0] <= pair[1]),
+        "{counts:?}"
+    );
+    assert_eq!(counts.last(), Some(&whole), "every unit was staged first");
+    assert_eq!(shown(&mut app), camp_and(5, &["Mine"]));
+    assert_eq!(staged(&mut app), 0);
     assert!(matches!(state(&app, menu), SceneState::Removed));
     assert_eq!(ambient_light(&app), Some(0.75));
     assert_eq!(app.world().resource::<Scenes>().loaded(), [level]);
@@ -103,14 +144,14 @@ fn req_scene_045_the_old_scene_stays_whole_until_the_last_unit_of_the_new_one() 
 struct Seen(Arc<Mutex<Vec<(bool, usize)>>>);
 vibe_engine::resource!(Seen);
 
-fn look(names: Query<&Name>, seen: Res<Seen>) {
+fn look(names: Query<&Name, Without<Staged>>, seen: Res<Seen>) {
     let title = names.iter().any(|name| name.0 == "Title");
     let of_camp = names.iter().filter(|name| name.0 != "Title").count();
     seen.0.lock().expect("what was seen").push((title, of_camp));
 }
 
-/// Criterion 4: no system sees the new scene whole next to the old one, and none sees a
-/// frame with neither. With a budget of zero and with a budget for everything at once.
+/// Criterion 4: no system that leaves staged entities alone sees the new scene next to the
+/// old one, and none sees a frame with neither. With a budget of zero and with a budget for everything at once.
 #[test]
 fn req_scene_045_no_frame_has_both_scenes_whole_and_none_has_neither() {
     for budget in [Duration::ZERO, AT_ONCE] {
@@ -249,35 +290,24 @@ fn req_scene_045_a_change_that_fails_removes_nothing() {
     }
 }
 
-/// Criterion 8: the new scene cannot have an entity with the id of an entity of a loaded
-/// scene, because the two are in the world together for a time. A change to the scene
-/// that is loaded fails and leaves it whole. `Scenes::change_to` does that change.
+/// Criterion 8 as ADR-0166 amends it: a change may carry the ids of the scenes that it
+/// replaces. A change in the background to the scene that is loaded is a restart: the ids
+/// are those of the new entities after the handover.
 #[test]
-fn req_scene_045_a_change_to_a_scene_with_an_id_of_a_loaded_scene_fails() {
+fn req_scene_045_a_change_may_carry_the_ids_of_the_scenes_it_replaces() {
     let (mut app, _) = game(Duration::ZERO);
     let mut scenes = app.world_mut().resource_mut::<Scenes>();
     let camp = scenes.load(SceneSource::File(CAMP.into()));
     app.update();
-    assert_eq!(names(&mut app), after_units(5));
-
+    let before = app.world().resource::<EntityIdMap>().get_entity(id(21));
     let again = change_to(&mut app, CAMP);
-
-    let SceneState::Failed(error) = until_settled(&mut app, again) else {
-        panic!("the camp is {:?}", state(&app, again));
-    };
-    assert!(
-        matches!(&*error, SceneError::IdInWorld { entity, .. } if *entity == id(21)),
-        "{error:?}"
-    );
-    assert_eq!(names(&mut app), after_units(5));
-    assert!(state(&app, camp).is_loaded());
-
-    let mut scenes = app.world_mut().resource_mut::<Scenes>();
-    let whole = scenes.change_to(SceneSource::File(CAMP.into()));
-    app.update();
-    assert!(state(&app, whole).is_loaded());
+    assert!(until_settled(&mut app, again).is_loaded());
     assert!(matches!(state(&app, camp), SceneState::Removed));
     assert_eq!(names(&mut app), after_units(5));
+    let after = app.world().resource::<EntityIdMap>().get_entity(id(21));
+    let after = after.expect("the id is live");
+    assert_ne!(Some(after), before, "the id names the new entity");
+    assert!(app.world().contains(after));
 }
 
 /// Criterion 9: a change that is removed while it loads leaves the scenes that are there:
@@ -301,10 +331,10 @@ fn req_scene_045_a_change_that_is_removed_while_it_loads_leaves_the_old_scene() 
     }
 }
 
-/// Criterion 10: a scene from a document, and every scene of a game without a pack, has
-/// no thread. The change is then done in one frame, as `Scenes::change_to` does it.
+/// Criterion 10 as ADR-0166 amends it: a scene from a document, and every scene of a game
+/// without a pack, is read on the thread too, and the change is staged as any other.
 #[test]
-fn req_scene_045_a_change_without_a_thread_is_done_in_one_frame() {
+fn req_scene_045_a_change_without_a_pack_is_read_on_the_thread() {
     let hut = || SceneSource::Document(scene("Hut", vec![point(51, "Hut", 0.0, 0.0)]));
     let (with_pack, _) = game(Duration::ZERO);
     let without_pack = Game::new()
@@ -313,7 +343,7 @@ fn req_scene_045_a_change_without_a_thread_is_done_in_one_frame() {
             ..DISTANCES
         })
         .into_app();
-    let is_changed_in_one_frame = |mut app: App| {
+    let is_changed_in_the_background = |mut app: App| {
         let old = scene("Old", vec![point(71, "Old", 0.0, 0.0)]);
         let mut scenes = app.world_mut().resource_mut::<Scenes>();
         let old = scenes.load(SceneSource::Document(old));
@@ -322,12 +352,14 @@ fn req_scene_045_a_change_without_a_thread_is_done_in_one_frame() {
         let mut scenes = app.world_mut().resource_mut::<Scenes>();
         let request = scenes.change_to_in_background(hut());
         app.update();
-        assert!(state(&app, request).is_loaded());
+        assert!(state(&app, request).is_loading());
+        assert_eq!(shown(&mut app), ["Old"]);
+        assert!(until_settled(&mut app, request).is_loaded());
         assert!(matches!(state(&app, old), SceneState::Removed));
         assert_eq!(names(&mut app), ["Hut"]);
     };
-    is_changed_in_one_frame(with_pack);
-    is_changed_in_one_frame(without_pack);
+    is_changed_in_the_background(with_pack);
+    is_changed_in_the_background(without_pack);
 }
 
 /// Criterion 11: a scene that is loaded in the background and is not a change removes
@@ -345,9 +377,52 @@ fn req_scene_045_a_load_in_the_background_is_not_a_change() {
     let hut = scene("Hut", vec![point(51, "Hut", 0.0, 0.0)]);
     let mut scenes = app.world_mut().resource_mut::<Scenes>();
     let hut = scenes.load_in_background(SceneSource::Document(hut));
-    app.update();
-    assert!(state(&app, hut).is_loaded());
+    assert!(until_settled(&mut app, hut).is_loaded());
     assert_eq!(names(&mut app), camp_and(5, &["Hut", "Mine", "Title"]));
     let scenes = app.world().resource::<Scenes>();
     assert_eq!(scenes.loaded(), [menu, level, hut]);
+}
+
+/// ADR-0166, decision 6: with `FrameTrace` a change notes, frame by frame, its request, its
+/// read, its last unit, its assets and its handover, the handover one frame after the roots
+/// were turned on. Without a window no picture is presented.
+#[test]
+fn req_scene_045_a_change_is_traced_frame_by_frame() {
+    let mut app = Game::new().resource(FrameTrace::default()).into_app();
+    let old = scene("Old", vec![point(71, "Old", 0.0, 0.0)]);
+    let mut scenes = app.world_mut().resource_mut::<Scenes>();
+    scenes.load(SceneSource::Document(old));
+    app.update();
+    let hut = scene("Hut", vec![point(51, "Hut", 0.0, 0.0)]);
+    let mut scenes = app.world_mut().resource_mut::<Scenes>();
+    let request = scenes.change_to_in_background(SceneSource::Document(hut));
+    assert!(until_settled(&mut app, request).is_loaded());
+    let trace = app.world().resource::<FrameTrace>();
+    let records = trace.records();
+    let at = |event: TraceEvent| {
+        let found = records.iter().find(|record| record.events.contains(&event));
+        found
+            .map(|record| record.frame)
+            .expect("the event is traced")
+    };
+    let frames = [
+        at(TraceEvent::Requested(request)),
+        at(TraceEvent::Read(request)),
+        at(TraceEvent::LastUnitPut(request)),
+        at(TraceEvent::AssetsReady(request)),
+        at(TraceEvent::HandedOver(request)),
+    ];
+    assert!(
+        frames.windows(2).all(|pair| pair[0] <= pair[1]),
+        "{frames:?}"
+    );
+    assert_eq!(frames[4], frames[3] + 1, "{frames:?}");
+    assert!(records
+        .windows(2)
+        .all(|pair| pair[0].entry_ns < pair[1].entry_ns));
+    let numbers: Vec<u64> = records.iter().map(|record| record.frame).collect();
+    assert_eq!(numbers, (0..records.len() as u64).collect::<Vec<_>>());
+    assert!(records
+        .iter()
+        .all(|record| record.before_present_ns.is_none()));
 }

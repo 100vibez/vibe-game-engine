@@ -1,6 +1,8 @@
 {
+  "version": 2,
+  "waits": [{"step":1135,"destination":"Tower","occurrence":0}],
   "step_nanos": 16666666,
-  "frame_count": 1135,
+  "frame_count": 1136,
   "frames": [
     {"frame":30,"input":[{"key":{"key":"W","pressed":true}}]},
     {"frame":171,"input":[{"key":{"key":"W","pressed":false}}]},

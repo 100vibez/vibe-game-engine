@@ -33,6 +33,16 @@ impl From<winit::event::MouseButton> for MouseButton {
     }
 }
 
+/// What the numbers of a scroll count (ADR-0167). In a recording of input it is written as
+/// `"Lines"` or `"Pixels"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ScrollUnit {
+    /// Lines, or steps of a wheel, as a mouse wheel gives them.
+    Lines,
+    /// Pixels, as a touchpad or a precise wheel gives them.
+    Pixels,
+}
+
 /// Represents the phase of a touch event. In a recording of input it is written as
 /// `"Started"`, `"Moved"`, `"Ended"` or `"Cancelled"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -113,12 +123,18 @@ pub enum WindowReport {
         /// Down when true.
         pressed: bool,
     },
-    /// The wheel turned.
+    /// The wheel turned, or fingers moved on a touchpad (ADR-0167).
     Scrolled {
         /// To the side.
         x: f32,
         /// Up or down.
         y: f32,
+        /// What `x` and `y` count.
+        unit: ScrollUnit,
+        /// Where in a gesture of a touchpad the scroll is: `Started`, `Moved`, `Ended`. A
+        /// wheel gives `Moved`. The scrolling that goes on by itself after the fingers left
+        /// (momentum) comes as `Moved` too, after the `Ended` of the gesture, without a gap.
+        phase: TouchPhase,
     },
     /// A finger touched, moved or left the screen.
     Touch {

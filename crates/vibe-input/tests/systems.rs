@@ -104,7 +104,15 @@ fn req_core_013_the_mouse_is_written_from_reports_and_its_frame_values_are_clear
             pressed: true,
         },
     );
-    report(&mut app, WindowReport::Scrolled { x: 0.0, y: 2.0 });
+    report(
+        &mut app,
+        WindowReport::Scrolled {
+            x: 0.0,
+            y: 2.0,
+            unit: vibe_core::ScrollUnit::Lines,
+            phase: vibe_core::TouchPhase::Moved,
+        },
+    );
     app.update();
 
     let mouse = app.world().resource::<Mouse>();

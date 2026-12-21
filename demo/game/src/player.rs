@@ -52,6 +52,7 @@ pub(crate) fn set_up_pickups(
 /// Turns the view by the action `Look`, walks by `Move` in the direction of the view, and
 /// notes a jump, a use and a throw for the next fixed step.
 pub(crate) fn steer_players(
+    mode: Res<crate::mode::Mode>,
     actions: Res<InputActions>,
     keyboard: Res<Keyboard>,
     mouse: Res<Mouse>,
@@ -59,6 +60,9 @@ pub(crate) fn steer_players(
     mut players: Query<(&Player, &mut PlayerState, &mut CharacterMotion)>,
     mut views: Query<&mut Transform, With<Camera>>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     let (turn, tilt) = actions.vector(LOOK, &keyboard, &mouse, &touches);
     let (right, ahead) = actions.vector(MOVE, &keyboard, &mouse, &touches);
     let jump = actions.just_pressed(JUMP, &keyboard, &mouse, &touches);
@@ -84,7 +88,14 @@ pub(crate) fn steer_players(
 }
 
 /// Holds the cursor in the window when the player clicks into it. Escape frees it.
-pub(crate) fn grab_cursor(mouse: Res<Mouse>, mut cursor: ResMut<CursorGrab>) {
+pub(crate) fn grab_cursor(
+    mode: Res<crate::mode::Mode>,
+    mouse: Res<Mouse>,
+    mut cursor: ResMut<CursorGrab>,
+) {
+    if !mode.plays() {
+        return;
+    }
     if mouse.just_pressed(MouseButton::Left) && !cursor.is_grabbed() {
         cursor.grab();
     }

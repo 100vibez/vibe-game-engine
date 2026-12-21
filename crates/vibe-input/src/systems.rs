@@ -68,7 +68,7 @@ fn write_mouse(mut mouse: ResMut<Mouse>, mut reports: EventReader<WindowReport>)
             }
             WindowReport::RawMotion { x, y } => mouse.process_raw_motion(x, y),
             WindowReport::MouseButton { button, pressed } => mouse.process_button(button, pressed),
-            WindowReport::Scrolled { x, y } => mouse.process_scroll(x, y),
+            WindowReport::Scrolled { x, y, .. } => mouse.process_scroll(x, y),
             WindowReport::Focused(false) => mouse.release_all(),
             _ => {}
         }

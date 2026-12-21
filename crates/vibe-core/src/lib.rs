@@ -70,7 +70,7 @@ pub use step_poses::{Pose, StepPoses};
 pub use time::Time;
 pub use window::{WindowConfig, WindowTheme};
 pub use window_handle::WindowHandle;
-pub use window_report::{InputSource, MouseButton, TouchPhase, WindowReport};
+pub use window_report::{InputSource, MouseButton, ScrollUnit, TouchPhase, WindowReport};
 
 pub use crate::ecs::World;
 pub use vibe_ecs::{component, event, resource, system_group};

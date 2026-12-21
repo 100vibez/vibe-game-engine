@@ -5,6 +5,8 @@
 //! read into its type first and the type is written. The registry knows the type from the
 //! one registration.
 
+use std::sync::Arc;
+
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 use vibe_core::ecs::{Component, Entity, World};
@@ -38,10 +40,11 @@ pub struct Encoded {
 }
 
 /// The binary encoding of one registered type.
+#[derive(Clone)]
 pub(super) struct Codec {
-    encode: Box<dyn Fn(&Value) -> Result<Tried, String> + Send + Sync>,
+    encode: Arc<dyn Fn(&Value) -> Result<Tried, String> + Send + Sync>,
     decode: fn(&mut World, Entity, &[u8]) -> Result<(), String>,
-    same: Box<dyn Fn(&Value, &[u8], NewIds) -> (NewIds, bool) + Send + Sync>,
+    same: Arc<dyn Fn(&Value, &[u8], NewIds) -> (NewIds, bool) + Send + Sync>,
 }
 
 /// The bytes of a component, or why its type cannot be trusted with them.
@@ -58,9 +61,9 @@ impl Codec {
         T: Component + Serialize + DeserializeOwned,
     {
         Self {
-            encode: Box::new(move |value| Ok(checked(&read(value)?))),
+            encode: Arc::new(move |value| Ok(checked(&read(value)?))),
             decode: insert::<T>,
-            same: Box::new(move |value, bytes, new_ids| same(read(value), bytes, new_ids)),
+            same: Arc::new(move |value, bytes, new_ids| same(read(value), bytes, new_ids)),
         }
     }
 }

@@ -125,7 +125,12 @@ fn req_editor_251_the_pointer_in_the_viewport_is_in_pixels_of_the_viewport() {
         [
             Step::Send(WindowReport::PointerEntered),
             Step::Send(WindowReport::PointerMoved { x: 20.0, y: 20.0 }),
-            Step::Send(WindowReport::Scrolled { x: 0.0, y: 1.0 }),
+            Step::Send(WindowReport::Scrolled {
+                x: 0.0,
+                y: 1.0,
+                unit: vibe_core::ScrollUnit::Lines,
+                phase: vibe_core::TouchPhase::Moved
+            }),
             Step::Send(WindowReport::PointerLeft),
         ]
     );

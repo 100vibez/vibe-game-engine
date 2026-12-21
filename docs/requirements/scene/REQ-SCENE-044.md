@@ -6,7 +6,7 @@
 | Area | Scene |
 | Priority | Medium |
 | Status | Accepted |
-| Source | Issue #686; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
+| Source | Issue #686; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md`; criterion 11 amended by ADR-0166 (issue #909) |
 | Crates | `vibe-engine`, `vibe-scene` |
 
 ## Requirement
@@ -31,7 +31,7 @@ The maintainer chose on 2026-12-14 that this is a request of its own, which a ga
 8. The world is then the one that `Scenes::load` gives for the scene: the same entities, with the same ids, components, parents and order of children, in one spawn, and the same settings.
 9. A scene that cannot be read, and a unit that cannot be spawned, fail the request. The error is in the state and is written to the log once. The world is as it was before the request: the units that appeared are removed.
 10. A request to remove a scene that is loading drops it: its units that appeared are removed, the others never appear, and the request is removed. A change of scene (`Scenes::change_to`) drops it in the same way.
-11. A scene from text or from a document, and every scene of a game without a pack, is loaded as `Scenes::load` loads it, in one frame.
+11. A scene from text or from a document, and every scene of a game without a pack, is read, checked and divided into its units on the thread too, through the `AssetReader` of the game for a file, and its units are put as criterion 3 has it.
 12. `Scenes::load`, `Scenes::change_to` and the first scene of `Game` are as REQ-SCENE-025 has them.
 
 ## Verification

@@ -9,7 +9,7 @@ use std::{fmt, fs, io};
 
 use crate::loads::Wait;
 use serde::{Deserialize, Serialize};
-use vibe_core::{KeyCode, MouseButton, TouchPhase, WindowReport};
+use vibe_core::{KeyCode, MouseButton, ScrollUnit, TouchPhase, WindowReport};
 
 /// The input of a run: the reports of input of each frame, and the length of the fixed step
 /// that each frame had.
@@ -268,6 +268,8 @@ enum Report {
     Scrolled {
         x: f32,
         y: f32,
+        unit: ScrollUnit,
+        phase: TouchPhase,
     },
     Touch {
         id: u64,
@@ -288,7 +290,7 @@ impl Report {
             WindowReport::PointerEntered => Self::PointerEntered,
             WindowReport::PointerLeft => Self::PointerLeft,
             WindowReport::RawMotion { x, y } => Self::RawMotion { x, y },
-            WindowReport::Scrolled { x, y } => Self::Scrolled { x, y },
+            WindowReport::Scrolled { x, y, unit, phase } => Self::Scrolled { x, y, unit, phase },
             WindowReport::Touch { id, x, y, phase } => Self::Touch { id, x, y, phase },
             WindowReport::Focused(focused) => Self::Focused(focused),
             WindowReport::Resized { .. } => return None,
@@ -305,7 +307,7 @@ impl From<Report> for WindowReport {
             Report::PointerEntered => Self::PointerEntered,
             Report::PointerLeft => Self::PointerLeft,
             Report::RawMotion { x, y } => Self::RawMotion { x, y },
-            Report::Scrolled { x, y } => Self::Scrolled { x, y },
+            Report::Scrolled { x, y, unit, phase } => Self::Scrolled { x, y, unit, phase },
             Report::Touch { id, x, y, phase } => Self::Touch { id, x, y, phase },
             Report::Focused(focused) => Self::Focused(focused),
         }

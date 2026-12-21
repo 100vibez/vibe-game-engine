@@ -242,12 +242,10 @@ fn req_scene_044_a_change_of_scene_drops_a_scene_that_is_loading() {
     assert_eq!(app.world().resource::<Scenes>().loaded(), [menu]);
 }
 
-/// Criterion 11: a scene from a document is not in the pack, and a game without a pack
-/// has no thread for a scene. Such a request is done as `Scenes::load` does it: the scene
-/// is in the world before the systems of the next frame run, whatever the budget, and the
-/// request is never loading.
+/// Criterion 11 as ADR-0166 amends it: a scene from a document, and every scene of a game
+/// without a pack, is read on the thread too. The request is loading until its units are in.
 #[test]
-fn req_scene_044_a_scene_without_a_thread_is_loaded_in_one_frame() {
+fn req_scene_044_a_scene_without_a_pack_is_read_on_the_thread() {
     let hut = || {
         let entities = (1..=4).map(|number| point(40 + number, "Stool", 0.0, 0.0));
         SceneSource::Document(scene("Hut", entities.collect()))
@@ -259,21 +257,21 @@ fn req_scene_044_a_scene_without_a_thread_is_loaded_in_one_frame() {
             ..DISTANCES
         })
         .into_app();
-    let is_loaded_in_one_frame = |mut app: App| {
+    let is_loaded_in_the_background = |mut app: App| {
         let request = in_background(&mut app, hut());
         assert!(matches!(state(&app, request), SceneState::Waiting));
         app.update();
-        assert!(state(&app, request).is_loaded());
+        assert!(state(&app, request).is_loading());
+        assert!(until_settled(&mut app, request).is_loaded());
         assert_eq!(names(&mut app), ["Stool"; 4]);
     };
-    is_loaded_in_one_frame(with_pack);
-    is_loaded_in_one_frame(without_pack);
+    is_loaded_in_the_background(with_pack);
+    is_loaded_in_the_background(without_pack);
 
     // A scene with a path, in a game without a pack, is read from its text file.
     let mut app = Game::new().into_app();
     let request = in_background(&mut app, SceneSource::File("no/such/file.vscene".into()));
-    app.update();
-    let SceneState::Failed(error) = state(&app, request) else {
+    let SceneState::Failed(error) = until_settled(&mut app, request) else {
         panic!("the scene is {:?}", state(&app, request));
     };
     assert!(matches!(&*error, SceneError::Io(_)), "{error:?}");

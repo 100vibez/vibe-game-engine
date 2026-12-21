@@ -57,6 +57,25 @@ pub(crate) fn spawn_entities_of_part<E: EntityParts>(
     handle
 }
 
+/// Spawns entities of a scene that is staged for a change (ADR-0166), as
+/// [`spawn_entities_of_part`] does, except that the ids of the entities go into `staged`,
+/// not into the map of the world, and that a parent or an
+/// [`EntityRef`](crate::EntityRef) is looked up in `staged` alone. The map is given back,
+/// also when a parent is not found.
+pub(crate) fn spawn_entities_staged<E: EntityParts>(
+    world: &mut World,
+    into: Option<SceneHandle>,
+    spawned: &[&E],
+    staged: EntityIdMap,
+    components: impl FnMut(&mut World, Entity, &E),
+) -> (EntityIdMap, Result<SceneHandle, SceneError>) {
+    let spawns = world.get_resource::<SpawnedScenes>();
+    if let Some(removed) = into.filter(|into| !spawns.is_some_and(|all| all.has(*into))) {
+        return (staged, Err(SceneError::NotSpawned(removed)));
+    }
+    spawn_among(world, spawned, staged, into, components)
+}
+
 /// Spawns entities as one spawn, or as more of the spawn `into`, and adds them to
 /// `id_map`: the entities that a parent or an [`EntityRef`](crate::EntityRef) of the spawn
 /// can be. The map is given back, also when a parent is not found.

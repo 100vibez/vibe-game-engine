@@ -1,5 +1,7 @@
 //! Where the spawner gets the scene that an instance names (REQ-SCENE-018).
 
+use std::sync::Arc;
+
 use crate::{SceneDocument, SceneError};
 
 /// The function behind [`SceneSources`].
@@ -22,7 +24,8 @@ type Read = dyn Fn(&str) -> Result<SceneDocument, SceneError> + Send + Sync;
 /// });
 /// assert_eq!(sources.read("tree.vscene").expect("the scene").name, "Tree");
 /// ```
-pub struct SceneSources(Box<Read>);
+#[derive(Clone)]
+pub struct SceneSources(Arc<Read>);
 vibe_core::resource!(SceneSources);
 
 impl SceneSources {
@@ -31,7 +34,7 @@ impl SceneSources {
     pub fn new(
         read: impl Fn(&str) -> Result<SceneDocument, SceneError> + Send + Sync + 'static,
     ) -> Self {
-        Self(Box::new(read))
+        Self(Arc::new(read))
     }
 
     /// Sources that are scene files. A path is relative to the working directory, as the

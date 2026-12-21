@@ -1,7 +1,7 @@
 //! REQ-DEMO-011 c2. The destination is a disposable stand-in until the end scene ships.
 use super::*;
 use std::path::{Path, PathBuf};
-use vibe_demo::{game, EndRequested, PROJECT_FOLDER};
+use vibe_demo::{game_at, Destination, EndRequested, PROJECT_FOLDER};
 use vibe_engine::core::Clock;
 use vibe_engine::ecs::EventReader;
 use vibe_engine::scene::SceneDocument;
@@ -32,12 +32,17 @@ fn summit() -> (Run, PathBuf) {
         .find(|e| e.name == "Player")
         .expect("player");
     player.transform.position = Vec3::new(0., 14.48 + STANDING, -17.);
-    let mut app = game(project).scene_document(scene).into_app();
+    let level = Destination {
+        name: scene.name.clone(),
+        source: SceneSource::Document(scene),
+        title: false,
+    };
+    let mut app = game_at(project, level).into_app();
     let step = app.world().resource::<FixedTime>().step();
     app.insert_resource(Clock::with_frames_of(step));
     app.insert_resource(Requests::default());
     app.add_system_in(Phase::Derive, count);
-    (Run { app }, end)
+    (Run { app, loads: true }, end)
 }
 
 #[test]

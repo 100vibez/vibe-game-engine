@@ -5,8 +5,8 @@
 | ID | REQ-DEMO-004 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
-| Source | [Issue #909](https://github.com/100vibez/vibe-game-engine/issues/909), demo milestone M3 |
+| Status | Implemented |
+| Source | [Issue #909](https://github.com/100vibez/vibe-game-engine/issues/909), demo milestone M3; criterion 1 amended for a title made from the Courtyard as it is loaded, criterion 2 for scrolling after Resume (ADR-0167) |
 | Crates | `vibe-demo` |
 
 ## Requirement
@@ -23,14 +23,20 @@ time in `examples/platformer/src/menus.rs` and `mode.rs`.
 
 ## Acceptance criteria
 
-1. The project's start scene is `Scenes/Menu.vscene`. The first picture shows
+1. The title is made from the project's start scene, the Courtyard, as it is
+   loaded, without its player and exits, so that it follows every change to
+   the level; a direct start plays the scene instead. The first picture shows
    the title, Start and Quit over a view of the Courtyard. The camera travels
    slowly across it without moving a player or advancing a puzzle. Start enters
    a fresh Courtyard. Escape on the title does nothing. Quit from either
    menu ends the game.
 2. In a playable level Escape, a middle press or scrolling down opens pause.
    Show the scroll shortcut so a player without a middle button can pause
-   even with the cursor captured. Resume or Escape continues the same run.
+   even with the cursor captured. After Resume, scrolling is ignored until
+   none has come for 120 ms, so the momentum of a touchpad does not pause
+   again; then a wheel pauses at once and a touchpad from the start of its
+   next gesture ([ADR-0167](../../decisions/ADR-0167-scroll-units-and-phase.md)).
+   Resume or Escape continues the same run.
    Restart level resets the level currently being played, including a direct
    start. Main menu returns to the moving title view. Pause and Resume alone
    never reload a level. Once a change starts, the [loading controls](REQ-DEMO-005.md)

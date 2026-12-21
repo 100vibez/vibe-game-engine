@@ -110,7 +110,15 @@ fn req_input_020_controls_survive_only_a_fresh_press() {
             .loads()
             .request("yard");
         gate.admit(app.world_mut(), WindowReport::PointerMoved { x: 3., y: 4. });
-        gate.admit(app.world_mut(), WindowReport::Scrolled { x: 3., y: 4. });
+        gate.admit(
+            app.world_mut(),
+            WindowReport::Scrolled {
+                x: 3.,
+                y: 4.,
+                unit: vibe_core::ScrollUnit::Lines,
+                phase: vibe_core::TouchPhase::Moved,
+            },
+        );
         for r in presses {
             gate.admit(app.world_mut(), r);
         }

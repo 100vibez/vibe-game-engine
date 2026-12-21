@@ -159,7 +159,8 @@ fn play_the_recording() -> Reached {
     let mut run = Run::start();
     assert_eq!(run.scene(), "Courtyard");
     let mut reached = Reached::default();
-    run.play_recording(recording(), |run, frame| reached.note(run, frame));
+    let failure = run.play_recording(recording(), |run, frame| reached.note(run, frame));
+    assert_eq!(failure, None);
     reached.end = Some(run.position("Player"));
     assert_eq!(run.scene(), "Archive", "the exit leads to the Archive");
     reached

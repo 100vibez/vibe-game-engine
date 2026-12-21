@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-005 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | [Issue #909](https://github.com/100vibez/vibe-game-engine/issues/909), demo milestone M3 |
 | Crates | `vibe-demo`, `vibe-engine`, `vibe-scene` |
 
@@ -108,15 +108,12 @@ test delays, artificial faults or deliberate cancellation.
 
 ## Notes
 
-[REQ-SCENE-045](../scene/REQ-SCENE-045.md) criterion 3 allows destination units
-to appear beside the old scene. Criterion 8 rejects live IDs, including on
-restart or when the title view shares Courtyard IDs. Criterion 10 uses a
-synchronous fallback for documents and unpacked scenes. The override itself
-comes from disk even in a packed game. Calling the background API alone
-cannot meet this proposal.
-
-Before implementation, obtain accepted engine requirements and a G3 design
-for off-thread unpacked and document loading, isolation until handover,
-identity-safe replacement, cancellation and cleanup where existing behaviour
-falls short. Include test barriers and frame tracing in design review. This
-proposal changes no engine guarantee. The full recording and End belong to #913.
+The engine design is [ADR-0166](../../decisions/ADR-0166-scene-changes-staged-off-the-frame.md),
+with the amended [REQ-SCENE-045](../scene/REQ-SCENE-045.md): the entities of a change are
+staged, turned off, until one handover, and the old scene plays alone until then
+(criteria 3 and 4). A change may carry the ids of the scenes that it replaces, as Restart
+and the title, which is made from the Courtyard as it is loaded, do (criterion 8). Text
+scenes and documents are read on the reader thread as packed scenes are (criterion 10).
+The override is read from disk at launch, also in a packed game. The tests hold a read or
+one asset by its path behind a gate, and the engine keeps a frame trace for the
+measurement of criterion 4. The full recording and End belong to #913.

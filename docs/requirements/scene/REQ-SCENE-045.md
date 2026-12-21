@@ -6,7 +6,7 @@
 | Area | Scene |
 | Priority | Medium |
 | Status | Accepted |
-| Source | Issue #695; REQ-SCENE-044 left it open |
+| Source | Issue #695; REQ-SCENE-044 left it open; criteria 3, 4, 8 and 10 amended by ADR-0166 (issue #909) |
 | Crates | `vibe-engine` |
 
 ## Requirement
@@ -23,14 +23,14 @@ The maintainer chose the rule on 2026-12-14: the new scene loads in the backgrou
 
 1. A system asks for a change to a scene in the background. The request has the states of REQ-SCENE-044: loading, loaded with the spawn, or failed with the error.
 2. The new scene is loaded as REQ-SCENE-044 loads a scene: it is read off the main thread while frames go on, and its units are put into the running world within the budget of each frame.
-3. While the request is loading, every scene that is loaded stays whole and loaded. The units of the new scene that have appeared are in the world next to it. An independent gradual removal continues under REQ-SCENE-054.
-4. In the frame in which the last unit of the new scene appears, the scenes of criterion 5 are removed, the settings of the new scene become resources, and the request is loaded. This happens before the systems of the game run. So no system sees the new scene whole next to an old one, and none sees a frame that has neither.
+3. While the request is loading, every scene that is loaded stays whole and loaded. The units of the new scene that have appeared are in the world next to it, inactive and marked `Staged`, and their ids are not in the `EntityIdMap` of the world. An independent gradual removal continues under REQ-SCENE-054.
+4. Once the last unit of the new scene is in and, from the next frame on, no entity of it has the mark `WaitingForAssets` of REQ-ASSET-007, its roots are turned on (REQ-CORE-028), which takes effect at the next frame boundary. In `Input` of the frame after that, before the systems of the game run, the scenes of criterion 5 are removed, the ids of the new scene enter the `EntityIdMap`, the `Staged` marks are removed, the settings of the new scene become resources, and the request is loaded. An asset that failed does not hold the change. So no system that leaves `Staged` entities alone sees the new scene next to an old one, and none sees a frame that has neither.
 5. The scenes that are removed are those that were asked for before the change: a scene that is loaded, and a scene that was asked for in the background. Handover also clears the remaining units of earlier scenes undergoing gradual removal. What the game made in code stays, and an open world stays.
 6. A scene that is asked for after the change stays, also when it is loaded before the change is done. Of two changes that load at once, the one that was asked for last is the scene at the end.
 7. A change that fails removes nothing. It fails as a scene of REQ-SCENE-044 fails (its criterion 9): the units that appeared are removed, and the scenes that were loaded are whole and loaded. Independent removals continue. A background change to the entry being removed fails before starting a read (REQ-SCENE-054).
-8. The new scene has no entity with the id of an entity of a loaded scene, because the two are in the world together for a time. A change to such a scene fails, and criterion 7 holds. `Scenes::change_to` does that change.
+8. The new scene may have the ids of the scenes that its handover removes, so a level can be loaded again over itself. An id that would still be in the world after the handover (an entity made in code, a scene asked for after the change, an open world) fails the change at its handover, and criterion 7 holds.
 9. A request to remove a change that is loading drops it: its units that appeared are removed, and the scenes that were loaded stay.
-10. A scene from text or from a document, and every scene of a game without a pack, has no thread. A change to it in the background is done as `Scenes::change_to` does it, in one frame.
+10. A scene from text or from a document, and every scene of a game without a pack, is read and built on the thread too: no source of a change in the background is read in a frame.
 11. `Scenes::change_to` and `Scenes::load_in_background` are as REQ-SCENE-025 and REQ-SCENE-044 have them.
 
 ## Verification
@@ -68,4 +68,4 @@ Tests: `crates/vibe-engine/tests/scene_change_in_background.rs`, with the scene 
 
 The other rule that was looked at: to remove the old scenes when the new scene has been read, and to put its units after that. No frame then has two scenes, and a level can be loaded again over itself. But the game then has frames with neither scene whole, and needs something of its own to show in them.
 
-Entities of a scene that is loading are not held back from the systems of a game. A way to keep them out of the systems until the scene is whole is not part of this requirement.
+Entities of a change that is loading are inactive and marked `Staged` (ADR-0166), so the systems of a game do not move them, and a game that queries without the `Active` filter can leave them out with `Without<Staged>`. A scene loaded beside others with `Scenes::load_in_background` still appears unit by unit, as REQ-SCENE-044 has it.
