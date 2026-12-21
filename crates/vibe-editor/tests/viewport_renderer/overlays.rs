@@ -289,8 +289,37 @@ fn req_editor_157_the_marker_behind_a_wall_is_found_hidden() {
     let mut viewport = Viewport::new();
     viewport.settle(&mut shell);
 
-    let markers = &shell.viewport.markers;
-    assert!(markers.hidden(behind) > 0.99, "{:?}", markers.hidden);
-    assert_eq!(markers.hidden(before), 0.0, "in front of the wall");
-    assert_eq!(markers.hidden(beside), 0.0, "beside the wall");
+    let lit = shell.viewport.markers.hidden(behind);
+    use vibe_editor::session::ViewMode;
+    for mode in [ViewMode::Lit, ViewMode::Unlit, ViewMode::Wireframe] {
+        shell.session.view_mode = mode;
+        viewport.settle(&mut shell);
+        let markers = &shell.viewport.markers;
+        assert_eq!(lit, markers.hidden(behind));
+        assert!(markers.hidden(behind) > 0.99, "{:?}", markers.hidden);
+        assert_eq!(markers.hidden(before), 0.0, "in front of the wall");
+        assert_eq!(markers.hidden(beside), 0.0, "beside the wall");
+    }
+}
+
+#[test]
+fn req_editor_298_grid_and_selection_are_over_both_material_views() {
+    use vibe_editor::session::ViewMode;
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = SceneDocument::new("Material");
+    let cube = scene.spawn_cube().material(matte(0.3, 0.5, 0.8)).build();
+    let mut shell = shell(&dir, scene);
+    let mut viewport = Viewport::new();
+    for mode in [ViewMode::Unlit, ViewMode::Wireframe] {
+        shell.session.view_mode = mode;
+        shell.session.show_grid = false;
+        shell.session.set_selection(vec![]);
+        let plain = viewport.render(&mut shell);
+        shell.session.show_grid = true;
+        let grid = viewport.render(&mut shell);
+        assert!(differing(&plain, &grid) > 100);
+        shell.session.set_selection(vec![cube]);
+        let marked = viewport.render(&mut shell);
+        assert!(changed_to_the_selection(&grid, &marked).len() > 50);
+    }
 }

@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
 use std::thread;
 
-use vibe_assets::gltf_loader::{GltfLoader, GltfScene};
+use vibe_assets::gltf_loader::{GltfLoader, InspectedModel};
 
 /// A model file that was read, or `None` when it could not be.
-pub(crate) type LoadedModel = (PathBuf, Option<GltfScene>);
+pub(crate) type LoadedModel = (PathBuf, Option<InspectedModel>);
 
 /// The background thread and the two ends of its queues. Dropping it ends the thread.
 pub(crate) struct ModelLoader {
@@ -51,8 +51,8 @@ fn read_models(to_read: Receiver<PathBuf>, done: &SyncSender<LoadedModel>) {
     }
 }
 
-fn read(path: &Path) -> Option<GltfScene> {
-    match GltfLoader::load_from_file(path) {
+fn read(path: &Path) -> Option<InspectedModel> {
+    match GltfLoader::inspect_file(path) {
         Ok(scene) => Some(scene),
         Err(error) => {
             log::warn!("Cannot read the model {}: {error}", path.display());

@@ -79,7 +79,7 @@ impl RenderState {
                     self.model(id, file, stores);
                 }
                 let textures = of_files(entity.textures);
-                self.make_textures(material, textures, stores);
+                self.make_textures(material, &textures, stores);
             }
             (None, Some((id, file))) => {
                 self.model_parts(id, file, stores);
@@ -98,7 +98,7 @@ impl RenderState {
         };
         match id {
             TextureId::File(asset) => self.copies.undecoded.push((asset, name, reason)),
-            TextureId::InModel(..) | TextureId::Spread(..) => {
+            TextureId::InModel(..) | TextureId::Spread(..) | TextureId::Glass(..) => {
                 log::warn!("Failed to load texture '{name}': {reason}");
             }
         }

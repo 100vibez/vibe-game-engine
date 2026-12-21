@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#958) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-AUDIO-008. Issue #940, from the study of issue #930 ([ADR-0118](ADR-0118-sounds-computed-from-a-description.md), "Latency"). Adds to decision 6 of [ADR-0027](ADR-0027-sound.md), the output |
 

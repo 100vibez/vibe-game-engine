@@ -218,3 +218,7 @@ fn req_input_017_a_recording_from_a_file_gives_the_same_run() {
 
     assert_eq!(state(&mut app), recorded);
 }
+
+#[path = "recorded_input/arrival.rs"]
+mod arrival;
+mod town_pack;

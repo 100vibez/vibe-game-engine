@@ -80,6 +80,7 @@ struct Piece<'a> {
     /// The textures that the material shows.
     textures: MaterialTextures,
     kind: SurfaceKind,
+    glass: [f32; 2],
     double_sided: bool,
 }
 
@@ -197,6 +198,7 @@ impl RenderState {
                         material,
                         textures,
                         kind: surface_kind(material),
+                        glass: [0.0; 2],
                         double_sided: false,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
@@ -210,6 +212,7 @@ impl RenderState {
                         material: &part.material,
                         textures: part.textures,
                         kind: part.kind,
+                        glass: part.glass,
                         double_sided: part.double_sided,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
@@ -247,11 +250,13 @@ impl RenderState {
     ) -> (u32, Range<usize>) {
         let row = new.rows.len() as u32;
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
+        values.emissive_color[3] = piece.glass[0];
+        values.texture_mapping[3] = piece.glass[1];
         values.move_to(transform);
         new.rows.push(values);
         let moving = before.moving || before.transform != transform;
         let material =
-            self.get_or_create_material_bind_group(piece.material, piece.textures, stores);
+            self.get_or_create_material_bind_group(piece.material, &piece.textures, stores);
         let first = new.objects.len();
         if piece.kind != SurfaceKind::Transparent {
             new.traced.push(TraceObject {

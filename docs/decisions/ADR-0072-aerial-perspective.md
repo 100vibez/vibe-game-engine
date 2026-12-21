@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-14: the pull request that added this record (#768) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-14 |
 | Serves | REQ-RND-055. Issue #756, found in #746 (pull request #754) |
 

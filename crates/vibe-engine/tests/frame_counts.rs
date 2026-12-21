@@ -20,7 +20,6 @@ use vibe_engine::renderer::{
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
 const SIZE: u32 = 64;
-
 /// The sphere of `mesh_sphere`.
 const SPHERE: PrimitiveType = PrimitiveType::Sphere { subdivisions: 16 };
 
@@ -247,6 +246,8 @@ fn frames_of_all_features() -> Vec<(&'static str, RenderConfig)> {
         ("cascades", DebugVisualization::ShadowCascades),
         ("shadow atlas", DebugVisualization::ShadowAtlas),
         ("overdraw", DebugVisualization::Overdraw),
+        ("unlit", DebugVisualization::Unlit),
+        ("wireframe", DebugVisualization::Wireframe),
     ];
     for (name, view) in views {
         let mut debug = all.clone();
@@ -256,8 +257,8 @@ fn frames_of_all_features() -> Vec<(&'static str, RenderConfig)> {
     frames
 }
 
-/// `cubes_and_lamps`, with a pane of glass and two texts in the world. One of them is drawn only
-/// in front of the camera, since it has the same size at every distance.
+/// Cubes, lamps, glass and two world texts. One is drawn only in front of the camera
+/// because it has the same size at every distance.
 fn cubes_lamps_glass_texts_and_a_sprite() -> SceneDocument {
     let mut doc = cubes_and_lamps();
     let glass = Material {

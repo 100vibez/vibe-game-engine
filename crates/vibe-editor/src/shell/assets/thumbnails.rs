@@ -25,6 +25,9 @@ const POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// The pictures of the image and model files, and the loader that prepares them.
 pub(super) struct Thumbnails {
     cache: ThumbnailCache,
+    dir: PathBuf,
+    project: PathBuf,
+    pub(super) scenes: super::scenes::Scenes,
     textures: HashMap<PathBuf, egui::TextureHandle>,
     /// The models that had no picture in the cache folder while no GPU was lent. They are
     /// not looked up again in every frame.
@@ -37,11 +40,14 @@ pub(super) struct Thumbnails {
 
 impl Thumbnails {
     /// A loader that keeps its files in `cache_dir`.
-    pub(super) fn new(cache_dir: PathBuf) -> Self {
-        let mut cache = ThumbnailCache::with_cache_dir(cache_dir);
+    pub(super) fn new(cache_dir: PathBuf, project: &Path) -> Self {
+        let mut cache = ThumbnailCache::with_cache_dir(cache_dir.clone());
         cache.set_thumbnail_size(LARGE_THUMBNAIL_SIZE);
         Self {
             cache,
+            scenes: super::scenes::Scenes::new(cache_dir.clone(), project.to_owned()),
+            dir: cache_dir,
+            project: project.to_owned(),
             textures: HashMap::new(),
             models_not_cached: HashSet::new(),
             requests_this_frame: 0,
@@ -52,6 +58,7 @@ impl Thumbnails {
     /// Collects what the background thread finished. Call in each pass of a frame, before
     /// [`Self::texture`]. The requests are counted per frame, not per pass.
     pub(super) fn begin_frame(&mut self, ctx: &egui::Context) {
+        self.scenes.begin_frame(ctx);
         self.cache.poll();
         let frame = ctx.cumulative_frame_nr();
         if self.frame != Some(frame) {
@@ -108,14 +115,33 @@ impl Thumbnails {
     /// being read or waiting for the GPU. Collects what is finished first.
     pub(super) fn in_work(&mut self) -> usize {
         self.cache.poll();
-        self.cache.pending_count() + self.cache.mesh_queue_count()
+        self.cache.pending_count() + self.cache.mesh_queue_count() + self.scenes.pending()
     }
 
     /// Forgets every picture, so that they are read again from the files.
     pub(super) fn clear(&mut self) {
-        self.cache.clear();
-        self.textures.clear();
-        self.models_not_cached.clear();
+        *self = Self::new(self.dir.clone(), &self.project);
+    }
+
+    pub(super) fn saved(&mut self) {
+        self.scenes = super::scenes::Scenes::new(self.dir.clone(), self.project.clone());
+    }
+
+    pub(super) fn check_model(&mut self, path: &Path, revision: u64) {
+        if !self.cache.check_model(path, revision) {
+            self.models_not_cached.remove(path);
+            self.textures.remove(path);
+        }
+    }
+
+    pub(super) fn model_status(&self, path: &Path) -> &'static str {
+        if !self.cache.has_mesh_renderer() {
+            "No GPU available and no current cached preview"
+        } else if self.cache.status(path) == ThumbnailStatus::Failed {
+            "The model preview could not be drawn"
+        } else {
+            "Loading preview…"
+        }
     }
 
     fn load(&mut self, ctx: &egui::Context, path: &Path) {
@@ -169,7 +195,7 @@ mod tests {
     fn req_editor_019_at_most_eight_pictures_are_asked_for_in_a_frame_of_two_passes() {
         let dir = TempDir::new().expect("temp dir");
         let paths = images(&dir);
-        let mut thumbnails = Thumbnails::new(dir.path().join("cache"));
+        let mut thumbnails = Thumbnails::new(dir.path().join("cache"), dir.path());
         let ctx = egui::Context::default();
         let mut passes = 0;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {

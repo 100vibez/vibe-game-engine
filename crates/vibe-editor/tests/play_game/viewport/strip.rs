@@ -11,8 +11,9 @@ use vibe_editor::shell::{install_theme, EditorShell};
 use super::{inputs, playing, press_at, root_of, wait_for_input};
 use crate::support::Shell;
 
-pub(super) const BUTTON: &str = "The editor has the input Shift+F1 or a click here gives it to the game. Give the input to the game";
-pub(super) const STATUS: &str = "The game has the input Shift+F1 gives it back";
+pub(super) const BUTTON: &str = "The editor has the input Shift+F1 or a click here gives it to the game. Give the input to the game. Game camera Shift+F2";
+pub(super) const STATUS: &str =
+    "The game has the input Shift+F1 gives it back. Game camera Shift+F2";
 
 pub(super) fn record_size(width: u32, height: u32, scale: f32) {
     use std::io::Write;
@@ -463,3 +464,22 @@ fn show_size(h: &mut Shell, wanted: [u32; 2]) {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
+
+#[test]
+fn req_editor_286_f8_never_opens_markers_with_either_play_owner() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut h = harness(&dir, 1.0, 752.0);
+    for game in [true, false] {
+        if h.state().session.game_has_input() != game {
+            handoff(&mut h);
+        }
+        assert_eq!(h.state().session.game_has_input(), game);
+        h.key_press(Key::F8);
+        h.run();
+        assert!(h.query_by_label_contains("Viewport markers (").is_none());
+        assert!(h.state().viewport.markers.drawn.is_empty());
+    }
+    h.state_mut().session.stop();
+}
+
+mod camera;

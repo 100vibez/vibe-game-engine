@@ -30,8 +30,8 @@
 
 pub use vibe_ecs::{component, event, resource, system_group};
 pub use vibe_ecs::{
-    world_system, Added, Changed, Commands, Component, DetectChanges, DetectChangesMut, Entity,
-    Event, EventReader, EventWriter, HierarchyError, IntoSystem, Mut, OptionalRes, OptionalResMut,
-    OrderTarget, OrderedSystems, Query, Ref, RemovedComponents, Res, ResMut, Resource, SystemGroup,
-    SystemOrder, Tick, With, Without, World, WorldQuery,
+    world_system, Active, Added, Changed, Commands, Component, DetectChanges, DetectChangesMut,
+    Entity, Event, EventReader, EventWriter, HierarchyError, Inactive, IntoSystem, Mut,
+    OptionalRes, OptionalResMut, OrderTarget, OrderedSystems, Query, Ref, RemovedComponents, Res,
+    ResMut, Resource, SystemGroup, SystemOrder, Tick, With, Without, World, WorldQuery,
 };

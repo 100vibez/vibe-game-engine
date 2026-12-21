@@ -11,13 +11,14 @@ use vibe_renderer::{Mesh, Sprite};
 use vibe_scene::EntityIdMap;
 
 use super::{FrameView, Placed};
-use crate::render::{drawn_matrix, last_view};
+use crate::render::{drawn_matrix, picture_view};
 
 /// The view of the frame that the game drew last, and where the entities of `watched` that
 /// the world has are drawn in it. Called after the frame is drawn, before any system moves
 /// the camera.
 pub(crate) fn frame_view(world: &mut World, watched: &[Uuid]) -> FrameView {
-    let camera = last_view(world);
+    let request = world.resource::<super::PlayInEditor>().camera;
+    let camera = picture_view(world, request.editor);
     let places = match world.get_resource::<EntityIdMap>() {
         Some(ids) => watched
             .iter()
@@ -27,7 +28,12 @@ pub(crate) fn frame_view(world: &mut World, watched: &[Uuid]) -> FrameView {
             .collect(),
         None => Vec::new(),
     };
-    FrameView { camera, places }
+    FrameView {
+        camera_serial: request.serial,
+        editor_camera: request.editor.is_some(),
+        camera,
+        places,
+    }
 }
 
 /// Where every entity of the scenes of the world that has a mesh or a sprite is drawn in the

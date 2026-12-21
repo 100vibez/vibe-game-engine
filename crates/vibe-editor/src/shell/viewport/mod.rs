@@ -40,6 +40,7 @@ pub(crate) const SELECTION_COLOUR: egui::Color32 = super::theme::tokens::VIEWPOR
 #[derive(Default)]
 pub(super) struct ViewportState {
     pub(super) focus_picture: bool,
+    pub(super) chooser: markers::Chooser,
     gizmo: gizmo::GizmoState,
     menu: menu::MenuState,
     controls: controls::ControlsState,
@@ -85,6 +86,7 @@ pub(super) fn show(
     let response = picture(ui, session, link, std::mem::take(&mut state.focus_picture));
     let rect = response.rect;
     if session.game_in_viewport() {
+        link.markers.drawn.clear();
         show_game(ui, &response, session, link, state);
         return;
     }
@@ -92,40 +94,72 @@ pub(super) fn show(
 
     // The camera of the mode of the active scene (REQ-EDITOR-148).
     session.follow_view_mode();
+    let enabled = !state.chooser.active();
+    let can_click = enabled && navigate(ui, &response, session, state);
+    let start = next_shape(ui);
+    let controls = overlays(ui, rect, session, link, state);
+    let view = View::new(rect, session);
+    let controls_end = next_shape(ui);
+    let frame = markers::Frame::new(&view, session, &mut link.markers, &controls);
+    frame.paint(ui, &response, session);
+    if !frame.interact(&response, session, state, can_click) {
+        if can_click && response.clicked() {
+            click(ui, &response, (&view, &link.markers), session);
+        }
+        state.menu.show(&response, (&view, &link.markers), session);
+        drop_asset(&response, &view, session);
+    }
+    sprite_outline::paint(&ui.painter_at(rect), &view, session);
+    state.gizmo.paint(&ui.painter_at(rect), &view, session);
+    controls_on_top(ui, start..controls_end);
+}
+
+fn next_shape(ui: &egui::Ui) -> usize {
+    ui.ctx()
+        .graphics_mut(|g| g.entry(ui.layer_id()).next_idx().0)
+}
+
+/// Measure the live controls once, then move their clipped shapes above the scene
+/// tools. Popups live on other layers. Keep the clips and per-shape transforms.
+fn controls_on_top(ui: &egui::Ui, controls: std::ops::Range<usize>) {
+    use egui::{layers::ShapeIdx, Shape};
+    ui.ctx().graphics_mut(|g| {
+        let layer = g.entry(ui.layer_id());
+        if layer.next_idx().0 == controls.end {
+            return;
+        }
+        for i in controls {
+            let placeholder = egui::epaint::ClippedShape::new(egui::Rect::NOTHING, Shape::Noop);
+            let mut slot = placeholder;
+            layer.mutate_shape(ShapeIdx(i), |s| std::mem::swap(s, &mut slot));
+            let top = layer.add(egui::Rect::NOTHING, Shape::Noop);
+            layer.mutate_shape(top, |s| *s = slot);
+        }
+    });
+}
+
+fn navigate(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    session: &mut EditorSession,
+    state: &mut ViewportState,
+) -> bool {
+    let rect = response.rect;
     let alt = ui.input(|input| input.modifiers.alt);
     let view = View::new(rect, session);
-    let on_handle = state.gizmo.interact(ui, &response, &view, session, alt);
+    let on_handle = state.gizmo.interact(ui, response, &view, session, alt);
     let two_d = session.camera.two_d;
-    let flying = !two_d && camera::fly(ui, &response, &mut session.camera);
+    let flying = !two_d && camera::fly(ui, response, &mut session.camera);
     let busy = state.gizmo.is_dragging() || flying;
     if !busy && two_d {
-        camera::input_2d(ui, &response, &view, &mut session.camera);
+        camera::input_2d(ui, response, &view, &mut session.camera);
     } else if !busy {
-        camera::input(ui, &response, &mut session.camera);
+        camera::input(ui, response, &mut session.camera);
     }
-    if response.clicked() && !alt && !on_handle {
-        click(ui, &response, (&view, &link.markers), session);
-    }
-    state.menu.show(&response, (&view, &link.markers), session);
-    drop_asset(&response, &view, session);
     if response.hovered() && !flying && !ui.ctx().text_edit_focused() {
         keys(ui, session);
     }
-
-    let view = View::new(rect, session);
-    // The gizmo is drawn over the markers, and a marker on its centre is fainter
-    // (REQ-EDITOR-157).
-    let gizmo = gizmo::centre(&view, session);
-    markers::paint(
-        &ui.painter_at(rect),
-        &view,
-        session,
-        &mut link.markers,
-        gizmo,
-    );
-    sprite_outline::paint(&ui.painter_at(rect), &view, session);
-    state.gizmo.paint(&ui.painter_at(rect), &view, session);
-    overlays(ui, rect, session, link, state);
+    !alt && !on_handle && !busy && !response.drag_stopped()
 }
 
 fn primary_click(response: &egui::Response) -> bool {
@@ -184,15 +218,15 @@ fn overlays(
     session: &mut EditorSession,
     link: &ViewportLink,
     state: &mut ViewportState,
-) {
+) -> Vec<egui::Rect> {
     if session.active_document().is_none() {
         stats::message(ui, rect, "No scene is open", None);
-        return;
+        return vec![];
     }
-    controls::show(ui, rect, session, &mut state.controls);
+    let mut areas = controls::show(ui, rect, session, &mut state.controls).to_vec();
     // The camera of the 2D mode does not turn (REQ-EDITOR-148).
     if !session.camera.two_d {
-        axis_gizmo::show(ui, rect, session);
+        areas.extend(axis_gizmo::show(ui, rect, session));
     }
     let mut covered = None;
     if session.show_stats {
@@ -206,8 +240,10 @@ fn overlays(
     let notes = [session.viewport_render().1, session.left_out_text()];
     let notes: Vec<String> = notes.into_iter().flatten().collect();
     if !notes.is_empty() {
-        stats::message(ui, rect, &notes.join(". "), covered);
+        areas.push(stats::message(ui, rect, &notes.join(". "), covered));
     }
+    areas.extend(covered);
+    areas
 }
 
 /// The texture of the rendered scene, or a dark area until a renderer is attached.

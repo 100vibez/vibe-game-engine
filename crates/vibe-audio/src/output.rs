@@ -11,11 +11,12 @@ use vibe_core::ecs::Entity;
 
 use crate::components::AudioSource;
 use crate::computed::Computed;
+use crate::ended::{Ends, SoundEnd};
 use crate::limit::{admit, Held, Rank};
 use crate::sounds::Play;
 use crate::synth::random::Random;
 use crate::systems::speed_of;
-use crate::voice::{Controls, Voice, STEREO};
+use crate::voice::{Controls, Playback, Voice, STEREO};
 
 /// The seed of the generator of the seeds of the plays: the same for every run, so that the
 /// same input in the same order gives the same sounds.
@@ -141,11 +142,14 @@ impl Mixing {
 /// One playing sound of an entity.
 pub(crate) struct Playing {
     pub player: Player,
+    pub paused: bool,
     pub controls: Arc<Controls>,
     /// What decides whether it keeps its voice, as of the last frame.
     pub rank: Rank,
     /// When it started: a smaller number is older.
     started: u64,
+    /// Whether it was looped when it started.
+    pub looped: bool,
 }
 
 /// The sound output and the sounds that play. The engine keeps it as a resource.
@@ -158,7 +162,7 @@ pub struct AudioOutput {
     pub(crate) voices: HashMap<Entity, Playing>,
     /// The sounds that gave way and fade out. Each is kept until it ends, as dropping its
     /// player would cut it.
-    pub(crate) fading: Vec<Playing>,
+    pub(crate) fading: Vec<(Entity, Playing)>,
     /// The most sounds that play at once, from the settings.
     max_voices: usize,
     /// The number of sounds started: the age of the next one.
@@ -170,6 +174,8 @@ pub struct AudioOutput {
     pub(crate) unplayable: HashSet<String>,
     /// The things that were said once in the log.
     pub(crate) said: Said,
+    /// How the plays ended, and which take their entity away.
+    pub(crate) ends: Ends,
     /// Draws the seed of each play of a computed sound.
     seeds: Random,
 }
@@ -196,25 +202,35 @@ impl Default for AudioOutput {
             waiting: HashMap::new(),
             unplayable: HashSet::new(),
             said: Said::default(),
+            ends: Ends::default(),
             seeds: Random::new(SEEDS),
         }
     }
 }
 
 impl AudioOutput {
+    /// Connects one decoded recording to a dedicated open output.
+    pub(crate) fn play_recording(&self, sound: Arc<crate::Sound>) -> Player {
+        let mixing = self.mixing.as_ref().expect("recording output is open");
+        let (player, queue) = Player::new();
+        player.append(crate::voice::Samples::new(sound, false));
+        mixing.mixer().add(queue);
+        player
+    }
+
     /// The state of the output.
     #[must_use]
     pub fn status(&self) -> OutputStatus {
         self.status
     }
 
-    /// Whether the sound of an entity plays: it was started, is not paused, and has not
-    /// ended. Without an output nothing plays.
+    /// Whether an active entity has a playing sound. A paused or suspended voice
+    /// is silent and still counts towards the voice limit.
     #[must_use]
     pub fn is_playing(&self, entity: Entity) -> bool {
         self.voices
             .get(&entity)
-            .is_some_and(|voice| !voice.player.empty() && !voice.player.is_paused())
+            .is_some_and(|voice| !voice.player.empty() && !voice.controls.held())
     }
 
     /// The number of sounds that play or are paused, at most
@@ -229,6 +245,18 @@ impl AudioOutput {
     #[must_use]
     pub fn is_waiting(&self, entity: Entity) -> bool {
         self.waiting.contains_key(&entity)
+    }
+
+    /// How the last play of the sound of an entity ended, from the frame in which the engine
+    /// sees the end until the sound is played again or its source is replaced. `None` while
+    /// it plays, is paused or waits, and for a source that never played.
+    ///
+    /// A source that is [`despawned_when_ended`](AudioSource::despawned_when_ended) keeps its
+    /// entity for one more frame, so that the systems of the game read the end in their next
+    /// update (REQ-AUDIO-013). Suspension defers cleanup until after return (REQ-CORE-028).
+    #[must_use]
+    pub fn ended(&self, entity: Entity) -> Option<SoundEnd> {
+        self.ends.of(entity)
     }
 
     /// The next `frames` frames of an offline output, as pairs of a left and a right sample.
@@ -293,12 +321,13 @@ impl AudioOutput {
         let Some(voice) = self.voices.remove(&entity) else {
             return;
         };
-        if voice.player.is_paused() {
+        self.ends.end(entity, SoundEnd::Displaced);
+        if voice.controls.held() {
             voice.player.stop();
             return;
         }
         voice.controls.fade_out();
-        self.fading.push(voice);
+        self.fading.push((entity, voice));
     }
 
     /// Starts what a source plays for an entity, or holds it paused. A sound of the entity
@@ -328,19 +357,19 @@ impl AudioOutput {
         // The voice goes into the queue of the player before the queue goes to the mixer:
         // the mixer reads the channels and the rate of the queue when it gets it.
         let (player, queue) = Player::new();
-        if paused {
-            player.pause();
-        }
-        player.append(voice);
+        controls.hold(paused);
+        player.append(Playback::new(voice, mixing.rate()));
         mixing.mixer().add(queue);
         let started = self.started;
         self.started += 1;
         let rank = Rank::of(source, gains);
         let playing = Playing {
             player,
+            paused,
             controls,
             rank,
             started,
+            looped: source.looped,
         };
         self.voices.insert(entity, playing);
     }
@@ -349,6 +378,7 @@ impl AudioOutput {
     pub(crate) fn stop(&mut self, entity: Entity) {
         self.waiting.remove(&entity);
         if let Some(voice) = self.voices.remove(&entity) {
+            voice.controls.hold(true);
             voice.player.stop();
         }
     }

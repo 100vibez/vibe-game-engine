@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-282 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | [Issue #748](https://github.com/100vibez/vibe-game-engine/issues/748); the Notes of [REQ-EDITOR-170](REQ-EDITOR-170.md), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/748#issuecomment-7897070096) |
 | Crates | `vibe-editor` |
 
@@ -90,22 +90,22 @@ The view is the user's, as the mode is (ADR-0110): it is not part of the level, 
 
 ## Verification
 
-Planned tests are named `req_editor_282_*`. Most use a windowless `EditorSession` on a disposable project in a temporary folder, as `crates/vibe-editor/tests/new_scene.rs` does, and need no GPU. A restart is a second `EditorSession` on the same project folder after the first has quit. Every comparison checks the projection, the focus point or the point in the middle of the plane, the distance or the height, and the yaw and the pitch. It checks both views of each scene, including the view of the mode that is not shown.
+The windowless tests below have the prefix `req_editor_282_` in
+`crates/vibe-editor/tests/viewport_tools/scene_views.rs`. They use temporary
+projects. Restart exercises the shell's exit persistence and opens a new
+session with the same project files.
 
-| Criterion | Planned test |
+| Criterion | Test |
 |---|---|
-| 1, 2 | `each_tab_keeps_its_views`: two scenes in 3D and one in 2D. In 3D the camera orbits, pans, zooms, flies and takes each of the six views along an axis; Top and Bottom keep a pitch of ±90 degrees. In 2D it pans and zooms. Focus and Home are used in both modes. Switch back and forth and compare. `each_mode_of_a_scene_keeps_its_view`. `the_speed_is_one_for_the_editor`. |
-| 3 | `a_scene_opened_again_has_its_views`: close and open again, from the File menu and from the Assets pane. `views_survive_a_restart`: three tabs of both modes, the second active; quit, start again, and compare every view of every tab. `views_survive_closing_the_project`. |
-| 4 | Each kind of first visit:<br>- `a_first_visit_in_3d_is_seen_from_the_scene_camera`;<br>- `a_scene_without_a_usable_camera_starts_with_the_start_view`, with no camera, a disabled one and one that looks along a zero vector;<br>- `a_first_visit_in_3d_has_its_own_focus_and_distance`: before any switch to 2D or view along an axis, the focus point is 10 units ahead and the distance is 10, also after a scene seen from far away; then the first switch to 2D shows 8.28427 units around that point, and a view along an axis keeps it;<br>- `a_scene_opened_in_2d_is_seen_around_its_camera`, with a perspective camera, none, and orthographic cameras of 0.1, 8 and 1000 units, which give 0.41421, 8 and 414.21; each height is kept after a pan and after a restart;<br>- `the_first_switch_to_2d_shows_the_focus_point`: after a first opening from a scene camera, unchanged, then after a pan, and after a zoom to a distance of 20 units, which shows 16.56854 units around the panned focus point;<br>- `the_first_switch_to_3d_is_a_first_opening`;<br>- `a_chosen_projection_replaces_the_kept_one`.<br>`a_file_with_only_modes_is_read` uses a `scene_views.json` as REQ-EDITOR-148 writes it. `a_file_that_names_2d_still_opens_in_2d` uses the `editor_view` key and no saved state. |
-| 5 | `a_new_scene_starts_with_the_start_view`; `an_untitled_view_is_kept_for_its_file`; `save_as_keeps_the_views_for_the_new_file`, for the active tab and an inactive one; `a_failed_save_as_keeps_nothing`, where the destination cannot be written. |
-| 6 | `play_does_not_change_the_kept_views`, with Stop, and with quitting during Play. |
-| 7 | Where the views go:<br>- `a_view_is_not_a_change_of_the_scene`: no change mark, no step of undo, and the same document;<br>- `the_views_are_written_when_the_tab_is_left`: read the file after a switch, before any quit;<br>- `scenes_outside_the_project_write_nothing`;<br>- `views_of_another_project_are_not_used`;<br>- `an_editor_of_modes_reads_the_file`: parse the file with the reader of REQ-EDITOR-148, and compare the modes. |
-| 8 | `bad_views_are_ignored_one_by_one`: a file of valid JSON in which each bad field is alone, in one mode of one scene, and the other mode and the other scenes are valid. The bad fields are:<br>- a string where a number belongs;<br>- a missing field;<br>- a distance of zero, and one of 1e30;<br>- 1e39, which no 32-bit number holds;<br>- a pitch of 100 degrees;<br>- an unknown projection.<br>JSON has no NaN or infinity, so neither is written bare. `a_file_that_cannot_be_read_is_ignored` also checks the log. `views_of_files_that_are_gone_are_removed`. |
-| 9 | With the tests of REQ-EDITOR-276, once it is implemented: `the_views_follow_a_move`. It moves open and closed scenes, with a source whose mode comes from its kept entry, from its file and from the default. It also covers a stale destination view where the source has views and where it has none, and a new scene at the old path. |
+| 1–2 | `each_tab_keeps_its_views_and_shares_speed` checks all six axes, both modes, zoom, focus and a new scene. `tabs_and_projection_menu_restore_each_view` uses the tab bar and projection menu. |
+| 3 | `restart_keeps_both_modes_and_the_active_tab` checks three tabs with the middle one active. `outside_files_and_other_projects_do_not_share_views` switches projects. |
+| 4 | `first_visits_clamp_height_and_start_3d_at_the_eye`, `disabled_and_zero_direction_cameras_are_skipped`, `old_modes_round_trip_and_deleted_files_are_pruned` and `req_editor_170_an_opened_scene_is_seen_from_its_camera` in `crates/vibe-editor/tests/new_scene.rs`. |
+| 5, 7 | `save_as_and_tab_switch_write_without_changing_the_document`, `save_as_replaces_both_old_views_at_the_destination`, the restart and project tests above and the old reader in `old_modes_round_trip_and_deleted_files_are_pruned`. |
+| 6 | `quit_in_play_and_stop_keep_the_edit_view`. |
+| 8 | `bad_views_are_ignored_one_by_one`, `unreadable_state_uses_the_scene_mode_and_first_view` and the pruning test above. |
+| 9 | Pending the move operation in #932. The tests of REQ-EDITOR-276 will cover source and stale destination views, effective modes and reuse of the old path. |
 
-One interaction test with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/` clicks the tab bar and the projection menu, to cover the path that the user takes.
-
-An inspection of the running editor checks the same on a disposable project made from the Sun and Sky template:
+The native inspection remains open. An inspection of the running editor checks the same on a disposable project made from the Sun and Sky template:
 - the scene of the template;
 - a prepared 2D scene, with sprites and an orthographic camera, copied into the content folder (no template makes a 2D scene);
 - a scene made with File > New Empty Scene, which has no entities and so no camera (REQ-EDITOR-098), saved to a file.
@@ -116,27 +116,11 @@ It switches between them, quits, starts again, and records screenshots of each t
 
 Keep one view per scene and mode with the existing zoom range. Decide the file format in a decision record at G3.
 
-- **Pending before implementation.** Amend these three requirements and update their statuses as described below.
-  - **REQ-EDITOR-170** (Implemented).
-    - Its Requirement reads "a new scene SHALL start with that view, and a scene opened from a file with the view of its active camera". The second part holds only for a scene with no 3D view kept (criterion 4 here).
-    - Criterion 3 has two sentences. The first, on a scene opened from a file that was not open, holds for a first visit (criterion 4 here). The second reads: "Opening a scene without an active camera, opening a scene that is already open and switching to another open scene leave the camera as it is." This changes in three ways:
-      - a scene without a usable camera, on a first visit, gets the start view;
-      - a scene that is already open shows its own views;
-      - a switch shows the views of the scene switched to.
-    - The no-camera, already-open and switch assertions of `req_editor_170_an_opened_scene_is_seen_from_its_camera` in `crates/vibe-editor/tests/new_scene.rs` change with it.
-    - The last paragraph of its Rationale and its Notes point here.
-    - Because this changes what must be built, its status goes back to Accepted (see "Adding or changing a requirement" in the README). It becomes Implemented again with the implementing pull request.
-  - **REQ-EDITOR-148** (Verified).
-    - Criterion 3: "The viewport keeps one camera for scenes in 3D and one for scenes in 2D…" becomes a view of each mode for each scene (criteria 1 and 4 here). "A new scene is in 3D, and both cameras start again" stays, for the new scene alone.
-    - Criterion 6: the sentence on a scene that opens in 2D ("as high as that camera's orthographic view") holds for a first visit only. The height of an orthographic camera is brought to the closest height within the range of the zoom (criterion 1 here): a camera that shows 1000 units is shown 414.21 units high, and nothing else is required of it. A perspective camera, or no usable camera, gives the height of the 2D start view.
-    - Criterion 2: "8.3 units of the plane high" is the rounded value of 8.28427 units (2 × 10 × tan 22.5°), which criterion 4 here states exactly.
-    - Its status goes back to Accepted, and becomes Verified again with tests of the changed criteria.
-  - **REQ-EDITOR-276** (Accepted in #1135).
-    - In criterion 5, the views follow the move as the mode does.
-    - In criteria 5 and 6, the comparison of modes uses the source's effective mode, and a stale destination view is always removed (criterion 9 here).
-    - Its tests (`req_editor_276_reopen`, `req_editor_276_refuse`) gain those cases.
-- **Decisions.** ADR-0110 decides where the mode of a scene is kept, by its path in `.vibe/Saved`. Keeping the views there too changes the format of that file. Under section 4.3 of `devlog/process/sdlc.md`, a change of a file format needs an accepted decision record before the implementation. G3 chooses between an amendment of ADR-0110 and a new record. Either way the format is bound by criterion 7: older editors still read the modes.
-- **The user guide.** The implementing pull request changes `docs/editor/user-interface.md`, where it describes the mode and `.vibe/Saved/scene_views.json`.
+ADR-0148 extends the mode file
+of ADR-0110 with one view per scene and mode. The zoom range is unchanged.
+REQ-EDITOR-170 and REQ-EDITOR-148 now describe first visits and restoration.
+REQ-EDITOR-276 criteria 5 and 6 cover the move rules for these views.
+
 - **Not part of this requirement:**
   - keeping the camera speed across restarts;
   - views kept in the scene file or shared through version control;

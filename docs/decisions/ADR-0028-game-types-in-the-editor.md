@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-13: the pull request that added this record (#580) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-13 |
 | Serves | REQ-EDITOR-073 to REQ-EDITOR-077. Issue #573, lines G7 and G8 of the plan of the demo game (`devlog/roadmap/demo-game.md`, tracker #558) |
 

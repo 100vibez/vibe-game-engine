@@ -79,7 +79,7 @@ The first half is decided in `docs/decisions/ADR-0010-borders-in-the-renderer.md
 - [x] How a texture is sampled and imported is set for each texture (#627, REQ-RND-041), and a setting says that green points down in a normal map (#557, REQ-RND-038).
 - [x] A material places its textures at their size in metres (#660, ADR-0041, REQ-RND-046).
 - [x] The glow of a glTF model has its emissive strength, in the units of its exporter (#819, REQ-RND-059).
-- [ ] The glass of glTF models: transmission, and opacity in a JPEG (#820).
+- [x] Thin transmission in glTF models and a warning about JPEG opacity in the demo (#820, REQ-RND-081, REQ-DEMO-013).
 - [ ] The texture table.
 - [ ] Shared materials and surface functions. The editor's side, a material as a file of the project, is #671.
 - [x] Keep omitting absent optional fields from the text of `Material` ([#462](https://github.com/100vibez/vibe-game-engine/issues/462#issuecomment-7880822108)).

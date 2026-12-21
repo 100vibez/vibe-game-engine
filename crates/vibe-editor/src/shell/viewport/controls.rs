@@ -63,7 +63,7 @@ pub(super) fn show(
     rect: Rect,
     session: &mut EditorSession,
     state: &mut ControlsState,
-) {
+) -> [Rect; 2] {
     let bar = bar(rect);
     let row = |layout| UiBuilder::new().max_rect(bar).layout(layout);
     let left = ui.scope_builder(row(Layout::left_to_right(Align::Center)), |ui| {
@@ -88,16 +88,16 @@ pub(super) fn show(
                 .request_discard("the controls of the viewport were measured");
         }
     }
+    [left.response.rect, right.response.rect]
 }
 
-/// Draws the tools and the group of the space and snapping over the pane `rect`, without
-/// Focus and the choices of the view: over the picture of a game, which the game's camera
-/// draws (REQ-EDITOR-273).
+/// Draws the tools over the game, adding Focus only for the free camera (REQ-EDITOR-295).
 pub(super) fn show_tools(ui: &mut Ui, rect: Rect, session: &mut EditorSession) {
     let row = UiBuilder::new()
         .max_rect(bar(rect))
         .layout(Layout::left_to_right(Align::Center));
-    ui.scope_builder(row, |ui| left_side(ui, session, false));
+    let focus = session.play_camera_mut().is_some();
+    ui.scope_builder(row, |ui| left_side(ui, session, focus));
 }
 
 /// The tools, and the group of the space, snapping and, with `focus`, Focus.

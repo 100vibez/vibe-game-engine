@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use vibe_assets::{AssetId, AssetNames, Assets, FrameList, Sheet, SheetFrame};
 use vibe_core::ecs::{
-    DetectChanges, DetectChangesMut, Entity, EventWriter, Mut, Query, Res, World,
+    Active, DetectChanges, DetectChangesMut, Entity, EventWriter, Mut, Query, Res, World,
 };
 use vibe_core::Time;
 use vibe_renderer::{PictureRect, Sprite};
@@ -215,7 +215,7 @@ type PlayingSprite<'a> = (
 pub(crate) fn play_sprites(
     time: Res<Time>,
     sheets: Res<Assets<Sheet>>,
-    mut sprites: Query<PlayingSprite<'static>>,
+    mut sprites: Query<PlayingSprite<'static>, Active>,
     mut ended: EventWriter<SpriteAnimationEnded>,
 ) {
     for (entity, animation, sprite, assets) in &mut sprites {
@@ -229,7 +229,7 @@ pub(crate) fn play_sprites(
 /// Loads the sheets of a world that has no systems, as the scene of an editor is one, and puts
 /// on each sprite the first frame of its list. Nothing plays there. Returns the sheets.
 pub(crate) fn show_first_frames(world: &mut World) -> Vec<Named> {
-    let mut query = world.query::<(Entity, &SpriteAnimation)>();
+    let mut query = world.query_filtered::<(Entity, &SpriteAnimation), Active>();
     if query.iter(world).next().is_none() {
         return Vec::new();
     }
@@ -248,7 +248,7 @@ pub(crate) fn show_first_frames(world: &mut World) -> Vec<Named> {
     world.insert_resource(names);
     asset_loading::load(world, &wanted);
     let sheets = world.remove_resource::<Assets<Sheet>>().unwrap_or_default();
-    let mut query = world.query::<(&mut SpriteAnimation, &mut Sprite)>();
+    let mut query = world.query_filtered::<(&mut SpriteAnimation, &mut Sprite), Active>();
     for (entity, id) in sprites {
         if let Some(sprite) = query.get_mut(world, entity) {
             play(entity, sprite, id, &sheets, Duration::ZERO);

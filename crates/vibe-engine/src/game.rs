@@ -54,11 +54,13 @@ mod component_types;
 mod project;
 mod rendering;
 mod shown;
+mod start;
 mod start_scene;
 pub use build_packs::{BuildPacksError, ProjectPacksReport, BUILD_PACKS};
 pub use component_types::WRITE_COMPONENT_TYPES;
 pub use rendering::{read_render_choices, rendering_file, write_render_choices, RENDERING_FILE};
 pub use shown::{REPORT_SHOWN, SHOWN_LINE};
+use start::Start;
 pub use start_scene::START_SCENE;
 
 /// Source of scene data.
@@ -81,7 +83,8 @@ pub struct Game {
     app: App,
     /// The window, unless the game gives a [`WindowConfig`] of its own.
     window: WindowConfig,
-    initial_scene: Option<SceneSource>,
+    /// The scene or the world that the game starts with: the last that was named.
+    start: Option<Start>,
     pipeline_config: Option<RenderConfig>,
     /// The render settings of the project, which go over `pipeline_config` (ADR-0045).
     render_choices: Option<vibe_renderer::RenderChoices>,
@@ -103,7 +106,7 @@ impl Game {
         Self {
             app: App::new(),
             window: WindowConfig::new("Vibe Game", 1280, 720),
-            initial_scene: None,
+            start: None,
             pipeline_config: None,
             render_choices: None,
             components: crate::component_registry(),
@@ -137,33 +140,6 @@ impl Game {
     /// Use this to add custom behaviors and systems.
     pub fn plugin<P: Plugin>(mut self, plugin: P) -> Self {
         self.app.add_plugin(plugin);
-        self
-    }
-
-    /// Loads a scene from a file path.
-    ///
-    /// The scene will be loaded and spawned when the game starts.
-    pub fn scene(mut self, path: impl Into<PathBuf>) -> Self {
-        self.initial_scene = Some(SceneSource::File(path.into()));
-        self
-    }
-
-    /// Loads a scene from an embedded JSON string.
-    ///
-    /// Use this with `include_str!` for release builds:
-    /// ```rust,ignore
-    /// Game::new()
-    ///     .scene_embedded(include_str!("../assets/main.vscene"))
-    ///     .run();
-    /// ```
-    pub fn scene_embedded(mut self, json: &'static str) -> Self {
-        self.initial_scene = Some(SceneSource::Embedded(json));
-        self
-    }
-
-    /// Loads a pre-parsed scene document.
-    pub fn scene_document(mut self, doc: SceneDocument) -> Self {
-        self.initial_scene = Some(SceneSource::Document(doc));
         self
     }
 
@@ -373,12 +349,17 @@ impl Game {
         if let Some(pack) = &pack {
             scenes.read_from_pack(Arc::clone(pack));
         }
-        add_worlds(&mut self.app, pack);
+        let (scene, world) = match self.start.take() {
+            Some(Start::Scene(scene)) => (Some(scene), None),
+            Some(Start::World(world)) => (None, Some(world)),
+            None => (None, None),
+        };
+        add_worlds(&mut self.app, pack, world);
 
         // The components that a scene of this game can have
         self.app.insert_resource(self.components);
 
-        if let Some(scene_source) = self.initial_scene {
+        if let Some(scene_source) = scene {
             scenes.load_initial(scene_source);
             self.app.add_pre_startup_system(load_initial_scene);
         }
@@ -405,6 +386,12 @@ impl Game {
 /// once, before the first system of the game runs, and writes the error to the log once. The
 /// game goes on with a world that has no entity of the scene.
 ///
+/// It is also the failure of the world given to [`Game::world`] (REQ-SCENE-053). The engine
+/// inserts it in the frame in which the request [`Worlds::initial`](crate::Worlds::initial)
+/// fails, before the systems of the game run: in the first frame without a pack of scenes,
+/// and later with one, once the world was read. Nothing of the world is then in the running
+/// world.
+///
 /// # Example
 ///
 /// ```
@@ -419,7 +406,8 @@ impl Game {
 /// ```
 #[derive(Debug)]
 pub struct InitialSceneError {
-    /// What went wrong. The state of the request [`Scenes::initial`] has the same error.
+    /// What went wrong. The state of the request [`Scenes::initial`], or of
+    /// [`Worlds::initial`](crate::Worlds::initial), has the same error.
     pub error: Arc<SceneError>,
 }
 vibe_core::resource!(InitialSceneError);

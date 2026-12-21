@@ -77,6 +77,7 @@ See [Entity Operations](entity-operations.md).
 | Item | Action |
 |---|---|
 | Hierarchy, Viewport, Inspector, Environment, Assets, Console | Hides the pane when it is shown, shows it when it is hidden. The item of a shown pane is marked |
+| Viewport markers | Lists the markers in the current picture while editing, including those without a visible target (F8) |
 | Layout | A submenu with three arrangements, see below. A choice shows every pane |
 | Reset Layout | Shows every pane in the default arrangement |
 
@@ -117,7 +118,9 @@ The viewport shows the active scene from an orbit camera, drawn by the engine as
 - A grid lies on the XZ plane and reaches the horizon, with a line every metre and a brighter line every 10 metres. Where the lines of a metre would come closer together than a few pixels, they fade out and those of 10 metres take their place, and so on by tens; near the horizon the lines become an even tone. The X axis is red and the Z axis is blue. An orthographic view from the front, the back or a side has the grid across the axis it looks along, with the Y axis green.
 - A selected entity has an orange outline around its mesh, also where another mesh hides it.
 - An enabled entity that a game draws nothing for, and that holds nothing that a game draws, has a marker: the icon of its kind on a disc of the kind's colour, with a dark ring around it. The kind and its icon are those of the entity's row in the Hierarchy. The marker of a selected entity has an orange ring. A mesh whose file cannot be read, and a Cube, Plane or Sphere without a `Material`, has a marker too. A group of entities has none, and neither has the collider of something that is drawn: click what they hold, or their row in the Hierarchy.
-- A marker is smaller further away and fades out from 35 m; in an orthographic view it only follows the zoom. Where the scene is in front of it, it is dimmed, not hidden. The gizmo is drawn over the markers.
+- A marker is smaller further away and fades out from 35 m; in an orthographic view it only follows the zoom. Where the scene is in front of it, it is dimmed, not hidden. At the centre of a transform gizmo the marker or its whole stack is omitted.
+- Nearby markers share a count badge. Click it to choose a member. Right-click it to choose whose context menu to open. Use **Window > Viewport markers** or **F8** to reach the full list, including markers that lack space beside the controls or at an edge. Locked rows are unavailable. Hidden Gizmos groups are absent.
+- Up and Down move between available rows. Enter, Space or a click chooses one. Hold Ctrl (Cmd on macOS) to toggle selection. Escape or a press outside cancels.
 - The **Gizmos** button beside the grid opens a menu that shows or hides the markers of lights, cameras, audio, triggers, probes and other entities, and sets the icon size (Small, Medium, Large). The choices are kept in the preferences.
 - A scene without a light is lit by a light that the engine adds, as in a game. It is not part of the scene, and it is gone when the scene gets a light.
 - A model file that cannot be read is named in the Console. When the GPU has no room for all entities, the Console says how many are not drawn, and so does a message at the bottom of the viewport.
@@ -140,7 +143,7 @@ At the top right:
 
 | Control | Action |
 |---|---|
-| View mode | Lit, or a view of the renderer's work: Depth, Shadow Cascades (when the sun casts shadows) and Overdraw |
+| View mode | Lit, Unlit (material colours without lighting), Wireframe (triangle edges over Unlit), Depth, Shadow Cascades (when the sun casts shadows) and Overdraw |
 | Projection | Perspective, Orthographic, or a view along an axis: Top, Bottom, Front, Back, Right, Left; or [2D](#2d-mode) |
 | Camera speed | The speed at which the camera flies, 0.1 to 100 m/s. Not in the 2D mode |
 | Grid, Statistics | Show or hide the grid (on at the start) and the statistics (off at the start) |
@@ -163,9 +166,9 @@ Focus, with F or the Focus button, makes the centre of the selected entities the
 
 ### 2D mode
 
-A scene of a 2D game is seen from the front in the 2D mode: choose **2D** at the end of the projection menu, where the pill then says "2D". Choosing Perspective, Orthographic or a view along an axis goes back to 3D. The mode is your view of the scene, not a change of it: switching does not mark the scene as changed and is not a step of undo. The editor remembers it for each scene of the project (in `.vibe/Saved/scene_views.json`), and each scene tab shows its own mode. A scene that you have not switched opens in the mode its file names, if any (`"editor_view": "2d"` in its `metadata`, which a game does not read), and else in 3D. It cannot be switched during Play.
+A scene of a 2D game is seen from the front in the 2D mode: choose **2D** at the end of the projection menu, where the pill then says "2D". Choosing Perspective, Orthographic or a view along an axis goes back to 3D. The mode is your view of the scene, not a change of it: switching does not mark the scene as changed and is not a step of undo. Each tab remembers where you were looking in both 3D and 2D. For scenes saved in the project the editor restores both views and the last mode even after a restart, using `.vibe/Saved/scene_views.json`. Camera speed is shared across tabs. A scene that you have not switched opens in the mode its file names, if any (`"editor_view": "2d"` in its `metadata`, which a game does not read), and else in 3D. It cannot be switched during Play.
 
-- The camera is orthographic and looks along -Z, with X to the right and Y up. It does not turn or fly. Drag with the middle or the right button, or with Alt and the left button, to pan: the scene follows the pointer. The wheel zooms around the point under the pointer; Alt with the right button zooms too. Home puts it back over the origin, and F brings the selection into view. A scene opens in 2D over the place of its active camera, as high as that camera's view.
+- The camera is orthographic and looks along -Z, with X to the right and Y up. It does not turn or fly. Drag with the middle or the right button, or with Alt and the left button, to pan: the scene follows the pointer. The wheel zooms around the point under the pointer; Alt with the right button zooms too. Home puts it back over the origin, and F brings the selection into view. On first opening in 2D you see the plane around the active camera or the origin. An orthographic camera gives the height within the zoom range, otherwise you see about 8.3 units. The first switch from 3D to 2D starts at your current focus and zoom.
 - The grid lies in the plane of X and Y, with the X axis red and the Y axis green.
 - The 3D camera waits as it was: going back to 3D shows the scene from where you left it. The first time, the 2D camera starts in front of the point the 3D camera looked at.
 - A model dropped from the Assets pane lands on the plane Z = 0 under the pointer.
@@ -218,11 +221,14 @@ The Inspector shows the selected entity, and its values can be changed there:
 - A number is changed by dragging its field sideways, or by clicking it and typing. Enter or a click elsewhere applies a typed value; Escape leaves the value as it was. A drag changes a number by about a hundredth of its value per point, so that a fog density of 0.01 and a sun of 100 000 lux both change at a useful rate; a number at zero changes by a hundredth of its unit per point, an angle by half a degree and a part of a colour by 0.01. Hold Shift for a drag ten times slower, and Ctrl (Cmd on macOS) for one ten times faster.
 - A flag is a checkbox, a text is a text field, and a list of numbers is a row of number fields. A component whose type the engine or the game describes has a control for the kind of each field, such as a list of choices, a colour or an entity of the scene ([Components of the game](entity-operations.md#components-of-the-game)). Any other value is shown as text and cannot be changed. The kind of a `RigidBody` and the shape of a `Collider` are lists to choose from ([Physics](entity-operations.md#physics)).
 - Names are written as words ("Emissive Intensity"), in a column of the same width in every section; dragging the edge of the column makes it wider or narrower everywhere. A long name is cut short; the whole name is shown when the pointer is over it.
-- A vector is one row of fields with the letters X, Y and Z on strips of the axis colours; dragging a letter, or the name of a number, changes the number. A colour is a swatch that opens a picker and its parts, in one row.
+- A vector is one row of fields with the letters X, Y and Z on strips of the axis colours; dragging a letter, or the name of a number, changes the number. Numbers line up before a fixed unit column in the Inspector and Environment. Values of 1,000 or more in magnitude display as whole numbers. Hover for the stored value. An ellipsis means the value cannot fit without losing a leading digit or rounding to zero.
+- Click a colour swatch to choose a hue, saturation and brightness or enter hex, sRGB bytes or linear values. Six hex digits leave opacity alone. For RGBA, two more digits set opacity. Alpha is linear and changing it to zero preserves RGB. For colours outside the byte range, edit the linear parts first. Press Enter to apply or Escape to discard pending text. One opening is one undo step, including for several selected entities.
 - A value that differs from the default of its type has a blue dot before its name; **Reset to Default** in the menu of the name puts it back.
 - Each change is one undo step. One drag is one step, however long it lasts.
 
-With nothing selected the pane says "Nothing selected" and how to select an entity. With several entities selected it says how many, and shows the transform and the components that they all have: a value in which they differ shows "—", and a value set there is set on each of them, as one undo step (ADR-0066). With a file selected in the Assets pane it shows the name and the path of the file.
+A selected asset shows its name, kind, path and read-only details, even with no scene open. See [Asset Browser](asset-browser.md).
+
+With nothing selected the pane says "Nothing selected" and how to select an entity. With several entities selected it says how many, and shows the transform and the components that they all have: a value in which they differ shows "—", and a value set there is set on each of them, as one undo step (ADR-0066).
 
 During [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop) the fields stay editable. With a separate game window or no game, they are disabled during Play.
 
@@ -276,7 +282,7 @@ From the left:
 | Field | Content |
 |---|---|
 | Last message | The last line of the Console, with the icon of its level; a click shows the Console |
-| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets): a spinner, the stage, the units, a bar, the time and Cancel. With several, the first and `<n> tasks`; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
+| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets, an import, a long save): a spinner, the stage, what it works on (for an import, the file it copies), the units, a bar, the time and Cancel. The bar of an import follows the bytes copied, while its units count the files. With several, the first and `<n> tasks`; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
 | Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
 | Camera | Camera position |

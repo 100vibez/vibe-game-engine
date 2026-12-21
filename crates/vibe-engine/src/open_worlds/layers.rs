@@ -17,9 +17,8 @@ pub enum LayerState {
     /// The layer is off. None of its content is in the running world once the engine has
     /// come to it, which is before the systems of the next frame run.
     Off,
-    /// The layer is on, and content of it is on its way into the running world: the
-    /// engine has not looked at the layer since it was turned on, or one of its cells
-    /// that a load point is near is loading.
+    /// The layer is on and awaits a check after being enabled or having a cell
+    /// failure cleared, or one of its cells is loading.
     Loading,
     /// The layer is on, and none of its cells is loading: its content in every cell that
     /// a load point was near when the engine last looked is in the running world, or
@@ -45,7 +44,7 @@ impl LayerState {
 pub(super) struct Layer {
     pub name: String,
     pub on: bool,
-    /// Whether the engine has looked at the layer since it was last turned on or off.
+    /// Whether the engine has checked the layer since its last toggle or retry.
     pub seen: bool,
 }
 
@@ -155,7 +154,7 @@ impl OpenWorld {
         self.cells.iter().filter(of_layer)
     }
 
-    /// Whether a layer that is on has not been looked at since it was turned on.
+    /// Whether an enabled layer is waiting for its next check.
     pub(super) fn has_unseen_layer(&self) -> bool {
         self.layers.iter().any(|layer| layer.on && !layer.seen)
     }
@@ -232,13 +231,54 @@ impl Worlds {
         if !layer.on {
             return Ok(LayerState::Off);
         }
-        let is_loading = open.cells_of(place).any(|cell| cell.part.is_loading());
+        let is_loading = open.cells_of(place).any(|cell| cell.loading());
         let is_loaded = layer.seen && !is_loading;
         Ok(if is_loaded {
             LayerState::Loaded
         } else {
             LayerState::Loading
         })
+    }
+
+    /// Clears one failure of a packed cell (REQ-SCENE-052). Use `None` for the
+    /// content outside layers, or the name of a layer, even one that is off.
+    ///
+    /// Returns `Ok(true)` if the cell changed from [`CellState::Failed`] to
+    /// [`CellState::NotLoaded`]. The next check of load points decides whether to
+    /// read it. Until then the world is not ready and an affected layer that is
+    /// on reports [`LayerState::Loading`]. Nothing is read or spawned by this call.
+    ///
+    /// Returns `Ok(false)` for missing content (including worlds opened from text)
+    /// or any other cell state. Only another failure permits another retry.
+    ///
+    /// # Errors
+    ///
+    /// [`SceneError::WorldNotOpen`] unless the request is open, then
+    /// [`SceneError::NoSuchLayer`] for an unknown layer. Neither changes the world.
+    pub fn retry_cell(
+        &mut self,
+        world: WorldRequest,
+        cell: Cell,
+        layer: Option<&str>,
+    ) -> Result<bool, SceneError> {
+        self.open_world(world)?;
+        let open = self.open.get_mut(&world).ok_or(SceneError::WorldNotOpen)?;
+        let place = layer.map(|name| open.place_of(name)).transpose()?;
+        let target = open.cells.iter_mut().find(|known| {
+            known.of.cell == cell && known.of.layer.map(|index| index as usize) == place
+        });
+        let Some(target) = target.filter(|known| matches!(known.part, Part::Failed(_))) else {
+            return Ok(false);
+        };
+        target.part = Part::NotLoaded;
+        open.retry_pending = true;
+        if let Some(index) = place {
+            let layer = &mut open.layers[index];
+            if layer.on {
+                layer.seen = false;
+            }
+        }
+        Ok(true)
     }
 
     /// The cells of an open world that have content of a layer, each with the state of

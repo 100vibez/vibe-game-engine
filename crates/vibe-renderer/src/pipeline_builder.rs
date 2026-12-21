@@ -373,12 +373,19 @@ mod tests {
         let mut config = RenderConfig::default();
         assert!(!passes(&config).iter().any(|name| name.ends_with("_debug")));
 
-        config.debug.mode = Some(crate::DebugVisualization::Overdraw);
-        let debug: Vec<_> = passes(&config)
-            .into_iter()
-            .filter(|name| name.ends_with("_debug"))
-            .collect();
-        assert_eq!(debug, ["overdraw_debug"]);
+        use crate::DebugVisualization::{Overdraw, Unlit, Wireframe};
+        for (mode, expected) in [
+            (Overdraw, "overdraw_debug"),
+            (Unlit, "unlit_debug"),
+            (Wireframe, "wireframe_debug"),
+        ] {
+            config.debug.mode = Some(mode);
+            let debug: Vec<_> = passes(&config)
+                .into_iter()
+                .filter(|name| name.ends_with("_debug"))
+                .collect();
+            assert_eq!(debug, [expected]);
+        }
     }
 
     /// The names of the passes of a frame, or why it is not put together.

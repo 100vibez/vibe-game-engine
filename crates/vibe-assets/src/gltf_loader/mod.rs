@@ -4,6 +4,8 @@
 //! extracting mesh data, materials, and embedded textures.
 
 mod buffers;
+mod inspection;
+pub use inspection::InspectedModel;
 mod materials;
 
 use std::path::Path;

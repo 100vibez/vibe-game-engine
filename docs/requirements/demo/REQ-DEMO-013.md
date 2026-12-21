@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-013 |
 | Area | Demo |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #820, found in #795, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/820#issuecomment-7897072286) |
 | Crates | `scripts/fetch_demo_content.py` (demo tooling) |
 
@@ -26,11 +26,11 @@ At `7e714a48`, `scripts/fetch_demo_content.py` checks sizes and hashes. The stre
 
 ## Verification
 
-Planned standard-library tests in a new test module beside `scripts/fetch_demo_content.py`, run with `python3 -m unittest discover -s scripts -p 'test_fetch_demo_content.py'`.
+Standard-library tests in `scripts/test_fetch_demo_content.py`, run with `python3 -m unittest discover -s scripts -p 'test_fetch_demo_content.py'`.
 
 - **1–3** — Use a temporary manifest and local fixtures with a stub download, then repeat from cache and offline. Assert the exact set and count of warnings and required details. Include a shared image, repeated primitives, an unnamed material, a misleading suffix, omitted and explicit factors, all exclusions and a transmission map with a JPEG name containing “alpha”.
 - **4** — Compare hashes and exits before and after the cached run. Forbid network access on cache hits and checks. Delete one file and damage another. Check both errors and run credits commands with no models present.
-- **1–4** — For the manifest at `7e714a48`, verify all 188 files before checking the 33 materials of all 21 models. Expect exactly four warnings, one each for `street_lamp_02_glass`, `sofa_03_fringe`, `vintage_oil_lamp_glass` and `vintage_oil_lamp_flame`. The street glass and fringe both use texture 4 pointing to image 3. Repeat with the matching manifest after #1141.
+- **1–4** — For the manifest at `7e714a48`, verify all 188 files before checking the 33 materials of all 21 models. Expect exactly four warnings, one each for `street_lamp_02_glass`, `sofa_03_fringe`, `vintage_oil_lamp_glass` and `vintage_oil_lamp_flame`. The street glass and fringe both use texture 4 pointing to image 3. The offline check on 21 December 2026 after #1141 verified 188 files and reported exactly these four materials.
 
 ## Notes
 

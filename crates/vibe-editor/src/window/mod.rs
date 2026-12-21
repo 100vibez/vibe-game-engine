@@ -189,9 +189,12 @@ struct App {
 
 impl App {
     /// Saves the window size and the pane layout with the preferences, notes the title of
-    /// the window for the report, and stops the event loop.
+    /// the window for the report, ends a round of autosave that writes, and stops the event
+    /// loop.
     fn exit(&mut self, event_loop: &ActiveEventLoop) {
         self.shell.store_layout();
+        // Before the process ends, so that the round leaves no hidden file (REQ-EDITOR-285).
+        self.shell.session.stop_autosave();
         if let Some(gpu) = &self.gpu {
             self.window_title = Some(gpu.window_title());
             // The size of the welcome window is not the editor's.
