@@ -69,6 +69,10 @@ impl FrameSender for FileFrameSender {
         // The file of the frames before goes first.
         self.current = None;
         let row_bytes = row_bytes(width);
+        // Concurrent test games share a process and each starts with set one.
+        #[cfg(test)]
+        let name = format!("vibe-frames-{}-{set}.rgba", uuid::Uuid::new_v4());
+        #[cfg(not(test))]
         let name = format!("vibe-frames-{}-{set}.rgba", std::process::id());
         let path = self.folder.join(name);
         let frames = FrameSet {

@@ -141,6 +141,7 @@ impl ViewportGame {
                 return Err(problem);
             }
             self.greeted = true;
+            self.send_camera();
             let stores = self.listener.stores(self.gpu);
             self.send(&ToGame::Stores(stores));
             let focus = WindowReport::Focused(self.has_input);
@@ -265,6 +266,9 @@ impl ViewportGame {
         if self.has_input == to_game {
             return;
         }
+        if to_game {
+            self.return_camera();
+        }
         self.has_input = to_game;
         self.send(&ToGame::Input(WindowReport::Focused(to_game)));
         if !to_game {
@@ -370,7 +374,9 @@ impl EditorSession {
     /// pointer's place is in pixels from the top left corner of the Viewport.
     pub fn send_game_input(&mut self, report: WindowReport) {
         if let Some(game) = self.viewport_game.as_mut().filter(|game| game.has_input) {
-            game.send(&ToGame::Input(report));
+            if game.sight.free.admits(&game.sight.shown, report) {
+                game.send(&ToGame::Input(report));
+            }
         }
     }
 

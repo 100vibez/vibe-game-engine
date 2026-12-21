@@ -115,6 +115,11 @@ fn req_core_019_the_editor_knows_its_game_by_the_key_and_the_version() {
     };
     let refused = listener.check_hello(&other_version).expect_err("refused");
     assert!(refused.contains("version"), "{refused}");
+    let previous = ToEditor::Hello {
+        version: CHANNEL_VERSION - 1,
+        key: key.clone(),
+    };
+    assert!(listener.check_hello(&previous).is_err());
     let not_hello = ToEditor::Cursor { held: false };
     assert!(listener.check_hello(&not_hello).is_err());
     let hello = ToEditor::Hello {

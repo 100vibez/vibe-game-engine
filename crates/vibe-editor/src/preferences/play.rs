@@ -20,6 +20,8 @@ pub struct PlayPreferences {
     /// Viewport has them, written as the menus write them: modifiers and a key joined by `+`,
     /// such as `Shift+F1` or `Ctrl+Alt+G`.
     pub release_keys: String,
+    /// Play camera keys, using the same syntax as the release keys.
+    pub camera_keys: String,
     /// The editor builds the game in the background a second after its sources change, so
     /// that Play finds it built (REQ-EDITOR-260).
     pub build_in_background: bool,
@@ -33,6 +35,7 @@ impl Default for PlayPreferences {
         Self {
             in_window: false,
             release_keys: DEFAULT_RELEASE_KEYS.to_owned(),
+            camera_keys: "Shift+F2".into(),
             build_in_background: true,
             keep_edits: true,
         }
@@ -40,6 +43,30 @@ impl Default for PlayPreferences {
 }
 
 impl PlayPreferences {
+    /// Play camera keys. The release shortcut always takes precedence.
+    pub(crate) fn camera_shortcut(&self) -> egui::KeyboardShortcut {
+        let release = self.release_shortcut();
+        parse_shortcut(&self.camera_keys)
+            .filter(|keys| *keys != release)
+            .unwrap_or_else(|| {
+                let key = if release.logical_key == egui::Key::F2 {
+                    egui::Key::F1
+                } else {
+                    egui::Key::F2
+                };
+                egui::KeyboardShortcut::new(egui::Modifiers::SHIFT, key)
+            })
+    }
+
+    pub(super) fn check_camera_keys(&mut self) {
+        let keys = self.camera_shortcut();
+        if parse_shortcut(&self.camera_keys) != Some(keys) {
+            let fallback = keys.format(&egui::ModifierNames::NAMES, false);
+            log::warn!("Play camera keys must be readable and different from release keys. Keeping {fallback}.");
+            self.camera_keys = fallback;
+        }
+    }
+
     /// The keys that take the input back from the game. Keys that cannot be read are
     /// [`DEFAULT_RELEASE_KEYS`], with a warning in the log.
     #[must_use]
@@ -138,5 +165,18 @@ mod tests {
         let off = r#"{"build_in_background":false}"#;
         let read: PlayPreferences = serde_json::from_str(off).expect("read");
         assert!(!read.build_in_background);
+    }
+
+    #[test]
+    fn req_editor_295_play_camera_keys_cannot_take_the_release_keys() {
+        let mut play = PlayPreferences::default();
+        let before = play.camera_shortcut();
+        play.camera_keys.clone_from(&play.release_keys);
+        play.check_camera_keys();
+        assert_eq!(play.camera_shortcut(), before);
+        assert_eq!(play.camera_keys, "Shift+F2");
+        play.camera_keys = "F6".into();
+        play.check_camera_keys();
+        assert_eq!(play.camera_shortcut().logical_key, egui::Key::F6);
     }
 }

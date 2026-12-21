@@ -5,7 +5,7 @@
 | ID | REQ-CORE-031 |
 | Area | Core |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #1008; ADR-0130, option 1.2 in its second form, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1008#issuecomment-7897071645) |
 | Crates | `vibe-engine` |
 
@@ -42,30 +42,17 @@ Today the game draws with the active camera of its world (`active_camera`, `crat
 
 ## Verification
 
-The tests are planned in `crates/vibe-engine/src/editor_channel/`, beside `sight_tests.rs`, with the game in a test world as the tests of REQ-CORE-027 have it:
+The `req_core_031_*` tests under `crates/vibe-engine/src/` exercise the following cases.
 
 | Criterion | Test |
 |---|---|
-| 1, 4, 5 | Frames before, during and after an editor's camera: the view of each frame is that of the camera that drew it, and a frame in flight at the switch keeps its camera. Perspective and orthographic cameras are both covered. A game without an active camera sends the editor's view while it is given, and none after. |
-| 2 | A world with an active camera, a system that reads `CameraView` and an `AudioListener`: their values and the world's entities are the same with and without the editor's camera. The same while the game moves its active camera, makes another camera active, and removes its camera; the game's `CameraView` follows its own camera each time. |
-| 3 | The exposure, a `Parallax` and a grid of pixel art follow the game's camera, and the fixed view keeps its size |
-| 4 | The places of watched entities are the same under both cameras |
-| 6 | The channel closed while the editor's camera is given; a new Play draws from the game's camera |
-| 7 | The view of each frame with frames through a file on every system, and with the shared store of each system where a GPU can share. A test that finds no such GPU says in its output that it checked the file only. |
-| 8 | The existing tests of a game without the channel |
+| 1, 4, 5 | `editor_channel/sight_tests/camera.rs` checks the before, editor and returned frame views, watched child and parent, missing camera and perspective file pixels against a scene camera in the same pose (one code value per channel). |
+| 2, 6 | The same tests move and remove the active camera, inspect the gameplay resource and listener, and start a fresh Play. The channel closes with the editor lens still in use in the file test. |
+| 3, 8 | `render/extraction/parallax/tests.rs` checks the player’s exposure, grid and sprite shift, clipping planes and removal of the channel. The fixed-view test in `sight_tests/camera.rs` checks two sizes. |
+| 7 | `editor_channel/surface_tests.rs` checks the view over IOSurface resize and forced file fallback on Metal. The file test runs with an offscreen GPU. |
 
-The pictures are compared with a frame drawn by a scene camera at the same place and projection, pixel by pixel within the tolerance of the existing picture tests. No hardware run is claimed for this proposal: the tests of criterion 7 on Linux and Windows wait for REQ-CORE-029 and REQ-CORE-030.
+Verification remains open for shared frames on Linux and Windows (REQ-CORE-029 and REQ-CORE-030), and for pixel comparisons on those stores.
 
 ## Notes
 
-The editor's side is REQ-EDITOR-295.
-
-Before implementation, amend REQ-CORE-027 criterion 1 to read as follows. "The view of a frame is that of the camera that drew it, in pixels of the frame: the editor's camera while the editor gives one (REQ-CORE-031), else the active camera of the game's world when the frame was drawn; without either it is none."
-
-Left to G3:
-
-- the message of the channel that gives and takes back the camera;
-- the version of the channel. #861 (REQ-CORE-029, REQ-CORE-030) also adds to the channel; neither fixes a version number for the other, and each pull request takes the next number when it is merged;
-- how the renderer is given the camera without touching the world.
-
-Exposure follows the game's camera. The game has no opt-in to detect the editor's camera and keeps its own view for gameplay.
+ADR-0151 records the channel and extraction change. See REQ-EDITOR-295 for controls. Exposure follows the game's camera. The game has no opt-in to detect the editor's camera and keeps its own view for gameplay.

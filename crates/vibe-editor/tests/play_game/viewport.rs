@@ -48,64 +48,8 @@ pub(super) const GAME_SHIFT: glam::Vec3 = glam::Vec3::new(2.0, 0.0, 0.0);
 /// Where the camera of the games is: above and in front of the origin, looking at it.
 pub(super) const GAME_CAMERA: glam::Vec3 = glam::Vec3::new(0.0, 5.0, 10.0);
 
-/// What the games know of their world: where they draw the entities of the scene of Play, by
-/// their ids, and which of them the editor watches.
-#[derive(Default)]
-struct World {
-    places: Vec<(uuid::Uuid, glam::Mat4)>,
-    watched: Vec<uuid::Uuid>,
-}
-
-impl World {
-    /// The entities of the scene of Play, each drawn [`GAME_SHIFT`] from its place.
-    fn of_scene() -> Self {
-        let scene = std::env::var_os(START_SCENE).map(vibe_scene::SceneDocument::load);
-        let Some(Ok(scene)) = scene else {
-            return Self::default();
-        };
-        let shift = glam::Mat4::from_translation(GAME_SHIFT);
-        let places = scene.entities.iter();
-        let places = places.map(|entity| (entity.id, shift * entity.transform.to_matrix()));
-        Self {
-            places: places.collect(),
-            watched: Vec::new(),
-        }
-    }
-
-    /// Watches the entities of `ToGame::Watch`, and answers `ToGame::AskPlaces`.
-    fn follow(&mut self, link: &mut Link<ToEditor, ToGame>, message: ToGame) {
-        match message {
-            ToGame::Watch(ids) => self.watched = ids,
-            ToGame::AskPlaces => {
-                let places = ToEditor::Places(self.places.clone());
-                link.send(&places).expect("sent");
-            }
-            _ => {}
-        }
-    }
-
-    /// What the games say of a frame of `width` by `height` pixels.
-    fn view(&self, width: u32, height: u32) -> FrameView {
-        let camera = vibe_renderer::Camera::perspective(60.0, 0.1, 100.0);
-        let look =
-            glam::camera::rh::view::look_at_mat4(GAME_CAMERA, glam::Vec3::ZERO, glam::Vec3::Y);
-        let place = look.inverse();
-        let size = glam::Vec2::new(width as f32, height as f32);
-        let places = self
-            .places
-            .iter()
-            .filter(|(id, _)| self.watched.contains(id));
-        let places = places.map(|&(id, place)| Placed {
-            id,
-            place,
-            parent: glam::Mat4::IDENTITY,
-        });
-        FrameView {
-            camera: Some(vibe_renderer::CameraView::new(&camera, place, size)),
-            places: places.collect(),
-        }
-    }
-}
+mod world;
+use world::World;
 
 /// The file into which the games write the scene of each restart, as a line of JSON.
 pub(super) const RESTARTS: &str = "restarts.txt";
@@ -181,7 +125,7 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             ToGame::Taken { slot, .. } | ToGame::Shown { slot, .. } => {
                 hand_over(link, (frames.as_ref(), &world), 1 - slot);
             }
-            ToGame::Watch(_) | ToGame::AskPlaces => world.follow(link, message),
+            ToGame::Watch(_) | ToGame::AskPlaces | ToGame::Camera(_) => world.follow(link, message),
             // Its frames are in a file, which the editor copies and returns at once.
             ToGame::Stores(_) | ToGame::Refused { .. } => {}
             other => records.write(other),

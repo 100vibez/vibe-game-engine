@@ -212,7 +212,13 @@ impl EditorSession {
         let selected: Vec<_> = self
             .selection()
             .iter()
-            .filter_map(|&id| mesh_and_place(document, id))
+            .filter_map(|&id| {
+                let (mesh, mut visible) = mesh_and_place(document, id)?;
+                if self.game_in_viewport() {
+                    visible.place = self.game_place(id)?.place;
+                }
+                Some((mesh, visible))
+            })
             .collect();
         let folder = self.asset_folder();
         let sphere = |(source, visible): (Option<MeshSource>, Visible)| {
