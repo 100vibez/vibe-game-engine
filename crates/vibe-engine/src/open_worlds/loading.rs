@@ -194,6 +194,7 @@ impl Worlds {
         }
     }
 
+    /// Puts one unit of a part into the running world. Says whether the part has more.
     fn put_unit(&mut self, world: &mut World, request: WorldRequest, cell: Option<usize>) -> bool {
         let Some(open) = self.open.get_mut(&request) else {
             return false;

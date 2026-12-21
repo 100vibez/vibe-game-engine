@@ -193,6 +193,7 @@ pub(super) fn keep_near(
             wanted.push(index);
         }
     }
+    // Cells at the same distance keep the order of the header.
     wanted.sort_by(|one, other| cells[*one].nearest.total_cmp(&cells[*other].nearest));
     wanted
 }

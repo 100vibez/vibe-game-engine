@@ -21,7 +21,7 @@ A runtime scene of a pack is read, expanded, checked and spawned on the main thr
 
 1. While the reader of a cell has not returned, frames go on, and the state of the cell is loading.
 2. Reading a cell, expanding it, checking its hash and decoding it happen off the main thread.
-3. Placement shares the budget with gradual removal (REQ-SCENE-054). Do at least one unit of ready work, alternating when both kinds are ready.
+3. Placement shares the budget with gradual removal (REQ-SCENE-054). Do at least one unit of ready work and continue until the budget is used or no work remains. Alternate when both kinds are ready.
 4. The budget is a setting that a game can change. Its default is stated in the documentation of the setting.
 5. With a budget of zero and a cell of five units, one unit appears in each of the next five frames. This applies when only that cell is ready for work.
 6. A unit appears whole: every entity of it, with its components and its parents, in one frame. No system sees a part of a unit.

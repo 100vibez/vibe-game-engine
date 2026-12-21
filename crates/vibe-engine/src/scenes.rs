@@ -313,6 +313,8 @@ impl Scenes {
     fn read(&self, world: &World, from: SceneSource) -> Result<ReadScene, SceneError> {
         if let (Some(pack), SceneSource::File(path)) = (&self.pack, &from) {
             let scene = pack.scene(&name_in_pack(world, path))?;
+            // Validate the entire scene before handover. Unit spawning alone
+            // would allow an absent parent to resolve against the running world.
             SceneSpawner::check_runtime(&scene)?;
             return Ok(ReadScene::Runtime(scene));
         }
@@ -352,6 +354,10 @@ impl Scenes {
     }
 }
 
+/// The name in the pack of a scene that the game names by `path`: its path against the
+/// asset root when it is in that folder, as the project names its scenes
+/// (`Project::scene_file`) and a build names them in its pack (ADR-0034), or else the path
+/// as it is.
 fn name_in_pack(world: &World, path: &Path) -> PathBuf {
     let root = world.get_resource::<AssetRoot>();
     let root = root

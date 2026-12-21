@@ -111,8 +111,9 @@ impl PackedScenes {
     }
 }
 
-/// Spawns the entities of a runtime scene and inserts its settings as resources, as a text
-/// scene is spawned. What could not be used is written to the log.
+/// Spawns a runtime scene validated by [`SceneSpawner::check_runtime`] in
+/// `Scenes::read` before it replaces any other scene. Installs its settings
+/// as for a text scene and logs unused data.
 pub(crate) fn spawn_runtime_scene(
     world: &mut World,
     scene: RuntimeScene,

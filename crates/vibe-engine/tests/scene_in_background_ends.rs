@@ -402,3 +402,20 @@ fn req_scene_054_one_error_per_refused_reload() {
     assert_eq!(gate.reads().len(), before);
     assert_eq!(errors_with("camp.vscene' is being removed").len(), 1);
 }
+
+#[test]
+fn req_scene_054_gradual_removal_refuses_a_background_read_without_cancelling_it() {
+    let (mut app, gate) = game(AT_ONCE);
+    gate.set(true);
+    let camp = load(&mut app);
+    app.update();
+    assert!(matches!(state(&app, camp), SceneState::Loading));
+    let accepted = app
+        .world_mut()
+        .resource_mut::<Scenes>()
+        .remove_gradually(camp);
+    gate.set(false);
+    assert!(!accepted);
+    assert!(until_settled(&mut app, camp).is_loaded());
+    assert_eq!(names(&mut app), after_units(5));
+}
