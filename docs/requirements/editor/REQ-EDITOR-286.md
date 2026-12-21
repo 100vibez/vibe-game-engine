@@ -32,6 +32,7 @@ The `req_editor_286_*` tests in `crates/vibe-editor` cover the following cases.
 
 - `src/shell/viewport/markers/layout.rs` and `tests.rs` in the same directory check stack membership, ordering, placement and hit bounds (criteria 1–3).
 - `tests/viewport_tools/stacks.rs` and `tests/viewport_tools/clearance.rs` exercise layout, controls, selection, focus and gestures through the editor (criteria 1–6).
+- `tests/viewport_tools/overlays.rs` checks the painted count and selection ring with a graphics driver (criteria 2–3).
 - `tests/play_game/viewport/strip.rs` checks that Play suppresses the marker shortcut (criterion 6).
 
 Use the following fixtures for verification. Manual checks on standard and high-density displays remain open.
