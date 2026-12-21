@@ -86,8 +86,9 @@ fn hold_the_sounds_of_the_level(mut holds: ResMut<AssetHolds>, mut names: ResMut
 | `max_distance` | 500 | The distance in metres from which the sound is not heard |
 | `seed` | none | For a `.vsound` file: the seed of every play, so that each play is the same. Without it each play gets a new seed |
 | `priority` | 0 | Which sounds keep their voices when more play than the output has ([below](#how-many-sounds-play-at-once)): a higher one keeps its voice. Negative values give way first |
+| `despawned_when_ended` | no | Whether the engine despawns the entity, with every entity under it, one frame after a play has ended ([below](#when-a-sound-has-ended)) |
 
-`AudioSource::new` and the methods `in_group`, `with_volume`, `with_pitch`, `looping`, `streaming`, `not_spatial`, `without_autoplay`, `with_distances`, `with_rolloff`, `with_seed` and `with_priority` build a source.
+`AudioSource::new` and the methods `in_group`, `with_volume`, `with_pitch`, `looping`, `streaming`, `not_spatial`, `without_autoplay`, `with_distances`, `with_rolloff`, `with_seed`, `with_priority` and `despawning_when_ended` build a source.
 
 **Starting and stopping.** A game calls `play`, `stop`, `pause` or `resume` on the component, and the engine does it in the same frame, after the systems of the game. `play` on a sound that plays starts it again from its beginning. A source whose entity is despawned, or that loses its `AudioSource`, stops. `AudioOutput::is_playing` says whether the sound of an entity plays.
 
@@ -101,6 +102,43 @@ fn open_doors(keys: Res<Keyboard>, mut doors: Query<&mut AudioSource, With<Door>
     if keys.just_pressed(KeyCode::E) {
         for mut sound in &mut doors {
             sound.play();
+        }
+    }
+}
+```
+
+### When a sound has ended
+
+`AudioOutput::ended` says how the last play of the sound of an entity ended, as a `SoundEnd` ([REQ-AUDIO-013](../requirements/audio/REQ-AUDIO-013.md), [ADR-0152](../decisions/ADR-0152-how-a-sound-ended.md)):
+
+| `SoundEnd` | The play |
+|---|---|
+| `Finished` | played to the end of its samples, also at no volume |
+| `NoOutput` | found no sound output, so nothing played |
+| `Failed` | named a file that could not be loaded or decoded, or no file |
+| `Refused` | did not start: the output had no voice for it |
+| `Displaced` | gave its voice to another sound and faded out |
+| `LoopRanOut` | was looped, and its samples ran out |
+| `Stopped` | was stopped by the game, while it played, was paused or waited to be loaded |
+
+The engine sees the end in the frame in which the sound has run out, after the systems of the game. The end stays until the next `play`, or until the source is removed or replaced. A pause, a loop that starts again and a sound that waits to be loaded have not ended. `None` is a sound that plays, is paused, waits or never played.
+
+A source with `despawned_when_ended` has its entity despawned one frame after the end, in any way, so the systems of the game read the end in that frame first. A `play` in that frame keeps the entity. Each play takes the setting that the source has when it starts. A temporary effect then needs no timer of its own:
+
+```rust,no_run
+use vibe_engine::prelude::*;
+
+fn jump(mut commands: Commands) {
+    commands.spawn(AudioSource::new("sounds/jump.vsound").despawning_when_ended());
+}
+
+struct Intro;
+component!(Intro);
+
+fn after_the_intro(output: Res<AudioOutput>, intro: Query<Entity, With<Intro>>) {
+    for entity in &intro {
+        if output.ended(entity) == Some(SoundEnd::Finished) {
+            // The intro played to its end: start the level.
         }
     }
 }
@@ -245,8 +283,9 @@ The systems of the plugin run in the phase `Derive`, after `propagate_transforms
 | System | What it does |
 |---|---|
 | `start_sources` | Opens the output for the first source, and does what the game asked of each source: play, stop, pause, resume. A request to play waits for the sound |
+| `despawn_ended` | Despawns the entities whose play ended in an earlier frame and asked for it |
 | `start_waiting` | Starts each sound that waits and whose sound is now in its store, from its beginning, within the limit on voices: the sounds that give way fade out |
-| `play_voices` | Forgets the sounds that ended, lost their source or have faded out, and gives every other one its gains, speed and rank for this frame |
+| `play_voices` | Notes how the sounds that ran out ended, forgets them and the sounds that lost their source or have faded out, and gives every other one its gains, speed and rank for this frame |
 
 ## Sounds computed from a description
 

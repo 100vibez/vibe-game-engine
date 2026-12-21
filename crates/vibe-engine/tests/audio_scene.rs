@@ -115,6 +115,34 @@ fn req_audio_004_the_sound_components_go_through_the_encoding() {
     assert!(world.get::<AudioListener>(from_bytes).is_some());
 }
 
+/// REQ-AUDIO-013, criterion 4: a scene that leaves the setting out keeps the entity, and
+/// the setting goes through the text and the binary encoding.
+#[test]
+fn req_audio_013_the_despawn_setting_goes_through_the_encoding() {
+    let registry = component_registry();
+    let mut world = World::new();
+    for (data, despawn) in [
+        (json!({ "sound": "a.ogg" }), false),
+        (
+            json!({ "sound": "a.ogg", "despawned_when_ended": true }),
+            true,
+        ),
+    ] {
+        let (from_text, from_bytes) = (world.spawn_empty(), world.spawn_empty());
+        let spawned = registry.spawn("AudioSource", &mut world, from_text, &data);
+        assert_eq!(spawned, Ok(()));
+        let encoded = registry
+            .encode("AudioSource", &data)
+            .expect("the data is encoded");
+        let spawned = registry.spawn_encoded("AudioSource", &mut world, from_bytes, &encoded.data);
+        assert_eq!(spawned, Ok(Vec::new()));
+        for entity in [from_text, from_bytes] {
+            let source = world.get::<AudioSource>(entity).expect("a source");
+            assert_eq!(source.despawned_when_ended, despawn, "{data}");
+        }
+    }
+}
+
 /// A WAV file of 0.1 s of a constant level: mono, 16-bit, 48 kHz.
 fn wav() -> Vec<u8> {
     let frames: u32 = 4_800;
