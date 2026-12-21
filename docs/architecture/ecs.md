@@ -260,6 +260,44 @@ assert_eq!(under_the_car, [wheel, light]);
 
 Two entities can still be made each other's parent by writing the component by hand. The walk of the hierarchy ends then too: the transform system computes each entity once in a run, and writes the case to the log ([REQ-CORE-005](../requirements/core/REQ-CORE-005.md)).
 
+### Switch a branch off and on
+
+A switch can keep the handles of a row of lamps even while they are off.
+Leave the row enabled in the scene. Disabling it in the document omits it
+entirely when the scene loads.
+
+```rust,no_run
+use vibe_engine::ecs::{Active, Entity, With, World};
+use vibe_engine::core::{Parent, Transform};
+
+let mut world = World::new();
+let row = world.spawn(Transform::default());
+let lamp = world.spawn((Parent::new(row), Transform::default()));
+assert!(world.start_inactive(row)); // During construction, before the first query.
+assert!(world.is_locally_active(lamp));
+assert!(!world.is_active(lamp));
+
+world.set_active(row, true);
+world.apply_activation(); // A standalone world. An App does this before Input.
+let mut lit = world.query_filtered::<Entity, (With<Parent>, Active)>();
+assert_eq!(lit.iter(&world).next(), Some(lamp));
+```
+
+With an `App`, use `world.set_active(row, false)` or
+`commands.set_active(row, false)` to turn the row off before the next Input.
+The last request wins. The current frame finishes with the old state.
+To start dark even when loading during Input, use `start_inactive` on
+the new row in the same spawn batch. Each child keeps its own choice.
+A new child inherits immediately. A child moved from another parent
+keeps its effective state until the next frame.
+
+Ordinary queries can still find and edit the lamps. Add the `Active`
+filter to game systems that should skip them. The engine maintains
+`Inactive` itself. A suspended branch leaves the picture and physics
+queries. A held sound keeps its place unless displaced. A pressure
+plate must check whether its occupant is still active, since suspension
+sends no exit event. See [REQ-CORE-028](../requirements/core/REQ-CORE-028.md).
+
 ### The world transform
 
 Every entity that has a `Transform` has a `GlobalTransform`: the engine adds it with the `Transform`, and a game does not ([REQ-CORE-016](../requirements/core/REQ-CORE-016.md)). `propagate_transforms` writes it in the phase `Derive`, after the logic of the game and before the picture ([REQ-CORE-001](../requirements/core/REQ-CORE-001.md)):

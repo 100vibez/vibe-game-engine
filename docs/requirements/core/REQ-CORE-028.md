@@ -5,7 +5,7 @@
 | ID | REQ-CORE-028 |
 | Area | Core |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | [Issue #908](https://github.com/100vibez/vibe-game-engine/issues/908), demo milestone M3, gap G13, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/908#issuecomment-7897068653) |
 | Crates | `vibe-core`, `vibe-engine`, `vibe-scene`, `vibe-renderer`, `vibe-physics`, `vibe-physics-2d`, `vibe-audio`, `vibe-editor` |
 
@@ -94,18 +94,23 @@ A switch outside the branch needs to find it again while it is off.
 
 ## Verification
 
-Planned tests use the prefix `req_core_028_`. For each subsystem compare the last
-active frame, the first and a later inactive frame, and the first reactivated frame.
-Keep an unrelated active sibling as a control.
+Run the tests below with `cargo test --workspace --all-features req_core_028_`.
+The picture tests need an adapter (`VIBE_REQUIRE_GPU=1`). The audio tests
+mix offline. Repeat the scene and packed spawn omission tests and the Play
+add/remove tests with the workspace suite.
 
-| Criteria | Test and observations |
+| Criteria | Tests and observations |
 |---|---|
-| 1–2 | `activation` in `crates/vibe-engine/tests/activation.rs`. Spawn a scene and add a child in code. Record IDs, local and effective states, a game counter and query membership in each phase. Compare a moving parent and the child’s world transform on return. Check startup, between-frame requests and an Input scene load initialized off. Request off and then, in a later frame, on during Update. In each case assert unchanged local and effective states and query membership later in Update, Derive, Collect and Draw, then the new states at the next Input. Contrast initial off. Compare default and active-only queries. Exercise a disabled grandchild, opposing requests, reparenting, edits while off, despawn and slot reuse. Run with zero, one and several fixed steps. |
-| 3 | `picture` in `crates/vibe-engine/tests/render_features/activation.rs`. Require a GPU. Compare opaque and transparent meshes, sprites, world text, sky, probes and each light kind with the controls below. Check collected cameras and lamps in `crates/vibe-engine/src/render/extraction/tests.rs`. Inspect indirect inputs, reflection draws, cluster lists and shadow owners at their consumers. Include switching off the last lamp. |
-| 4 | `lamp_work` in the same rendering tests. Run the measurement below and retain the counts and timings. |
-| 5 | `physics` in `crates/vibe-engine/tests/activation.rs`. Repeat with 3D and the `physics-2d` feature. Inspect body and collider counts, rays, overlaps, neighbours, velocities and both participants' event streams. Include a child sensor, a moving body, a parent moved while off, a hit and an overlap across the switch. Query before a step on both transitions. For an overlapping pressure plate expect no `CollisionStopped` on suspension and one fresh `CollisionStarted` on return. |
-| 6 | `sound` in `crates/vibe-audio/tests/activation.rs`. Use offline output with distinct sample sequences. Check silence, cursor, listener, looping, explicit pause and stop, a load completed while off and a natural end after return. Fill the voice limit, displace a suspended effect and verify no restart. Exercise failed loads, replay before cleanup and stop while off with no samples on return. If #948 lands, inspect outcomes and removal across inactive and active updates. |
-| 7 | `inspector` in `crates/vibe-editor/tests/session/activation.rs`. Toggle the parent of a mesh and light with another child disabled. Compare viewport pictures, history and document round trips. Check missing `enabled` defaults to true. Repeat the scene and packed spawn omission tests and the Play add/remove tests. |
+| 1–2 | `crates/vibe-engine/tests/activation.rs` checks startup commands, zero through several fixed steps, unchanged state through Draw, scene IDs across an Input load, inherited and local choices, reparenting, edits and stale handles. The physics and rendering tests check parent motion on return. |
+| 3 | `req_core_028_picture_*` in `crates/vibe-engine/tests/render_features/activation.rs` compares removal and fresh spawn against switching, with and without temporal smoothing. It checks the last lamp, initial darkness, sprites, text, sky and reflections. The engine unit tests under `render/extraction/tests.rs` and `render/state/scene_objects/tests.rs` inspect cameras, clusters, shadow layers, probe inputs, transforms and the object table's motion flag. |
+| 4 | `req_core_028_inactive_lamps_take_no_cluster_entry_or_shadow_layer` compares packed lamp records, lists and shadow matrices after an edit. Run `req_core_028_lamp_work` separately in the [release fixture](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-activation/README.md). |
+| 5 | `req_core_028_physics_*` in `crates/vibe-physics/src/activation/tests.rs` runs in both physics crates. It checks bodies, colliders and queries before the first step, moving parents, velocity retention and edits, an initially inactive body, impacts and fresh sensor contact without a synthetic exit. |
+| 6 | `crates/vibe-audio/tests/activation.rs` checks the cursor and silence before Input, resampling, looping, explicit pause, delayed loads and failures, stops, displacement, replay and the listener. |
+| 7 | `req_core_028_inspector_*` in `crates/vibe-editor/tests/session/activation.rs` and `viewport_renderer.rs` covers the default enabled state, a disabled child, the next viewport picture, Undo, Redo and save/reopen. |
+
+The M5 run matched all work counts. Its GPU timestamp intervals were
+all zero. Criterion 4 still needs GPU pass timings on the RTX. The
+sound outcome and delayed cleanup checks depend on #1209.
 
 ### Picture controls
 
@@ -143,8 +148,7 @@ commands, revision, device, raw counts and timings together under
 ## Notes
 
 The Archive depends on this behaviour.
-No new interface is available from this proposal. The public API and how to
-skip inactive lamps before per-lamp extraction work are G3 decisions.
+See [ADR-0157](../../decisions/ADR-0157-runtime-activation.md) for the frame boundary and active-only filter.
 
 Suspension removes the pair from simulation without physical separation, as
 with [collider removal](../physics/REQ-PHYS-014.md). A pressure plate in #911

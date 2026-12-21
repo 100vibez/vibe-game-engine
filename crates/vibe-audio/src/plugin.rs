@@ -36,6 +36,7 @@ impl Plugin for AudioPlugin {
             return;
         }
         app.world_mut().insert_resource(AudioOutput::default());
+        app.before_input(hold_inactive);
         if !app.world().contains_resource::<AudioVolumes>() {
             app.world_mut().insert_resource(AudioVolumes::default());
         }
@@ -50,5 +51,26 @@ impl Plugin for AudioPlugin {
 
     fn name(&self) -> &'static str {
         "AudioPlugin"
+    }
+}
+
+/// The mixer can run between Input and Derive. Gate existing voices at the
+/// boundary, but leave resumption to Derive after requests and gains are known.
+fn hold_inactive(world: &mut vibe_core::World) {
+    if world.activation_changes().is_empty() {
+        return;
+    }
+    let output = world.resource::<AudioOutput>();
+    for &entity in world.activation_changes() {
+        if !world.is_active(entity) {
+            if let Some(voice) = output.voices.get(&entity) {
+                voice.controls.hold(true);
+            }
+        }
+    }
+    for (entity, voice) in &output.fading {
+        if !world.is_active(*entity) {
+            voice.controls.hold(true);
+        }
     }
 }

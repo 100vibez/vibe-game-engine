@@ -7,6 +7,7 @@
 //! Images are written to `target/render-tests/` for visual review. Without a
 //! GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
+mod activation;
 mod active_camera;
 mod aerial_perspective;
 mod air_model;

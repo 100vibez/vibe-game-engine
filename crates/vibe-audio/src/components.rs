@@ -30,7 +30,7 @@ pub enum Rolloff {
     Linear,
 }
 
-/// What a game asked a source to do, taken by the engine in the next frame.
+/// What a game asked a source to do, taken by the engine in the next active frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Request {
     Play,
@@ -46,8 +46,11 @@ pub(crate) enum Request {
 /// while it plays (`.vsound`, ADR-0118). Both play the same way: the group, the volumes, the
 /// place in the world, `volume`, `pitch`, `looped`, play, stop, pause and resume.
 ///
-/// The sound starts when the component appears, unless `autoplay` is off; a game starts it
-/// later with [`play`](Self::play). A sound placed in the world (`spatial`, the default) is
+/// An inactive entity holds its voice at the same sample. Its latest request waits
+/// for the next active audio update. Explicit pause survives suspension.
+///
+/// The sound starts on its first active update unless `autoplay` is off. A game can start
+/// it later with [`play`](Self::play). A sound placed in the world (`spatial`, the default) is
 /// heard from the place of the entity, by the entity with the [`AudioListener`].
 ///
 /// ```
@@ -90,7 +93,7 @@ pub struct AudioSource {
     pub pitch: f32,
     /// Whether the sound starts again at its end, until it is stopped. Default: no.
     pub looped: bool,
-    /// Whether the sound starts when the component appears. Default: yes.
+    /// Whether the sound starts on its first active update. Default: yes.
     pub autoplay: bool,
     /// Whether the file is decoded while it plays, instead of all at once before. For
     /// music and other long sounds. A `.vsound` file ignores it. Default: no.
@@ -243,34 +246,41 @@ impl AudioSource {
         ending.is_some_and(|ending| ending.eq_ignore_ascii_case("vsound"))
     }
 
-    /// Starts the sound from its beginning in the next frame. A sound that plays already
+    /// Starts the sound from its beginning in the next active frame. A sound that plays already
     /// starts again.
     pub fn play(&mut self) {
         self.request = Some(Request::Play);
     }
 
-    /// Stops the sound in the next frame.
+    /// Stops the sound in the next active frame.
     pub fn stop(&mut self) {
         self.request = Some(Request::Stop);
     }
 
-    /// Pauses the sound in the next frame.
+    /// Pauses the sound in the next active frame.
     pub fn pause(&mut self) {
         self.request = Some(Request::Pause);
     }
 
-    /// Goes on with a paused sound in the next frame.
+    /// Goes on with a paused sound in the next active frame.
     pub fn resume(&mut self) {
         self.request = Some(Request::Resume);
     }
 
-    /// The request of the game, which the engine takes once.
+    /// Keep initial autoplay pending like any explicit request while inactive.
+    pub(crate) fn queue_autoplay(&mut self) {
+        if self.autoplay && self.request.is_none() {
+            self.play();
+        }
+    }
+
+    /// The latest request, taken once on an active update.
     pub(crate) fn take_request(&mut self) -> Option<Request> {
         self.request.take()
     }
 }
 
-/// The entity that hears the sounds placed in the world: its position gives the distance
+/// The active entity that hears the sounds placed in the world: its position gives the distance
 /// to each sound, and its rotation gives left and right. It belongs on the camera.
 ///
 /// Without a listener, sounds placed in the world are silent. With more than one, the

@@ -3,7 +3,7 @@
 //! The renderer and the fly camera both ask this module, so that the camera that is
 //! moved is the camera that is drawn.
 
-use vibe_core::ecs::{Entity, With, World};
+use vibe_core::ecs::{Active, Entity, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{Camera, CameraExposure};
 
@@ -32,7 +32,7 @@ impl SeveralActiveCameras {
 /// When several cameras are active, the choice stays the same as long as the set of
 /// active cameras does not change, and a warning is written once for that set.
 pub(crate) fn active_camera(world: &mut World) -> Option<Entity> {
-    let mut query = world.query_filtered::<(Entity, &Camera), With<Transform>>();
+    let mut query = world.query_filtered::<(Entity, &Camera), (With<Transform>, Active)>();
     let mut active: Vec<Entity> = query
         .iter(world)
         .filter(|(_, camera)| camera.is_active)

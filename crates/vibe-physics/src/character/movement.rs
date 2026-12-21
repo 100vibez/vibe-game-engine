@@ -9,7 +9,7 @@ use crate::rapier::dynamics::{RigidBodyHandle, RigidBodyType as LibraryBodyType}
 use crate::rapier::geometry::{ActiveCollisionTypes, InteractionGroups, SharedShape};
 use crate::rapier::math::Pose;
 use crate::rapier::pipeline::{QueryFilter, QueryPipeline};
-use vibe_core::ecs::{Commands, DetectChanges, Entity, Mut, Query, Ref, Res, ResMut};
+use vibe_core::ecs::{Active, Commands, DetectChanges, Entity, Mut, Query, Ref, Res, ResMut};
 use vibe_core::Time;
 
 use super::components::{CharacterController, CharacterMotion, CharacterState};
@@ -53,7 +53,7 @@ pub fn move_characters(
     config: Res<PhysicsConfig>,
     time: Res<Time>,
     mut world: ResMut<PhysicsWorld>,
-    mut characters: Query<Character>,
+    mut characters: Query<Character, Active>,
     mut commands: Commands,
 ) {
     let length = time.delta_secs();

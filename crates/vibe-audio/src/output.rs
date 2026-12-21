@@ -15,7 +15,7 @@ use crate::limit::{admit, Held, Rank};
 use crate::sounds::Play;
 use crate::synth::random::Random;
 use crate::systems::speed_of;
-use crate::voice::{Controls, Voice, STEREO};
+use crate::voice::{Controls, Playback, Voice, STEREO};
 
 /// The seed of the generator of the seeds of the plays: the same for every run, so that the
 /// same input in the same order gives the same sounds.
@@ -141,6 +141,7 @@ impl Mixing {
 /// One playing sound of an entity.
 pub(crate) struct Playing {
     pub player: Player,
+    pub paused: bool,
     pub controls: Arc<Controls>,
     /// What decides whether it keeps its voice, as of the last frame.
     pub rank: Rank,
@@ -158,7 +159,7 @@ pub struct AudioOutput {
     pub(crate) voices: HashMap<Entity, Playing>,
     /// The sounds that gave way and fade out. Each is kept until it ends, as dropping its
     /// player would cut it.
-    pub(crate) fading: Vec<Playing>,
+    pub(crate) fading: Vec<(Entity, Playing)>,
     /// The most sounds that play at once, from the settings.
     max_voices: usize,
     /// The number of sounds started: the age of the next one.
@@ -208,13 +209,13 @@ impl AudioOutput {
         self.status
     }
 
-    /// Whether the sound of an entity plays: it was started, is not paused, and has not
-    /// ended. Without an output nothing plays.
+    /// Whether an active entity has a playing sound. A paused or suspended voice
+    /// is silent and still counts towards the voice limit.
     #[must_use]
     pub fn is_playing(&self, entity: Entity) -> bool {
         self.voices
             .get(&entity)
-            .is_some_and(|voice| !voice.player.empty() && !voice.player.is_paused())
+            .is_some_and(|voice| !voice.player.empty() && !voice.controls.held())
     }
 
     /// The number of sounds that play or are paused, at most
@@ -293,12 +294,12 @@ impl AudioOutput {
         let Some(voice) = self.voices.remove(&entity) else {
             return;
         };
-        if voice.player.is_paused() {
+        if voice.controls.held() {
             voice.player.stop();
             return;
         }
         voice.controls.fade_out();
-        self.fading.push(voice);
+        self.fading.push((entity, voice));
     }
 
     /// Starts what a source plays for an entity, or holds it paused. A sound of the entity
@@ -328,16 +329,15 @@ impl AudioOutput {
         // The voice goes into the queue of the player before the queue goes to the mixer:
         // the mixer reads the channels and the rate of the queue when it gets it.
         let (player, queue) = Player::new();
-        if paused {
-            player.pause();
-        }
-        player.append(voice);
+        controls.hold(paused);
+        player.append(Playback::new(voice, mixing.rate()));
         mixing.mixer().add(queue);
         let started = self.started;
         self.started += 1;
         let rank = Rank::of(source, gains);
         let playing = Playing {
             player,
+            paused,
             controls,
             rank,
             started,
@@ -349,6 +349,7 @@ impl AudioOutput {
     pub(crate) fn stop(&mut self, entity: Entity) {
         self.waiting.remove(&entity);
         if let Some(voice) = self.voices.remove(&entity) {
+            voice.controls.hold(true);
             voice.player.stop();
         }
     }

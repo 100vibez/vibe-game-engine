@@ -11,7 +11,7 @@ use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Quat, Vec3};
 use vibe_assets::{AssetId, AssetNames, AssetRoot};
 use vibe_core::ecs::Tick;
-use vibe_core::ecs::{DetectChanges, Entity, Mut, Ref, With, World};
+use vibe_core::ecs::{Active, Component, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
     fog::FogSettings, AmbientLight, Camera, DirectionalLight, DirectionalLightUniform, LampUniform,
@@ -103,50 +103,45 @@ pub(crate) struct CollectedLights {
     pub spot: Vec<(Vec3, SpotLight)>,
 }
 
-/// Collects all lights from the world.
+/// Moving a lamp between active and inactive tables can reorder the other rows.
+/// Keep the packed records, cluster indices and shadow tie breaks in entity order.
+/// The table filter excludes inactive lamps before any per-lamp work.
+fn local_lamps<L: Component + Clone>(
+    world: &mut World,
+    orient: impl Fn(&World, Entity, &mut L),
+) -> Vec<(Vec3, L)> {
+    let mut query = world.query_filtered::<(Entity, &L), (With<Transform>, Active)>();
+    let mut active: Vec<_> = query.iter(world).collect();
+    active.sort_unstable_by_key(|(entity, _)| *entity);
+    active
+        .into_iter()
+        .map(|(entity, light)| {
+            let position = world_transform(world, entity).w_axis.truncate();
+            let mut light = light.clone();
+            orient(world, entity, &mut light);
+            (position, light)
+        })
+        .collect()
+}
+
+/// Collects the active lights, in the order that the renderer uses.
 pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
-    // Get ambient light resource
     let ambient = world.get_resource::<AmbientLight>().cloned();
-
-    // Collect directional lights
-    let directional: Vec<_> = {
-        let mut query = world.query::<(Entity, &DirectionalLight)>();
-        query
-            .iter(world)
-            .map(|(entity, light)| {
-                let mut light = light.clone();
-                light.direction = world_rotation(world, entity) * light.direction;
-                light
-            })
-            .collect()
-    };
-
-    // Collect point lights with their positions
-    let point: Vec<_> = {
-        let mut query = world.query_filtered::<(Entity, &PointLight), With<Transform>>();
-        query
-            .iter(world)
-            .map(|(entity, light)| {
-                let position = world_transform(world, entity).w_axis.truncate();
-                (position, light.clone())
-            })
-            .collect()
-    };
-
-    // Collect spot lights with their positions
-    let spot: Vec<_> = {
-        let mut query = world.query_filtered::<(Entity, &SpotLight), With<Transform>>();
-        query
-            .iter(world)
-            .map(|(entity, light)| {
-                let position = world_transform(world, entity).w_axis.truncate();
-                let mut light = light.clone();
-                light.direction = world_rotation(world, entity) * light.direction;
-                (position, light)
-            })
-            .collect()
-    };
-
+    let mut query = world.query_filtered::<(Entity, &DirectionalLight), Active>();
+    let mut suns: Vec<_> = query.iter(world).collect();
+    suns.sort_unstable_by_key(|(entity, _)| *entity);
+    let directional = suns
+        .into_iter()
+        .map(|(entity, light)| {
+            let mut light = light.clone();
+            light.direction = world_rotation(world, entity) * light.direction;
+            light
+        })
+        .collect();
+    let point = local_lamps(world, |_, _, _: &mut PointLight| {});
+    let spot = local_lamps(world, |world, entity, light: &mut SpotLight| {
+        light.direction = world_rotation(world, entity) * light.direction;
+    });
     CollectedLights {
         ambient,
         directional,
@@ -302,7 +297,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
     let entities = with_names(world, |world, names| {
         let mut assets = (&root, names, &mut named);
         let mut query =
-            world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), With<Transform>>();
+            world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), (With<Transform>, Active)>();
         let places = DrawnPlaces::of(world);
         let drawn = query.iter(world).filter(|(_, mesh, material)| {
             material.is_some() || matches!(mesh.source, MeshSource::Asset(_))

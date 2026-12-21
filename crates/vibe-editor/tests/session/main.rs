@@ -3,6 +3,7 @@
 //! Every test here creates an [`EditorSession`] and drives it directly. Nothing in this file
 //! creates a window, an event loop or a wgpu device.
 
+mod activation;
 mod copy_subtree;
 mod inspector;
 mod projects;

@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 
 use glam::{DVec3, Mat4, Vec3};
-use vibe_core::ecs::{Entity, World};
+use vibe_core::ecs::{Active, Entity, World};
 use vibe_core::{Children, Parent};
 
 use super::CameraData;
@@ -69,7 +69,7 @@ impl LayerShifts {
 /// as in the view of the editor, nothing is shifted.
 pub(super) fn find_layer_shifts(world: &mut World, camera: &CameraData) {
     let followed = camera.followed.as_ref();
-    let mut query = world.query::<(Entity, &Parallax)>();
+    let mut query = world.query_filtered::<(Entity, &Parallax), Active>();
     let roots: Vec<(Entity, Parallax)> = match followed {
         Some(_) => query.iter(world).map(|(e, p)| (e, *p)).collect(),
         None => Vec::new(),
@@ -118,7 +118,7 @@ fn shift_with_children(
         open.extend(children.iter().copied().filter(|&child| {
             let parent = world.get::<Parent>(child);
             let is_child = parent.is_some_and(|parent| parent.0 == entity);
-            is_child && world.get::<Parallax>(child).is_none()
+            is_child && world.is_active(child) && world.get::<Parallax>(child).is_none()
         }));
     }
 }
