@@ -5,7 +5,7 @@
 | ID | REQ-CORE-028 |
 | Area | Core |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | [Issue #908](https://github.com/100vibez/vibe-game-engine/issues/908), demo milestone M3, gap G13, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/908#issuecomment-7897068653) |
 | Crates | `vibe-core`, `vibe-engine`, `vibe-scene`, `vibe-renderer`, `vibe-physics`, `vibe-physics-2d`, `vibe-audio`, `vibe-editor` |
 
@@ -103,14 +103,20 @@ add/remove tests with the workspace suite.
 |---|---|
 | 1–2 | `crates/vibe-engine/tests/activation.rs` checks startup commands, zero through several fixed steps, unchanged state through Draw, scene IDs across an Input load, inherited and local choices, reparenting, edits and stale handles. The physics and rendering tests check parent motion on return. |
 | 3 | `req_core_028_picture_*` in `crates/vibe-engine/tests/render_features/activation.rs` compares removal and fresh spawn against switching, with and without temporal smoothing. It checks the last lamp, initial darkness, sprites, text, sky and reflections. The engine unit tests under `render/extraction/tests.rs` and `render/state/scene_objects/tests.rs` inspect cameras, clusters, shadow layers, probe inputs, transforms and the object table's motion flag. |
-| 4 | `req_core_028_inactive_lamps_take_no_cluster_entry_or_shadow_layer` compares packed lamp records, lists and shadow matrices after an edit. Run `req_core_028_lamp_work` separately in the [release fixture](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-activation/README.md). |
+| 4 | `req_core_028_inactive_lamps_take_no_cluster_entry_or_shadow_layer` compares packed lamp records, lists and shadow matrices after an edit. `req_core_028_lamp_work` checked 2,700 steady frames on each device in the [release fixture](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-activation/README.md). |
 | 5 | `req_core_028_physics_*` in `crates/vibe-physics/src/activation/tests.rs` runs in both physics crates. It checks bodies, colliders and queries before the first step, moving parents, velocity retention and edits, an initially inactive body, impacts and fresh sensor contact without a synthetic exit. |
 | 6 | `crates/vibe-audio/tests/activation.rs` checks the cursor and silence before Input, resampling, looping, explicit pause, delayed loads and failures, stops, displacement, replay and the listener. |
 | 7 | `req_core_028_inspector_*` in `crates/vibe-editor/tests/session/activation.rs` and `viewport_renderer.rs` covers the default enabled state, a disabled child, the next viewport picture, Undo, Redo and save/reopen. |
 
-The M5 run matched all work counts. Its GPU timestamp intervals were
-all zero. Criterion 4 still needs GPU pass timings on the RTX. The
-sound outcome and delayed cleanup checks depend on #1209.
+The M5 and RTX 2080 SUPER runs matched every work count. Both 512-lamp
+cases visited exactly the active lamps, with no change to active shadows
+after moving a suspended lamp. The RTX opaque pass medians were 1,153.888 µs
+with all lamps, 622.736 µs with half off and 622.880 µs with only the active
+half present. The M5 timestamp intervals were all zero and unusable.
+
+The criterion 6 checks cover the audio behaviour available at this revision.
+When #1209 adds REQ-AUDIO-013 outcomes and opt-in removal, also check
+displacement during suspension and a full active Update before cleanup.
 
 ### Picture controls
 
