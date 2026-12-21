@@ -192,6 +192,9 @@ pub struct EditorSession {
     shapes: Shapes,
     clipboard: clipboard::Clipboard,
     last_autosave: Option<Instant>,
+    /// Whether a save that went on in the background ended since the last check of the
+    /// autosave, which then restarts the interval.
+    autosave_restart: bool,
     /// The round of autosave that writes its copies (REQ-EDITOR-285).
     autosave_round: Option<autosave_round::Round>,
     /// Where autosave writes: the disk, or a stand-in of a test.
@@ -260,6 +263,7 @@ impl EditorSession {
             shapes: Shapes::default(),
             clipboard: clipboard::Clipboard::default(),
             last_autosave: None,
+            autosave_restart: false,
             autosave_round: None,
             autosave_disk: std::sync::Arc::new(autosave_round::Disk),
             autosave_offers: Vec::new(),

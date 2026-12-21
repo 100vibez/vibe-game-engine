@@ -3,6 +3,7 @@
 //! is REQ-EDITOR-046, tested in `play_mode.rs`.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -33,11 +34,20 @@ fn session_with_saved_scene(dir: &TempDir) -> (EditorSession, PathBuf) {
     (session, file)
 }
 
+/// A time later than every time that an earlier call gave. A save never moves the interval
+/// back, so the chosen times of the checks must not go back either.
+fn later() -> Instant {
+    static CALLS: AtomicU32 = AtomicU32::new(1);
+    Instant::now() + INTERVAL * 4 * CALLS.fetch_add(1, Ordering::Relaxed)
+}
+
 /// Adds the entity `name` and lets a whole interval pass, so that a copy is written.
 fn change_and_autosave(session: &mut EditorSession, name: &str) {
     session.create_entity(name);
-    let start = Instant::now();
+    let start = later();
+    // The first check, or a round when the last one is an interval back.
     session.autosave_if_due(start);
+    session.wait_for_autosave();
     assert!(session.autosave_if_due(start + INTERVAL + INTERVAL));
     session.wait_for_autosave();
 }

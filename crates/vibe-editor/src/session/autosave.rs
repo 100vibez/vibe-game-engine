@@ -100,16 +100,31 @@ impl EditorSession {
         }
     }
 
+    /// Restarts the interval of the autosave at `ended`, the end of a save, or, without it,
+    /// at the next check. The interval never starts earlier than it did.
+    pub(super) fn restart_autosave_interval(&mut self, ended: Option<Instant>) {
+        let Some(ended) = ended else {
+            self.autosave_restart = true;
+            return;
+        };
+        let last = self.last_autosave.map_or(ended, |last| last.max(ended));
+        self.last_autosave = Some(last);
+    }
+
     /// Starts a round that writes a copy of every scene that has unsaved changes and a file,
     /// when autosave is on, the editor is not in play mode, no round writes and the interval
     /// has passed. The scenes stay changed and their files are not written.
     ///
     /// The copies are written on a thread, as the scenes are now; their messages come when
     /// each write ends, which [`EditorSession::update_background_work`] notices. The
-    /// interval is counted from the start of the last round, or from the last save; when
-    /// there was neither, from the first call. Returns `true` when a round started.
+    /// interval is counted from the start of the last round, or from the end of the last
+    /// save, whichever is later; when there was neither, from the first call. Returns
+    /// `true` when a round started.
     pub fn autosave_if_due(&mut self, now: Instant) -> bool {
         self.update_autosave();
+        if std::mem::take(&mut self.autosave_restart) {
+            self.restart_autosave_interval(Some(now));
+        }
         let editing = self.play_state.is_editing();
         if !self.preferences.auto_save || !editing || self.autosave_round.is_some() {
             return false;

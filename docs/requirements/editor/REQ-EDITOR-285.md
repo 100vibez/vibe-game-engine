@@ -19,7 +19,7 @@ Autosave SHALL write its copies on a thread other than the interface thread, wit
 
 Save writes on a thread, under a hidden name and then renamed (`replace` in `session/saving.rs`; REQ-EDITOR-191, criterion 4). ADR-0073 left autosave out because its copies "are small and frequent, and a task for each would flicker". This requirement keeps that: autosave writes on a thread but shows no task.
 
-Save Scene and Save Scene As remove the copy and restart the interval (`save.rs`, lines 242–246). Save Project marks its scenes saved but does neither (`finish_project_save`, lines 261–266).
+Before this requirement, Save Scene and Save Scene As removed the copy and restarted the interval (`save.rs`), and Save Project marked its scenes saved but did neither (`finish_project_save`).
 
 ## Acceptance criteria
 
@@ -56,11 +56,12 @@ Save Scene and Save Scene As remove the copy and restart the interval (`save.rs`
 
 ## Verification
 
-The `req_editor_285_*` tests are in `crates/vibe-editor/tests/autosave_rounds.rs` and `crates/vibe-editor/tests/autosave_rounds/closing.rs`. They drive the session with chosen times, as the tests of REQ-EDITOR-046 do, with a disk of the test (`EditorSession::set_autosave_disk`) that holds each write back until it is released, or fails the write or the rename.
+The `req_editor_285_*` tests are in `crates/vibe-editor/tests/autosave_rounds.rs`, `crates/vibe-editor/tests/autosave_rounds/closing.rs` and `crates/vibe-editor/src/session/save/tests.rs`. They drive the session with chosen times, as the tests of REQ-EDITOR-046 do, with a disk of the test (`EditorSession::set_autosave_disk`) that holds each write back until it is released, or fails the write or the rename.
 
 - **Held write, released** (`a_held_write_holds_no_frame`): the call returns while the write is held, and a second due time during the hold starts no round. After the release the copy and its Console message are there, with no task, no toast and no hidden file.
 - **Overdue** (`an_overdue_round_starts_after_the_release_with_the_new_edit`): the copy of the held round has the scene as it was when it started; the next round, after the release, has the new edit.
 - **Held write, saved** (`a_save_during_a_held_round_leaves_no_copy`): a Save that completes during the hold; no copy is left after the release, and a later change gets a copy again. A Save that started before the round takes the same path: the copy is made void when the save completes.
+- **Save held across a round** (`a_save_that_ends_during_a_round_restarts_the_interval_at_its_end`, `save/tests.rs`): a Save asked for at 59 is held, the round of 60 starts and is held, the scene is changed, the Save completes and then the round. The change stays marked, no copy and no hidden file are left, and no round starts before an interval after the end of the Save, not at 119 or 127, as one counted from the request or from the round would. The next round has the change. A Save that goes on in the background restarts the interval at the first check after it ends, and no save moves the interval earlier.
 - **Failures** (`a_failed_write_or_rename_leaves_the_earlier_copy`, `a_read_only_folder_keeps_the_copy_and_retries_after_an_interval`): the write, then the rename, fails while an earlier copy exists; the copy stays byte for byte, no hidden file is left, and the error is in the Console, with no task and no toast. On a read-only folder, every write fails, and no round starts before the next interval.
 - **Saves** (`closing.rs`): Save Scene As at the old and the new path, Save Project, and a Save Project in which one scene fails and the other succeeds, during a held round.
 - **Closing** (`closing.rs`): closing a scene, another project, a project that fails to open, an exit confirmed and an exit cancelled.
