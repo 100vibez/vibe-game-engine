@@ -171,9 +171,11 @@ fn req_asset_012_the_assets_of_an_instance_are_found_with_its_changes() {
     );
 }
 
-/// Criterion 2: a buffer that a model keeps in a file of its own is found too.
+/// REQ-ASSET-012, criterion 2, with REQ-ASSET-018, criterion 4: a buffer that a model keeps in
+/// a file of its own is not an asset of its own. The build step writes it into the form of the
+/// model; the picture that the model shows is found.
 #[test]
-fn req_asset_012_a_buffer_file_of_a_model_is_found() {
+fn req_asset_018_a_buffer_file_of_a_model_is_not_listed() {
     let files = Files::good();
     let mut model: serde_json::Value =
         serde_json::from_str(&triangle("../textures/wood.png")).expect("the model is JSON");
@@ -198,10 +200,7 @@ fn req_asset_012_a_buffer_file_of_a_model_is_found() {
 
     let assets = found(&files, vec![(LEVEL, level)]).expect("the assets are found");
 
-    assert_eq!(
-        names(&assets),
-        ["models/data/triangle.bin", "models/split.gltf", WOOD]
-    );
+    assert_eq!(names(&assets), ["models/split.gltf", WOOD]);
 }
 
 /// Criterion 4: a model that cannot be read is an error that names the asset, the scene and

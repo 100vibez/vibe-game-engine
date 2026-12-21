@@ -22,7 +22,7 @@ The rationale describes the code before issue #449.
 ## Acceptance criteria
 
 1. A function of the engine takes the asset root, the names of assets and a place to write, and writes one pack with the bytes of each file.
-2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every file that such a model names as a file of its own.
+2. The names can be given as a list, and as the scenes of REQ-SCENE-026: then every asset that a component of those scenes names is taken, and every picture file that such a model shows. The buffers of a model are inside its form in the pack (REQ-ASSET-018).
 3. An asset is found in the pack by its name in the one spelling of REQ-ASSET-002.
 4. A name whose file is missing stops the build with an error that names the asset and, when it came from a scene, the scene and the entity.
 5. The same input gives the same bytes.
@@ -69,7 +69,7 @@ Criterion 2, and the scene and the entity in the error of criterion 4. Criterion
 
 **Which assets.** The model of a `Mesh`, the five pictures of a `Material` and the picture of a `Skybox`: the fields from which the engine derives its handle components (REQ-ASSET-003). The list of the pictures of a material is one function that both use.
 
-**The files of a model.** Each model is read once, through a reader that notes every file that the loader asks for; these are the buffers that the model keeps in files of their own. The pictures are those that one of its materials shows, which are the ones that the engine loads with the model.
+**The files of a model.** Each model is read once. The pictures are those that one of its materials shows, which are the ones that the engine loads with the model. Until REQ-ASSET-018 (issue #1226) the buffers that a model keeps in files of their own were listed too; the build step now writes them into the form of the model.
 
 **Errors.** A scene that cannot be read or is not valid is `SceneAssetsError::Scene`. A model that cannot be read is found while the assets are listed; a picture is found when the pack is built. Both are `SceneAssetsError::Asset`, with the asset, the scene that was given to the build step, and the id and the name of the entity. For an entity of an instance the id is the derived one.
 
