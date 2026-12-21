@@ -8,6 +8,8 @@
 
 #![allow(dead_code)] // Each test file uses a part of it.
 
+pub mod menu;
+
 use vibe_demo::change::FIRST_LEVEL;
 use vibe_demo::{
     game, game_at, project_folder, Destination, Door, Pickup, Player, PlayerState, PressurePlate,
