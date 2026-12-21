@@ -19,9 +19,13 @@ const FELT_PART: f32 = 0.9;
 /// [`PRESS_HEIGHT`], and the first collider that it touches presses the plate. Sensors
 /// and the plate itself do not.
 pub(crate) fn press_plates(
+    mode: Res<crate::mode::Mode>,
     physics: Res<PhysicsWorld>,
     mut plates: Query<(Entity, &mut PressurePlate, &Transform, &Collider)>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     for (entity, mut plate, transform, collider) in plates.iter_mut() {
         let pressed = something_on(&physics, entity, transform, collider);
         if plate.pressed != pressed {
@@ -54,6 +58,7 @@ fn something_on(
 
 /// Opens a door only when all its plates and any power supply agree.
 pub(crate) fn move_doors(
+    mode: Res<crate::mode::Mode>,
     time: Res<Time>,
     plates: Query<&PressurePlate>,
     levers: Query<&Lever>,
@@ -61,6 +66,9 @@ pub(crate) fn move_doors(
     mut commands: Commands,
     mut doors: Query<(Entity, &mut Door, &mut Transform, Option<&PoweredDoor>)>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     let step = time.delta_secs();
     for (entity, mut door, mut transform, power) in doors.iter_mut() {
         let closed = *door.closed_at.get_or_insert(transform.position);

@@ -26,21 +26,28 @@ use vibe_engine::scene::{ComponentType, FieldKind};
 
 pub mod bindings;
 pub mod carry;
+pub mod change;
 pub mod components;
 mod exit;
+pub mod menus;
+pub mod mode;
 mod platform;
 pub use platform::{MovingPlatform, PlatformDeparted};
 pub mod player;
 mod power;
 mod puzzle;
+pub mod title;
 pub mod view;
 
+pub use change::{Destination, SceneChanges};
 pub use components::{
     Door, LastSwitch, LevelExit, Lever, Pickup, Player, PlayerState, PoweredDoor, PoweredLight,
     PressurePlate,
 };
 pub use exit::EndRequested;
+pub use mode::Mode;
 pub use power::{LampLit, LeverUsed};
+pub use title::TitleTravel;
 pub use view::FixedView;
 
 /// The project folder of the demo in this repository, where the crate was built.
@@ -92,9 +99,13 @@ pub fn game(project: Project) -> Game {
         Some(view) => Game::new().resource(view),
         None => Game::new(),
     };
+    let changes = SceneChanges::starting_in(change::direct_start(Some(&project)));
     game.project(project)
         .window_theme(WindowTheme::Dark)
         .resource(actions)
+        .resource(changes)
+        .register_component::<TitleTravel>("TitleTravel")
+        .describe_component(ComponentType::of::<TitleTravel>("TitleTravel"))
         .register_component::<Player>("Player")
         .register_component::<Pickup>("Pickup")
         .register_component::<PressurePlate>("PressurePlate")
@@ -113,6 +124,19 @@ pub fn game(project: Project) -> Game {
             ComponentType::of::<MovingPlatform>("MovingPlatform").field("stops", FieldKind::Entity),
         )
         .plugin(DemoPlugin)
+}
+
+/// The game on a project, started directly in `level` instead of the start scene of the
+/// project: the level that Restart level enters again. Tests start levels so; a player does
+/// with `VIBE_START_SCENE` ([`change::direct_start`]).
+#[must_use]
+pub fn game_at(project: Project, level: Destination) -> Game {
+    let game = game(project).resource(SceneChanges::starting_in(Some(level.clone())));
+    match level.source {
+        SceneSource::File(path) => game.scene(path),
+        SceneSource::Document(document) => game.scene_document(document),
+        SceneSource::Embedded(json) => game.scene_embedded(json),
+    }
 }
 
 /// The editor starts with an empty entity field until the author picks a lever.
@@ -141,9 +165,19 @@ impl Plugin for DemoPlugin {
 
         app.add_event::<PlatformDeparted>();
         app.add_event::<EndRequested>();
+        app.insert_resource(Mode::default());
+        if !app.world().contains_resource::<SceneChanges>() {
+            app.insert_resource(SceneChanges::default());
+        }
         app.add_startup_system(player::free_cursor_with_escape);
+        app.add_startup_system(menus::spawn_menus);
+        // The start scene is in the world before the startup systems run.
+        app.add_startup_system((mode::start_in_scene, mode::hold_still).chain());
         app.add_system(
             (
+                change::follow_changes,
+                menus::act_on_buttons,
+                menus::open_pause,
                 player::set_up_players,
                 player::set_up_pickups,
                 player::steer_players,
@@ -151,6 +185,9 @@ impl Plugin for DemoPlugin {
                 player::grab_cursor,
                 exit::leave_by_exits,
                 exit::leave_tower,
+                menus::show_menus,
+                mode::hold_still,
+                title::travel_title_views,
             )
                 .chain(),
         );

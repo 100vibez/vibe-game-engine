@@ -763,6 +763,24 @@
       }
     },
     {
+      "name": "TitleTravel",
+      "default": {
+        "around": [
+          0.0,
+          2.0,
+          0.0
+        ],
+        "look_at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius_x": 4.0,
+        "radius_z": 4.0,
+        "seconds": 90.0
+      }
+    },
+    {
       "name": "Velocity",
       "default": {
         "angular": [

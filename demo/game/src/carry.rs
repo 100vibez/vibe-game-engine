@@ -53,6 +53,7 @@ type Carriable<'a> = (
 /// Does the use or the throw that a player asked for: drops or throws what it carries, or
 /// uses the nearest lever, switch or pickup in reach.
 pub(crate) fn use_things(
+    mode: Res<crate::mode::Mode>,
     physics: Res<PhysicsWorld>,
     mut players: Query<(Entity, &Player, &mut PlayerState, &Transform)>,
     views: Query<&Transform, (With<Camera>, Without<Player>, Without<Pickup>)>,
@@ -62,6 +63,9 @@ pub(crate) fn use_things(
     mut used: EventWriter<LeverUsed>,
     mut switches: Query<&mut crate::LastSwitch>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     for (entity, player, mut state, transform) in players.iter_mut() {
         let (wants_use, wants_throw) = (state.wants_use, state.wants_throw);
         state.wants_use = false;
@@ -103,11 +107,15 @@ pub(crate) fn use_things(
 /// Moves each carried body toward the place in front of its player's view. A body that is
 /// gone or stuck is dropped.
 pub(crate) fn carry(
+    mode: Res<crate::mode::Mode>,
     time: Res<Time>,
     mut players: Query<(&mut PlayerState, &Transform), With<Player>>,
     views: Query<&Transform, (With<Camera>, Without<Player>, Without<Pickup>)>,
     mut pickups: Query<Carriable<'static>, Without<Player>>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     let step = time.delta_secs();
     if step <= 0.0 {
         return;

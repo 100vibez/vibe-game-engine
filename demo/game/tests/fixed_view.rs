@@ -6,7 +6,8 @@ mod common;
 use std::time::Duration;
 
 use common::Run;
-use vibe_demo::{game, project_folder, FixedView};
+use vibe_demo::change::FIRST_LEVEL;
+use vibe_demo::{game_at, project_folder, Destination, FixedView};
 use vibe_engine::assets::project::Project;
 use vibe_engine::core::{Clock, FixedTime, StepPoses, WindowReport};
 use vibe_engine::prelude::*;
@@ -21,10 +22,11 @@ const VIEW: FixedView = FixedView {
 /// The frame at which the pictures of a review are taken.
 const PICTURE_FRAME: u64 = 300;
 
-/// The demo on its project with a fixed view, after its first frames.
+/// The demo started directly in the Courtyard with a fixed view, after its first frames.
 fn start_with(view: FixedView) -> Run {
     let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
-    let mut app = game(project).resource(view).into_app();
+    let courtyard = Destination::of_key(Some(&project), FIRST_LEVEL);
+    let mut app = game_at(project, courtyard).resource(view).into_app();
     let step = app.world().resource::<FixedTime>().step();
     app.insert_resource(Clock::with_frames_of(step));
     let mut run = Run { app };

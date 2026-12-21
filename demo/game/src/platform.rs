@@ -100,6 +100,7 @@ fn world(places: &Query<Route<'static>, Without<MovingPlatform>>, entity: Entity
 }
 
 pub(crate) fn travel(
+    mode: Res<crate::mode::Mode>,
     time: Res<Time>,
     mut decks: Query<(
         Entity,
@@ -113,6 +114,9 @@ pub(crate) fn travel(
     places: Query<Route<'static>, Without<MovingPlatform>>,
     mut events: EventWriter<PlatformDeparted>,
 ) {
+    if !mode.plays() {
+        return;
+    }
     for (platform, mut deck, mut at, parent, body, collider) in decks.iter_mut() {
         if *body != RigidBodyType::KinematicPositionBased || collider.sensor {
             continue;

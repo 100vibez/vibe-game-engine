@@ -8,7 +8,10 @@
 
 #![allow(dead_code)] // Each test file uses a part of it.
 
-use vibe_demo::{game, project_folder, Door, Pickup, Player, PlayerState, PressurePlate};
+use vibe_demo::change::FIRST_LEVEL;
+use vibe_demo::{
+    game, game_at, project_folder, Destination, Door, Pickup, Player, PlayerState, PressurePlate,
+};
 use vibe_engine::assets::project::Project;
 use vibe_engine::core::{Clock, FixedTime, WindowReport};
 use vibe_engine::input::{InputPlayer, InputRecorder, InputRecording};
@@ -75,11 +78,26 @@ pub struct Run {
 }
 
 impl Run {
-    /// The demo on its project, after its first frame: the start scene is loaded.
+    /// The demo started directly in the Courtyard, after its first frames: the scene is
+    /// loaded and the demo plays it.
     #[must_use]
     pub fn start() -> Self {
         let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
-        let mut app = game(project).into_app();
+        let courtyard = Destination::of_key(Some(&project), FIRST_LEVEL);
+        Self::of(game_at(project, courtyard))
+    }
+
+    /// The demo on its project as a player starts it: on the title, after its first frames.
+    #[must_use]
+    pub fn title() -> Self {
+        let project = Project::open(&project_folder(std::iter::empty())).expect("the demo opens");
+        Self::of(game(project))
+    }
+
+    /// A run of this game after its first frames.
+    #[must_use]
+    pub fn of(game: Game) -> Self {
+        let mut app = game.into_app();
         let step = app.world().resource::<FixedTime>().step();
         app.insert_resource(Clock::with_frames_of(step));
         let mut run = Self { app };
