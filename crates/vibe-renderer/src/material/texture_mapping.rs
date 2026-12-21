@@ -14,4 +14,6 @@ pub enum TextureMapping {
     /// each face, and they move with the object. For meshes with flat faces, such as boxes,
     /// planes and walls; a face is placed by the normals of its corners.
     Box,
+    /// Box coordinates with a fine, neutral ground pattern in the base colour (ADR-0155).
+    Ground,
 }

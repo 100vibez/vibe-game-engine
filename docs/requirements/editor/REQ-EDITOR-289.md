@@ -5,9 +5,9 @@
 | ID | REQ-EDITOR-289 |
 | Area | Editor |
 | Priority | Low |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #1031, third editor review, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1031#issuecomment-7897071079) |
-| Crates | `vibe-editor` |
+| Crates | `vibe-editor`, `vibe-scene`, `vibe-renderer` |
 
 ## Requirement
 
@@ -26,7 +26,9 @@ The uniform matte grey in `crates/vibe-editor/src/scene/starter.rs` follows REQ-
 
 ## Verification
 
-Planned `req_editor_289_*` tests in `crates/vibe-editor/tests/new_scene.rs` and `viewport_renderer/grid_floors.rs`:
+Tests named `req_editor_289_*` under `crates/vibe-editor/tests/` cover the creation routes in `new_scene.rs`, the grid in `viewport_renderer/grid.rs`, paired pictures in `viewport_renderer/grid_floors/ground.rs` and the unrounded turns in `viewport_renderer/grid_floors/ground/motion.rs`. REQ-EDITOR-097 also checks the material in `crates/vibe-editor/src/scene/starter.rs`.
+
+On Apple M5 the four spreads were 5, 4, 5 and 5, with a maximum channel change of 4. The smallest grid margins were 26 in Start and 31 in Top. On the floating-point display target the largest turn changes were 1.121 at 640 × 360 and 1.245 at 1280 × 720. A manual control with `ground_weight` returning 1 gave 15.688 and 14.817 respectively and failed the test. The paired pictures showed no tile boundaries. Repeat as follows.
 
 - **1–2.** Check all creation routes, round trip and an old plain scene. Compare two views of the same floor patch against its world coordinates. Check a game view from the active camera after reopening without network access. Retain the one-metre box tests of REQ-EDITOR-097 at their original sample positions, including the 10% direct-light limit, shadow ratio 0.065–0.33, face contrast and 244/255 ceiling. Retain the fall and character tests.
 - **3.** Use the 640 × 360 pixel Viewport test with fresh preferences, the default Lit view, no selection and no added objects. Replace only the control's material with the original plain one. Subtract control from candidate before taking nearest-rank percentiles. Use columns 160–479 and rows 240–359 split at 320 and 300, and rows 92–101 across the picture. A plain copy must fail the lower bound.
@@ -36,6 +38,6 @@ Planned `req_editor_289_*` tests in `crates/vibe-editor/tests/new_scene.rs` and 
 
 ## Notes
 
-Before implementation, replace “without a texture” in REQ-EDITOR-097 criterion 1 with “with the subtle neutral surface detail of REQ-EDITOR-289” and amend its rationale accordingly. Leave the other defaults and criteria unchanged. Reconcile its starter material assertions and REQ-EDITOR-180's plain control without losing that control. The variation, neutrality, local margin and motion limits are accepted limits pending measurement. Measure motion before rounding so independent rounding of the four samples cannot change the result. Six summed levels reserve a third of the 18-level readable grid effect as separation from nearby detail. Three allow one level per channel on average for a tenth-pixel step, half that separation. A jump between opposite four-level extremes could otherwise change a pixel by 24 summed levels. Verify them with paired pictures at implementation. Grid-on minus grid-off alone can cancel the surface pattern. The extra margin tests the line against nearby detail. It does not replace the 18-level readability minimum for dark and mid floors or the 90% strongest and faintest checks for the plain floor.
+REQ-EDITOR-097 criterion 1 now specifies the detail. REQ-EDITOR-180 retains a plain control using Mesh. Measure motion before rounding so independent rounding of the four samples cannot change the result. Six summed levels reserve a third of the 18-level readable grid effect as separation from nearby detail. Three allow one level per channel on average for a tenth-pixel step, half that separation. A jump between opposite four-level extremes could otherwise change a pixel by 24 summed levels. Verify them with paired pictures at implementation. Grid-on minus grid-off alone can cancel the surface pattern. The extra margin tests the line against nearby detail. It does not replace the 18-level readability minimum for dark and mid floors or the 90% strongest and faintest checks for the plain floor.
 
-At G3 settle how the surface travels with the scene, including builds, old readers and any asset or renderer dependencies. No format, shader, asset or API choice is implied. Preserve ADR-0040, the physical sky of REQ-RND-048, the ground below the horizon, aerial perspective and the sharp horizon of REQ-RND-054–056. A floor that meets the sky does not require blurring the horizon.
+ADR-0155 covers the mapping, builds and older readers. The physical sky, aerial perspective and sharp horizon remain unchanged.

@@ -89,7 +89,7 @@ fn what_is_missing(
             Some(("Add Sky", Request::AddSky)),
         ),
         Part::Sun => (
-            "No sun: the scene is lit only by its sky, its lamps and its ambient light.",
+            "Add a directional light to control the sun.",
             Some(("Add Sun", Request::AddSun)),
         ),
         Part::AmbientLight => (

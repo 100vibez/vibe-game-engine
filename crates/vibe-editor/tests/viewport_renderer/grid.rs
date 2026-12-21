@@ -361,3 +361,29 @@ fn req_editor_180_a_floor_in_the_plane_shows_the_whole_grid() {
         }
     }
 }
+
+#[test]
+fn req_editor_289_the_grid_still_reaches_the_horizon_and_turns_smoothly() {
+    let dir = TempDir::new().expect("dir");
+    let mut viewport = Viewport::new();
+    for scale in [1.0, 2.0] {
+        for grazing in [false, true] {
+            let mut shell = start_view(&dir);
+            let scene = shell.session.active_document_mut().expect("scene");
+            vibe_editor::scene::starter::add_daylight(scene);
+            if grazing {
+                shell.session.camera.pitch = 1.0_f32.to_radians();
+            }
+            set_scale(&mut shell, scale);
+            let name = format!("ground_{scale}x_grazing_{grazing}");
+            // REQ-EDITOR-180 c1 specifies row coverage from Start, c2 motion from both.
+            if !grazing {
+                let added = Added::measure(&mut viewport, &mut shell, &name);
+                let horizon = horizon_row(&shell);
+                assert!((0..horizon - 1).all(|y| added.mean(y) == 0.0));
+                assert!((horizon + 2..SIZE[1]).all(|y| added.mean(y) > 1.0));
+            }
+            turn_in_tenths(&mut viewport, &mut shell, &name);
+        }
+    }
+}
