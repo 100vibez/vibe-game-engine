@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-21: the pull request that added this record (#1224) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-21 |
 | Serves | REQ-AUDIO-021, REQ-AUDIO-022, REQ-AUDIO-023, issue #978. Step 4 of [ADR-0124](ADR-0124-sounds-of-the-world-made-by-models.md) |
 

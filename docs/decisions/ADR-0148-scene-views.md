@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-21: the pull request that added this record (#1207) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-21 |
 | Serves | [REQ-EDITOR-282](../requirements/editor/REQ-EDITOR-282.md), issue #748. Extends [ADR-0110](ADR-0110-the-2d-mode-is-a-view-of-the-user.md) |
 
