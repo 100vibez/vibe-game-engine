@@ -222,7 +222,7 @@ impl EditorSession {
         self.remember_open_scenes();
         let closed_scenes = self.scenes.close_all();
         for path in closed_scenes.iter().filter_map(|scene| scene.path()) {
-            super::autosave::remove_copy(path);
+            self.drop_autosave(path);
         }
         let closed = closed_scenes.len();
         if closed > 0 {

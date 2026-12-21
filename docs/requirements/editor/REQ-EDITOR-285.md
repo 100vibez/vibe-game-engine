@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-285 |
 | Area | Editor |
 | Priority | Low |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #782, left from #753 (pull request #781); ADR-0073, consequence "The autosave still writes its copies on the interface thread", [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/782#issuecomment-7897067086) |
 | Crates | `vibe-editor` |
 
@@ -56,21 +56,21 @@ Save Scene and Save Scene As remove the copy and restart the interval (`save.rs`
 
 ## Verification
 
-The following `req_editor_285_*` tests are planned, in a new test file next to `crates/vibe-editor/tests/autosave.rs` (435 lines). They drive the session with chosen times, as the tests of REQ-EDITOR-046 do, and with a writer that G3 lets a test hold back or make fail.
+The `req_editor_285_*` tests are in `crates/vibe-editor/tests/autosave_rounds.rs` and `crates/vibe-editor/tests/autosave_rounds/closing.rs`. They drive the session with chosen times, as the tests of REQ-EDITOR-046 do, with a disk of the test (`EditorSession::set_autosave_disk`) that holds each write back until it is released, or fails the write or the rename.
 
-- **Held write, released.** The frame call returns, and a second due time during the hold starts no round. Releasing the write leaves the copy and its Console message, with no task and no toast.
-- **Overdue.** A round becomes due during the hold, a new edit is made, and nothing is saved. After the release the next round starts, and its copy has the new edit.
-- **Held write, saved.** A Save started before the round and completed during the hold, and a Save started and completed during the hold. After the release no copy of that scene is left (criterion 6).
-- **Failures.** The writer fails the write, and separately the rename, while a valid earlier copy exists as a regular file. The earlier copy stays byte for byte, and no hidden file is left. A read-only folder is also covered. The error is in the Console, with no task and no toast.
-- **Saves.** Save Scene, Save Scene As (old and new path) and Save Project each leave no copy after a held round is released. A Save Project in which one scene fails and one succeeds keeps the copy of the first only. A failed Save keeps the copy. An edit during a Save stays marked and is in the next round.
-- **Closing.** Closing a scene, replacing the project, a project that fails to open, an exit confirmed and an exit cancelled.
-- **Settings.** Autosave turned off during a held round, and the interval changed.
-- **All failed.** A round in which every copy fails, on a read-only folder. No round starts before the next interval: one more error per scene at that time, and none in between. A round starts again at the next interval.
-- **Play.** Play started during a held round.
-- **Crash.** Leave a hidden file beside a copy, and a renamed new copy. Then open the scene again: the hidden file is not offered, and the right copy is. The leftover hidden file is gone after the next round writes that copy, and also after a save removes the copy.
-- **No draw.** With the window unable to draw, a round starts and its end is noticed (REQ-EDITOR-052, criterion 3).
+- **Held write, released** (`a_held_write_holds_no_frame`): the call returns while the write is held, and a second due time during the hold starts no round. After the release the copy and its Console message are there, with no task, no toast and no hidden file.
+- **Overdue** (`an_overdue_round_starts_after_the_release_with_the_new_edit`): the copy of the held round has the scene as it was when it started; the next round, after the release, has the new edit.
+- **Held write, saved** (`a_save_during_a_held_round_leaves_no_copy`): a Save that completes during the hold; no copy is left after the release, and a later change gets a copy again. A Save that started before the round takes the same path: the copy is made void when the save completes.
+- **Failures** (`a_failed_write_or_rename_leaves_the_earlier_copy`, `a_read_only_folder_keeps_the_copy_and_retries_after_an_interval`): the write, then the rename, fails while an earlier copy exists; the copy stays byte for byte, no hidden file is left, and the error is in the Console, with no task and no toast. On a read-only folder, every write fails, and no round starts before the next interval.
+- **Saves** (`closing.rs`): Save Scene As at the old and the new path, Save Project, and a Save Project in which one scene fails and the other succeeds, during a held round.
+- **Closing** (`closing.rs`): closing a scene, another project, a project that fails to open, an exit confirmed and an exit cancelled.
+- **Settings** (`settings_changed_during_a_round_do_not_stop_it`): autosave turned off and the interval changed during a held round.
+- **Play** (`play_started_during_a_round_lets_it_end`).
+- **Exit** (`an_exit_stops_the_round_and_leaves_no_hidden_file`): the round stops before its rename and leaves no hidden file.
+- **Crash** (`a_hidden_file_left_by_a_crash_is_never_offered`): a renamed copy is offered, the hidden file is not, and the hidden file is gone after the next round writes that copy and after a save removes it.
+- **No draw** (`a_round_starts_and_ends_while_the_window_cannot_draw`).
 
-`autosave_if_due` returns whether a copy was written, in the same call. `req_editor_046_each_copy_is_reported_and_a_failed_one_is_an_error` (`tests/play_mode.rs`, lines 335–346) reads the Console messages right after that call. The tests of REQ-EDITOR-046, REQ-EDITOR-051, REQ-EDITOR-052 and REQ-EDITOR-065 that read a copy or its messages in the same call therefore change: they wait for the round to end. Among them are the file checks in `tests/autosave.rs` at lines 298 (REQ-EDITOR-052, the running editor), 372 (REQ-EDITOR-065, a new interval) and 430 (REQ-EDITOR-052, a window that cannot draw). G3 decides the API that says that a round started and that it ended.
+The tests of REQ-EDITOR-046, REQ-EDITOR-051, REQ-EDITOR-052 and REQ-EDITOR-065 that read a copy or its messages wait for the round to end (`EditorSession::wait_for_autosave`).
 
 ## Notes
 

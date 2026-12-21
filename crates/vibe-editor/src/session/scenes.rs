@@ -9,7 +9,7 @@ use crate::commands::Command;
 use crate::scene::{starter, OpenScene};
 
 use super::live_edits::compare;
-use super::{autosave, EditorSession, NoticeLevel};
+use super::{EditorSession, NoticeLevel};
 
 /// An open scene with changes that closing it would lose; see
 /// [`EditorSession::unsaved_scenes`].
@@ -127,7 +127,7 @@ impl EditorSession {
         };
         // The user saved the scene or chose not to: its autosaved copy has no use.
         if let Some(path) = scene.path() {
-            autosave::remove_copy(path);
+            self.drop_autosave(path);
         }
         let name = scene.display_name().to_string();
         self.notify(NoticeLevel::Info, format!("Closed scene: {name}"));

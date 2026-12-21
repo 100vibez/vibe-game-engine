@@ -39,6 +39,7 @@ fn change_and_autosave(session: &mut EditorSession, name: &str) {
     let start = Instant::now();
     session.autosave_if_due(start);
     assert!(session.autosave_if_due(start + INTERVAL + INTERVAL));
+    session.wait_for_autosave();
 }
 
 /// What a run of the editor that did not end in order leaves: the scene file with Cube, and
@@ -295,6 +296,8 @@ fn req_editor_052_the_running_editor_autosaves() {
     // The first frame starts the interval, a later one finds it over.
     harness.run();
     harness.run();
+    // The copy is written on a thread (REQ-EDITOR-285).
+    harness.state_mut().session.wait_for_autosave();
     assert!(autosave_path(&file).is_file());
     assert!(harness.state().session.is_active_scene_dirty());
 }
@@ -369,6 +372,7 @@ fn req_editor_065_a_new_interval_counts_from_the_start_of_the_running_one() {
     session.set_autosave_interval(Duration::from_secs(60));
 
     assert!(session.autosave_if_due(after_two_minutes));
+    session.wait_for_autosave();
     assert!(autosave_path(&file).is_file());
 }
 
@@ -389,6 +393,7 @@ fn req_editor_052_turning_autosave_on_starts_a_new_interval() {
     );
     assert!(!autosave_path(&file).exists());
     assert!(session.autosave_if_due(later + INTERVAL));
+    session.wait_for_autosave();
 }
 
 /// How long after the last frame the shell asked for the next one.
@@ -427,6 +432,7 @@ fn req_editor_052_autosave_runs_when_the_window_cannot_draw() {
     shell.run_without_frame(start);
     assert!(!autosave_path(&file).exists(), "the interval starts");
     shell.run_without_frame(start + INTERVAL);
+    shell.session.wait_for_autosave();
     assert!(autosave_path(&file).is_file(), "a copy after one interval");
     assert!(
         shell.session.is_active_scene_dirty(),

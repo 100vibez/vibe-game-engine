@@ -11,7 +11,7 @@ use crate::scene::OpenScene;
 
 use super::saving::{FileWrite, SaveFailure, Writing, Written};
 use super::scenes::SaveOutcome;
-use super::{autosave, EditorSession, NoticeLevel};
+use super::{EditorSession, NoticeLevel};
 
 /// The name of the task of a save.
 const NAME: &str = "Save";
@@ -211,7 +211,7 @@ impl EditorSession {
                 name,
                 without_file,
             } => {
-                self.finish_project_save(scenes, paths, written, (name, *without_file));
+                self.finish_project_save(scenes, paths, written, (name, *without_file), now);
                 SaveOutcome::Saved
             }
         }
@@ -239,9 +239,9 @@ impl EditorSession {
         };
         self.notify(NoticeLevel::Info, message);
         self.add_recent_file(&path.to_string_lossy());
-        autosave::remove_copy(path);
+        self.drop_autosave(path);
         if let (true, Some(old_path)) = (save_as, &save.old_path) {
-            autosave::remove_copy(old_path);
+            self.drop_autosave(old_path);
         }
         self.last_autosave = Some(now);
         self.save_registry_after_save();
@@ -255,6 +255,7 @@ impl EditorSession {
         paths: &[PathBuf],
         written: &Written,
         (name, without_file): (&str, usize),
+        now: Instant,
     ) {
         let mut failures = Vec::new();
         let mut saved = 0;
@@ -262,6 +263,10 @@ impl EditorSession {
             match written.failure(index) {
                 None => {
                     self.scene_saved(scene, &paths[index]);
+                    // As Save Scene: its copy goes and the interval starts again
+                    // (REQ-EDITOR-285, criterion 6).
+                    self.drop_autosave(&paths[index]);
+                    self.last_autosave = Some(now);
                     saved += 1;
                 }
                 Some(reason) => {
