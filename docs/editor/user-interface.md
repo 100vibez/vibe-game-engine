@@ -140,7 +140,7 @@ At the top right:
 
 | Control | Action |
 |---|---|
-| View mode | Lit, or a view of the renderer's work: Depth, Shadow Cascades (when the sun casts shadows) and Overdraw |
+| View mode | Lit, Unlit (material colours without lighting), Wireframe (triangle edges over Unlit), Depth, Shadow Cascades (when the sun casts shadows) and Overdraw |
 | Projection | Perspective, Orthographic, or a view along an axis: Top, Bottom, Front, Back, Right, Left; or [2D](#2d-mode) |
 | Camera speed | The speed at which the camera flies, 0.1 to 100 m/s. Not in the 2D mode |
 | Grid, Statistics | Show or hide the grid (on at the start) and the statistics (off at the start) |

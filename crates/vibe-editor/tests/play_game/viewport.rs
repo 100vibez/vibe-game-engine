@@ -310,20 +310,20 @@ fn req_editor_250_the_viewport_shows_the_frames_of_the_game() {
     let (_, _, device, queue) = crate::support::viewport::gpu();
     let mut shown = 0;
     let start = Instant::now();
-    let mut texture = None;
-    while shown < 3 {
+    use vibe_editor::session::ViewMode;
+    let modes = [ViewMode::Unlit, ViewMode::Wireframe, ViewMode::Lit];
+    while shown < modes.len() {
+        session.view_mode = modes[shown];
         assert!(start.elapsed() < PATIENCE, "{shown} frames shown");
         session.update_game();
         let frame = session.show_game_frame(|frames, slot| frames.show(&device, &queue, slot));
         if let Some(frame) = frame {
             shown += 1;
-            texture = Some(frame);
+            assert_eq!((frame.width(), frame.height()), (64, 32));
+            check_frame(&device, &queue, &frame);
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    let texture = texture.expect("a frame");
-    assert_eq!((texture.width(), texture.height()), (64, 32));
-    assert_eq!(read_pixel(&device, &queue, &texture), COLOUR);
     assert!(session.game_frame_shown());
     assert!(
         !session.game_starting(),
@@ -339,11 +339,11 @@ fn req_editor_250_the_viewport_shows_the_frames_of_the_game() {
     session.stop();
 }
 
-/// The first pixel of `texture`.
-fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> [u8; 4] {
+/// Check every pixel under each editor view mode (REQ-EDITOR-298).
+fn check_frame(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) {
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: 256,
+        size: 256 * 32,
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -352,13 +352,12 @@ fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Textur
         texture.as_image_copy(),
         wgpu::TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout::default(),
+            layout: wgpu::TexelCopyBufferLayout {
+                bytes_per_row: Some(256),
+                ..Default::default()
+            },
         },
-        wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
+        texture.size(),
     );
     queue.submit([encoder.finish()]);
     buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
@@ -366,7 +365,11 @@ fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Textur
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("the copy is done");
     let bytes = buffer.slice(..).get_mapped_range().expect("mapped");
-    [bytes[0], bytes[1], bytes[2], bytes[3]]
+    assert!(bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|pixel| *pixel == COLOUR));
 }
 
 /// The primary button goes down (`pressed`) or up at `pos`.

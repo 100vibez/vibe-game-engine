@@ -11,6 +11,7 @@
 mod blended;
 mod bounds;
 mod changes;
+mod corners;
 mod draw;
 
 use std::collections::{HashMap, HashSet};
@@ -458,8 +459,7 @@ impl ObjectTable {
         &self.settled
     }
 
-    /// Number of the frame that the changes are of. Every frame has the next one, so who
-    /// misses a number has missed changes.
+    /// Consecutive frame number. A gap means the reader missed changes.
     #[must_use]
     pub(crate) fn frame(&self) -> u32 {
         self.frame

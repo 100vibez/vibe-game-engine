@@ -274,6 +274,12 @@ fn req_editor_071_a_model_is_hit_where_its_file_has_triangles() {
 
 #[test]
 fn req_editor_071_the_gizmo_is_over_the_mesh_and_the_marker() {
+    use vibe_editor::session::ViewMode;
+    for mode in [ViewMode::Lit, ViewMode::Unlit, ViewMode::Wireframe] {
+        gizmo_over_marker(mode);
+    }
+}
+fn gizmo_over_marker(mode: vibe_editor::session::ViewMode) {
     let dir = TempDir::new().expect("temp dir");
     let mut scene = SceneDocument::new("Scene");
     let lamp = scene.spawn("Lamp");
@@ -287,6 +293,7 @@ fn req_editor_071_the_gizmo_is_over_the_mesh_and_the_marker() {
     let mut session = session(&dir, &[]);
     *session.active_document_mut().expect("scene") = scene;
     session.set_selection(vec![lamp]);
+    session.view_mode = mode;
     let (picture, _, mut harness) = window_picture(session);
 
     let on_arrow = Vec3::X * 0.9;

@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-298 |
 | Area | Editor |
 | Priority | Low |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/705#issuecomment-7897071976) |
 | Crates | `vibe-editor` |
 
@@ -41,9 +41,11 @@ The design of the editor names Unlit and Wireframe in the view mode. REQ-EDITOR-
 
 ## Notes
 
-The following amendments are pending before implementation.
+The amendments below are included with the implementation.
 
 - REQ-EDITOR-145, the requirement and criterion 1: the modes are Lit, Unlit, Wireframe, Depth, Shadow Cascades and Overdraw.
 - REQ-EDITOR-145, Notes: "The design names Unlit and Wireframe too…" is replaced by a reference to this requirement.
+
+[ADR-0146](../../decisions/ADR-0146-material-and-triangle-views.md) records both views. The Play check reads all pixels of the frames in `req_editor_250_the_viewport_shows_the_frames_of_the_game`.
 
 Which views are offered is set in `crates/vibe-editor/src/session/view_mode.rs`. The views themselves are the renderer's, REQ-RND-082 and REQ-RND-083.

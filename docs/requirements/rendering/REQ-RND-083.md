@@ -5,7 +5,7 @@
 | ID | REQ-RND-083 |
 | Area | Rendering |
 | Priority | Low |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/705#issuecomment-7897071976) |
 | Crates | `vibe-renderer` |
 
@@ -58,10 +58,6 @@ Pictures are tested in `crates/vibe-engine/tests/render_features/debug_views.rs`
 
 The view serves the editor's view mode, REQ-EDITOR-298.
 
-Left to G3:
-- how the lines are drawn. Issue #705 sets the direction: edges from the barycentric coordinates of each triangle in a shader, which every backend can draw. G3 starts from it;
-- what data the mesh needs for it, and how its memory and time are bounded;
-- whether `DebugVisualization` gets a new value, which is a change of public API and needs an accepted decision record;
-- whether the view is a technique under ADR-0005. It does not define a part of the picture of a game.
+[ADR-0146](../../decisions/ADR-0146-material-and-triangle-views.md) records the view, the public API change and the cost. The picture checks are in the `materials` module of `debug_views`. The allocation check is `later_frames_make_no_gpu_objects` in `crates/vibe-engine/tests/frame_counts.rs`.
 
 No run on WebGPU in a browser is claimed.

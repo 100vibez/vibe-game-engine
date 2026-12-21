@@ -547,6 +547,10 @@ impl RenderState {
     /// Whether frames are drawn with their samples at other places, and mixed.
     fn mixes_frames(&self) -> bool {
         self.pipeline_config.smoothing == Smoothing::Temporal
+            && !matches!(
+                self.pipeline_config.debug.mode,
+                Some(DebugVisualization::Unlit | DebugVisualization::Wireframe)
+            )
     }
 }
 
