@@ -277,7 +277,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 
 | Source | Heading or item | Written in |
 |---|---|---|
-| `crates/vibe-engine/src/game.rs` | `scene_embedded` | 4a7e17d1 |
+| `crates/vibe-engine/src/game/start.rs` | `scene_embedded` | 4a7e17d1 |
 | `docs/getting-started/quick-start.md` | `A scene from a file` | #39 |
 | `docs/rendering/basics.md` | `A file is read once #2` | #452 |
 

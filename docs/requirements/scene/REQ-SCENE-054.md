@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-054 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #713, [removal measurements](https://github.com/100vibez/vibe-game-engine/issues/713#issuecomment-7894293803), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/713#issuecomment-7897073864) |
 | Crates | `vibe-engine`, `vibe-scene` |
 
@@ -36,17 +36,18 @@ For ordinary scenes of 3,120 entities, removal plus positive paired increases in
 
 ## Verification
 
-Planned windowless `req_scene_054_*` tests in `crates/vibe-engine/tests/removal_budget.rs` with a gated pack reader and systems reading early and late in each frame, except for the internal checks named below.
+Windowless tests named `req_scene_054_*` in `crates/vibe-engine/tests/removal_budget.rs` unless noted below. The design is in ADR-0160.
 
-- **1.** Leave range while reading, while placing and after loading. Release the old read after a new opening. Count reads in the frame a world opens.
-- **2.** Count five units down to zero in five frames at zero budget. Change the budget during removal. In a private unit test with a controlled clock, exhaust the allowance exactly and overrun on the first and on a later unit. Inspect the bookkeeping interval.
-- **3.** Combine simultaneous and staggered removals in two worlds with ready background placement. Include an opted-in scene removal. Check the first six turns, then the order through completion while adding requests.
-- **4.** Use joined roots, a reference to an always-loaded entity, a moved root, a missing child and a foreign child. Check surviving parents and references each frame.
-- **5.** Check queries, IDs, handle membership and fixed collider counts after each step. In `crates/vibe-engine/src/render/extraction/tests.rs` call `extract_from` on visible meshes before and after each removal and check the exact survivors without a GPU.
-- **6–7.** Check cell, world and layer states with no points, two layers and a failed cell. Return during removal, stay in the margin or leave again. Check fresh values and read counts.
-- **8–9.** Close during opening and with four loaded cells. Reopen in the same frame at zero and large budgets. Check order, cancellation, hidden cell progress during close and fresh ID mappings. Repeat with a text world as the immediate control.
-- **10–11.** Exercise both load paths, an empty scene, a document, a pending load and repeated requests. Try foreground and background additive loads and a background change before, during and after removal at both budgets. Queue immediate removal before gradual removal in the same frame and check the return value. Try a different entry sharing an ID before and after that ID leaves. Check errors and log counts.
-- **12.** Check immediate remove then load, immediate change to the same entry, successful and failed changes and a layer off/on cycle during removal. Check states, settings and IDs after delayed reads return.
+| Criteria | Checks |
+|---|---|
+| 1 | `world_loading.rs` checks a gated read, departure during placement and requests on opening under REQ-SCENE-039. `world_retry.rs` checks dropped attempts and failures under REQ-SCENE-052. |
+| 2 | `the_world_waits_only_if_the_point_returns` counts five units down to zero. `the_margin_does_not_restart_a_read` changes the allowance. The internal `charge_id_cleanup_before_testing_the_allowance` in `open_worlds/loading.rs` checks exact and overrun boundaries with a controlled clock. |
+| 3 | `alternate_and_keep_removal_order_across_frames` checks 16 turns across a scene and two worlds with ready background work. |
+| 4–5 | `original_units_survive_reparenting` covers both load paths, joined roots, a missing child and a foreign child. Check IDs and handle membership in the five-unit test. `each_fixed_step_sees_the_remaining_colliders` checks physics. `extract_only_surviving_units` in `render/extraction/tests.rs` checks the next extraction without a GPU. |
+| 6–7 | The five-unit and margin tests check return, fresh IDs and read counts. `layer_off_finishes_its_removal_and_can_load_fresh` checks both layers. The tests in `world_retry/removal.rs` check a retained error and the returning layer on the final removal frame. |
+| 8–9 | `close_four_cells_then_their_parent`, `close_before_reopening`, the close during opening in `world_loading.rs` and the immediate text control in `world_layers_text.rs`. |
+| 10–11 | `only_a_loaded_packed_scene_accepts_one_request`, `request_order_controls_reload_before_spending_the_budget`, `empty_removal_takes_no_turn_and_only_live_ids_still_conflict` and both `gradual_removal_refuses_a_background_read_without_cancelling_it` and `one_error_per_refused_reload` in `scene_in_background_ends.rs`. |
+| 12 | Immediate removal followed by load, `failed_immediate_spawn_restores_the_draining_ids`, `a_successful_change_clears_the_rest_of_a_scene` and the two-layer test. |
 
 Repeat the paired release measurement on #713 as supporting evidence. Report placement, removal, physics cleanup, renderer updates and full frames separately. The default 2 ms allowance is a scheduling rule. One large unit can still overrun it.
 
@@ -54,8 +55,6 @@ Repeat the paired release measurement on #713 as supporting evidence. Report pla
 
 A packed world waits for the previous opening to close before reopening. Do not reload the same scene until gradual removal reports `Removed`.
 
-Before implementation, amend REQ-SCENE-037 criteria 4–6, 10 and 13 for removal and reopening, REQ-SCENE-039 criteria 3, 5 and 9 and REQ-SCENE-044 criteria 3 and 4 for shared progress. The zero-budget placement examples apply when only placement is ready. Extend REQ-SCENE-025 criterion 5 and REQ-SCENE-045 criteria 3, 5 and 7 for voluntary removal and handover. Update one-frame removal notes and return changed verified requirements to Accepted for fresh verification.
-
-Keep REQ-SCENE-038 criterion 5 tied to wanted cells. Apply REQ-SCENE-052 criteria 3 and 6 to gradual removal as follows. Treat a closing world as no longer open for retries. A dropped attempt must leave no units or IDs once removal completes. The first world of REQ-SCENE-053 follows the same close rule. At design review settle public states and the opt-in call. Update the documentation of `WorldState`, `CellState`, `SceneState` and `WorldLoadSettings::budget` with implementation.
+REQ-SCENE-037, 039, 044, 025 and 045 now account for shared work, voluntary removal and handover. REQ-SCENE-038 criterion 5 stays tied to wanted cells. A closing world rejects retries (REQ-SCENE-052). A dropped attempt releases all its IDs when removal completes. The first world of REQ-SCENE-053 follows the same close rule.
 
 Layer switch-off, atomic handover, immediate scene removal, failure rollback and direct `SceneSpawner::despawn` stay outside the allowance. The measurement covered fixed colliders, one resident shared model and one offscreen machine.

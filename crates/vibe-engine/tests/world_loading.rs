@@ -215,6 +215,9 @@ fn req_scene_039_a_cell_that_is_no_longer_wanted_is_dropped() {
     app.update();
     assert_eq!(names(&mut app), after_units(2));
     move_to(&mut app, point, 40.0, 3.0);
+    app.update();
+    assert_eq!(names(&mut app), after_units(1));
+    assert!(matches!(cell_state(&app, yard), CellState::Removing));
     for _ in 0..5 {
         app.update();
         assert_eq!(names(&mut app), WALLS);
@@ -301,6 +304,10 @@ fn req_scene_039_a_world_that_is_closed_while_it_loads_leaves_nothing() {
     close(&mut app, third);
     app.update();
     gate.set(false);
+    assert!(matches!(state(&app, third), WorldState::Closing));
+    assert_eq!(names(&mut app), WALLS[..2]);
+    app.update();
+    assert_eq!(names(&mut app), WALLS[..1]);
     leaves_nothing(&mut app, third);
     assert!(matches!(
         app.world().resource::<Worlds>().cell(third, cell(0, 0, 0)),

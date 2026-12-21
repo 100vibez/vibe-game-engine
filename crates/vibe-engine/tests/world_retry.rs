@@ -3,6 +3,8 @@ mod town_pack;
 
 #[path = "world_retry/reader.rs"]
 mod reader;
+#[path = "world_retry/removal.rs"]
+mod removal;
 use reader::{game, Reply, ERRORS};
 use std::sync::{Arc, Mutex};
 use std::thread;

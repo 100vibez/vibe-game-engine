@@ -9,7 +9,7 @@ use vibe_core::ecs::World;
 use vibe_scene::{Cell, ComponentRegistry, RuntimeScene, SceneError, SceneHandle, SceneSpawner};
 
 use crate::scene_pack::{PackedSceneError, PackedWorld, ScenePack};
-use crate::scene_settings::insert_runtime_scene_settings;
+use crate::scene_settings::{carriers_of_settings, insert_settings_of};
 
 /// Where the pack of scenes of a game is.
 pub(crate) enum ScenePackSource {
@@ -111,21 +111,36 @@ impl PackedScenes {
     }
 }
 
-/// Spawns the entities of a runtime scene and inserts its settings as resources, as a text
-/// scene is spawned. What could not be used is written to the log.
+/// Spawns a runtime scene validated by [`SceneSpawner::check_runtime`] in
+/// `Scenes::read` before it replaces any other scene. Installs its settings
+/// as for a text scene and logs unused data.
 pub(crate) fn spawn_runtime_scene(
     world: &mut World,
-    scene: &RuntimeScene,
+    scene: RuntimeScene,
 ) -> Result<SceneHandle, SceneError> {
-    let (handle, mut warnings) = SceneSpawner::spawn_runtime_reporting(world, scene)?;
-    log::info!(
-        "Spawned {} entities from the runtime scene '{}'",
-        SceneSpawner::entities(world, handle).map_or(0, |entities| entities.len()),
-        scene.name
-    );
-    warnings.extend(insert_runtime_scene_settings(world, scene));
-    for warning in &warnings {
-        log::warn!("Scene '{}': {warning}", scene.name);
+    let settings = carriers_of_settings(&scene);
+    let name = scene.name.clone();
+    let count = scene.entities.len();
+    let mut units = scene.into_units()?;
+    if units.is_empty() {
+        units.push(Vec::new());
     }
-    Ok(handle)
+    let mut handle = None;
+    for unit in units {
+        let put = SceneSpawner::spawn_runtime_unit_reporting(world, handle, &unit);
+        let (spawn, warnings) = put.inspect_err(|_| {
+            if let Some(known) = handle {
+                let _ = SceneSpawner::despawn(world, known);
+            }
+        })?;
+        handle = Some(spawn);
+        for warning in warnings {
+            log::warn!("Scene '{name}': {warning}");
+        }
+    }
+    log::info!("Spawned {count} entities from the runtime scene '{name}'");
+    for warning in insert_settings_of(world, &settings) {
+        log::warn!("Scene '{name}': {warning}");
+    }
+    handle.ok_or_else(|| SceneError::RuntimeScene("missing spawn".to_owned()))
 }
