@@ -1,9 +1,11 @@
 //! Operations of the viewport: dragging a transform gizmo, focusing the camera on the
 //! selection, looking from the camera of a scene and adding a model at a point of the scene.
 
+mod slide;
+
 use std::path::{Component, Path};
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_renderer::Camera;
@@ -129,6 +131,10 @@ impl EditorSession {
     /// the same turn around its own position, the same factor of scale. Returns `false` when
     /// no drag is open or the entity is gone.
     pub fn drag_transform(&mut self, transform: Transform) -> bool {
+        self.apply_drag(transform, false)
+    }
+
+    fn apply_drag(&mut self, transform: Transform, slide: bool) -> bool {
         let Some(before) = self.transform_drag.as_ref().map(|drag| drag.start.clone()) else {
             return false;
         };
@@ -143,10 +149,14 @@ impl EditorSession {
         };
         let mut moves = vec![(lead.id, entity.transform)];
         entity.transform = transform;
+        let mut shared = transform;
+        if slide {
+            shared.rotation = lead.transform.rotation;
+        }
         for follower in &before[1..] {
             if let Some(entity) = document.get_entity_mut(follower.id) {
                 moves.push((follower.id, entity.transform));
-                entity.transform = with_same_change(follower, &lead, &transform);
+                entity.transform = with_same_change(follower, &lead, &shared);
             }
         }
         self.send_drag(&moves);
@@ -276,6 +286,10 @@ impl EditorSession {
     /// ([`EditorSession::scene_editable`]), when no scene or no project is open, and for a file
     /// outside the project folder; a notice says why. Returns `true` when the entity was added.
     pub fn add_model(&mut self, path: &Path, position: Vec3) -> bool {
+        self.add_turned_model(path, position, Quat::IDENTITY)
+    }
+
+    pub(super) fn add_turned_model(&mut self, path: &Path, position: Vec3, rotation: Quat) -> bool {
         if self.refused_edit("add a model") {
             return false;
         }
@@ -294,7 +308,8 @@ impl EditorSession {
             );
             return false;
         };
-        let command = AddAssetToSceneCommand::new(stored, position.to_array());
+        let mut command = AddAssetToSceneCommand::new(stored, position.to_array());
+        command.rotation = rotation;
         let added = self.execute_command(Box::new(command));
         if added {
             let name = path.file_name().unwrap_or_default().to_string_lossy();

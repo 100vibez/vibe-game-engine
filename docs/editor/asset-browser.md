@@ -66,7 +66,11 @@ Drag a model or a scene from the grid and release it over the viewport. Folders,
 | Scene | Opens the scene in a new tab |
 | `.gltf`, `.glb` | Adds an entity to the active scene |
 
-The entity for a model is named after the file. In [2D mode](user-interface.md#2d-mode), it lands at Z = 0 under the pointer. In 3D, it is placed where the pointer meets the ground plane (Y = 0), or 5 units in front of the camera if it does not meet it within 100 units. The action can be undone.
+The entity for a model is named after the file. In [2D mode](user-interface.md#2d-mode), it lands at Z = 0 under the pointer. In 3D, the model's origin lands on the nearest visible mesh under the pointer. You can drop onto a locked wall. If the origin is in the middle of the model, part of it may end up inside the wall.
+
+Use [Surface alignment](entity-operations.md#placing-on-a-surface) to turn the model as you drop it. One Undo removes it. Where there is no mesh, the origin lands on the ground (Y = 0) if the ray reaches it less than 100 units ahead. Otherwise the model goes 5 units along the ray without turning.
+
+During Play in the viewport, give the editor the input first. The game must show a camera view. The editor keeps the ray at release and waits for the game's latest positions, so a moving target may have shifted. You can give the game back the input while waiting. A second drop replaces the first. Switching scenes, stopping or waiting two seconds without a reply cancels the drop. Check the Console for the reason.
 
 The viewport draws the model as a game does. The entity gets one component, which names the file by its path from the project folder:
 

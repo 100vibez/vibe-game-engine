@@ -54,6 +54,7 @@ pub(super) struct GizmoState {
 /// start position is the world position of the entity; its rotation and scale are the
 /// entity's own.
 struct Drag {
+    surface: Option<crate::session::Alignment>,
     state: GizmoDragState,
     /// The rotation of the handles when the drag began.
     frame: Quat,
@@ -198,9 +199,16 @@ impl GizmoState {
         let Some(drag) = &self.drag else {
             return;
         };
+        // Include the release point even if there was no intervening move event.
+        if let Some((alignment, p)) = drag.surface.zip(response.interact_pointer_pos()) {
+            session.slide(&view.ray(p), view.camera_position, alignment);
+        }
         if !response.dragged_by(egui::PointerButton::Primary) {
             self.drag = None;
             session.end_transform_drag();
+            return;
+        }
+        if drag.surface.is_some() {
             return;
         }
         // Ctrl (Cmd on macOS) does the opposite of the switch of snapping.
@@ -219,11 +227,24 @@ impl GizmoState {
         let (axis, Some(point)) = gizmo.hit(view, origin) else {
             return;
         };
-        if axis == GizmoAxis::None || !session.begin_transform_drag(gizmo.entity) {
+        if axis == GizmoAxis::None {
+            return;
+        }
+        let surface = gizmo.mode == GizmoMode::Translate
+            && !gizmo.two_d
+            && !session.game_in_viewport()
+            && ui.input(|i| i.modifiers.shift);
+        let started = if surface {
+            session.begin_slide(gizmo.entity)
+        } else {
+            session.begin_transform_drag(gizmo.entity)
+        };
+        if !started {
             return;
         }
         self.hovered = axis;
         self.drag = Some(Drag {
+            surface: surface.then_some(session.alignment),
             state: GizmoDragState {
                 axis,
                 mode: gizmo.mode,

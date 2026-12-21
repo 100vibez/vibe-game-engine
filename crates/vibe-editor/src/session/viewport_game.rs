@@ -82,14 +82,19 @@ impl ViewportGame {
         })
     }
 
-    /// Sends `message`, if the game is connected. A channel that closed is seen when the
-    /// game's process ends.
+    /// Sends the message if connected.
     pub(super) fn send(&mut self, message: &ToGame) {
+        self.try_send(message);
+    }
+    pub(super) fn try_send(&mut self, message: &ToGame) -> bool {
         if let Some(link) = self.link.as_mut().filter(|_| self.greeted) {
             if let Err(error) = link.send(message) {
                 log::debug!("The game did not get {message:?}: {error}");
+                return false;
             }
+            return true;
         }
+        false
     }
 
     /// Takes the game's connection, if it came, and its messages. Returns what the user is to
@@ -470,6 +475,7 @@ impl EditorSession {
     /// Closes the channel to the game in the Viewport, which ends a game that still runs, and
     /// removes the file of its frames, which a game that crashed leaves behind.
     pub(super) fn end_viewport_game(&mut self) {
+        self.cancel_drop("Play stopped");
         let Some(game) = self.viewport_game.take() else {
             return;
         };

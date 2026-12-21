@@ -13,6 +13,7 @@ mod menu;
 mod no_gizmo;
 mod overlays;
 mod snapping;
+mod surface;
 mod two_d;
 mod two_d_sprites;
 

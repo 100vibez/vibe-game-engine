@@ -18,6 +18,7 @@ pub struct AddAssetToSceneCommand {
     asset_path: String,
     /// Position in world space where the entity should be placed.
     position: [f32; 3],
+    pub(crate) rotation: glam::Quat,
     /// The entities that the first execution created, for undo and for redo.
     created_entities: Vec<EntityData>,
 }
@@ -32,6 +33,7 @@ impl AddAssetToSceneCommand {
             description: format!("Add mesh '{}'", entity_name(&asset_path)),
             asset_path,
             position,
+            rotation: glam::Quat::IDENTITY,
             created_entities: Vec::new(),
         }
     }
@@ -45,7 +47,9 @@ impl AddAssetToSceneCommand {
             .mesh_asset(self.asset_path.as_str())
             .position(x, y, z)
             .build();
-        scratch.get_entity(id).cloned()
+        let mut entity = scratch.get_entity(id)?.clone();
+        entity.transform.rotation = self.rotation;
+        Some(entity)
     }
 }
 

@@ -191,7 +191,9 @@ pub(super) fn view_mode(ui: &mut Ui, session: &mut EditorSession) {
         name: "View mode",
         tooltip: "What the picture shows",
     };
-    let response = pill(ui, Some(icons::LIT), session.view_mode.name(), true, named);
+    let label = session.view_mode.name();
+    let icon = (label.len() <= 5).then_some(icons::LIT);
+    let response = pill(ui, icon, label, true, named);
     Popup::menu(&response).show(|ui| view_mode_contents(ui, session));
 }
 

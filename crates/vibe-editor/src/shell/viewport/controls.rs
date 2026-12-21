@@ -115,6 +115,19 @@ fn left_side(ui: &mut Ui, session: &mut EditorSession, focus: bool) {
     group(ui, |ui| {
         space_button(ui, session);
         snapping(ui, session);
+        let mode = session.alignment;
+        let tip = format!(
+            "{}. Click to cycle Off, Up and Front for drops and Shift moves",
+            mode.label()
+        );
+        let named = Named {
+            name: mode.label(),
+            tooltip: &tip,
+        };
+        let active = mode != crate::session::Alignment::Off;
+        if icon_button(ui, icons::PLACE, active, None, named).clicked() {
+            session.alignment = mode.next();
+        }
         if focus {
             focus_button(ui, session);
         }

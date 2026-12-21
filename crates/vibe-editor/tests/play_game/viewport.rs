@@ -77,6 +77,7 @@ impl World {
         match message {
             ToGame::Watch(ids) => self.watched = ids,
             ToGame::AskPlaces => {
+                super::game_tools::surface::hold_places();
                 let places = ToEditor::Places(self.places.clone());
                 link.send(&places).expect("sent");
             }
@@ -101,7 +102,8 @@ impl World {
             parent: glam::Mat4::IDENTITY,
         });
         FrameView {
-            camera: Some(vibe_renderer::CameraView::new(&camera, place, size)),
+            camera: (!std::path::Path::new("no-camera").exists())
+                .then(|| vibe_renderer::CameraView::new(&camera, place, size)),
             places: places.collect(),
         }
     }

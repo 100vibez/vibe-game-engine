@@ -11,7 +11,7 @@
 
 ## Requirement
 
-Dropping a model file dragged from the Assets pane on the viewport SHALL add an entity for it at the point of the ground under the pointer, as one undo step, and dropping a scene file SHALL open that scene.
+Dropping a model file dragged from the Assets pane on the viewport SHALL add an entity for it on the surface under the pointer, falling back to the ground in 3D (REQ-EDITOR-279), as one undo step, and dropping a scene file SHALL open that scene.
 
 ## Rationale
 
@@ -20,10 +20,10 @@ The old interface accepts the same drops: a scene file is opened, and a model be
 ## Acceptance criteria
 
 1. Model and scene tiles of the Assets pane can be dragged; tiles of folders, images and other files cannot.
-2. A model (`.gltf`, `.glb`) dropped on the viewport adds an entity named after the file, without its extension, where the ray under the pointer meets the plane Y = 0.
+2. A model (`.gltf`, `.glb`) dropped on the viewport adds an entity named after the file, without its extension, on the nearest drawn mesh in 3D (REQ-EDITOR-279), falling back to the plane Y = 0. In 2D use Z = 0 (REQ-EDITOR-148).
 3. Undo removes the added entity.
 4. A scene (a file whose name ends in `.vscene`, REQ-EDITOR-060) dropped on the viewport is opened and becomes the active scene.
-5. In play mode, while the scene cannot be changed (REQ-EDITOR-261), a dropped model adds nothing, and the console says why. While the game plays in the Viewport the model is added to the scene, and reaches the running game (REQ-EDITOR-264).
+5. In play mode, while the scene cannot be changed (REQ-EDITOR-261), a dropped model adds nothing, and the console says why. While the game plays in the Viewport, a drop waits for the game as in REQ-EDITOR-279, criterion 9. A successful drop adds the model to the scene and reaches the running game (REQ-EDITOR-264).
 
 ## Verification
 
@@ -31,4 +31,4 @@ Tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tools/`, named `
 
 ## Notes
 
-When the ray meets the ground behind the camera or more than 100 units away, the entity is placed 5 units in front of the camera along the ray, as in the old interface. The components of the entity are stated by REQ-SCENE-010 to REQ-SCENE-012: a `Mesh` whose source names the file by a path relative to the project folder, and no `Material`. A model can therefore be added only while a project is open. Images are not accepted, as in the old interface.
+On a miss in 3D, if the ground is not ahead of the camera or is 100 units or more away along the ray, the entity is placed 5 units in front of the camera along the ray, as in the old interface. The components of the entity are stated by REQ-SCENE-010 to REQ-SCENE-012: a `Mesh` whose source names the file by a path relative to the project folder, and no `Material`. A model can therefore be added only while a project is open. Images are not accepted, as in the old interface.

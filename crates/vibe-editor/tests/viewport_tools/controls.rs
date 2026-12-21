@@ -8,7 +8,7 @@ use vibe_editor::session::ViewMode;
 use super::*;
 
 /// Every control of the two groups, by its accessible name.
-const LEFT: [&str; 8] = [
+const LEFT: [&str; 9] = [
     "Select tool",
     "Move tool",
     "Rotate tool",
@@ -16,6 +16,7 @@ const LEFT: [&str; 8] = [
     "Local axes",
     "Snapping",
     "Snapping steps",
+    "Surface alignment: Off",
     "Focus on selection",
 ];
 const RIGHT: [&str; 5] = [

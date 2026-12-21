@@ -5,7 +5,10 @@
 
 use std::collections::HashMap;
 
-use glam::Mat4;
+use super::{Alignment, NoticeLevel};
+use glam::{Mat4, Vec3};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_engine::editor_channel::{FrameView, Placed, ToGame};
@@ -22,6 +25,12 @@ pub(super) struct GameSight {
     size: [u32; 2],
     /// The entities that the game was told to watch; `None` before it was told any.
     watched: Option<Vec<Uuid>>,
+    // AskPlaces has one ordered answer per request. Preserve the ordinal even
+    // when an operation is cancelled, so its reply cannot satisfy a later one.
+    sent: u64,
+    received: u64,
+    drop_model: Option<DropModel>,
+    drop_places: Option<Vec<(Uuid, Mat4)>>,
     /// A click in the picture that waits for the places of the game.
     pick: Option<Pick>,
     /// The places of the game that came for the click.
@@ -31,6 +40,7 @@ pub(super) struct GameSight {
 /// A click in the picture of the game.
 #[derive(Debug, Clone, Copy)]
 struct Pick {
+    request: u64,
     /// The ray of the point clicked, from the camera of the frame shown then.
     ray: Ray,
     /// Whether the click adds the entity to the selection or takes it out (Ctrl, or Cmd on
@@ -38,7 +48,22 @@ struct Pick {
     toggle: bool,
 }
 
+struct DropModel {
+    request: u64,
+    path: PathBuf,
+    ray: Ray,
+    eye: Vec3,
+    alignment: Alignment,
+    tab: u64,
+    since: Instant,
+}
+
 impl GameSight {
+    fn request(&mut self) -> u64 {
+        self.sent += 1;
+        self.sent
+    }
+
     /// The Viewport showed a frame of `size` pixels, of which the game said `view`.
     pub(super) fn frame_shown(&mut self, view: FrameView, size: [u32; 2]) {
         self.shown = view;
@@ -52,7 +77,17 @@ impl GameSight {
 
     /// The game said where its entities are, for the click that waits.
     pub(super) fn places_came(&mut self, places: Vec<(Uuid, Mat4)>) {
-        if self.pick.is_some() {
+        if self.received == self.sent {
+            return;
+        }
+        self.received += 1;
+        if self
+            .drop_model
+            .as_ref()
+            .is_some_and(|d| d.request == self.received)
+        {
+            self.drop_places = Some(places);
+        } else if self.pick.is_some_and(|p| p.request == self.received) {
             self.places = Some(places);
         }
     }
@@ -113,9 +148,16 @@ impl EditorSession {
         let Some(game) = self.viewport_game.as_mut() else {
             return;
         };
-        game.sight.pick = Some(Pick { ray, toggle });
+        if !game.try_send(&ToGame::AskPlaces) {
+            return;
+        }
+        let request = game.sight.request();
+        game.sight.pick = Some(Pick {
+            request,
+            ray,
+            toggle,
+        });
         game.sight.places = None;
-        game.send(&ToGame::AskPlaces);
     }
 
     /// Whether a click in the picture of the game waits for the game's answer.
@@ -128,6 +170,7 @@ impl EditorSession {
     /// After the messages of the game: tells it to watch the selection when it changed, and
     /// finishes a click whose places came.
     pub(super) fn follow_game_sight(&mut self) {
+        self.finish_drop();
         let selection = self.selection().to_vec();
         let Some(game) = self.viewport_game.as_mut() else {
             return;
@@ -142,6 +185,84 @@ impl EditorSession {
         if let Some(pick) = game.sight.pick.take() {
             self.finish_pick(pick, places);
         }
+    }
+
+    pub(crate) fn drop_in_game(&mut self, path: PathBuf, view: Option<(Ray, Vec3)>) {
+        self.cancel_drop("another drop replaced it");
+        if self.game_has_input() {
+            self.notify(NoticeLevel::Warn, "Cannot drop a model: the game has input");
+            return;
+        }
+        let Some((ray, eye)) = view else {
+            self.notify(NoticeLevel::Warn, "Cannot drop a model: no game camera");
+            return;
+        };
+        if self.refused_edit("add a model") {
+            return;
+        }
+        let Some(tab) = self.active_tab_id() else {
+            return;
+        };
+        let Some(game) = self.viewport_game.as_mut() else {
+            return;
+        };
+        if !game.try_send(&ToGame::AskPlaces) {
+            self.notify(NoticeLevel::Warn, "Cannot drop a model: game disconnected");
+            return;
+        }
+        let request = game.sight.request();
+        game.sight.drop_model = Some(DropModel {
+            request,
+            path,
+            ray,
+            eye,
+            alignment: self.alignment,
+            tab,
+            since: Instant::now(),
+        });
+    }
+
+    pub(super) fn cancel_drop(&mut self, reason: &str) {
+        let Some(game) = self.viewport_game.as_mut() else {
+            return;
+        };
+        if game.sight.drop_model.take().is_some() {
+            game.sight.drop_places = None;
+            self.notify(NoticeLevel::Warn, format!("Model drop cancelled: {reason}"));
+        }
+    }
+
+    fn finish_drop(&mut self) {
+        let tab = self.active_tab_id();
+        let Some(game) = self.viewport_game.as_mut() else {
+            return;
+        };
+        let sight = &mut game.sight;
+        let Some(pending) = &sight.drop_model else {
+            return;
+        };
+        if tab != Some(pending.tab) {
+            self.cancel_drop("the active scene changed");
+            return;
+        }
+        if pending.since.elapsed() >= Duration::from_secs(2) {
+            self.cancel_drop("no answer from the game within 2 seconds");
+            return;
+        }
+        let Some(places) = sight.drop_places.take() else {
+            return;
+        };
+        let Some(drop) = sight.drop_model.take() else {
+            return;
+        };
+        let positions = places.into_iter().collect();
+        self.drop_model(
+            &drop.path,
+            &drop.ray,
+            drop.eye,
+            drop.alignment,
+            Some(&positions),
+        );
     }
 
     /// Selects what `pick` hits of the entities at the places of the game.
