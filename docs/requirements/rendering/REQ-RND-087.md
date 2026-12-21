@@ -48,16 +48,20 @@ The reference of a test is the same scene without the decal, in which each surfa
 11. Where a surface in the box has a step in depth, for example a box that stands on a floor with a decal over both, the reference bakes the decal into the floor and into the top of the box. Of the pixels within one pixel of the edge of the step, at most 1 % differ, as in criterion 10. No line of another level of the texture's mipmaps, or of another part of the texture, shows along the step.
 12. A floor of polished metal next to a wall with a decal mirrors the decal where the reference mirrors it. This is tested twice, each path alone: once with reflections on the screen and no reflection probe, and once with a reflection probe around the scene and reflections on the screen off. The region of each test is the pixels of the floor where it mirrors the inner half of the decal's footprint. The test fails if the region is empty. In each channel, the mean over the region differs from that of the reference by at most 10 % of the reference's mean. A channel whose mean in the reference is below 1 % of the largest channel's mean is compared in absolute terms instead: at most 1 % of the largest channel's mean. The decal's colour differs from the wall's own by more than these limits, so a path that does not show the decal fails. The captures of reflection probes show decals as the camera does (REQ-RND-060).
 13. With temporal anti-aliasing on, the scene and its reference are drawn over the same path of the camera, frame by frame from the same first frame. In each frame, at most 1 % of the pixels in the mask differ.
-14. A decal that is moved, turned, scaled or changed is drawn at its new place, or with its new values, in the next frame. The trail is the share of the pixels that the decal covered before the move and not after it which, in each of the frames after the move, differ from the picture without the decal. It is measured with temporal anti-aliasing on, and it stays within the limit of the study (Notes).
+14. A decal that is moved, turned, scaled or changed is drawn at its new place, or with its new values, in the next frame. The trail is measured at 1920 × 1080 with temporal anti-aliasing on, with the camera still and with the camera moving, over the 16 frames after the move, each against the same frame of the same path without the decal. Of the pixels that the decal covered before the move and not after it, those within 2 pixels of what it covers after the move are its edge and are not counted. In each of the 16 frames, none of the other pixels differs, by more than 8 of 255 in any channel, from the picture without the decal (`devlog/research/study-decals.md`, limit 5).
 
 **Outside the box** (GPU)
 
 15. With ambient occlusion, reflections on the screen, temporal anti-aliasing and bloom off, no reflection probe, `IndirectLight::SkyOnly` and a fixed exposure, every pixel whose surface point lies outside the box is equal, byte for byte, to the same pixel without the decal.
 16. With `Surface::None`, no decal is drawn.
 
+**Against the path tracer** (GPU)
+
+17. For the fixtures of criteria 10 and 12, the picture with the decal and the picture of its reference (the decal baked into the textures) are each compared with the path-traced picture of the reference scene (REQ-RND-019). Over the mask, the mean FLIP of the picture with the decal is at most 0.01 above that of the reference picture. The difference from the path tracer is recorded, not a pass mark (ADR-0007, decision 2); the limit only checks that the decal adds none of its own (`devlog/research/study-decals.md`, limit 6).
+
 ## Verification
 
-Picture tests on the GPU, named `req_rnd_087_*`, in a new file, `crates/vibe-engine/tests/render_features/decals.rs`, for criteria 5 to 16. Each test writes the textures of its reference as criteria 10 to 13 describe them. The comparison with a mask and every channel is a new function of the tests: `changed_pixels` in `crates/vibe-engine/tests/render_features/common.rs` counts only the green channel and has no mask.
+Picture tests on the GPU, named `req_rnd_087_*`, in a new file, `crates/vibe-engine/tests/render_features/decals.rs`, for criteria 5 to 16. Criterion 17 with the comparison of REQ-RND-019 (`tools/reference`). Each test writes the textures of its reference as criteria 10 to 13 describe them. The comparison with a mask and every channel is a new function of the tests: `changed_pixels` in `crates/vibe-engine/tests/render_features/common.rs` counts only the green channel and has no mask.
 
 Unit tests without a GPU for criteria 1 to 5: the box, the texture coordinates, the reading of the textures and values, the channels that are changed, and the coverage at points of the box.
 
@@ -70,13 +74,7 @@ Unit tests without a GPU for criteria 1 to 5: the box, the texture coordinates, 
 
 The way a decal's normal is blended with that of the surface is part of the same study (Barré-Brisebois and Hill, "Blending in Detail", 2012). So are the lines along steps in depth that criterion 11 forbids (Wronski, "Fixing screen-space deferred decals", 2015).
 
-**Limits that the study sets.** ADR-0007 asks that limits of quality, stability in motion, time and memory come from published work and shipped engines, before the code. These are not set here:
-
-- the limit of quality: the difference of a decal from the path-traced reference of the same scene (ADR-0007, decision 2);
-- the limit of the trail of criterion 14;
-- the time and the memory of REQ-RND-088.
-
-The study proposes them and changes these requirements to name them. The requirements stay `Proposed` until then, and the code begins only when the maintainer has accepted them with the limits (ADR-0005, ADR-0007). The tolerance of criteria 10, 11 and 13 checks that the decal is painted into the material as stated. It is not a limit of quality, and the study does not loosen it.
+**Limits from the study.** ADR-0007 asks that limits of quality, stability in motion, time and memory come from published work and shipped engines, before the code. The study of #818 (`devlog/research/study-decals.md`) proposes them: the trail of criterion 14, the difference from the path tracer of criterion 17, and the time and memory of REQ-RND-088. It proposes decals read in the surface shader from the lists of the blocks of the view, over boxes drawn after the surfaces; the decision record makes the choice. The requirements stay `Proposed`, and the code begins only when the maintainer has accepted them with the limits (ADR-0005, ADR-0007). The tolerance of criteria 10, 11 and 13 checks that the decal is painted into the material as stated. It is not a limit of quality, and the study does not loosen it.
 
 **Indirect light.** The probes measure the bounced light with rays against the materials of the scene (REQ-RND-080), without decals. A large decal of another colour therefore does not change the bounced light. That is why the tests use `IndirectLight::SkyOnly`. Decals in the rays of the probes are not part of this requirement.
 

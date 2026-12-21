@@ -31,8 +31,11 @@ A view here is one that draws solid surfaces with their materials: the camera, a
 
    The statistic is the difference between the medians of B and of A, from 300 frames of each, drawn frame by frame in turn after a warm-up. It is taken in 8 rounds. The margin is the largest such difference, in absolute value, of 8 rounds of A against a second renderer of A itself, in the same run. The null is that B costs what A costs. Criterion 3 holds when the median of the 8 differences of B against A is no larger than the margin.
 4. Up to 1,000 decals in a view are all drawn. (GPU) A test with 1,000 decals in view shows each of them. With more than the renderer can take in a view, the decals that are drawn are chosen in a stated order, and the excess is written to the log once. A test with that number plus one shows which one is left out, and the log line.
-5. Measured on an Apple M5 at 2560 × 1440, the demo's level with decals added (Verification) adds at most the time per frame that the study sets, over the same level without them. The frames are measured whole by the clock, A against B as in criterion 3, with the camera still and with the camera moving along a fixed path. (GPU, time)
-6. The memory of decals stays within the limit that the study sets: for each decal, and for the data that the renderer keeps for the decals in view. The textures of their materials are counted with the other textures (REQ-RND-025), not here. (CPU: inspection of the sizes, and a unit test of the memory of one decal and of the largest list)
+5. The demo's level with decals added (Verification) adds at most this time per frame over the same level without them. The frames are measured whole by the clock, A against B as in criterion 3, with the camera still and with the camera moving along a fixed path. (GPU, time)
+   - on an NVIDIA GeForce RTX 2080 SUPER (Vulkan): 0.25 ms at 1920 × 1080 and 1.0 ms at 3840 × 2160;
+   - on an Apple M5 at 2560 × 1440: open, until the study measures it on the Mac.
+6. The pass that draws the solid surfaces of the corridor of the study (`devlog/research/study-decals.md`, section 3), with its level set of decals, takes at most 0.2 ms longer at 1920 × 1080 and 0.8 ms longer at 3840 × 2160 than the same pass without decals, on the RTX 2080 SUPER. The pass time runs from the timestamp at the start of the pass to the one at its end. The statistic is the median of the differences paired within each frame, from 400 frames after 40 of warm-up, the two ways drawn in each frame in turns. With `Surface::Forward` the pass is the forward pass of the solid surfaces. (GPU, time)
+7. The memory of decals stays within these limits: at most 160 bytes on the GPU for each decal in view, and with 1,000 decals in view at most 256 KiB for all that the renderer keeps for them on the GPU (their rows and lists). No target of the surfaces is copied for decals. The textures of their materials are counted with the other textures (REQ-RND-025), not here. (CPU: inspection of the sizes, and a unit test of the memory of one decal and of the largest list)
 
 ## Verification
 
@@ -40,17 +43,18 @@ A view here is one that draws solid surfaces with their materials: the camera, a
 |---|---|
 | 1 | `scripts/same_pictures.sh`, which compares the pictures of `vibe-benchmark pictures`, and a test `req_rnd_088_a_scene_without_a_decal_has_no_decal_pass` in `crates/vibe-engine/tests/render_features/decals.rs` for the frame |
 | 2 | A test `req_rnd_088_a_still_scene_with_decals_creates_no_gpu_objects`, with the counters of REQ-RND-035 |
-| 3, 5 | Measured with `vibe-benchmark` on the M5. The rounds, the medians and the margin go into the notes of this file |
+| 3, 5 | Measured with `vibe-benchmark` on the RTX 2080 SUPER, and on the M5 once its limit is set. The rounds, the medians and the margin go into the notes of this file |
 | 4 | Tests `req_rnd_088_a_thousand_decals_in_view_are_all_drawn` and `req_rnd_088_more_decals_than_the_limit_are_chosen_and_reported` |
-| 6 | Inspection of the sizes, and unit tests of the memory |
+| 6 | A pass-time measurement of the corridor of the study, ported to the engine, with the timestamps of the passes, deferred and forward |
+| 7 | Inspection of the sizes, and unit tests of the memory |
 
-The scene of criterion 5 is part of the study: the level of the demo, with decals placed as a level of a shipped game places them, at the base of walls, under lamps and along paths. The study states the number of decals, how much of the screen they cover, and the path of the camera.
+The scene of criterion 5 is the level of the demo, with decals placed as the level set of the study places them: dirt at the base of the walls every 3 m, stains on the floor, wear along the walk and cracks on the walls, about 100 in view, covering 8 to 12% of the surface pixels at the start of the path, about one decal on each covered pixel. The path of the camera is the demo's own walk through the level; the pull request that adds the decals names it.
 
 ## Notes
 
-The time of criterion 5, the memory of criterion 6, and the limits of quality and of the trail of REQ-RND-087 are set by the study. The requirement stays `Proposed` until the study supplies them and the maintainer accepts them. The code begins after that (ADR-0005, ADR-0007).
+The times of criteria 5 and 6 and the memory of criterion 7 come from the study of #818 (`devlog/research/study-decals.md`, section 5), as do the limits of quality and of the trail of REQ-RND-087. Its prototype's pass took 0.105 ms at 1920 × 1080 and 0.41 ms at 3840 × 2160 with the level set, and kept 144 bytes for each decal and 193 KB for 1,000 decals in view; the frame of criterion 5 is not measured until the demo has decals. The requirement stays `Proposed` until the maintainer accepts the limits. The code begins after that (ADR-0005, ADR-0007).
 
-The 1,000 decals in view of criterion 4 are an analogy with the target of 1,000 lights that reach the visible area (`docs/rendering/design.md`, "Targets"). They are not evidence of what a level of decals needs. The study counts the decals of shipped levels, and the maintainer may set another number with its limits.
+The 1,000 decals in view of criterion 4 are an analogy with the target of 1,000 lights that reach the visible area (`docs/rendering/design.md`, "Targets"). They are not evidence of what a level of decals needs. The study did not count the decals of shipped levels: no source it read gives such a count. The maintainer may set another number with its limits.
 
 The study also measures shipped engines with the same scene on the same machine. Their results are kept outside of this repository (ADR-0007, REQ-RND-015).
 
