@@ -77,7 +77,7 @@ pub enum CellState {
     /// ([`SceneSpawner::entities`](crate::scene::SceneSpawner::entities)).
     Loaded(SceneHandle),
     /// The cell could not be read or spawned. Nothing of it is in the running world, and
-    /// it is not tried again while the world is open.
+    /// it stays failed until [`Worlds::retry_cell`](super::Worlds::retry_cell) or close.
     Failed(Arc<SceneError>),
 }
 

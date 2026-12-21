@@ -127,6 +127,7 @@ impl Worlds {
                 self.reads.insert(read, (*request, Some(index)));
                 cell.part = Part::Reading(read);
             }
+            open.retry_pending = false;
             open.layers.iter_mut().for_each(|layer| layer.seen = true);
         }
     }

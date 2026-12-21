@@ -79,6 +79,8 @@ struct OpenWorld {
     /// none before the header is read, and none for a world that was opened from its text
     /// scene.
     cells: Vec<OpenCell>,
+    /// A failed cell was cleared since the last check, possibly in an off layer.
+    retry_pending: bool,
     /// The layers of the world, in the order of its header. Before the header is read,
     /// they are the layers that the request named.
     layers: Vec<Layer>,
@@ -121,7 +123,8 @@ struct OpenWorld {
 /// game changed in it is not kept.
 ///
 /// A cell that cannot be read or spawned is written to the log once. Its state is
-/// [`CellState::Failed`] until the world is closed, and the other cells are loaded.
+/// [`CellState::Failed`] until the game calls [`Worlds::retry_cell`] or closes the world.
+/// Other cells continue loading.
 ///
 /// **Layers.** An entity of a world puts itself and everything under it into a layer with
 /// the mark [`InLayer`](crate::scene::InLayer). A layer is off when its world is opened,
@@ -239,6 +242,8 @@ impl Worlds {
     /// The engine looks once in a frame, before the systems of the game. So a load point
     /// that a system moves counts from the next frame on. A layer that a system turned on
     /// counts at once: the world is not ready until the engine has looked at the layer.
+    /// Clearing a failure with [`Worlds::retry_cell`] also waits for the next check,
+    /// even if the layer is off.
     #[must_use]
     pub fn is_ready(&self, world: WorldRequest) -> bool {
         let Some(open) = self.open.get(&world) else {
@@ -246,7 +251,7 @@ impl Worlds {
         };
         let is_open = matches!(open.always_loaded, Part::Loaded(_));
         let is_loading = open.cells.iter().any(|cell| cell.part.is_loading());
-        is_open && !is_loading && !open.has_unseen_layer()
+        is_open && !open.retry_pending && !is_loading && !open.has_unseen_layer()
     }
 
     /// Starts to open a world. From a pack, its header and its always loaded part are
@@ -262,6 +267,7 @@ impl Worlds {
             name: scene.to_string_lossy().into_owned(),
             always_loaded: Part::NotLoaded,
             cells: Vec::new(),
+            retry_pending: false,
             layers: on.into_iter().map(Layer::on).collect(),
             text: None,
         };

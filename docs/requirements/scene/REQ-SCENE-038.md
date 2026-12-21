@@ -79,9 +79,11 @@ Turning a layer to what it is changes nothing: the state stays `Loaded`, and not
 
 **A game without a pack** opens the world from its text scene, without the content of its layers (`SceneSpawner::spawn_without_layers_reporting`). The names of the layers are those that the marks of the scene name (`SceneSpawner::layers_of`). The engine keeps the text scene of a world that has layers. A layer that is on is spawned whole, as a spawn of its own, in the frame in which the engine comes to it (`SceneSpawner::spawn_layer_reporting`), and a layer that is off is removed in that frame. Load points have no effect, and `layer_cells` is empty.
 
+For a packed world, `Worlds::retry_cell(request, cell, Some(name))` clears one failure in the named layer ([REQ-SCENE-052](REQ-SCENE-052.md)). Until the next cell check the world is not ready and that layer reports `Loading` if enabled or `Off` otherwise. See `req_scene_052_only_the_named_content` and `req_scene_052_off_layer` in `crates/vibe-engine/tests/world_retry.rs`.
+
 **Limits.**
 
-- A cell of a layer that failed is not tried again while the world is open, also when the layer is turned off and on. The same holds for a layer of a text scene that could not be spawned. Its `LayerState` is `Loaded`: nothing of it is on its way.
+- Turning a layer off and on does not clear a failed cell. A failed layer of a text scene cannot be retried while the world is open. Its `LayerState` is `Loaded`: nothing of it is on its way.
 - A world that is opened from its text scene expands the instances of the scene again each time a layer is spawned. The scene is in memory while the world is open. This is for development: a game that is shipped has a pack.
 - A text scene is not checked as the build checks a world (REQ-SCENE-035, "Limits"). A mark of a layer under a mark of another layer gives the entity to the layer of the nearest mark, and that layer cannot be spawned while the layer over it is off.
 - In each frame every cell of the header is looked at, also the cells of layers that are off.

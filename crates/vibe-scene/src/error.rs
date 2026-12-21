@@ -110,9 +110,9 @@ pub enum SceneError {
         layer: String,
     },
 
-    /// A game named a layer of a world that is not open (REQ-SCENE-038): a layer is
-    /// turned on and off, and read, in an open world.
-    #[error("The world is not open, so it has no layer to turn on, to turn off or to read")]
+    /// A game asked about a layer, changed it or requested a cell retry in a world
+    /// that is not open (REQ-SCENE-038, REQ-SCENE-052).
+    #[error("The world is not open")]
     WorldNotOpen,
 
     /// Two entities of a scene have the same id.
