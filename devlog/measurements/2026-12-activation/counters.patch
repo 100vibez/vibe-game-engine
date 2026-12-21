@@ -1,0 +1,93 @@
+--- a/crates/vibe-renderer/src/work.rs
++++ b/crates/vibe-renderer/src/work.rs
+@@ -89,6 +89,17 @@
+     static CURRENT: RefCell<Option<WorkCounter>> = const { RefCell::new(None) };
+ }
+
++thread_local! {
++    pub static LAYERS: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
++    pub static CANDIDATES: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
++}
++
++pub fn draws() -> u64 {
++    let mut draws = 0;
++    count(|totals| draws = totals.draw_calls.load(Ordering::Relaxed));
++    draws
++}
++
+ impl WorkCounter {
+     /// Creates a counter with nothing counted.
+     #[must_use]
+--- a/crates/vibe-renderer/src/pass/local_shadow_pass.rs
++++ b/crates/vibe-renderer/src/pass/local_shadow_pass.rs
+@@ -146,8 +146,10 @@
+                 occlusion_query_set: None,
+                 multiview_mask: None,
+             });
++            let before = crate::work::draws();
+             self.pipeline
+                 .draw(&mut pass, &table, &list, light, &self.untextured);
++            crate::work::LAYERS.with_borrow_mut(|out| out.push(crate::work::draws() - before));
+         }
+         Ok(())
+     }
+--- a/crates/vibe-renderer/src/local_shadows.rs
++++ b/crates/vibe-renderer/src/local_shadows.rs
+@@ -97,6 +97,11 @@
+
+     let mut matrices = Vec::new();
+     for (position, caster) in casters {
++        let candidate = match &caster {
++            Caster::Point(i) => *i,
++            Caster::Spot(i) => point_lights.len() + *i,
++        };
++        crate::work::CANDIDATES.with_borrow_mut(|out| out.push(candidate));
+         let first_layer = (matrices.len() + 1) as f32;
+         let free = MAX_LOCAL_SHADOW_LAYERS - matrices.len();
+         match caster {
+--- a/crates/vibe-engine/src/render/mod.rs
++++ b/crates/vibe-engine/src/render/mod.rs
+@@ -3,6 +3,8 @@
+ //! This module provides the main rendering integration between vibe-engine's ECS
+ //! and vibe-renderer's render graph pipeline.
+
++#[cfg(test)]
++mod lamp_work;
+ mod asset_paths;
+ mod camera_controls;
+ mod camera_view;
+--- a/crates/vibe-engine/src/render/extraction.rs
++++ b/crates/vibe-engine/src/render/extraction.rs
+@@ -112,6 +112,8 @@
+ ) -> Vec<(Vec3, L)> {
+     let mut query = world.query_filtered::<(Entity, &L), (With<Transform>, Active)>();
+     let mut active: Vec<_> = query.iter(world).collect();
++    #[cfg(test)]
++    super::lamp_work::VISITS.with_borrow_mut(|out| out.extend(active.iter().map(|x| x.0)));
+     active.sort_unstable_by_key(|(entity, _)| *entity);
+     active
+         .into_iter()
+--- a/crates/vibe-engine/src/render/scene_renderer.rs
++++ b/crates/vibe-engine/src/render/scene_renderer.rs
+@@ -196,6 +196,8 @@
+         measure: bool,
+     ) -> Result<Vec<PassTime>, String> {
+         let scene_data = self.read_world();
++        #[cfg(test)]
++        super::lamp_work::READ.set(scene_data.read_time.as_nanos());
+         let stores = Stores::of(&self.world);
+         let times = self
+             .state
+--- a/crates/vibe-engine/src/render/extraction/buffers.rs
++++ b/crates/vibe-engine/src/render/extraction/buffers.rs
+@@ -90,6 +90,10 @@
+         self.sky.write(gpu, contents.sky());
+         self.lighting.write(gpu, contents.lighting());
+         self.lamp_lists.write(gpu, contents.lists());
++        #[cfg(test)]
++        super::super::lamp_work::buffers(
++            contents.lamps(), &contents.lists, self.lamps.written != contents.lamps(),
++        );
+         self.lamps.write(gpu, contents.lamps());
+         self.fog.write(gpu, contents.fog());
+         self.contact_shadow.write(gpu, contents.contact_shadow());

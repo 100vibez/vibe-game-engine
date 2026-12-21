@@ -53,6 +53,9 @@ pub(super) fn find_drawn_places(world: &mut World) {
     let part = fixed.map_or(1.0, FixedTime::interpolation);
     let mut open = Vec::new();
     for entity in poses.entities() {
+        if !world.is_active(entity) {
+            continue;
+        }
         if let Some(shift) = shift_of(world, poses, entity, part) {
             open.push(entity);
             place_with_children((world, poses), &mut open, &shift, &mut places);
@@ -106,7 +109,9 @@ fn place_with_children(
         };
         open.extend(children.iter().copied().filter(|&child| {
             let parent = world.get::<Parent>(child);
-            parent.is_some_and(|parent| parent.0 == entity) && !poses.contains(child)
+            parent.is_some_and(|parent| parent.0 == entity)
+                && world.is_active(child)
+                && !poses.contains(child)
         }));
     }
 }

@@ -86,7 +86,7 @@ fn hold_the_sounds_of_the_level(mut holds: ResMut<AssetHolds>, mut names: ResMut
 | `max_distance` | 500 | The distance in metres from which the sound is not heard |
 | `seed` | none | For a `.vsound` file: the seed of every play, so that each play is the same. Without it each play gets a new seed |
 | `priority` | 0 | Which sounds keep their voices when more play than the output has ([below](#how-many-sounds-play-at-once)): a higher one keeps its voice. Negative values give way first |
-| `despawned_when_ended` | no | Whether the engine despawns the entity, with every entity under it, one frame after a play has ended ([below](#when-a-sound-has-ended)) |
+| `despawned_when_ended` | no | Whether the engine despawns the entity, with every entity under it, after a full active update following the end of a play ([below](#when-a-sound-has-ended)) |
 
 `AudioSource::new` and the methods `in_group`, `with_volume`, `with_pitch`, `looping`, `streaming`, `not_spatial`, `without_autoplay`, `with_distances`, `with_rolloff`, `with_seed`, `with_priority` and `despawning_when_ended` build a source.
 
@@ -117,13 +117,17 @@ fn open_doors(keys: Res<Keyboard>, mut doors: Query<&mut AudioSource, With<Door>
 | `NoOutput` | found no sound output, so nothing played |
 | `Failed` | named a file that could not be loaded or decoded, or no file |
 | `Refused` | did not start: the output had no voice for it |
-| `Displaced` | gave its voice to another sound and faded out |
+| `Displaced` | gave its voice to another sound, fading out if audible |
 | `LoopRanOut` | was looped, and its samples ran out |
 | `Stopped` | was stopped by the game, while it played, was paused or waited to be loaded |
 
 The engine sees the end in the frame in which the sound has run out, after the systems of the game. The end stays until the next `play`, or until the source is removed or replaced. A pause, a loop that starts again and a sound that waits to be loaded have not ended. `None` is a sound that plays, is paused, waits or never played.
 
-A source with `despawned_when_ended` has its entity despawned one frame after the end, in any way, so the systems of the game read the end in that frame first. A `play` in that frame keeps the entity. Each play takes the setting that the source has when it starts. A temporary effect then needs no timer of its own:
+With `despawned_when_ended`, the game has one full active Update to read the outcome before the engine removes the entity. A `play` in that frame keeps it.
+
+Turning off the source or a parent suspends playback without ending it. A suspended voice still counts toward the limit. If another sound takes its place, the result is `Displaced`. Removal waits until the source returns and the game has had a full Update to read the result. A replay requested while off cancels the old removal on return.
+
+Each play takes the setting that the source has when it starts. A temporary effect then needs no timer of its own:
 
 ```rust,no_run
 use vibe_engine::prelude::*;

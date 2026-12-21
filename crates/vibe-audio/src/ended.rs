@@ -22,7 +22,7 @@ pub enum SoundEnd {
     /// The limit on voices did not let the sound start
     /// ([`AudioSettings::max_voices`](crate::AudioSettings::max_voices)).
     Refused,
-    /// The sound gave its voice to another one and faded out.
+    /// The sound gave its voice to another one, fading out if audible.
     Displaced,
     /// A looped sound ran out of samples.
     LoopRanOut,
@@ -92,14 +92,23 @@ impl Ends {
         self.despawn.retain(|entity| has_source(*entity));
     }
 
+    /// Before Input the counter still names the previous Derive. Treat a
+    /// retained end as observed in the returning frame's Derive so the game
+    /// gets a full Update before cleanup, even after a one-frame suspension.
+    pub(crate) fn returned(&mut self, entity: Entity) {
+        if let Some(ended) = self.ended.get_mut(&entity) {
+            ended.frame = self.frame + 1;
+        }
+    }
+
     /// The entities to take away now: their play ended in an earlier run, and takes them
     /// away. They are forgotten.
-    pub(crate) fn take_due(&mut self) -> Vec<Entity> {
+    pub(crate) fn take_due(&mut self, active: impl Fn(Entity) -> bool) -> Vec<Entity> {
         let frame = self.frame;
         let mut due: Vec<Entity> = self
             .ended
             .iter()
-            .filter(|(_, ended)| ended.despawn && ended.frame < frame)
+            .filter(|(entity, ended)| ended.despawn && ended.frame < frame && active(**entity))
             .map(|(entity, _)| *entity)
             .collect();
         due.sort_unstable();
@@ -128,12 +137,12 @@ mod tests {
         ends.end(taken, SoundEnd::Finished);
         assert_eq!(ends.of(taken), Some(SoundEnd::Refused));
         assert!(
-            ends.take_due().is_empty(),
+            ends.take_due(|_| true).is_empty(),
             "not in the run that saw the end"
         );
 
         ends.next_frame();
-        assert_eq!(ends.take_due(), [taken]);
+        assert_eq!(ends.take_due(|_| true), [taken]);
         assert_eq!(
             (ends.of(kept), ends.of(taken)),
             (Some(SoundEnd::Stopped), None)
