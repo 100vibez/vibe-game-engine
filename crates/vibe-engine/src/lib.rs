@@ -214,7 +214,7 @@ pub mod prelude {
     // ===== AUDIO =====
     pub use crate::audio::{
         AudioGroup, AudioListener, AudioOutput, AudioPlugin, AudioSettings, AudioSource,
-        AudioVolumes, Sound, StreamedSound, Surface, SurfaceSounds,
+        AudioVolumes, Sound, SoundEnd, StreamedSound, Surface, SurfaceSounds,
     };
 
     // ===== CONVENIENCE =====

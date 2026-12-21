@@ -32,6 +32,7 @@
       "name": "AudioSource",
       "default": {
         "autoplay": true,
+        "despawned_when_ended": false,
         "group": "Effects",
         "looped": false,
         "max_distance": 500.0,
