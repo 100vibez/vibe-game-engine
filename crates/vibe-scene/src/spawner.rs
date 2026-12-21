@@ -10,7 +10,7 @@ use crate::{
     ComponentRegistry, EntityData, SceneDocument, SceneError, SceneHandle, SceneSources,
     SpawnProblem, SpawnWarning, Tags,
 };
-pub(crate) use entities::{spawn_entities, spawn_entities_of_part};
+pub(crate) use entities::{spawn_entities, spawn_entities_of_part, spawn_entities_staged};
 use std::borrow::Cow;
 use std::collections::HashSet;
 use uuid::Uuid;

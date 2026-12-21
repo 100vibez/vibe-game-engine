@@ -82,6 +82,7 @@ pub use game::{
     ProjectPacksReport, SceneSource, BUILD_PACKS, RENDERING_FILE, REPORT_SHOWN, SHOWN_LINE,
     START_SCENE, WRITE_COMPONENT_TYPES,
 };
+pub use open_worlds::Staged;
 pub use open_worlds::{
     CellState, LayerState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds,
 };

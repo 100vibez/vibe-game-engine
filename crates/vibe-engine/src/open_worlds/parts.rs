@@ -8,7 +8,9 @@ use std::sync::Arc;
 use vibe_core::ecs::World;
 
 use super::reading::ReadId;
-use crate::scene::{RuntimeEntity, SceneError, SceneHandle, SceneSpawner};
+use uuid::Uuid;
+
+use crate::scene::{EntityIdMap, RuntimeEntity, SceneError, SceneHandle, SceneSpawner};
 
 /// How far a part of a world is, or a scene that is loaded in the background.
 pub(super) enum Part {
@@ -53,18 +55,33 @@ impl Part {
     /// What a unit could not use is written to the log, for the `kind`, `World` or
     /// `Scene`, with the name `name`.
     pub fn put_next(&mut self, world: &mut World, kind: &str, name: &str) {
+        self.put_next_into(world, kind, name, None);
+    }
+
+    /// Puts the next unit as [`Part::put_next`] does; with `staged`, its ids go into that map
+    /// and not into the map of the world (ADR-0166, decision 3). Gives the ids of the
+    /// entities of the unit with the id of their parent, if any, when it was put.
+    pub fn put_next_into(
+        &mut self,
+        world: &mut World,
+        kind: &str,
+        name: &str,
+        staged: Option<&mut EntityIdMap>,
+    ) -> Vec<(Uuid, Option<Uuid>)> {
         let Self::Putting(units) = self else {
-            return;
+            return Vec::new();
         };
-        // A part without an entity is a spawn without one.
         let unit = units.waiting.pop_front().unwrap_or_default();
-        let put = SceneSpawner::spawn_runtime_unit_reporting(world, units.spawn, &unit);
+        let put = match staged {
+            Some(ids) => SceneSpawner::spawn_runtime_unit_staged(world, units.spawn, &unit, ids),
+            None => SceneSpawner::spawn_runtime_unit_reporting(world, units.spawn, &unit),
+        };
         let (spawn, warnings) = match put {
             Ok(put) => put,
             Err(error) => {
                 self.remove(world);
                 *self = Self::Failed(Arc::new(error));
-                return;
+                return Vec::new();
             }
         };
         units.spawn = Some(spawn);
@@ -74,6 +91,9 @@ impl Part {
         for warning in &warnings {
             log::warn!("{kind} '{name}': {warning}");
         }
+        unit.iter()
+            .map(|entity| (entity.id, entity.parent))
+            .collect()
     }
 
     /// Takes the part out of the running world: what is there of it is removed, and what

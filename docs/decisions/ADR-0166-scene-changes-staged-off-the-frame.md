@@ -50,13 +50,18 @@ handed over once, complete, with its first playable picture holding every essent
    the change will remove, so Restart and a title that shares the ids of a level are accepted.
    An id that would still clash after the removal (an entity made in code, a scene asked for
    after the change, an open world) fails the change as criterion 8 says.
-4. **Handover waits for the essential assets.** After its last unit is put, a change is
-   `Loading` until no staged entity has the waiting mark of REQ-ASSET-007, except entities under
-   a branch that the scene marks as optional (`OptionalOnArrival`: far cells that may stream).
-   An asset that failed fails the change with its path. Then, in one step in `Input` before the
-   systems of the game: the old scenes are removed, the staged ids enter `EntityIdMap`, the
-   `Staged` marks are removed and the staged roots are turned on, the settings of the scene
-   become resources, and the request is `Loaded`. No frame has both scenes active or neither.
+4. **Handover waits for the essential assets, then takes two frame boundaries.** After its
+   last unit is put, a change is `Loading` until no staged entity has the mark
+   `WaitingForAssets` of REQ-ASSET-007. Marks are set after `Input`, so this is checked from
+   the next frame on. The parts that may arrive later are the cells of an open world, which
+   stream as before and are not part of the scene. An asset that failed fails the change with
+   its path. Then, in `Input` of frame N, the staged roots are asked to be on
+   (`World::set_active`), which takes effect at the boundary before the next `Input`
+   (REQ-CORE-028, criterion 1). In `Input` of frame N + 1, before the systems of the game: the
+   old scenes are removed, the staged ids enter `EntityIdMap`, the `Staged` marks are removed,
+   the settings of the scene become resources, and the request is `Loaded`. Frame N draws and
+   simulates the old scene alone; frame N + 1 the new one alone. A clash of ids with what
+   survives the change is checked in frame N, before anything is turned on.
 5. **Cancellation and failure.** `Scenes::remove` of a pending change, a later change, or a
    failed read drops it: staged entities are despawned, its id map is discarded, and a result
    that the reader sends later for it is ignored. The read itself is not interrupted; the reader
@@ -81,7 +86,8 @@ still appears unit by unit, as REQ-SCENE-044 has it.
   for ids that survive its handover.
 - REQ-SCENE-045 criterion 10: no source is read in the frame for a background load or change; a
   scene without a pack is read and built on the reader thread.
-- REQ-SCENE-045 criterion 4 gains the wait for essential assets (decision 4).
+- REQ-SCENE-045 criterion 4 gains the wait for essential assets and the activation at the
+  boundary between the two frames of the handover (decision 4).
 
 ## Options not taken
 
@@ -108,6 +114,7 @@ still appears unit by unit, as REQ-SCENE-044 has it.
   unfiltered queries see them. The demo freezes its gameplay instead.
 - `ComponentRegistry` is cloned once per background request.
 - The reader thread is one: a slow read delays the next one. Cells of open worlds share it.
-- A scene author marks optional branches; without the mark every asset is essential, and a
-  missing far asset delays the handover.
+- Every asset of the scene is essential: a slow far asset delays the handover. A level that
+  wants parts to stream puts them in cells of an open world.
+- The handover takes one frame more than a handover without activation.
 - Restart and the title share ids with the level they replace, which was refused before.

@@ -21,6 +21,7 @@
 use serde::{de::DeserializeOwned, Serialize};
 use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use vibe_core::ecs::{Component, Entity, World};
 
 use crate::component_types::ComponentType;
@@ -42,15 +43,24 @@ pub type ComponentSpawner =
     Box<dyn Fn(&mut World, Entity, &serde_json::Value) -> Result<(), String> + Send + Sync>;
 
 /// Type-erased function that serializes a component of an entity of a world.
+/// A spawner as the registry keeps it.
+type SharedSpawner =
+    Arc<dyn Fn(&mut World, Entity, &serde_json::Value) -> Result<(), String> + Send + Sync>;
+
+/// A serializer as the registry keeps it.
+type SharedSerializer = Arc<dyn Fn(&World, Entity) -> Option<serde_json::Value> + Send + Sync>;
+
 pub type ComponentSerializer =
     Box<dyn Fn(&World, Entity) -> Option<serde_json::Value> + Send + Sync>;
 
-/// Information about a registered component type.
+/// Information about a registered component type. Its functions are shared, so a copy of
+/// the registry is cheap (ADR-0166, decision 1).
+#[derive(Clone)]
 struct ComponentInfo {
     /// Function to spawn this component onto an entity from JSON data.
-    spawner: ComponentSpawner,
+    spawner: SharedSpawner,
     /// Function to serialize this component from an entity.
-    serializer: Option<ComponentSerializer>,
+    serializer: Option<SharedSerializer>,
     /// Takes the component from an entity, when the type is known (ADR-0120).
     remover: Option<fn(&mut World, Entity)>,
     /// The Rust type ID for this component.
@@ -75,7 +85,7 @@ struct ComponentInfo {
 ///
 /// Allows registering component types that can be serialized to/from scene files
 /// and spawned onto ECS entities.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct ComponentRegistry {
     /// Spawners keyed by component name.
     components: HashMap<String, ComponentInfo>,
@@ -183,8 +193,8 @@ impl ComponentRegistry {
         });
 
         let info = ComponentInfo {
-            spawner,
-            serializer: Some(serializer),
+            spawner: Arc::from(spawner),
+            serializer: Some(Arc::from(serializer)),
             remover: Some(edit::remove::<T>),
             type_id,
             unknown_fields: Some(unknown_fields::<T>),
@@ -214,7 +224,7 @@ impl ComponentRegistry {
             Ok(())
         });
         if let Some(info) = self.components.get_mut(name) {
-            info.spawner = spawner;
+            info.spawner = Arc::from(spawner);
             info.codec = Some(Codec::of(read_with_defaults::<T>));
             info.read_any = Some(extent::read_any(read_with_defaults::<T>));
         }
@@ -247,7 +257,7 @@ impl ComponentRegistry {
         let name_string = name.to_string();
 
         let info = ComponentInfo {
-            spawner: Box::new(spawner_fn),
+            spawner: Arc::new(spawner_fn),
             serializer: None,
             remover: None,
             type_id,

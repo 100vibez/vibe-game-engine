@@ -26,6 +26,19 @@ impl Scenes {
         true
     }
 
+    /// The spawns of the scenes that a change asked for as `request` removes at its
+    /// handover: those loaded or draining that were asked for before it.
+    pub(crate) fn replaced_by(
+        &self,
+        request: SceneRequest,
+    ) -> impl Iterator<Item = SceneHandle> + '_ {
+        let before = self.replacing().into_iter().filter(move |id| *id < request);
+        before.filter_map(|id| match self.state(id) {
+            SceneState::Loaded(handle) | SceneState::Removing(handle) => Some(handle),
+            _ => None,
+        })
+    }
+
     pub(super) fn replacing(&self) -> Vec<SceneRequest> {
         let mut loaded = self.loaded();
         loaded.extend(self.draining().map(|(id, _)| id));

@@ -9,6 +9,8 @@ mod loading;
 mod parts;
 mod reading;
 mod removal;
+mod staging;
+mod text;
 pub(crate) use removal::queue_scene;
 
 use std::collections::{BTreeMap, HashMap};
@@ -25,11 +27,15 @@ use crate::scenes::{do_scene_requests, SceneRequest};
 use cells::OpenCell;
 pub use cells::{CellState, LoadPoint, WorldLoadSettings};
 use in_background::SceneOnItsWay;
-pub(crate) use in_background::{drop_from_background, in_background, load_in_background};
+pub(crate) use in_background::{
+    drop_from_background, in_background, load_in_background, load_text_in_background,
+};
 pub use layers::LayerState;
 use layers::{Layer, LayersOfText};
 use parts::Part;
 use reading::{ReadId, Reader, What};
+pub use staging::Staged;
+pub(crate) use text::TextRead;
 
 /// One request to open a world. [`Worlds::open`] returns it, and [`Worlds::state`] says
 /// what became of it.
@@ -417,7 +423,11 @@ fn do_world_requests(world: &mut World) {
     } else {
         let open = worlds.open.values_mut();
         open.for_each(|open| open.keep_layers_of_text(world));
+        // Text scenes in the background are read on the thread too (ADR-0166).
+        worlds.take_what_was_read(world);
+        worlds.put_units(world, settings_of(world).budget);
     }
+    worlds.advance_staged(world);
     world.insert_resource(worlds);
 }
 

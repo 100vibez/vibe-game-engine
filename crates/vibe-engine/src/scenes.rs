@@ -7,12 +7,14 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use vibe_assets::{AssetPath, AssetRoot};
+use vibe_assets::{AssetPath, AssetReader, AssetRoot};
 use vibe_core::ecs::World;
 
 use crate::game::{read_scene, spawn_document, InitialSceneError, SceneSource};
 use crate::open_worlds::{drop_from_background, in_background, load_in_background};
+use crate::open_worlds::{load_text_in_background, TextRead};
 use crate::packed_scenes::{spawn_runtime_scene, PackedScenes};
+use crate::scene::{ComponentRegistry, SceneSources};
 use crate::scene::{RuntimeScene, SceneDocument, SceneError, SceneHandle, SceneSpawner};
 
 /// One request to load a scene. [`Scenes::load`] and [`Scenes::change_to`] return it, and
@@ -304,6 +306,11 @@ impl Scenes {
                 return;
             }
         }
+        let text = text_read(world, from.clone());
+        if load_text_in_background(world, request, name_of(&from), text, alone) {
+            self.states.insert(request, SceneState::Loading);
+            return;
+        }
         self.load_now(world, request, from, alone);
     }
 
@@ -450,5 +457,28 @@ pub(crate) fn load_initial_scene(world: &mut World) {
     let state = scenes.and_then(|scenes| Some(scenes.state(scenes.initial()?)));
     if let Some(SceneState::Failed(error)) = state {
         world.insert_resource(InitialSceneError { error });
+    }
+}
+
+/// What the reader thread needs to read a text scene: copies of the registry, the sources of
+/// instances and the reader of files that the world has now (ADR-0166, decision 1).
+fn text_read(world: &World, from: SceneSource) -> TextRead {
+    let registry = world.get_resource::<ComponentRegistry>().cloned();
+    let sources = world.get_resource::<SceneSources>().cloned();
+    let files = world.get_resource::<AssetReader>().cloned();
+    TextRead::new(
+        from,
+        registry.unwrap_or_else(ComponentRegistry::with_builtins),
+        sources.unwrap_or_default(),
+        files.unwrap_or_default(),
+    )
+}
+
+/// The name of a scene for the log.
+fn name_of(from: &SceneSource) -> String {
+    match from {
+        SceneSource::File(path) => path.display().to_string(),
+        SceneSource::Embedded(_) => "embedded scene".to_owned(),
+        SceneSource::Document(document) => document.name.clone(),
     }
 }
