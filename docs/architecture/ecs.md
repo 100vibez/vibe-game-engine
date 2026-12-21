@@ -296,7 +296,7 @@ filter to game systems that should skip them. The engine maintains
 `Inactive` itself. A suspended branch leaves the picture and physics
 queries. A held sound keeps its place unless displaced. A pressure
 plate must check whether its occupant is still active, since suspension
-sends no exit event. See [REQ-CORE-028](../requirements/core/REQ-CORE-028.md).
+sends no exit event.
 
 ### The world transform
 
