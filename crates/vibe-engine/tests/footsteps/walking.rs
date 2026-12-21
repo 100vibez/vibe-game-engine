@@ -254,3 +254,19 @@ fn req_audio_025_no_step_in_the_air() {
     );
     assert!(walked[air.end].1.iter().all(|step| step.landing));
 }
+
+/// A suspended character keeps the state that the controller wrote last, and takes no step
+/// until it is active again (REQ-CORE-028).
+#[test]
+fn a_suspended_character_takes_no_step() {
+    let (mut app, character) = on_a_floor(0.7);
+    walk(&mut app, character, Vec3::X * 1.4);
+    run(&mut app, 60);
+    let walked = taken_by(&app, character).len();
+    app.world_mut().set_active(character, false);
+    run(&mut app, 60);
+    assert_eq!(taken_by(&app, character).len(), walked, "suspended");
+    app.world_mut().set_active(character, true);
+    run(&mut app, 60);
+    assert_eq!(taken_by(&app, character).len(), walked + 2, "active again");
+}

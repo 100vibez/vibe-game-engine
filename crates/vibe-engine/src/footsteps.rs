@@ -13,7 +13,7 @@ mod gait;
 use glam::{Vec2, Vec3};
 use vibe_audio::synth::Step;
 use vibe_audio::{step_seed, StepDraw, StepSound, StepVoices, SurfaceSounds};
-use vibe_core::ecs::{Entity, EventWriter, OptionalRes, Query, Res, ResMut, SystemOrder};
+use vibe_core::ecs::{Active, Entity, EventWriter, OptionalRes, Query, Res, ResMut, SystemOrder};
 use vibe_core::{App, FixedTime, Phase, PhysicsSystems, Plugin, Transform};
 
 use crate::asset_handles::SurfaceAssets;
@@ -136,12 +136,15 @@ fn next_step(mut walks: ResMut<Walks>) {
 }
 
 fn walk_3d(
-    mut characters: Query<(
-        Entity,
-        &mut Footsteps,
-        &vibe_physics::CharacterState,
-        &Transform,
-    )>,
+    mut characters: Query<
+        (
+            Entity,
+            &mut Footsteps,
+            &vibe_physics::CharacterState,
+            &Transform,
+        ),
+        Active,
+    >,
     mut ground: Ground,
 ) {
     let length = ground.1.step().as_secs_f32();
@@ -164,12 +167,15 @@ fn walk_3d(
 
 #[cfg(feature = "physics-2d")]
 fn walk_2d(
-    mut characters: Query<(
-        Entity,
-        &mut Footsteps,
-        &vibe_physics_2d::CharacterState,
-        &Transform,
-    )>,
+    mut characters: Query<
+        (
+            Entity,
+            &mut Footsteps,
+            &vibe_physics_2d::CharacterState,
+            &Transform,
+        ),
+        Active,
+    >,
     mut ground: Ground,
 ) {
     let length = ground.1.step().as_secs_f32();

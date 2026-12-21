@@ -277,8 +277,14 @@ let engine = AudioSource::new("sounds/engine.ogg").looping().with_priority(10);
 | `.vsound`, the jump | 2,930 to 3,760 | 9.4 to 12 % | 1.0 to 1.3 ms |
 | Hit on wood, from its start, again and again | 2,580 to 3,540 | 8.2 to 11 % | 0.88 to 1.2 ms |
 | Hit on metal, its first 2 s, again and again | 6,360 to 7,610 | 20 to 24 % | 2.2 to 2.6 ms |
+| Step on gravel, at a walk of 1.4 m/s | 1,960 to 2,650 | 6.3 to 8.5 % | 0.67 to 0.90 ms |
+| Step on snow, at a walk of 1.4 m/s | 1,960 to 1,970 | 6.3 % | 0.67 ms |
+| Step on grass, at a walk of 1.4 m/s | 1,950 to 2,340 | 6.2 to 7.5 % | 0.66 to 0.80 ms |
+| Step on wood, at a walk of 1.4 m/s | 1,960 to 2,230 | 6.3 to 7.1 % | 0.67 to 0.76 ms |
 
-So 32 voices of the dearest kind take about a quarter of the time that a buffer allows on this machine, and 32 files about a twentieth: a processor three times slower still fills the buffer, with room for the scheduling of the system. 64 voices of hits on metal would take half. A game for fast machines sets more voices; one whose sound has gaps on a slow machine sets fewer, or a larger buffer. `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1` measures it again.
+So 32 voices of the dearest kind take about a quarter of the time that a buffer allows on this machine, and 32 files about a twentieth: a processor three times slower still fills the buffer, with room for the scheduling of the system. 64 voices of hits on metal would take half. The steps were measured on 2026-12-21, three runs with other work on the machine.
+
+**A step is computed on the game thread**, whole, when its voice starts, so the device thread only plays its samples, as it plays a file ([ADR-0162](../decisions/ADR-0162-footsteps-computed-on-the-game-thread.md)). Computing one step of about 0.35 s takes 0.79 to 0.93 ms on snow, 0.80 to 1.05 ms on gravel, 1.55 ms on wood and 1.63 to 1.85 ms on grass, measured with `processor_time_of_computing_a_step_on_the_game_thread` in the same file. A step that the limit does not admit is not computed. A game for fast machines sets more voices; one whose sound has gaps on a slow machine sets fewer, or a larger buffer. `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1` measures it again.
 
 ## The systems
 
@@ -505,6 +511,37 @@ fn spawn_crate(world: &mut World) {
 - **Quiet hits and the limit.** A hit more than 40 dB below the loudest hit released in the same step, as the listener hears them at the release, is dropped. The voices of hits count in `max_voices` at the priority `IMPACT_PRIORITY` (−1), below every source of the default priority, ranked by their level: the peak of the hit times the gain with which it is heard. They never take the voice of a source of the default priority; of themselves, the quietest gives way first.
 - **What a game can read.** The event `ImpactHit` says what was released in a step: the pair, the steps, the point, the speed and each voice. `AudioOutput::impacts` gives the hits whose voices play.
 
+## Footsteps
+
+A character of the controller that has `Footsteps` takes a step each time it has walked its stride on the ground, and lands on both feet after a fall ([REQ-AUDIO-025](../requirements/audio/REQ-AUDIO-025.md)). When the `Surface` of its ground has a `[steps]` table, each step is heard on that surface ([REQ-AUDIO-024](../requirements/audio/REQ-AUDIO-024.md), [REQ-AUDIO-026](../requirements/audio/REQ-AUDIO-026.md), [ADR-0162](../decisions/ADR-0162-footsteps-computed-on-the-game-thread.md)). `DefaultPlugins` has `FootstepsPlugin`; no other code of the game is needed:
+
+```rust,no_run
+use vibe_engine::physics::{CharacterController, CharacterMotion, Collider, RigidBodyType};
+use vibe_engine::prelude::*;
+use vibe_engine::Footsteps;
+
+fn spawn_walker(world: &mut World) {
+    world.spawn((
+        Transform::from_xyz(0.0, 1.0, 0.0),
+        RigidBodyType::KinematicPositionBased,
+        Collider::capsule(0.6, 0.3),
+        CharacterController::default(),
+        CharacterMotion::default(),
+        // A stride of 0.7 m, the default; a child or a giant sets another.
+        Footsteps::with_stride(0.7),
+    ));
+}
+```
+
+- **The stride.** Only the distance that the character moved on the ground in each fixed step counts: walking into a wall, standing, sliding down a slope that is too steep and the air give no step. The first step comes after half a stride, and the feet alternate. The force of a step follows the speed, from 0.5 at 0.7 m/s to 2 at 2.8 m/s and above.
+- **A landing** after a fall of at least about 5 cm (a downward speed of 1 m/s) is two steps in one fixed step, the second foot 30 to 60 ms after the first, with a force from the speed of the fall. The next walk starts again half a stride on.
+- **Each step is different.** Its seed comes from the character, the fixed step and its index in the fixed step, so frames of any length give the same steps. It draws a delay of up to 12 ms, a factor of the force of 0.85 to 1.1 and the gap between heel and toe.
+- **The event `Footstep`** says each step, sounded or not: the character, the fixed step, the foot, whether it lands, the forces, the delay, the gap and the seed. A game that plays its own steps reads it, without a `[steps]` table on its surfaces.
+- **The sound.** A step is computed whole when its voice starts and played from the place of the character, in the group `Effects`, with the default rolloff and distances. The voices of steps count in `max_voices` at the priority `STEP_PRIORITY` (−1), below every source of the default priority, ranked by their level. `AudioOutput::steps` gives the steps whose voices play.
+- **In 2D**, with the feature `physics-2d`, the speed is along x, and the step is heard at (x, y, 0).
+
+The shipped surfaces `gravel`, `snow`, `grass` and `wood` in `assets/surfaces/` have steps. The model of a `[steps]` table is `grains` (many small collisions under the foot, for gravel, snow or sand), `grass` (a thud of the soil, a swish of blades and a few dry stems) or `board` (the modes of a floor board under the heel and the toe, a scuff, and sometimes a creak); the doc comments of `synth::StepsDescription` give the fields. `StepsDescription::render` gives the samples of a step.
+
 ## From a scene file
 
 A scene gives an entity `AudioSource` and `AudioListener` entries. A field that is left out takes its default ([REQ-AUDIO-004](../requirements/audio/REQ-AUDIO-004.md)):
@@ -527,6 +564,7 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only.
 - A sound that gave way to another does not come back when a voice is free, and a sound that `stop` ends, or whose entity is despawned, is cut without a fade.
-- A game does not set the priority, group, volume or distances of the hits of the physics, apart from the volume of `Effects`. No footsteps, rain, wind, water or fire made by models.
+- A game does not set the priority, group, volume or distances of the hits of the physics or of the steps, apart from the volume of `Effects`. No rain, wind, water or fire made by models.
+- A step that plays when its ground or its character is suspended is not held: it plays to its end, and no new step starts while the character is suspended.
 - The editor does not offer the sound components in its Inspector, and does not edit or play `.vsurface` files (issue #983).
 - No sound on the web.
