@@ -240,6 +240,13 @@ fn req_editor_270_the_pane_of_a_new_scene_matches_the_snapshot() {
     session.new_daylight_scene();
     let mut harness = shell(session, true);
     harness.run();
+    // A procedural sky has no file to read, even when demo content is installed.
+    assert_eq!(
+        harness
+            .query_all_by_label("Choose an HDR sky picture")
+            .count(),
+        2
+    );
     harness.snapshot("environment_new_scene");
 }
 
@@ -248,12 +255,38 @@ fn req_editor_270_the_pane_of_the_courtyard_with_fog_matches_the_snapshot() {
     let dir = TempDir::new().expect("temp dir");
     let mut session = session(&dir);
     assert!(session.open_scene(&courtyard()));
+    // Keep the displayed basename, but never start a background search in a snapshot.
+    let sky = session
+        .scene_environment()
+        .expect("environment")
+        .sky
+        .expect("sky");
+    let picture = &mut session
+        .active_document_mut()
+        .expect("scene")
+        .get_entity_mut(sky)
+        .expect("sky entity")
+        .components
+        .get_mut("Skybox")
+        .expect("skybox")
+        .0["picture"];
+    let file = Path::new(picture.as_str().expect("HDR picture"))
+        .file_name()
+        .expect("name");
+    let missing = dir.path().join(file);
+    *picture = json!(missing.to_string_lossy().replace('\\', "/"));
     // The scene-open notice includes the machine's checkout path in the status bar.
     session.take_notices();
     let mut harness = shell(session, true);
     click(&mut harness, "Add Fog");
     harness.remove_cursor();
     harness.run();
+    assert_eq!(
+        harness
+            .query_all_by_label("Sky picture could not be loaded")
+            .count(),
+        2
+    );
     harness.snapshot("environment_courtyard_fog");
 }
 

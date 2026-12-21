@@ -29,6 +29,7 @@ mod model_thumbnails;
 mod new_project_game;
 mod new_scene;
 mod notifications;
+mod picture_sun;
 #[path = "play_game/main.rs"]
 mod play_game;
 mod play_guidance;

@@ -244,6 +244,15 @@ The Environment pane shows the light and the air of the active scene, whatever i
 - A section that the scene lacks says what the scene does without it and offers to add it: **Add Sky**, **Add Sun** (as File > New Scene makes them), **Add Ambient Light**, **Add Fog** (a haze that is on: exponential, 0.01 per metre) and **Add Exposure** (on the active camera). A setting goes to the entity that holds the other setting, or else to a new entity called "Environment". Each addition is one undo step (REQ-EDITOR-271).
 - Without an open scene the pane says "No scene open".
 
+### Align the sun with the sky picture
+
+In **Environment**, open **Sky** or **Sun**. The same buttons appear in the Inspector of the sky and sun the scene uses. Once the editor has read the HDR picture, choose which part of the scene to keep in place (REQ-EDITOR-287).
+
+- **Set Sun from Sky** keeps the sky in place and points the light from the bright disc in the picture. Use it when the shadows point the wrong way.
+- **Turn Sky to Sun** keeps the shadows in place and turns the picture to match the light’s bearing. Turning cannot change elevation. A reading of `Sky elevation minus sun elevation: -5.0°` means the disc is five degrees lower than the light.
+
+Each action is one undo step. The two stay independent afterwards. If a button is disabled, read the reason below it. A sky with no distinct bright disc or two competing bright spots cannot give a single direction.
+
 ## Assets
 
 See [Asset Browser](asset-browser.md).

@@ -15,12 +15,13 @@ use crate::work::{CountedDevice, CountedQueue};
 mod cube_map;
 mod groups;
 mod picture_light;
+mod picture_sun;
 mod pipelines;
 mod tables;
 
+pub use self::{picture_light::PictureLight, picture_sun::PictureSun};
 use cube_map::CubeMap;
 use groups::Groups;
-pub use picture_light::PictureLight;
 pub(crate) use pipelines::draw_into;
 use pipelines::Pipelines;
 use tables::AirTables;

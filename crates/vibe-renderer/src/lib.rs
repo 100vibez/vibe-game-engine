@@ -102,7 +102,8 @@ pub use pixel_art::PixelArtView;
 pub use reflection_probes::{ProbePlace, ProbeScene, ReflectionProbe};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 pub use sky::{
-    AirSource, PictureLight, SkyMaps, SkyPicture, SkySource, SkySun, Skybox, SkyboxUniform,
+    AirSource, PictureLight, PictureSun, SkyMaps, SkyPicture, SkySource, SkySun, Skybox,
+    SkyboxUniform,
 };
 pub use vertex::Vertex;
 
