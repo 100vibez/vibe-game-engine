@@ -59,6 +59,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `req_scene_030_time_of_a_build_that_keeps_its_scene` | `crates/vibe-engine/tests/scene_build_kept.rs` | `cargo test --release -p vibe-engine --test scene_build_kept req_scene_030_time_of_a_build_that_keeps_its_scene -- --ignored --nocapture` | #531 |
 | `req_scene_039_measurement_a_load_point_crosses_a_world` | `crates/vibe-engine/tests/world_crossing.rs` | `cargo test --release -p vibe-engine --test world_crossing req_scene_039_measurement_a_load_point_crosses_a_world -- --ignored --nocapture` | #597 |
 | `time_of_ten_thousand_playing_sprites` | `crates/vibe-engine/tests/sprite_animation.rs` | `cargo test --release -p vibe-engine --all-features --test sprite_animation time_of_ten_thousand_playing_sprites -- --ignored --nocapture` | #690 |
+| `req_demo_005_no_frame_of_a_change_takes_longer_than_a_thirtieth_of_a_second` | `demo/game/tests/frame_limit.rs` | `cargo test --release -p vibe-demo --test frame_limit -- --ignored --nocapture` | #1234 |
 | `tile_collider_cost` | `crates/vibe-engine/src/tile_colliders/tests/cost.rs` | `cargo test -p vibe-engine --features physics-2d --lib tile_collider_cost -- --ignored --nocapture` | #884 |
 
 ### `measure-gpu`: measurements of the time of sprites on the GPU
