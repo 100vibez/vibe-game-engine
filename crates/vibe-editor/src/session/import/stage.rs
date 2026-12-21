@@ -63,8 +63,11 @@ impl Outcome for StageResult {
 pub(super) trait Watch {
     /// The import is at `stage`.
     fn stage(&mut self, stage: &'static str);
-    /// The file `name` is copied now, after `done` of `planned` files.
-    fn file(&mut self, name: String, done: usize, planned: usize);
+    /// The file `name` is copied now; an empty name once the files of a source are copied.
+    fn file(&mut self, name: String);
+    /// How far the copy is: the files done of those planned, and the bytes done of those
+    /// planned (REQ-EDITOR-284).
+    fn progress(&mut self, files: (usize, usize), bytes: (u64, u64));
     /// Whether to go on; `false` once the import was cancelled.
     fn go_on(&mut self) -> bool;
 }
@@ -74,13 +77,45 @@ impl Watch for &Reporter<StageResult> {
         Reporter::stage(self, stage);
     }
 
-    fn file(&mut self, name: String, done: usize, planned: usize) {
+    fn file(&mut self, name: String) {
         self.detail(name);
+    }
+
+    fn progress(&mut self, (done, planned): (usize, usize), bytes: (u64, u64)) {
         self.units(done, planned);
+        // Without bytes, the share is that of the files, which the units give.
+        if bytes.1 > 0 {
+            self.share(bytes.0, bytes.1);
+        }
     }
 
     fn go_on(&mut self) -> bool {
         !self.cancelled()
+    }
+}
+
+/// What is done of a copy, by files and by bytes (REQ-EDITOR-284). A file is credited once,
+/// with the size counted for it, when it is copied or when its source fails; the file in
+/// work is credited with what is copied of it, never more than its size.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Tally {
+    files: usize,
+    planned_files: usize,
+    bytes: u64,
+    planned_bytes: u64,
+}
+
+impl Tally {
+    /// Reports the tally, with `copying` bytes of the file in work.
+    fn report(&self, copying: u64, watch: &mut impl Watch) {
+        let files = (self.files, self.planned_files);
+        watch.progress(files, (self.bytes + copying, self.planned_bytes));
+    }
+
+    /// Credits a file of `size` counted bytes as done.
+    fn credit(&mut self, size: u64) {
+        self.files += 1;
+        self.bytes += size;
     }
 }
 
@@ -107,8 +142,29 @@ struct Plan {
     single: bool,
     /// The folders to make, relative to the copy.
     folders: Vec<PathBuf>,
-    /// The files to copy, and where, relative to the copy.
-    files: Vec<(PathBuf, PathBuf)>,
+    /// The files to copy.
+    files: Vec<PlannedFile>,
+}
+
+/// A file to copy.
+struct PlannedFile {
+    from: PathBuf,
+    /// Where, relative to the copy.
+    relative: PathBuf,
+    /// Its size when the files were counted.
+    size: u64,
+}
+
+impl PlannedFile {
+    fn new(from: PathBuf, relative: PathBuf) -> Self {
+        // A file that cannot be read now fails when it is copied, as a file of its source.
+        let size = fs::metadata(&from).map_or(0, |meta| meta.len());
+        Self {
+            from,
+            relative,
+            size,
+        }
+    }
 }
 
 /// Copies each of `sources`, meant for `folder`, into a folder of its own in `staging`.
@@ -131,12 +187,16 @@ pub(super) fn stage_all(
             Err(error) => result.failures.push(failure(source, &error)),
         }
     }
-    let planned = plans.iter().map(|plan| plan.files.len()).sum();
+    let all = plans.iter().flat_map(|plan| &plan.files);
+    let mut tally = Tally {
+        planned_files: plans.iter().map(|plan| plan.files.len()).sum(),
+        planned_bytes: all.map(|file| file.size).sum(),
+        ..Tally::default()
+    };
     watch.stage(COPYING);
-    let mut done = 0;
     for (index, plan) in plans.into_iter().enumerate() {
         let root = staging.join(index.to_string());
-        match copy_plan(&plan, &root, (&mut done, planned), watch) {
+        match copy_plan(&plan, &root, &mut tally, watch) {
             Ok(path) => result.staged.push(Staged {
                 source: plan.source,
                 name: plan.name,
@@ -203,7 +263,8 @@ fn plan(source: &Path, folder: &Path) -> io::Result<Plan> {
     let companions: Vec<PathBuf> = companions.into_iter().filter(|c| c.is_file()).collect();
     if companions.is_empty() {
         plan.single = true;
-        plan.files.push((source.to_path_buf(), PathBuf::from(name)));
+        let file = PlannedFile::new(source.to_path_buf(), PathBuf::from(name));
+        plan.files.push(file);
         return Ok(plan);
     }
     // A model with the files it names goes into a folder named after it (ADR-0050).
@@ -211,8 +272,8 @@ fn plan(source: &Path, folder: &Path) -> io::Result<Plan> {
     let from = source.parent().unwrap_or(Path::new(""));
     for file in std::iter::once(source).chain(companions.iter().map(PathBuf::as_path)) {
         let relative = file.strip_prefix(from).unwrap_or(file);
-        plan.files
-            .push((file.to_path_buf(), relative.to_path_buf()));
+        let file = PlannedFile::new(file.to_path_buf(), relative.to_path_buf());
+        plan.files.push(file);
     }
     Ok(plan)
 }
@@ -229,18 +290,38 @@ fn walk(folder: &Path, relative: &Path, plan: &mut Plan) -> io::Result<()> {
         if child.is_dir() {
             walk(&child, &inside, plan)?;
         } else {
-            plan.files.push((child, inside));
+            plan.files.push(PlannedFile::new(child, inside));
         }
     }
     Ok(())
 }
 
-/// Copies the files of `plan` into `root`, counting them in `done` of `planned`. Gives the
-/// copy of the source.
+/// Copies the files of `plan` into `root`, counting them in `tally`. Gives the copy of the
+/// source. When the source fails, each of its files not yet credited is credited once, so
+/// that the share still reaches the whole (REQ-EDITOR-284).
 fn copy_plan(
     plan: &Plan,
     root: &Path,
-    (done, planned): (&mut usize, usize),
+    tally: &mut Tally,
+    watch: &mut impl Watch,
+) -> Result<PathBuf, Stop> {
+    let mut credited = 0;
+    let copied = copy_files(plan, root, (tally, &mut credited), watch);
+    if matches!(copied, Err(Stop::Failed(_))) {
+        for file in &plan.files[credited..] {
+            tally.credit(file.size);
+        }
+        tally.report(0, watch);
+    }
+    copied
+}
+
+/// Copies the files of `plan` into `root`, crediting each in `tally` and counting them in
+/// `credited`.
+fn copy_files(
+    plan: &Plan,
+    root: &Path,
+    (tally, credited): (&mut Tally, &mut usize),
     watch: &mut impl Watch,
 ) -> Result<PathBuf, Stop> {
     let copy = root.join(&plan.name);
@@ -248,29 +329,40 @@ fn copy_plan(
     for folder in &plan.folders {
         fs::create_dir_all(copy.join(folder))?;
     }
-    for (from, relative) in &plan.files {
-        let name = from.file_name().unwrap_or_default().to_string_lossy();
-        watch.file(name.into_owned(), *done, planned);
+    for file in &plan.files {
+        let name = file.from.file_name().unwrap_or_default().to_string_lossy();
+        watch.file(name.into_owned());
+        tally.report(0, watch);
         let to = if plan.single {
             copy.clone()
         } else {
-            copy.join(relative)
+            copy.join(&file.relative)
         };
         if let Some(parent) = to.parent() {
             fs::create_dir_all(parent)?;
         }
-        copy_file(from, &to, watch)?;
-        *done += 1;
+        copy_file(&file.from, &to, (*tally, file.size), watch)?;
+        tally.credit(file.size);
+        *credited += 1;
+        tally.report(0, watch);
     }
-    watch.file(String::new(), *done, planned);
+    watch.file(String::new());
     Ok(copy)
 }
 
 /// Copies the file `from` to `to` a piece at a time, and gives it the permissions of `from`.
-fn copy_file(from: &Path, to: &Path, watch: &mut impl Watch) -> Result<(), Stop> {
+/// After each piece it reports `tally` with what is copied of the file, up to its counted
+/// `size`.
+fn copy_file(
+    from: &Path,
+    to: &Path,
+    (tally, size): (Tally, u64),
+    watch: &mut impl Watch,
+) -> Result<(), Stop> {
     let mut reader = File::open(from)?;
     let mut writer = File::create(to)?;
     let mut piece = vec![0; PIECE];
+    let mut copied: u64 = 0;
     loop {
         if !watch.go_on() {
             return Err(Stop::Cancelled);
@@ -282,6 +374,8 @@ fn copy_file(from: &Path, to: &Path, watch: &mut impl Watch) -> Result<(), Stop>
             Err(error) => return Err(error.into()),
         };
         writer.write_all(&piece[..read])?;
+        copied += read as u64;
+        tally.report(copied.min(size), watch);
     }
     writer.flush()?;
     fs::set_permissions(to, reader.metadata()?.permissions())?;
@@ -289,89 +383,4 @@ fn copy_file(from: &Path, to: &Path, watch: &mut impl Watch) -> Result<(), Stop>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Watches a copy, and cancels it once `stop_after` files are done.
-    struct Counting {
-        stop_after: usize,
-        done: usize,
-        stages: Vec<&'static str>,
-    }
-
-    impl Watch for Counting {
-        fn stage(&mut self, stage: &'static str) {
-            self.stages.push(stage);
-        }
-
-        fn file(&mut self, _name: String, done: usize, _planned: usize) {
-            self.done = done;
-        }
-
-        fn go_on(&mut self) -> bool {
-            self.done < self.stop_after
-        }
-    }
-
-    fn watch(stop_after: usize) -> Counting {
-        Counting {
-            stop_after,
-            done: 0,
-            stages: Vec::new(),
-        }
-    }
-
-    /// A folder of `count` files to import, beside a folder to import into.
-    fn sources(dir: &Path, count: usize) -> (PathBuf, PathBuf) {
-        let source = dir.join("downloads/Rocks");
-        fs::create_dir_all(source.join("Detail")).expect("folder");
-        for index in 0..count {
-            let file = source.join(format!("Detail/rock_{index}.png"));
-            fs::write(file, vec![7; 3 * PIECE / 2]).expect("file");
-        }
-        let folder = dir.join("Content/Textures");
-        fs::create_dir_all(&folder).expect("folder");
-        (source, folder)
-    }
-
-    #[test]
-    fn req_editor_190_a_source_is_staged_whole() {
-        let dir = tempfile::TempDir::new().expect("temp dir");
-        let (source, folder) = sources(dir.path(), 3);
-        let staging = dir.path().join("staging");
-        let mut watch = watch(usize::MAX);
-        let result = stage_all(&[source], &folder, &staging, &mut watch);
-        assert_eq!(watch.stages, [COUNTING, COPYING]);
-        assert!(result.failures.is_empty() && !result.cancelled);
-        let copy = &result.staged[0].path;
-        assert_eq!(result.staged[0].name, "Rocks");
-        let file = fs::read(copy.join("Detail/rock_2.png")).expect("copied");
-        assert_eq!(file.len(), 3 * PIECE / 2, "the whole file, in pieces");
-        assert_eq!(fs::read_dir(&folder).expect("folder").count(), 0);
-    }
-
-    #[test]
-    fn req_editor_190_an_import_cancelled_halfway_leaves_no_files() {
-        let dir = tempfile::TempDir::new().expect("temp dir");
-        let (source, folder) = sources(dir.path(), 4);
-        let staging = dir.path().join("staging");
-        let result = stage_all(&[source], &folder, &staging, &mut watch(2));
-        assert!(result.cancelled && result.staged.is_empty());
-        assert!(!staging.exists(), "the copies so far are removed");
-        assert_eq!(fs::read_dir(&folder).expect("folder").count(), 0);
-    }
-
-    #[test]
-    fn req_editor_190_a_source_that_fails_leaves_the_others() {
-        let dir = tempfile::TempDir::new().expect("temp dir");
-        let (source, folder) = sources(dir.path(), 1);
-        let missing = dir.path().join("downloads/missing.png");
-        let staging = dir.path().join("staging");
-        let into_itself = folder.clone();
-        let all = [missing.clone(), into_itself, source];
-        let result = stage_all(&all, &folder, &staging, &mut watch(usize::MAX));
-        let failed: Vec<&Path> = result.failures.iter().map(|f| f.source.as_path()).collect();
-        assert_eq!(failed, [missing.as_path(), folder.as_path()]);
-        assert_eq!(result.staged.len(), 1);
-    }
-}
+mod tests;

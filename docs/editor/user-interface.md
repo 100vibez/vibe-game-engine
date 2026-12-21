@@ -268,7 +268,7 @@ From the left:
 | Field | Content |
 |---|---|
 | Last message | The last line of the Console, with the icon of its level; a click shows the Console |
-| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets): a spinner, the stage, the units, a bar, the time and Cancel. With several, the first and `<n> tasks`; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
+| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets, an import, a long save): a spinner, the stage, what it works on (for an import, the file it copies), the units, a bar, the time and Cancel. The bar of an import follows the bytes copied, while its units count the files. With several, the first and `<n> tasks`; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
 | Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
 | Camera | Camera position |

@@ -11,6 +11,7 @@
 
 mod activity;
 mod autosave;
+mod autosave_round;
 mod background_build;
 mod build;
 mod clipboard;
@@ -68,6 +69,7 @@ use crate::viewport::OrbitCamera;
 pub use crate::gizmo::{GizmoMode, GizmoSpace, Snapping};
 pub use activity::{Outcome, Progress, Stage, Task, TaskEnd, Units};
 pub use autosave::{autosave_path, RecoverableScene};
+pub use autosave_round::{autosave_writing_path, AutosaveDisk};
 pub use background_build::{BuildWaker, BACKGROUND_BUILD, BUILD_QUIET_TIME};
 pub(crate) use component_types::engine_registry;
 pub use components::NewComponent;
@@ -87,7 +89,7 @@ pub use project::{ProjectTemplate, NEW_PROJECT_START_SCENE};
 pub use rendering::{viewport_config, RenderSource};
 pub use scenes::{SaveOutcome, UnsavedScene};
 pub(crate) use tasks::clock;
-pub use tasks::{TaskId, TaskStatus, QUIET_TIME};
+pub use tasks::{Share, TaskId, TaskStatus, QUIET_TIME};
 pub use toasts::{PostedToast, Toast, ToastId, ToastLevel, ToastLink, TOAST_LIFE};
 pub use two_d::{VIEW_2D, VIEW_KEY};
 pub use view_mode::ViewMode;
@@ -191,6 +193,13 @@ pub struct EditorSession {
     shapes: Shapes,
     clipboard: clipboard::Clipboard,
     last_autosave: Option<Instant>,
+    /// Whether a save that went on in the background ended since the last check of the
+    /// autosave, which then restarts the interval.
+    autosave_restart: bool,
+    /// The round of autosave that writes its copies (REQ-EDITOR-285).
+    autosave_round: Option<autosave_round::Round>,
+    /// Where autosave writes: the disk, or a stand-in of a test.
+    autosave_disk: std::sync::Arc<dyn AutosaveDisk>,
     /// The tab ids of the open scenes whose autosaved copy waits for the user's answer.
     autosave_offers: Vec<u64>,
     /// The open scenes last written for the loaded project.
@@ -255,6 +264,9 @@ impl EditorSession {
             shapes: Shapes::default(),
             clipboard: clipboard::Clipboard::default(),
             last_autosave: None,
+            autosave_restart: false,
+            autosave_round: None,
+            autosave_disk: std::sync::Arc::new(autosave_round::Disk),
             autosave_offers: Vec::new(),
             remembered_scenes: None,
             notices: Vec::new(),
@@ -281,18 +293,21 @@ impl EditorSession {
     }
 
     /// Moves the progress of the work in the background (imports, saves, the opening of a
-    /// project) to its tasks, and ends the work that is done. The shell calls it every
-    /// frame, and also when it draws none.
+    /// project) to its tasks, ends the work that is done, and notices the end of each copy
+    /// of a round of autosave. The shell calls it every frame, and also when it draws none.
     pub fn update_background_work(&mut self) {
+        self.update_autosave();
         self.update_imports();
         self.update_saves();
         self.update_opening();
     }
 
-    /// Whether an import, a save or the opening of a project runs in the background.
+    /// Whether an import, a save, the opening of a project or a round of autosave runs in
+    /// the background.
     #[must_use]
     pub fn background_work_runs(&self) -> bool {
-        self.importing() || !self.saves.is_empty() || self.opening.is_some()
+        let saving = !self.saves.is_empty() || self.autosave_round.is_some();
+        self.importing() || saving || self.opening.is_some()
     }
 
     /// Saves the preferences to disk.
