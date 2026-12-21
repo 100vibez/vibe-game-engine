@@ -43,6 +43,7 @@ impl Plugin for CameraViewPlugin {
             Phase::Input,
             world_system(note_camera_view)
                 .after(StartOfFrame)
+                .after(crate::frame_trace::enter_frame)
                 .before(WindowInput),
         );
     }

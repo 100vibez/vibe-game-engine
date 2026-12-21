@@ -8,7 +8,7 @@
 
 use std::time::Instant;
 
-use vibe_core::ecs::World;
+use vibe_core::ecs::{ResMut, World};
 
 use crate::scenes::SceneRequest;
 
@@ -32,7 +32,7 @@ pub enum TraceEvent {
 pub struct FrameRecord {
     /// The number of the frame, counted from the first one that was traced.
     pub frame: u64,
-    /// The entry of the frame, before its clock is read.
+    /// The entry of the frame: just after its clock, before what the window reported.
     pub entry_ns: u64,
     /// Just before the picture was handed to the window, if the frame showed one.
     pub before_present_ns: Option<u64>,
@@ -85,9 +85,9 @@ impl FrameTrace {
     }
 }
 
-/// Starts the record of a frame. First in the phase `Input`.
-pub(crate) fn enter_frame(world: &mut World) {
-    if let Some(mut trace) = world.get_resource_mut::<FrameTrace>() {
+/// Starts the record of a frame, in the phase `Input` after the clock of the frame.
+pub(crate) fn enter_frame(trace: Option<ResMut<FrameTrace>>) {
+    if let Some(mut trace) = trace {
         trace.enter();
     }
 }
