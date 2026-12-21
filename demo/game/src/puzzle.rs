@@ -5,6 +5,7 @@ use vibe_engine::physics::QueryFilter;
 use vibe_engine::prelude::*;
 
 use crate::components::{Door, Lever, PoweredDoor, PressurePlate};
+use crate::power::{has_power, MissingLever};
 
 /// How high over the top of a plate a thing still presses it, in metres. It is more than
 /// the gap that a character keeps to the ground (`CharacterController::skin`).
@@ -56,6 +57,8 @@ pub(crate) fn move_doors(
     time: Res<Time>,
     plates: Query<&PressurePlate>,
     levers: Query<&Lever>,
+    warned: Query<&MissingLever>,
+    mut commands: Commands,
     mut doors: Query<(Entity, &mut Door, &mut Transform, Option<&PoweredDoor>)>,
 ) {
     let step = time.delta_secs();
@@ -66,9 +69,13 @@ pub(crate) fn move_doors(
             (count + 1, pressed + usize::from(plate.pressed))
         });
         let enabled = match power {
-            Some(power) => levers
-                .get(power.lever.entity())
-                .is_some_and(|lever| lever.powered),
+            Some(power) => has_power(
+                entity,
+                power.lever.entity(),
+                &levers,
+                &warned,
+                &mut commands,
+            ),
             None => count > 0,
         };
         let wanted = enabled && pressed == count;

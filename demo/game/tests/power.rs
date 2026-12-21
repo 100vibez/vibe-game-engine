@@ -191,6 +191,26 @@ fn req_demo_014_fixed_steps_and_variable_frames_light_the_same_lamps_once() {
     }
 }
 
+#[test]
+fn req_demo_014_a_point_fifteen_second_delay_takes_eighteen_steps_at_120_hz() {
+    let (mut app, _, lever) = setup(2.0);
+    let step = Duration::from_secs(1) / 120;
+    app.world_mut().resource_mut::<FixedTime>().set_step(step);
+    app.world_mut().resource_mut::<Clock>().set_frame(step);
+    let light = app
+        .world_mut()
+        .spawn((lamp(lever, 0.15), Transform::default()));
+    app.update();
+    use_once(&mut app);
+    for _ in 0..20 {
+        app.update();
+    }
+    let log = app.world().resource::<Log>();
+    assert_eq!(log.lamps.len(), 1);
+    assert_eq!(log.lamps[0].1.entity, light);
+    assert_eq!(log.lamps[0].0 - log.levers[0].0, 18);
+}
+
 fn add_plates(app: &mut App, door: Entity) -> Vec<Entity> {
     (0..2)
         .map(|_| {
@@ -289,4 +309,54 @@ fn req_demo_014_a_scene_loaded_during_input_starts_dark_even_without_a_step() {
             .expect("switch")
             .powered
     );
+}
+
+#[derive(Default)]
+struct Warnings(std::sync::Mutex<Vec<String>>);
+
+impl log::Log for Warnings {
+    fn enabled(&self, meta: &log::Metadata<'_>) -> bool {
+        meta.target() == "vibe_demo::power" && meta.level() == log::Level::Warn
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        if self.enabled(record.metadata()) {
+            self.0
+                .lock()
+                .expect("warnings")
+                .push(record.args().to_string());
+        }
+    }
+
+    fn flush(&self) {}
+}
+
+#[test]
+fn req_demo_014_each_consumer_warns_once_if_the_switch_has_no_lever() {
+    static WARNINGS: Warnings = Warnings(std::sync::Mutex::new(Vec::new()));
+    log::set_logger(&WARNINGS).expect("capture power warnings");
+    log::set_max_level(log::LevelFilter::Warn);
+    let mut app = app();
+    let world = app.world_mut();
+    let target = world.spawn(Transform::default());
+    let light = world.spawn((lamp(target, 0.1), Transform::default()));
+    let door = world.spawn((
+        Door::default(),
+        PoweredDoor {
+            lever: reference(target),
+        },
+        Transform::default(),
+    ));
+    for _ in 0..10 {
+        app.update();
+    }
+    assert!(!app.world().is_active(light));
+    assert_eq!(app.world().get::<Door>(door).expect("door").open, 0.0);
+    let warnings = WARNINGS.0.lock().expect("warnings");
+    assert_eq!(warnings.len(), 2);
+    for entity in [light, door] {
+        assert!(warnings
+            .iter()
+            .any(|line| line.contains(&format!("on {entity:?} "))));
+    }
 }

@@ -27,8 +27,8 @@ pub struct LampLit {
 }
 vibe_engine::event!(LampLit);
 
-/// Fixed steps elapsed since power came on. This also marks an initialized lamp.
-pub(crate) struct LampTimer(u32);
+/// Seconds elapsed since power came on. This also marks an initialized lamp.
+pub(crate) struct LampTimer(f64);
 vibe_engine::component!(LampTimer);
 
 /// Runs at startup and after requests for scenes in Input, before the first
@@ -39,7 +39,7 @@ pub(crate) fn start_dark(
 ) {
     for entity in lamps.iter() {
         commands.start_inactive(entity);
-        commands.insert(entity, LampTimer(0));
+        commands.insert(entity, LampTimer(0.0));
     }
 }
 
@@ -55,25 +55,44 @@ pub(crate) fn position(mut entity: Entity, places: &Query<(&Transform, Option<&P
     point
 }
 
+/// Keep the warning local to this consumer for its lifetime in the scene.
+pub(crate) struct MissingLever;
+vibe_engine::component!(MissingLever);
+
+pub(crate) fn has_power(
+    consumer: Entity,
+    target: Entity,
+    levers: &Query<&Lever>,
+    warned: &Query<&MissingLever>,
+    commands: &mut Commands,
+) -> bool {
+    if let Some(lever) = levers.get(target) {
+        return lever.powered;
+    }
+    if warned.get(consumer).is_none() {
+        log::warn!("Power connection on {consumer:?} points to {target:?} without a Lever");
+        commands.insert(consumer, MissingLever);
+    }
+    false
+}
+
 /// Advance before Use so the step of the lever itself is time zero.
 pub(crate) fn light_lamps(
     time: Res<Time>,
     mut commands: Commands,
     levers: Query<&Lever>,
+    warned: Query<&MissingLever>,
     mut lamps: Query<(Entity, &mut PoweredLight, &mut LampTimer)>,
     places: Query<(&Transform, Option<&Parent>)>,
     mut lit: EventWriter<LampLit>,
 ) {
+    let seconds = step_seconds(time.delta());
     for (entity, mut lamp, mut timer) in lamps.iter_mut() {
-        if lamp.lit
-            || levers
-                .get(lamp.lever.entity())
-                .is_none_or(|lever| !lever.powered)
-        {
+        if lamp.lit || !has_power(entity, lamp.lever.entity(), &levers, &warned, &mut commands) {
             continue;
         }
-        timer.0 += 1;
-        if elapsed(timer.0, time.delta()) < lamp.delay {
+        timer.0 += seconds;
+        if (timer.0 as f32) < lamp.delay {
             continue;
         }
         lamp.lit = true;
@@ -85,11 +104,13 @@ pub(crate) fn light_lamps(
     }
 }
 
-/// The default step is 1/60 s truncated to nanoseconds. Compare at the authored
-/// precision so a delay of 0.1 s takes six steps.
-fn elapsed(steps: u32, step: Duration) -> f32 {
-    if step == Duration::from_secs(1) / 60 {
-        return steps as f32 / 60.0;
+/// Recover an integer rate only within the nanosecond lost to Duration.
+/// Other steps retain their actual length, including changes while waiting.
+fn step_seconds(step: Duration) -> f64 {
+    let seconds = step.as_secs_f64();
+    let rate = seconds.recip().round();
+    if rate > 0.0 && (seconds - rate.recip()).abs() < 1e-9 {
+        return rate.recip();
     }
-    (step * steps).as_secs_f32()
+    seconds
 }

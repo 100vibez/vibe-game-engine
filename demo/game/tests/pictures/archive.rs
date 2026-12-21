@@ -5,7 +5,6 @@ use std::ffi::OsStr;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use vibe_demo::view::{ARCHIVE_LEVER, ARCHIVE_ROOMS};
 use vibe_demo::{Door, FixedView, PROJECT_FOLDER};
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::Entity;
@@ -16,6 +15,18 @@ use vibe_engine::renderer::{Camera, Exposure, IndirectLight, LampShadows};
 use vibe_engine::scene::{ComponentData, EntityData, EntityIdMap, SceneDocument, SceneSources};
 
 use super::{check, kept, picture, prepare, render_config, shadows, Picture, View, DRAWN};
+
+/// Both rows of shelves, looking towards the Tower exit.
+const ARCHIVE_ROOMS: FixedView = FixedView {
+    eye: Vec3::new(0.0, 1.65, -20.3),
+    target: Vec3::new(0.0, 1.7, -32.0),
+};
+
+/// Both plates and the switch beyond their open gate.
+const ARCHIVE_LEVER: FixedView = FixedView {
+    eye: Vec3::new(0.0, 2.4, -7.2),
+    target: Vec3::new(0.0, 1.1, -13.0),
+};
 
 const VIEWS: [View; 2] = [
     archive("archive_rooms", ARCHIVE_ROOMS),

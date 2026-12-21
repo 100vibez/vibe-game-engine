@@ -31,18 +31,6 @@ pub struct FixedView {
 }
 vibe_engine::resource!(FixedView);
 
-/// Both rows of shelves, looking towards the Tower exit.
-pub const ARCHIVE_ROOMS: FixedView = FixedView {
-    eye: Vec3::new(0.0, 1.65, -20.3),
-    target: Vec3::new(0.0, 1.7, -32.0),
-};
-
-/// Both plates and the switch beyond their open gate.
-pub const ARCHIVE_LEVER: FixedView = FixedView {
-    eye: Vec3::new(0.0, 2.4, -7.2),
-    target: Vec3::new(0.0, 1.1, -13.0),
-};
-
 impl FixedView {
     /// The view of six numbers separated by commas: the eye, then the target. `None` when
     /// the text is not six numbers, or when the eye is on the target.
