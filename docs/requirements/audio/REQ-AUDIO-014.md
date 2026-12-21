@@ -125,15 +125,15 @@ Integration tests through the offline output, without a sound device, in `crates
 |---|---|
 | 1 | `req_audio_014_each_entity_with_a_surface_sounds`, `req_audio_014_an_entity_without_a_loaded_surface_is_silent` |
 | 2 | `req_audio_014_a_pair_that_the_game_voices_is_silent_on_both_sides` |
-| 3 | `req_audio_014_the_speed_is_the_impulse_through_the_masses` |
+| 3 | `req_audio_014_the_speed_is_the_impulse_through_the_masses`, `req_audio_014_a_faster_hit_is_kept_to_the_range_of_the_surface` |
 | 4 | `req_audio_014_the_size_is_that_of_the_collider_and_a_floor_sounds_at_its_reference`; the octave between two sizes is REQ-AUDIO-010, criterion 6 |
 | 5 | `req_audio_014_a_hit_is_heard_from_its_point` |
 | 6 | `req_audio_014_contacts_of_a_pair_within_30_ms_are_one_hit`, `req_audio_014_a_hit_starts_when_its_window_closes`, `req_audio_014_a_box_on_its_edge_and_then_flat_is_two_hits`; the window in steps, the winner and the cutoff also in the unit tests of `crates/vibe-engine/src/impact_sounds/hits.rs` |
 | 7 | `req_audio_014_a_box_is_heard_once_per_landing_and_louder_from_higher`, `req_audio_014_two_boxes_on_one_floor_are_two_hits`, `req_audio_014_a_2d_ball_is_heard_once_per_landing` |
-| 8 | `req_audio_014_a_hit_far_below_the_loudest_of_its_step_is_not_played` |
+| 8 | `req_audio_014_a_hit_far_below_the_loudest_of_its_step_is_not_played`, `req_audio_014_the_cutoff_hears_the_hits_from_where_the_listener_is_at_the_release` |
 | 9 | `req_audio_014_impacts_give_way_before_the_sounds_of_the_game_and_the_quietest_first`, `req_audio_014_equal_hits_in_one_frame_and_in_two`; the strength in `req_audio_014_the_strength_is_the_peak_of_the_hit` in `crates/vibe-audio/src/impacts.rs` |
-| 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames` |
-| 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit` |
+| 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames`, `req_audio_014_pairs_follow_the_order_of_entities_with_a_place_used_again` |
+| 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit`: it checks the decisions of the limit in each frame, and mixes nothing between frames |
 
 Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 10 orders pairs by the order of `Entity`, as amended at G3.
 

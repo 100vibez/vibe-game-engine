@@ -119,6 +119,9 @@ struct Reported {
 /// dynamic, and its size.
 type Body = (bool, f32, f32);
 
+/// Where the listener is.
+type Listeners<'w, 's> = Query<'w, 's, &'static GlobalTransform, With<AudioListener>>;
+
 /// What the voices of a contact read: the surfaces of the entities and the listener.
 type Sides<'w, 's> = (
     Query<
@@ -130,7 +133,7 @@ type Sides<'w, 's> = (
         ),
     >,
     OptionalRes<'w, Assets<SurfaceSounds>>,
-    Query<'w, 's, &'static GlobalTransform, With<AudioListener>>,
+    Listeners<'w, 's>,
     OptionalRes<'w, AudioVolumes>,
 );
 
@@ -207,7 +210,8 @@ fn hear(
         return;
     }
     let bodies = [a, b].map(|entity| body(entity).unwrap_or((false, 0.0, 0.0)));
-    let speed = reported.impulse * (bodies[0].1 + bodies[1].1);
+    // The range of REQ-AUDIO-010: a faster hit sounds as the fastest.
+    let speed = (reported.impulse * (bodies[0].1 + bodies[1].1)).clamp(0.0, Hit::FASTEST);
     let step = impacts.step;
     let first_step = impacts.windows.first_step(reported.pair).unwrap_or(step);
     let listener = listeners.iter().next();
@@ -256,9 +260,15 @@ fn release_hits(
     mut impacts: ResMut<Impacts>,
     mut voices: ResMut<ImpactVoices>,
     mut released: EventWriter<ImpactHit>,
+    (listeners, volumes): (Listeners, OptionalRes<AudioVolumes>),
 ) {
     let step = impacts.step;
-    for hit in impacts.windows.release(step) {
+    let listener = listeners.iter().next();
+    let default_volumes = AudioVolumes::default();
+    let volumes = volumes.get().unwrap_or(&default_volumes);
+    // The levels of the winners as the listener hears them now, for the cutoff of the step.
+    let heard_now = |sound: &ImpactSound| sound.level(listener, volumes);
+    for hit in impacts.windows.release(step, heard_now) {
         let mut said = Vec::with_capacity(hit.winner.voices.len());
         for (entity, sound, level) in hit.winner.voices {
             voices.push(sound);

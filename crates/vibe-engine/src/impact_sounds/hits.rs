@@ -89,16 +89,21 @@ impl Windows {
     }
 
     /// The hits whose window closes at `step`, in the order of their pairs, without those far
-    /// quieter than the loudest of them.
-    pub(crate) fn release(&mut self, step: u64) -> Vec<Hit> {
+    /// quieter than the loudest of them. The winner of each hit was chosen by the levels of its
+    /// contacts when they came; `heard` gives each of its voices the level at which it is
+    /// heard at the release, which the cutoff compares.
+    pub(crate) fn release(&mut self, step: u64, heard: impl Fn(&ImpactSound) -> f32) -> Vec<Hit> {
         let closing: Vec<Pair> = (self.open.iter())
             .filter(|(_, hit)| hit.last_step <= step)
             .map(|(pair, _)| *pair)
             .collect();
-        let hits: Vec<Hit> = closing
+        let mut hits: Vec<Hit> = closing
             .iter()
             .filter_map(|pair| self.open.remove(pair))
             .collect();
+        for (_, sound, level) in hits.iter_mut().flat_map(|hit| &mut hit.winner.voices) {
+            *level = heard(sound);
+        }
         let loudest = hits
             .iter()
             .fold(0.0_f32, |top, hit| top.max(hit.winner.level()));
@@ -135,6 +140,11 @@ mod tests {
         }
     }
 
+    /// Levels as the contacts gave them: the tests make the strength the level.
+    fn strength(sound: &ImpactSound) -> f32 {
+        sound.strength
+    }
+
     fn pair() -> Pair {
         let mut world = World::new();
         (world.spawn_empty(), world.spawn_empty())
@@ -155,8 +165,8 @@ mod tests {
         windows.add(pair, 1, 2, contact(0.2, 1.0));
         windows.add(pair, 2, 2, contact(0.5, 2.0));
         windows.add(pair, 3, 2, contact(0.5, 3.0));
-        assert!(windows.release(2).is_empty());
-        let hits = windows.release(3);
+        assert!(windows.release(2, strength).is_empty());
+        let hits = windows.release(3, strength);
         assert_eq!(hits.len(), 1);
         assert_eq!((hits[0].contacts, hits[0].winner.point.x), (3, 2.0));
         assert_eq!((hits[0].first_step, hits[0].last_step), (1, 3));
@@ -169,8 +179,8 @@ mod tests {
         let (c, d) = pair();
         windows.add((a, b), 1, 0, contact(1.0, 0.0));
         windows.add((c, d), 1, 0, contact(0.009, 0.0));
-        assert_eq!(windows.release(1).len(), 1);
+        assert_eq!(windows.release(1, strength).len(), 1);
         windows.add((c, d), 2, 0, contact(0.009, 0.0));
-        assert_eq!(windows.release(2).len(), 1, "alone in its step");
+        assert_eq!(windows.release(2, strength).len(), 1, "alone in its step");
     }
 }

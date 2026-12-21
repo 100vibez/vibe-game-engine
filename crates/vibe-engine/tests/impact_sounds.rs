@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use glam::{Quat, Vec3};
 use impact_common::*;
-use vibe_engine::audio::{AudioSource, ImpactsByGame};
+use vibe_engine::audio::{AudioSource, Hit, ImpactsByGame};
 use vibe_engine::physics::{Collider, RigidBodyType};
 use vibe_engine::prelude::*;
 
@@ -121,6 +121,23 @@ fn req_audio_014_the_speed_is_the_impulse_through_the_masses() {
     run(&mut app, 60);
     let speed = hits(&app)[0].speed;
     assert!((speed / 4.0 - 1.0).abs() < 0.02, "{speed}");
+}
+
+/// Criterion 3: a contact whose speed is above the range of REQ-AUDIO-010 is kept to its top,
+/// 15 m/s, in the hit, its event and its voices.
+#[test]
+fn req_audio_014_a_faster_hit_is_kept_to_the_range_of_the_surface() {
+    let mut app = world_with(Duration::from_millis(10), 32, Vec3::ZERO);
+    let (a, b) = two_boxes(&mut app);
+    // 1 kg each: 20 N·s is a speed of 40 m/s.
+    contact(&mut app, (a, b), Vec3::new(-1.0, 0.0, 0.0), 20.0);
+    run(&mut app, 5);
+    let hits = hits(&app);
+    assert_eq!(hits[0].speed, Hit::FASTEST);
+    assert!(hits[0]
+        .voices
+        .iter()
+        .all(|voice| voice.sound.hit.speed == Hit::FASTEST));
 }
 
 /// Criterion 4: a body that moves sounds at the largest extent of its collider, with its

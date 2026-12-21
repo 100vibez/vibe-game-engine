@@ -40,6 +40,73 @@ fn req_audio_014_a_hit_far_below_the_loudest_of_its_step_is_not_played() {
     }
 }
 
+/// Criterion 8: the cutoff compares the hits as the listener hears them at their release.
+/// Two hits come at 1 m and at 200 m; before their window closes, the listener moves to the
+/// far one, so it is the near one that is now 40 dB down and dropped.
+#[test]
+fn req_audio_014_the_cutoff_hears_the_hits_from_where_the_listener_is_at_the_release() {
+    let mut app = world_with(Duration::from_millis(10), 32, Vec3::ZERO);
+    let near = two_boxes(&mut app);
+    let far = (
+        falling_box(&mut app, Some(WOOD), (0.4, 1.0), (5.0, 50.0)),
+        falling_box(&mut app, Some(WOOD), (0.4, 1.0), (7.0, 50.0)),
+    );
+    load(&mut app);
+    contact(&mut app, near, Vec3::new(-1.0, 0.0, 0.0), 1.0);
+    contact(&mut app, far, Vec3::new(-200.0, 0.0, 0.0), 1.0);
+    run(&mut app, 1);
+    move_listener(&mut app, Vec3::new(-200.0, 0.0, 0.0));
+    run(&mut app, 4);
+    let hits = hits(&app);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert_eq!(hits[0].pair, (far.0.min(far.1), far.0.max(far.1)));
+}
+
+/// Criterion 10, as amended: of two pairs released in one step, the pair whose lower entity
+/// comes first in the order of `Entity` is released first. An entity whose place in the
+/// world was used again comes after an older one of a higher place.
+#[test]
+fn req_audio_014_pairs_follow_the_order_of_entities_with_a_place_used_again() {
+    let mut app = world_with(Duration::from_millis(10), 32, Vec3::ZERO);
+    without_gravity(&mut app);
+    let gone = falling_box(&mut app, None, (0.4, 1.0), (-9.0, 50.0));
+    let boxes: Vec<Entity> = [-3.0, -1.0, 1.0]
+        .map(|x| falling_box(&mut app, Some(WOOD), (0.4, 1.0), (x, 50.0)))
+        .to_vec();
+    let again = used_again(&mut app, gone);
+    make_box(&mut app, again, Some(WOOD), (0.4, 1.0), (3.0, 50.0));
+    load(&mut app);
+    let place = |entity| place_of(entity).parse::<u32>().expect("a number");
+    assert!(place(again) < place(boxes[2]), "a lower place");
+    assert!(again > boxes[2], "after the older entity of a higher place");
+    contact(
+        &mut app,
+        (boxes[0], boxes[1]),
+        Vec3::new(-1.0, 0.0, 0.0),
+        1.0,
+    );
+    contact(&mut app, (again, boxes[2]), Vec3::new(1.0, 0.0, 0.0), 1.0);
+    run(&mut app, 5);
+    let pairs: Vec<(Entity, Entity)> = hits(&app).iter().map(|hit| hit.pair).collect();
+    assert_eq!(pairs, [(boxes[0], boxes[1]), (boxes[2], again)]);
+    assert_eq!(hits(&app)[1].voices[0].entity, boxes[2]);
+}
+
+/// Despawns `gone` and gives an entity in its place, with a new generation. The library of
+/// the ECS lets a place be used again only after 128 entities were despawned, so 128 more
+/// empty ones are despawned after it.
+fn used_again(app: &mut App, gone: Entity) -> Entity {
+    let world = app.world_mut();
+    let others: Vec<Entity> = (0..128).map(|_| world.spawn_empty()).collect();
+    world.despawn(gone);
+    for other in others {
+        world.despawn(other);
+    }
+    let mut new = (0..256).map(|_| world.spawn_empty());
+    new.find(|entity| place_of(*entity) == place_of(gone))
+        .expect("the place of the despawned entity is used again")
+}
+
 /// A world whose files have the hum, with a looped source of it in `group`.
 fn with_hum(app: &mut App, files: &Files, group: AudioGroup) -> Entity {
     files.write(HUM, hum());
@@ -212,7 +279,8 @@ impl Watch {
 }
 
 /// Criterion 11: 50 wood boxes that fall into a pile on the stone floor, with 32 voices and
-/// two looped sources, one of the group `Music`.
+/// two looped sources, one of the group `Music`. The test checks the decisions of the limit
+/// frame by frame. It mixes nothing between the frames, so no voice ends during the run.
 #[test]
 fn req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit() {
     let files = Files::default();

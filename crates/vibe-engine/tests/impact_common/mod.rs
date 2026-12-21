@@ -130,19 +130,29 @@ pub fn falling_box(
     (side, mass): (f32, f32),
     (x, height): (f32, f32),
 ) -> Entity {
+    let entity = app.world_mut().spawn_empty();
+    make_box(app, entity, surface, (side, mass), (x, height));
+    entity
+}
+
+/// Makes `entity` the box of [`falling_box`].
+pub fn make_box(
+    app: &mut App,
+    entity: Entity,
+    surface: Option<&str>,
+    (side, mass): (f32, f32),
+    (x, height): (f32, f32),
+) {
     let half = side / 2.0;
     let collider = Collider::cuboid(half, half, half)
         .with_density(mass / (side * side * side))
         .with_impact_events(0.5);
-    let entity = app.world_mut().spawn((
-        Transform::from_xyz(x, half + height, 0.0),
-        RigidBodyType::Dynamic,
-        collider,
-    ));
+    let place = Transform::from_xyz(x, half + height, 0.0);
+    let body = (place, RigidBodyType::Dynamic, collider);
+    app.world_mut().insert(entity, body);
     if let Some(surface) = surface {
         app.world_mut().insert(entity, Surface::new(surface));
     }
-    entity
 }
 
 /// Loads the surfaces of the entities, with the clock still.
@@ -275,4 +285,20 @@ pub fn pile(app: &mut App) {
         let place = Transform::from_xyz(x, 0.15 + height, z);
         app.world_mut().insert(entity, place);
     }
+}
+
+/// Moves the listener to `to`; the next fixed step hears from there.
+pub fn move_listener(app: &mut App, to: Vec3) {
+    let world = app.world_mut();
+    let mut listeners = world.query::<(Entity, &AudioListener)>();
+    let listener: Vec<Entity> = listeners.iter(world).map(|(entity, _)| entity).collect();
+    let place = Transform::from_position(to);
+    world.insert(listener[0], (place, GlobalTransform::from(place)));
+}
+
+/// The index of the place of an entity in the world, as its text gives it: for tests that
+/// need a place used again.
+pub fn place_of(entity: Entity) -> String {
+    let text = format!("{entity:?}");
+    text.split('v').next().unwrap_or_default().to_owned()
 }

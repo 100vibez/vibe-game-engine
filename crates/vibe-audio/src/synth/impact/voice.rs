@@ -14,7 +14,7 @@ use crate::synth::resonators::{Mode, Resonators};
 const REFERENCE_SPEED: f32 = 2.0;
 
 /// The fastest hit: a faster one sounds as this one.
-const FASTEST: f32 = 15.0;
+pub(crate) const FASTEST: f32 = 15.0;
 
 /// The level of the ringing of a hit at [`REFERENCE_SPEED`], against the sum of its modes:
 /// the hardest hit of the four materials shipped stays below −1 dBFS.
