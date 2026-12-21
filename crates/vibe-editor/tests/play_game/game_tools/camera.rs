@@ -1,4 +1,5 @@
 //! Exercise the real input router and a delayed game connection without a window.
+use super::super::viewport::{inputs, wait_for_input};
 use super::*;
 use egui::{Key, Modifiers};
 
@@ -123,10 +124,13 @@ fn req_editor_295_orbit_pan_zoom_fly_and_focus_loss_keep_the_tools_and_scene() {
     let initial = h.state().session.camera.position();
     key(&mut h, Key::F2);
     wait_label(&mut h, "Editor camera Shift+F2");
+    wait_for_input(&h.state().session, "Focused(false)");
+    let reports = inputs(&h.state().session);
     moved(&mut h, Primary, Modifiers::ALT);
     moved(&mut h, Middle, Modifiers::ALT);
     moved(&mut h, Secondary, Modifiers::ALT);
     moved(&mut h, Secondary, Modifiers::NONE);
+    assert_eq!(inputs(&h.state().session), reports);
     h.event(egui::Event::WindowFocused(false));
     h.run();
     assert!(h.query_by_label("Editor camera Shift+F2").is_some());

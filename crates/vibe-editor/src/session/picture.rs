@@ -198,7 +198,12 @@ impl EditorSession {
             (None, Some(name)) => self.shapes.picture_size(name, &folder),
             _ => None,
         };
-        let view = self.camera.view_matrix();
+        let view = match self.game_camera() {
+            Some((lens, _)) => {
+                Mat4::from_rotation_translation(lens.rotation(), lens.position()).inverse()
+            }
+            None => self.camera.view_matrix(),
+        };
         SpriteRect::new(sprite, (&entity.place, &view), picture)
     }
 

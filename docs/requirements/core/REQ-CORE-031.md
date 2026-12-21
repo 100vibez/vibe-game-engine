@@ -48,7 +48,7 @@ The `req_core_031_*` tests under `crates/vibe-engine/src/` exercise the followin
 |---|---|
 | 1, 4, 5 | `editor_channel/sight_tests/camera.rs` checks the before, editor and returned frame views, watched child and parent, missing camera and perspective file pixels against a scene camera in the same pose (one code value per channel). |
 | 2, 6 | The same tests move and remove the active camera, inspect the gameplay resource and listener, and start a fresh Play. The channel closes with the editor lens still in use in the file test. |
-| 3, 8 | `render/extraction/parallax/tests.rs` checks the player’s exposure, grid and sprite shift, clipping planes and removal of the channel. The fixed-view test in `sight_tests/camera.rs` checks two sizes. |
+| 3, 8 | `render/extraction/parallax/tests.rs` checks the player’s exposure, grid and sprite shift, clipping planes and removal of the channel. The adapting-exposure test in `sight_tests/camera.rs` checks the player picture before and after a bright editor view. The fixed-view test in `sight_tests/camera.rs` checks two sizes. |
 | 7 | `editor_channel/surface_tests.rs` checks the view over IOSurface resize and forced file fallback on Metal. The file test runs with an offscreen GPU. |
 
 Verification remains open for shared frames on Linux and Windows (REQ-CORE-029 and REQ-CORE-030), and for pixel comparisons on those stores.

@@ -391,11 +391,10 @@ fn copy_of_material(
     }
 }
 
-/// Aggregated scene data extracted from ECS, ready for GPU upload.
-///
-/// This struct holds all the data needed to render a frame, collected from
-/// the ECS world and ready to be converted to GPU buffers.
+/// Scene data extracted from the ECS world, ready for GPU upload.
 pub(crate) struct ExtractedSceneData {
+    /// An inspection view must not meter its picture into the player’s exposure.
+    pub hold_exposure: bool,
     /// Camera matrices and position.
     pub camera: CameraData,
     /// All lights in the scene (packed into GPU-ready format).
@@ -438,7 +437,7 @@ pub(crate) fn extract_scene_data(world: &mut World, size: (u32, u32)) -> Extract
     let camera = collect_camera_data(world, size);
     let mut scene = extract_from(world, camera);
     // Keep game-relative extraction, including grid placement and layer shifts.
-    super::editor_lens::apply(world, size, &mut scene.camera);
+    super::editor_lens::apply(world, size, &mut scene);
     scene
 }
 
@@ -472,6 +471,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     let exposure = active_camera::exposure_of_active_camera(world);
 
     ExtractedSceneData {
+        hold_exposure: false,
         exposure,
         camera,
         lighting,

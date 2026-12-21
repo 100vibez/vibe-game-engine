@@ -215,14 +215,14 @@ fn hand_over(
 }
 
 /// The reports of input that the game got, one on a line.
-fn inputs(session: &EditorSession) -> Vec<String> {
+pub(super) fn inputs(session: &EditorSession) -> Vec<String> {
     let file = root_of(session).join(INPUTS);
     let text = std::fs::read_to_string(file).unwrap_or_default();
     text.lines().map(str::to_owned).collect()
 }
 
 /// Waits until the game got a report of input that contains `text`.
-fn wait_for_input(session: &EditorSession, text: &str) {
+pub(super) fn wait_for_input(session: &EditorSession, text: &str) {
     let start = Instant::now();
     while !inputs(session).iter().any(|line| line.contains(text)) {
         assert!(

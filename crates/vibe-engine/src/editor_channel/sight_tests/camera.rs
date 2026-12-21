@@ -15,9 +15,11 @@ fn req_core_031_each_frame_keeps_its_view_and_the_same_watched_places() {
     let (scene, handle) = yard_with_camera();
     let (mut app, mut player) = in_viewport(&scene);
     let before = frame_view(app.world_mut(), &[handle]);
+    let count = app.world().entity_count();
     let first = request(1, 4., Camera::orthographic(7., 0.1, 70.));
     player.apply(app.world_mut(), ToGame::Camera(first));
     let view = frame_view(app.world_mut(), &[handle]);
+    assert_eq!(app.world().entity_count(), count);
     assert!(view.editor_camera);
     assert_eq!(view.camera_serial, 1);
     assert_eq!(view.places[0].place, before.places[0].place);
@@ -85,27 +87,24 @@ fn req_core_031_the_camera_resource_and_listener_follow_gameplay() {
     step(&mut app, &mut player);
     assert_eq!(app.world().resource::<CameraView>().position().x, 9.);
     app.world_mut().remove::<Camera>(id);
+    let second = app.world_mut().spawn((
+        Camera::orthographic(7., 0.1, 70.),
+        Transform::from_xyz(13., 0., 3.),
+    ));
+    step(&mut app, &mut player);
+    step(&mut app, &mut player);
+    let active = app.world().resource::<CameraView>();
+    assert!(!active.is_perspective());
+    assert_eq!(active.position().x, 13.);
+    app.world_mut().remove::<Camera>(second);
     step(&mut app, &mut player);
     assert!(!app.world().contains_resource::<CameraView>());
-    assert_eq!(
-        frame_view(app.world_mut(), &[])
-            .camera
-            .expect("editor")
-            .position()
-            .x,
-        44.
-    );
-    assert!(app
-        .world()
-        .get::<vibe_audio::AudioListener>(listener)
-        .is_some());
-    assert_eq!(
-        app.world()
-            .get::<Transform>(listener)
-            .expect("listener")
-            .position,
-        Vec3::new(1., 2., 3.)
-    );
+    let view = frame_view(app.world_mut(), &[]).camera.expect("editor");
+    assert_eq!(view.position().x, 44.);
+    let world = app.world();
+    assert!(world.get::<vibe_audio::AudioListener>(listener).is_some());
+    let place = world.get::<Transform>(listener).expect("listener");
+    assert_eq!(place.position, Vec3::new(1., 2., 3.));
 }
 
 fn first_picture(listener: GameListener, request: CameraRequest) -> (Vec<u8>, FrameView) {
@@ -137,7 +136,9 @@ fn picture(x: f32, request: CameraRequest) -> (Vec<u8>, FrameView) {
     let editor = std::thread::spawn(move || first_picture(listener, request));
     let app = crate::Game::new().scene_document(scene).into_app();
     let link = Link::connect(&variable).expect("game connects");
-    run_with(app, link, Box::new(FileFrameSender::default()));
+    let folder = super::super::tests::tempfile_folder();
+    run_with(app, link, Box::new(FileFrameSender::new(folder.clone())));
+    std::fs::remove_dir(folder).expect("frames released");
     editor.join().expect("editor received the frame")
 }
 
@@ -182,4 +183,106 @@ fn req_core_031_fixed_view_keeps_its_aspect_after_resizing() {
         let centre = view.point_of(Vec3::X * 4.).expect("target");
         assert_eq!(centre, glam::Vec2::new(size.0 as f32, size.1 as f32) / 2.);
     }
+}
+
+/// Sample the player, a much brighter room, then the player again. Ignore
+/// queued frames from earlier requests, exactly as for pointer admission.
+fn meter(listener: GameListener) -> [u8; 3] {
+    let mut editor = accept(&listener);
+    listener.check_hello(&next(&editor)).expect("hello");
+    editor
+        .send(&ToGame::Size {
+            width: 64,
+            height: 48,
+            scale: 1.,
+        })
+        .expect("size");
+    let ToEditor::Frames(frames) = next(&editor) else {
+        panic!("frames")
+    };
+    let mut file = FileFrameReceiver::open(&frames).expect("open");
+    let mut sample = |editor: &mut Link<ToGame, ToEditor>, serial| {
+        for _ in 0..16 {
+            let ToEditor::Frame {
+                set, slot, view, ..
+            } = next(editor)
+            else {
+                panic!("frame")
+            };
+            let green = file.rgba(slot).expect("pixels")[(24 * 64 + 32) * 4 + 1];
+            editor.send(&ToGame::Taken { set, slot }).expect("taken");
+            if view.camera_serial == serial {
+                return green;
+            }
+        }
+        panic!("no frame for {serial}")
+    };
+    let before = sample(&mut editor, 0);
+    let lens = Camera::perspective(60., 0.1, 1000.);
+    editor
+        .send(&ToGame::Camera(request(1, 20., lens)))
+        .expect("switch");
+    let bright = sample(&mut editor, 1);
+    editor
+        .send(&ToGame::Camera(CameraRequest {
+            serial: 2,
+            editor: None,
+        }))
+        .expect("return");
+    [before, bright, sample(&mut editor, 2)]
+}
+
+#[test]
+fn req_core_031_adapting_exposure_never_meters_the_editor_picture() {
+    use vibe_renderer::{AutoExposure, Exposure, RenderConfig};
+    if crate::render::test_gpu::headless(1, 1).is_none() {
+        eprintln!("No offscreen GPU for file frames");
+        return;
+    }
+    // A single bright frame can darken the view, and it cannot recover on
+    // the return frame. A test that meters either view indiscriminately fails.
+    let config = RenderConfig {
+        exposure: Exposure::Adapting(AutoExposure {
+            speed_to_bright: 100_000.,
+            speed_to_dark: 0.,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let listener = GameListener::open().expect("port");
+    let variable = listener.variable().expect("address");
+    let editor = std::thread::spawn(move || meter(listener));
+    let app = crate::Game::new()
+        .render_pipeline_config(config)
+        .scene_document(two_walls())
+        .into_app();
+    let link = Link::connect(&variable).expect("connect");
+    let folder = super::super::tests::tempfile_folder();
+    run_with(app, link, Box::new(FileFrameSender::new(folder.clone())));
+    std::fs::remove_dir(folder).expect("frames released");
+    let levels = editor.join().expect("three pictures");
+    let [before, bright, back] = levels;
+    eprintln!("player, editor, player: {levels:?}");
+    assert!(
+        before > 50 && bright > before.saturating_add(40),
+        "{levels:?}"
+    );
+    assert!(before.abs_diff(back) <= 1, "{levels:?}");
+}
+
+fn two_walls() -> SceneDocument {
+    use vibe_renderer::Material;
+    let mut scene = cube_scene();
+    scene.entities.truncate(1);
+    for (x, intensity) in [(0., 0.05), (20., 1000.)] {
+        let wall = Material::emissive(glam::Vec4::W, Vec3::ONE, intensity);
+        scene
+            .spawn("Wall")
+            .position(x, 0., 0.)
+            .scale(10., 10., 1.)
+            .mesh_cube()
+            .material(wall)
+            .build();
+    }
+    scene
 }

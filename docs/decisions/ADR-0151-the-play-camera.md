@@ -39,6 +39,14 @@ camera position and clipping planes for drawing. Keep the game's exposure,
 grid, parallax, listener and gameplay view. Both lenses use the game's
 display mapping. A windowed game has no such channel.
 
+Culling, shadows and visible tiles follow the drawing lens. With adapting
+exposure, the exposure pass reuses the player's last factor without metering
+the editor picture. The per-frame `PassResources::hold_exposure` flag defaults
+to false. Before the first player frame the factor stays at one. Metering
+starts or resumes on the next player frame. This avoids drawing a second
+picture and means brightness changes out of sight are metered on return.
+Temporal smoothing can leave a ghost for a few frames after a switch.
+
 Attach the request number and owner to each frame's existing `FrameView`
 along with the view that drew it. Use the displayed frame for the label,
 picking and tools. Handing input back requests the game camera. Until a game
