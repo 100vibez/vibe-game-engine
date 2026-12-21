@@ -614,9 +614,7 @@ let pour = PourSound { flow: 1.0, fill: 0.25 };
 let fire = FireSound { size: 0.7 };
 ```
 
-The drip rate ranges from 0 to 10 drops per second. Flow, fill and size range from zero to one. Write new values during play; the sound takes them together at a buffer boundary and glides to them. Fill is controlled by the game. It changes the pitch of the air resonance in a vessel; flow controls the noise and bubble rate. Each kind uses one voice, including at zero, with the default priority and distances of a spatial Effects sound. Removing the component fades the voice. Remove and add it again to restart after refusal or displacement.
-
-See [ADR-0163](../decisions/ADR-0163-water-and-fire.md), REQ-AUDIO-027, REQ-AUDIO-028 and REQ-AUDIO-029.
+The drip rate ranges from 0 to 10 drops per second. Flow, fill and size range from zero to one. Write new values during play; the sound takes them together at a buffer boundary and glides to them. Fill is controlled by the game. It changes the pitch of the air resonance in a vessel; flow controls the noise and bubble rate. Each kind uses one voice, including at zero, with the default priority and distances of a spatial Effects sound. Removing the component fades the voice. Remove and add it again to restart after refusal or displacement ([ADR-0163](../decisions/ADR-0163-water-and-fire.md), REQ-AUDIO-027, REQ-AUDIO-028 and REQ-AUDIO-029).
 
 ## From a scene file
 
