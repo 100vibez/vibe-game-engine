@@ -334,3 +334,41 @@ fn req_rnd_081_a_light_behind_glass_in_one_model_and_an_override() {
         near(got, if own { Vec3::Y * 0.48 } else { Vec3::X });
     }
 }
+
+#[test]
+fn req_rnd_081_glass_counts_the_light_of_the_fog_once() {
+    use vibe_engine::renderer::fog::{FogMode, FogSettings};
+
+    let clear = pane(1., "OPAQUE", 1.);
+    let hole = pane(1., "MASK", 0.);
+    let name = write_gltf("glass_fog", file(&clear, &hole));
+    let mut scene = layers(&name, 5., 0.);
+    let fog = FogSettings {
+        enabled: true,
+        mode: FogMode::Linear,
+        color: [0.2, 0.4, 0.6],
+        lit: false,
+        start: 0.,
+        end: 4.,
+        height_falloff: 0.,
+        ..Default::default()
+    };
+    scene
+        .doc
+        .spawn("Fog")
+        .component("FogSettings", &fog)
+        .build();
+    let [glass, background] = require_gpu!(samples(&scene, None));
+    near(background, Vec3::from_array(fog.color));
+    near(glass, background);
+}
+
+#[test]
+fn req_rnd_081_transmission_outside_the_range_cannot_amplify_light() {
+    let high = pane(1.5, "OPAQUE", 1.);
+    let low = pane(-0.5, "OPAQUE", 1.);
+    let name = write_gltf("glass_clamped", file(&high, &low));
+    let [white, black] = require_gpu!(samples(&layers(&name, 5., 1.), None));
+    near(white, Vec3::splat(0.96));
+    near(black, Vec3::ZERO);
+}

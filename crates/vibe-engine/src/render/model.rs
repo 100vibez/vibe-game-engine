@@ -261,7 +261,7 @@ impl Model {
         };
         let parts = self.meshes.iter().zip(&self.sources).map(|(mesh, source)| {
             let (mut material, mut ids) = to_material(source, scene.emissive_luminance, &texture);
-            let mut factor = source.transmission;
+            let mut factor = source.transmission.clamp(0.0, 1.0);
             if let Some((image, id)) = self
                 .glass_id(stores, scene, source)
                 .filter(|(_, id)| textures.view(*id, TextureContent::Color).is_some())

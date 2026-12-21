@@ -537,6 +537,7 @@ var<private> mirrored_light: f32;
 
 // Only thin panes in the transparent pass send this share through the surface.
 var<private> transmission: f32;
+var<private> through_pane: vec3<f32>;
 
 fn light_of(surface: Surface) -> vec3<f32> {
     let N = surface.normal;
@@ -570,11 +571,16 @@ fn light_of(surface: Surface) -> vec3<f32> {
     // The glow arrives with the exposure of the camera, as the lights have it.
     let eye = eye_of(surface.position);
     let glow = surface.emissive;
-    let air = air_between(surface.position);
+    // The background already contains the light between the eye and the
+    // pane. Add back just the share lost when tinting that background.
+    through_pane = transmission * (1.0 - metallic) * energy.entered * surface.albedo;
+    var air = air_between(surface.position);
+    air.light *= 1.0 - through_pane;
     var foggy = through_air(light + glow, air);
     var without = through_air(light + glow - mirrored, air);
     if is_fog_enabled() {
-        let fogged = fog_between(surface.position, eye);
+        var fogged = fog_between(surface.position, eye);
+        fogged.light *= 1.0 - through_pane;
         foggy = through_fog(foggy, fogged);
         without = through_fog(without, fogged);
     }

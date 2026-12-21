@@ -233,14 +233,11 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     }
     surface.pixel = vec2<i32>(in.clip_position.xy);
     let light = light_of(surface);
-    through_pane = transmission * (1.0 - surface.metallic) * energy.entered * surface.albedo;
     return vec4<f32>(light, select(base_color.a, 1.0, model.texture_mapping.w > 0.0));
 }
 
 // ADR-0154. Each draw writes just one channel. Source alpha controls
 // the destination multiplier without attenuating emission a second time.
-var<private> through_pane: vec3<f32>;
-
 fn pane(in: VertexOutput, front: bool, channel: u32) -> vec4<f32> {
     let light = shade(in, front);
     return vec4<f32>(light.rgb * light.a, light.a * (1.0 - through_pane[channel]));

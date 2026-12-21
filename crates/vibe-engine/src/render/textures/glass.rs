@@ -32,7 +32,7 @@ impl Textures {
         makers.make(
             move || {
                 let _work = counter.as_ref().map(WorkCounter::enter);
-                let result = combined(map.bytes(), glow.as_ref().map(PictureSource::bytes))
+                let result = combined(&name, map.bytes(), glow.as_ref().map(PictureSource::bytes))
                     .map_err(|e| e.to_string())
                     .and_then(|bytes| {
                         importer
@@ -46,9 +46,11 @@ impl Textures {
     }
 }
 
-fn combined(map: &[u8], glow: Option<&[u8]>) -> image::ImageResult<Vec<u8>> {
+fn combined(name: &str, map: &[u8], glow: Option<&[u8]>) -> image::ImageResult<Vec<u8>> {
     let light = glow
-        .and_then(|data| image::load_from_memory(data).ok())
+        .and_then(|data| image::load_from_memory(data).inspect_err(|error| {
+            log::warn!("Combining textures for {name}: cannot decode emission picture, using the emission factor alone: {error}");
+        }).ok())
         .map(image::DynamicImage::into_rgba8);
     let red = image::load_from_memory(map)?.into_rgba8();
     let (w, h) = light
