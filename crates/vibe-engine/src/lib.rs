@@ -104,8 +104,9 @@ pub use scene_components::component_registry;
 #[cfg(feature = "physics-2d")]
 pub use scene_components::register_physics_2d;
 pub use scene_pack::{
-    build_scene_pack, build_scene_pack_files, BuiltSceneReport, BuiltWorldReport, PackedSceneError,
-    PackedWorld, ScenePack, ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
+    build_scene_pack, build_scene_pack_files, BuiltSceneReport, BuiltWorldReport, LargestUnit,
+    PackedSceneError, PackedWorld, PartUnits, ScenePack, ScenePackError, ScenePackReport,
+    ScenePackSettings, UnitEntity, UnitJoin, UnitPart, UnitRoot, SCENE_STAMP_NAME,
 };
 pub use sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
 #[cfg(feature = "physics-2d")]

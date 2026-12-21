@@ -3,6 +3,7 @@
 //! (REQ-SCENE-030). A scene that is named as a world is written in parts (REQ-SCENE-036).
 
 mod read;
+mod units;
 mod worlds;
 
 use std::collections::HashMap;
@@ -10,6 +11,7 @@ use std::fmt;
 use std::io::{self, Seek, Write};
 use std::path::{Path, PathBuf};
 
+use units::part_units;
 use vibe_assets::{
     build_asset_pack, build_asset_pack_files, AssetPackError, AssetPackReport, AssetPath,
     AssetReader, AssetRoot,
@@ -20,6 +22,7 @@ use vibe_scene::{
 };
 
 pub use read::{PackedSceneError, PackedWorld, ScenePack};
+pub use units::{LargestUnit, PartUnits, UnitEntity, UnitJoin, UnitPart, UnitRoot};
 pub use worlds::BuiltWorldReport;
 
 /// The name under which a pack of scenes has its stamp (REQ-SCENE-029). No scene of a pack
@@ -78,6 +81,10 @@ pub struct ScenePackReport {
     pub scenes: Vec<BuiltSceneReport>,
     /// The worlds of the pack, each once, in the order of their names.
     pub worlds: Vec<BuiltWorldReport>,
+    /// The units of each scene, and of each part of each world: the part that is always
+    /// loaded and each cell of the header, in the order of the names of the parts in the
+    /// pack (REQ-SCENE-055). The size of a unit never stops a build.
+    pub units: Vec<PartUnits>,
     /// What the scenes were built with. The pack has it under [`SCENE_STAMP_NAME`], and
     /// [`ScenePack`] checks it when the pack is opened.
     pub stamp: SceneStamp,
@@ -170,6 +177,7 @@ impl Entries {
 struct Built {
     scenes: Vec<BuiltSceneReport>,
     worlds: Vec<BuiltWorldReport>,
+    units: Vec<PartUnits>,
     stamp: SceneStamp,
     entries: Entries,
 }
@@ -192,6 +200,7 @@ impl Built {
         ScenePackReport {
             scenes: self.scenes,
             worlds: self.worlds,
+            units: self.units,
             stamp: self.stamp,
             pack,
         }
@@ -226,17 +235,20 @@ fn build_scenes(
     sources: &SceneSources,
     registry: &ComponentRegistry,
     settings: &ScenePackSettings,
-    entries: &mut Entries,
+    (entries, units): (&mut Entries, &mut Vec<PartUnits>),
 ) -> Result<Vec<BuiltSceneReport>, ScenePackError> {
     let mut reports = Vec::with_capacity(names.len());
     let mut kept = settings.kept_in.as_ref().map(KeptScenes::in_folder);
     for name in names {
         let every_scene = settings.build_every_scene;
         let one = build_one(&name, sources, registry, kept.as_mut(), every_scene);
-        let (scene, of_scene, built) = one.map_err(|error| ScenePackError::Scene {
+        let failed = |error| ScenePackError::Scene {
             scene: name.clone(),
             error,
-        })?;
+        };
+        let (scene, of_scene, built) = one.map_err(failed)?;
+        let of_units = part_units(&name, name.clone(), UnitPart::Scene, &scene.scene);
+        units.push(of_units.map_err(failed)?);
         entries.add(name.clone(), of_scene)?;
         entries.scenes.push(scene.scene);
         reports.push(BuiltSceneReport {
@@ -287,9 +299,16 @@ fn build<N: AsRef<str>>(
         return Err(ScenePackError::ReservedName(reserved.clone()));
     }
     let mut entries = Entries::default();
-    let scenes = build_scenes(names, sources, registry, settings, &mut entries)?;
-    let built = |name: &String| worlds::build(name, sources, registry, settings, &mut entries);
+    let mut units = Vec::new();
+    let into = (&mut entries, &mut units);
+    let scenes = build_scenes(names, sources, registry, settings, into)?;
+    let built = |name: &String| {
+        let into = (&mut entries, &mut units);
+        worlds::build(name, sources, registry, settings, into)
+    };
     let worlds: Vec<BuiltWorldReport> = worlds.iter().map(built).collect::<Result<_, _>>()?;
+    // The parts of each world, with the scenes, in the order of their names.
+    units.sort_by(|one, other| one.entry.cmp(&other.entry));
     if settings.warnings_are_errors {
         let stopped = with_warnings(&scenes, &worlds);
         if !stopped.is_empty() {
@@ -309,6 +328,7 @@ fn build<N: AsRef<str>>(
     Ok(Built {
         scenes,
         worlds,
+        units,
         stamp,
         entries,
     })
