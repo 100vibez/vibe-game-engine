@@ -199,9 +199,14 @@ pub(crate) fn play_voices(
     listeners: Query<&GlobalTransform, (With<AudioListener>, Active)>,
     sources: Query<(&AudioSource, Option<&GlobalTransform>)>,
     inactive: Query<Entity, With<Inactive>>,
+    suspended_listeners: Query<
+        Entity,
+        (With<AudioListener>, With<Inactive>, With<GlobalTransform>),
+    >,
 ) {
     let output = &mut *output;
     let ear = ear_of(&listeners, &mut output.said);
+    let held_listener = ear.is_none() && suspended_listeners.iter().next().is_some();
     output.voices.retain(|entity, voice| {
         let keep = sources.get(*entity).is_some() && !voice.player.empty();
         if !keep {
@@ -220,7 +225,7 @@ pub(crate) fn play_voices(
         }
         let missing = source.spatial && ear.is_none();
         unheard |= missing;
-        voice.controls.set_unheard(missing);
+        voice.controls.set_unheard(missing && held_listener);
         let gains = gains_of(source, transform, ear, &volumes);
         voice.controls.set(gains);
         voice.controls.set_speed(speed_of(source.pitch));

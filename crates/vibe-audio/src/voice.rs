@@ -98,7 +98,7 @@ impl Controls {
         self.held.load(Ordering::Relaxed)
     }
 
-    /// Without a listener the source still advances, but no old spatial gain
+    /// With the listener suspended the source advances, but no old spatial gain
     /// should reach the mixer, even while the gains are moving towards zero.
     pub(crate) fn set_unheard(&self, unheard: bool) {
         self.unheard.store(unheard, Ordering::Relaxed);

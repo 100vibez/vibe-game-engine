@@ -9,6 +9,11 @@ use bevy_ecs::world::World as LibraryWorld;
 
 pub use crate::schedule::Systems;
 
+/// Closes the construction window of one phase or fixed step.
+pub fn end_construction(world: &mut World) {
+    world.end_construction();
+}
+
 /// Locks activation until the end of Draw.
 pub fn running_frame(world: &mut World, running: bool) {
     world.running_frame(running);

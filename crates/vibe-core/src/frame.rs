@@ -106,9 +106,13 @@ impl Frame {
             // A system of an earlier phase may have changed what this phase needs.
             self.prepare(world, find_unordered);
             let systems = self.systems_mut(phase);
-            if phase != Phase::FixedStep {
+            let mut run = |world: &mut World| {
                 systems.run(world);
-            } else if run_fixed_steps(world, |world| systems.run(world)) > 0 {
+                vibe_ecs::engine::end_construction(world);
+            };
+            if phase != Phase::FixedStep {
+                run(world);
+            } else if run_fixed_steps(world, run) > 0 {
                 EventLists::note_fixed_step(world);
             }
         }

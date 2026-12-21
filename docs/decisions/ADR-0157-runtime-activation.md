@@ -39,7 +39,8 @@ runtime handle. Play edits retain their existing removal behaviour.
   whether the handle is live. Resolve the last applied request per handle
   before the next Input, using the final hierarchy. Ignore stale generations.
   `start_inactive(entity)` returns false for a missing entity or one from a
-  previous frame. Both operations also have deferred forms on `Commands`.
+  previous phase or fixed step. Immediate changes are reported at the next
+  boundary too, even when the effective marker already matches. Both operations also have deferred forms on `Commands`.
   Initialize before participation, in the same batch as the spawn.
 * `World::is_locally_active` reads the choice. `World::is_active` includes
   ancestry. Missing handles return false. Use the `Active` query filter for

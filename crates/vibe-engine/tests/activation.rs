@@ -178,3 +178,27 @@ fn req_core_028_startup_commands_and_children_keep_independent_choices() {
     app.update();
     assert_eq!(count(app.world_mut()), 4);
 }
+
+#[test]
+fn req_core_028_initial_changes_reach_integrations_once_even_after_reparenting() {
+    let mut world = World::new();
+    let off = world.spawn_empty();
+    assert!(world.start_inactive(off));
+    world.apply_activation();
+    let row = world.spawn_empty();
+    let lamp = world.spawn((Parent(row), Lamp(0)));
+    world.set_parent(row, off).expect("new branch");
+    assert!(!world.is_active(lamp));
+    assert!(world.remove_parent(row));
+    assert!(world.is_active(lamp));
+    let dark = world.spawn(Lamp(1));
+    assert!(world.start_inactive(dark));
+    world.apply_activation();
+    let mut expected = [row, lamp, dark];
+    expected.sort_unstable();
+    assert_eq!(world.activation_changes(), expected);
+    assert!(!world.is_active(dark));
+    assert!(world.is_active(lamp));
+    world.apply_activation();
+    assert!(world.activation_changes().is_empty());
+}

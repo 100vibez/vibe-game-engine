@@ -4,7 +4,7 @@ use crate::{Commands, Entity, Parent, Tick, Without, World};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The engine places this marker on effectively inactive entities.
-/// To change activation, use [World::set_active] or [Commands::set_active].
+/// Never insert or remove it directly. To change activation, use [World::set_active] or [Commands::set_active].
 pub struct Inactive(());
 crate::component!(Inactive);
 
@@ -18,6 +18,7 @@ crate::component!(LocallyOff);
 struct Activation {
     requests: BTreeMap<Entity, bool>,
     moved: BTreeSet<Entity>,
+    immediate: BTreeSet<Entity>,
     changes: Vec<Entity>,
     cutoff: Option<Tick>,
     running: bool,
@@ -51,7 +52,8 @@ impl World {
     }
 
     /// Starts a freshly spawned branch off immediately. Call during construction,
-    /// before the branch participates. Rejects entities from an earlier boundary.
+    /// before the branch participates. In an app this is limited to the spawn
+    /// phase (one step for a fixed system). Later changes use `set_active`.
     pub fn start_inactive(&mut self, entity: Entity) -> bool {
         if !self.new_entity(entity) {
             return false;
@@ -60,8 +62,8 @@ impl World {
         self.insert(entity, LocallyOff);
         self.resource_mut::<Activation>().moved.insert(entity);
         for child in self.with_descendants(entity) {
-            if self.new_entity(child) && self.is_active(child) {
-                self.insert(child, Inactive(()));
+            if self.new_entity(child) {
+                self.mark_initial(child, false);
             }
         }
         true
@@ -81,7 +83,8 @@ impl World {
             })
     }
 
-    /// Entities whose effective state changed at the last frame boundary.
+    /// Entities to synchronize at the last frame boundary, including immediate
+    /// changes during construction. Each handle is listed at most once.
     /// Handles of entities removed since that boundary can still be present.
     #[must_use]
     pub fn activation_changes(&self) -> &[Entity] {
@@ -123,6 +126,17 @@ impl World {
             }
             self.resolve_branch(root);
         }
+        let mut state = self.resource_mut::<Activation>();
+        let immediate = std::mem::take(&mut state.immediate);
+        if !immediate.is_empty() {
+            state.changes.extend(immediate);
+            state.changes.sort_unstable();
+            state.changes.dedup();
+        }
+        self.end_construction();
+    }
+
+    pub(crate) fn end_construction(&mut self) {
         let cutoff = self.library_mut().increment_change_tick();
         self.resource_mut::<Activation>().cutoff = Some(cutoff);
     }
@@ -138,6 +152,16 @@ impl World {
                 self.resource_mut::<Activation>().changes.push(child);
             }
         }
+    }
+
+    // A subsystem might already have seen this entity earlier in the same
+    // phase. Report it even if the final boundary mark is a no-op.
+    fn mark_initial(&mut self, entity: Entity, on: bool) -> bool {
+        if !self.mark(entity, on) {
+            return false;
+        }
+        self.resource_mut::<Activation>().immediate.insert(entity);
+        true
     }
 
     fn mark(&mut self, entity: Entity, on: bool) -> bool {
@@ -165,7 +189,7 @@ impl World {
             return;
         }
         self.resource_mut::<Activation>().moved.insert(child);
-        if self.new_entity(child) && self.mark(child, on) {
+        if self.new_entity(child) && self.mark_initial(child, on) {
             // During construction parents and children may be attached in
             // either order. Already participating descendants wait a frame.
             self.inherit_new_children(child);
@@ -182,7 +206,7 @@ impl World {
     fn inherit_new_children(&mut self, root: Entity) {
         for child in self.with_descendants(root).into_iter().skip(1) {
             if self.new_entity(child) {
-                self.mark(child, self.inherits_activity(child));
+                self.mark_initial(child, self.inherits_activity(child));
             }
         }
     }

@@ -203,3 +203,57 @@ fn req_core_028_physics_initially_off_branch_cannot_push_or_hit() {
     assert!(observed(&app).stopped.is_empty());
     assert_eq!(observed(&app).impacts.len(), 1);
 }
+
+#[derive(Clone, Copy)]
+struct Pair(Entity, Entity);
+vibe_core::resource!(Pair);
+
+#[test]
+fn req_core_028_physics_reparent_after_the_first_step_waits_for_the_boundary() {
+    use vibe_core::ecs::{world_system, World};
+    let mut app = app();
+    let off = app.world_mut().spawn_empty();
+    app.world_mut().set_active(off, false);
+    app.add_system_in(
+        Phase::Input,
+        world_system(move |world: &mut World| {
+            if world.contains_resource::<Pair>() {
+                return;
+            }
+            let a = world.spawn((Transform::default(), RigidBodyType::Dynamic, ball()));
+            let b = world.spawn((
+                Transform::from_xyz(3., 0., 0.),
+                RigidBodyType::Dynamic,
+                ball(),
+            ));
+            world
+                .set_parent(b, off)
+                .expect("start under inactive parent");
+            world.insert_resource(Pair(a, b));
+        }),
+    );
+    app.add_system(world_system(move |world: &mut World| {
+        let Pair(a, b) = *world.resource::<Pair>();
+        if !world.is_active(a) {
+            return;
+        }
+        assert!(!world.start_inactive(a), "already took a physics step");
+        world
+            .set_parent(a, off)
+            .expect("move under inactive parent");
+        assert!(world.remove_parent(b));
+        assert!(world.is_active(a));
+        assert!(!world.is_active(b));
+    }));
+    frame(&mut app, 1);
+    let Pair(a, b) = *app.world().resource::<Pair>();
+    hit(&app, 0., Some(a));
+    hit(&app, 3., None);
+    frame(&mut app, 0);
+    assert_eq!(observed(&app).counts_at_input, (1, 1));
+    hit(&app, 0., None);
+    hit(&app, 3., Some(b));
+    frame(&mut app, 2);
+    hit(&app, 0., None);
+    hit(&app, 3., Some(b));
+}
