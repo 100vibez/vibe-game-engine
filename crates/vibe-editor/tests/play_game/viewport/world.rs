@@ -34,6 +34,7 @@ impl World {
             ToGame::Camera(request) => self.request = request,
             ToGame::Watch(ids) => self.watched = ids,
             ToGame::AskPlaces => {
+                super::super::game_tools::surface::hold_places();
                 let places = ToEditor::Places(self.places.clone());
                 link.send(&places).expect("sent");
             }
@@ -70,7 +71,8 @@ impl World {
         FrameView {
             camera_serial: self.request.serial,
             editor_camera: self.request.editor.is_some(),
-            camera: Some(vibe_renderer::CameraView::new(&camera, place, size)),
+            camera: (!std::path::Path::new("no-camera").exists())
+                .then(|| vibe_renderer::CameraView::new(&camera, place, size)),
             places: places.collect(),
         }
     }

@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-279 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #674, found while the demo's levels were made in the editor (#660, #558), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/674#issuecomment-7897069737) |
 | Crates | `vibe-editor` |
 
@@ -15,15 +15,11 @@ A model dropped from the Assets pane on the viewport SHALL be placed with its or
 
 ## Rationale
 
-A drop puts the entity where the ray under the pointer meets the plane Y = 0 (`pick::ground_point`, called by `drop_asset` in `crates/vibe-editor/src/shell/viewport/mod.rs`), and the gizmo moves only along an axis. The wall lamps of the courtyard and the room, and the power box of the demo, hang on walls. Each was dropped on the ground, then moved and turned by typing its position and rotation, after working out where the face of the wall is from the wall's transform and scale (#674).
-
-The editor already finds the drawn mesh under the pointer for a click (REQ-EDITOR-024). `Shape::hit` in `crates/vibe-editor/src/shapes.rs` tests the triangles as drawn, but it returns only the distance and not the triangle or its normal.
+Before #674 a drop always used the ground in 3D and the Move handles constrained movement to axes. Placing the demo's lamps and power box on walls required typing positions and rotations. The editor already tests visible mesh triangles for a click (REQ-EDITOR-024). Placement also needs the face normal and, in Play, the places of the game at the time it answers.
 
 The origin of the model goes on the surface, not the lowest point of its bounds. It is the point the Transform shows and the one REQ-EDITOR-030 already places, and it does not depend on reading the model first. A model whose origin is not at its base therefore sinks into the surface or stands off it, as it does on the ground today.
 
 Front is +Z, the side a glTF model faces by the glTF convention. It is not `Transform::forward` (−Z), which is where cameras and lights look.
-
-While a game plays in the Viewport, the pane shows the game's picture and returns before `drop_asset` (`mod.rs`, lines 63–66). A model dropped on that picture is therefore not added today. The session operation of REQ-EDITOR-030, criterion 5, is what its test drives.
 
 ## Acceptance criteria
 
@@ -75,31 +71,14 @@ While a game plays in the Viewport, the pane shows the game's picture and return
 
 ## Verification
 
-The following `req_editor_279_*` tests are planned.
+The following tests in `crates/vibe-editor` have the prefix `req_editor_279_` and need no window.
 
-- `crates/vibe-editor/tests/viewport_tools/drop.rs`, with egui_kittest: drag a tile onto a cube, a turned cube, the face of a wall and two overlapping surfaces, then onto empty sky. Place the ground at 99.9 and at exactly 100 units, the second along the ray. Drop on a locked entity and on a mesh whose back faces the camera. Check each case with alignment Off, Up and Front, and once at coordinates near 30,000. Repeat in the 2D mode. This covers criteria 1 to 4 and 10.
-- `crates/vibe-editor/tests/viewport_tools/main.rs` covers criteria 5 to 8. It does Shift drags of the Move handle across two cubes, the pointer passing over the moved entity and its child. These run with a selected parent and a selected child, an unselected child and a second selected root. They also run with a child of a turned parent, with a child of a parent scaled (1, 2, 1), where the stored local rotation is compared with the rotation taken from the parent's world matrix, and with a parent scaled 0, and with snapping on and Ctrl held. Shift is pressed and released during a drag, and a drag runs with Rotate. The tests then check Escape, a drag back to the start, undo and redo.
-- `crates/vibe-editor/tests/session/viewport.rs`: the operations of the session, with exact points, normals and rotations, from the rotation at the start.
-- `crates/vibe-editor/tests/play_game/`, with a lightweight test program that moves an entity away from its place in the scene: criterion 9. The program can hold back its answer to `ToGame::AskPlaces`. Cover a drop with the editor input and with the game input. Cover a frame shown without a camera view, and a held answer that then comes, so that the model is added once and one undo removes it. Cover a second drop while the first is pending, so that only the second is added and one undo removes it, and the input given to the game while pending. Cover an answer held past 2 seconds, Stop, and a change of the active scene while pending. Cover a drop on a locked entity, and a Shift drag.
-- An inspection of the button in the group, with its tooltip and accessible name, at 1280 × 720 points.
+- Criteria 1–4 and 10. `src/session/surface/tests.rs` checks the ground limit, distant and hidden meshes, tied faces and their transformed normals. `src/shapes.rs` checks a back face. `tests/viewport_tools/surface.rs` drops a tile on a locked wall, checks the turn and cycles the accessible choices and tooltips at 1280 × 720. It also checks Off and 2D.
+- Criteria 5–8. The same viewport tests drag handles in either space, change modifiers, check group movement, Rotate, Scale, Escape, undo and redo. The session tests cover an unselected child, a return to the start, a turned parent with uniform, uneven or zero scale, and a turn followed by a miss.
+- Criterion 9. `tests/play_game/game_tools/surface.rs` drops over a test game's displaced cube using delayed answers. It checks input ownership, missing camera, replacement, fallback, undo, expiry, Stop, Restart Scene, changing the active scene and Shift Move.
 
 ## Notes
 
-The pivot lands on the surface. Keep the direction by default, with Up and Front optional. Confirm delayed replies during Play at G3.
+ADR-0149 records the choice of triangle and the handling of delayed replies. The model's origin can put part of it below the surface. Dropping on the Hierarchy (REQ-EDITOR-116) still places it at the origin.
 
-Before implementation, amend the following:
-
-- [REQ-EDITOR-030](REQ-EDITOR-030.md): its statement ("at the point of the ground under the pointer"), criterion 2 and the note on misses become the fallback of this requirement. The note's "more than 100 units away" becomes "100 units or more away", as `ground_point` compares. Criterion 5 gains the shell path of criterion 9. That requirement is Verified, so its tests `req_editor_030_*` are run again with the change.
-- [REQ-EDITOR-140](REQ-EDITOR-140.md), criterion 2: the new button.
-- The Shift drag is an exception to the following, each of which gains a line naming it:
-  - [REQ-EDITOR-026](REQ-EDITOR-026.md), criterion 1: along the axis, other coordinates kept.
-  - [REQ-EDITOR-062](REQ-EDITOR-062.md), criterion 1: the same distance along the axis, rotation kept.
-  - [REQ-EDITOR-063](REQ-EDITOR-063.md): the axes of the entity.
-  - [REQ-EDITOR-141](REQ-EDITOR-141.md): snapping and Ctrl.
-  - [REQ-EDITOR-069](REQ-EDITOR-069.md), criterion 4: a world change through the parent.
-  - [REQ-EDITOR-273](REQ-EDITOR-273.md): drags and picking during Play.
-- Update the manual (`docs/editor/asset-browser.md`, "Dropping assets into the viewport", and `docs/editor/entity-operations.md`) with the implementation.
-
-The hit test is shared with a click (REQ-EDITOR-024) but differs from it: locked entities count, and markers, sprites and the moved entities do not. A drop on the Hierarchy (REQ-EDITOR-116) still places the entity at the origin.
-
-Left out: lifting the model by its bounds so that it touches the surface, a free move without Shift, turning the other selected entities, placing on sprites, and Shift drags during Play. G3 decides how the normal is taken from `Shape::hit`, and how a drop during Play asks the game for its places and waits for them. Answering from the frame shown rather than the one drawn last would need a change to REQ-CORE-027, which this requirement does not ask for.
+Left out: lifting the model by its bounds, a free move without Shift, turning other selected roots, placing on sprites, and Shift drags during Play.

@@ -8,7 +8,7 @@ use vibe_editor::session::ViewMode;
 use super::*;
 
 /// Every control of the two groups, by its accessible name.
-const LEFT: [&str; 8] = [
+const LEFT: [&str; 9] = [
     "Select tool",
     "Move tool",
     "Rotate tool",
@@ -16,6 +16,7 @@ const LEFT: [&str; 8] = [
     "Local axes",
     "Snapping",
     "Snapping steps",
+    "Surface alignment: Off",
     "Focus on selection",
 ];
 const RIGHT: [&str; 5] = [
@@ -104,6 +105,10 @@ fn req_editor_140_what_the_picture_leaves_out_is_said_at_the_bottom() {
 fn req_editor_145_the_view_mode_is_chosen_in_its_menu() {
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell_with_selected_cube(&dir);
+    // Keep even the longer Overdraw pill unfolded alongside surface alignment.
+    // The narrow layout is exercised separately by REQ-EDITOR-140.
+    harness.set_size(egui::vec2(1440., 720.));
+    harness.run();
     assert_eq!(harness.state().session.view_mode, ViewMode::Lit);
     for mode in [
         ViewMode::Depth,

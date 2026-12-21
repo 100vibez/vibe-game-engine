@@ -41,6 +41,7 @@ mod save;
 mod saving;
 mod scene_views;
 mod scenes;
+mod surface;
 mod task_toasts;
 mod tasks;
 mod toasts;
@@ -49,6 +50,7 @@ mod types_record;
 mod values;
 mod view_flags;
 mod view_mode;
+pub(crate) use surface::Alignment;
 mod viewport;
 mod viewport_game;
 mod work;
@@ -133,6 +135,7 @@ pub struct EditorSession {
     scene_views: scene_views::SceneViews,
     /// The active transform tool.
     pub gizmo_mode: GizmoMode,
+    pub(crate) alignment: Alignment,
     /// Whether the handles of the gizmo follow the world or the entity.
     pub gizmo_space: GizmoSpace,
     /// Whether the viewport draws the grid. It is not saved.
@@ -242,6 +245,7 @@ impl EditorSession {
             camera: OrbitCamera::default(),
             scene_views: scene_views::SceneViews::default(),
             gizmo_mode: GizmoMode::Translate,
+            alignment: Alignment::default(),
             gizmo_space: GizmoSpace::World,
             show_grid: true,
             snapping: Snapping::default(),

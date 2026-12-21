@@ -21,7 +21,7 @@ Without snapping, walls, floors and props cannot be put edge to edge or turned b
 
 1. Snapping is off when the editor starts. The snapping button of the viewport turns it on and off and shows the step of the active tool beside its icon ("0.25 m", "15°", "0.1"); it is drawn filled while on.
 2. The menu beside it chooses the step of moving (0.01 to 10 m), of rotating (1° to 90°) and of scaling (0.01 to 1) from lists of steps.
-3. Move along an axis of the world: the coordinate of the entity along that axis is a whole multiple of the step at every point of the drag; the other coordinates do not change.
+3. Move along an axis of the world: the coordinate of the entity along that axis is a whole multiple of the step at every point of the drag; the other coordinates do not change. A surface drag ignores both snapping and its modifier (REQ-EDITOR-279).
 4. Move along an axis of the entity (REQ-EDITOR-063): the distance moved along that axis is a whole multiple of the step.
 5. Rotate: the angle turned is a whole multiple of the step.
 6. Scale: the change of the scale along the axis is a whole multiple of the step, and the scale stays at least one step.

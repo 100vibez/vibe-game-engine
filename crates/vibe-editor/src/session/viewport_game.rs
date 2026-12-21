@@ -27,8 +27,7 @@ pub(super) struct ViewportGame {
     greeted: bool,
     /// The frames of the set that the game made last.
     receiver: Option<Box<dyn FrameReceiver>>,
-    /// The frames that the game handed over and the Viewport has not shown, oldest first: their
-    /// set and slot, and what the game said of each.
+    /// Pending frames in display order, with their set, slot and view.
     waiting: VecDeque<(u32, u32, FrameView)>,
     /// How many frames were shown.
     shown: u64,
@@ -44,8 +43,7 @@ pub(super) struct ViewportGame {
     gpu: Option<FrameGpu>,
     /// The edits of the scene made before the game said hello, sent after it (ADR-0120).
     edits: Vec<SceneEdit>,
-    /// The scene of a restart asked for before the game said hello, sent after it, before
-    /// the edits made since (REQ-EDITOR-268).
+    /// Restart queued before hello, sent before later edits (REQ-EDITOR-268).
     restart: Option<Box<SceneDocument>>,
     /// The files of the project's content, whose changes the game is told (REQ-EDITOR-269).
     content: Option<ContentWatch>,
@@ -82,18 +80,22 @@ impl ViewportGame {
         })
     }
 
-    /// Sends `message`, if the game is connected. A channel that closed is seen when the
-    /// game's process ends.
+    /// Sends the message if connected.
     pub(super) fn send(&mut self, message: &ToGame) {
+        self.try_send(message);
+    }
+    pub(super) fn try_send(&mut self, message: &ToGame) -> bool {
         if let Some(link) = self.link.as_mut().filter(|_| self.greeted) {
             if let Err(error) = link.send(message) {
                 log::debug!("The game did not get {message:?}: {error}");
+                return false;
             }
+            return true;
         }
+        false
     }
 
-    /// Takes the game's connection, if it came, and its messages. Returns what the user is to
-    /// be told: a game that cannot be shown.
+    /// Accepts connections and messages, reporting failures to show the game.
     fn update(&mut self) -> Vec<(NoticeLevel, String)> {
         let mut notices = Vec::new();
         if self.link.is_none() {
@@ -211,8 +213,7 @@ impl ViewportGame {
         }
     }
 
-    /// Asks the game to restart its scene with `scene`, or keeps it until the game has said
-    /// hello, in place of the edits before it.
+    /// Sends a restart or queues it before hello, replacing earlier edits.
     pub(super) fn send_restart(&mut self, scene: SceneDocument) {
         if self.greeted {
             self.send(&ToGame::Restart(Box::new(scene)));
@@ -222,8 +223,7 @@ impl ViewportGame {
         }
     }
 
-    /// Sends the render settings of the project to the game, or keeps the last until the
-    /// game has said hello.
+    /// Sends render settings, keeping the latest until the game says hello.
     pub(super) fn send_render_choices(&mut self, choices: RenderChoices) {
         if self.greeted {
             self.send(&ToGame::RenderChoices(choices));
@@ -276,8 +276,7 @@ impl ViewportGame {
         }
     }
 
-    /// Shows the oldest frame of the game that waits with `show`, returns it to the game, and
-    /// gives what `show` gave.
+    /// Shows and returns the oldest waiting frame, forwarding the result of `show`.
     fn show<T>(
         &mut self,
         show: impl FnOnce(&mut dyn FrameReceiver, u32) -> Result<T, String>,
@@ -473,9 +472,9 @@ impl EditorSession {
         self.follow_game_sight();
     }
 
-    /// Closes the channel to the game in the Viewport, which ends a game that still runs, and
-    /// removes the file of its frames, which a game that crashed leaves behind.
+    /// Ends Play and removes the frame file even if the game crashed.
     pub(super) fn end_viewport_game(&mut self) {
+        self.cancel_drop("Play stopped");
         let Some(game) = self.viewport_game.take() else {
             return;
         };

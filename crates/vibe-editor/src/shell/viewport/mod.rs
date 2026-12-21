@@ -202,6 +202,14 @@ fn show_game(
     let clip = ui.clip_rect();
     ui.set_clip_rect(clip.intersect(rect));
     game_view::show(ui, rect, session, link);
+    if let Some(asset) = response.dnd_release_payload::<DraggedAsset>() {
+        if let DraggedAsset::Model(path) = asset.as_ref() {
+            let at = response.ctx.input(|input| input.pointer.interact_pos());
+            let view = View::of_game(rect, session);
+            let ray = at.zip(view).map(|(p, v)| (v.ray(p), v.camera_position));
+            session.drop_in_game(path.clone(), ray);
+        }
+    }
     if session.game_has_input() || link.size_px.contains(&0) {
         state.gizmo.stop(session);
     } else {
@@ -317,7 +325,7 @@ fn tool_keys(ui: &egui::Ui, session: &mut EditorSession) {
 }
 
 /// An asset dropped from the Assets pane: a model becomes an entity at the point of the
-/// ground under the pointer, and a scene is opened.
+/// surface under the pointer, and a scene is opened.
 fn drop_asset(response: &egui::Response, view: &View, session: &mut EditorSession) {
     let Some(asset) = response.dnd_release_payload::<DraggedAsset>() else {
         return;
@@ -329,8 +337,7 @@ fn drop_asset(response: &egui::Response, view: &View, session: &mut EditorSessio
                 return;
             };
             let ray = view.ray(position);
-            let ground = pick::ground_point(&ray, view.camera_position, session.camera.two_d);
-            session.add_model(path, ground);
+            session.drop_model(path, &ray, view.camera_position, session.alignment, None);
         }
         DraggedAsset::Scene(path) => {
             session.open_scene(path);

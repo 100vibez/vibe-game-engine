@@ -16,6 +16,7 @@ mod overlays;
 mod scene_views;
 mod snapping;
 mod stacks;
+mod surface;
 mod two_d;
 mod two_d_sprites;
 

@@ -80,6 +80,37 @@ impl Shape {
     /// The back of a triangle is met only where it is drawn: `both_sides` says whether the
     /// material of the entity shows it, and without one the materials of the file do.
     pub(crate) fn hit(&self, ray: &Ray, place: Mat4, both_sides: Option<bool>) -> Option<f32> {
+        self.contact(ray, place, both_sides)
+            .map(|(distance, _)| distance)
+    }
+
+    /// The geometric normal, transformed by the inverse transpose and facing the ray origin.
+    pub(crate) fn surface(
+        &self,
+        ray: &Ray,
+        place: Mat4,
+        both_sides: Option<bool>,
+    ) -> Option<(f32, Vec3)> {
+        let (distance, [a, b, c]) = self.contact(ray, place, both_sides)?;
+        let local = (*b - *a).cross(*c - *a);
+        let normal =
+            (glam::Mat3::from_mat4(place.inverse()).transpose() * local).try_normalize()?;
+        Some((
+            distance,
+            if normal.dot(ray.direction) > 0. {
+                -normal
+            } else {
+                normal
+            },
+        ))
+    }
+
+    fn contact(
+        &self,
+        ray: &Ray,
+        place: Mat4,
+        both_sides: Option<bool>,
+    ) -> Option<(f32, &[Vec3; 3])> {
         let turns = place.determinant();
         if turns.abs() <= f32::MIN_POSITIVE || !turns.is_finite() {
             return None;
@@ -96,9 +127,11 @@ impl Shape {
             let front_only = !both_sides.unwrap_or(part.both_sides);
             let side = front_only.then_some(turns.signum());
             let corners = part.corners.iter();
-            corners.filter_map(move |corners| triangle_hit(&local, corners, side))
+            corners.filter_map(move |corners| {
+                triangle_hit(&local, corners, side).map(|t| (t, corners))
+            })
         });
-        hits.min_by(f32::total_cmp)
+        hits.min_by(|a, b| a.0.total_cmp(&b.0))
     }
 }
 
@@ -256,5 +289,16 @@ mod tests {
         let mirrored = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
         assert_eq!(plane.hit(&above, mirrored, Some(false)), None);
         assert_at(plane.hit(&below, mirrored, Some(false)), 5.0);
+    }
+
+    #[test]
+    fn req_editor_279_a_drawn_back_faces_the_eye() {
+        let plane = shape(PrimitiveType::Plane);
+        let ray = Ray::new(Vec3::new(0.1, -5., 0.1), Vec3::Y);
+        assert!(plane.surface(&ray, Mat4::IDENTITY, Some(false)).is_none());
+        assert_eq!(
+            plane.surface(&ray, Mat4::IDENTITY, Some(true)),
+            Some((5., Vec3::NEG_Y))
+        );
     }
 }
