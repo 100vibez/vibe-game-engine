@@ -188,6 +188,29 @@ pub(crate) fn start_waiting(
     if waits && !stores.exist() {
         say_no_stores(&mut output.said.no_stores);
     }
+    let mut ready = take_ready(output, &stores, &sources);
+    if ready.is_empty() && hits.is_empty() {
+        return;
+    }
+    ready.sort_unstable_by_key(|(entity, ..)| *entity);
+    let ear = ear_of(&listeners, &mut output.said);
+    let hits: Vec<(ImpactSound, (f32, f32))> = (hits.into_iter())
+        .map(|hit| (hit, hit.gains(ear, &volumes)))
+        .filter(|(_, gains)| heard_at_all(*gains))
+        .collect();
+    start_ready(output, (ready, hits), |entity| {
+        let (source, transform) = sources.get(entity)?;
+        Some((source, gains_of(source, transform, ear, &volumes)))
+    });
+}
+
+/// Takes from the waiting sounds those that are loaded now, and forgets those that failed,
+/// cannot be loaded or lost their source; the others keep waiting.
+fn take_ready(
+    output: &mut AudioOutput,
+    stores: &SoundStores<'_>,
+    sources: &Query<(&AudioSource, Option<&GlobalTransform>)>,
+) -> Vec<Ready> {
     // A vector allocates only when a sound is ready, which is not in every frame.
     let mut ready: Vec<Ready> = Vec::new();
     let (unplayable, ends) = (&mut output.unplayable, &mut output.ends);
@@ -209,19 +232,7 @@ pub(crate) fn start_waiting(
         }
         false
     });
-    if ready.is_empty() && hits.is_empty() {
-        return;
-    }
-    ready.sort_unstable_by_key(|(entity, ..)| *entity);
-    let ear = ear_of(&listeners, &mut output.said);
-    let hits: Vec<(ImpactSound, (f32, f32))> = (hits.into_iter())
-        .map(|hit| (hit, hit.gains(ear, &volumes)))
-        .filter(|(_, gains)| heard_at_all(*gains))
-        .collect();
-    start_ready(output, (ready, hits), |entity| {
-        let (source, transform) = sources.get(entity)?;
-        Some((source, gains_of(source, transform, ear, &volumes)))
-    });
+    ready
 }
 
 /// Starts the sounds that are ready, in their order, then the voices of hits with their

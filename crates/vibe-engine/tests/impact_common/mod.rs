@@ -266,7 +266,15 @@ pub fn hum() -> Vec<u8> {
 
 /// A wood box of 0.4 m and 1 kg dropped from `height` m onto a stone floor, until it lies.
 pub fn landing(height: f32) -> (App, Entity, Entity) {
+    landing_after(height, 0)
+}
+
+/// The same landing after `extra` empty entities, which give the hit other seeds.
+pub fn landing_after(height: f32, extra: usize) -> (App, Entity, Entity) {
     let mut app = world();
+    for _ in 0..extra {
+        app.world_mut().spawn_empty();
+    }
     let floor = floor(&mut app, Some(STONE));
     let wood = falling_box(&mut app, Some(WOOD), (0.4, 1.0), (0.0, height));
     load(&mut app);

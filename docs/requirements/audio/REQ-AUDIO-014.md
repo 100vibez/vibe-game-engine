@@ -89,7 +89,7 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
    - A box that lands on its edge and then falls flat, as in REQ-PHYS-032, criterion 4, gives two hits, because the two events are more than 30 ms apart.
 7. **Once per landing, louder from higher.**
    - A box of 0.4 m and 1 kg dropped onto the floor gives one hit per landing.
-   - Dropped from 2 m, its peak is at least 1.5 times that of the same box dropped from 0.5 m.
+   - Dropped from 2 m, the median of its peaks over nine seeds is at least 1.5 times that of the same box dropped from 0.5 m. *Amended at G3 (#977): the accepted text compared one drop from each height. The seed of a hit changes how its modes ring: over nine seeds, one drop from 0.5 m peaks from 0.023 to 0.045, so one drop from each height can compare a loud seed with a quiet one.*
    - With restitution 0.5, it gives one hit for each bounce whose impulse goes above the threshold, each quieter than the one before.
    - Two boxes that land on the same floor in the same step give two hits, and the floor sounds in each. The same holds for a ball of the 2D physics.
 8. **Quiet hits.** A hit whose level is more than 40 dB below that of the loudest hit released in the same physics step starts no voice.
@@ -135,7 +135,7 @@ Integration tests through the offline output, without a sound device, in `crates
 | 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames`, `req_audio_014_pairs_follow_the_order_of_entities_with_a_place_used_again` |
 | 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit`: it checks the decisions of the limit in each frame, and mixes nothing between frames |
 
-Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 10 orders pairs by the order of `Entity`, as amended at G3.
+Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 7 compares the medians of nine drops from each height, each after a different number of empty entities so that its hit has other seeds, as amended at G3. Criterion 10 orders pairs by the order of `Entity`, as amended at G3.
 
 The ignored test `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` in `impact_landings.rs` writes the box of criterion 7 and the pile of criterion 11 to `target/impacts/` for listening. It needs no device. The demo's use of impacts is step 8 of ADR-0124 (#982), not this requirement.
 

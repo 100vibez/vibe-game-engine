@@ -7,18 +7,27 @@ use impact_common::*;
 use vibe_engine::physics::{Collider, LockedAxes};
 use vibe_engine::prelude::*;
 
+/// The peaks of nine landings from `height` m, each with other seeds, in order.
+fn landing_peaks(height: f32) -> Vec<f32> {
+    let mut peaks: Vec<f32> = (0..9)
+        .map(|extra| {
+            let (mut app, ..) = landing_after(height, extra);
+            assert_eq!(hits(&app).len(), 1, "{height} m");
+            let frames = render(&mut app, 0.5);
+            peak(&frames, 0).max(peak(&frames, 1))
+        })
+        .collect();
+    peaks.sort_by(f32::total_cmp);
+    peaks
+}
+
 /// Criterion 7: a box is heard once per landing, louder from higher; with restitution it is
-/// heard at each bounce above the threshold, each quieter.
+/// heard at each bounce above the threshold, each quieter. The seeds of a hit change how its
+/// modes ring, so the peaks are compared by their medians over nine seeds.
 #[test]
 fn req_audio_014_a_box_is_heard_once_per_landing_and_louder_from_higher() {
-    let mut peaks = Vec::new();
-    for height in [0.5, 2.0] {
-        let (mut app, ..) = landing(height);
-        assert_eq!(hits(&app).len(), 1, "{height} m");
-        let frames = render(&mut app, 0.5);
-        peaks.push(peak(&frames, 0).max(peak(&frames, 1)));
-    }
-    assert!(peaks[1] >= 1.5 * peaks[0], "{peaks:?}");
+    let (low, high) = (landing_peaks(0.5), landing_peaks(2.0));
+    assert!(high[4] >= 1.5 * low[4], "{low:?} {high:?}");
 
     let mut app = world();
     let floor_entity = floor(&mut app, Some(STONE));
