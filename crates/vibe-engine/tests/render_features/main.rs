@@ -21,6 +21,7 @@ mod common;
 mod daylight;
 mod daylight_picture;
 mod debug_views;
+mod decal_trail_scratch;
 mod exposure;
 mod fixed_view;
 mod game_features;

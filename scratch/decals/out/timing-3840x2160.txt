@@ -1,0 +1,10 @@
+3840 x 2160, 40 frames of warm-up, 400 measured, modes in rotated order, ms
+mode | in view | surfaces pass median | copies median | boxes median | added median (p10, p90)
+surfaces without decal code | 0 | 1.016 | NaN | NaN | +0.000 (+0.000, +0.000)
+B, decal code, empty lists | 0 | 1.004 | NaN | NaN | +0.001 (-0.033, +0.042)
+B, level set (100 in view, 9,900 behind) | 99 | 1.430 | NaN | NaN | +0.406 (+0.274, +0.568)
+B, 1,000 in view | 994 | 2.591 | NaN | NaN | +1.638 (+1.365, +1.836)
+A quad derivatives, level set | 99 | 1.010 | 0.322 | 0.189 | +0.511 (+0.508, +0.516)
+A neighbour derivatives, level set | 99 | 1.018 | 0.322 | 0.205 | +0.527 (+0.524, +0.531)
+A neighbour derivatives, 1,000 in view | 994 | 0.977 | 0.323 | 1.337 | +1.659 (+1.602, +1.706)
+A, level set, all 10,000 boxes drawn | 99 | 1.015 | 0.322 | 0.225 | +0.548 (+0.521, +0.555)

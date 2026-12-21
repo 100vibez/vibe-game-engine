@@ -1,0 +1,17 @@
+[package]
+name = "decals"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+wgpu = { version = "31", features = ["wgsl"] }
+bytemuck = { version = "1.24", features = ["derive"] }
+glam = "0.33"
+image = { version = "0.25", default-features = false, features = ["png"] }
+pollster = "1"
+
+[workspace]
+
+[profile.release]
+debug = false

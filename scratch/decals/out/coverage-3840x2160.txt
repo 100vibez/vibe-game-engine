@@ -1,0 +1,5 @@
+3840 x 2160: coverage of the decal sets, from the counts of mode 3
+set | in view | list entries | pixels with a decal (% of surface pixels) | decals per covered pixel (mean, max) | list length per surface pixel (mean, max)
+level set | 99 | 1545 | 9.0 | 1.03, 3 | 1.28, 15
+1,000 in view | 994 | 5585 | 37.7 | 1.37, 6 | 7.03, 122
+level set: 406144 pixels changed by B against no decals; A and B differ in 10728 pixels (2.64% of those)

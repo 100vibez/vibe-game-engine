@@ -1,0 +1,8 @@
+CPU: culling and sorting into the blocks, median of 51 runs, one thread
+set | total | in view | list entries | list bytes | rows bytes (144 per decal in view) | ms
+level set | 10000 | 99 | 1545 | 33828 | 14256 | 0.105
+1,000 in view | 1000 | 994 | 5585 | 49988 | 143136 | 0.235
+level set without the 9,900 behind | 100 | 99 | 1545 | 33828 | 14256 | 0.071
+sizes: GpuDecal 144 bytes, GpuBoxToWorld 48 bytes
+copies of normals, reflectance and base colour that A reads at 1920 x 1080: 33.2 MB
+copies of normals, reflectance and base colour that A reads at 3840 x 2160: 132.7 MB
