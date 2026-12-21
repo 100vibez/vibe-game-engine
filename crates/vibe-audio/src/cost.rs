@@ -156,6 +156,10 @@ fn mix(kind: &str, voices: usize) -> f64 {
     let mut world = World::new();
     let source = AudioSource::new("measure");
     for seed in 0..voices {
+        if let Some((kind, values)) = weather(kind) {
+            output.measure_weather((world.spawn(()), kind), values);
+            continue;
+        }
         let pan = seed as f32 / voices as f32;
         output.start(
             world.spawn(()),
@@ -193,6 +197,16 @@ fn processor_time_of_a_voice_on_the_device_thread() {
         "vsound pickup",
         "impact wood",
         "impact metal",
+        "rain 70",
+        "rain 300",
+        "rain 1000",
+        "rain 2200",
+        "rain 5000",
+        "rain 10000",
+        "wind 5 0",
+        "wind 5 1",
+        "wind 20 0",
+        "wind 20 1",
         "steps gravel",
         "steps snow",
         "steps grass",
@@ -229,4 +243,16 @@ fn processor_time_of_computing_a_step_on_the_game_thread() {
             time * 1e3
         );
     }
+}
+
+fn weather(name: &str) -> Option<(crate::weather::Kind, [f32; 2])> {
+    let mut parts = name.split_whitespace();
+    let kind = match parts.next()? {
+        "rain" => crate::weather::Kind::Rain,
+        "wind" => crate::weather::Kind::Wind,
+        _ => return None,
+    };
+    let number = parts.next()?.parse().expect("rate or speed");
+    let gusts = parts.next().unwrap_or("0").parse().expect("gustiness");
+    Some((kind, [number, gusts]))
 }

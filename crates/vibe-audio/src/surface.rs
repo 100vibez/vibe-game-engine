@@ -132,7 +132,7 @@ mod tests {
     /// one with only steps has no impact; the shipped steps have the numbers of the study.
     #[test]
     fn req_audio_024_a_surface_file_describes_its_steps() {
-        use crate::synth::{BoardSteps, GrainSteps, GrassSteps, StepsDescription};
+        use crate::synth::{GrainSteps, StepsDescription};
 
         let text = "[steps]\nmodel = 'grains'\nrate = 9000.0\n";
         let only_steps = SurfaceSounds::parse(text).expect("steps");
@@ -155,6 +155,14 @@ mod tests {
             let surface = SurfaceSounds::parse(text).expect("a shipped surface");
             assert!(surface.impact.is_some() && surface.steps.is_none());
         }
+
+        the_shipped_steps_have_the_numbers_of_the_study();
+    }
+
+    /// The four shipped steps: the defaults of their models, which are the numbers of the
+    /// study, and those of snow.
+    fn the_shipped_steps_have_the_numbers_of_the_study() {
+        use crate::synth::{BoardSteps, GrainSteps, GrassSteps, StepsDescription};
 
         let steps = |text| SurfaceSounds::parse(text).expect("a shipped surface").steps;
         let snow = GrainSteps {

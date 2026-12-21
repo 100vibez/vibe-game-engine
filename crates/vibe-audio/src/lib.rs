@@ -61,6 +61,7 @@ pub mod synth;
 mod systems;
 mod voice;
 mod volumes;
+mod weather;
 
 pub use components::{AudioGroup, AudioListener, AudioSource, Rolloff};
 pub use ended::SoundEnd;
@@ -78,6 +79,7 @@ pub use synth::description::{Envelope, SoundDescription, Variation, Vibrato, Wav
 pub use synth::impact::description::{Hit, ImpactBody, ImpactClick, ImpactDescription, ModeShape};
 pub use systems::{AudioSystems, SMALLEST_PITCH};
 pub use volumes::AudioVolumes;
+pub use weather::{RainSound, WindSound};
 
 /// Version information for the audio crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

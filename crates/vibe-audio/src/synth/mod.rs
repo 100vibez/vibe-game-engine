@@ -31,6 +31,7 @@ pub(crate) mod random;
 mod resonators;
 pub(crate) mod steps;
 mod voice;
+pub(crate) mod weather;
 
 #[cfg(test)]
 mod tests;
