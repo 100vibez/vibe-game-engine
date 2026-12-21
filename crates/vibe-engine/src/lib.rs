@@ -230,7 +230,7 @@ pub mod prelude {
     pub use crate::{
         CellState, LayerState, LoadPoint, WorldLoadSettings, WorldRequest, WorldState, Worlds,
     };
-    pub use crate::{Game, SceneRequest, SceneSource, SceneState, Scenes};
+    pub use crate::{Game, SceneRequest, SceneSource, SceneState, Scenes, Staged};
 
     // ===== ECS =====
     // The names that most games need. The whole list is `vibe_engine::ecs`.
