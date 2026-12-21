@@ -126,8 +126,8 @@ pub struct EditorSession {
     pub scenes: SceneManager,
     /// The camera of the viewport, that of the mode of the active scene (REQ-EDITOR-148).
     pub camera: OrbitCamera,
-    /// The camera of the other mode, as it was when the mode changed.
-    other_camera: Option<OrbitCamera>,
+    /// The saved views of the current project.
+    scene_views: scene_views::SceneViews,
     /// The active transform tool.
     pub gizmo_mode: GizmoMode,
     /// Whether the handles of the gizmo follow the world or the entity.
@@ -219,7 +219,7 @@ impl EditorSession {
         Self {
             scenes: SceneManager::new(),
             camera: OrbitCamera::default(),
-            other_camera: None,
+            scene_views: scene_views::SceneViews::default(),
             gizmo_mode: GizmoMode::Translate,
             gizmo_space: GizmoSpace::World,
             show_grid: true,

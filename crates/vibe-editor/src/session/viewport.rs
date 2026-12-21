@@ -246,22 +246,29 @@ impl EditorSession {
     /// Returns `false`, and leaves the camera, when the scene has no enabled entity with an
     /// active `Camera`.
     pub(super) fn look_from_scene_camera(&mut self) -> bool {
-        self.follow_view_mode();
         let Some(document) = self.active_document() else {
             return false;
         };
-        let camera = document.entities.iter().find(|e| is_active_camera(e));
-        let Some(matrix) = camera.and_then(|e| world_matrix(document, e.id)) else {
+        let camera = document
+            .entities
+            .iter()
+            .filter(|e| is_active_camera(e))
+            .find_map(|e| {
+                let matrix = world_matrix(document, e.id)?;
+                let forward = matrix.transform_vector3(Vec3::NEG_Z);
+                (matrix.is_finite() && forward.try_normalize().is_some())
+                    .then_some((e, matrix, forward))
+            });
+        let Some((entity, matrix, forward)) = camera else {
             return false;
         };
         if self.is_2d() {
-            let lens = camera.and_then(|e| e.components.get("Camera")?.to_value().ok());
+            let lens = entity
+                .components
+                .get("Camera")
+                .and_then(|c| c.to_value().ok());
             self.look_in_plane_from(matrix.transform_point3(Vec3::ZERO), lens);
             return true;
-        }
-        let forward = matrix.transform_vector3(Vec3::NEG_Z);
-        if forward.length_squared() == 0.0 {
-            return false;
         }
         self.camera
             .look_from(matrix.transform_point3(Vec3::ZERO), forward);

@@ -95,7 +95,6 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
-| Each scene keeps its view of the viewport | #748 | |
 | Unlit and Wireframe view modes | #705 | |
 | A model dropped into the viewport lands on the surface under the pointer | #674 | |
 | The sun of a level follows the sun in the picture of its sky | #675 | |

@@ -104,6 +104,8 @@ impl EditorSession {
             scene_index,
             dirty: scene.is_dirty(),
         };
+        self.keep_view();
+        self.remember_open_scenes();
         self.begin_live_edits();
         if !self.start_game_for_play() {
             self.live_edits = super::live_edits::LiveEdits::default();
