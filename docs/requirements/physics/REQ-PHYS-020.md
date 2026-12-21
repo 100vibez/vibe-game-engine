@@ -36,6 +36,8 @@ Tests named `req_phys_020_*` in `crates/vibe-physics/tests/character_walk.rs` (c
 
 ## Notes
 
+[REQ-PHYS-033](REQ-PHYS-033.md) applies on a translating 3D platform. Walking uses world axes relative to a translating 3D deck. The reported velocity includes the actual motion of the rider after collisions.
+
 The warning that criterion 8 logs is not checked by a test.
 
 A character steps onto a step and up a slope by REQ-PHYS-021, and falls by REQ-PHYS-022.

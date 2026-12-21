@@ -229,3 +229,26 @@ fn req_phys_030_a_box_character_walks_along_a_floor_of_segments() {
     }
     assert!(state(&app, character).grounded);
 }
+
+#[test]
+fn req_phys_030_a_stationary_rider_does_not_gain_3d_carry() {
+    let mut app = super::super::app();
+    let deck = app.world_mut().spawn((
+        Transform::from_xyz(0.0, -0.1, 0.0),
+        RigidBodyType::KinematicPositionBased,
+        Collider::cuboid(2.0, 0.1),
+    ));
+    let rider = character(&mut app, Vec2::Y * STANDING);
+    steps(&mut app, 30);
+    let start = place(&app, rider);
+    for _ in 0..60 {
+        app.world_mut()
+            .get_mut::<Transform>(deck)
+            .expect("deck")
+            .position
+            .x += 1.0 / 60.0;
+        steps(&mut app, 1);
+        assert_eq!(state(&app, rider).ground, Some(deck));
+        assert!((place(&app, rider).x - start.x).abs() <= 1e-4);
+    }
+}
