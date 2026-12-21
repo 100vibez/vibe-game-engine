@@ -50,6 +50,7 @@ impl Plugin for AudioPlugin {
                 start_sources,
                 despawn_ended,
                 forget_sourceless,
+                crate::weather::update_weather,
                 start_waiting,
                 play_voices,
             )
@@ -74,7 +75,10 @@ fn hold_inactive(world: &mut vibe_core::World) {
         for &entity in world.activation_changes() {
             if world.is_active(entity) {
                 output.ends.returned(entity);
-            } else if let Some(voice) = output.voices.get(&entity) {
+                continue;
+            }
+            output.weather.suspend(entity);
+            if let Some(voice) = output.voices.get(&entity) {
                 voice.controls.hold(true);
             }
         }

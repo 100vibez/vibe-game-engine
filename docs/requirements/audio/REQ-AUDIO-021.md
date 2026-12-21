@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-021 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #978; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 4 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/978#issuecomment-7897072885) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
@@ -79,12 +79,12 @@ The tests render the voice at 48 kHz without a sound device, with the seeds 1 to
 ## Verification
 
 - **Criteria 1 to 8:** unit tests of the model in `crates/vibe-audio/src/`. They run for each pull request (`cargo nextest run --all-features --profile pr --lib --test editor` in `.github/workflows/ci.yml`), and alone with `cargo test -p vibe-audio --lib req_audio_021`.
-  - How a test reads a layer, its gain and its drops is chosen at G3.
+  - Private tests read the layers, gains and drop starts directly.
 - **Values that change while the voice plays:** REQ-AUDIO-023.
 - **Criterion 9:** an integration test through the offline output in `crates/vibe-audio/tests/rain_and_wind.rs`. Pull requests do not run it: the workflow "Full tests" does (`cargo nextest run --all-features` in `.github/workflows/full-tests.yml`), and alone `cargo test -p vibe-audio --test rain_and_wind`.
 - **Criterion 10:** an ignored test in `crates/vibe-audio/src/cost.rs`, run by hand with `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1`, on the machines whose figures the table holds.
 
-| Criterion | Planned test |
+| Criterion | Test |
 |---|---|
 | 1 | `req_audio_021_drops_come_at_the_rate_and_in_the_shares_of_the_study` |
 | 2 | `req_audio_021_the_gains_of_the_bed_and_the_rumble_follow_the_drops` |
@@ -93,16 +93,13 @@ The tests render the voice at 48 kHz without a sound device, with the seeds 1 to
 | 5 | `req_audio_021_the_two_sides_are_different_noise` |
 | 6 | `req_audio_021_values_out_of_range_are_kept_in_range` |
 | 7 | `req_audio_021_the_same_seed_and_values_give_the_same_samples` |
-| 8 | `req_audio_021_rain_stays_below_full_scale` |
+| 8 | `req_audio_021_more_drops_give_more_energy_and_none_is_silence` |
 | 9 | `req_audio_021_rain_through_the_output_grows_with_the_drops` |
 | 10 | `processor_time_of_a_voice_on_the_device_thread`, with rain added |
 
 ## Notes
 
-- **Left to G3:**
-  - the names of the component and of its field (ADR-0124 proposes `RainSound { drops_per_second }`);
-  - where the model lives;
-  - how a test reads the layers, the gains and the drops.
+- **Design.** [ADR-0158](../../decisions/ADR-0158-rain-and-wind-voices.md) describes the components, the voice and its checks.
 - **The other requirements.**
   - How the values reach the voice while it plays, and how they glide, is REQ-AUDIO-023.
   - Wind is REQ-AUDIO-022.
