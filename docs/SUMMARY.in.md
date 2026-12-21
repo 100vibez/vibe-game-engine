@@ -60,6 +60,16 @@
 - [Tile Maps](rendering/tile-maps.md)
 - [Feature Matrix](rendering/feature-matrix.md)
 - [Renderer Design](rendering/design.md)
+- [Renderer Record](rendering/record.md)
+  - [The Frame and Its Passes](rendering/record-frame.md)
+  - [Surfaces and Direct Light](rendering/record-surfaces.md)
+  - [Shadows](rendering/record-shadows.md)
+  - [Sky, Air and Fog](rendering/record-sky.md)
+  - [Indirect Light, Reflections and Occlusion](rendering/record-indirect.md)
+  - [Transparency, Sprites and Text](rendering/record-transparency-2d.md)
+  - [From HDR to the Display](rendering/record-post.md)
+  - [The Architecture as a Whole](rendering/record-architecture.md)
+  - [Sources](rendering/record-sources.md)
 
 ---
 
