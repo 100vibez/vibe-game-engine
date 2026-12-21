@@ -5,7 +5,7 @@
 | ID | REQ-INPUT-020 |
 | Area | Input |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #1185, needed by #913 (REQ-DEMO-018 criteria 3 and 5 in #1186), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1185#issuecomment-7897065843) |
 | Crates | `vibe-input`, `vibe-core`, `vibe-engine` |
 
@@ -37,12 +37,14 @@ At `bafd9474`, `crates/vibe-input/src/systems.rs` runs `play_input` then `record
 
 ## Verification
 
-Planned windowless tests with generated reports, a controlled read and an in-memory scene fixture. No GPU, sound device, fetched content or real-time sleeps.
+Windowless tests with generated reports, a controlled read and an in-memory scene fixture. No GPU, sound device, fetched content or real-time sleeps.
 
-- **1–3.** In `crates/vibe-input/tests/`, `req_input_020_file` round-trips two visits to one destination including a wait before step zero, a report-free step and a final release. Check malformed cases and refusal in ordinary mode. Run the existing recording, file and playback suites unchanged.
-- **2–6, 8.** In `crates/vibe-engine/tests/recorded_input.rs`, `req_input_020_arrival` records with 0, 1 and 17 waiting frames and plays every file under all three schedules. Count actual app updates and loading progress while a read is held. Check resize, unrelated completion, partial availability and a return visit. Compare files, input traces, progress, clock deltas, fixed-step counts, gameplay time, spawn order, IDs, poses and velocities. Count updates during waits separately from game steps. Require Start once, no movement while waiting, then a jump on the first destination step and landing in order. Verify against expected steps as well as against each other.
-- **4–7.** `req_input_020_controls` in `crates/vibe-input/tests/playback.rs` holds a key, button and touch across the boundary, releases during and after a wait in separate runs, injects live motion and focus changes, then presses again. Count edges and actions. Test a fresh loading-view cancellation by key and by click, including on the frame that becomes ready. Check an empty file, stop, failure, cancellation, stale completion and each mismatch, including a withheld read stopped by the game. Check that interrupted recordings cannot be played. Check cleanup and the first ordinary frame with a different previous clock and step.
+- **1–3.** In `crates/vibe-input/tests/waits.rs`, `req_input_020_file` round-trips two visits to one destination including a wait before step zero, a report-free step and a final release. Check malformed cases and refusal in ordinary mode. Run the existing recording, file and playback suites unchanged.
+- **2–6, 8.** In `crates/vibe-engine/tests/recorded_input/arrival.rs`, `req_input_020_arrival` records with 0, 1 and 17 waiting frames and plays every file under all three schedules. Count actual app updates and loading progress while a read is held. Check resize, unrelated completion, partial availability and a return visit. Compare files, input traces, progress, clock deltas, fixed-step counts, gameplay time, spawn order, IDs, poses and velocities. Count updates during waits separately from game steps. Require Start once, no movement while waiting, then a jump on the first destination step and landing in order. Verify against expected steps as well as against each other.
+- **4–7.** The `req_input_020_controls` tests in `crates/vibe-input/tests/waits.rs` hold a key, button and touch across the boundary, release during and after a wait in separate runs, inject live motion and focus changes, then press again. Count edges and actions. Test a fresh loading-view cancellation by key and by click, including on the frame that becomes ready. Check an empty file, stop, failure, cancellation, stale completion and each mismatch, including a withheld read stopped by the game. Check that interrupted recordings cannot be played. Check cleanup and the first ordinary frame with a different previous clock and step.
 - **8, across processors.** Play the same fixture file on ARM and x86. Compare ordered milestones and step-indexed reports. Repeat with the actual standalone demo under #913. A test that simply stops updating the app cannot establish the waiting behaviour.
+
+The file and public interface follow [ADR-0150](../../decisions/ADR-0150-input-across-loads.md). Cross-processor and standalone verification remain outstanding.
 
 ## Notes
 
