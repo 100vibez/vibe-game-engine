@@ -7,6 +7,7 @@
 mod context_menu;
 mod empty_grid;
 mod import;
+mod inspection;
 mod thumbnails;
 mod views;
 
@@ -458,6 +459,7 @@ fn req_editor_019_the_pane_matches_the_snapshot() {
     tile(&harness, "brick.png").click();
     harness.run();
     wait_for_thumbnail(&mut harness, "brick.png");
+    inspection::wait(&mut harness, "Preview of brick.png");
     harness.remove_cursor();
     harness.run();
     harness.snapshot("assets_pane");

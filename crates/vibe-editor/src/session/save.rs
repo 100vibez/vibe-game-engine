@@ -292,6 +292,7 @@ impl EditorSession {
     /// Records that the scene of `save` was written to `path`, when it is still open. Gives
     /// the name of the scene.
     fn scene_saved(&mut self, save: &SceneSave, path: &Path) -> String {
+        self.scene_saves += 1;
         let Some(index) = self.scenes.find_by_tab_id(save.tab_id) else {
             return save.name.clone();
         };

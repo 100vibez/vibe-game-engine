@@ -253,6 +253,8 @@ impl EditorSession {
         }
 
         let default_scene = project.default_scene_path();
+        self.project_generation += 1;
+        self.selected_asset_path = None;
         self.project = Some(project);
         self.read_render_choices();
         self.remembered_scenes = None;

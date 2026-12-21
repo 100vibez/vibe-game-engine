@@ -52,7 +52,7 @@ fn project(dir: &TempDir) -> PathBuf {
 }
 
 /// Writes a model of one red triangle as `name.gltf` and `name.bin`.
-fn write_triangle(folder: &Path, name: &str) -> PathBuf {
+pub(crate) fn write_triangle(folder: &Path, name: &str) -> PathBuf {
     let positions: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
     let mut buffer: Vec<u8> = positions
         .iter()

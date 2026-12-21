@@ -20,6 +20,8 @@ pub(super) struct Gpu {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     egui_state: egui_winit::State,
@@ -44,6 +46,27 @@ fn window_attributes(size: [u32; 2]) -> WindowAttributes {
         .with_theme(Some(Theme::Dark))
 }
 
+fn surface_config(
+    window: &Window,
+    surface: &wgpu::Surface<'_>,
+    adapter: &wgpu::Adapter,
+) -> Result<wgpu::SurfaceConfiguration, WindowError> {
+    let physical = window.inner_size();
+    let mut config = surface
+        .get_default_config(adapter, physical.width.max(1), physical.height.max(1))
+        .ok_or(WindowError::UnsupportedSurface)?;
+    // egui blends in gamma space and expects a surface format that is not sRGB.
+    let formats = surface.get_capabilities(adapter).formats;
+    if let Some(format) = formats
+        .iter()
+        .copied()
+        .find(|format| !format.has_srgb_suffix())
+    {
+        config.format = format;
+    }
+    Ok(config)
+}
+
 impl Gpu {
     /// Opens the window with the logical size `size` and prepares the GPU to draw into it.
     pub fn new(
@@ -61,19 +84,7 @@ impl Gpu {
         log::info!("Using GPU: {}", adapter.get_info().name);
         let (device, queue) = pollster::block_on(RenderContext::request_device(&adapter))?;
 
-        let physical = window.inner_size();
-        let mut config = surface
-            .get_default_config(&adapter, physical.width.max(1), physical.height.max(1))
-            .ok_or(WindowError::UnsupportedSurface)?;
-        // egui blends in gamma space and expects a surface format that is not sRGB.
-        let formats = surface.get_capabilities(&adapter).formats;
-        if let Some(format) = formats
-            .iter()
-            .copied()
-            .find(|format| !format.has_srgb_suffix())
-        {
-            config.format = format;
-        }
+        let config = surface_config(&window, &surface, &adapter)?;
         surface.configure(&device, &config);
 
         let egui_state = egui_winit::State::new(
@@ -85,12 +96,19 @@ impl Gpu {
             Some(device.limits().max_texture_dimension_2d as usize),
         );
         let mut painter = EguiPainter::new(&device, config.format, PainterOptions::WINDOW);
-        let gpu = (instance, adapter, device.clone(), queue.clone());
+        let gpu = (
+            instance.clone(),
+            adapter.clone(),
+            device.clone(),
+            queue.clone(),
+        );
         let viewport = ViewportTarget::new(gpu, &mut painter).map_err(WindowError::Renderer)?;
         Ok(Self {
             window,
             surface,
             config,
+            instance,
+            adapter,
             device,
             queue,
             egui_state,
@@ -239,7 +257,7 @@ impl Gpu {
         // The surface texture is acquired first: when there is none, nothing else runs, so
         // no egui texture update is left unapplied.
         let frame = self.acquire()?;
-        shell.render_model_thumbnails(&self.device, &self.queue);
+        shell.render_asset_thumbnails(&self.instance, &self.adapter, &self.device, &self.queue);
 
         let mut output = self.interface(ctx, shell);
         self.egui_state

@@ -15,12 +15,14 @@ mod empty;
 mod format;
 mod grid;
 mod import;
+mod inspection;
 mod interact;
 mod kind;
 mod list;
 mod name_fit;
 mod progress;
 mod scan;
+mod scenes;
 mod search_field;
 mod thumbnails;
 mod toolbar;
@@ -90,6 +92,8 @@ pub(super) struct AssetsState {
     import_request: Option<PathBuf>,
     /// The pictures in work, as a task of the status bar.
     thumbnail_task: progress::ThumbnailTask,
+    generation: u64,
+    saves: u64,
 }
 
 impl Default for AssetsState {
@@ -102,6 +106,8 @@ impl Default for AssetsState {
             card: DEFAULT_CARD,
             import_request: None,
             thumbnail_task: progress::ThumbnailTask::default(),
+            generation: 0,
+            saves: 0,
         }
     }
 }
@@ -145,16 +151,18 @@ struct Content {
     /// Whether the tree scrolls the row of `current` into view in the next frame.
     reveal: bool,
     thumbnails: Thumbnails,
+    inspection: inspection::Inspection,
 }
 
 impl Content {
-    fn load(root: &Path, cache_dir: PathBuf) -> Self {
+    fn load(root: &Path, cache_dir: PathBuf, project: &Path) -> Self {
         Self {
             tree: scan::scan(root),
             current: root.to_path_buf(),
             expanded: HashSet::from([root.to_path_buf()]),
             reveal: false,
-            thumbnails: Thumbnails::new(cache_dir),
+            thumbnails: Thumbnails::new(cache_dir, project),
+            inspection: inspection::Inspection::default(),
         }
     }
 
@@ -165,6 +173,7 @@ impl Content {
             self.current.clone_from(&self.tree.entry.path);
         }
         self.thumbnails.clear();
+        self.inspection = inspection::Inspection::default();
     }
 
     /// Shows `folder` in the grid, expands the tree down to it and scrolls its row into
@@ -228,15 +237,9 @@ enum Action {
 
 /// Draws the Assets pane.
 pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut AssetsState) {
-    let Some(project) = &session.project else {
-        state.content = None;
+    if state.content.is_none() {
         view::no_project(ui);
         return;
-    };
-    let root = content_root(project);
-    if state.content.as_ref().map(|c| &c.tree.entry.path) != Some(&root) {
-        let cache_dir = project.paths.cache_dir.join(THUMBNAIL_CACHE_DIR);
-        state.content = Some(Content::load(&root, cache_dir));
     }
     let mut actions = view::show(ui, session, state);
     actions.extend(import::dropped_files(ui));

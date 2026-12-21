@@ -21,6 +21,7 @@ mod panes;
 mod play_frame;
 mod play_input;
 mod project_settings;
+mod recording;
 mod reveal;
 mod saved_layout;
 mod scene_tabs;
@@ -149,6 +150,7 @@ impl EditorShell {
         self.shortcuts(&ctx);
         self.autosave(&ctx);
         self.watch_background_work(&ctx);
+        self.assets.sync(&self.session, &ctx);
         if self.dialogs.welcome_shown() {
             self.collect_notices();
             self.welcome_ui(ui);
@@ -198,6 +200,7 @@ impl EditorShell {
         });
         self.import_requested_assets();
         self.assets.take_imported(&mut self.session);
+        self.assets.sync(&self.session, ctx);
         self.assets.report_thumbnails(&mut self.session);
         self.toasts_ui(ctx, status.response.rect.top());
         self.project_settings_ui(ctx);
@@ -289,6 +292,18 @@ impl EditorShell {
     /// calls a model shows a picture only when one is in the project's cache folder.
     pub fn render_model_thumbnails(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         self.assets.render_model_thumbnails(device, queue);
+    }
+
+    /// Lends the window GPU for at most one saved scene or studio picture this frame.
+    pub fn render_asset_thumbnails(
+        &mut self,
+        instance: &wgpu::Instance,
+        adapter: &wgpu::Adapter,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) {
+        self.assets
+            .render_asset_thumbnails(instance, adapter, device, queue);
     }
 
     /// Writes the current pane layout into the session's preferences, so that

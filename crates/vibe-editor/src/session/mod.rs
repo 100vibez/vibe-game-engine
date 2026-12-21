@@ -151,6 +151,9 @@ pub struct EditorSession {
     /// The asset selected in the asset browser. Selecting entities clears it, and
     /// [`EditorSession::select_asset`] clears the entity selection.
     pub selected_asset_path: Option<PathBuf>,
+    /// A completed scene save can change any scene picture through nested scenes.
+    pub(crate) scene_saves: u64,
+    pub(crate) project_generation: u64,
     /// The component types that the editor knows, see [`EditorSession::component_types`].
     component_types: ComponentTypes,
     play_state: PlayState,
@@ -231,6 +234,8 @@ impl EditorSession {
             asset_registry: None,
             recent_projects,
             selected_asset_path: None,
+            scene_saves: 0,
+            project_generation: 0,
             component_types: component_types::engine_types(),
             play_state: PlayState::default(),
             saved_play_state: None,

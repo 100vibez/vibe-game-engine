@@ -37,7 +37,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Dragging a number at a rate that suits its size | 272 |
 | Components of the game, fields by their kind, entities, assets, tags; the kind, icon and colour of a component | 073 to 077, 214, 220 |
 | The scan writes a path relative to the content folder in each new `.vmeta` (#821) | REQ-ASSET-016 |
-| Assets pane: tiles and list, folder tree, breadcrumbs, import, pictures of images and models | 016 to 020, 030, 064, 130 to 134, 222 |
+| Assets pane: tiles and list, folder names, breadcrumbs, import, file inspection, recording playback and saved scene pictures | 016 to 020, 030, 064, 130 to 134, 222, 292 to 294, 297 |
 | Environment pane: sky, sun, ambient light, fog and exposure of the scene (#994) | 270, 271 |
 | Console | 021 to 023, 089 |
 | Projects, scene files, dialogs, scene tabs | 031 to 034, 036, 039, 060, 160 to 162, 255 |

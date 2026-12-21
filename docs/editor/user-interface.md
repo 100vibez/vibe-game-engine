@@ -222,6 +222,8 @@ The Inspector shows the selected entity, and its values can be changed there:
 - A value that differs from the default of its type has a blue dot before its name; **Reset to Default** in the menu of the name puts it back.
 - Each change is one undo step. One drag is one step, however long it lasts.
 
+A selected asset shows its name, kind, path and read-only details, even with no scene open. See [Asset Browser](asset-browser.md).
+
 With nothing selected the pane says "Nothing selected" and how to select an entity. With several entities selected it says how many, and shows the transform and the components that they all have: a value in which they differ shows "—", and a value set there is set on each of them, as one undo step (ADR-0066). With a file selected in the Assets pane it shows the name and the path of the file.
 
 During [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop) the fields stay editable. With a separate game window or no game, they are disabled during Play.

@@ -202,6 +202,15 @@ impl Default for AudioOutput {
 }
 
 impl AudioOutput {
+    /// Connects one decoded recording to a dedicated open output.
+    pub(crate) fn play_recording(&self, sound: Arc<crate::Sound>) -> Player {
+        let mixing = self.mixing.as_ref().expect("recording output is open");
+        let (player, queue) = Player::new();
+        player.append(crate::voice::Samples::new(sound, false));
+        mixing.mixer().add(queue);
+        player
+    }
+
     /// The state of the output.
     #[must_use]
     pub fn status(&self) -> OutputStatus {

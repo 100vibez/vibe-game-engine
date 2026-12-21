@@ -190,9 +190,9 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 
 
 - **Toolbar:** Import, the search field, a filter by kind (a pill with the funnel icon and the kind shown), and at the right the size slider, grid or list, and Refresh.
-- **Folder tree** at the left: folder icons in `kind.folder` (open when expanded), carets, full-width rows like the Hierarchy.
+- **Folder tree** at the left: folder icons in `kind.folder` (open when expanded), carets, full-width rows like the Hierarchy. Hover or keyboard focus reveals the entire name of a truncated folder.
 - **Breadcrumbs** over the grid: each folder of the path can be clicked, the count of items at the right.
-- **Tiles** of about 100 by 150 points at the default size: a square card of 88 points on `bg.input` with a 2 point strip of the kind's colour at its bottom, the name on up to two lines (broken after `_`, `-` or `.`; when still too long, the second line keeps the end of the name after an ellipsis, as names often differ only at their end), and the kind in Small text. Files of a known kind are named without their extension; the whole name is in the tooltip. Models and textures show their picture; other kinds their icon. Folders are a large folder icon without a card.
+- **Tiles** of about 100 by 150 points at the default size: a square card of 88 points on `bg.input` with a 2 point strip of the kind's colour at its bottom, the name on up to two lines (broken after `_`, `-` or `.`; when still too long, the second line keeps the end of the name after an ellipsis, as names often differ only at their end), and the kind in Small text. Files of a known kind are named without their extension; the whole name is in the tooltip. Models, textures and scenes show a fitted picture when ready. Other kinds keep their icon. Folders are a large folder icon without a card.
 - Kinds: Model, Texture, Sky (`.hdr`, `.exr`), Sound, Scene, and other files, whose kind is their extension ("TXT file").
 - Files that belong to another file (the `.bin` of a glTF, the `.vmeta` beside an asset) are not shown.
 - The size slider goes from 48 to 160 points; under 64 the grid becomes a list with columns (name, kind, size, changed).
