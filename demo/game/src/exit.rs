@@ -53,12 +53,35 @@ pub struct EndRequested {
 }
 event!(EndRequested);
 
+/// Below the lowest floor, a fallen player or crate restarts the Tower.
+/// Reload the whole puzzle so that lost crates and the platform return together.
+/// This also works before the demo's menu and Restart action are available.
 pub(crate) fn leave_tower(
+    players: Query<&Transform, With<Player>>,
+    crates: Query<&Transform, With<crate::Pickup>>,
     mut switches: Query<&mut crate::LastSwitch>,
     project: OptionalRes<Project>,
     mut scenes: ResMut<Scenes>,
     mut reports: vibe_engine::ecs::EventWriter<EndRequested>,
 ) {
+    if switches.is_empty() {
+        return;
+    }
+    const LOST_HEIGHT: f32 = -8.;
+    let lost = players
+        .iter()
+        .chain(crates.iter())
+        .any(|at| at.position.y < LOST_HEIGHT);
+    if lost {
+        let key = "Scenes/Tower.vscene";
+        let file = project
+            .get()
+            .and_then(|p| p.scene_file(key))
+            .unwrap_or_else(|| PathBuf::from(key));
+        log::info!("Restarting the Tower after a fall");
+        scenes.change_to(SceneSource::File(file));
+        return;
+    }
     for mut switch in switches.iter_mut() {
         if !switch.pressed || switch.sent {
             continue;

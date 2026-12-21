@@ -1,7 +1,6 @@
 //! REQ-DEMO-009 c3. Use the Inspector and Hierarchy commands with the demo's descriptions.
 use super::*;
 use std::time::Instant;
-use vibe_editor::session::SaveOutcome;
 use vibe_engine::scene::{ComponentData, ComponentTypes};
 
 #[test]
@@ -22,10 +21,8 @@ fn req_demo_009_the_platform_and_its_ordered_stops_reopen() {
     assert!(editor.set_component(deck, "MovingPlatform", data.clone(), None));
     assert_eq!(editor.move_entities(&[top], Some(route), None), 1);
     assert_eq!(editor.move_entities(&[bottom], Some(route), Some(top)), 1);
-    assert_eq!(
-        editor.save_active_scene_as(&file, Instant::now()),
-        SaveOutcome::Saved
-    );
+    editor.save_active_scene_as(&file, Instant::now());
+    editor.wait_for_saves();
     let mut fresh = EditorSession::with_preferences_path(dir.path().join("fresh"));
     fresh.set_game_component_types(&types);
     assert!(fresh.open_scene(&file));
@@ -41,4 +38,26 @@ fn req_demo_009_the_platform_and_its_ordered_stops_reopen() {
         .map(|e| e.id)
         .collect();
     assert_eq!(stops, [bottom, top]);
+}
+
+#[test]
+fn req_demo_011_the_tower_reopens_after_saving() {
+    let dir = TempDir::new().expect("private editor project");
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo/project");
+    let path = dir.path().join("Tower.vscene");
+    std::fs::copy(project.join("Content/Scenes/Tower.vscene"), &path).expect("copy the Tower");
+    let types = ComponentTypes::read(&project.join(COMPONENT_TYPES_FILE)).expect("game types");
+    let mut editor = EditorSession::with_preferences_path(dir.path().join("prefs"));
+    editor.set_game_component_types(&types);
+    assert!(editor.open_scene(&path));
+    let original = editor.active_document().expect("Tower").clone();
+    let folder = dir.path().join("copy");
+    std::fs::create_dir(&folder).expect("save folder");
+    let copy = folder.join("Tower.vscene");
+    editor.save_active_scene_as(&copy, Instant::now());
+    editor.wait_for_saves();
+    let mut fresh = EditorSession::with_preferences_path(dir.path().join("fresh"));
+    fresh.set_game_component_types(&types);
+    assert!(fresh.open_scene(&copy));
+    assert_eq!(fresh.active_document(), Some(&original));
 }

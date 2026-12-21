@@ -250,3 +250,6 @@ mod platform;
 mod stack;
 #[path = "pieces/summit.rs"]
 mod summit;
+
+#[path = "pieces/recovery.rs"]
+mod recovery;
