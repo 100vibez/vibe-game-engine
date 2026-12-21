@@ -208,6 +208,70 @@ fn start(mut worlds: ResMut<Worlds>, mut commands: Commands) {
 - `Worlds::close` removes all of the world. `Scenes::change_to` does not close a world.
 - A game without a pack of scenes opens the world from its text file. The whole scene is then loaded in one frame, and load points have no effect. So a game runs without a build while it is made.
 
+## How large a unit is
+
+A world, and a scene that is loaded in the background, is put into the running world unit by unit. A unit appears whole in one frame. It is an entity without a parent in its part, with everything under it, joined with each unit of which one of its components names an entity. One large unit therefore makes one long frame, whatever the budget is. The engine does not divide a unit and does not limit its size.
+
+The build reports the units of each part ([REQ-SCENE-055](../requirements/scene/REQ-SCENE-055.md)). `ScenePackReport::units` has one `PartUnits` for each scene, for the always loaded part of each world and for each of its cells, in the order of their names in the pack. Each one gives:
+
+- the number of units and of entities, and the size of the largest unit;
+- the trees of the first of the largest units, in `largest_unit`: each with its root and the number of entities under it;
+- each reference that joins two of those trees.
+
+An entity of an instance is named with its derived id and with the ids on the way to it (`source_ids`), so two instances of one scene can be told apart. A game with component types of its own prints the report from the program that builds its pack:
+
+```rust,ignore
+let report = build_scene_pack_files(&scenes, &sources, &registry, settings, &pack, &index)?;
+for part in &report.units {
+    println!("{}: units {}, entities {}, largest {}", part.entry, part.units, part.entities, part.largest);
+    let Some(largest) = &part.largest_unit else { continue };
+    for root in &largest.roots {
+        println!("  tree {}: entities {}", root.entity.name, root.tree);
+    }
+    for join in &largest.joins {
+        println!("  {} names {}", join.from.name, join.to.name);
+    }
+}
+```
+
+The program `vibe-scene-pack` prints the same for each scene, with the ids, when it is given `--units`. Without it, its output is as before.
+
+### An example
+
+A yard has two trees. One is a house with a door and a window, and the other is a shed with a key. The door has a component of the game, `Lock { key: EntityRef }`, that names the key. The report of the yard is:
+
+```text
+levels/yard.vscene: units 1, entities 5, largest 5
+  tree House: entities 3
+  tree Shed: entities 2
+  Door names Key
+```
+
+The house and the shed appear in one frame, because the lock names the key. Suppose the door needs the key only when the player uses it. The game can then find the key at that moment, by its `Name` or through `EntityIdMap`, and the scene does not need the lock. Without the lock the report is:
+
+```text
+levels/yard.vscene: units 2, entities 5, largest 3
+  tree House: entities 3
+```
+
+Keep a reference that the game needs in the frame in which the two entities appear. A reference that the game needs later can join two trees that need not appear together.
+
+### Measuring a unit
+
+The number of entities does not give the time a unit takes. The components of a unit cost different amounts of time: a body of the physics costs more than a name. A small unit can therefore be slow, and a unit that starts near the end of the budget makes the frame longer than the budget. Measure on the machines that the game is made for:
+
+1. Make a release build of the game. Use a scene or a cell that has the largest unit of the report, with the components that make the unit expensive and with the references that join it.
+2. Set `WorldLoadSettings::budget` to zero. One unit then appears in each frame.
+3. Use a profiler to measure the time of the frame in which the unit appears. Measure the placing of the unit itself, with the work that the engine does for it. Repeat the measurement several times.
+4. Compare those times with the budget that the game will use, and leave time in the frame for the rest of the game's work. Measure the removal of a cell separately, where the engine removes cells over several frames.
+5. Make the unit smaller where it is too large:
+   - put parts that do not depend on each other under roots of their own;
+   - remove references that join trees without need;
+   - keep the references that the game needs.
+6. Measure again when the components, the content or the target machine change.
+
+A scene that the game loads in the foreground is put into the world whole, in one frame, whatever the size of its units.
+
 ## Game logic
 
 A plugin adds systems, and the systems find the scene's entities by `Name` or through `EntityIdMap`:
