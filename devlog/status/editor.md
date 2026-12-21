@@ -38,7 +38,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Components of the game, fields by their kind, entities, assets, tags; the kind, icon and colour of a component | 073 to 077, 214, 220 |
 | The scan writes a path relative to the content folder in each new `.vmeta` (#821) | REQ-ASSET-016 |
 | Assets pane: tiles and list, folder tree, breadcrumbs, import, pictures of images and models | 016 to 020, 030, 064, 130 to 134, 222 |
-| Environment pane: sky, sun, ambient light, fog and exposure of the scene (#994) | 270, 271 |
+| Environment pane: sky, sun, ambient light, fog and exposure of the scene (#994) | 270, 271, 288 |
 | Console | 021 to 023, 089 |
 | Projects, scene files, dialogs, scene tabs | 031 to 034, 036, 039, 060, 160 to 162, 255 |
 | Menus and shortcuts | 040 to 043, 050 |
@@ -53,7 +53,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | The build in the background when the game's code changes (ADR-0114) | 257 to 260 |
 | Edits during Play reach the game: values, entities, the scene's settings, Restart Scene, changed content files, shaders from the sources; Stop keeps the edits (ADR-0115) | 261 to 264, 267 to 269 |
 | Long work in the status bar, toasts and the bell; import, save and open as tasks (ADR-0070, ADR-0073) | 150 to 156, 190 to 194 |
-| A new scene starts with a sun, a sky, a camera exposed for them and a floor; New Empty Scene | 097, 098 |
+| A new scene starts with a sun, a sky, a camera exposed for them and a floor; New Empty Scene | 097, 098, 289 |
 | Autosave to a separate file, recovery, interval | 046, 051, 052, 065 |
 | Status bar and window title | 047, 048 |
 | The project's render settings in the viewport, Project Settings with categories and search (ADR-0045) | 095, 096, 217, 218 |

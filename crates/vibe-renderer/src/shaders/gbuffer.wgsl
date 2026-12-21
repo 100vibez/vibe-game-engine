@@ -118,7 +118,8 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
     let occlusion_sample = textureSampleBias(occlusion_texture, occlusion_sampler, in.uv, camera.camera_position.w).r;
     let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
-    var base_color = model.base_color;
+    let weight = ground_weight(in.uv);
+    var base_color = ground_colour(model.base_color, in.uv, model.texture_mapping.z, weight);
     if (flags & HAS_BASE_COLOR_TEXTURE) != 0u {
         base_color = base_color * color_sample;
     }
@@ -165,7 +166,14 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) is_front: bool) -> GBufferOu
         oct_encode(to_view(flat_normal * side)),
     );
     out.reflectance = vec4<f32>(roughness, mix(vec3<f32>(0.04), base_color.rgb, metallic));
-    out.base_color = vec4<f32>(base_color.rgb, metallic);
+    // Stagger the three rounding boundaries in the eight-bit sRGB buffer. Otherwise
+    // a tiny change of grey can step all three channels at once (ADR-0155).
+    var colour = base_color.rgb;
+    if model.texture_mapping.z > 1.5 {
+        let stagger = 0.003 * weight;
+        colour += colour * vec3<f32>(stagger, 0.0, -stagger);
+    }
+    out.base_color = vec4<f32>(colour, metallic);
     out.emissive = vec4<f32>(emissive, occlusion);
     return out;
 }

@@ -139,7 +139,7 @@ pub struct ModelUniformPbr {
     /// Model matrix of the frame before, for the motion on the screen.
     pub previous_model: [[f32; 4]; 4],
     /// How the textures are placed (REQ-RND-046): how many times they repeat across (x) and
-    /// down (y), 1 in z for [`TextureMapping::Box`] and 0 for [`TextureMapping::Mesh`], and
+    /// down (y), z selects Mesh (0), Box (1) or Ground (2), and
     /// padding (w).
     pub texture_mapping: [f32; 4],
 }
@@ -230,6 +230,7 @@ impl ModelUniformPbr {
         let mode = match material.texture_mapping {
             TextureMapping::Mesh => 0.0,
             TextureMapping::Box => 1.0,
+            TextureMapping::Ground => 2.0,
         };
         let [across, down] = material.uv_scale.to_array();
         uniform.texture_mapping = [across, down, mode, 0.0];

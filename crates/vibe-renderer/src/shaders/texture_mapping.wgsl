@@ -9,7 +9,7 @@ struct MappedVertex {
 }
 
 // Places the textures on a vertex. `mapping` is `texture_mapping` of the row of the object:
-// how many times the textures repeat across and down (xy), and 1 in z for box mapping.
+// how many times the textures repeat across and down (xy), and 1 or 2 in z for box coordinates.
 fn map_vertex(
     position: vec3<f32>,
     normal: vec3<f32>,
@@ -45,4 +45,33 @@ fn box_vertex(position: vec3<f32>, normal: vec3<f32>, model: mat4x4<f32>) -> Map
     // Texture coordinates grow downwards in the picture.
     let uv = vec2<f32>(dot(metres, across), -dot(metres, up));
     return MappedVertex(uv, vec4<f32>(across, 1.0));
+}
+
+// A repeatable grey offset at each lattice corner, with no repeating tile.
+fn grain(cell: vec2<i32>) -> f32 {
+    let p = bitcast<vec2<u32>>(cell);
+    var h = (p.x * 0x9e3779b9u) ^ (p.y * 0x85ebca6bu);
+    h = (h ^ (h >> 16u)) * 0x7feb352du;
+    h = (h ^ (h >> 15u)) * 0x846ca68bu;
+    return f32(h >> 8u) / 8388608.0 - 1.0;
+}
+
+// REQ-EDITOR-289: blend neighbouring samples, fading to their mean before the
+// footprint of a pixel spans a cell. In particular this removes shimmer at grazing angles.
+fn ground_weight(uv: vec2<f32>) -> f32 {
+    let at = uv * 5.0;
+    let footprint = max(length(dpdx(at)), length(dpdy(at)));
+    return 1.0 - smoothstep(0.13, 0.42, footprint);
+}
+
+fn ground_colour(base: vec4<f32>, uv: vec2<f32>, mode: f32, weight: f32) -> vec4<f32> {
+    if mode < 1.5 || weight == 0.0 {
+        return base;
+    }
+    let at = uv * 5.0;
+    let cell = vec2<i32>(floor(at));
+    let t = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), fract(at));
+    let a = mix(grain(cell), grain(cell + vec2<i32>(1, 0)), t.x);
+    let b = mix(grain(cell + vec2<i32>(0, 1)), grain(cell + vec2<i32>(1, 1)), t.x);
+    return vec4<f32>(base.rgb * (1.0 + 0.05 * weight * mix(a, b, t.y)), base.a);
 }

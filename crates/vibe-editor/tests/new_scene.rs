@@ -410,3 +410,37 @@ fn assert_settles(viewport: &mut Viewport, shell: &mut EditorShell) {
         assert!(!viewport.draw(shell), "unsettled again at {picture}");
     }
 }
+
+#[test]
+fn req_editor_289_ground_is_part_of_each_daylight_route() {
+    fn check(editor: &EditorSession) {
+        let doc = editor.active_document().expect("daylight");
+        let floor = doc.find_entity_by_name("Floor").expect("floor");
+        let mat: Material = floor.components["Material"].to_value().expect("material");
+        assert_eq!(mat.texture_mapping, vibe_renderer::TextureMapping::Ground);
+    }
+    let dir = TempDir::new().expect("dir");
+    let mut h = harness_of(EditorShell::new(session(&dir)));
+    click_menu(&mut h, "File", "New Scene");
+    check(&h.state().session);
+    click_menu(&mut h, "File", "New Empty Scene");
+    assert!(h
+        .state()
+        .session
+        .active_document()
+        .expect("empty")
+        .entities
+        .is_empty());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::N);
+    h.run();
+    check(&h.state().session);
+
+    let mut editor = session(&dir);
+    let bare = crate::support::project(&dir, "bare", "Bare");
+    editor.switch_project(&bare).expect("no scenes");
+    check(&editor);
+    editor
+        .create_project(dir.path(), "Day")
+        .expect("new project");
+    check(&editor);
+}

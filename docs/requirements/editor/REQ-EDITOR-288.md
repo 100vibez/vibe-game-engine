@@ -5,9 +5,9 @@
 | ID | REQ-EDITOR-288 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Verified |
 | Source | Issue #1031, third editor review, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1031#issuecomment-7897071079) |
-| Crates | `vibe-editor` |
+| Crates | `vibe-editor`, `vibe-engine` |
 
 ## Requirement
 
@@ -26,15 +26,15 @@ In a new scene the Sky section offers picture calibration at 0 lux beside a Sun 
 
 ## Verification
 
-Planned `req_editor_288_*` tests in `crates/vibe-editor/tests/environment.rs`:
+Tests named `req_editor_288_*`:
 
-- **1–2.** Check visible text, accessible labels, tab order and absent rows on New Scene and on New Empty Scene before and after Add Sky, Add Sun and Undo. Remove Sun from the starter at EV100 15. Check the fallback explanation, change to EV100 0 and remove the exposure in turn. Check that the fallback remains identified but the EV100 15 warning disappears. Undo both changes, then add a point light alone and repeat with a spot light alone. Expect the dark-sky explanation in each case. Disable the last lamp and check the fallback again, including with ambient light. Restore Sun and check that both warnings disappear. Repeat with and without a selection and with a camera absent. Inspect the new scene pane at 1× and 2× and compare the `environment_new_scene` fixture before approving any change.
-- **3–4.** Start with a picture, a nonzero rotation and 14,000 lux. Clear and reassign. Inspect component values and history after each transition, switch tabs, undo and redo in the original tab and reopen both states. Include an unavailable path. Check independent edits to Intensity and the existing Courtyard and live-edit controls. Keep the picture-mode control `environment_courtyard_fog`.
+- **1–2.** `crates/vibe-editor/tests/environment/physical_sky.rs` checks the accessible names, Tab through the Sky section, Add Sky and Add Sun, the fallback with ambient light, disabled entities, point and spot lamps and the active exposure. `crates/vibe-engine/src/render/extraction/light_direction_tests.rs` checks the light count and π lux before exposure. In `crates/vibe-editor/tests/viewport_renderer/grid_floors/ground.rs` the editor looks directly at the disc.
+- **3–4.** The same Environment tests check an unavailable picture, clearing, switching tabs, history, saved values and independent intensity edits. The REQ-EDITOR-270 tests in `crates/vibe-editor/tests/environment.rs` check the starter and Courtyard values and units, selection, editing and both snapshots. The Mac inspection at 1× and 2× showed all three lines of explanation. Only `environment_new_scene` changed.
 
 ## Notes
 
-Before implementation, replace the Sky clause of REQ-EDITOR-270 criterion 2 with “Sky of the first spawned Skybox (Picture and Intensity × always, Illuminance lux and Rotation ° only with a picture assigned, otherwise the physical sky and light source of REQ-EDITOR-288)”. Preserve accessible names `Skybox Picture`, `Skybox Intensity`, `Skybox Illuminance` and `Skybox Rotation` for the respective controls when present. Assert these names and visible units in both modes alongside the existing `environment.rs` checks for Sun angles, `Directional Light Intensity`, `Skybox Intensity` and `Camera Exposure EV100`. Review the `environment_new_scene` snapshot at implementation. Check ADR-0127 at G3.
+REQ-EDITOR-270 criterion 2 now distinguishes the two modes. ADR-0127 still applies. The controls retain the accessible names `Skybox Picture`, `Skybox Intensity`, `Skybox Illuminance` and `Skybox Rotation` when present.
 
 This concerns the Environment pane only. #675 owns alignment with HDR pictures. The mode describes the scene setting, not file readiness or a measurement. The fallback in `render/extraction.rs` supplies the renderer's sun without adding an entity. Without that fallback or a scene sun, the built-in source in `render/state/sky.rs` gives no sky light (REQ-RND-048 criterion 5). Check the extracted direction count and illuminance before exposure in both cases. A dark screenshot alone cannot distinguish them.
 
-The starter, orbit defaults, sky field list, sky source selection and sky shader agree at `ec409a17` and `7e714a48`. REQ-RND-048 and ADR-0040 already call for a sun disc. Its direction is opposite the light rays, about 47.9° above the horizon. The editor looks 11.7° down with a 45° vertical field of view, the scene camera 14.7° down with 60°. Both face away from the sun. For #1031 the proposal is to preserve both compositions, including the REQ-EDITOR-170 horizon and the view of the floor where the first object goes. The disc is outside both frames. To see it, turn the editor view in place towards azimuth 53.1° from −Z towards +X and elevation 47.9° above horizontal, without moving the Sun or changing the scene camera. The original crops were unavailable. These are geometry and source checks only.
+The starter, orbit defaults, sky field list, sky source selection and sky shader agree at `ec409a17` and `7e714a48`. REQ-RND-048 and ADR-0040 already call for a sun disc. Its direction is opposite the light rays, about 47.9° above the horizon. The editor looks 11.7° down with a 45° vertical field of view, the scene camera 14.7° down with 60°. Both face away from the sun. For #1031 the editor preserves both compositions, including the REQ-EDITOR-170 horizon and the view of the floor where the first object goes. The disc is outside both frames. To see it, turn the editor view in place towards azimuth 53.1° from −Z towards +X and elevation 47.9° above horizontal, without moving the Sun or changing the scene camera. The original crops were unavailable. The offscreen picture facing the sun on the Mac showed the disc at the centre.

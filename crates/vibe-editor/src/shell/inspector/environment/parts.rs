@@ -164,8 +164,13 @@ fn rows(
     let mut row = |key: &str, label: &str| component.row_named(fields, ui, key, label);
     match part {
         Part::Sky => {
-            for key in ["picture", "intensity", "illuminance", "rotation"] {
-                row(key, &words(key));
+            row("picture", "Picture");
+            row("intensity", "Intensity");
+            if component.data.get("picture").is_some_and(|v| v.is_string()) {
+                row("illuminance", "Illuminance");
+                row("rotation", "Rotation");
+            } else {
+                physical_sky(ui, fields.session);
             }
         }
         Part::Sun => {
@@ -248,4 +253,43 @@ fn angle_row(
     let change = change.or_else(|| fields.drag_by(ui, &row.label, &mut number, &spec))?;
     #[allow(clippy::cast_possible_truncation)]
     Some((number as f32, change.drag))
+}
+
+/// Explain the same light selection as the game, before exposure (REQ-EDITOR-288).
+fn physical_sky(ui: &mut egui::Ui, session: &EditorSession) {
+    let Some(scene) = session.active_document() else {
+        return;
+    };
+    let env = SceneEnvironment::of(scene);
+    let label = |ui: &mut egui::Ui, text: &str| {
+        ui.add(egui::Label::new(text).wrap());
+    };
+    label(ui, "Physical sky");
+    label(ui, "Intensity scales the sky and its light.");
+    if env.sun.is_some() {
+        label(ui, "Lit by the Sun.");
+        return;
+    }
+    label(ui, "No scene sun");
+    if scene
+        .spawned_entities()
+        .iter()
+        .any(|e| e.has_component("PointLight") || e.has_component("SpotLight"))
+    {
+        label(ui, "With lamps but no sun, the physical sky is dark.");
+        return;
+    }
+    label(
+        ui,
+        "A fallback sun of π lux lights the sky. Brightness depends on exposure.",
+    );
+    let exposure = env
+        .camera
+        .and_then(|id| scene.get_entity(id))
+        .and_then(|e| e.components.get("CameraExposure"))
+        .and_then(|c| c.get("ev100"))
+        .and_then(|v| v.as_f64());
+    if exposure == Some(15.) {
+        label(ui, "At EV100 15 the sky can look nearly black.");
+    }
 }

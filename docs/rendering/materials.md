@@ -72,7 +72,7 @@ A material places its textures by the texture coordinates of the mesh, which go 
 
 | Field | Default | Meaning |
 |---|---|---|
-| `texture_mapping` | `Mesh` | `Mesh`: by the texture coordinates of the mesh. `Box`: by the position in metres on each face of the object |
+| `texture_mapping` | `Mesh` | `Mesh`: by the texture coordinates of the mesh. `Box`: by the position in metres on each face of the object. `Ground` uses the same coordinates and adds subtle grain without an image (ADR-0155) |
 | `uv_scale` | `[1.0, 1.0]` | How many times the textures repeat over one unit of their coordinates, across and down: over the coordinates of the mesh with `Mesh`, over one metre with `Box` |
 
 With `Box`, each face shows the textures in the plane of the two axes of the object nearest to it, measured in metres along them, so every face of a scaled box shows them at the same size. On the sides, up in the picture is up along the object. The textures move with the object. A picture that shows 2.5 metres of concrete has `uv_scale` 0.4:
