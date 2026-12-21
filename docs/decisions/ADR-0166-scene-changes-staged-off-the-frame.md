@@ -54,8 +54,9 @@ handed over once, complete, with its first playable picture holding every essent
    last unit is put, a change is `Loading` until no staged entity has the mark
    `WaitingForAssets` of REQ-ASSET-007. Marks are set after `Input`, so this is checked from
    the next frame on. The parts that may arrive later are the cells of an open world, which
-   stream as before and are not part of the scene. An asset that failed fails the change with
-   its path. Then, in `Input` of frame N, the staged roots are asked to be on
+   stream as before and are not part of the scene. An asset that failed does not hold the
+   change: REQ-ASSET-007 does not count it as waiting, its store keeps the reason, and the
+   scene plays without it, as after `Scenes::load`. Then, in `Input` of frame N, the staged roots are asked to be on
    (`World::set_active`), which takes effect at the boundary before the next `Input`
    (REQ-CORE-028, criterion 1). In `Input` of frame N + 1, before the systems of the game: the
    old scenes are removed, the staged ids enter `EntityIdMap`, the `Staged` marks are removed,

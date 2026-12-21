@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use uuid::Uuid;
 use vibe_core::ecs::{Entity, World};
 
-use crate::asset_marks::{FailedAssets, WaitingForAssets};
+use crate::asset_marks::WaitingForAssets;
 use crate::scene::{EntityIdMap, InScene, SceneError, SceneHandle, SceneSpawner};
 use crate::scenes::{SceneRequest, Scenes};
 
@@ -108,16 +108,9 @@ impl Staging {
         request: SceneRequest,
         spawn: SceneHandle,
     ) -> Advance {
+        // An asset that failed does not hold the change (REQ-ASSET-007): the store of the
+        // asset keeps the reason, and the scene plays without it, as after `Scenes::load`.
         let entities = SceneSpawner::entities(world, spawn).unwrap_or_default();
-        if let Some(failed) = entities
-            .iter()
-            .find(|e| world.get::<FailedAssets>(**e).is_some())
-        {
-            let name = world.get::<vibe_core::Name>(*failed);
-            let name = name.map_or_else(String::new, |name| name.as_str().to_owned());
-            let why = format!("an asset of '{name}' failed to load");
-            return Advance::Fail(SceneError::RuntimeScene(why));
-        }
         if entities
             .iter()
             .any(|e| world.get::<WaitingForAssets>(*e).is_some())

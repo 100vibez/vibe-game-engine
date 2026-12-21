@@ -136,9 +136,10 @@ impl Worlds {
             Ok(read) => {
                 let scene = self.scenes.get_mut(&request);
                 if let Some(scene) = scene {
-                    for warning in &read.warnings {
-                        log::warn!("Scene '{}': {warning}", scene.name);
-                    }
+                    let name = &scene.name;
+                    read.warnings
+                        .iter()
+                        .for_each(|w| log::warn!("Scene '{name}': {w}"));
                     scene.part = Part::read(read.units);
                     scene.settings = read.settings;
                     scene.document = read.document;
@@ -224,18 +225,19 @@ impl Worlds {
             })
             .collect();
         for (request, spawn) in staged {
-            let Some(staging) = self
-                .scenes
-                .get_mut(&request)
-                .and_then(|s| s.staging.as_mut())
-            else {
-                continue;
-            };
-            match staging.advance(world, request, spawn) {
-                Advance::Wait => {}
-                Advance::Fail(error) => self.fail_staged(world, request, error),
-                Advance::HandOver => self.hand_over(world, request, spawn),
-            }
+            self.advance_one(world, request, spawn);
+        }
+    }
+
+    fn advance_one(&mut self, world: &mut World, request: SceneRequest, spawn: SceneHandle) {
+        let scene = self.scenes.get_mut(&request);
+        let Some(staging) = scene.and_then(|scene| scene.staging.as_mut()) else {
+            return;
+        };
+        match staging.advance(world, request, spawn) {
+            Advance::Wait => {}
+            Advance::Fail(error) => self.fail_staged(world, request, error),
+            Advance::HandOver => self.hand_over(world, request, spawn),
         }
     }
 

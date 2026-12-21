@@ -98,6 +98,7 @@ fn req_scene_045_the_new_scene_is_staged_until_one_handover() {
     }
     gate.set(false);
     let (whole, mut counts) = (after_units(5).len(), Vec::new());
+    let mut frames = 0;
     while !state(&app, level).is_loaded() {
         assert!(state(&app, level).is_loading(), "{:?}", state(&app, level));
         assert!(state(&app, menu).is_loaded());
@@ -107,10 +108,19 @@ fn req_scene_045_the_new_scene_is_staged_until_one_handover() {
             "the old scene plays alone"
         );
         assert_eq!(ambient_light(&app), None);
-        counts.push(staged(&mut app));
+        let now = staged(&mut app);
+        if now > 0 || counts.last().is_some_and(|last| *last > 0) {
+            counts.push(now);
+        } else {
+            // The thread is still reading.
+            std::thread::sleep(Duration::from_micros(200));
+        }
         assert!(counts.len() < 100, "{counts:?}");
+        frames += 1;
+        assert!(frames < 50_000, "the camp is still read");
         app.update();
     }
+    assert!(counts.len() >= 5, "a unit a frame: {counts:?}");
     assert!(
         counts.windows(2).all(|pair| pair[0] <= pair[1]),
         "{counts:?}"
