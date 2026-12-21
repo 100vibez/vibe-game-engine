@@ -119,6 +119,11 @@ impl SceneChanges {
         self.pending.as_ref().map(|(_, destination)| destination)
     }
 
+    /// The request of the pending change, if there is one.
+    pub(crate) fn pending_request(&self) -> Option<SceneRequest> {
+        self.pending.as_ref().map(|(request, _)| *request)
+    }
+
     /// The level being played, which Restart level asks for again.
     #[must_use]
     pub fn level(&self) -> Option<&Destination> {

@@ -122,14 +122,17 @@ fn click(run: &mut Run, shown: Mode, name: &str) {
     run.frame(&[button(MouseButton::Left, false)]);
 }
 
-/// Runs frames until no change of scene is pending.
+/// Runs frames until no change of scene is pending. The scene is read on a thread, so the
+/// frames wait for it.
 fn settle(run: &mut Run) {
-    for _ in 0..200 {
-        if mode(run) != Mode::Loading {
-            break;
-        }
+    let start = std::time::Instant::now();
+    while mode(run) == Mode::Loading {
+        assert!(
+            start.elapsed().as_secs() < 10,
+            "the change is still loading"
+        );
         run.frames(1);
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     run.frames(1);
 }

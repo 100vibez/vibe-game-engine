@@ -37,7 +37,7 @@ fn summit() -> (Run, PathBuf) {
     app.insert_resource(Clock::with_frames_of(step));
     app.insert_resource(Requests::default());
     app.add_system_in(Phase::Derive, count);
-    (Run { app }, end)
+    (Run { app, loads: true }, end)
 }
 
 #[test]

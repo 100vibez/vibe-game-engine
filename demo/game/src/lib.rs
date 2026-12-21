@@ -29,6 +29,7 @@ pub mod carry;
 pub mod change;
 pub mod components;
 mod exit;
+mod loads;
 pub mod menus;
 pub mod mode;
 mod platform;
@@ -166,6 +167,7 @@ impl Plugin for DemoPlugin {
         app.add_event::<PlatformDeparted>();
         app.add_event::<EndRequested>();
         app.insert_resource(Mode::default());
+        app.insert_resource(loads::DeclaredLoad::default());
         if !app.world().contains_resource::<SceneChanges>() {
             app.insert_resource(SceneChanges::default());
         }
@@ -188,6 +190,7 @@ impl Plugin for DemoPlugin {
                 menus::show_menus,
                 mode::hold_still,
                 title::travel_title_views,
+                loads::declare_loads,
             )
                 .chain(),
         );

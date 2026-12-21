@@ -29,7 +29,7 @@ fn start_with(view: FixedView) -> Run {
     let mut app = game_at(project, courtyard).resource(view).into_app();
     let step = app.world().resource::<FixedTime>().step();
     app.insert_resource(Clock::with_frames_of(step));
-    let mut run = Run { app };
+    let mut run = Run { app, loads: true };
     run.frames(2);
     run
 }
