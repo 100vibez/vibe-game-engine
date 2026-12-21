@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-13: the pull request that added this record (#583) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-13 |
 | Serves | REQ-PHYS-025 to REQ-PHYS-028. Issue #582, item G6 of the demo game plan |
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#904) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-EDITOR-257 to REQ-EDITOR-260. Issue #862, step 5 of [ADR-0076](ADR-0076-play-in-the-viewport.md) (its decision 4.3) |
 
