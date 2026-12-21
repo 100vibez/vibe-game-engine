@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-016 |
 | Area | Scene |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #239; decision 2 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-scene` |
 

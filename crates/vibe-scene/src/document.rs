@@ -10,10 +10,12 @@ use uuid::Uuid;
 pub const SCENE_FORMAT_VERSION: u32 = 3;
 
 /// Reads only the current format. Older text scenes must be updated before loading.
-fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+fn supported_format_version<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<u32>, D::Error> {
     let version = u32::deserialize(deserializer)?;
     if version == SCENE_FORMAT_VERSION {
-        return Ok(version);
+        return Ok(Some(version));
     }
     Err(serde::de::Error::custom(format!(
         "the scene is written in format version {version}; this engine reads format version {SCENE_FORMAT_VERSION}"
@@ -55,14 +57,12 @@ fn write_current_version<S: Serializer>(_: &u32, serializer: S) -> Result<S::Ok,
 /// }
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "SceneDocumentReader")]
 pub struct SceneDocument {
     /// The version of the scene format that the document is written in.
     ///
     /// The reader requires [`SCENE_FORMAT_VERSION`] explicitly. Saving writes that version.
-    #[serde(
-        deserialize_with = "supported_format_version",
-        serialize_with = "write_current_version"
-    )]
+    #[serde(serialize_with = "write_current_version")]
     pub format_version: u32,
 
     /// Unique identifier for this scene.
@@ -84,6 +84,38 @@ pub struct SceneDocument {
     pub metadata: BTreeMap<String, serde_json::Value>,
 }
 vibe_core::resource!(SceneDocument);
+
+/// The input form distinguishes an absent version from a present, invalid version.
+#[derive(Deserialize)]
+struct SceneDocumentReader {
+    #[serde(default, deserialize_with = "supported_format_version")]
+    format_version: Option<u32>,
+    id: Uuid,
+    name: String,
+    description: Option<String>,
+    #[serde(default)]
+    entities: Vec<EntityData>,
+    #[serde(default)]
+    metadata: BTreeMap<String, serde_json::Value>,
+}
+
+impl TryFrom<SceneDocumentReader> for SceneDocument {
+    type Error = String;
+
+    fn try_from(reader: SceneDocumentReader) -> Result<Self, Self::Error> {
+        let format_version = reader.format_version.ok_or_else(|| {
+            format!("missing field `format_version`; this engine requires format version {SCENE_FORMAT_VERSION}")
+        })?;
+        Ok(Self {
+            format_version,
+            id: reader.id,
+            name: reader.name,
+            description: reader.description,
+            entities: reader.entities,
+            metadata: reader.metadata,
+        })
+    }
+}
 
 impl SceneDocument {
     /// Creates a new empty scene with the given name.

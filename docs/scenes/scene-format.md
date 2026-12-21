@@ -644,4 +644,4 @@ Nothing writes a scene from a running world: there is no function that turns ECS
 
 ### Local collider pose
 
-A 3D `Collider` may include `local_position` (three numbers in metres) and `local_rotation_degrees` (three XYZ angles in degrees). Each omitted field means three zeros. These fields place the shape relative to its entity, after scaling its dimensions by absolute world scale and its displacement by signed world scale. The entity's transform remains the body's pivot. For example, a box 0.34 m high centred 0.17 m above its pivot has `"local_position": [0, 0.17, 0]`. See [REQ-PHYS-034](../requirements/physics/REQ-PHYS-034.md).
+A 3D `Collider` may include `local_position` (three numbers in metres) and `local_rotation_degrees` (three XYZ angles in degrees). Each omitted field means three zeros. These fields place the shape relative to its entity, after scaling its dimensions by absolute world scale and its displacement by signed world scale. The entity's transform remains the body's pivot. For example, a box 0.34 m high centred 0.17 m above its pivot has `"local_position": [0, 0.17, 0]` ([REQ-PHYS-034](../requirements/physics/REQ-PHYS-034.md)).

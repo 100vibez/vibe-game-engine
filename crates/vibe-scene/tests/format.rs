@@ -85,6 +85,14 @@ fn req_scene_016_a_scene_with_a_given_id_has_the_current_version() {
 fn req_scene_016_old_and_versionless_files_are_refused() {
     let missing = SceneDocument::from_json(&scene_text(None)).expect_err("missing version");
     assert!(missing.to_string().contains("format_version"));
+    assert!(missing
+        .to_string()
+        .contains(&format!("requires format version {SCENE_FORMAT_VERSION}")));
+    let direct =
+        serde_json::from_str::<SceneDocument>(&scene_text(None)).expect_err("missing version");
+    assert!(direct
+        .to_string()
+        .contains(&format!("requires format version {SCENE_FORMAT_VERSION}")));
     for version in [1, 2] {
         let text = refusal(&version.to_string());
         assert!(text.contains(&format!("format version {version}")));
