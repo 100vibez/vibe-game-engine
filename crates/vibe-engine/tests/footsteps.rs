@@ -7,5 +7,7 @@ mod common;
 mod heard;
 #[path = "footsteps/landing.rs"]
 mod landing;
+#[path = "footsteps/mixed.rs"]
+mod mixed;
 #[path = "footsteps/walking.rs"]
 mod walking;
