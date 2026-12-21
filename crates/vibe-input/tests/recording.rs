@@ -75,7 +75,12 @@ fn req_input_013_each_report_of_input_is_kept_with_its_frame() {
             button: MouseButton::Left,
             pressed: true,
         },
-        WindowReport::Scrolled { x: 0.0, y: -1.0 },
+        WindowReport::Scrolled {
+            x: 0.0,
+            y: -1.0,
+            unit: vibe_core::ScrollUnit::Lines,
+            phase: vibe_core::TouchPhase::Moved,
+        },
         WindowReport::Touch {
             id: 7,
             x: 3.0,

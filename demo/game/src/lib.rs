@@ -33,6 +33,7 @@ mod loads;
 pub mod menus;
 pub mod mode;
 mod platform;
+mod scroll;
 pub use platform::{MovingPlatform, PlatformDeparted};
 pub mod player;
 mod power;
@@ -168,6 +169,7 @@ impl Plugin for DemoPlugin {
         app.add_event::<EndRequested>();
         app.insert_resource(Mode::default());
         app.insert_resource(loads::DeclaredLoad::default());
+        app.insert_resource(scroll::ScrollGuard::default());
         if !app.world().contains_resource::<SceneChanges>() {
             app.insert_resource(SceneChanges::default());
         }

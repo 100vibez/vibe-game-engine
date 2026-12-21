@@ -8,6 +8,7 @@ use common::{Act, Run};
 use vibe_demo::menus::{MAIN_MENU, QUIT, RESTART, RESUME, START};
 use vibe_demo::Mode;
 use vibe_engine::core::{MouseButton, WindowReport};
+use vibe_engine::input::InputRecording;
 use vibe_engine::prelude::*;
 
 /// REQ-DEMO-004, criteria 1 to 3, by keyboard alone: focus, wrapping, one action a press,
@@ -117,7 +118,12 @@ fn req_demo_004_controls_by_mouse() {
     click(&mut run, Mode::Paused, RESUME);
     assert_eq!(mode(&run), Mode::Playing);
 
-    run.frame(&[WindowReport::Scrolled { x: 0.0, y: -1.0 }]);
+    run.frame(&[WindowReport::Scrolled {
+        x: 0.0,
+        y: -1.0,
+        unit: vibe_engine::core::ScrollUnit::Lines,
+        phase: vibe_engine::core::TouchPhase::Moved,
+    }]);
     assert_eq!(mode(&run), Mode::Paused, "scrolling down pauses");
     click(&mut run, Mode::Paused, MAIN_MENU);
     settle(&mut run);
@@ -319,4 +325,87 @@ fn req_demo_004_pause() {
         "{restarted:?} {fresh:?}"
     );
     assert_eq!((restarted.gate, restarted.pressed), (0.0, false));
+}
+
+/// A recording of input from frames of `(frame, report)`, at 60 frames a second.
+fn recording(count: u64, reports: &[(u64, String)]) -> InputRecording {
+    let frames: Vec<String> = reports
+        .iter()
+        .map(|(frame, report)| format!(r#"{{"frame":{frame},"input":[{report}]}}"#))
+        .collect();
+    let text = format!(
+        r#"{{"step_nanos":16666666,"frame_count":{count},"frames":[{}]}}"#,
+        frames.join(",")
+    );
+    InputRecording::from_json(&text).expect("a recording")
+}
+
+fn scroll(unit: &str, phase: &str, y: f32) -> String {
+    format!(r#"{{"scrolled":{{"x":0.0,"y":{y},"unit":"{unit}","phase":"{phase}"}}}}"#)
+}
+
+/// Plays a recording in the Courtyard and gives the mode after each of its frames.
+fn modes_of(input: InputRecording) -> Vec<Mode> {
+    let mut run = with_screen(Run::start());
+    run.loads = false;
+    let mut modes = Vec::new();
+    let failure = run.play_recording(input, |run, _| modes.push(mode(run)));
+    assert_eq!(failure, None);
+    modes
+}
+
+/// REQ-DEMO-004, criterion 2, with ADR-0167: a touchpad pauses, and the scrolling that goes
+/// on by itself after Resume, a burst after a short gap and a stream after a long one do
+/// not; the next gesture that starts after the gap does.
+#[test]
+fn req_demo_004_scroll_after_resume_waits_for_a_gap() {
+    let pixels = |phase, y| scroll("Pixels", phase, y);
+    let (start, moved, ended) = (
+        pixels("Started", -5.0),
+        pixels("Moved", -3.0),
+        pixels("Ended", 0.0),
+    );
+    let enter = |pressed| format!(r#"{{"key":{{"key":"Enter","pressed":{pressed}}}}}"#);
+    let mut reports = vec![(0, start.clone()), (1, moved.clone()), (2, ended)];
+    reports.extend((3..=40).map(|frame| (frame, moved.clone())));
+    reports.extend([(10, enter(true)), (11, enter(false))]);
+    // 83 ms without a scroll, then 150 ms, then a new gesture.
+    reports.extend([(46, moved.clone()), (56, moved), (57, start)]);
+    reports.sort_by_key(|(frame, _)| *frame);
+    let merged = merge(&reports);
+    let modes = modes_of(recording(60, &merged));
+    assert_eq!(modes[0], Mode::Paused);
+    assert!(
+        modes[12..57].iter().all(|mode| *mode == Mode::Playing),
+        "{modes:?}"
+    );
+    assert_eq!(modes[57], Mode::Paused);
+}
+
+/// The same with a wheel: after the gap the first step down pauses.
+#[test]
+fn req_demo_004_wheel_after_resume_waits_for_a_gap() {
+    let down = scroll("Lines", "Moved", -1.0);
+    let enter = |pressed| format!(r#"{{"key":{{"key":"Enter","pressed":{pressed}}}}}"#);
+    let reports = [(0, down.clone()), (2, enter(true)), (3, enter(false))];
+    let reports = [&reports[..], &[(5, down.clone()), (15, down)]].concat();
+    let modes = modes_of(recording(20, &merge(&reports)));
+    assert_eq!(modes[0], Mode::Paused);
+    assert!(
+        modes[4..15].iter().all(|mode| *mode == Mode::Playing),
+        "{modes:?}"
+    );
+    assert_eq!(modes[15], Mode::Paused);
+}
+
+/// The reports of each frame in one entry, in order.
+fn merge(reports: &[(u64, String)]) -> Vec<(u64, String)> {
+    let mut merged: Vec<(u64, String)> = Vec::new();
+    for (frame, report) in reports {
+        match merged.last_mut() {
+            Some((last, joined)) if last == frame => *joined = format!("{joined},{report}"),
+            _ => merged.push((*frame, report.clone())),
+        }
+    }
+    merged
 }

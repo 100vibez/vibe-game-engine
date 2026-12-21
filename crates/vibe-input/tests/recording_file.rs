@@ -35,7 +35,12 @@ fn recording() -> InputRecording {
                 button: MouseButton::Other(4),
                 pressed: true,
             },
-            WindowReport::Scrolled { x: 0.0, y: 1.0 },
+            WindowReport::Scrolled {
+                x: 0.0,
+                y: 1.0,
+                unit: vibe_core::ScrollUnit::Lines,
+                phase: vibe_core::TouchPhase::Moved,
+            },
             WindowReport::Touch {
                 id: 2,
                 x: 1.0,
@@ -61,7 +66,7 @@ const TEXT: &str = r#"{
   "frame_count": 4,
   "frames": [
     {"frame":0,"input":[{"key":{"key":"W","pressed":true}},{"raw_motion":{"x":0.1,"y":-3.0}}]},
-    {"frame":2,"input":["pointer_entered",{"pointer_moved":{"x":640.5,"y":360.0}},{"mouse_button":{"button":{"Other":4},"pressed":true}},{"scrolled":{"x":0.0,"y":1.0}},{"touch":{"id":2,"x":1.0,"y":2.0,"phase":"Moved"}},{"focused":false},"pointer_left"]}
+    {"frame":2,"input":["pointer_entered",{"pointer_moved":{"x":640.5,"y":360.0}},{"mouse_button":{"button":{"Other":4},"pressed":true}},{"scrolled":{"x":0.0,"y":1.0,"unit":"Lines","phase":"Moved"}},{"touch":{"id":2,"x":1.0,"y":2.0,"phase":"Moved"}},{"focused":false},"pointer_left"]}
   ]
 }
 "#;
