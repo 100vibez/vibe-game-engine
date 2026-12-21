@@ -127,10 +127,10 @@ pub(super) fn units_text(units: Units) -> String {
     format!("{} / {}", units.done, units.planned)
 }
 
-/// The percentage of the units that are done, as `80%`.
+/// The part of a task that is done, from 0 to 1, as a percentage: `80%`.
 #[must_use]
-pub(super) fn percent_text(units: Units) -> String {
-    format!("{:.0}%", (units.fraction() * 100.0).floor())
+pub(super) fn percent_text(part: f32) -> String {
+    format!("{:.0}%", (part * 100.0).floor())
 }
 
 #[cfg(test)]
@@ -144,6 +144,6 @@ mod tests {
             planned: 392,
         };
         assert_eq!(units_text(units), "312 / 392");
-        assert_eq!(percent_text(units), "79%");
+        assert_eq!(percent_text(units.fraction()), "79%");
     }
 }

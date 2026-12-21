@@ -427,7 +427,7 @@ impl GpuMesh {
         let vertex_buffer = Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Vertex Buffer"),
             contents: bytemuck::cast_slice(&data.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE,
         }));
 
         let mut indices = data.indices.clone();
@@ -435,7 +435,7 @@ impl GpuMesh {
         let index_buffer = Arc::new(device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Index Buffer"),
             contents: bytemuck::cast_slice(&indices),
-            usage: wgpu::BufferUsages::INDEX,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
         }));
 
         Self {

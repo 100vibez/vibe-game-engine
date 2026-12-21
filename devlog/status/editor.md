@@ -90,12 +90,10 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | Item | Issue | Waits for |
 |---|---|---|
 | The game in the Viewport with shared textures on Windows (DirectX 12) and Linux (Vulkan); there the frames go through shared memory | #861 | |
-| The editor's free camera in the game's picture during Play | #1008 | |
 | The values of the running game shown in the Inspector, with a command that keeps them in the scene | none on purpose | A study of its own (ADR-0115, option 6) |
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |
 | Editing and hearing materials of the world, `.vsound` and `.vmusic` | #983, #943 | |
-| Each scene keeps its view of the viewport | #748 | |
 | Unlit and Wireframe view modes | #705 | |
 | A model dropped into the viewport lands on the surface under the pointer | #674 | |
 | The sun of a level follows the sun in the picture of its sky | #675 | |

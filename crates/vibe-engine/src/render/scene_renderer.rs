@@ -214,6 +214,8 @@ impl SceneRenderer {
     /// play, the tiles and sheets of the layers of tile maps, and loading the assets that are
     /// new.
     fn read_world(&mut self) -> ExtractedSceneData {
+        // Standalone worlds have no App to apply requests before the next picture.
+        self.world.apply_activation();
         compute_global_transforms(&mut self.world);
         self.named.extend(show_first_frames(&mut self.world));
         self.named.extend(load_tile_assets(&mut self.world));

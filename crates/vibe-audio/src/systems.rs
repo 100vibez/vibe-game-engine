@@ -4,8 +4,8 @@
 use glam::{Quat, Vec3};
 use vibe_assets::{AssetNames, Assets};
 use vibe_core::ecs::{
-    Changed, Commands, DetectChanges, DetectChangesMut, Entity, OptionalRes, Query, Res, ResMut,
-    With,
+    Active, Commands, DetectChanges, DetectChangesMut, Entity, Inactive, OptionalRes, Query, Res,
+    ResMut, With,
 };
 use vibe_core::GlobalTransform;
 
@@ -32,27 +32,30 @@ pub(crate) type Ear = (Vec3, Quat);
 pub struct AudioSystems;
 vibe_core::system_group!(AudioSystems);
 
-/// Opens the output when the first source appears, and does what the game asked of each
-/// source that changed. A request to play waits for the sound ([`start_waiting`]). A source
-/// that appears replaces the play of the source that the entity had before.
+/// Keep requests on inactive sources until the first active audio update.
+/// A returning source need not have changed this frame. Handle requests before
+/// releasing the hold, so a pending stop or replay cannot leak old samples.
 pub(crate) fn start_sources(
     mut output: ResMut<AudioOutput>,
     settings: OptionalRes<AudioSettings>,
-    mut sources: Query<(Entity, &mut AudioSource), Changed<AudioSource>>,
+    mut sources: Query<(Entity, &mut AudioSource, Option<&Inactive>)>,
 ) {
     let settings = settings.get().copied().unwrap_or_default();
     output.ends.next_frame();
-    for (entity, mut source) in &mut sources {
-        let mut request = source.bypass_change_detection().take_request();
+    for (entity, mut source, inactive) in &mut sources {
         if source.is_added() {
             output.open(settings);
             output.stop(entity);
             output.ends.forget(entity);
-            if source.autoplay && request.is_none() {
-                request = Some(Request::Play);
-            }
+            source.bypass_change_detection().queue_autoplay();
         }
-        if let Some(request) = request {
+        if inactive.is_some() {
+            if let Some(voice) = output.voices.get(&entity) {
+                voice.controls.hold(true);
+            }
+            continue;
+        }
+        if let Some(request) = source.bypass_change_detection().take_request() {
             act(&mut output, entity, &source, request);
         }
     }
@@ -63,13 +66,11 @@ pub(crate) fn start_sources(
 /// since is not taken away.
 pub(crate) fn despawn_ended(
     mut output: ResMut<AudioOutput>,
-    sources: Query<Entity, With<AudioSource>>,
+    sources: Query<Entity, (With<AudioSource>, Active)>,
     mut commands: Commands,
 ) {
-    for entity in output.ends.take_due() {
-        if sources.get(entity).is_some() {
-            commands.despawn(entity);
-        }
+    for entity in output.ends.take_due(|entity| sources.get(entity).is_some()) {
+        commands.despawn(entity);
     }
 }
 
@@ -117,13 +118,11 @@ fn act(output: &mut AudioOutput, entity: Entity, source: &AudioSource, request: 
             if let Some(waits_paused) = output.waiting.get_mut(&entity) {
                 *waits_paused = paused;
             }
-            let Some(voice) = output.voices.get(&entity) else {
-                return;
-            };
-            if paused {
-                voice.player.pause();
-            } else {
-                voice.player.play();
+            if let Some(voice) = output.voices.get_mut(&entity) {
+                voice.paused = paused;
+                if paused {
+                    voice.controls.hold(true);
+                }
             }
         }
     }
@@ -139,16 +138,6 @@ type Stores<'w> = (
 
 /// The settings of the output, as a system reads them.
 type Settings<'w> = OptionalRes<'w, AudioSettings>;
-
-/// Says once that sounds wait and the world has no asset stores.
-fn say_no_stores(said: &mut bool) {
-    if !std::mem::replace(said, true) {
-        log::warn!(
-            "Sounds wait to be loaded, and the world has no asset stores: \
-             the AssetPlugin of vibe-engine loads them"
-        );
-    }
-}
 
 /// A sound that waited and is loaded now: its entity, what it plays and whether it was
 /// paused.
@@ -166,8 +155,9 @@ pub(crate) fn start_waiting(
     mut output: ResMut<AudioOutput>,
     (names, sounds, streams, descriptions): Stores<'_>,
     (volumes, mut impacts, settings): (Res<AudioVolumes>, ResMut<ImpactVoices>, Settings<'_>),
-    listeners: Query<&GlobalTransform, With<AudioListener>>,
+    listeners: Query<&GlobalTransform, (With<AudioListener>, Active)>,
     sources: Query<(&AudioSource, Option<&GlobalTransform>)>,
+    inactive: Query<Entity, With<Inactive>>,
 ) {
     let hits = impacts.take();
     if output.waiting.is_empty() && hits.is_empty() {
@@ -184,11 +174,10 @@ pub(crate) fn start_waiting(
         descriptions: descriptions.get(),
     };
     let output = &mut *output;
-    let waits = !output.waiting.is_empty();
-    if waits && !stores.exist() {
-        say_no_stores(&mut output.said.no_stores);
+    if !output.waiting.is_empty() {
+        warn_if_missing(&stores, &mut output.said);
     }
-    let mut ready = take_ready(output, &stores, &sources);
+    let mut ready = take_ready(output, &stores, (&sources, &inactive));
     if ready.is_empty() && hits.is_empty() {
         return;
     }
@@ -205,11 +194,15 @@ pub(crate) fn start_waiting(
 }
 
 /// Takes from the waiting sounds those that are loaded now, and forgets those that failed,
-/// cannot be loaded or lost their source; the others keep waiting.
+/// cannot be loaded or lost their source; the others, and those of inactive entities, keep
+/// waiting.
 fn take_ready(
     output: &mut AudioOutput,
     stores: &SoundStores<'_>,
-    sources: &Query<(&AudioSource, Option<&GlobalTransform>)>,
+    (sources, inactive): (
+        &Query<(&AudioSource, Option<&GlobalTransform>)>,
+        &Query<Entity, With<Inactive>>,
+    ),
 ) -> Vec<Ready> {
     // A vector allocates only when a sound is ready, which is not in every frame.
     let mut ready: Vec<Ready> = Vec::new();
@@ -218,6 +211,9 @@ fn take_ready(
         let Some((source, _)) = sources.get(*entity) else {
             return false;
         };
+        if inactive.get(*entity).is_some() {
+            return true;
+        }
         match stores.find(source) {
             Found::Ready(samples) => ready.push((*entity, samples, *paused)),
             Found::Waiting => return true,
@@ -233,6 +229,15 @@ fn take_ready(
         false
     });
     ready
+}
+
+fn warn_if_missing(stores: &SoundStores<'_>, said: &mut Said) {
+    if !stores.exist() && !std::mem::replace(&mut said.no_stores, true) {
+        log::warn!(
+            "Sounds wait to be loaded, and the world has no asset stores: \
+             the AssetPlugin of vibe-engine loads them"
+        );
+    }
 }
 
 /// Starts the sounds that are ready, in their order, then the voices of hits with their
@@ -275,11 +280,17 @@ fn start_ready<'a>(
 pub(crate) fn play_voices(
     mut output: ResMut<AudioOutput>,
     volumes: Res<AudioVolumes>,
-    listeners: Query<&GlobalTransform, With<AudioListener>>,
+    listeners: Query<&GlobalTransform, (With<AudioListener>, Active)>,
     sources: Query<(&AudioSource, Option<&GlobalTransform>)>,
+    inactive: Query<Entity, With<Inactive>>,
+    suspended_listeners: Query<
+        Entity,
+        (With<AudioListener>, With<Inactive>, With<GlobalTransform>),
+    >,
 ) {
     let output = &mut *output;
     let ear = ear_of(&listeners, &mut output.said);
+    let held_listener = ear.is_none() && suspended_listeners.iter().next().is_some();
     let ends = &mut output.ends;
     output.voices.retain(|entity, voice| {
         let has_source = sources.get(*entity).is_some();
@@ -297,28 +308,47 @@ pub(crate) fn play_voices(
         }
         keep
     });
-    output.fading.retain(|voice| !voice.player.empty());
+    update_fades(output, &inactive);
     output.play_impacts(ear, &volumes);
     let mut unheard = false;
     for (entity, voice) in &mut output.voices {
         let Some((source, transform)) = sources.get(*entity) else {
             continue;
         };
-        unheard |= source.spatial && ear.is_none();
+        if inactive.get(*entity).is_some() {
+            continue;
+        }
+        let missing = source.spatial && ear.is_none();
+        unheard |= missing;
+        voice.controls.set_unheard(missing && held_listener);
         let gains = gains_of(source, transform, ear, &volumes);
         voice.controls.set(gains);
         voice.controls.set_speed(speed_of(source.pitch));
         voice.rank = Rank::of(source, gains);
+        voice.controls.hold(voice.paused);
     }
     if unheard && !std::mem::replace(&mut output.said.no_listener, true) {
         log::warn!("A sound placed in the world plays, and no entity has an AudioListener: it is not heard");
     }
 }
 
+/// A displaced play is over. If its branch goes inactive before the fade
+/// finishes, cut the tail permanently.
+fn update_fades(output: &mut AudioOutput, inactive: &Query<Entity, With<Inactive>>) {
+    output.fading.retain(|(entity, voice)| {
+        if inactive.get(*entity).is_some() {
+            voice.controls.hold(true);
+            voice.player.stop();
+            return false;
+        }
+        !voice.player.empty()
+    });
+}
+
 /// The place and rotation of the listener, if there is one. With more than one, the first
 /// that the query gives, and the log says so once.
 fn ear_of(
-    listeners: &Query<&GlobalTransform, With<AudioListener>>,
+    listeners: &Query<&GlobalTransform, (With<AudioListener>, Active)>,
     said: &mut Said,
 ) -> Option<Ear> {
     let mut found = listeners.iter();

@@ -9,6 +9,16 @@ use bevy_ecs::world::World as LibraryWorld;
 
 pub use crate::schedule::Systems;
 
+/// Closes the construction window of one phase or fixed step.
+pub fn end_construction(world: &mut World) {
+    world.end_construction();
+}
+
+/// Locks activation until the end of Draw.
+pub fn running_frame(world: &mut World, running: bool) {
+    world.running_frame(running);
+}
+
 /// The parts of a [`World`] that only the core of the engine uses.
 pub trait EngineWorld {
     /// Runs a system on this world now. The system keeps what it knows between two calls,

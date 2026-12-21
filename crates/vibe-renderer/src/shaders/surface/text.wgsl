@@ -187,6 +187,7 @@ fn glyph_pixel(in: GlyphVertex, light: vec3<f32>, alpha: f32) -> GlyphPixel {
 @fragment
 fn fs_lit(in: GlyphVertex) -> GlyphPixel {
     let color = glyph_color(in);
+    if text_views.picture.w > 0.0 { return glyph_pixel(in, color.rgb, color.a); }
     let place = text_places[in.row].to_world;
     var surface: Surface;
     surface.position = in.world_position;
@@ -207,6 +208,7 @@ fn fs_lit(in: GlyphVertex) -> GlyphPixel {
 @fragment
 fn fs_shining(in: GlyphVertex) -> GlyphPixel {
     let color = glyph_color(in);
+    if text_views.picture.w > 0.0 { return glyph_pixel(in, color.rgb, color.a); }
     // A luminance, as the glow of a material, so the exposure of the camera applies to it.
     let light = color.rgb * text_places[in.row].params.x * lighting.exposure;
     let seen = through_air(light, air_between(in.world_position));

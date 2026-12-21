@@ -33,6 +33,9 @@ pub struct PhysicsWorld {
     pub(crate) seen: HashMap<Entity, crate::changes::Seen>,
     pub(crate) seen_velocities: HashMap<Entity, crate::components::Velocity>,
 
+    // World velocities survive suspension even on bodies without a Velocity component.
+    pub(crate) suspended: HashMap<Entity, crate::components::Velocity>,
+
     // The bodies that the step can move, and where they were before it (REQ-PHYS-003).
     pub(crate) before_step: Vec<crate::step_poses::BeforeStep>,
     // The entities that the last step recorded in `vibe_core::StepPoses`.
@@ -79,6 +82,7 @@ impl PhysicsWorld {
             collider_to_entity: HashMap::new(),
             seen: HashMap::new(),
             seen_velocities: HashMap::new(),
+            suspended: HashMap::new(),
             before_step: Vec::new(),
             recorded: Vec::new(),
             impact_colliders: HashSet::new(),

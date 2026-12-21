@@ -120,6 +120,13 @@ impl App {
         self.add_system_in(Phase::Update, system)
     }
 
+    /// Registers an engine callback to synchronize activation changes before
+    /// Input, even on a frame with no fixed step. Runs in registration order.
+    pub fn before_input(&mut self, callback: fn(&mut World)) -> &mut Self {
+        self.frame.before_input.push(callback);
+        self
+    }
+
     /// Adds a system to a phase of the frame.
     ///
     /// Inside a phase, a system can state its order to another: `second.after(first)`,

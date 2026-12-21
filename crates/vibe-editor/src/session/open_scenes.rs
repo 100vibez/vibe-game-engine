@@ -123,7 +123,6 @@ impl EditorSession {
         }
         if let Some(tab_id) = active_tab {
             self.activate_scene(tab_id);
-            self.look_from_scene_camera();
         }
         opened
     }

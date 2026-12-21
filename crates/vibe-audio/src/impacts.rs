@@ -19,7 +19,7 @@ use crate::output::{AudioOutput, Mixing, Playing, SEEDS};
 use crate::synth::random::Random;
 use crate::synth::ImpactVoice;
 use crate::systems::{gains_of, Ear};
-use crate::voice::{Controls, Voice};
+use crate::voice::{Controls, Playback, Voice};
 use crate::volumes::AudioVolumes;
 use crate::{AudioSource, Hit, ImpactDescription};
 
@@ -189,15 +189,14 @@ impl AudioOutput {
         // The voice goes into the queue of the player before the queue goes to the mixer:
         // the mixer reads the channels and the rate of the queue when it gets it.
         let (player, queue) = Player::new();
-        if paused {
-            player.pause();
-        }
-        player.append(voice);
+        controls.hold(paused);
+        player.append(Playback::new(voice, mixing.rate()));
         mixing.mixer().add(queue);
         let started = self.started;
         self.started += 1;
         Some(Playing {
             player,
+            paused,
             controls,
             rank,
             started,
@@ -237,13 +236,14 @@ impl AudioOutput {
         };
         let impact = self.impacts.swap_remove(index);
         impact.playing.controls.fade_out();
-        self.fading.push(impact.playing);
+        self.impacts_fading.push(impact.playing);
     }
 
-    /// Forgets the voices of hits that ended, and gives each other one its gains and its rank
-    /// for this frame.
+    /// Forgets the voices of hits that ended, also those that faded out, and gives each other
+    /// one its gains and its rank for this frame.
     pub(crate) fn play_impacts(&mut self, ear: Option<Ear>, volumes: &AudioVolumes) {
         self.impacts.retain(|impact| !impact.playing.player.empty());
+        self.impacts_fading.retain(|voice| !voice.player.empty());
         for impact in &mut self.impacts {
             let gains = impact.sound.gains(ear, volumes);
             impact.playing.controls.set(gains);

@@ -140,7 +140,7 @@ At the top right:
 
 | Control | Action |
 |---|---|
-| View mode | Lit, or a view of the renderer's work: Depth, Shadow Cascades (when the sun casts shadows) and Overdraw |
+| View mode | Lit, Unlit (material colours without lighting), Wireframe (triangle edges over Unlit), Depth, Shadow Cascades (when the sun casts shadows) and Overdraw |
 | Projection | Perspective, Orthographic, or a view along an axis: Top, Bottom, Front, Back, Right, Left; or [2D](#2d-mode) |
 | Camera speed | The speed at which the camera flies, 0.1 to 100 m/s. Not in the 2D mode |
 | Grid, Statistics | Show or hide the grid (on at the start) and the statistics (off at the start) |
@@ -163,9 +163,9 @@ Focus, with F or the Focus button, makes the centre of the selected entities the
 
 ### 2D mode
 
-A scene of a 2D game is seen from the front in the 2D mode: choose **2D** at the end of the projection menu, where the pill then says "2D". Choosing Perspective, Orthographic or a view along an axis goes back to 3D. The mode is your view of the scene, not a change of it: switching does not mark the scene as changed and is not a step of undo. The editor remembers it for each scene of the project (in `.vibe/Saved/scene_views.json`), and each scene tab shows its own mode. A scene that you have not switched opens in the mode its file names, if any (`"editor_view": "2d"` in its `metadata`, which a game does not read), and else in 3D. It cannot be switched during Play.
+A scene of a 2D game is seen from the front in the 2D mode: choose **2D** at the end of the projection menu, where the pill then says "2D". Choosing Perspective, Orthographic or a view along an axis goes back to 3D. The mode is your view of the scene, not a change of it: switching does not mark the scene as changed and is not a step of undo. Each tab remembers where you were looking in both 3D and 2D. For scenes saved in the project the editor restores both views and the last mode even after a restart, using `.vibe/Saved/scene_views.json`. Camera speed is shared across tabs. A scene that you have not switched opens in the mode its file names, if any (`"editor_view": "2d"` in its `metadata`, which a game does not read), and else in 3D. It cannot be switched during Play.
 
-- The camera is orthographic and looks along -Z, with X to the right and Y up. It does not turn or fly. Drag with the middle or the right button, or with Alt and the left button, to pan: the scene follows the pointer. The wheel zooms around the point under the pointer; Alt with the right button zooms too. Home puts it back over the origin, and F brings the selection into view. A scene opens in 2D over the place of its active camera, as high as that camera's view.
+- The camera is orthographic and looks along -Z, with X to the right and Y up. It does not turn or fly. Drag with the middle or the right button, or with Alt and the left button, to pan: the scene follows the pointer. The wheel zooms around the point under the pointer; Alt with the right button zooms too. Home puts it back over the origin, and F brings the selection into view. On first opening in 2D you see the plane around the active camera or the origin. An orthographic camera gives the height within the zoom range, otherwise you see about 8.3 units. The first switch from 3D to 2D starts at your current focus and zoom.
 - The grid lies in the plane of X and Y, with the X axis red and the Y axis green.
 - The 3D camera waits as it was: going back to 3D shows the scene from where you left it. The first time, the 2D camera starts in front of the point the 3D camera looked at.
 - A model dropped from the Assets pane lands on the plane Z = 0 under the pointer.
@@ -268,7 +268,7 @@ From the left:
 | Field | Content |
 |---|---|
 | Last message | The last line of the Console, with the icon of its level; a click shows the Console |
-| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets): a spinner, the stage, the units, a bar, the time and Cancel. With several, the first and `<n> tasks`; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
+| Tasks | While work runs (Play, Build, Run Build, Write Component Types, the build in the background, the pictures of the assets, an import, a long save): a spinner, the stage, what it works on (for an import, the file it copies), the units, a bar, the time and Cancel. The bar of an import follows the bytes copied, while its units count the files. With several, the first and `<n> tasks`; a click lists them all. See [While the game is built and started](projects-and-scenes.md#while-the-game-is-built-and-started) |
 | Selection | "none", the name of the selected entity, or the number of selected entities |
 | Entities | Number of entities in the active scene |
 | Camera | Camera position |

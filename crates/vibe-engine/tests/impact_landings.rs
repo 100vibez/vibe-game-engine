@@ -27,6 +27,7 @@ fn landing_peaks(height: f32) -> Vec<f32> {
 #[test]
 fn req_audio_014_a_box_is_heard_once_per_landing_and_louder_from_higher() {
     let (low, high) = (landing_peaks(0.5), landing_peaks(2.0));
+    assert!(low[4] > 0.0, "{low:?}");
     assert!(high[4] >= 1.5 * low[4], "{low:?} {high:?}");
 
     let mut app = world();

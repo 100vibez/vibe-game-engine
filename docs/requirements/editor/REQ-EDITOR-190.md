@@ -19,7 +19,7 @@ Import copied each file on the interface thread (ADR-0050, Consequences): the ed
 
 ## Acceptance criteria
 
-1. While an import runs, the panes, the menus and the toolbar take input; an import that has run for half a second is in the status bar as "Import", at "Counting the files" and then "Copying the files", with the name of the file it copies and its units as files done of the planned, and "Cancel Import".
+1. While an import runs, the panes, the menus and the toolbar take input; an import that has run for half a second is in the status bar as "Import", at "Counting the files" and then "Copying the files", with the name of the file it copies, its units as files done of the planned, a bar and a share that follow the bytes copied of the bytes planned (REQ-EDITOR-284), and "Cancel Import".
 2. A source is moved into the folder of the import only once all its files are copied; until then its files are in a staging folder outside the content folders.
 3. Cancel stops the copy within a piece of 1 MiB; nothing of the import is in the folder of the import or in the staging folder afterwards, the Console says that nothing was copied, and the toast "Import cancelled" says after how long.
 4. When the editor closes while an import runs, the import stops, and nothing of it is left in the folder of the import or in the staging folder.

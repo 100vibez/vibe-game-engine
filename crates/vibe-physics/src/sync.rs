@@ -8,7 +8,7 @@ use crate::rapier::dynamics::{RigidBodyBuilder, RigidBodyType as LibraryBodyType
 use crate::rapier::geometry::{ColliderBuilder, SharedShape};
 use crate::rapier::math::Pose;
 use crate::rapier::pipeline::ActiveEvents;
-use vibe_core::ecs::{Changed, Entity, Query, RemovedComponents, ResMut};
+use vibe_core::ecs::{Active, Changed, Entity, Query, RemovedComponents, ResMut};
 
 use crate::changes::{with_velocity, Seen};
 #[cfg(dim3)]
@@ -29,6 +29,7 @@ pub fn sync_removed_bodies(
     mut removed_colliders: RemovedComponents<Collider>,
 ) {
     for entity in removed_bodies.read() {
+        world.suspended.remove(&entity);
         if world.remove_body(entity) {
             log::debug!("Removed rigid body for entity {entity:?}");
         }
@@ -53,42 +54,64 @@ pub fn sync_new_bodies(
             Entity,
             &RigidBodyType,
             Option<&Velocity>,
-            Modifiers,
+            Modifiers<'static>,
             Option<&Collider>,
         ),
-        Changed<RigidBodyType>,
+        (Active, Changed<RigidBodyType>),
     >,
     nodes: Nodes,
 ) {
     for (entity, kind, velocity, modifiers, collider) in query.iter() {
-        let kind = match kind {
-            RigidBodyType::Dynamic => LibraryBodyType::Dynamic,
-            RigidBodyType::Static => LibraryBodyType::Fixed,
-            RigidBodyType::KinematicPositionBased => LibraryBodyType::KinematicPositionBased,
-            RigidBodyType::KinematicVelocityBased => LibraryBodyType::KinematicVelocityBased,
-        };
-        let handle = world.entity_to_body.get(&entity).copied();
-        if let Some(body) = handle.and_then(|handle| world.bodies.get_mut(handle)) {
-            if body.body_type() != kind {
-                body.set_body_type(kind, true);
-            }
-            continue;
-        }
-        let pose = pose(&place_of(entity, &nodes));
-        let mut builder = RigidBodyBuilder::new(kind).pose(pose);
-        if let Some(velocity) = velocity {
-            builder = with_velocity(builder, velocity);
-            world.seen_velocities.insert(entity, velocity.clone());
-        }
-        let mut body = builder.build();
-        apply_all(&mut body, modifiers);
-        if collider.and_then(model_shape_not_cooked) == Some(true) {
-            body.set_enabled(false);
-        }
-        world.add_body(entity, body);
+        sync_body(
+            &mut world,
+            entity,
+            kind,
+            velocity,
+            modifiers,
+            collider,
+            || place_of(entity, &nodes),
+        );
         see(&mut world, entity, &nodes);
-        log::debug!("Created rigid body for entity {entity:?}");
     }
+}
+
+/// Creates a body from the current components, or updates its kind in place.
+/// A returning body uses the same creation path as a newly spawned one.
+pub(crate) fn sync_body(
+    world: &mut PhysicsWorld,
+    entity: Entity,
+    kind: &RigidBodyType,
+    velocity: Option<&Velocity>,
+    modifiers: Modifiers<'_>,
+    collider: Option<&Collider>,
+    place: impl FnOnce() -> Place,
+) {
+    let kind = match kind {
+        RigidBodyType::Dynamic => LibraryBodyType::Dynamic,
+        RigidBodyType::Static => LibraryBodyType::Fixed,
+        RigidBodyType::KinematicPositionBased => LibraryBodyType::KinematicPositionBased,
+        RigidBodyType::KinematicVelocityBased => LibraryBodyType::KinematicVelocityBased,
+    };
+    let handle = world.entity_to_body.get(&entity).copied();
+    if let Some(body) = handle.and_then(|handle| world.bodies.get_mut(handle)) {
+        if body.body_type() != kind {
+            body.set_body_type(kind, true);
+        }
+        return;
+    }
+    let pose = pose(&place());
+    let mut builder = RigidBodyBuilder::new(kind).pose(pose);
+    if let Some(velocity) = velocity {
+        builder = with_velocity(builder, velocity);
+        world.seen_velocities.insert(entity, velocity.clone());
+    }
+    let mut body = builder.build();
+    apply_all(&mut body, modifiers);
+    if collider.and_then(model_shape_not_cooked) == Some(true) {
+        body.set_enabled(false);
+    }
+    world.add_body(entity, body);
+    log::debug!("Created rigid body for entity {entity:?}");
 }
 
 /// Keeps the `Transform` that a new body or collider was made from, unless physics has
@@ -107,7 +130,7 @@ fn see(world: &mut PhysicsWorld, entity: Entity, nodes: &Nodes) {
 /// shape that cannot be built leaves the entity without a collider, with a warning.
 pub fn sync_new_colliders(
     mut world: ResMut<PhysicsWorld>,
-    query: Query<(Entity, &Collider, Option<&CollisionGroups>), Changed<Collider>>,
+    query: Query<(Entity, &Collider, Option<&CollisionGroups>), (Active, Changed<Collider>)>,
     nodes: Nodes,
 ) {
     for (entity, collider, groups) in query.iter() {

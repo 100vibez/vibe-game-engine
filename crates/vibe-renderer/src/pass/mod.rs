@@ -71,6 +71,7 @@ mod hiz_debug_pass;
 mod indirect_light_pass;
 mod local_exposure_pass;
 mod local_shadow_pass;
+pub(crate) mod material_debug;
 mod motion_vectors_pass;
 mod opaque_pass;
 mod overdraw_debug_pass;

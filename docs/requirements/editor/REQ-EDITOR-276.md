@@ -43,9 +43,11 @@ picture placed there later.
    rename its `.Name.vscene.autosave` so reusing the old name cannot offer the wrong recovery.
 5. On restart, `open_scenes.json` restores tab order and selection using the new path. For
    open and closed scenes, the [2D or 3D mode](REQ-EDITOR-148.md) in `scene_views.json`
-   follows the project-relative path. A new scene at the old path inherits no preference.
-   If a stale destination view has the same mode as the source, keep one entry at the
-   destination. Refuse different modes before writing and explain the conflict.
+   and both views (REQ-EDITOR-282) follow the project-relative path. A new scene at the old path inherits no preference.
+   Compare a stale destination mode with the source's effective mode (kept mode,
+   then the mode named by the file, then 3D). Refuse different modes before writing
+   and explain the conflict. Otherwise discard both stale views and replace them with
+   the source's views if any. Differences in the views alone never refuse a move.
    Recent entries and the current asset selection follow the original asset to its new
    path. Reusing the old path must never redirect either to the replacement.
    Resolve relative paths in both `startup.default_scene` and `startup.editor_startup_map`
@@ -56,7 +58,7 @@ picture placed there later.
    Resolve aliases before testing containment. Refuse ambiguous aliases, any source or
    destination outside that folder, destinations in hidden folders omitted from builds,
    invalid names and occupied targets, including sidecars, companions, recovery copies
-   and conflicting view keys. A move without a name or folder
+   and conflicting modes as defined in criterion 5. A move without a name or folder
    change does nothing.
 7. Refuse a missing source, missing or damaged metadata, a source or sidecar changed since
    the request began, or a potential referrer that cannot be read or safely updated.
@@ -112,12 +114,15 @@ fresh disposable projects. The first four use a windowless `EditorSession`.
   remembered tabs take precedence and that the default scene opens without them.
   Restart after moving open and closed scenes with explicit 2D and 3D modes. Include
   a matching stale destination mode and verify one entry remains at the destination.
-  Verify a replacement at each old path inherits no mode. Repeat with a texture used
+  Check both views after a move with a saved mode, a file mode and the default.
+  Replace stale views even when the source has none. Verify a replacement at each
+  old path inherits neither mode nor views. Repeat with a texture used
   in an autosave.
 - `req_editor_276_refuse` (6–8). Try a folder, an unregistered file and a project with two
   content folders. Try a destination inside a hidden folder omitted from builds and
   a hand-written `.vsheet` whose comments cannot be safely preserved. Check the
-  explanation for conflicting source and destination view modes. Check each name
+  explanation for a conflict between the effective source mode and the destination
+  mode. Changing only a view must not cause a refusal. Check each name
   and path boundary, autosave collisions, an unreadable scene, an unsupported rewrite
   that names its referrer, changed sources, damaged or replaced sidecars, both history
   stacks in inactive tabs, a kept Play scene and a copied child. Hold Save

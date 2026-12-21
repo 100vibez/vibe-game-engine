@@ -353,8 +353,9 @@ impl EditorPreferences {
     #[must_use]
     pub fn load_from(path: &PathBuf) -> Self {
         match std::fs::read_to_string(path) {
-            Ok(content) => match serde_json::from_str(&content) {
-                Ok(prefs) => {
+            Ok(content) => match serde_json::from_str::<Self>(&content) {
+                Ok(mut prefs) => {
+                    prefs.play.check_camera_keys();
                     log::info!("Loaded preferences from {path:?}");
                     prefs
                 }
