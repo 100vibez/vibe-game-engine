@@ -149,10 +149,21 @@ impl WorldTextPass {
         let now = resources.camera_projection_unjittered * resources.camera_view;
         let motion = if self.settings.draws_motion { 1.0 } else { 0.0 };
         let (width, height) = resources.target_size;
+        let plain = if resources
+            .settings
+            .config
+            .debug
+            .mode
+            .is_some_and(|mode| mode.material())
+        {
+            1.0
+        } else {
+            0.0
+        };
         let values = Views {
             now: now.to_cols_array_2d(),
             before: resources.prev_view_proj.to_cols_array_2d(),
-            picture: [width as f32, height as f32, motion, 0.0],
+            picture: [width as f32, height as f32, motion, plain],
         };
         let mut views = self.views.lock().expect("views lock poisoned");
         views.write(queue, bytemuck::bytes_of(&values));

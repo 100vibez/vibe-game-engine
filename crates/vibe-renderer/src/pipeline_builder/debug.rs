@@ -6,6 +6,7 @@ use super::frame::{FrameBuilder, KeptNode, KeptPass, Version};
 use super::FrameTargets;
 use crate::feature::{Reads, RenderFeature};
 use crate::graph::RenderPassBuilder;
+use crate::pass::material_debug::MaterialDebug;
 use crate::pass::{
     DepthDebugPass, HizDebugPass, OverdrawDebugPass, ScalePass, ShadowDebugPass, HDR_FORMAT,
 };
@@ -21,6 +22,7 @@ pub(super) struct DebugViews {
 
 #[derive(Default)]
 struct Passes {
+    material: KeptPass<MaterialDebug, bool>,
     depth: KeptPass<DepthDebugPass>,
     hiz: KeptPass<HizDebugPass>,
     shadow: KeptPass<ShadowDebugPass>,
@@ -45,6 +47,31 @@ impl RenderFeature for DebugViews {
     fn build(&mut self, frame: &mut FrameBuilder, targets: &mut FrameTargets) {
         let (plan, passes) = (frame.plan(), &mut self.passes);
         match self.settings {
+            DebugVisualization::Unlit | DebugVisualization::Wireframe => {
+                let wire = self.settings == DebugVisualization::Wireframe;
+                let name = if wire {
+                    "wireframe_debug"
+                } else {
+                    "unlit_debug"
+                };
+                let pass = RenderPassBuilder::new(name)
+                    .add_color_attachment(targets.hdr, BLACK)
+                    .read(targets.hdr)
+                    .read(targets.depth)
+                    .write(targets.hdr);
+                let node = passes.material.node(plan, &wire);
+                frame.add_kept(pass, targets, node, move |ctx| {
+                    MaterialDebug::new(
+                        ctx.device,
+                        ctx.queue,
+                        plan.depth_format,
+                        (plan.width, plan.height),
+                        wire,
+                    )
+                });
+                // Sprites and text follow this pass, then the ordinary scale.
+                return;
+            }
             DebugVisualization::Depth => depth_debug(frame, targets, passes.depth.node(plan, &())),
             DebugVisualization::HiZ => hiz_debug(frame, targets, passes.hiz.node(plan, &())),
             DebugVisualization::ShadowCascades | DebugVisualization::ShadowAtlas => {

@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The view mode menu of the viewport SHALL offer the lit scene and the views of the renderer's work that the engine has (the depth, the shadow cascades of the sun and the overdraw), and the viewport SHALL draw the chosen one with the project's render settings otherwise unchanged.
+The view mode menu of the viewport SHALL offer the lit scene and the views of the renderer's work that the engine has (Unlit, Wireframe, Depth, Shadow Cascades and Overdraw), and the viewport SHALL draw the chosen one with the project's render settings otherwise unchanged.
 
 ## Rationale
 
@@ -19,7 +19,7 @@ When a scene looks wrong, the first question is which part of the renderer is wr
 
 ## Acceptance criteria
 
-1. The view mode pill shows the name of the mode: Lit, Depth, Shadow Cascades or Overdraw. Lit is the mode when the editor starts.
+1. The view mode pill shows the name of the mode: Lit, Unlit, Wireframe, Depth, Shadow Cascades or Overdraw. Lit is the mode when the editor starts.
 2. Choosing a mode other than Lit draws the picture with that view of the renderer, and the render settings of the project are otherwise the same; choosing Lit draws the scene as before.
 3. A mode that the project's settings cannot draw (Shadow Cascades without shadows of the sun) is disabled in the menu, with a tooltip that says why.
 4. The mode is a choice of the editor: it changes nothing in the scene, in the project's settings or in what a game draws.
@@ -30,4 +30,4 @@ Unit tests `req_editor_145_*` in `crates/vibe-editor/src/session/view_mode.rs` c
 
 ## Notes
 
-The design names Unlit and Wireframe too. The renderer has no such views yet; they belong to the renderer and are issue #705.
+[REQ-EDITOR-298](REQ-EDITOR-298.md) adds Unlit and Wireframe.

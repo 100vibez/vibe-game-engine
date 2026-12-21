@@ -11,7 +11,7 @@
 mod blended;
 mod bounds;
 mod changes;
-
+mod corners;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};

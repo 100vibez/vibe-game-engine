@@ -1,5 +1,4 @@
 //! The renderer counts its work in every frame (REQ-RND-013).
-//!
 //! The scenes are drawn offscreen and only the counts are compared; no picture is read.
 //! Without a GPU adapter the tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
@@ -247,6 +246,8 @@ fn frames_of_all_features() -> Vec<(&'static str, RenderConfig)> {
         ("cascades", DebugVisualization::ShadowCascades),
         ("shadow atlas", DebugVisualization::ShadowAtlas),
         ("overdraw", DebugVisualization::Overdraw),
+        ("unlit", DebugVisualization::Unlit),
+        ("wireframe", DebugVisualization::Wireframe),
     ];
     for (name, view) in views {
         let mut debug = all.clone();
@@ -256,8 +257,7 @@ fn frames_of_all_features() -> Vec<(&'static str, RenderConfig)> {
     frames
 }
 
-/// `cubes_and_lamps`, with a pane of glass and two texts in the world. One of them is drawn only
-/// in front of the camera, since it has the same size at every distance.
+/// Cubes and lamps with a pane of glass and two texts in the world.
 fn cubes_lamps_glass_texts_and_a_sprite() -> SceneDocument {
     let mut doc = cubes_and_lamps();
     let glass = Material {

@@ -48,6 +48,10 @@ pub enum AntiAliasingMode {
 /// A picture that shows a part of the renderer's work in place of the scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DebugVisualization {
+    /// Base colours without lighting (REQ-RND-082).
+    Unlit,
+    /// Visible triangle edges over the base colours (REQ-RND-083).
+    Wireframe,
     /// The distance of each pixel.
     Depth,
     /// One level of the depth pyramid.
@@ -58,6 +62,12 @@ pub enum DebugVisualization {
     ShadowAtlas,
     /// How often each pixel is drawn.
     Overdraw,
+}
+
+impl DebugVisualization {
+    pub(crate) fn material(self) -> bool {
+        matches!(self, Self::Unlit | Self::Wireframe)
+    }
 }
 
 /// Quality tiers for major features.
