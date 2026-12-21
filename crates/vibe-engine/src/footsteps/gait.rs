@@ -9,6 +9,11 @@ const LANDING_OF_ONE: f32 = 3.0;
 /// controller settles a character that was placed on the ground with one fixed step of
 /// gravity, slower than this, which is not a landing.
 const LANDING_FROM: f32 = 1.0;
+/// The shortest stride, in metres: a shorter one counts as this.
+pub(crate) const SHORTEST_STRIDE: f32 = 0.1;
+/// The most walking steps in one fixed step. A character that moves further in one fixed step,
+/// as when it is placed somewhere else, takes these and drops the rest of the distance.
+const MOST_STEPS: usize = 4;
 /// The range of the base force of a step.
 const BASE_FORCES: (f32, f32) = (0.5, 2.0);
 
@@ -78,7 +83,7 @@ impl Gait {
     /// step, not on the ground, and not falling.
     pub(crate) fn new(stride: f32) -> Self {
         Self {
-            walked: stride / 2.0,
+            walked: usable(stride).unwrap_or(0.0) / 2.0,
             next: Foot::First,
             on_ground: false,
             vertical_speed: 0.0,
@@ -89,6 +94,7 @@ impl Gait {
     /// `stride` metres: a landing on both feet when the character comes down after a fall,
     /// then a step each time the distance walked reaches the stride.
     pub(crate) fn advance(&mut self, seen: Seen, stride: f32) -> Vec<Taken> {
+        let stride = usable(stride);
         let fell = self.vertical_speed;
         let was_on_ground = self.on_ground;
         self.on_ground = seen.on_ground;
@@ -106,11 +112,22 @@ impl Gait {
                     base_force,
                 });
             }
-            self.walked = stride / 2.0;
+            self.walked = stride.unwrap_or(0.0) / 2.0;
         }
-        self.walked += seen.moved;
-        while stride > 0.0 && self.walked >= stride {
+        let Some(stride) = stride else {
+            return taken;
+        };
+        if seen.moved.is_finite() {
+            self.walked += seen.moved.max(0.0);
+        }
+        let mut walking = 0;
+        while self.walked >= stride {
+            if walking == MOST_STEPS {
+                self.walked %= stride;
+                break;
+            }
             self.walked -= stride;
+            walking += 1;
             taken.push(Taken {
                 landing: false,
                 foot: self.next,
@@ -120,6 +137,12 @@ impl Gait {
         }
         taken
     }
+}
+
+/// The stride that the feet use: none when it is not a positive finite number, and at least
+/// [`SHORTEST_STRIDE`].
+fn usable(stride: f32) -> Option<f32> {
+    (stride.is_finite() && stride > 0.0).then(|| stride.max(SHORTEST_STRIDE))
 }
 
 /// `force` kept within the range of a base force.
@@ -188,5 +211,39 @@ mod tests {
         };
         assert!(gait.advance(settling, 0.7).is_empty());
         assert!(gait.advance(walking(0.0), 0.7).is_empty());
+    }
+
+    #[test]
+    fn a_stride_too_short_or_not_a_number_is_bounded() {
+        // 1e-12 m is lost against the distance of a fixed step in f32: it counts as 0.1 m.
+        let mut gait = Gait::new(1e-12);
+        let steps: usize = (0..600)
+            .map(|_| gait.advance(walking(1.4), 1e-12).len())
+            .sum();
+        assert_eq!(steps, (1.4 * 10.0 / SHORTEST_STRIDE) as usize);
+        for stride in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            let mut gait = Gait::new(stride);
+            let steps: usize = (0..600)
+                .map(|_| gait.advance(walking(1.4), stride).len())
+                .sum();
+            assert_eq!(steps, 0, "{stride}");
+        }
+    }
+
+    #[test]
+    fn a_long_move_in_one_fixed_step_takes_at_most_four_steps() {
+        let mut gait = Gait::new(0.7);
+        let placed = Seen {
+            moved: 1.0e6,
+            ..walking(1.4)
+        };
+        assert_eq!(gait.advance(placed, 0.7).len(), MOST_STEPS);
+        assert!(gait.walked < 0.7);
+        let lost = Seen {
+            moved: f32::NAN,
+            ..walking(1.4)
+        };
+        assert!(gait.advance(lost, 0.7).len() <= 1);
+        assert!(gait.walked.is_finite());
     }
 }

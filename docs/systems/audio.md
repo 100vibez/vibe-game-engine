@@ -286,7 +286,7 @@ let engine = AudioSource::new("sounds/engine.ogg").looping().with_priority(10);
 
 The steps were measured on 21 December 2026, three runs with other work on the machine.
 
-**A step is computed on the game thread**, whole, when its voice starts, so the device thread only plays its samples, as it plays a file ([ADR-0162](../decisions/ADR-0162-footsteps-computed-on-the-game-thread.md)). Computing one step of about 0.35 s takes 0.79 to 0.93 ms on snow, 0.80 to 1.05 ms on gravel, 1.55 ms on wood and 1.63 to 1.85 ms on grass, measured with `processor_time_of_computing_a_step_on_the_game_thread` in the same file. A step that the limit does not admit is not computed.
+**A step is computed on the game thread**, whole, when its voice starts, so the device thread only plays its samples, as it plays a file ([ADR-0162](../decisions/ADR-0162-footsteps-computed-on-the-game-thread.md)). Computing one step of about 0.35 s takes 0.79 to 0.93 ms on snow, 0.80 to 1.05 ms on gravel, 1.55 ms on wood and 1.63 to 1.85 ms on grass, measured with `processor_time_of_computing_a_step_on_the_game_thread` in the same file. A step that the limit does not admit is not computed. Characters that walk in step take their steps in the same frame, and each admitted step is computed in it: twenty such characters on grass can cost one frame 33 to 37 ms. A game with many characters in step sets fewer voices, which bounds that work.
 
 **Rain and wind.** On the same processor model (Intel Core i7-9700K, Linux, release), the following figures are from one run on 21 December 2026. Each row uses the median of five mixes of 32 continuous voices, less the median for the empty mixer. The last column gives the mean cost per buffer in that measurement.
 
@@ -555,7 +555,7 @@ fn spawn_walker(world: &mut World) {
 }
 ```
 
-- **The stride.** Only the distance that the character moved on the ground in each fixed step counts: walking into a wall, standing, sliding down a slope that is too steep and the air give no step. The first step comes after half a stride, and the feet alternate. The force of a step follows the speed, from 0.5 at 0.7 m/s to 2 at 2.8 m/s and above.
+- **The stride.** A stride shorter than 0.1 m counts as 0.1 m, and at most four walking steps come in one fixed step. Only the distance that the character moved on the ground in each fixed step counts: walking into a wall, standing, sliding down a slope that is too steep and the air give no step. The first step comes after half a stride, and the feet alternate. The force of a step follows the speed, from 0.5 at 0.7 m/s to 2 at 2.8 m/s and above.
 - **A landing** after a fall of at least about 5 cm (a downward speed of 1 m/s) is two steps in one fixed step, the second foot 30 to 60 ms after the first, with a force from the speed of the fall. The next walk starts again half a stride on.
 - **Each step is different.** Its seed comes from the character, the fixed step and its index in the fixed step, so frames of any length give the same steps. It draws a delay of up to 12 ms, a factor of the force of 0.85 to 1.1 and the gap between heel and toe.
 - **The event `Footstep`** says each step, sounded or not: the character, the fixed step, the foot, whether it lands, the forces, the delay, the gap and the seed. A game that plays its own steps reads it, without a `[steps]` table on its surfaces.

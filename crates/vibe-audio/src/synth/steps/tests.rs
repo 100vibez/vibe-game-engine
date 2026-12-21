@@ -226,6 +226,30 @@ fn req_audio_024_the_models_keep_their_character() {
     };
     let creaks = (1..=200).filter(|seed| creaked(&wood, *seed)).count();
     assert!((40..=80).contains(&creaks), "{creaks} of 200 creak");
+    for (gap, seed) in [(0.085, 1), (0.105, 2), (0.125, 3)] {
+        let start = toe_modes_start(&wood, gap, seed);
+        let at = (gap * RATE as f32) as usize;
+        assert!(
+            start.abs_diff(at) <= 1,
+            "gap {gap}: the toe at {start}, not {at}"
+        );
+    }
+}
+
+/// The first sample of the modes of the toe alone on the board: the step rendered with a
+/// heel that strikes at no speed, no scuff and no creak.
+fn toe_modes_start(wood: &BoardSteps, gap: f32, seed: u64) -> usize {
+    let toe_alone = BoardSteps {
+        heel: [0.0, 0.0],
+        scuff_level: 0.0,
+        creak: 0.0,
+        ..wood.clone()
+    };
+    let samples = StepsDescription::Board(toe_alone).render(step(1.0, gap, seed), RATE);
+    samples
+        .iter()
+        .position(|s| *s != 0.0)
+        .expect("the toe sounds")
 }
 
 /// Whether the step of `seed` on the board creaks.

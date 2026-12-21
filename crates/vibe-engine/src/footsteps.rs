@@ -37,7 +37,9 @@ pub const DEFAULT_STRIDE: f32 = 0.7;
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct Footsteps {
-    /// The distance walked along the ground from one step to the next, in metres.
+    /// The distance walked along the ground from one step to the next, in metres. A stride
+    /// shorter than 0.1 m counts as 0.1 m; one that is not a positive finite number gives no
+    /// walking steps, only landings.
     pub stride: f32,
     gait: Option<Gait>,
 }

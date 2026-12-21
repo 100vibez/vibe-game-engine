@@ -2,7 +2,9 @@
 //! `.vsurface`, and the component that names that file.
 
 use serde::{Deserialize, Serialize};
-use vibe_assets::{read_toml, TomlError};
+use vibe_assets::TomlError;
+
+mod file;
 
 use crate::synth::StepsDescription;
 use crate::ImpactDescription;
@@ -42,9 +44,9 @@ impl SurfaceSounds {
     /// # Errors
     ///
     /// A [`TomlError`] with the line, when the text is not TOML, names a field that a surface
-    /// does not have, or gives a value of the wrong kind.
+    /// or its model of steps does not have, or gives a value of the wrong kind.
     pub fn parse(text: &str) -> Result<Self, TomlError> {
-        read_toml(text)
+        file::read(text)
     }
 }
 
@@ -113,13 +115,18 @@ mod tests {
             ("[impact]\ncount = 'many'\n", 2, "invalid type"),
             ("[impact\n", 1, ""),
             ("[steps]\nmodel = 'sand'\n", 2, "unknown variant"),
-            // The table is read whole before its model chooses its fields, so a wrong value in
-            // it is reported at the line of the table.
+            ("[steps]\nrate = 900.0\n", 1, "missing field `model`"),
             (
                 "[steps]\nmodel = 'board'\nmodes = 'many'\n",
-                1,
+                3,
                 "invalid type",
             ),
+            (
+                "[impact]\nsize = 0.4\n\n[steps]\nrate = 900.0\nmodel = 'board'\n",
+                5,
+                "unknown field `rate`",
+            ),
+            ("[steps]\nmodel = 'grains'\n[extra]\n", 3, "unknown field"),
         ] {
             let error = SurfaceSounds::parse(text).expect_err(text);
             assert_eq!(error.line(), line, "{text}: {error}");
@@ -144,7 +151,7 @@ mod tests {
         assert_eq!(only_steps.impact, None, "a hit on it is silent");
         let text = "[steps]\nmodel = 'grass'\nfundamental = 88.0\n";
         let error = SurfaceSounds::parse(text).expect_err("a field of another model");
-        assert_eq!(error.line(), 1, "{error}");
+        assert_eq!(error.line(), 3, "{error}");
         assert!(error.to_string().contains("unknown field"), "{error}");
 
         for text in [

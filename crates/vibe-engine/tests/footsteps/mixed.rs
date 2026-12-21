@@ -251,3 +251,43 @@ fn req_audio_026_walks_are_written_as_wav_files() {
         }
     }
 }
+
+/// The output after the first voice of a slow walk on gravel starts: 0.6 s, then 0.5 s more,
+/// with the character and its ground despawned when the voice starts if `despawn`, and
+/// another entity suspended then.
+fn after_the_first_step(despawn: bool) -> (Heard, Heard, App) {
+    let mut app = world();
+    let ground = floor(&mut app, Some(GRAVEL));
+    let character = standing(&mut app, 0.0);
+    load(&mut app);
+    walk(&mut app, character, Vec3::X * 0.7);
+    run_until(&mut app, (120, 1), |app| !started(app).is_empty());
+    if despawn {
+        app.world_mut().despawn(character);
+        app.world_mut().despawn(ground);
+    }
+    let other = app.world_mut().spawn_empty();
+    app.world_mut().set_active(other, false);
+    let playing = heard(&mut app, 36, 1);
+    let after = heard(&mut app, 30, 1);
+    (playing, after, app)
+}
+
+/// A voice of a step has no entity: when its character and its ground are despawned while it
+/// plays, and another entity is suspended, it plays on to its end with the same samples, and
+/// is then forgotten.
+#[test]
+fn a_step_plays_on_when_its_character_is_despawned() {
+    let (kept, ..) = after_the_first_step(false);
+    let (despawned, after, app) = after_the_first_step(true);
+    assert!(despawned
+        .frames
+        .iter()
+        .flatten()
+        .any(|sample| *sample != 0.0));
+    assert_eq!(despawned.frames, kept.frames);
+    let output = app.world().resource::<AudioOutput>();
+    assert_eq!(output.steps().count(), 0);
+    assert_eq!(output.voices(), 0);
+    assert!(after.frames.iter().flatten().all(|sample| *sample == 0.0));
+}
