@@ -12,15 +12,16 @@ use vibe_core::ecs::Entity;
 use crate::components::AudioSource;
 use crate::computed::Computed;
 use crate::ended::{Ends, SoundEnd};
+use crate::impacts::ImpactPlaying;
 use crate::limit::{admit, Held, Rank};
 use crate::sounds::Play;
 use crate::synth::random::Random;
 use crate::systems::speed_of;
-use crate::voice::{Controls, Playback, Voice, STEREO};
+use crate::voice::{Controls, STEREO};
 
 /// The seed of the generator of the seeds of the plays: the same for every run, so that the
 /// same input in the same order gives the same sounds.
-const SEEDS: u64 = 0x5EED_5EED_5EED_5EED;
+pub(crate) const SEEDS: u64 = 0x5EED_5EED_5EED_5EED;
 
 /// Where the engine sends its sounds. The game chooses it with [`AudioSettings`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -115,7 +116,7 @@ pub enum OutputStatus {
 }
 
 /// The mixer of an open output.
-enum Mixing {
+pub(crate) enum Mixing {
     /// The device reads the mixer. Closing the device stops it, so it is kept.
     Device(MixerDeviceSink),
     /// The program reads the mixer at a rate.
@@ -123,7 +124,7 @@ enum Mixing {
 }
 
 impl Mixing {
-    fn mixer(&self) -> &Mixer {
+    pub(crate) fn mixer(&self) -> &Mixer {
         match self {
             Self::Device(device) => device.mixer(),
             Self::Offline(mixer, ..) => mixer,
@@ -131,7 +132,7 @@ impl Mixing {
     }
 
     /// The samples per second of the mix.
-    fn rate(&self) -> SampleRate {
+    pub(crate) fn rate(&self) -> SampleRate {
         match self {
             Self::Device(device) => device.config().sample_rate(),
             Self::Offline(.., rate) => *rate,
@@ -147,9 +148,18 @@ pub(crate) struct Playing {
     /// What decides whether it keeps its voice, as of the last frame.
     pub rank: Rank,
     /// When it started: a smaller number is older.
-    started: u64,
+    pub started: u64,
     /// Whether it was looped when it started.
     pub looped: bool,
+}
+
+/// What names a sound that holds a voice.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Holder {
+    /// The sound of the source of an entity.
+    Source(Entity),
+    /// A voice of a hit, by its number.
+    Impact(u64),
 }
 
 /// The sound output and the sounds that play. The engine keeps it as a resource.
@@ -158,15 +168,19 @@ pub(crate) struct Playing {
 /// its mixed samples.
 pub struct AudioOutput {
     status: OutputStatus,
-    mixing: Option<Mixing>,
+    pub(crate) mixing: Option<Mixing>,
     pub(crate) voices: HashMap<Entity, Playing>,
     /// The sounds that gave way and fade out. Each is kept until it ends, as dropping its
     /// player would cut it.
     pub(crate) fading: Vec<(Entity, Playing)>,
+    /// The voices of hits on surfaces that play, which no entity has (REQ-AUDIO-014).
+    pub(crate) impacts: Vec<ImpactPlaying>,
+    /// The voices of hits that gave way and fade out, kept until they end.
+    pub(crate) impacts_fading: Vec<Playing>,
     /// The most sounds that play at once, from the settings.
     max_voices: usize,
     /// The number of sounds started: the age of the next one.
-    started: u64,
+    pub(crate) started: u64,
     /// The entities whose sound was asked to play and is not loaded yet, each with whether
     /// the game paused it while it waited.
     pub(crate) waiting: HashMap<Entity, bool>,
@@ -197,6 +211,8 @@ impl Default for AudioOutput {
             mixing: None,
             voices: HashMap::new(),
             fading: Vec::new(),
+            impacts: Vec::new(),
+            impacts_fading: Vec::new(),
             max_voices: DEFAULT_MAX_VOICES,
             started: 0,
             waiting: HashMap::new(),
@@ -234,10 +250,11 @@ impl AudioOutput {
     }
 
     /// The number of sounds that play or are paused, at most
-    /// [`AudioSettings::max_voices`]. The sounds that gave way and fade out are not counted.
+    /// [`AudioSettings::max_voices`]: those of sources and those of hits on surfaces. The
+    /// sounds that gave way and fade out are not counted.
     #[must_use]
     pub fn voices(&self) -> usize {
-        self.voices.len()
+        self.voices.len() + self.impacts.len()
     }
 
     /// Whether the sound of an entity was asked to play and waits for its sound to be
@@ -298,19 +315,23 @@ impl AudioOutput {
     /// Decides which of the sounds of `ranks` start, by the limit on voices, and fades out
     /// the sounds that give way to them. Gives for each whether it starts.
     pub(crate) fn make_room(&mut self, ranks: &[Rank]) -> Vec<bool> {
-        let held = self
-            .voices
-            .iter()
+        let held_by = |holder: Holder, voice: &Playing| Held {
+            entity: Some(holder),
+            rank: voice.rank,
+            started: voice.started,
+        };
+        let sources = (self.voices.iter())
             .filter(|(_, voice)| !voice.player.empty())
-            .map(|(entity, voice)| Held {
-                entity: Some(*entity),
-                rank: voice.rank,
-                started: voice.started,
-            })
-            .collect();
-        let admission = admit(held, ranks, self.max_voices);
-        for entity in admission.give_way {
-            self.give_way(entity);
+            .map(|(entity, voice)| held_by(Holder::Source(*entity), voice));
+        let impacts = (self.impacts.iter())
+            .filter(|impact| !impact.playing.player.empty())
+            .map(|impact| held_by(Holder::Impact(impact.id), &impact.playing));
+        let admission = admit(sources.chain(impacts).collect(), ranks, self.max_voices);
+        for holder in admission.give_way {
+            match holder {
+                Holder::Source(entity) => self.give_way(entity),
+                Holder::Impact(id) => self.impact_gives_way(id),
+            }
         }
         admission.start
     }
@@ -352,26 +373,13 @@ impl AudioOutput {
                 Box::new(Computed::new(description, seed, rate, source.looped))
             }
         };
-        let controls = Arc::new(Controls::new(gains, speed_of(source.pitch)));
-        let voice = Voice::new(samples, source.spatial, controls.clone());
-        // The voice goes into the queue of the player before the queue goes to the mixer:
-        // the mixer reads the channels and the rate of the queue when it gets it.
-        let (player, queue) = Player::new();
-        controls.hold(paused);
-        player.append(Playback::new(voice, mixing.rate()));
-        mixing.mixer().add(queue);
-        let started = self.started;
-        self.started += 1;
+        let speed = speed_of(source.pitch);
         let rank = Rank::of(source, gains);
-        let playing = Playing {
-            player,
-            paused,
-            controls,
-            rank,
-            started,
-            looped: source.looped,
-        };
-        self.voices.insert(entity, playing);
+        let playing = self.new_voice(samples, (source.spatial, paused), (gains, speed), rank);
+        if let Some(mut playing) = playing {
+            playing.looped = source.looped;
+            self.voices.insert(entity, playing);
+        }
     }
 
     /// Stops the sound of an entity, or forgets that it waits to play.
