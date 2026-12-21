@@ -8,6 +8,8 @@ mod layers;
 mod loading;
 mod parts;
 mod reading;
+mod removal;
+pub(crate) use removal::queue_scene;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -46,6 +48,8 @@ pub enum WorldState {
     /// The world could not be read or its always loaded part could not be spawned.
     /// Nothing of it is in the running world.
     Failed(Arc<SceneError>),
+    /// A packed world is shedding its remaining units, cells before parents.
+    Closing,
     /// The world was open, and was closed since.
     Closed,
 }
@@ -69,6 +73,7 @@ enum Ask {
     /// The path of the text scene of the world, and the layers that are on from the start.
     Open(PathBuf, Vec<String>),
     Close,
+    Cancel,
 }
 
 /// A world that is open, or on its way to it.
@@ -163,6 +168,9 @@ pub struct Worlds {
     states: HashMap<WorldRequest, WorldState>,
     /// The worlds that are open, and those that are on their way to it.
     open: BTreeMap<WorldRequest, OpenWorld>,
+    closing: BTreeMap<WorldRequest, String>,
+    removing: std::collections::VecDeque<removal::Removal>,
+    place_next: bool,
     /// The pack that worlds are read from. `None` reads their text scenes.
     pack: Option<Arc<PackedScenes>>,
     reader: Reader,
@@ -215,9 +223,17 @@ impl Worlds {
     }
 
     /// Asks for an open world to be closed: its always loaded part and every loaded cell
-    /// are removed. A request that is not open when the engine comes to it is left as it
-    /// is, with a warning in the log.
+    /// are removed. Packed worlds close within the shared budget. A new opening
+    /// of that entry waits for the frame after [`WorldState::Closed`]. Closing
+    /// the waiting request cancels it. Text worlds close immediately at dispatch.
     pub fn close(&mut self, world: WorldRequest) {
+        let queued = self.asked.iter_mut().find(|(id, _)| *id == world);
+        if let (Some(_), Some((_, ask))) = (&self.pack, queued) {
+            if matches!(ask, Ask::Open(..)) {
+                *ask = Ask::Cancel;
+            }
+            return;
+        }
         self.asked.push((world, Ask::Close));
     }
 
@@ -267,7 +283,7 @@ impl Worlds {
             return false;
         };
         let is_open = matches!(open.always_loaded, Part::Loaded(_));
-        let is_loading = open.cells.iter().any(|cell| cell.part.is_loading());
+        let is_loading = open.cells.iter().any(|cell| cell.loading());
         is_open && !open.retry_pending && !is_loading && !open.has_unseen_layer()
     }
 
@@ -289,6 +305,14 @@ impl Worlds {
             text: None,
         };
         if let Some(pack) = &self.pack {
+            open.name = vibe_assets::AssetPath::new(scene.to_string_lossy())
+                .as_str()
+                .to_owned();
+            if self.closing.values().any(|name| *name == open.name) {
+                let on = open.layers.into_iter().map(|layer| layer.name).collect();
+                self.asked.push((request, Ask::Open(scene.to_owned(), on)));
+                return;
+            }
             let read = self.reader.send(pack, What::World(scene.to_owned()));
             self.reads.insert(read, (request, None));
             open.always_loaded = Part::Reading(read);
@@ -321,6 +345,16 @@ impl Worlds {
     }
 
     fn close_now(&mut self, world: &mut World, request: WorldRequest) {
+        if self.pack.is_some() {
+            if let Some(open) = self.open.get(&request) {
+                self.closing.insert(request, open.name.clone());
+                self.states.insert(request, WorldState::Closing);
+                return;
+            }
+            if self.closing.contains_key(&request) {
+                return;
+            }
+        }
         let Some(mut open) = self.open.remove(&request) else {
             log::warn!("A world that is not open was asked to be closed");
             return;
@@ -352,7 +386,10 @@ pub(crate) fn do_scene_and_world_requests(world: &mut World) {
 
 fn do_world_requests(world: &mut World) {
     let has_work = |worlds: &Worlds| {
-        !(worlds.asked.is_empty() && worlds.open.is_empty() && worlds.scenes.is_empty())
+        !(worlds.asked.is_empty()
+            && worlds.open.is_empty()
+            && worlds.scenes.is_empty()
+            && worlds.removing.is_empty())
     };
     if !world.get_resource::<Worlds>().is_some_and(has_work) {
         return;
@@ -364,13 +401,18 @@ fn do_world_requests(world: &mut World) {
         match ask {
             Ask::Open(scene, on) => worlds.open_now(world, request, &scene, on),
             Ask::Close => worlds.close_now(world, request),
+            Ask::Cancel => {
+                worlds.states.insert(request, WorldState::Closed);
+            }
         }
     }
     if let Some(pack) = worlds.pack.clone() {
+        worlds.prepare_removals(world);
         worlds.take_what_was_read(world);
         worlds.put_units(world, settings_of(world).budget);
         // After the units: a world that opened in this frame asks for its cells in it,
         // so that it is not ready before they are loaded.
+        worlds.finish_closes();
         worlds.keep_near(world, &pack);
     } else {
         let open = worlds.open.values_mut();

@@ -192,3 +192,18 @@ fn req_scene_038_a_text_scene_without_the_layer_of_the_request_is_not_opened() {
     assert!(is_no_such_layer::<()>(&Err(clone_of(&error)), "storm"));
     assert_eq!(names(&mut app), [""; 0]);
 }
+
+#[test]
+fn req_scene_054_text_close_and_reopen_still_take_one_frame() {
+    let (mut app, file) = game_of_text("reopen");
+    let first = app.world_mut().resource_mut::<Worlds>().open(file.clone());
+    app.update();
+    let old = named(&mut app, "Docks");
+    app.world_mut().resource_mut::<Worlds>().close(first);
+    let next = app.world_mut().resource_mut::<Worlds>().open(file.clone());
+    app.update();
+    std::fs::remove_file(file).expect("temporary scene removed");
+    assert!(matches!(worlds(&app).state(first), WorldState::Closed));
+    assert!(worlds(&app).state(next).is_open());
+    assert_ne!(named(&mut app, "Docks"), old);
+}

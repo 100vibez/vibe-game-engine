@@ -46,10 +46,9 @@ pub struct WorldLoadSettings {
     /// does not load and remove a cell each time. Less than zero is taken as zero. The
     /// default is 16.
     pub remove_margin: f32,
-    /// The time that the engine may spend in one frame on putting the units of parts that
-    /// were read into the running world. It puts units, one after another, until this time
-    /// is used, and at least one, so with a budget of zero one unit appears in each frame.
-    /// A unit is not divided: one that takes longer than the budget still appears whole.
+    /// Shared time for placing units and removing them gradually. Alternate
+    /// when both are ready, starting with removal. Always finish a unit,
+    /// even on overrun. Zero permits exactly one unit when work is waiting.
     /// The default is 2 milliseconds.
     pub budget: Duration,
 }
@@ -76,6 +75,8 @@ pub enum CellState {
     /// The entities of the cell are in the running world. The handle names their spawn
     /// ([`SceneSpawner::entities`](crate::scene::SceneSpawner::entities)).
     Loaded(SceneHandle),
+    /// The remaining units are being removed, even if a point returns.
+    Removing,
     /// The cell could not be read or spawned. Nothing of it is in the running world, and
     /// it stays failed until [`Worlds::retry_cell`](super::Worlds::retry_cell) or close.
     Failed(Arc<SceneError>),
@@ -102,6 +103,7 @@ pub(super) struct OpenCell {
     /// The distance on the ground from the content of the cell to the nearest load point,
     /// as the last frame found it.
     pub nearest: f32,
+    pub returning: bool,
 }
 
 impl OpenCell {
@@ -110,6 +112,7 @@ impl OpenCell {
             of,
             part: Part::NotLoaded,
             nearest: f32::INFINITY,
+            returning: false,
         }
     }
 
@@ -117,6 +120,7 @@ impl OpenCell {
         match &self.part {
             Part::NotLoaded => CellState::NotLoaded,
             Part::Reading(_) | Part::Putting(_) => CellState::Loading,
+            Part::Removing(_) => CellState::Removing,
             Part::Loaded(spawn) => CellState::Loaded(*spawn),
             Part::Failed(error) => CellState::Failed(Arc::clone(error)),
         }
@@ -154,34 +158,39 @@ fn to_the_nearest(points: &[Vec3], bounds: AxisBox) -> f32 {
     distances.fold(f32::INFINITY, f32::min)
 }
 
-/// Finds the distance from each cell of a world to the nearest load point. Takes out the
-/// cells that no load point is near, and those of a layer that is off: a loaded cell is
-/// removed, and one that is on its way is dropped. Gives the cells that are not loaded and
-/// that a load point is near, the nearest first, by their places among the cells. A cell
-/// of a layer that is off is not among them.
+impl OpenCell {
+    pub fn loading(&self) -> bool {
+        self.returning || self.part.is_loading()
+    }
+
+    pub fn enabled(&self, layers: &[Layer]) -> bool {
+        self.of
+            .layer
+            .is_none_or(|id| layers.get(id as usize).is_some_and(|layer| layer.on))
+    }
+
+    pub fn beyond(&mut self, points: &[Vec3], settings: WorldLoadSettings) -> bool {
+        self.nearest = to_the_nearest(points, self.of.bounds);
+        let distance = settings.load_distance + settings.remove_margin.max(0.0);
+        self.nearest >= distance * 2f32.powi(self.of.cell.level as i32)
+    }
+}
+
 pub(super) fn keep_near(
-    world: &mut World,
     cells: &mut [OpenCell],
     layers: &[Layer],
     points: &[Vec3],
     settings: WorldLoadSettings,
 ) -> Vec<usize> {
-    let load = settings.load_distance;
-    let remove = load + settings.remove_margin.max(0.0);
     let mut wanted = Vec::new();
     for (index, cell) in cells.iter_mut().enumerate() {
-        let twice = 2f32.powi(cell.of.cell.level as i32);
         cell.nearest = to_the_nearest(points, cell.of.bounds);
-        let is_on = |layer: u32| layers.get(layer as usize).is_some_and(|layer| layer.on);
-        if !cell.of.layer.is_none_or(is_on) {
-            cell.part.remove(world);
-            continue;
-        }
-        match cell.part {
-            Part::NotLoaded if cell.nearest < load * twice => wanted.push(index),
-            Part::NotLoaded | Part::Failed(_) => {}
-            _ if cell.nearest >= remove * twice => cell.part.remove(world),
-            _ => {}
+        let load = settings.load_distance * 2f32.powi(cell.of.cell.level as i32);
+        let near = cell.nearest < load && cell.enabled(layers);
+        if cell.returning || matches!(cell.part, Part::Removing(_)) {
+            cell.returning = near;
+        } else if near && matches!(cell.part, Part::NotLoaded) {
+            wanted.push(index);
         }
     }
     // Cells at the same distance keep the order of the header.
