@@ -67,7 +67,7 @@ Issue #591 closed criterion 10, with REQ-SCENE-039: a cell has the state `Loadin
 - A component of a cell that names an entity (`EntityRef`) is read with the entities that are in the running world then. It names an entity of the always loaded part, or of a cell that is loaded. One that names an entity of a cell that is not loaded is left out, with a warning. Since issue #604 a pack has no such component: the build step puts the two entities into one unit (REQ-SCENE-040).
 - An entity of the always loaded part that the game removed takes the units under it with it. A cell with a unit under such an entity fails when it is loaded later.
 - In each frame, every cell of the header is compared with every load point. Nothing looks the cells up by their place in the grid.
-- `Game` has no world as its first scene: a startup system opens it.
+- Since REQ-SCENE-053, `Game::world` names the world that a game starts with.
 - `Scenes::change_to` does not close a world.
 - The times that were measured are in REQ-SCENE-039.
 

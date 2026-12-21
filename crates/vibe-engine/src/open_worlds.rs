@@ -16,6 +16,7 @@ use std::sync::Arc;
 use vibe_core::ecs::World;
 use vibe_core::App;
 
+use crate::game::InitialSceneError;
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, SceneError, SceneHandle};
 use crate::scenes::{do_scene_requests, SceneRequest};
@@ -171,6 +172,8 @@ pub struct Worlds {
     /// The scenes that are loaded in the background and are not loaded yet
     /// ([`Scenes::load_in_background`](crate::Scenes::load_in_background)).
     scenes: BTreeMap<SceneRequest, SceneOnItsWay>,
+    /// The world that the game starts with (`Game::world`, REQ-SCENE-053).
+    initial: Option<WorldRequest>,
 }
 vibe_core::resource!(Worlds);
 
@@ -195,6 +198,20 @@ impl Worlds {
         let on = on.into_iter().map(Into::into).collect();
         self.asked.push((request, Ask::Open(scene.into(), on)));
         request
+    }
+
+    /// The request of the world that the game starts with, named by
+    /// [`Game::world`](crate::Game::world): the first request of this resource. A startup
+    /// system finds it [`WorldState::Waiting`], with no entity of the world in the running
+    /// world: the engine comes to it in the first frame, as it does to a world that the
+    /// first startup system opens. `None` for a game that names no world (REQ-SCENE-053).
+    ///
+    /// A world that cannot be opened makes the request [`WorldState::Failed`], and the
+    /// engine inserts [`InitialSceneError`] with the same error in that frame, before the
+    /// systems of the game run.
+    #[must_use]
+    pub fn initial(&self) -> Option<WorldRequest> {
+        self.initial
     }
 
     /// Asks for an open world to be closed: its always loaded part and every loaded cell
@@ -290,8 +307,17 @@ impl Worlds {
         if let Some(mut open) = self.open.remove(&request) {
             open.always_loaded.remove(world);
         }
-        let state = WorldState::Failed(Arc::new(error));
-        self.states.insert(request, state);
+        self.failed(world, request, Arc::new(error));
+    }
+
+    /// Makes the request failed. The failure of the world that the game starts with is
+    /// also the resource [`InitialSceneError`].
+    fn failed(&mut self, world: &mut World, request: WorldRequest, error: Arc<SceneError>) {
+        if self.initial == Some(request) {
+            let error = Arc::clone(&error);
+            world.insert_resource(InitialSceneError { error });
+        }
+        self.states.insert(request, WorldState::Failed(error));
     }
 
     fn close_now(&mut self, world: &mut World, request: WorldRequest) {
@@ -354,13 +380,17 @@ fn do_world_requests(world: &mut World) {
 }
 
 /// Gives an app the worlds of a game, which are read from `pack` when the game has one,
-/// and the settings of their loading, unless the game gave them.
-pub(crate) fn add_worlds(app: &mut App, pack: Option<Arc<PackedScenes>>) {
+/// and the settings of their loading, unless the game gave them. `initial` is the world
+/// that the game starts with: its request is the first one.
+pub(crate) fn add_worlds(app: &mut App, pack: Option<Arc<PackedScenes>>, initial: Option<PathBuf>) {
     if app.world().get_resource::<WorldLoadSettings>().is_none() {
         app.insert_resource(WorldLoadSettings::default());
     }
-    app.insert_resource(Worlds {
+    let mut worlds = Worlds {
         pack,
         ..Default::default()
-    });
+    };
+    let request = initial.map(|scene| worlds.open(scene));
+    worlds.initial = request;
+    app.insert_resource(worlds);
 }
