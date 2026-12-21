@@ -141,13 +141,14 @@ pub fn read_model(reader: &AssetReader, file: impl AsRef<Path>) -> Result<Model,
     GltfLoader::load_bytes_with(reader, file, &bytes)
 }
 
-/// The model of the source file `file` in the form of the engine, and what the source file has
-/// that the form does not carry, for the build step (REQ-ASSET-018).
+/// The model of the source file `file`, whose bytes are `bytes`, in the form of the engine, and
+/// what the source file has that the form does not carry, for the build step (REQ-ASSET-018).
 pub(crate) fn pack_form(
     reader: &AssetReader,
     file: &Path,
+    bytes: &[u8],
 ) -> Result<(Vec<u8>, Vec<String>), ModelError> {
-    let (model, left_out) = GltfLoader::read_for_pack(reader, file)?;
+    let (model, left_out) = GltfLoader::read_for_pack(reader, file, bytes)?;
     Ok((encode(&model, file.parent()), left_out))
 }
 

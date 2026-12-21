@@ -12,12 +12,12 @@ const READ: [&str; 2] = [
 ];
 
 /// What the file of `document` has that the reader leaves out of the model, each as a short
-/// sentence part, in a fixed order.
+/// line such as `animations: 2`, in a fixed order.
 pub(super) fn of(document: &gltf::Document) -> Vec<String> {
     let mut found = Vec::new();
     let mut count = |count: usize, what: &str| {
         if count > 0 {
-            found.push(format!("{count} {what}"));
+            found.push(format!("{what}: {count}"));
         }
     };
     count(document.animations().count(), "animations");
@@ -46,14 +46,14 @@ pub(super) fn of(document: &gltf::Document) -> Vec<String> {
         .collect();
     if !attributes.is_empty() {
         let names: Vec<_> = attributes.into_iter().collect();
-        found.push(format!("the vertex attributes {}", names.join(", ")));
+        found.push(format!("vertex attributes: {}", names.join(", ")));
     }
     let extensions: Vec<_> = document
         .extensions_used()
         .filter(|name| !READ.contains(name))
         .collect();
     if !extensions.is_empty() {
-        found.push(format!("the extensions {}", extensions.join(", ")));
+        found.push(format!("extensions: {}", extensions.join(", ")));
     }
     found
 }

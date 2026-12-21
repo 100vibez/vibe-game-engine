@@ -8,12 +8,19 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use vibe_assets::{
-    build_asset_pack, build_asset_pack_files, AssetPackReport, AssetReader, AssetRoot,
+    build_asset_pack, build_asset_pack_files, read_model, AssetPackReport, AssetReader, AssetRoot,
+    GltfLoader,
 };
 
 const WALL: &str = "textures/wall.png";
 const KING: &str = "models/king.glb";
 const README: &str = "notes/readme.txt";
+/// A model file with one material of the name `material`. The build step reads a model, so the
+/// file has to be one.
+fn model(material: &str) -> Vec<u8> {
+    format!(r#"{{"asset":{{"version":"2.0"}},"materials":[{{"name":"{material}"}}]}}"#).into_bytes()
+}
+
 /// The names in the order of a pack.
 const ALL: [&str; 3] = [KING, README, WALL];
 
@@ -30,7 +37,7 @@ impl Game {
             out: tempfile::tempdir().expect("a temporary folder"),
         };
         game.write(WALL, &[7; 5000]);
-        game.write(KING, b"a model");
+        game.write(KING, &model("a model"));
         game.write(README, b"");
         game
     }
@@ -86,7 +93,8 @@ impl Game {
         (report.written, report.kept)
     }
 
-    /// Whether the pack gives the bytes of the file of each name.
+    /// Whether the pack gives the bytes of the file of each name, and for a model the model of
+    /// its file (REQ-ASSET-018).
     fn reads_right(&self, names: &[&str]) -> bool {
         let root = AssetRoot::new("");
         let opened = AssetReader::of_pack_files(self.pack(), self.index(), &root);
@@ -94,7 +102,12 @@ impl Game {
             return false;
         };
         names.iter().all(|name| {
-            let file = fs::read(self.root.path().join(name)).expect("the file is read");
+            let file = self.root.path().join(name);
+            if *name == KING {
+                let source = GltfLoader::load_from_file(&file).expect("the model is read");
+                return read_model(&pack, name).is_ok_and(|read| read == source);
+            }
+            let file = fs::read(file).expect("the file is read");
             pack.read(name).is_ok_and(|read| read == file)
         })
     }
@@ -149,10 +162,10 @@ fn req_asset_012_an_asset_is_written_again_when_its_content_changed() {
     let game = Game::new();
     game.build(&ALL);
 
-    game.write(KING, b"a modem");
+    game.write(KING, &model("a modem"));
     let changed = game.build_checked(&ALL, "one file changed");
     let nothing = game.build_checked(&ALL, "nothing changed");
-    game.write(KING, b"a model, and more of it");
+    game.write(KING, &model("a model, and more of it"));
     let longer = game.build_checked(&ALL, "one file is longer");
 
     assert_eq!(changed, (true, names(&[README, WALL])));
@@ -178,7 +191,7 @@ fn req_asset_012_after_any_changes_the_pack_is_the_one_of_a_build_built_from_not
     build(&[KING, WALL], "a file that is not named changed");
     build(&ALL, "the name is back");
     game.write(WALL, &[8; 5000]);
-    game.write(KING, b"another model");
+    game.write(KING, &model("another model"));
     build(&ALL, "two files changed");
     game.write(WALL, &[7; 5000]);
     build(&ALL, "one file is as at first");
@@ -247,7 +260,7 @@ fn req_asset_012_damaged_bytes_are_not_taken_into_the_next_pack() {
     let game = Game::new();
     game.build(&ALL);
     let (pack, index) = game.files();
-    game.write(KING, b"a modem");
+    game.write(KING, &model("a modem"));
     let from_nothing = game.built_from_nothing(&ALL);
     let mut kept = 0;
 

@@ -120,7 +120,7 @@ pub struct AssetPackReport {
 pub struct LeftOut {
     /// The name of the model, in its one spelling.
     pub model: String,
-    /// What is left out, each a short phrase, such as `2 animations`.
+    /// What is left out, each a short line, such as `animations: 2`.
     pub what: Vec<String>,
 }
 
@@ -346,10 +346,11 @@ fn entries<N: AsRef<str>>(
 /// The content of an asset in the pack: the form of the engine for a model, with what it leaves
 /// out, and the bytes of the file for any other asset.
 fn content(reader: &AssetReader, entry: &Entry) -> Result<(Vec<u8>, Vec<String>), AssetPackError> {
+    let bytes = read(reader, entry)?;
     if AssetType::from_path(&entry.name) != AssetType::Mesh {
-        return Ok((read(reader, entry)?, Vec::new()));
+        return Ok((bytes, Vec::new()));
     }
-    pack_form(reader, Path::new(&entry.file)).map_err(|error| AssetPackError::Model {
+    pack_form(reader, Path::new(&entry.file), &bytes).map_err(|error| AssetPackError::Model {
         name: entry.name(),
         file: entry.file.clone(),
         error,

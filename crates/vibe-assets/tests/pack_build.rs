@@ -20,9 +20,15 @@ fn root() -> tempfile::TempDir {
         fs::write(file, bytes).expect("the file is written");
     };
     write("textures/wall.png", &[7; 5000]);
-    write("models/king.glb", b"a model");
+    write("models/king.glb", &king("gold"));
     write("notes/readme.txt", b"");
     folder
+}
+
+/// A model file with one material of the name `material` and nothing else. The build step
+/// reads a model, so the file has to be one.
+fn king(material: &str) -> Vec<u8> {
+    format!(r#"{{"asset":{{"version":"2.0"}},"materials":[{{"name":"{material}"}}]}}"#).into_bytes()
 }
 
 const ALL: [&str; 3] = ["textures/wall.png", "models/king.glb", "notes/readme.txt"];
@@ -71,8 +77,9 @@ fn req_asset_012_a_pack_has_the_bytes_of_each_named_asset() {
     assert_eq!(store.len(), 3);
     let wall = store.load_raw(&guid_of_name("textures/wall.png"));
     assert_eq!(wall.expect("the picture"), vec![7; 5000]);
+    // A model is in the form of the engine (REQ-ASSET-018).
     let king = store.load_raw(&guid_of_name("./models//king.glb"));
-    assert_eq!(king.expect("the model"), b"a model");
+    assert!(king.expect("the model").starts_with(b"VMDL"));
     let readme = store.load_raw(&guid_of_name("notes/readme.txt"));
     assert_eq!(readme.expect("the empty file"), b"");
     let kind = |name: &str| {
@@ -102,8 +109,11 @@ fn req_asset_012_a_name_that_is_given_twice_is_written_once() {
     .expect("the pack is built");
 
     assert_eq!(report.names, ["models/king.glb", "textures/wall.png"]);
-    assert_eq!(report.bytes, 5007);
-    let store = AssetStore::open(Cursor::new(pack.into_inner()), &index).expect("opens");
+    let mut store = AssetStore::open(Cursor::new(pack.into_inner()), &index).expect("opens");
+    let king = store
+        .load_raw(&guid_of_name("models/king.glb"))
+        .expect("the model");
+    assert_eq!(report.bytes, 5000 + king.len() as u64);
     assert_eq!(store.len(), 2);
     assert_eq!(store.pack_header().build_id, report.build_id);
 }
@@ -155,7 +165,7 @@ fn req_asset_012_the_same_input_gives_the_same_bytes() {
 fn req_asset_012_a_changed_file_gives_another_pack() {
     let root = root();
     let one = built(root.path(), &ALL);
-    fs::write(root.path().join("models/king.glb"), b"a modem").expect("the file is written");
+    fs::write(root.path().join("models/king.glb"), king("gild")).expect("the file is written");
 
     let other = built(root.path(), &ALL);
 

@@ -81,15 +81,15 @@ impl GltfLoader {
         Self::parse_gltf_document(gltf.document, buffers, path.parent())
     }
 
-    /// Loads the file `path` for the build step, and names what the file has that a [`Model`]
-    /// does not carry (REQ-ASSET-018, criterion 8).
+    /// Loads the file `path`, whose bytes are `bytes`, for the build step, and names what the
+    /// file has that a [`Model`] does not carry (REQ-ASSET-018, criterion 8).
     pub(crate) fn read_for_pack(
         reader: &AssetReader,
         path: &Path,
+        bytes: &[u8],
     ) -> Result<(Model, Vec<String>), ModelError> {
-        let bytes = reader.read(path)?;
         let gltf =
-            gltf::Gltf::from_slice(&bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
+            gltf::Gltf::from_slice(bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
         let left_out = left_out::of(&gltf.document);
         let buffers = buffers::read(&gltf.document, gltf.blob, path.parent(), reader)?;
         let model = Self::parse_gltf_document(gltf.document, buffers, path.parent())?;
