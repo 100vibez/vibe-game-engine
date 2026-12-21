@@ -29,7 +29,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Play without a project or a game program says why at Play, in the Viewport tab and in the Console (#1093) | [REQ-EDITOR-277](../../docs/requirements/editor/REQ-EDITOR-277.md) |
 | Viewport with the engine's picture, grid, outline and markers; camera, picking, context menu | 003, 004, 024, 028, 053, 068 to 071, 170, 180, 221, 240 |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
-| Model drops and Shift Move on mesh surfaces, with optional alignment (ADR-0145, #674) | 279 |
+| Model drops and Shift Move on mesh surfaces, with optional alignment (ADR-0149, #674) | 279 |
 | Controls over the viewport, snapping, the flying camera, the axis gizmo, orthographic views, view modes, statistics | 140 to 146 |
 | Markers: only for what draws nothing, sized and faded by distance, the Gizmos menu | 147, 149, 157, 158 |
 | The 2D mode of the viewport (ADR-0080, ADR-0110) | 148 |

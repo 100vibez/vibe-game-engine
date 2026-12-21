@@ -79,4 +79,4 @@ The following tests in `crates/vibe-editor` have the prefix `req_editor_279_` an
 
 ## Notes
 
-ADR-0145 records the choice of triangle and the handling of delayed replies. The model's origin can put part of it below the surface. Dropping on the Hierarchy (REQ-EDITOR-116) still places it at the origin.
+ADR-0149 records the choice of triangle and the handling of delayed replies. The model's origin can put part of it below the surface. Dropping on the Hierarchy (REQ-EDITOR-116) still places it at the origin.

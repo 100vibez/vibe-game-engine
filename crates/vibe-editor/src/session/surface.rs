@@ -1,4 +1,4 @@
-//! Placement of model origins on drawn triangles (REQ-EDITOR-279, ADR-0145).
+//! Placement of model origins on drawn triangles (REQ-EDITOR-279, ADR-0149).
 use std::collections::HashMap;
 use std::path::Path;
 
