@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#936) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-RND-072, REQ-RND-006. Issue #872, found in #843; follows [ADR-0100](ADR-0100-a-probe-grid-follows-the-view-into-the-scene.md) |
 

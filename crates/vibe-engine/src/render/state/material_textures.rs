@@ -18,7 +18,7 @@ impl RenderState {
     pub(super) fn make_textures(
         &mut self,
         material: &Material,
-        textures: MaterialTextures,
+        textures: &MaterialTextures,
         stores: Stores<'_>,
     ) -> bool {
         let paths = [
@@ -29,7 +29,7 @@ impl RenderState {
             &material.ao_texture,
         ];
         let mut waits = false;
-        let textures_of = textures.into_iter().zip(MATERIAL_CONTENTS);
+        let textures_of = textures.iter().copied().zip(MATERIAL_CONTENTS);
         for ((id, content), path) in textures_of.zip(paths) {
             let name = path.as_deref().unwrap_or("texture");
             waits |= match id {
@@ -116,19 +116,19 @@ impl RenderState {
     pub(super) fn get_or_create_material_bind_group(
         &mut self,
         material: &Material,
-        textures: MaterialTextures,
+        textures: &MaterialTextures,
         stores: Stores<'_>,
     ) -> Option<Arc<wgpu::BindGroup>> {
         if textures.iter().all(Option::is_none) {
             return None;
         }
-        let kept = self.material_bind_group_cache.get(&textures);
-        if let Some(bind_group) = kept.or_else(|| self.copies.bind_groups.get(&textures)) {
+        let kept = self.material_bind_group_cache.get(textures);
+        if let Some(bind_group) = kept.or_else(|| self.copies.bind_groups.get(textures)) {
             return Some(Arc::clone(bind_group));
         }
 
         let waits = self.make_textures(material, textures, stores);
-        let textures_of = textures.into_iter().zip(MATERIAL_CONTENTS);
+        let textures_of = textures.iter().copied().zip(MATERIAL_CONTENTS);
 
         // Textures that are not set or failed to load use the fallback.
         let mut views = self.default_textures.material_views();
@@ -155,7 +155,7 @@ impl RenderState {
         } else {
             &mut self.material_bind_group_cache
         };
-        cache.insert(textures, Arc::clone(&bind_group));
+        cache.insert(*textures, Arc::clone(&bind_group));
         Some(bind_group)
     }
 }

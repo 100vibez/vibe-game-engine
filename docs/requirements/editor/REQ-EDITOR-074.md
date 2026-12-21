@@ -32,7 +32,7 @@ The Inspector showed a value by what its JSON is (REQ-EDITOR-014). A variant of 
 
 ## Verification
 
-Tests in `crates/vibe-editor/tests/game_components/kinds.rs`, named `req_editor_074_*`, with `egui_kittest` and the type `Door` of the game made in the test, which has a field of each kind. Criterion 8 is checked by spawning the scene after the changes. The part of criterion 3 about the picker is checked by inspection: the picker is egui's, and its changes carry one drag id per opening, as a drag on a number field does (`crates/vibe-editor/src/shell/inspector/kinds.rs`).
+Tests in `crates/vibe-editor/tests/game_components/kinds.rs`, named `req_editor_074_*`, with `egui_kittest` and the type `Door` of the game made in the test, which has a field of each kind. Criterion 8 is checked by spawning the scene after the changes. For criterion 3 see the picker tests of REQ-EDITOR-283 and the swatch in `crates/vibe-editor/src/shell/inspector/axes.rs`. Each opening uses one drag id.
 
 ## Notes
 

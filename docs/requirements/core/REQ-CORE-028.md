@@ -114,9 +114,10 @@ after moving a suspended lamp. The RTX opaque pass medians were 1,153.888 µs
 with all lamps, 622.736 µs with half off and 622.880 µs with only the active
 half present. The M5 timestamp intervals were all zero and unusable.
 
-The criterion 6 checks cover the audio behaviour available at this revision.
-When #1209 adds REQ-AUDIO-013 outcomes and opt-in removal, also check
-displacement during suspension and a full active Update before cleanup.
+For criterion 6, `req_core_028_displacement_waits_for_an_active_update_after_return`
+checks that a displaced voice keeps its outcome through suspension and a full
+active Update before cleanup. `req_core_028_replay_while_suspended_cancels_the_displaced_cleanup`
+checks that replay cancels that cleanup ([REQ-AUDIO-013](../audio/REQ-AUDIO-013.md)).
 
 ### Picture controls
 

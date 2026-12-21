@@ -4,6 +4,9 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
+#[cfg(dim3)]
+mod platform;
+
 use crate::rapier::control::{CharacterCollision, CharacterLength, KinematicCharacterController};
 use crate::rapier::dynamics::{RigidBodyHandle, RigidBodyType as LibraryBodyType};
 use crate::rapier::geometry::{ActiveCollisionTypes, InteractionGroups, SharedShape};
@@ -72,7 +75,8 @@ pub fn move_characters(
         };
         let wish = motion.as_deref().copied().unwrap_or_default();
         #[cfg(dim3)]
-        let before = state.as_deref().copied().unwrap_or_default();
+        let before =
+            platform::supported(&world, &body, state.as_deref().copied().unwrap_or_default());
         #[cfg(dim2)]
         let (body, before) = crate::one_way::drop_through(&world, body, &wish, state.as_deref());
         let gravity = config.gravity.y * controller.gravity_scale;
@@ -205,6 +209,19 @@ impl Step<'_> {
         let library = self.library_controller();
         let mut hits = Vec::new();
         let (moved, ground) = with_queries(world, body, |queries| {
+            #[cfg(dim3)]
+            {
+                let support = before.ground.and_then(|e| world.collider_handle(e));
+                self.travel_3d(
+                    queries,
+                    body,
+                    (walk, rise),
+                    &before,
+                    support,
+                    (&library, &mut hits),
+                )
+            }
+            #[cfg(dim2)]
             self.travel(queries, body, (walk, rise), &before, (&library, &mut hits))
         });
         let (translation, state) = self.settle(world, (rise, speed), moved, ground);
@@ -235,7 +252,7 @@ impl Step<'_> {
                 hits.push(hit);
             })
             .translation;
-        if let Some(climbed) = self.climb(queries, body, (walk, rise), before, moved) {
+        if let Some(climbed) = self.climb(queries, body, (across(walk), rise), before, moved) {
             return climbed;
         }
         let pose = body.moved(moved);

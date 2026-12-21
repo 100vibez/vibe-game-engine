@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-14: the pull request that added this record (#781) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-EDITOR-190 to REQ-EDITOR-194. Issue #753; ADR-0070 |
 | Changes | ADR-0050, consequence 3 ("Large files are copied on the interface thread") |
@@ -61,4 +61,4 @@ The public names are for the maintainer to choose: `EditorSession::update_backgr
 - No import holds the interface. A save or an opening holds it for at most half a second, which a frame of a slow disk did before; a longer one is a task.
 - A project that opens in the background replaces the open scenes when it is read. Changes made to them in that time are lost, as they would have been when the project opened at once; the question about unsaved changes was asked before.
 - An editor that stops without ending an import (a crash) leaves its copies in `.vibe/Importing`, out of the content; the next opening of the project removes them.
-- The autosave still writes its copies on the interface thread; they are small and frequent, and a task for each would flicker.
+- The autosave wrote its copies on the interface thread until REQ-EDITOR-285. It now writes them on a thread of its own, beside their place under a hidden name and then renamed, and still shows no task: its copies are small and frequent, and a task for each would flicker. The names it adds are `AutosaveDisk`, `autosave_writing_path`, `EditorSession::autosave_writing`, `wait_for_autosave`, `stop_autosave` and `set_autosave_disk`. The share by bytes of an import (REQ-EDITOR-284) adds `Share`, `TaskStatus::share` and `fraction`, and `EditorSession::report_background_detail`.

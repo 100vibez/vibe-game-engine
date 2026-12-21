@@ -249,3 +249,43 @@ fn req_core_028_inactive_lamps_take_no_cluster_entry_or_shadow_layer() {
     }
     assert_eq!(lamp_inputs(&mut world), half);
 }
+
+#[test]
+fn req_scene_054_extract_only_surviving_units() {
+    use crate::scene::{RuntimeEntity, SceneSpawner};
+
+    let mut app = crate::Game::new().into_app();
+    let world = app.world_mut();
+    let mut spawn = None;
+    for n in 1..=3 {
+        let unit = RuntimeEntity {
+            id: uuid::Uuid::from_u128(n),
+            name: format!("cube {n}"),
+            source_ids: vec![],
+            parent: None,
+            transform: Transform::default(),
+            tags: vec![],
+            components: vec![],
+            ids_in_text: vec![],
+        };
+        let put = SceneSpawner::spawn_runtime_unit_reporting(world, spawn, &[unit]);
+        spawn = Some(put.expect("unit").0);
+    }
+    let handle = spawn.expect("spawn");
+    let members = SceneSpawner::entities(world, handle).expect("spawn members");
+    for &entity in &members {
+        world.insert(entity, (Mesh::cube(), Material::default()));
+    }
+    compute_global_transforms(world);
+    let camera = collect_camera_data(world, (100, 100));
+    for left in (0..=3).rev() {
+        let frame = extract_from(world, camera);
+        let seen: Vec<_> = frame.entities.iter().map(|object| object.entity).collect();
+        assert_eq!(seen.len(), left);
+        assert!(members[..left].iter().all(|member| seen.contains(member)));
+        if left > 0 {
+            let more = SceneSpawner::despawn_last_unit(world, handle).expect("unit removed");
+            assert_eq!(more, left > 1);
+        }
+    }
+}

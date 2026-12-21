@@ -171,6 +171,7 @@ fn req_editor_001_autosave_waits_for_the_interval() {
     assert!(!session.autosave_if_due(start + Duration::from_secs(59)));
     assert!(session.is_active_scene_dirty());
     assert!(session.autosave_if_due(start + Duration::from_secs(60)));
+    session.wait_for_autosave();
     assert!(
         session.is_active_scene_dirty(),
         "a copy is written, the scene is not saved"

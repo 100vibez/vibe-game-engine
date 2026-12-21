@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use vibe_assets::{AssetNames, Assets, LoadState};
-use vibe_audio::{AudioListener, AudioOutput, AudioSettings, AudioSource, Sound};
+use vibe_audio::{AudioListener, AudioOutput, AudioSettings, AudioSource, Sound, SoundEnd};
 use vibe_core::ecs::Entity;
 use vibe_core::{App, GlobalTransform, Transform};
 
@@ -74,6 +74,7 @@ fn req_core_028_initial_off_explicit_pause_and_last_request() {
     let (mut app, source) = cue();
     assert!(app.world_mut().start_inactive(source));
     app.update();
+    assert_eq!(output(&app).ended(source), None);
     assert_eq!(output(&app).voices(), 0);
     assert_eq!(frames(&mut app, 8), [[0.0; 2]; 8]);
     active(&mut app, source, true);
@@ -257,4 +258,70 @@ fn req_core_028_a_suspended_voice_is_silent_before_the_first_input_system() {
         }),
     );
     active(&mut app, source, false);
+}
+
+/// A stronger source takes the held voice during the very first inactive frame,
+/// after the cleanup system has already run.
+fn displaced_while_off() -> (App, Entity, Entity, Entity) {
+    let mut app = app(&[(FILE, level_wav(0.5, 0.1))]);
+    app.world_mut().resource_mut::<AudioSettings>().max_voices = 1;
+    let source = spawn(
+        &mut app,
+        AudioSource::new(FILE).looping().despawning_when_ended(),
+    );
+    let parent = app.world_mut().spawn_empty();
+    app.world_mut().insert(source, vibe_core::Parent(parent));
+    app.update();
+    assert!(output(&app).is_playing(source));
+    let other = spawn(&mut app, AudioSource::new(FILE).with_priority(1).looping());
+    active(&mut app, parent, false);
+    assert_eq!(output(&app).ended(source), Some(SoundEnd::Displaced));
+    assert!(output(&app).is_playing(other));
+    (app, source, other, parent)
+}
+
+#[test]
+fn req_core_028_displacement_waits_for_an_active_update_after_return() {
+    for extra in [0, 3] {
+        let (mut app, source, _, parent) = displaced_while_off();
+        let child = app.world_mut().spawn(vibe_core::Parent(source));
+        for _ in 0..extra {
+            app.update();
+            assert!(app.world().contains(child));
+            assert_eq!(output(&app).ended(source), Some(SoundEnd::Displaced));
+        }
+        active(&mut app, parent, true);
+        assert!(app.world().contains(source) && app.world().contains(child));
+        assert_eq!(output(&app).ended(source), Some(SoundEnd::Displaced));
+        app.add_system_in(
+            vibe_core::Phase::Update,
+            vibe_core::ecs::world_system(move |world: &mut vibe_core::World| {
+                assert!(world.is_active(source));
+                assert_eq!(
+                    world.resource::<AudioOutput>().ended(source),
+                    Some(SoundEnd::Displaced)
+                );
+            }),
+        );
+        app.update();
+        assert!(!app.world().contains(source) && !app.world().contains(child));
+        assert_eq!(output(&app).ended(source), None);
+    }
+}
+
+#[test]
+fn req_core_028_replay_while_suspended_cancels_the_displaced_cleanup() {
+    let (mut app, source, other, parent) = displaced_while_off();
+    assert!(app.world_mut().despawn(other));
+    app.world_mut()
+        .get_mut::<AudioSource>(source)
+        .expect("source")
+        .play();
+    app.update();
+    assert_eq!(output(&app).ended(source), Some(SoundEnd::Displaced));
+    active(&mut app, parent, true);
+    app.update();
+    assert!(app.world().contains(source));
+    assert!(output(&app).is_playing(source));
+    assert_eq!(output(&app).ended(source), None);
 }

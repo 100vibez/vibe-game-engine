@@ -134,18 +134,17 @@ fn numbers_row(
     let mut change = None;
     // The numbers of a list drag alike, by the largest of them (REQ-EDITOR-272).
     let size = row_size(items);
+    let mut row = NumberSpec::new(rate).range(range);
+    if whole {
+        row.decimals = Some(0);
+    }
+    let row = super::axes::row_spec(ui, &row, items, mixed, width);
     for (index, item) in items.iter().enumerate() {
         let mut number = *item;
         let label = format!("{name} {}", index + 1);
         let is_mixed = mixed.get(index).copied().unwrap_or(false);
-        let mut spec = NumberSpec::new(rate)
-            .range(range.clone())
-            .width(width)
-            .mixed(is_mixed);
+        let mut spec = row.clone().width(width).mixed(is_mixed);
         spec.size = Some(size);
-        if whole {
-            spec.decimals = Some(0);
-        }
         if let Some(typed) = fields.number_with(ui, &mut number, &spec, &label) {
             let mut items = items.to_vec();
             items[index] = number;

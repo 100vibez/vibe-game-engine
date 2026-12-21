@@ -5,7 +5,7 @@ use vibe_assets::project::Project;
 
 #[cfg(doc)]
 use super::RENDERING_FILE;
-use super::{Game, SceneSource};
+use super::{Game, SceneSource, Start};
 use crate::asset_pack::AssetPack;
 use crate::packed_scenes::ScenePackSource;
 
@@ -44,7 +44,7 @@ impl Game {
     #[must_use]
     pub fn project(mut self, project: Project) -> Self {
         match project.start_scene() {
-            Some(scene) => self.initial_scene = Some(SceneSource::File(scene)),
+            Some(scene) => self.start = Some(Start::Scene(SceneSource::File(scene))),
             None => log::warn!(
                 "The project '{}' names no start scene ({})",
                 project.name(),

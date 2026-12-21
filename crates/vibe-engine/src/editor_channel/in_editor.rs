@@ -39,6 +39,7 @@ pub(crate) struct PlayInEditor {
     views: Vec<(u32, FrameView)>,
     /// The entities whose places the editor watches (REQ-CORE-027).
     watched: Vec<Uuid>,
+    pub(crate) camera: super::CameraRequest,
     /// The frames handed to the editor, not yet shown and not returned: their set and slot.
     handed: Vec<(u32, u32)>,
     /// The frames that the editor shows in place and has not returned: their set and slot.
@@ -64,6 +65,7 @@ impl PlayInEditor {
             submitted: Vec::new(),
             views: Vec::new(),
             watched: Vec::new(),
+            camera: super::CameraRequest::default(),
             handed: Vec::new(),
             held: Vec::new(),
             remake: false,

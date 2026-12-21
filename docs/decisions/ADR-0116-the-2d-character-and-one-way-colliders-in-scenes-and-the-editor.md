@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#915) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-PHYS-007, REQ-EDITOR-110, REQ-EDITOR-149. Issue #902; follows [ADR-0112](ADR-0112-physics-in-2d-in-scene-files.md) and [ADR-0113](ADR-0113-a-character-and-one-way-colliders-in-2d.md) |
 

@@ -33,10 +33,46 @@ pub struct TaskStatus {
     pub detail: Option<String>,
     /// The units done of those planned, once they are known.
     pub units: Option<Units>,
+    /// The share of the task that is done, when it is not that of its units: the bytes that
+    /// an import copied (REQ-EDITOR-284).
+    pub share: Option<Share>,
     /// The time since it started.
     pub elapsed: Duration,
     /// Whether it can be cancelled.
     pub cancellable: bool,
+}
+
+impl TaskStatus {
+    /// The part of the task that is done, from 0 to 1, once it is known: its share, or else
+    /// that of its units.
+    #[must_use]
+    pub fn fraction(&self) -> Option<f32> {
+        self.share
+            .map(Share::fraction)
+            .or_else(|| self.units.map(Units::fraction))
+    }
+}
+
+/// The share of a task that is done, apart from its units: the bytes copied of the bytes
+/// planned (REQ-EDITOR-284). Counted in 64 bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Share {
+    /// What is done.
+    pub done: u64,
+    /// The whole.
+    pub planned: u64,
+}
+
+impl Share {
+    /// The part that is done, from 0 to 1; 0 when the whole is 0.
+    #[must_use]
+    pub fn fraction(self) -> f32 {
+        if self.planned == 0 {
+            return 0.0;
+        }
+        // In 64 bits, so that the share of more than 4 GiB stays right.
+        (self.done as f64 / self.planned as f64).clamp(0.0, 1.0) as f32
+    }
 }
 
 /// The words of the task of the game, for the status bar and the buttons of the top bar.
@@ -76,6 +112,7 @@ struct BackgroundTask {
     stage: String,
     detail: Option<String>,
     units: Option<Units>,
+    share: Option<Share>,
     started: Instant,
     /// From when the status bar shows it: work of the session's own that ends within
     /// [`QUIET_TIME`] is never shown, so that it does not make the status bar flicker.
@@ -93,6 +130,7 @@ impl BackgroundTask {
             stage: self.stage.clone(),
             detail: self.detail.clone(),
             units: self.units,
+            share: self.share,
             elapsed: now.saturating_duration_since(self.started),
             cancellable: self.cancellable,
         }
@@ -134,6 +172,7 @@ impl TaskList {
             stage: stage.to_owned(),
             detail: None,
             units: None,
+            share: None,
             started,
             shown_from: started + quiet,
             held: false,
@@ -181,6 +220,13 @@ impl TaskList {
         }
     }
 
+    /// Sets the share of the task `id` apart from its units.
+    pub(super) fn share(&mut self, id: TaskId, share: Share) {
+        if let Some(task) = self.get_mut(id) {
+            task.share = Some(share);
+        }
+    }
+
     /// Whether the task `id` is in the list.
     pub(super) fn contains(&self, id: TaskId) -> bool {
         self.background.iter().any(|task| task.id == id)
@@ -215,6 +261,7 @@ impl EditorSession {
                 stage: progress.stage_text().to_owned(),
                 detail: progress.detail_text(),
                 units: progress.units,
+                share: None,
                 elapsed: progress.elapsed,
                 cancellable: true,
             }
@@ -256,6 +303,22 @@ impl EditorSession {
             stage.clone_into(&mut task.stage);
         }
         task.units = units;
+    }
+
+    /// Says what the work in the background `id` works on now, or that it works on nothing
+    /// that it names (REQ-EDITOR-284), and its share apart from its units, when it has one.
+    /// Does nothing for a task that does not run.
+    pub fn report_background_detail(
+        &mut self,
+        id: TaskId,
+        detail: Option<&str>,
+        share: Option<Share>,
+    ) {
+        let Some(task) = self.task_list.get_mut(id) else {
+            return;
+        };
+        task.detail = detail.map(str::to_owned);
+        task.share = share;
     }
 
     /// Ends the work in the background `id`: it leaves the list.

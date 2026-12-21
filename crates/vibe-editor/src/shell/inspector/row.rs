@@ -83,7 +83,7 @@ impl Fields<'_> {
         let row = ui.available_width();
         let width = match self.state.label_width {
             None => (row * LABEL_SHARE).clamp(MIN_LABEL_WIDTH, MAX_LABEL_WIDTH),
-            Some(width) => width.min(row - MIN_FIELD_WIDTH),
+            Some(width) => width.min(row - MIN_FIELD_WIDTH - EDGE_WIDTH),
         };
         width.max(MIN_LABEL_WIDTH)
     }

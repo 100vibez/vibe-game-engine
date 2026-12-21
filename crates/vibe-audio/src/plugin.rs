@@ -5,7 +5,9 @@ use vibe_core::systems::propagate_transforms;
 use vibe_core::{App, Phase, Plugin};
 
 use crate::output::AudioOutput;
-use crate::systems::{play_voices, start_sources, start_waiting, AudioSystems};
+use crate::systems::{
+    despawn_ended, forget_sourceless, play_voices, start_sources, start_waiting, AudioSystems,
+};
 use crate::volumes::AudioVolumes;
 
 /// Adds sound to an app: the resources [`AudioOutput`] and [`AudioVolumes`], and the systems
@@ -42,7 +44,13 @@ impl Plugin for AudioPlugin {
         }
         app.add_system_in(
             Phase::Derive,
-            (start_sources, start_waiting, play_voices)
+            (
+                start_sources,
+                despawn_ended,
+                forget_sourceless,
+                start_waiting,
+                play_voices,
+            )
                 .chain()
                 .after(propagate_transforms)
                 .in_group(AudioSystems),
@@ -60,17 +68,18 @@ fn hold_inactive(world: &mut vibe_core::World) {
     if world.activation_changes().is_empty() {
         return;
     }
-    let output = world.resource::<AudioOutput>();
-    for &entity in world.activation_changes() {
-        if !world.is_active(entity) {
-            if let Some(voice) = output.voices.get(&entity) {
+    world.resource_scope::<AudioOutput, _>(|world, mut output| {
+        for &entity in world.activation_changes() {
+            if world.is_active(entity) {
+                output.ends.returned(entity);
+            } else if let Some(voice) = output.voices.get(&entity) {
                 voice.controls.hold(true);
             }
         }
-    }
-    for (entity, voice) in &output.fading {
-        if !world.is_active(*entity) {
-            voice.controls.hold(true);
+        for (entity, voice) in &output.fading {
+            if !world.is_active(*entity) {
+                voice.controls.hold(true);
+            }
         }
-    }
+    });
 }

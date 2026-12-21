@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-025 |
 | Area | Scene |
 | Priority | High |
-| Status | Verified |
+| Status | Accepted |
 | Source | Issue #244; step 1 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine` |
 
@@ -23,7 +23,7 @@ A system of a game SHALL be able to ask for a scene to be loaded and for a loade
 2. A system asks for a loaded scene to be removed. Its entities are gone before the systems of the next frame run.
 3. A system asks to change to a scene: every loaded scene is removed and the new one is loaded, in the same step between two frames. No frame sees both, and no frame sees neither.
 4. An entity that the game made in code stays through all three.
-5. Each request has a state that a system reads: waiting, loaded, or failed with the error. A failed load is written to the log once, and leaves the world as it was.
+5. Each request reports waiting, loading, loaded, failed with the error, being removed or removed. Log a failed load once and leave the world as it was. A loaded packed scene can opt into gradual removal under REQ-SCENE-054.
 6. The initial scene of `Game` is the first such request. REQ-SCENE-002 and REQ-SCENE-008 hold for it as before.
 7. The component types that the game registered are used for every scene (REQ-SCENE-006).
 
@@ -39,7 +39,7 @@ The phases of a frame are fixed (REQ-CORE-010), and none of them is a step betwe
 
 ### As built (issue #415)
 
-The resource is `Scenes`, with `load`, `change_to`, `remove`, `state`, `initial` and `loaded`. A request is a `SceneRequest`, and its state is a `SceneState`: `Waiting`, `Loaded` with the `SceneHandle` of REQ-SCENE-023, `Failed` with the error, or `Removed`. The sources are those of `Game`: `SceneSource::File`, `Embedded` (text) and `Document`.
+The resource is `Scenes`, with `load`, `change_to`, `remove`, `state`, `initial` and `loaded`. A request is a `SceneRequest`, and its state is a `SceneState`: `Waiting`, `Loaded` with the `SceneHandle` of REQ-SCENE-023, `Failed` with the error, or `Removed`. The sources are those of `Game`: `SceneSource::File`, `Embedded` (text) and `Document`. See REQ-SCENE-054 for `remove_gradually` and `Removing`.
 
 One system of the engine does the requests, in the phase `Input`, in the order in which they were made. It runs after the systems that write what the window reported (the new group `WindowInput` of `vibe-core`: the size of the window, keyboard, mouse and touch), and so after `StartOfFrame`. The group gives the step a stated order against those systems, which REQ-CORE-011 asks for. It also runs once before the startup systems, for the scene of `Game`, so REQ-SCENE-008 holds as before.
 
@@ -51,7 +51,7 @@ One system of the engine does the requests, in the phase `Input`, in the order i
 
 **What a removal leaves behind.** The resource `SceneDocument` is the document of the scene that was loaded last, also after that scene is removed. The resources `AmbientLight` and `FogSettings` that a scene set stay when the scene is removed. Scene settings that follow their scene are not part of this requirement.
 
-`remove` of a request that is not loaded writes a warning to the log and changes nothing. The states of all requests are kept while the program runs.
+`remove` of a request that is neither loading, loaded nor being removed writes a warning to the log and changes nothing. The states of all requests are kept while the program runs.
 
 Tests: `crates/vibe-engine/tests/scene_requests.rs`. A new public function, `SceneDocument::validate`, gives the check of the spawner without spawning.
 
