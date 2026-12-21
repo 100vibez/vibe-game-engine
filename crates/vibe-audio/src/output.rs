@@ -1,5 +1,7 @@
 //! The sound output of the engine: the device or an offline mixer, and the voices that play.
 
+mod admission;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -10,7 +12,7 @@ use crate::components::AudioSource;
 use crate::computed::Computed;
 use crate::ended::{Ends, SoundEnd};
 use crate::impacts::ImpactPlaying;
-use crate::limit::{admit, Held, Rank};
+use crate::limit::Rank;
 use crate::sounds::Play;
 use crate::synth::random::Random;
 use crate::systems::speed_of;
@@ -71,10 +73,9 @@ impl Default for DeviceBuffer {
     }
 }
 
-/// The most sounds that play at once by default. Measured on a desktop processor of 2018, in
-/// release: 32 voices of the dearest sound, hits on metal at their start, take the device
-/// thread about a quarter of the time of each buffer of 512 frames; 32 files about a
-/// twentieth (REQ-AUDIO-012, `docs/systems/audio.md`).
+/// The most sounds that play at once by default. On a desktop processor of 2018,
+/// 32 continuous weather voices took up to about four fifths of a 512-frame buffer
+/// on average. See the measurements by sound kind in `docs/systems/audio.md`.
 pub const DEFAULT_MAX_VOICES: usize = 32;
 
 /// The settings of the sound output. A game that wants another than the default inserts it
@@ -137,6 +138,7 @@ pub(crate) enum Holder {
     Source(Entity),
     /// A voice of a hit, by its number.
     Impact(u64),
+    Weather(crate::weather::Key),
 }
 
 /// The sound output and the sounds that play. The engine keeps it as a resource.
@@ -144,6 +146,7 @@ pub(crate) enum Holder {
 /// A game reads from it whether the sound of an entity plays, and an offline output gives
 /// its mixed samples.
 pub struct AudioOutput {
+    pub(crate) weather: crate::weather::Weather,
     status: OutputStatus,
     pub(crate) mixing: Option<Mixing>,
     pub(crate) voices: HashMap<Entity, Playing>,
@@ -185,6 +188,7 @@ impl Default for AudioOutput {
     fn default() -> Self {
         Self {
             status: OutputStatus::NotOpen,
+            weather: crate::weather::Weather::default(),
             mixing: None,
             voices: HashMap::new(),
             fading: Vec::new(),
@@ -227,11 +231,11 @@ impl AudioOutput {
     }
 
     /// The number of sounds that play or are paused, at most
-    /// [`AudioSettings::max_voices`]: those of sources and those of hits on surfaces. The
+    /// [`AudioSettings::max_voices`]: sources, weather and hits on surfaces. The
     /// sounds that gave way and fade out are not counted.
     #[must_use]
     pub fn voices(&self) -> usize {
-        self.voices.len() + self.impacts.len()
+        self.voices.len() + self.impacts.len() + self.weather.held().count()
     }
 
     /// Whether the sound of an entity was asked to play and waits for its sound to be
@@ -260,6 +264,9 @@ impl AudioOutput {
             return None;
         };
         let mut source = source.lock().ok()?;
+        self.weather
+            .buffer
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // The mixer gives nothing while it has no sound; that is silence.
         let mut next = || source.next().unwrap_or(0.0);
         Some((0..frames).map(|_| [next(), next()]).collect())
@@ -271,6 +278,12 @@ impl AudioOutput {
             return;
         }
         self.max_voices = settings.max_voices;
+        if matches!(settings.output, AudioOutputKind::Device) {
+            self.weather.frames = match settings.device_buffer {
+                DeviceBuffer::Frames(n) if n > 0 => n,
+                _ => DEFAULT_DEVICE_BUFFER,
+            };
+        }
         let (status, mixing) = match settings.output {
             AudioOutputKind::Device => open_device(buffer_size(settings.device_buffer)),
             AudioOutputKind::Offline { sample_rate } => offline(sample_rate),
@@ -287,45 +300,6 @@ impl AudioOutput {
         if !std::mem::replace(&mut self.said.no_output, true) {
             log::warn!("No sound is played: there is no sound output ({reason})");
         }
-    }
-
-    /// Decides which of the sounds of `ranks` start, by the limit on voices, and fades out
-    /// the sounds that give way to them. Gives for each whether it starts.
-    pub(crate) fn make_room(&mut self, ranks: &[Rank]) -> Vec<bool> {
-        let held_by = |holder: Holder, voice: &Playing| Held {
-            entity: Some(holder),
-            rank: voice.rank,
-            started: voice.started,
-        };
-        let sources = (self.voices.iter())
-            .filter(|(_, voice)| !voice.player.empty())
-            .map(|(entity, voice)| held_by(Holder::Source(*entity), voice));
-        let impacts = (self.impacts.iter())
-            .filter(|impact| !impact.playing.player.empty())
-            .map(|impact| held_by(Holder::Impact(impact.id), &impact.playing));
-        let admission = admit(sources.chain(impacts).collect(), ranks, self.max_voices);
-        for holder in admission.give_way {
-            match holder {
-                Holder::Source(entity) => self.give_way(entity),
-                Holder::Impact(id) => self.impact_gives_way(id),
-            }
-        }
-        admission.start
-    }
-
-    /// Fades out the sound of an entity, which gives its voice to another. A paused sound is
-    /// silent and stops at once.
-    fn give_way(&mut self, entity: Entity) {
-        let Some(voice) = self.voices.remove(&entity) else {
-            return;
-        };
-        self.ends.end(entity, SoundEnd::Displaced);
-        if voice.controls.held() {
-            voice.player.stop();
-            return;
-        }
-        voice.controls.fade_out();
-        self.fading.push((entity, voice));
     }
 
     /// Starts what a source plays for an entity, or holds it paused. A sound of the entity

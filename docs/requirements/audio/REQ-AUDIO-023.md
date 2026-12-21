@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-023 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #978; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), decision, point 6 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/978#issuecomment-7897072885) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
@@ -77,10 +77,12 @@ The tests render through the offline output, at 48 kHz in buffers of 512 frames,
 
 ## Verification
 
+The unit tests in `crates/vibe-audio/src/weather/samples/tests.rs` also read the stereo source directly. They check a silent gustiness change, writes inside a buffer, repeated interruptions, the gain from the first sample through removal, and the rumble and leaves crossing their thresholds. The device reads one atomic word at each block boundary. The filters and glides belong to the voice.
+
 - **Unit tests of the glide,** in `crates/vibe-audio/src/`. They run for each pull request (`cargo nextest run --all-features --profile pr --lib --test editor` in `.github/workflows/ci.yml`), and alone with `cargo test -p vibe-audio --lib req_audio_023`.
 - **Integration tests through the offline output,** in `crates/vibe-audio/tests/rain_and_wind.rs`. Pull requests do not run them: the workflow "Full tests" does (`cargo nextest run --all-features` in `.github/workflows/full-tests.yml`), and alone `cargo test -p vibe-audio --test rain_and_wind`.
 
-| Criterion | Planned test | Where |
+| Criterion | Test | Where |
 |---|---|---|
 | 1 | `req_audio_023_the_voice_takes_the_latest_whole_values_at_each_buffer` | offline output |
 | 2 | `req_audio_023_a_jump_of_a_value_glides_no_faster_than_the_gains` | unit |
@@ -93,9 +95,5 @@ The tests render through the offline output, at 48 kHz in buffers of 512 frames,
 
 ## Notes
 
-- **Left to G3:**
-  - how the values are carried to the device thread (ADR-0124 says atomics, as the gains are);
-  - how the values of one frame are kept together;
-  - how a test reads the glided values and the gain;
-  - the form of the glide within criteria 2 and 3.
+- **Design.** [ADR-0158](../../decisions/ADR-0158-rain-and-wind-voices.md) describes the components, the voice and its checks.
 - **Scope.** This requirement covers rain and wind. Water and fire (#980) share its voice rules under REQ-AUDIO-028 and REQ-AUDIO-029. Music has its own controls (#939).

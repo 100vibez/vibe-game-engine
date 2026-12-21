@@ -160,10 +160,11 @@ pub(crate) fn start_waiting(
     inactive: Query<Entity, With<Inactive>>,
 ) {
     let hits = impacts.take();
-    if output.waiting.is_empty() && hits.is_empty() {
+    let weather = output.weather.requests();
+    if output.waiting.is_empty() && hits.is_empty() && weather.is_empty() {
         return;
     }
-    if !hits.is_empty() {
+    if !hits.is_empty() || !weather.is_empty() {
         // The first hit opens the output, as the first source does.
         output.open(settings.get().copied().unwrap_or_default());
     }
@@ -178,7 +179,7 @@ pub(crate) fn start_waiting(
         warn_if_missing(&stores, &mut output.said);
     }
     let mut ready = take_ready(output, &stores, (&sources, &inactive));
-    if ready.is_empty() && hits.is_empty() {
+    if ready.is_empty() && hits.is_empty() && weather.is_empty() {
         return;
     }
     ready.sort_unstable_by_key(|(entity, ..)| *entity);
@@ -187,7 +188,7 @@ pub(crate) fn start_waiting(
         .map(|hit| (hit, hit.gains(ear, &volumes)))
         .filter(|(_, gains)| heard_at_all(*gains))
         .collect();
-    start_ready(output, (ready, hits), |entity| {
+    start_ready(output, (ready, hits), weather, |entity| {
         let (source, transform) = sources.get(entity)?;
         Some((source, gains_of(source, transform, ear, &volumes)))
     });
@@ -246,6 +247,7 @@ fn warn_if_missing(stores: &SoundStores<'_>, said: &mut Said) {
 fn start_ready<'a>(
     output: &mut AudioOutput,
     (ready, hits): (Vec<Ready>, Vec<(ImpactSound, (f32, f32))>),
+    weather: Vec<(crate::weather::Key, Rank)>,
     heard: impl Fn(Entity) -> Option<(&'a AudioSource, (f32, f32))>,
 ) {
     let mut starts = Vec::with_capacity(ready.len());
@@ -258,7 +260,10 @@ fn start_ready<'a>(
         .iter()
         .map(|(_, source, _, gains)| Rank::of(source, *gains));
     let struck = hits.iter().map(|(hit, gains)| impact_rank(hit, *gains));
-    let ranks: Vec<Rank> = sources.chain(struck).collect();
+    let ranks: Vec<Rank> = sources
+        .chain(struck)
+        .chain(weather.iter().map(|(_, rank)| *rank))
+        .collect();
     let mut chosen = output.make_room(&ranks).into_iter();
     for ((entity, source, play, gains), chosen) in starts.into_iter().zip(chosen.by_ref()) {
         if chosen {
@@ -267,9 +272,14 @@ fn start_ready<'a>(
             output.ends.end(entity, SoundEnd::Refused);
         }
     }
-    for ((hit, gains), chosen) in hits.into_iter().zip(chosen) {
+    for ((hit, gains), chosen) in hits.into_iter().zip(chosen.by_ref()) {
         if chosen {
             output.start_impact(hit, gains);
+        }
+    }
+    for ((key, rank), chosen) in weather.into_iter().zip(chosen) {
+        if chosen {
+            output.start_weather(key, rank);
         }
     }
 }
@@ -336,7 +346,8 @@ pub(crate) fn play_voices(
 /// finishes, cut the tail permanently.
 fn update_fades(output: &mut AudioOutput, inactive: &Query<Entity, With<Inactive>>) {
     output.fading.retain(|(entity, voice)| {
-        if inactive.get(*entity).is_some() {
+        // A branch held before Input can be despawned before Derive.
+        if voice.controls.held() || inactive.get(*entity).is_some() {
             voice.controls.hold(true);
             voice.player.stop();
             return false;

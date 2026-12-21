@@ -2,6 +2,8 @@
 
 `vibe-audio` plays sounds and music from WAV and Ogg Vorbis files, and sounds that it computes from a `.vsound` file, once or in a loop, with a volume and a pitch, in groups that a game turns up and down, and placed in the world: quieter with distance and from their side. It is built on [rodio](https://github.com/RustAudio/rodio), which no public type of the engine names ([ADR-0027](../decisions/ADR-0027-sound.md)).
 
+Rain and wind play continuously from numbers that a game sets. See [Rain and wind](#rain-and-wind).
+
 This page describes what the crate does today. What is missing is listed in [Not working yet](#not-working-yet).
 
 ## Playing a sound
@@ -278,7 +280,24 @@ let engine = AudioSource::new("sounds/engine.ogg").looping().with_priority(10);
 | Hit on wood, from its start, again and again | 2,580 to 3,540 | 8.2 to 11 % | 0.88 to 1.2 ms |
 | Hit on metal, its first 2 s, again and again | 6,360 to 7,610 | 20 to 24 % | 2.2 to 2.6 ms |
 
-So 32 voices of the dearest kind take about a quarter of the time that a buffer allows on this machine, and 32 files about a twentieth: a processor three times slower still fills the buffer, with room for the scheduling of the system. 64 voices of hits on metal would take half. A game for fast machines sets more voices; one whose sound has gaps on a slow machine sets fewer, or a larger buffer. `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1` measures it again.
+**Rain and wind.** On the same processor model (Intel Core i7-9700K, Linux, release), the following figures are from one run on 21 December 2026. Each row uses the median of five mixes of 32 continuous voices, less the median for the empty mixer. The last column gives the mean cost per buffer in that measurement.
+
+| Setting | µs per voice and second of sound | 32 voices: share of one core | 32 voices: time per 512 frames at 48 kHz |
+|---|---|---|---|
+| Rain, 70 drops/s | 8,432 | 27.0 % | 2.88 ms |
+| Rain, 300 drops/s | 8,846 | 28.3 % | 3.02 ms |
+| Rain, 1,000 drops/s | 10,075 | 32.2 % | 3.44 ms |
+| Rain, 2,200 drops/s | 12,832 | 41.1 % | 4.38 ms |
+| Rain, 5,000 drops/s | 16,860 | 54.0 % | 5.75 ms |
+| Rain, 10,000 drops/s | 25,085 | 80.3 % | 8.56 ms |
+| Wind, 5 m/s, gustiness 0 | 18,834 | 60.3 % | 6.43 ms |
+| Wind, 5 m/s, gustiness 1 | 25,252 | 80.8 % | 8.62 ms |
+| Wind, 20 m/s, gustiness 0 | 18,225 | 58.3 % | 6.22 ms |
+| Wind, 20 m/s, gustiness 1 | 21,960 | 70.3 % | 7.50 ms |
+
+All ten settings fit the 10.7 ms buffer on average. At 10,000 drops per second, 32 rain voices took 8.56 ms. The highest wind figure was 8.62 ms at 5 m/s with full gusts. These are means on one machine. The peak cost of an individual buffer was not measured. At about 80 % of the available time, a slower processor or a scheduling delay can cause an underrun. By comparison, the file and hit averages above would still fit at three times the measured cost. A single rain voice already makes all the drops in a shower.
+
+A game for fast machines sets more voices; one whose sound has gaps on a slow machine sets fewer, or a larger buffer. `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1` measures it again.
 
 ## The systems
 
@@ -289,10 +308,11 @@ The systems of the plugin run in the phase `Derive`, after `propagate_transforms
 | `start_sources` | Opens the output for the first source, and does what the game asked of each source: play, stop, pause, resume. A request to play waits for the sound |
 | `despawn_ended` | Despawns the entities whose play ended in an earlier frame and asked for it |
 | `forget_sourceless` | Stops and forgets the sounds of the entities that lost their source, so that they hold no voice when new sounds start |
+| `update_weather` | Publishes the latest settings for rain and wind and fades out removed sounds |
 | `start_waiting` | Starts each sound that waits and whose sound is now in its store, from its beginning, within the limit on voices: the sounds that give way fade out |
 | `play_voices` | Notes how the sounds that ran out ended, forgets them and the sounds that lost their source or have faded out, and gives every other one its gains, speed and rank for this frame |
 
-`start_waiting` also starts the voices of the hits that the engine released in the frame ([When things collide](#when-things-collide)), after the sources, and opens the output for the first of them.
+`start_waiting` also starts the voices of the hits that the engine released in the frame ([When things collide](#when-things-collide)), after the sources. New rain and wind voices follow the hits. They all compete for the same slots in one decision. Any of them can open the output.
 
 ## Sounds computed from a description
 
@@ -505,6 +525,29 @@ fn spawn_crate(world: &mut World) {
 - **Quiet hits and the limit.** A hit more than 40 dB below the loudest hit released in the same step, as the listener hears them at the release, is dropped. The voices of hits count in `max_voices` at the priority `IMPACT_PRIORITY` (−1), below every source of the default priority, ranked by their level: the peak of the hit times the gain with which it is heard. They never take the voice of a source of the default priority; of themselves, the quietest gives way first.
 - **What a game can read.** The event `ImpactHit` says what was released in a step: the pair, the steps, the point, the speed and each voice. `AudioOutput::impacts` gives the hits whose voices play.
 
+## Rain and wind
+
+Add `RainSound` or `WindSound` to an entity to start one stereo voice each. Neither needs a file, a transform or a listener. Both use the Effects group ([ADR-0158](../decisions/ADR-0158-rain-and-wind-voices.md)).
+
+```rust,no_run
+# use vibe_engine::prelude::*;
+# fn weather(mut commands: Commands) {
+commands.spawn((
+    RainSound { drops_per_second: 300.0, ..Default::default() },
+    WindSound { speed: 5.0, gustiness: 0.4, ..Default::default() },
+));
+# }
+```
+
+Change the fields in a game system while the sounds play.
+
+- `RainSound.drops_per_second` runs from 0 to 10,000. Try 70 for scattered drops and 2,200 for a downpour. The drops tick, patter on leaves and make bubbles. A low rumble joins the bed of distant rain above 500 drops a second.
+- `WindSound.speed` is in metres per second. The base strength grows in a straight line from silence at 0 to full strength at 20. The whistle rises with the wind, and leaves rustle in stronger gusts. Set `gustiness` from 0 for steady wind to 1 for the largest swings.
+
+The fields start at zero. Values outside their ranges use the nearest end. A nonfinite value leaves that field at its last valid setting. At the start of each mix buffer a voice takes the latest settings together and glides to them in about 42 ms. An offline render call is one buffer. Live voices count blocks of the requested size, or the platform default for a system setting. A device can group the samples differently.
+
+Each voice counts toward [the limit](#how-many-sounds-play-at-once) even at zero strength. Set `priority` on either component to keep a sound ahead of quieter or less important effects. The default is 0. Remove a component to free its slot immediately and fade the sound over 5 ms. If a sound was refused or gave way, remove and add its component to try again. A new play gets a new seed.
+
 ## From a scene file
 
 A scene gives an entity `AudioSource` and `AudioListener` entries. A field that is left out takes its default ([REQ-AUDIO-004](../requirements/audio/REQ-AUDIO-004.md)):
@@ -521,12 +564,13 @@ A scene gives an entity `AudioSource` and `AudioListener` entries. A field that 
 
 ## Not working yet
 
+- `AudioOutput::is_playing` and `AudioOutput::ended` report on `AudioSource`. They cannot tell a game whether rain or wind was refused or displaced. If the output cannot open, the request is consumed. A weather component does not retry automatically.
 - Only WAV and Ogg Vorbis files are read: no MP3, FLAC or Opus.
 - No music of notes in patterns (issue #939). One `.vsound` file is one voice: no arpeggio, no high-pass or band-pass filter in a description, and no layers of voices in one file. The editor does not edit or play `.vsound` files (issue #943).
 - A streamed sound is read whole into memory, not in parts from the disk.
 - No effects: no reverb, no filter by distance, no Doppler, no cone, no occlusion, no head-related transfer function. A sound straight to one side is silent in the other ear.
 - Two groups only.
 - A sound that gave way to another does not come back when a voice is free, and a sound that `stop` ends, or whose entity is despawned, is cut without a fade.
-- A game does not set the priority, group, volume or distances of the hits of the physics, apart from the volume of `Effects`. No footsteps, rain, wind, water or fire made by models.
+- A game does not set the priority, group, volume or distances of the hits of the physics, apart from the volume of `Effects`. No footsteps, water or fire made by models.
 - The editor does not offer the sound components in its Inspector, and does not edit or play `.vsurface` files (issue #983).
 - No sound on the web.
