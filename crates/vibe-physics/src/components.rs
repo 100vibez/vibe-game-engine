@@ -257,101 +257,7 @@ mod dim3 {
 
     pub use super::collider_shape::ColliderShape;
 
-    /// 3D collider component.
-    #[derive(Debug, Clone, Serialize, Deserialize)]
-    pub struct Collider {
-        /// The collision shape.
-        pub shape: ColliderShape,
-        /// Whether this is a sensor (trigger) that doesn't generate contact forces.
-        pub sensor: bool,
-        /// Friction coefficient (0.0 - 1.0).
-        pub friction: f32,
-        /// Restitution (bounciness) coefficient (0.0 - 1.0).
-        pub restitution: f32,
-        /// Density for mass computation (kg/m³).
-        pub density: f32,
-        /// Whether a contact of this collider that starts with force sends a `ContactImpact`.
-        pub impact_events: bool,
-        /// The impulse along the normal, in N·s, above which a contact starts with force.
-        pub impact_threshold: f32,
-    }
-
-    impl Default for Collider {
-        fn default() -> Self {
-            Self {
-                shape: ColliderShape::Sphere { radius: 0.5 },
-                sensor: false,
-                friction: 0.5,
-                restitution: 0.0,
-                density: 1.0,
-                impact_events: false,
-                impact_threshold: 0.5,
-            }
-        }
-    }
-
-    impl Collider {
-        /// Creates a new collider with the given shape.
-        #[must_use]
-        pub fn new(shape: ColliderShape) -> Self {
-            Self {
-                shape,
-                ..Default::default()
-            }
-        }
-
-        /// Creates a box collider.
-        #[must_use]
-        pub fn cuboid(half_x: f32, half_y: f32, half_z: f32) -> Self {
-            Self::new(ColliderShape::cuboid(half_x, half_y, half_z))
-        }
-
-        /// Creates a sphere collider.
-        #[must_use]
-        pub fn sphere(radius: f32) -> Self {
-            Self::new(ColliderShape::sphere(radius))
-        }
-
-        /// Creates a capsule collider.
-        #[must_use]
-        pub fn capsule(half_height: f32, radius: f32) -> Self {
-            Self::new(ColliderShape::capsule(half_height, radius))
-        }
-
-        /// Creates a cylinder collider.
-        #[must_use]
-        pub fn cylinder(half_height: f32, radius: f32) -> Self {
-            Self::new(ColliderShape::cylinder(half_height, radius))
-        }
-
-        /// Sets this collider as a sensor.
-        #[must_use]
-        pub fn sensor(mut self) -> Self {
-            self.sensor = true;
-            self
-        }
-
-        /// Sets the friction coefficient.
-        #[must_use]
-        pub fn with_friction(mut self, friction: f32) -> Self {
-            self.friction = friction;
-            self
-        }
-
-        /// Sets the restitution (bounciness).
-        #[must_use]
-        pub fn with_restitution(mut self, restitution: f32) -> Self {
-            self.restitution = restitution;
-            self
-        }
-
-        /// Sets the density.
-        #[must_use]
-        pub fn with_density(mut self, density: f32) -> Self {
-            self.density = density;
-            self
-        }
-    }
+    pub use super::collider::Collider;
 
     /// 3D velocity component.
     #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -554,6 +460,8 @@ pub use dim3::*;
 #[cfg(dim3)]
 pub use model_shape::{CookError, CookedShape, MeshOfModel, ModelShape, ModelShapeState};
 
+#[cfg(dim3)]
+mod collider;
 mod collider_impacts;
 #[cfg(dim3)]
 mod collider_shape;

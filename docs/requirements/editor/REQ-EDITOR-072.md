@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-072 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Verified |
+| Status | Implemented |
 | Source | Issue #335 |
 | Crates | `vibe-editor` |
 
@@ -25,7 +25,7 @@ A game reads both components from a scene (REQ-SCENE-003). The general fields of
 4. A size can be set to 0.001 or more, `friction` and `density` to 0 or more, and `restitution` to a value from 0 to 1. A value outside of these that the scene already has is shown, and stays until the user changes it.
 5. A game that spawns the scene after any of these changes reads the component with the value that was set, and reports no problem.
 6. A change replaces that one value. The other values of the component stay as they are, also those that the type does not have, and a field that the scene leaves out is not written by a change of another.
-7. Each choice and each typed number is one undo step, and so is one drag. In play mode, while the scene cannot be changed (REQ-EDITOR-261), the fields are disabled.
+7. Each choice and each typed number is one undo step, and so is one drag. The scene editability rules of REQ-EDITOR-261 apply during Play: fields remain editable during Play in the Viewport, and the fields are disabled while Play in a Window or without a game locks the scene.
 8. A `ConvexHull` or a `TriMesh` is shown with its name and the number of its points or triangles. Data that a game cannot read is shown as text. Both stay until the user chooses another shape or kind.
 
 ## Verification
@@ -38,4 +38,4 @@ Adding and removing the two components is REQ-EDITOR-067.
 
 The choices and the defaults come from the types of `vibe-physics`, on which the editor depends for this. The editor still simulates nothing: play mode runs no physics (REQ-EDITOR-029).
 
-The viewport does not draw colliders, so the size of a shape is not seen against the mesh of its entity. The points of a `ConvexHull` and of a `TriMesh` cannot be changed.
+REQ-EDITOR-280 adds local position and rotation to the Inspector and a wire of the selected collider over the 3D scene picture. The points of a `ConvexHull` and of a `TriMesh` cannot be changed.

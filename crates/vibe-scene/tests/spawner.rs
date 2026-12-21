@@ -213,6 +213,7 @@ fn req_scene_004_a_child_written_before_its_disabled_parent_is_not_spawned() {
 #[test]
 fn req_scene_004_an_entity_without_the_field_is_spawned() {
     let json = r#"{
+        "format_version": 3,
         "id": "00000000-0000-0000-0000-000000000001",
         "name": "Test",
         "entities": [

@@ -172,6 +172,7 @@ impl EditorSession {
         // The Console has a line for each failure already.
         self.push_toast(import_toast(&ended));
         let folder = run.folder.clone();
+        self.picture.collider_previews.invalidate();
         self.imported.push(Imported { folder, made });
     }
 

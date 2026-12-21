@@ -102,6 +102,7 @@ mod tile_layer;
 mod world_boxes;
 pub use footsteps::{Foot, Footstep, Footsteps, FootstepsPlugin, DEFAULT_STRIDE};
 pub use impact_sounds::{ImpactHit, ImpactHitVoice, ImpactSoundsPlugin};
+pub use model_colliders::cook_model_collider;
 pub use parallax::Parallax;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;

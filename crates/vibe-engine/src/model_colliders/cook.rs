@@ -85,7 +85,7 @@ impl Cooks {
 /// Cooks a shape. A panic costs that shape, and not the thread.
 fn work(job: Job) -> Done {
     let Job { key, model } = job;
-    let cooking = || geometry::cook(&model, key.mesh.as_ref(), key.convex);
+    let cooking = || geometry::cook_model_collider(&model, key.mesh.as_ref(), key.convex);
     let result = catch_unwind(AssertUnwindSafe(cooking));
     Done {
         key,

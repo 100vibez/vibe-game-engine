@@ -28,6 +28,7 @@ fn through_json(scene: &SceneDocument) -> SceneDocument {
 
 /// A dynamic body with a box collider and a static body with a sphere collider.
 const TWO_BODIES: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-000000000001",
     "name": "Physics",
     "entities": [
@@ -310,6 +311,7 @@ struct Health {
 vibe_engine::component!(Health);
 
 const HERO: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-000000000001",
     "name": "Level",
     "entities": [
@@ -401,3 +403,6 @@ fn req_scene_027_the_physics_components_go_through_the_encoding() {
     assert_eq!(written(from_bytes), written(from_text));
     assert_eq!(written(from_bytes)["friction"], json!(0.9_f32));
 }
+
+#[path = "scene_components/offsets.rs"]
+mod offsets;

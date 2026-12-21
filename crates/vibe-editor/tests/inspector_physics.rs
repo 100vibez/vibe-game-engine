@@ -467,3 +467,6 @@ fn req_editor_281_collider_number_edges_survive_filter_and_divider_drag() {
     assert!(h.query_by_label(field).is_none());
     assert!((edge - h.get_by_label("Collider Friction").rect().right()).abs() <= 1.);
 }
+
+#[path = "inspector_physics/offsets.rs"]
+mod offsets;

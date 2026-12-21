@@ -37,3 +37,5 @@ The one schema is that of `vibe_physics::RigidBodyType` and `vibe_physics::Colli
 A collider of a scene may leave out every field but `shape`.
 
 The entity carries the components. That the body is simulated is REQ-PHYS-001: the physics plugins add the systems that simulate it (issue #302).
+
+REQ-SCENE-050 and ADR-0165 extend the 3D Collider data and builder with local position and rotation. An omitted pose keeps the shape centred in the entity as before.

@@ -14,6 +14,7 @@ use vibe_engine::{Game, InitialSceneError};
 const NAMES: [&str; 2] = ["Floor", "Player"];
 
 const EMBEDDED: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-000000000001",
     "name": "Embedded",
     "entities": [
@@ -23,6 +24,7 @@ const EMBEDDED: &str = r#"{
 }"#;
 
 const DANGLING_PARENT: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-000000000001",
     "name": "Broken",
     "entities": [

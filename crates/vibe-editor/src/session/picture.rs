@@ -46,6 +46,7 @@ pub struct UnreadableFile {
 /// What the session remembers of the pictures.
 #[derive(Default)]
 pub(super) struct PictureState {
+    pub(super) collider_previews: super::collider_preview::ColliderPreviews,
     report: PictureReport,
     /// The tab of the scene that the report is about.
     tab: Option<u64>,

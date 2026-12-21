@@ -79,3 +79,8 @@ Each step is its own issues and requirements. This record does not accept their 
 - Scene files written before step 0 have no version. They are read as version 1.
 - A world larger than some kilometres still waits for the decision on precision.
 - Not decided here: one file for each entity, stand-ins for far cells, instance buffers for scattered content, placement by rules, and saved games over a world that is loaded in parts. The data model of this record does not prevent them.
+
+
+## Amendment (ADR-0165)
+
+Under the maintainer's #673 decision, a reader accepts only its current scene format version. ADR-0165 advances the format to 3 and records the local collider pose and the migration of the repository scenes. Versionless and earlier text scenes must have their format header updated before reading. This supersedes the older-version reading rule in step 0.

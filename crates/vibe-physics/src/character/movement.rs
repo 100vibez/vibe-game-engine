@@ -132,8 +132,9 @@ pub(crate) struct Body {
     handle: RigidBodyHandle,
     pub(crate) shape: SharedShape,
     groups: InteractionGroups,
-    /// Where the body goes in the step when the character does not move: where it is, or
-    /// where the game put it.
+    /// Where the pivot goes when the character does not move.
+    pivot: Vector,
+    /// Where the collision shape starts its sweeps, including its local pose.
     pub(crate) start: Pose,
     /// No one-way collider holds the character in this step (`PassOneWay`, or a drop).
     #[cfg(dim2)]
@@ -152,8 +153,9 @@ impl Body {
         if body.body_type() != LibraryBodyType::KinematicPositionBased {
             return None;
         }
-        let start = *body.next_position();
+        let pivot = *body.next_position();
         let collider = world.colliders.get_mut(collider)?;
+        let start = pivot * *collider.position_wrt_parent().unwrap_or(&Pose::IDENTITY);
         if collider.active_collision_types() != CHARACTER_PAIRS {
             collider.set_active_collision_types(CHARACTER_PAIRS);
         }
@@ -161,6 +163,7 @@ impl Body {
             handle,
             shape: collider.shared_shape().clone(),
             groups: collider.collision_groups(),
+            pivot: pivot.translation,
             start,
             #[cfg(dim2)]
             pass: world.passing.contains(&handle),
@@ -226,7 +229,7 @@ impl Step<'_> {
         });
         let (translation, state) = self.settle(world, (rise, speed), moved, ground);
         if let Some(moving) = world.bodies.get_mut(body.handle) {
-            moving.set_next_kinematic_translation(body.start.translation + translation);
+            moving.set_next_kinematic_translation(body.pivot + translation);
         }
         let mass = self.controller.mass;
         if mass > 0.0 {

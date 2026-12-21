@@ -60,7 +60,7 @@ fn test_game_builder() {
 
 #[test]
 fn test_scene_embedded() {
-    let json = r#"{"id":"00000000-0000-0000-0000-000000000000","name":"Test","entities":[]}"#;
+    let json = r#"{"format_version":3,"id":"00000000-0000-0000-0000-000000000000","name":"Test","entities":[]}"#;
     let _game = Game::new().scene_embedded(json);
 }
 

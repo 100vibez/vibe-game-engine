@@ -28,6 +28,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Play and Build from both new project templates | [REQ-EDITOR-275](../../docs/requirements/editor/REQ-EDITOR-275.md), [ADR-0139](../../docs/decisions/ADR-0139-a-game-program-for-new-projects.md) |
 | Play without a project or a game program says why at Play, in the Viewport tab and in the Console (#1093) | [REQ-EDITOR-277](../../docs/requirements/editor/REQ-EDITOR-277.md) |
 | Viewport with the engine's picture, grid, outline and markers; camera, picking, context menu | 003, 004, 024, 028, 053, 068 to 071, 170, 180, 221, 240 |
+| Local position and rotation of 3D colliders, with a wire over the scene view | [REQ-EDITOR-280](../../docs/requirements/editor/REQ-EDITOR-280.md) (Implemented; remaining checks in its Verification) |
 | Gizmos: move, rotate, scale; several entities; world and local axes | 025 to 027, 049, 062, 063 |
 | Model drops and Shift Move on mesh surfaces, with optional alignment (ADR-0149, #674) | 279 |
 | Controls over the viewport, snapping, the flying camera, the axis gizmo, orthographic views, view modes, statistics | 140 to 146 |

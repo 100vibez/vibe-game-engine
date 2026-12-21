@@ -33,7 +33,7 @@ mod tags;
 mod validate;
 mod world;
 
-pub use boxes::{AxisBox, EntityBoxes, Extent, ModelBoxes};
+pub use boxes::{AxisBox, EntityBoxes, Extent, ModelBoxes, ModelMesh, PlacedBounds};
 pub use builder::{ColliderShape, EntityBuilder, RigidBodyType, SceneBuilderExt};
 pub use component_types::{
     ComponentKind, ComponentType, ComponentTypes, ComponentTypesError, FieldKind,

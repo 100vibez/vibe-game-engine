@@ -13,7 +13,8 @@
 #![allow(clippy::needless_pass_by_value)]
 
 mod cook;
-mod geometry;
+pub(crate) mod geometry;
+pub use geometry::cook_model_collider;
 
 use std::collections::{HashMap, HashSet};
 

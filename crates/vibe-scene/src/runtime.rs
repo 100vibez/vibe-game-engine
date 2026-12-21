@@ -26,7 +26,7 @@ use crate::{EncodedComponent, SceneError};
 ///
 /// Version 5: every runtime scene says which of its entities are put into a world together
 /// ([`RuntimeScene::together`], REQ-SCENE-044). Before, only a part of a world did.
-pub const RUNTIME_SCENE_VERSION: u32 = 5;
+pub const RUNTIME_SCENE_VERSION: u32 = 6;
 
 /// The first bytes of a runtime scene.
 const MAGIC: &[u8; 4] = b"VSCN";

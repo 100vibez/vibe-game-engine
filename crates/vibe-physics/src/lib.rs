@@ -47,6 +47,8 @@ mod step;
 mod step_poses;
 mod sync;
 mod systems;
+#[cfg(dim3)]
+mod wire;
 mod world;
 
 pub mod prelude {

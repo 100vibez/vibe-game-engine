@@ -208,3 +208,27 @@ fn req_phys_027_removing_a_collider_that_waits_lets_the_body_go() {
     assert_eq!(model_colliders(&app).waiting(), 0);
     files.open();
 }
+
+#[test]
+fn req_phys_034_the_first_cooked_shape_uses_the_latest_offset() {
+    let _turn = turn();
+    let files = files();
+    files.close();
+    let mut app = app(&files);
+    let at = app.world_mut().spawn((
+        Transform::default(),
+        RigidBodyType::Static,
+        Collider::new(ColliderShape::ModelTriMesh(ModelShape::file(CRATE)))
+            .with_local_pose(Vec3::X, Vec3::ZERO),
+    ));
+    steps(&mut app, 3);
+    assert!(collider(&app, at).is_none());
+    app.world_mut()
+        .get_mut::<Collider>(at)
+        .expect("waiting")
+        .local_position = Vec3::X * 5.;
+    files.open();
+    settle(&mut app);
+    assert_eq!(hit_from_above(&app, 5., 0.).expect("latest").0, at);
+    assert!(hit_from_above(&app, 1., 0.).is_none());
+}

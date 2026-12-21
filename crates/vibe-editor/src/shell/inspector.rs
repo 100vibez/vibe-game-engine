@@ -188,6 +188,10 @@ pub(super) fn show(
     assets: &mut super::assets::AssetsState,
 ) {
     state.text_drawn = false;
+    if session.prepare_collider_previews() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(50));
+    }
     let mut actions = Vec::new();
     let editable = session.scene_editable();
     // The pane draws to its edges, so that the headers of sections span it; rows keep the

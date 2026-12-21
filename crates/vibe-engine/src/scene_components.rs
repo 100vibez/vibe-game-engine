@@ -56,7 +56,13 @@ pub fn component_registry() -> ComponentRegistry {
     let mut registry = ComponentRegistry::with_builtins();
     registry.register::<RigidBodyType>("RigidBody");
     registry.register_with_defaults::<Collider>("Collider");
-    registry.describe(impacts(ComponentType::of::<Collider>("Collider")));
+    registry.describe(impacts(
+        ComponentType::of::<Collider>("Collider")
+            .field("local_position", vibe_scene::FieldKind::Vector)
+            .field("local_rotation_degrees", vibe_scene::FieldKind::Vector)
+            .unit("local_position", "m")
+            .unit("local_rotation_degrees", "°"),
+    ));
     registry.register_with_defaults::<CharacterController>("CharacterController");
     registry.register::<crate::ui::Menu>("Menu");
     registry.register_with_defaults::<SpriteAnimation>("SpriteAnimation");

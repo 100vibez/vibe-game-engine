@@ -54,8 +54,9 @@ pub struct ScenePackSettings {
     /// The grid of the worlds.
     pub grid: GridSettings,
     /// What gives the box of a model file, for an entity of a world whose mesh comes from
-    /// a file: [`model_boxes`](crate::model_boxes). Without it, a world with such an entity
-    /// is not built.
+    /// a file: [`model_boxes`](crate::model_boxes). The same reader checks model colliders
+    /// of normal scenes. Without it, a world with such an entity is not built; normal
+    /// scenes use the current asset root.
     pub models: Option<ModelBoxes>,
 }
 
@@ -239,7 +240,19 @@ fn build_scenes(
 ) -> Result<Vec<BuiltSceneReport>, ScenePackError> {
     let mut reports = Vec::with_capacity(names.len());
     let mut kept = settings.kept_in.as_ref().map(KeptScenes::in_folder);
+    let defaults = crate::model_boxes(
+        &vibe_assets::AssetRoot::default(),
+        &vibe_assets::AssetReader::default(),
+    );
+    let models = settings.models.as_ref().unwrap_or(&defaults);
     for name in names {
+        let fail = |error| ScenePackError::Scene {
+            scene: name.clone(),
+            error,
+        };
+        let document = sources.read(&name).map_err(fail)?;
+        vibe_scene::EntityBoxes::check_placed_models(&document, sources, registry, models)
+            .map_err(fail)?;
         let every_scene = settings.build_every_scene;
         let one = build_one(&name, sources, registry, kept.as_mut(), every_scene);
         let failed = |error| ScenePackError::Scene {
