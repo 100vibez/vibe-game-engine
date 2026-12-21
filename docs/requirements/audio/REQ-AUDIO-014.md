@@ -103,7 +103,7 @@ The floor is a static box with its top at y = 0, gravity 9.81 m/s², steps of 1/
      - in one frame, the first keeps the voice, because a sound that starts in a frame never takes the voice of another that starts in it;
      - in two frames, the second takes it, because of two equal sounds the older gives way.
 10. **The order, and what repeats.**
-    - The hits released in one frame are ordered by the step of their release, then by their pair. A pair is ordered by its lower entity, then the other, each by index and then generation. The voice of the pair's lower entity comes first.
+    - The hits released in one frame are ordered by the step of their release, then by their pair. A pair is ordered by its lower entity, then the other, each by the order of `Entity` (the number of times its place in the world was used before, then the place). The voice of the pair's lower entity comes first. *Amended at G3 (#977): the accepted text ordered each entity by index and then generation; `vibe_core::ecs` gives neither, only the order of `Entity`, and the two agree while no place of an entity was used again ([ADR-0156](../../decisions/ADR-0156-impacts-heard-from-the-contacts-of-the-physics.md)).*
     - The seed of each voice is made from the seed of the output, the step of the hit's first contact, the pair and the entity, and from nothing else. It does not depend on what the limit admits.
     - Two runs of the same scene, with the same frames, give the same samples.
     - **What stays the same at other frames.** Two runs with the same steps, with the listener still and only impacts playing, one at frames of 1/30 s and one at frames of 1/60 s, give the same hits: the same pairs, contacts, winners, steps of release, levels, points and seeds.
@@ -135,7 +135,7 @@ Integration tests through the offline output, without a sound device, in `crates
 | 10 | `req_audio_014_the_hits_and_their_seeds_do_not_depend_on_the_frames` |
 | 11 | `req_audio_014_a_pile_of_50_boxes_fills_the_output_and_stays_within_the_limit` |
 
-Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 10's pairs are ordered by the order of `Entity`, generation and then index, because `vibe_core::ecs` gives neither the index nor the generation of an entity; the two orders agree while no place of an entity was used again (ADR-0156, "Consequences").
+Criterion 9's equal hits are given to the output by the test: two hits of other pairs or steps have other seeds, so their levels are never equal. Criterion 10 orders pairs by the order of `Entity`, as amended at G3.
 
 The ignored test `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` in `impact_landings.rs` writes the box of criterion 7 and the pile of criterion 11 to `target/impacts/` for listening. It needs no device. The demo's use of impacts is step 8 of ADR-0124 (#982), not this requirement.
 
