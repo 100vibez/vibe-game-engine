@@ -2,7 +2,7 @@
 //! gravel and wood with its character, the listener and the weather (REQ-AUDIO-030).
 
 use rand::rngs::StdRng;
-use rand::{RngExt, SeedableRng};
+use rand::RngExt;
 use vibe_engine::physics::{Collider, Velocity};
 use vibe_engine::prelude::*;
 use vibe_engine::Footsteps;
@@ -43,22 +43,8 @@ pub(crate) struct Dropped;
 #[derive(Clone, Copy)]
 pub(crate) struct Walker;
 
-/// The two halves of the path, for the tests and the README to name.
-#[derive(Clone, Copy)]
-pub(crate) struct Path {
-    pub(crate) gravel: Entity,
-    pub(crate) wood: Entity,
-}
-
 /// The random choices of the drops: their places, sizes, turns and colours.
 pub(crate) struct DropRng(pub(crate) StdRng);
-
-impl DropRng {
-    /// Choices that follow from `seed`.
-    pub(crate) fn seeded(seed: u64) -> Self {
-        Self(StdRng::seed_from_u64(seed))
-    }
-}
 
 /// Builds the scene: platform, path, character, listener, weather and five cubes.
 pub(crate) fn setup_scene(world: &mut World) {
@@ -74,11 +60,8 @@ pub(crate) fn setup_scene(world: &mut World) {
             Vec3::new(PLATFORM_HALF, 0.5, PLATFORM_HALF),
         ),
     ));
-    let path = Path {
-        gravel: spawn_path_half(world, -1.0, GRAVEL, [0.55, 0.52, 0.45, 1.0]),
-        wood: spawn_path_half(world, 1.0, WOOD, [0.6, 0.38, 0.18, 1.0]),
-    };
-    world.insert_resource(path);
+    spawn_path_half(world, -1.0, GRAVEL, [0.55, 0.52, 0.45, 1.0]);
+    spawn_path_half(world, 1.0, WOOD, [0.6, 0.38, 0.18, 1.0]);
     spawn_character(world);
     let ear = Transform::from_position(LISTENER_AT);
     world.spawn((
@@ -99,7 +82,7 @@ pub(crate) fn setup_scene(world: &mut World) {
 }
 
 /// One half of the path: `side` is -1 for the left half and 1 for the right half.
-fn spawn_path_half(world: &mut World, side: f32, surface: &str, color: [f32; 4]) -> Entity {
+fn spawn_path_half(world: &mut World, side: f32, surface: &str, color: [f32; 4]) {
     let half = Vec3::new(PATH_HALF_LENGTH, 0.5, PATH_HALF_WIDTH);
     world.spawn((
         Name::new(format!("Path {surface}")),
@@ -109,7 +92,7 @@ fn spawn_path_half(world: &mut World, side: f32, surface: &str, color: [f32; 4])
         Collider::cuboid(half.x, half.y, half.z),
         Surface::new(surface),
         renderable(color, half),
-    ))
+    ));
 }
 
 /// The character, standing still at the gravel end of the path.

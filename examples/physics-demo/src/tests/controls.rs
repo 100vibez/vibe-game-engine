@@ -61,58 +61,54 @@ fn req_audio_030_controls() {
     let mut demo = Demo::start(WoodFile::Shipped);
     demo.run(1);
     assert!(title(&demo).contains("Bodies: 9 "), "{}", title(&demo));
+    change_everything(&mut demo);
+    let weather = *demo.app.world().resource::<Weather>();
+    clear(&mut demo, weather, GRAVITY + 1.0);
+    clear(&mut demo, weather, GRAVITY + 1.0);
+    walk_and_drop_again(&mut demo);
+}
+
+/// Drops a cube and a sphere, changes gravity and the weather, and checks the title.
+fn change_everything(demo: &mut Demo) {
     demo.tap(KeyCode::Space);
     demo.tap(KeyCode::S);
-    assert_eq!(bodies(&mut demo), 11, "one cube and one sphere per press");
+    assert_eq!(bodies(demo), 11, "one cube and one sphere per press");
     demo.tap(KeyCode::ArrowUp);
     demo.tap(KeyCode::ArrowUp);
     demo.tap(KeyCode::ArrowDown);
-    assert!(
-        (gravity(&demo) - (GRAVITY + 1.0)).abs() < 1e-4,
-        "gravity steps by one"
-    );
+    let g = gravity(demo);
+    assert!((g - (GRAVITY + 1.0)).abs() < 1e-4, "gravity steps by one");
     demo.tap(KeyCode::X);
     demo.tap(KeyCode::V);
     demo.tap(KeyCode::V);
-    let shown = title(&demo);
-    for part in [
+    let shown = title(demo);
+    let parts = [
         "Bodies: 11 ",
         "Gravity: -8.8 m/s²",
         "Rain: 70 drops/s",
         "Wind: 10 m/s",
-    ] {
+    ];
+    for part in parts {
         assert!(shown.contains(part), "the title shows {part}: {shown}");
     }
-    let weather = *demo.app.world().resource::<Weather>();
-    clear(&mut demo, weather, GRAVITY + 1.0);
-    clear(&mut demo, weather, GRAVITY + 1.0);
+}
+
+/// After the clears: restores gravity, walks and drops again.
+fn walk_and_drop_again(demo: &mut Demo) {
     demo.tap(KeyCode::G);
-    assert!(
-        (gravity(&demo) - GRAVITY).abs() < 1e-4,
-        "G restores gravity"
-    );
+    assert!((gravity(demo) - GRAVITY).abs() < 1e-4, "G restores gravity");
     let walker = demo.walker();
-    let start = demo
-        .app
-        .world()
-        .get::<Transform>(walker)
-        .expect("a place")
-        .position;
+    let x = |demo: &Demo| {
+        let place = demo.app.world().get::<Transform>(walker).expect("a place");
+        place.position.x
+    };
+    let start = x(demo);
     demo.key(KeyCode::ArrowRight, true);
     demo.run(SECOND);
     demo.key(KeyCode::ArrowRight, false);
-    let walked = demo
-        .app
-        .world()
-        .get::<Transform>(walker)
-        .expect("a place")
-        .position;
-    assert!(
-        walked.x > start.x + 1.0,
-        "the character walks after a clear"
-    );
+    assert!(x(demo) > start + 1.0, "the character walks after a clear");
     let hits = demo.heard().hits.len();
     demo.tap(KeyCode::Space);
     demo.run_until(4 * SECOND, |demo| demo.heard().hits.len() > hits);
-    assert_eq!(bodies(&mut demo), 5, "a drop after a clear");
+    assert_eq!(bodies(demo), 5, "a drop after a clear");
 }

@@ -57,35 +57,35 @@ fn main() {
         .add_plugin(DefaultPlugins);
     configure(&mut app, DropRng(rand::make_rng::<StdRng>()));
 
-    // Draw in the last phase of the frame
-    let mut render_initialized = false;
+    // Draw in the last phase of the frame, once the window has a renderer
     let mut last_size = (0u32, 0u32);
-
     app.add_system_in(Phase::Draw, move |world: &mut World| {
-        if !render_initialized {
-            if let Some(window_handle) = world.get_resource::<WindowHandle>() {
-                match initialize_renderer(window_handle.window()) {
-                    Ok(state) => {
-                        last_size = state.size();
-                        world.insert_resource(state);
-                        render_initialized = true;
-                        log::info!("Renderer initialized!");
-                    }
-                    Err(e) => {
-                        log::error!("Failed to initialize renderer: {e}");
-                        return;
-                    }
-                }
+        if world.get_resource::<RenderState>().is_none() {
+            if let Some(size) = start_renderer(world) {
+                last_size = size;
             }
             return;
         }
-
-        // Handle resize
         handle_resize(world, &mut last_size);
         render_frame(world);
     });
 
     app.run();
+}
+
+/// Creates the renderer when the window exists, and returns the size of its surface.
+fn start_renderer(world: &mut World) -> Option<(u32, u32)> {
+    let made = {
+        let window_handle = world.get_resource::<WindowHandle>()?;
+        initialize_renderer(window_handle.window())
+    };
+    let state = made
+        .map_err(|e| log::error!("Failed to initialize renderer: {e}"))
+        .ok()?;
+    let size = state.size();
+    world.insert_resource(state);
+    log::info!("Renderer initialized!");
+    Some(size)
 }
 
 /// Adds the systems, resources and scene of the demo to an app that has the default plugins.

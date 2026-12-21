@@ -41,59 +41,25 @@ pub(crate) fn initialize_renderer(window: &winit::window::Window) -> Result<Rend
         context.surface_format(),
         Some(wgpu::TextureFormat::Depth32Float),
     );
-
-    // Create camera buffer
-    let camera_uniform = CameraUniform::new();
-    let camera_buffer = context
-        .device
-        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Camera Buffer"),
-            contents: bytemuck::cast_slice(&[camera_uniform]),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
-
-    let camera_bind_group = context
-        .device
-        .create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Camera Bind Group"),
-            layout: &pipeline.camera_bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: camera_buffer.as_entire_binding(),
-            }],
-        });
-
-    // Create model buffer
-    let model_uniform = UnlitModelUniform::new();
-    let model_buffer = context
-        .device
-        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Model Buffer"),
-            contents: bytemuck::cast_slice(&[model_uniform]),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
-
-    let model_bind_group = context
-        .device
-        .create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Model Bind Group"),
-            layout: &pipeline.model_bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: model_buffer.as_entire_binding(),
-            }],
-        });
-
-    // Create meshes
-    let cube_mesh = GpuMesh::from_mesh_data(&context.device, &MeshData::cube());
-    let sphere_mesh = GpuMesh::from_mesh_data(&context.device, &MeshData::sphere_default());
-
-    // Create depth texture
-    let depth_texture = create_depth_texture(
-        &context.device,
-        context.surface_config.width,
-        context.surface_config.height,
+    let device = &context.device;
+    let camera_buffer = uniform_buffer(device, "Camera Buffer", &[CameraUniform::new()]);
+    let camera_bind_group = bind_group(
+        device,
+        "Camera Bind Group",
+        &pipeline.camera_bind_group_layout,
+        &camera_buffer,
     );
+    let model_buffer = uniform_buffer(device, "Model Buffer", &[UnlitModelUniform::new()]);
+    let model_bind_group = bind_group(
+        device,
+        "Model Bind Group",
+        &pipeline.model_bind_group_layout,
+        &model_buffer,
+    );
+    let cube_mesh = GpuMesh::from_mesh_data(device, &MeshData::cube());
+    let sphere_mesh = GpuMesh::from_mesh_data(device, &MeshData::sphere_default());
+    let (width, height) = (context.surface_config.width, context.surface_config.height);
+    let depth_texture = create_depth_texture(device, width, height);
 
     Ok(RenderState {
         context,
@@ -105,6 +71,36 @@ pub(crate) fn initialize_renderer(window: &winit::window::Window) -> Result<Rend
         cube_mesh,
         sphere_mesh,
         depth_texture,
+    })
+}
+
+/// A uniform buffer that starts with `contents` and can be written again.
+fn uniform_buffer<T: bytemuck::Pod>(
+    device: &wgpu::Device,
+    label: &str,
+    contents: &[T],
+) -> wgpu::Buffer {
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some(label),
+        contents: bytemuck::cast_slice(contents),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    })
+}
+
+/// A bind group of one uniform buffer at binding 0.
+fn bind_group(
+    device: &wgpu::Device,
+    label: &str,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }],
     })
 }
 
@@ -149,6 +145,14 @@ pub(crate) fn handle_resize(world: &mut World, last_size: &mut (u32, u32)) {
     }
 }
 
+/// The colour behind the bodies.
+const BACKGROUND: wgpu::Color = wgpu::Color {
+    r: 0.1,
+    g: 0.1,
+    b: 0.15,
+    a: 1.0,
+};
+
 /// Render a frame
 pub(crate) fn render_frame(world: &mut World) {
     // Collect render data first (to avoid borrow conflicts)
@@ -176,18 +180,27 @@ pub(crate) fn render_frame(world: &mut World) {
     let view = output
         .texture
         .create_view(&wgpu::TextureViewDescriptor::default());
+    write_camera(render_state);
 
-    // Update camera
-    let aspect = render_state.context.surface_config.width as f32
-        / render_state.context.surface_config.height as f32;
+    // The first draw clears the picture; an empty scene is still cleared
+    for (i, (transform, renderable)) in entities_to_render.iter().enumerate() {
+        draw(render_state, &view, (transform, renderable), i == 0);
+    }
+    if entities_to_render.is_empty() {
+        submit_pass(render_state, &view, true, |_| {});
+    }
+
+    render_state.context.queue.present(output);
+}
+
+/// Writes the camera, which looks at the platform and the path.
+fn write_camera(render_state: &RenderState) {
+    let (width, height) = render_state.size();
+    let aspect = width as f32 / height as f32;
     let projection = directx::perspective(45.0_f32.to_radians(), aspect, 0.1, 100.0);
     // From beyond the path, so that the platform, the path and the walk all show; +x is right
-    let view_matrix = look_at_mat4(
-        Vec3::new(0.0, 14.0, 30.0),
-        Vec3::new(0.0, 0.0, 3.0),
-        Vec3::Y,
-    );
-
+    let eye = Vec3::new(0.0, 14.0, 30.0);
+    let view_matrix = look_at_mat4(eye, Vec3::new(0.0, 0.0, 3.0), Vec3::Y);
     let camera_uniform = CameraUniform {
         view_proj: (projection * view_matrix).to_cols_array_2d(),
     };
@@ -196,142 +209,85 @@ pub(crate) fn render_frame(world: &mut World) {
         0,
         bytemuck::cast_slice(&[camera_uniform]),
     );
+}
 
-    // Render each entity
-    let mut is_first = true;
+/// Draws one body in a pass of its own, clearing the picture first when `clear` is set.
+fn draw(
+    render_state: &RenderState,
+    view: &wgpu::TextureView,
+    (transform, renderable): (&Transform, &PhysicsRenderable),
+    clear: bool,
+) {
+    let model_matrix = Mat4::from_scale_rotation_translation(
+        renderable.half_extents * 2.0,
+        transform.rotation,
+        transform.position,
+    );
+    let model_uniform = UnlitModelUniform::with_color(renderable.color).with_model(model_matrix);
+    render_state.context.queue.write_buffer(
+        &render_state.model_buffer,
+        0,
+        bytemuck::cast_slice(&[model_uniform]),
+    );
+    let mesh = match renderable.mesh_type {
+        MeshType::Cube => &render_state.cube_mesh,
+        MeshType::Sphere => &render_state.sphere_mesh,
+    };
+    submit_pass(render_state, view, clear, |render_pass| {
+        render_pass.set_pipeline(&render_state.pipeline.pipeline);
+        render_pass.set_bind_group(0, &render_state.camera_bind_group, &[]);
+        render_pass.set_bind_group(1, &render_state.model_bind_group, &[]);
+        render_pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+        render_pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+        render_pass.draw_indexed(0..mesh.num_indices, 0, 0..1);
+    });
+}
 
-    for (transform, renderable) in &entities_to_render {
-        let model_matrix = Mat4::from_scale_rotation_translation(
-            renderable.half_extents * 2.0,
-            transform.rotation,
-            transform.position,
-        );
-
-        // Create model uniform with base color from renderable
-        let model_uniform =
-            UnlitModelUniform::with_color(renderable.color).with_model(model_matrix);
-
-        render_state.context.queue.write_buffer(
-            &render_state.model_buffer,
-            0,
-            bytemuck::cast_slice(&[model_uniform]),
-        );
-
-        let mut encoder =
-            render_state
-                .context
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("Render Encoder"),
-                });
-
-        {
-            // Determine load operations before modifying is_first
-            let (load_op, depth_load) = if is_first {
-                (
-                    wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.1,
-                        g: 0.1,
-                        b: 0.15,
-                        a: 1.0,
-                    }),
-                    wgpu::LoadOp::Clear(1.0),
-                )
-            } else {
-                (wgpu::LoadOp::Load, wgpu::LoadOp::Load)
-            };
-            is_first = false;
-
-            let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("Main Render Pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: load_op,
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &render_state.depth_texture,
-                    depth_ops: Some(wgpu::Operations {
-                        load: depth_load,
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
+/// Records one pass with `record` and submits it, clearing colour and depth when `clear` is
+/// set and keeping them otherwise.
+fn submit_pass(
+    render_state: &RenderState,
+    view: &wgpu::TextureView,
+    clear: bool,
+    record: impl FnOnce(&mut wgpu::RenderPass<'_>),
+) {
+    let device = &render_state.context.device;
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("Render Encoder"),
+    });
+    let (load, depth_load) = if clear {
+        (wgpu::LoadOp::Clear(BACKGROUND), wgpu::LoadOp::Clear(1.0))
+    } else {
+        (wgpu::LoadOp::Load, wgpu::LoadOp::Load)
+    };
+    {
+        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Main Render Pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load,
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &render_state.depth_texture,
+                depth_ops: Some(wgpu::Operations {
+                    load: depth_load,
+                    store: wgpu::StoreOp::Store,
                 }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-
-            render_pass.set_pipeline(&render_state.pipeline.pipeline);
-            render_pass.set_bind_group(0, &render_state.camera_bind_group, &[]);
-            render_pass.set_bind_group(1, &render_state.model_bind_group, &[]);
-
-            let mesh = match renderable.mesh_type {
-                MeshType::Cube => &render_state.cube_mesh,
-                MeshType::Sphere => &render_state.sphere_mesh,
-            };
-
-            render_pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
-            render_pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            render_pass.draw_indexed(0..mesh.num_indices, 0, 0..1);
-        }
-
-        render_state
-            .context
-            .queue
-            .submit(std::iter::once(encoder.finish()));
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        record(&mut render_pass);
     }
-
-    // Handle empty scene - still need to clear
-    if entities_to_render.is_empty() {
-        let mut encoder =
-            render_state
-                .context
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("Clear Encoder"),
-                });
-
-        {
-            let _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("Clear Pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.1,
-                            g: 0.1,
-                            b: 0.15,
-                            a: 1.0,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &render_state.depth_texture,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-        }
-
-        render_state
-            .context
-            .queue
-            .submit(std::iter::once(encoder.finish()));
-    }
-
-    render_state.context.queue.present(output);
+    render_state
+        .context
+        .queue
+        .submit(std::iter::once(encoder.finish()));
 }

@@ -51,6 +51,8 @@ fn step_through(demo: &mut Demo, (up, down): (KeyCode, KeyCode), rain: bool) {
     for at in 1..4 {
         demo.tap(up);
         check(demo, place(at).0, place(at).1);
+        press_together(demo, &[up, down]);
+        check(demo, place(at).0, place(at).1);
     }
     demo.tap(up);
     check(demo, place(3).0, place(3).1);

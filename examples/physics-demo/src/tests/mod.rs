@@ -18,7 +18,9 @@ use vibe_engine::prelude::*;
 use vibe_engine::{Footstep, ImpactHit};
 
 use super::configure;
-use super::scene::{DropRng, Path, Walker, GRAVEL, METAL, STONE, WOOD};
+use rand::SeedableRng;
+
+use super::scene::{DropRng, Walker, GRAVEL, METAL, STONE, WOOD};
 
 /// The seed of the random choices of the drops.
 const SEED: u64 = 30;
@@ -102,6 +104,25 @@ fn hear(
     heard.steps.extend(steps);
 }
 
+/// The two halves of the path.
+#[derive(Clone, Copy)]
+pub(super) struct Path {
+    pub(super) gravel: Entity,
+    pub(super) wood: Entity,
+}
+
+/// The static body of the demo with the surface `file`.
+fn ground_of(world: &mut World, file: &str) -> Entity {
+    let mut query = world.query::<(Entity, &Surface, &RigidBodyType)>();
+    let mut found = query
+        .iter(world)
+        .filter(|(_, surface, body)| surface.file == file && matches!(body, RigidBodyType::Static));
+    found
+        .next()
+        .map(|(entity, _, _)| entity)
+        .expect("a half of the path")
+}
+
 /// The demo, the samples it gave so far, the surfaces sounding after each frame and the
 /// reader of its files.
 pub(super) struct Demo {
@@ -110,6 +131,7 @@ pub(super) struct Demo {
     /// For each frame, the surface files whose hits or steps play after it.
     pub(super) playing: Vec<Vec<&'static str>>,
     known: Vec<(&'static str, SurfaceSounds)>,
+    path: Path,
     reader: Reader,
 }
 
@@ -139,10 +161,14 @@ impl Demo {
             .insert_resource(settings)
             .insert_resource(Clock::with_frames_of(Duration::ZERO))
             .add_plugin(DefaultPlugins);
-        configure(&mut app, DropRng::seeded(SEED));
+        configure(&mut app, DropRng(rand::rngs::StdRng::seed_from_u64(SEED)));
         app.insert_resource(Heard::default());
         app.add_system_in(Phase::Derive, hear);
         let known = [STONE, WOOD, METAL, GRAVEL];
+        let path = Path {
+            gravel: ground_of(app.world_mut(), GRAVEL),
+            wood: ground_of(app.world_mut(), WOOD),
+        };
         let mut demo = Self {
             app,
             samples: Vec::new(),
@@ -151,6 +177,7 @@ impl Demo {
                 .into_iter()
                 .map(|file| (file, shipped(file)))
                 .collect(),
+            path,
             reader,
         };
         demo.settle(usize::from(wood == WoodFile::HeldBack));
@@ -259,7 +286,7 @@ impl Demo {
     }
 
     pub(super) fn path(&self) -> Path {
-        *self.app.world().resource::<Path>()
+        self.path
     }
 
     /// The character.

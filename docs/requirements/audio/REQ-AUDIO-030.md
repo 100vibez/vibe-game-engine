@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-030 |
 | Area | Audio |
 | Priority | Low |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #982, step 8 of [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/982#issuecomment-7897067765) |
 | Crates | `physics-demo` |
 
@@ -32,14 +32,22 @@ Unless testing an unavailable surface, compare sounds with the surfaces loaded, 
 
 ## Verification
 
-Planned tests in the `physics-demo` binary target, run with `cargo test -p physics-demo --bin physics-demo req_audio_030`. The Full tests workflow runs this binary target with `cargo nextest run --all-features`. The pull request workflow selects libraries and the editor test target. Exercise the demo's own setup, input handling, physics and audio without a window, GPU or sound device. Use fixed random choices for drops, a fixed output seed, one 1/60 s physics step per frame and 800 stereo frames from the 48 kHz offline mixer per frame. Use fresh runs for isolated sounds. Check that samples are finite throughout. Use the event and voice observations of the cited requirements alongside the samples.
+Tests in the `physics-demo` binary target, in `examples/physics-demo/src/tests/`, run with `cargo test -p physics-demo --bin physics-demo req_audio_030`. The Full tests workflow runs this binary target with `cargo nextest run --all-features`. The pull request workflow selects libraries and the editor test target. The tests build the demo with the same `configure` as `main`, without a window, GPU or sound device. They use fixed random choices for drops, the fixed output seed, one 1/60 s physics step per frame and 800 stereo frames from the 48 kHz offline mixer per frame. Each test starts a fresh demo. Every rendered sample is checked to be finite. The tests use the `ImpactHit` and `Footstep` events and the voices of `AudioOutput` alongside the samples. The surface files are read from `assets/surfaces/` through an `AssetReader` that can hold back, remove or corrupt `wood.vsurface`.
 
-| Criteria | Planned check |
+| Criteria | Test |
 |---|---|
-| 1–2 | `req_audio_030_drops` checks the five bodies, listener and first contacts. Hold back wood through a cube landing and a walk onto wood. Check that the initial cubes fall, an extra cube drops, stone sounds and the stride advances without wood voices. Load wood and check that only new hits and steps can sound it. Repeat with a missing file and a malformed file, checking silence on wood and the logged name in each case. In separate trials drop one cube and one sphere onto stone, then collide them in mid-air. For each trial check silence before contact, the pair and both surface voices at the first qualifying hit, and nonzero output from that hit. Disable impact requests on both bodies as a silent control. |
-| 3 | `req_audio_030_walk` clears the drops, checks both ground bounds against the platform edge, walks the path in each direction and checks ground IDs, steps per side and the corresponding step samples as in REQ-AUDIO-026. Check both ends, both keys and release midway. After the last step finishes, another second standing still gives silence. |
-| 4 | `req_audio_030_weather` drives both controls up and down, including holds, opposite presses and both limits. Check the values received by each voice. For each sound alone compare the root mean square over 10 s at each setting after settling, as in criterion 9 of REQ-AUDIO-021 and REQ-AUDIO-022. It rises with each positive setting. From a quiet start zero gives silence. With both on, check both voices contribute samples and changing one restarts neither. |
-| 5 | `req_audio_030_controls` adds both shapes, changes gravity and weather, clears twice and checks the surviving entities and title values, comparing the count before and after each clear with the number of entities carrying `RigidBodyType`. Restore gravity, walk and drop again. |
+| 1–2 | `req_audio_030_drops_start`: five wooden cubes that ask for impacts above 0.5 N·s, one listener, rain and wind at zero, the character still. The cubes fall, and the first hit sounds stone and wood |
+| 1–2 | `req_audio_030_drops_wood_held_back`: while wood is held back, the cubes land, an extra cube drops, stone and gravel sound, and the stride advances on wood without wood voices. Once wood loads, nothing is replayed, and a new hit and a new step sound wood |
+| 1–2 | `req_audio_030_drops_wood_missing`, `req_audio_030_drops_wood_malformed`: the same without wood, and the log names the file |
+| 2 | `req_audio_030_drops_cube_on_stone`, `req_audio_030_drops_sphere_on_stone`, `req_audio_030_drops_cube_and_sphere_in_mid_air`: silence before contact, the pair and both surface voices at the first hit, and sound from it. A drop key alone makes no sound |
+| 2 | `req_audio_030_drops_silent_without_impact_requests`: the mid-air collision without impact requests is silent |
+| 3 | `req_audio_030_walk_path_outside_platform`: both halves lie beyond the z = 10 m edge, and the character starts on gravel |
+| 3 | `req_audio_030_walk_both_ways`: at least four steps on each material in each direction, each heard on its ground, stopping at both ends. After the last step, one second still gives no step and silence |
+| 3 | `req_audio_030_walk_stops`: 1.4 m/s, and the character stops with both keys held, on release and at the gravel end |
+| 4 | `req_audio_030_weather_keys`: both controls up and down, a held key, opposite presses at each position, both limits, and the values each voice receives |
+| 4 | `req_audio_030_weather_rain_levels`, `req_audio_030_weather_wind_levels`: silence at zero from a quiet start. After one second to settle, the root mean square over 10 s rises with each positive setting |
+| 4 | `req_audio_030_weather_both`: both sounds contribute, and changing either keeps the voice count and plays without a gap |
+| 5 | `req_audio_030_controls`: drops of both shapes, gravity, weather, two clears with the surviving entities and title values, then G, a walk and another drop |
 | 1–6 | By hand, follow the README from a fresh start with a display and stereo output. Check visible landings against the sounds, clear with R, cross both ways and listen for the change at the join. Stop, try each weather control alone and then together, return both to zero and check the title and README against the controls. Record the revision, machine, output and observations. |
 
 ## Notes
