@@ -21,7 +21,7 @@ impl Deck {
         let body = queries.bodies.get(collider.parent()?)?;
         let target = body.next_position();
         if body.body_type() != LibraryBodyType::KinematicPositionBased
-            || target.rotation != body.position().rotation
+            || !target.rotation.abs_diff_eq(body.position().rotation, 1e-6)
             || collider.shape().as_cuboid().is_none()
             || !(collider.position().rotation * Vector::Y).abs_diff_eq(Vector::Y, 1e-5)
         {
@@ -82,44 +82,44 @@ impl Step<'_> {
         support: Option<ColliderHandle>,
         sweep: (&KinematicCharacterController, &mut Vec<CharacterCollision>),
     ) -> (Vector, Option<Ground>) {
-        let deck = support.and_then(|h| Deck::at(queries, h));
-        let Some(deck) = deck.filter(|_| before.grounded && rise == 0.0) else {
-            let (moved, ground) = self.travel(queries, body, (walk, rise), before, sweep);
-            let landing = ground.and_then(|g| self.landing(queries, body, moved, g));
-            return (moved, landing);
+        let carry = before.grounded && rise == 0.0;
+        let deck = support.and_then(|h| Deck::at(queries, h)).or_else(|| {
+            // Find a landing before the sweep. Otherwise a hit can add the
+            // deck's previous velocity through the library's friction.
+            if rise >= 0.0 {
+                return None;
+            }
+            let start = (body.shape.as_ref(), &body.moved(walk));
+            let hit = ground_under(queries, start, self.skin(), super::GROUND_REACH - rise)?;
+            Deck::at(queries, hit.collider)
+        });
+        let Some(deck) = deck else {
+            return self.travel(queries, body, (walk, rise), before, sweep);
         };
 
-        // Even a stopped kinematic support can give repeated hits at time
-        // zero. It must not also contribute the library's kinematic friction.
+        // Keep a departing support out of a jump's sweep too.
         let obstacles = queries.with_filter(queries.filter.exclude_collider(deck.handle));
-        let desired = (walk + deck.delta, rise);
-        let (moved, other) = self.travel(&obstacles, body, desired, before, sweep);
-        let reach = self.controller.snap_to_ground.max(super::GROUND_REACH);
-        let on_deck = deck.under(queries, body, moved, self.skin(), reach);
+        let desired = if carry { walk + deck.delta } else { walk };
+        let (moved, other) = self.travel(&obstacles, body, (desired, rise), before, sweep);
+        let Some(reach) = self.reach(before, rise) else {
+            return (moved, None);
+        };
+        // Start above the new top even if the free fall crosses it or the
+        // lift rises. Express the distance relative to the completed move.
+        let lift = if carry {
+            0.0
+        } else {
+            (deck.delta.y - moved.y).max(0.0)
+        };
+        let above = moved + lift * Vector::Y;
+        let mut on_deck = deck.under(queries, body, above, self.skin(), reach + lift);
+        if let Some(hit) = &mut on_deck {
+            hit.distance -= lift;
+        }
         let ground = match (on_deck, other) {
             (Some(a), Some(b)) if b.distance < a.distance - SETTLED => Some(b),
             (deck, other) => deck.or(other),
         };
         (moved, ground)
-    }
-
-    /// The landing step has no carry. It must still end on the new top,
-    /// even when the lift rose while the character was falling.
-    fn landing(
-        &self,
-        queries: &QueryPipeline,
-        body: &Body,
-        moved: Vector,
-        ground: Ground,
-    ) -> Option<Ground> {
-        let Some(deck) = Deck::at(queries, ground.collider) else {
-            return Some(ground);
-        };
-        let lift = deck.delta.y.max(0.0);
-        let above = moved + lift * Vector::Y;
-        let reach = ground.distance.max(0.0) + deck.delta.y.abs() + super::GROUND_REACH;
-        let mut found = deck.under(queries, body, above, self.skin(), reach)?;
-        found.distance -= lift;
-        Some(found)
     }
 }

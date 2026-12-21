@@ -3,6 +3,8 @@
 
 mod character;
 mod common;
+#[path = "character_platform/landing.rs"]
+mod landing;
 #[path = "character_platform/route.rs"]
 mod route;
 
@@ -181,7 +183,7 @@ fn jump_path(hz: usize, speed: Vec3, input: Vec3, ceiling: bool) -> Vec<Vec3> {
     walk(&mut rig.app, rig.rider, input);
     let mut flight = Vec::new();
     for i in 0..2 * hz {
-        if i == 0 || i == 5 {
+        if i == 0 || (i == 5 && speed != Vec3::ZERO) {
             jump(&mut rig.app, rig.rider);
         }
         let moved = rig.step(speed);
