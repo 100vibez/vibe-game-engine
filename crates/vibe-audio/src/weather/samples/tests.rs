@@ -157,6 +157,8 @@ fn req_audio_028_and_029_controls_share_buffer_and_glide_rules() {
         for _ in 0..24000 {
             a.frame().expect("voice stays");
         }
-        assert_eq!(a.frame(), Some([0.0; 2]), "{kind:?}");
+        for _ in 0..48000 {
+            assert_eq!(a.frame(), Some([0.0; 2]), "{kind:?}");
+        }
     }
 }

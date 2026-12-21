@@ -35,7 +35,7 @@ Run the offline mixer at 48 kHz. Unit tests in `crates/vibe-audio/src/synth/wate
 | 2 | `req_audio_027_water_sounds_once_per_hit`, `req_audio_027_a_2d_ball_splashes` (with `physics-2d`), `req_audio_027_unloaded_water_misses_the_hit_and_a_sensor_is_silent`; the existing impact tests exercise the shared loading and contact path |
 | 3 | `req_audio_027_bubbles_rise_and_decay`, `req_audio_027_noise_and_bubble_pitches_follow_size` (the attack, pitch and envelope separately) |
 | 4 | `req_audio_027_splash_follows_the_hit`, `req_audio_027_noise_and_bubble_pitches_follow_size`, `req_audio_027_static_pool_uses_the_striking_size`, `req_audio_027_moving_water_uses_its_own_collider_size` |
-| 5 | `req_audio_027_splash_follows_the_hit` compares strength and full peak for the seeded cases. `req_audio_027_splashes_share_the_impact_limit` checks the window, count and distance. `req_audio_027_a_splash_refused_by_music_never_starts_late` checks admission. REQ-AUDIO-014 covers the shared cutoff and rank path. |
+| 5 | `req_audio_027_splash_follows_the_hit` compares strength and full peak for the seeded cases. `req_audio_027_splashes_share_the_impact_limit` checks the window, count and distance. `req_audio_027_a_splash_refused_by_default_priority_never_starts_late` checks admission. REQ-AUDIO-014 covers the shared cutoff and rank path. |
 
 `req_audio_027_to_029_first_renders` in `crates/vibe-audio/src/synth/water/render.rs` writes offline WAV files for the comparison at seed 1, reference size 0.4 m and speeds 1 and 3 m/s, plus the 4 mm bubble. Run with `VIBE_WATER_EVIDENCE` set to the output directory. The listening comparison is a separate manual verification.
 

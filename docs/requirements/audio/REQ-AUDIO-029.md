@@ -33,7 +33,7 @@ The 48 kHz pre-placement model tests are in `crates/vibe-audio/src/synth/water/f
 | Criterion | Test |
 |---|---|
 | 1 | `req_audio_029_fire_bands_and_flicker`, `req_audio_029_lapping_and_hiss_bands` (isolated layer power and filter responses) |
-| 2 | `req_audio_029_crackles_cluster`, `req_audio_029_click_parameters` (counts at the two cluster extremes, pop proportion, click counts, lengths, gain and bands) |
+| 2 | `req_audio_029_crackles_cluster`, `req_audio_029_click_parameters`, `req_audio_029_fire_sides_have_independent_events` (counts at the two cluster extremes, pop proportion, click counts, lengths, gain and bands) |
 | 3 | `req_audio_029_size_and_seed` (sample-by-sample half-size and silence at zero) |
 | 4 | `req_audio_028_and_029_controls_share_buffer_and_glide_rules`, `req_audio_028_and_029_invalid_and_repeated_targets_keep_the_same_samples` |
 | 5 | `req_audio_029_fire_changes_in_place`, `req_audio_029_fire_obeys_the_limit` in `crates/vibe-audio/tests/water_fire.rs` |

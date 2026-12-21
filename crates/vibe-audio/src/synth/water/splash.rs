@@ -97,6 +97,17 @@ mod tests {
         );
         let restored: SurfaceSounds = serde_json::from_value(wire).expect("surface");
         assert_eq!(surface, restored);
+        let json = serde_json::json!({"impact":{"modes":"water","fundamental":210.0}});
+        let with_solid: SurfaceSounds = serde_json::from_value(json).expect("JSON surface");
+        let hit = Hit {
+            speed: 3.0,
+            size: 0.4,
+            seed: 1,
+        };
+        assert_eq!(
+            surface.impact.expect("water").render(hit, 48000),
+            with_solid.impact.expect("water").render(hit, 48000)
+        );
         let conflict = "[impact]\nmodes = 'water'\nfundamental = 210.0\n";
         assert_eq!(
             SurfaceSounds::parse(conflict)
@@ -145,7 +156,11 @@ mod tests {
         let peak = samples.iter().map(|s| s.abs()).fold(0.0, f32::max);
         assert!(samples.iter().all(|s| s.is_finite()));
         assert!(peak > 0.0 && peak < 0.89125 && samples.len() <= 48000);
-        assert_eq!(description.strength(hit), peak);
+        let strength = description.strength(hit);
+        assert!(
+            strength <= peak && strength >= peak * 0.891,
+            "{hit:?}: {strength} of {peak}"
+        );
         assert_eq!(
             crate::synth::ImpactVoice::new(description, hit, 48000).modes(),
             0

@@ -317,7 +317,7 @@ For the continuous water and fire models ([ADR-0163](../decisions/ADR-0163-water
 | Pour, full flow and fill | 26,957 | 86.3 % | 9.20 ms |
 | Fire, full size | 14,922 | 47.8 % | 5.09 ms |
 
-These are mean costs after subtracting the empty mixer, based on the median of five runs of two seconds of sound. Peak buffer time was not measured. Thirty-two full streams leave little headroom for the device callback; a game with many water emitters can use a smaller voice limit. The calculation of a splash's strength at contact is outside this device-thread measurement.
+These are mean costs after subtracting the empty mixer, based on the median of five runs of two seconds of sound. Peak buffer time was not measured. Thirty-two full streams use 95% of the buffer time on average, and thirty-two full pours use 86%. These loads risk device underruns or gaps in sound. A game with many water emitters can use a smaller voice limit. The calculation of a splash's strength at contact is outside this device-thread measurement.
 
 ## The systems
 
@@ -602,7 +602,7 @@ Each voice counts toward [the limit](#how-many-sounds-play-at-once) even at zero
 
 ## Water and fire
 
-A `.vsurface` file with `[impact]` and `modes = "water"` makes a splash at the contact. Set `size` to the reference size in metres and `volume` to its gain. A static pool uses the size of the collider that strikes it; the other side keeps its own impact. The splash shares the same contact window and sound limit as solid impacts.
+A `.vsurface` file with `[impact]` and `modes = "water"` makes a splash at the contact. Set `size` to the reference size in metres and `volume` to its gain. A static pool uses the size of the collider that strikes it; the other side keeps its own impact. The splash shares the same contact window and sound limit as solid impacts. Its strength is estimated from the first 50 ms at 48 kHz. A TOML water surface rejects solid fields with the offending line. Direct JSON deserialization accepts those fields but ignores them when sounding water.
 
 A game can add one of these components at an entity to play a placed sound:
 

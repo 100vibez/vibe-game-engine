@@ -201,6 +201,27 @@ mod tests {
         assert_eq!(b.frame(0.0), [0.0; 2]);
     }
     #[test]
+    fn req_audio_029_fire_sides_have_independent_events() {
+        let mut fire = Fire::new(1, 48000);
+        let mut starts = [Vec::new(), Vec::new()];
+        for frame in 0..48000 * 10 {
+            let survivors = fire.sides.each_ref().map(|side| {
+                side.clicks
+                    .iter()
+                    .filter(|click| click.remaining() > 1)
+                    .count()
+            });
+            fire.frame(1.0);
+            for (index, times) in starts.iter_mut().enumerate() {
+                if fire.sides[index].clicks.len() > survivors[index] {
+                    times.push(frame);
+                }
+            }
+        }
+        assert!(starts.iter().all(|times| !times.is_empty()));
+        assert_ne!(starts[0], starts[1]);
+    }
+    #[test]
     fn req_audio_029_fire_bands_and_flicker() {
         let mut side = Side::new(1, 48000);
         let mut energy = [0.0_f64; 3];

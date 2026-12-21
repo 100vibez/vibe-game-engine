@@ -55,13 +55,27 @@ fn req_audio_028_stream_fields() {
     assert!((below as f32 / 10000.0 - expected).abs() < 0.04);
     let mut half = Stream::new(1, 48000);
     let mut full = Stream::new(1, 48000);
-    for _ in 0..48000 {
-        let h = &mut half.0[0];
-        let f = &mut full.0[0];
-        assert_eq!(h.swell.next(), f.swell.next());
-        let low = 0.12 * h.bed.next() * 0.5;
-        let high = 0.12 * f.bed.next();
-        assert_eq!(low * 2.0, high);
+    let h = &mut half.0[0];
+    let f = &mut full.0[0];
+    // Suppress bubble arrivals to isolate the bed in the actual sample path.
+    h.field.rate = u32::MAX;
+    f.field.rate = u32::MAX;
+    for _ in 0..1000 {
+        assert_eq!(h.sample(0.5) * 2.0, f.sample(1.0));
+        assert!(h.field.bubbles.is_empty() && f.field.bubbles.is_empty());
+    }
+}
+
+#[test]
+fn req_audio_028_pour_noise_follows_flow() {
+    let mut half = Pour::new(1, 48000);
+    let mut full = Pour::new(1, 48000);
+    // Isolate the filtered noise from the bubble arrivals.
+    half.field.rate = u32::MAX;
+    full.field.rate = u32::MAX;
+    for _ in 0..1000 {
+        assert_eq!(half.frame(0.5, 0.5).map(|s| s * 2.0), full.frame(1.0, 0.5));
+        assert!(half.field.bubbles.is_empty() && full.field.bubbles.is_empty());
     }
 }
 

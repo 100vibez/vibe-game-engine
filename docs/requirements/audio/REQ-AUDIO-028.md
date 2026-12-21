@@ -36,7 +36,7 @@ Use the 48 kHz offline output. Unit tests in `crates/vibe-audio/src/synth/water/
 |---|---|
 | 1 | `req_audio_028_drip_intervals_and_bubbles` (measured intervals, mean, bubble percentage, burst and delay, and the change of rate partway through an interval) |
 | 2 | `req_audio_028_stream_fields`, `req_audio_028_stream_fields_mix_three_quarters_and_one_quarter`, `req_audio_028_bubble_rate_and_radius_distribution` |
-| 3 | `req_audio_028_pour_follows_fill`, `req_audio_028_pour_resonance_has_the_expected_peak`, `req_audio_028_bubble_rate_and_radius_distribution`; the six-second sweep is also in the seeded peak tests |
+| 3 | `req_audio_028_pour_follows_fill`, `req_audio_028_pour_noise_follows_flow`, `req_audio_028_pour_resonance_has_the_expected_peak`, `req_audio_028_bubble_rate_and_radius_distribution`; the six-second sweep is also in the seeded peak tests |
 | 4 | `req_audio_028_and_029_controls_share_buffer_and_glide_rules`, `req_audio_028_and_029_invalid_and_repeated_targets_keep_the_same_samples` |
 | 5 | `req_audio_028_water_changes_in_place`, `req_audio_028_water_obeys_the_limit` |
 | 6 | `req_audio_028_seed_and_peak` (the `water_seeds_*` tests cover seeds 1–20), `req_audio_028_new_seed_changes_event_times`, and the deterministic schedules of the control tests |

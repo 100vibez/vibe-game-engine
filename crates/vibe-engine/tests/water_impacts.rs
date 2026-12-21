@@ -46,18 +46,17 @@ fn setup(size: f32, limit: usize) -> (App, Entity, Entity) {
 
 #[test]
 fn req_audio_027_static_pool_uses_the_striking_size() {
-    for size in [0.1, 0.4, 1.6] {
+    for size in [0.05, 0.1, 0.4, 1.6, 3.0] {
         let (mut app, pool, object) = setup(size, 32);
         contact(&mut app, (pool, object), Vec3::X, 3.0);
         run(&mut app, 40);
         let heard = hits(&app);
         let splash = voice_of(&heard[0], pool).expect("water");
-        assert!((splash.sound.hit.size / size - 1.0).abs() < 1e-5);
+        let expected = size.clamp(0.1, 1.6);
+        assert!((splash.sound.hit.size / expected - 1.0).abs() < 1e-5);
         let samples = splash.sound.description.render(splash.sound.hit, RATE);
-        assert_eq!(
-            splash.sound.strength,
-            samples.iter().map(|s| s.abs()).fold(0.0, f32::max)
-        );
+        let peak = samples.iter().map(|s| s.abs()).fold(0.0, f32::max);
+        assert!(splash.sound.strength <= peak && splash.sound.strength >= peak * 0.891);
     }
 }
 
@@ -89,7 +88,7 @@ fn req_audio_027_splashes_share_the_impact_limit() {
 }
 
 #[test]
-fn req_audio_027_a_splash_refused_by_music_never_starts_late() {
+fn req_audio_027_a_splash_refused_by_default_priority_never_starts_late() {
     let files = Files::default();
     files.write(HUM, hum());
     let mut app = world_with_files(&files, Duration::from_millis(1), 1);
@@ -97,7 +96,8 @@ fn req_audio_027_a_splash_refused_by_music_never_starts_late() {
         AudioSource::new(HUM)
             .not_spatial()
             .looping()
-            .in_group(AudioGroup::Music),
+            .in_group(AudioGroup::Effects)
+            .with_priority(0),
     );
     let pool = floor(&mut app, Some(WATER));
     without_gravity(&mut app);
