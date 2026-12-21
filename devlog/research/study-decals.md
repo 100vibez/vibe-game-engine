@@ -126,10 +126,10 @@ formats and encodings of `gbuffer.wgsl`, and reads five 1K maps of Rock051 with 
 - **Trail.** In the engine itself (`decal_trail_scratch` on the same branch), with temporal
   anti-aliasing. A stand-in for the decal: the material of a block of still floor tiles changes at
   once, with no motion, which is what a decal does to the input of temporal anti-aliasing. The
-  fixture is given in [Appendix C](#c-the-trail-fixture).
+  fixture is given in [Appendix C](#appendix-c-the-trail-fixture).
 
-The corridor and its decal sets are given exactly in [Appendix A](#a-the-corridor-and-its-decals),
-the decal textures in [Appendix B](#b-the-decal-textures).
+The corridor and its decal sets are given exactly in [Appendix A](#appendix-a-the-corridor-and-its-decals),
+the decal textures in [Appendix B](#appendix-b-the-decal-textures).
 
 What the set-up does **not** cover: the engine's own surface shaders and their register use, the
 forward path (where B would run in two passes and does not fit the bindings), decals in the
