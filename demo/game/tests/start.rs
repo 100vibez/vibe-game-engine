@@ -117,7 +117,7 @@ fn req_scene_042_the_components_of_the_demo_are_read_from_its_scene() {
     assert_eq!(door.open_offset, Vec3::new(0.0, -3.05, 0.0));
     assert_eq!(door.speed, 2.0);
     let exit = world.get::<LevelExit>(entity("Exit")).expect("an exit");
-    assert_eq!(exit.scene, "Scenes/Room.vscene");
+    assert_eq!(exit.scene, "Scenes/Archive.vscene");
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn req_scene_015_the_scenes_of_the_demo_spawn_as_written() {
         .collect();
     files.sort();
 
-    assert_eq!(files.len(), 2, "{files:?}");
+    assert_eq!(files.len(), 3, "{files:?}");
     for file in &files {
         let scene = SceneDocument::load(file).expect("the scene is read");
         let mut world = World::new();

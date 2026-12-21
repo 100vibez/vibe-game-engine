@@ -15507,7 +15507,7 @@
           }
         },
         "LevelExit": {
-          "scene": "Scenes/Room.vscene"
+          "scene": "Scenes/Archive.vscene"
         }
       },
       "enabled": true

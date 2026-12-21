@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-015 |
 | Area | Demo |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/911#issuecomment-7897068969) |
 | Crates | `vibe-demo` |
 
@@ -54,10 +54,10 @@ So the player standing on one plate presses it as well as a box does. A level th
 
 | Criterion | Test or check |
 |---|---|
-| 1, 2, 3, 4 | `demo/game/tests/levels.rs` reads `Archive.vscene`: the door and its two plates, the boxes before the door and that none starts on a plate, the groups and colliders, and the heights of the walls and of the door frame. For criterion 2 it reads the door's offset and compares the door's collider with the doorway. For criterion 4 it computes, for each plate, the earliest step of contact with the doorway's near face and the step in which the door is blocked, from the player's controller and the door's speed and offset, and checks the order |
-| 5 | Tests `req_demo_015_one_box_does_not_open_the_way_*` in `demo/game/tests/pieces.rs`: the three approaches from each plate, driven with fixed steps. Each reads, in every step, whether the player's collider has entered the doorway and whether the door is blocked |
-| 6 | Test `req_demo_015_two_boxes_open_the_way` in `pieces.rs`, and the recording of [REQ-DEMO-016](REQ-DEMO-016.md), criterion 7 |
-| 7 | Test `req_demo_015_boxes_stay_on_the_plates` in `pieces.rs`, which releases a box on each plate and reads the plates for 10 s |
+| 1, 2, 3, 4 | `demo/game/tests/archive_plates/geometry.rs` reads `Archive.vscene`: the door and its two plates, the boxes before the door and that none starts on a plate, the groups and colliders, and the heights of the walls and of the door frame. For criterion 2 it reads the door's offset and compares the door's collider with the doorway. For criterion 4 it computes, for each plate, the earliest step of contact with the doorway's near face and the step in which the door is blocked, from the player's controller and the door's speed and offset, and checks the order |
+| 5 | Tests `req_demo_015_one_box_does_not_open_the_way_*` in `demo/game/tests/archive_plates.rs`: the three approaches from each plate, driven with fixed steps. Each reads, in every step, whether the player's collider has entered the doorway and whether the door is blocked |
+| 6 | Test `req_demo_015_two_boxes_open_the_way` in `archive_plates.rs`, and the recording of [REQ-DEMO-016](REQ-DEMO-016.md), criterion 7 |
+| 7 | Test `req_demo_015_boxes_stay_on_the_plates` in `archive_plates.rs`, which releases a box on each plate and reads the plates for 10 s |
 
 The checks marked "headless" run without a window, a GPU or fetched content: the plates, the boxes and the door have colliders of primitives.
 

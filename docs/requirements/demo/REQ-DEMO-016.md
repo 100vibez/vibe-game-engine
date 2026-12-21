@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-016 |
 | Area | Demo |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | [Issue #911](https://github.com/100vibez/vibe-game-engine/issues/911), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/4f6e0145925a126aaeb467b7a7a78d69dbe3bf0b/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/911#issuecomment-7897068969) |
 | Crates | `vibe-demo` |
 
@@ -27,7 +27,7 @@ Issue #911 is done when:
 - pictures before and after the power, from fixed views, are kept and compared, and looked at as a player sees them;
 - the time of a frame with every lamp on is measured on the M5 by the clock.
 
-What exists today:
+Starting point before #911:
 
 - The Courtyard's exit changes to `Scenes/Room.vscene`, and the Room's exit leads back to the Courtyard.
 - The Room has four point lights, a volume of probes and a reflection probe.
@@ -84,13 +84,13 @@ The checks marked "headless" run without a window, a GPU or fetched content. Tho
 | Criterion | Test or check |
 |---|---|
 | 1 | `demo/game/tests/levels.rs`, as for the other levels, checks the Archive's groups, sizes and content. `python3 scripts/fetch_demo_content.py --check-credits` passes. The pull request records the editor's commands used, and a check that opens the saved scene in the editor again and compares it |
-| 2 | `levels.rs` reads the material of the walls and floors of each room past the plates, and the models that it holds |
-| 3 | `levels.rs` reads the exits of the Courtyard and of the Archive, and checks that every way from the entrance to the exit passes the powered door. The route tests of REQ-DEMO-005 cover Restart level and Main menu once the Archive exists |
-| 4 | `levels.rs` counts the powered lamps of each kind that cast shadows, and the shadow maps that they need. It reads the chain of the route, finds each lamp's place, and checks the order of the lamps' steps against their places. The allocation of the maps is read in the test of the views of criterion 8 |
-| 5 | `levels.rs` reads the volume of probes and the rooms that it covers |
-| 6, 8 | `demo/game/tests/pictures.rs`, with the views `archive_rooms` and `archive_lever`, each before and after the power. The pull request records the captures from the running game and what was looked at |
-| 7 | `demo/game/tests/playthrough.rs`, with `demo/game/tests/recordings/archive.json`, made from the acts as `courtyard.json` is, with the ordered checks of criterion 7 |
-| 9 | Measured on the M5. The numbers go into the notes of this file |
+| 2 | `demo/game/tests/levels/archive.rs` reads the material of the walls and floors of each room past the plates, and the models that it holds |
+| 3 | `levels/archive.rs` reads the exits of the Courtyard and of the Archive, and checks that every way from the entrance to the exit passes the powered door. Restart level and Main menu still await the route tests of REQ-DEMO-005 (#909) |
+| 4 | `levels/archive.rs` counts the powered lamps of each kind that cast shadows, and the shadow maps that they need. It reads the chain of the route, finds each lamp's place, and checks the order of the lamps' steps against their places. `pictures/shadows.rs` checks the allocation using the renderer’s allocator and the active lights of each view |
+| 5 | `levels/archive.rs` reads the volume of probes and the rooms that it covers |
+| 6, 8 | `demo/game/tests/pictures.rs`, with the views `archive_rooms` and `archive_lever`, each before and after the power. The offscreen comparisons run in `pictures/archive.rs`. The running-game captures and inspection remain pending |
+| 7 | `demo/game/tests/archive.rs`, with `demo/game/tests/recordings/archive.json`, made from the acts as `courtyard.json` is, with the ordered checks of criterion 7 |
+| 9 | Pending the release run on M5 with `VIBE_MEASURE_ARCHIVE=1` and the ignored test `req_demo_016_measure_archive_frames` |
 
 ## Notes
 
@@ -98,7 +98,7 @@ The checks marked "headless" run without a window, a GPU or fetched content. Tho
 
 **The chain of the route.** The points are only marks for the order of the lamps and for the tests. They draw nothing, and the editor shows them as children in the Hierarchy.
 
-**The Room.** Whether `Room.vscene` stays a scene of its own, placed in the Archive as an instance, or its content moves into `Archive.vscene`, is chosen by the pull request that makes the Archive. That pull request also changes what names the Room: the lists of REQ-DEMO-003, the view `room` of `pictures.rs`, and the playthrough of the Courtyard, which ends in the Room. It coordinates this with #913, which keeps a picture of each level.
+**The Room.** The Archive contains the starting room directly. The original Room and its picture remain available separately. The Courtyard recording now reaches the Archive.
 
 **Names that #913 uses.** #913 refers to the views `archive_rooms` and `archive_lever` and to `recordings/archive.json`. The recording needs no fetched content, so that the recording of the whole game in #913 runs in CI.
 
