@@ -1,7 +1,9 @@
 //! Route real reports separately from reports delivered to gameplay.
 use crate::{InputLoads, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
 use vibe_core::ecs::{EventWriter, ResMut};
-use vibe_core::{Clock, FixedTime, KeyCode, MouseButton, TouchPhase, WindowReport, World};
+use vibe_core::{
+    Clock, CursorGrab, FixedTime, KeyCode, MouseButton, TouchPhase, WindowReport, World,
+};
 
 #[derive(Default)]
 struct Down {
@@ -78,6 +80,7 @@ impl Live {
         &mut self,
         loads: &mut InputLoads,
         playback: bool,
+        cursor: &mut CursorGrab,
         reports: &mut EventWriter<WindowReport>,
     ) {
         let mut loading = Vec::new();
@@ -86,6 +89,7 @@ impl Live {
                 continue;
             }
             if loads.waiting() {
+                cursor.note(&report);
                 loading.push(report);
             } else if !playback && self.game.accept(report) {
                 reports.send(report);
@@ -104,6 +108,7 @@ pub(crate) fn prepare(
     mut touches: ResMut<Touches>,
     mut fixed: ResMut<FixedTime>,
     mut clock: ResMut<Clock>,
+    mut cursor: ResMut<CursorGrab>,
     mut reports: EventWriter<WindowReport>,
 ) {
     let playing = player.steps();
@@ -143,6 +148,6 @@ pub(crate) fn prepare(
         *touches = Touches::default();
     }
     if loads.failure().is_none() {
-        live.deliver(loads, playing, &mut reports);
+        live.deliver(loads, playing, &mut cursor, &mut reports);
     }
 }

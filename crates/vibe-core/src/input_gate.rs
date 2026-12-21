@@ -64,6 +64,7 @@ impl InputGate {
 /// A route for live input after focus and capture checks, before playback
 /// suppresses the devices. Return true to keep the report out of gameplay.
 /// The input plugin uses this to serve a loading view (REQ-INPUT-020).
+#[doc(hidden)]
 pub struct InputRoute(pub fn(&mut World, WindowReport) -> bool);
 crate::resource!(InputRoute);
 

@@ -25,7 +25,7 @@ Version 2 adds `"version": 2` and a required `waits` array to the ordinary JSON 
 
 The input phase checks the wait before the clock runs. Set the frame length to zero while waiting. Save the previous fixed clock including its fraction of a step. Keep updates and drawing running. The game gates its own update logic on `loading_input()` and keeps presentation separate from gameplay spawns.
 
-The input plugin installs `InputRoute` in the core window gate. This callback takes live reports after focus and capture checks but before playback would drop them. It keeps them separate until the input phase knows who can receive them. A resize always goes through. The loading view reads its own reports. Gameplay sees only game steps. Clear the gameplay controls at the boundary without emitting release actions. Track physical downs separately until released.
+The input plugin installs `InputRoute` in the core window gate. Both this resource and `CursorGrab::note` are hidden interfaces between the two crates. While waiting, the plugin passes reports directly to the cursor so that focus loss and the release key still free it without sending events to gameplay. This callback takes live reports after focus and capture checks but before playback would drop them. It keeps them separate until the input phase knows who can receive them. A resize always goes through. The loading view reads its own reports. Gameplay sees only game steps. Clear the gameplay controls at the boundary without emitting release actions. Track physical downs separately until released.
 
 ## Consequences and verification
 

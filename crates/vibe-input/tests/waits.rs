@@ -391,3 +391,41 @@ fn req_input_020_controls_release_before_live_input() {
     app.update();
     assert!(!app.world().resource::<Keyboard>().just_released(KeyCode::W));
 }
+
+#[test]
+fn req_input_020_controls_loading_view_gives_the_cursor_back() {
+    use vibe_core::CursorGrab;
+    for release in [
+        vec![WindowReport::Focused(false), WindowReport::Focused(true)],
+        vec![key(KeyCode::Escape, true)],
+    ] {
+        let mut app = app();
+        let mut gate = InputGate::default();
+        let world = app.world_mut();
+        let mut grab = world.resource_mut::<CursorGrab>();
+        grab.set_release_key(Some(KeyCode::Escape));
+        assert!(grab.grab());
+        let mut recorder = world.resource_mut::<InputRecorder>();
+        recorder.start_with_loads();
+        let visit = recorder.loads().request("camp");
+        for &report in &release {
+            assert!(gate.admit(app.world_mut(), report));
+        }
+        app.update();
+        let world = app.world_mut();
+        assert!(!world.resource::<CursorGrab>().is_grabbed());
+        let mut recorder = world.resource_mut::<InputRecorder>();
+        assert_eq!(recorder.loads().loading_input(), Some(release.as_slice()));
+        recorder.loads().ready(&visit);
+        let motion = WindowReport::RawMotion { x: 5., y: 2. };
+        assert!(!gate.admit(world, motion));
+        app.update();
+        let world = app.world_mut();
+        assert!(world.resource_mut::<CursorGrab>().grab());
+        assert!(gate.admit(world, motion));
+        app.update();
+        let recording = app.world_mut().resource_mut::<InputRecorder>().stop();
+        assert!(recording.reports(0).is_empty());
+        assert_eq!(recording.reports(1), [motion]);
+    }
+}

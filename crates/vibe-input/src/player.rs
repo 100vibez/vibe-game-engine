@@ -196,7 +196,7 @@ struct Held {
 }
 
 impl Held {
-    fn note(&mut self, report: &WindowReport) {
+    fn note(&mut self, report: &WindowReport, with_loads: bool) {
         match *report {
             WindowReport::Key { key, pressed } => note_down(&mut self.keys, key, pressed),
             WindowReport::MouseButton { button, pressed } => {
@@ -208,7 +208,7 @@ impl Held {
                     self.touches.push((id, x, y));
                 }
             }
-            WindowReport::Focused(false) => *self = Self::default(),
+            WindowReport::Focused(false) if with_loads => *self = Self::default(),
             _ => {}
         }
     }
@@ -281,7 +281,7 @@ pub(crate) fn play_input(
         clock.set_frame(recording.step());
         fixed.set_step(recording.step());
         for report in recording.reports(player.played) {
-            player.held.note(report);
+            player.held.note(report, player.loads.enabled);
             reports.send(*report);
         }
         player.played += 1;

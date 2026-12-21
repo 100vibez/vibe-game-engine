@@ -301,16 +301,16 @@ The same recording gives the same run when the game is the same: its levels, its
 
 ### When loading takes a different number of frames
 
-Use [recording by game step](../requirements/input/REQ-INPUT-020.md) when input must resume at the first playable frame of a level. Choose one of these for a run.
+Use recording by game step ([REQ-INPUT-020](../requirements/input/REQ-INPUT-020.md)) when input must resume at the first playable frame of a level. Choose one of these for a run.
 
 - Record with `InputRecorder::start_with_loads()`. Take the recording with `stop()`.
 - Read it with `InputRecording::read_file(path)` and pass it to `InputPlayer::play_with_loads(recording)`. Ordinary playback refuses this format.
 
 Call `loads().request("camp")` on the recorder or player before the next step, even for an instant load. Keep the returned visit with that request. When every part of the level can accept input, call `loads().ready(&visit)`. For an error or Quit call `loads().fail(&visit, "cancelled")`. Check `loads().failure()` before checking for a successful end. An interrupted recording with a trailing wait cannot play.
 
-Keep updating the app. When `loads().loading_input()` gives `Some(reports)`, handle those reports in the loading view and skip gameplay updates. Fixed systems do not run on these frames. Put presentation objects outside the gameplay spawn sequence. A key held from the menu must be released before pressing it in the level. A windowless runner feeds live reports through `InputGate::admit`. Sending game events directly bypasses the window gate.
+Keep updating the app. When `loads().loading_input()` gives `Some(reports)`, handle those reports in the loading view and skip gameplay updates. Fixed systems do not run on these frames. Spawn the same set of presentation objects in the same order for each visit, whatever the length of the wait. Insert any resources they need before the first wait. Losing focus or pressing the release key still frees the cursor. A key held from the menu must be released before pressing it in the level. A windowless runner feeds live reports through `InputGate::admit`. Sending game events directly bypasses the window gate.
 
-See [ADR-0150](../decisions/ADR-0150-input-across-loads.md) for the version 2 fields.
+Version 2 saves the destination, visit number and next step for each wait ([ADR-0150](../decisions/ADR-0150-input-across-loads.md)).
 
 ## The fly camera
 
