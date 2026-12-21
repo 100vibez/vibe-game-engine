@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-297 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #1033, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1033#issuecomment-7897071343) |
 | Crates | `vibe-editor`, `vibe-audio` |
 
@@ -25,7 +25,9 @@ Duration helps compare files but cannot tell two similar cues apart. The author 
 
 ## Verification
 
-Planned `req_editor_297_*` tests in `crates/vibe-editor/tests/recording_preview.rs` with `egui_kittest` and controlled output:
+The `req_editor_297_*` tests in `crates/vibe-editor/src/shell/recording/tests.rs` use offline output. They check fresh and repeated keys, playback from the first frame, completion and Stop, a failed open and retry, and cancellation of pending starts. The selection test in `crates/vibe-editor/tests/assets/inspection.rs` also covers a recording replaced by a corrupt file.
+
+Full verification checklist (including follow-up checks):
 
 - For 1 count opens, starts and rendered frames for mono WAV and stereo Ogg. Check the first samples, natural end, Stop, held keys, visible focus and silence after stopping. Listen to both recordings on a host with output to check actual start, Stop and end.
 - For 2 exercise every cancellation during playback and with a delayed start, including a supported move once available. Check for no further preview frames and no restart on late completion or exit from game Play.
@@ -33,4 +35,4 @@ Planned `req_editor_297_*` tests in `crates/vibe-editor/tests/recording_preview.
 
 ## Notes
 
-REQ-EDITOR-292 covers file details. REQ-AUDIO-001 and REQ-AUDIO-005 describe game behavior. The Sound label on MP3 or FLAC promises no additional decoder here. Coordinate editor output design with #943 at G3. Computed sound and pattern music remain with #943 and #939. No output architecture is selected here.
+REQ-EDITOR-292 covers file details. REQ-AUDIO-001 and REQ-AUDIO-005 describe game behavior. The Sound label on MP3 or FLAC promises no additional decoder here. Coordinate editor output design with #943 at G3. Computed sound and pattern music remain with #943 and #939. ADR-0153 describes the recording output.

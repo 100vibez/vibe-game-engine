@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The tile of an image file in the Assets pane SHALL show a reduced picture of the image, prepared without holding up the interface; the tile of any other file SHALL show the icon of its kind on its card (REQ-EDITOR-131).
+The tile of an image file in the Assets pane SHALL show a reduced picture of the image, prepared without holding up the interface; except for models and scenes with a ready picture, the tile of any other file SHALL show the icon of its kind on its card (REQ-EDITOR-131).
 
 ## Rationale
 
@@ -21,7 +21,7 @@ A picture tells textures apart faster than a name. The old interface prepares th
 
 1. The tile of a `.png`, `.jpg` or `.jpeg` file shows its picture, fitted to the card, once it is ready; until then it shows the icon of its kind. The picture's accessible name is "Thumbnail of" and the file name.
 2. Pictures are decoded on a background thread, and at most eight are asked for in one frame. They are kept in the project's cache folder (`.vibe/Cache/thumbnails/`) and read from there while the image is unchanged.
-3. The tiles of scenes and other files show the icon of their kind; a folder shows a large folder icon. The tile of a model shows the icon of models until it has a picture (REQ-EDITOR-064).
+3. A scene shows its saved camera picture when ready (REQ-EDITOR-293) and its icon otherwise. Other files show the icon of their kind, except for ready model pictures, and a folder shows a large folder icon. The tile of a model shows the icon of models until it has a picture (REQ-EDITOR-064).
 4. Refresh reads the pictures again from the files.
 5. The picture of the pane with a thumbnail matches a stored snapshot.
 

@@ -2,6 +2,9 @@
 //! caret of its subfolders, a folder icon in the folder colour, open when expanded, and the
 //! folder's name. The folder the grid shows is selected.
 
+mod disclosure;
+
+use disclosure::Disclosure;
 use egui::{Align2, Rect, Role, Sense, Ui, WidgetInfo};
 
 use super::scan::Folder;
@@ -33,21 +36,36 @@ pub(super) fn show(ui: &mut Ui, content: &mut Content, actions: &mut Vec<Action>
         .auto_shrink(false)
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            row(ui, content, (&content.tree, 0), reveal, actions);
+            let mut disclosure = Disclosure::begin(ui);
+            row(
+                ui,
+                content,
+                (&content.tree, 0),
+                reveal,
+                actions,
+                &mut disclosure,
+            );
+            disclosure.show(ui);
         });
 }
 
-fn row(
+fn row<'a>(
     ui: &mut Ui,
     content: &Content,
-    (folder, depth): (&Folder, usize),
+    (folder, depth): (&'a Folder, usize),
     reveal: bool,
     actions: &mut Vec<Action>,
+    disclosure: &mut Disclosure<'a>,
 ) {
     let path = &folder.entry.path;
     let expanded = content.expanded.contains(path) && !folder.folders.is_empty();
     let size = egui::vec2(ui.available_width(), tokens::ROW_HEIGHT);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let (_, rect) = ui.allocate_space(size);
+    let response = ui.interact(
+        rect,
+        ui.make_persistent_id(("assets_row", path)),
+        Sense::click(),
+    );
     let selected = content.current == *path;
     let name = folder.entry.name.as_str();
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, name));
@@ -55,9 +73,13 @@ fn row(
     if selected && reveal {
         reveal_row(ui, rect, Reveal::Middle);
     }
+    if response.gained_focus() {
+        reveal_row(ui, rect, Reveal::Near);
+    }
     if ui.is_rect_visible(rect) {
         paint_row(ui, rect, &response, selected);
-        paint_folder(ui, rect, left, name, expanded);
+        let truncated = paint_folder(ui, rect, left, name, expanded);
+        disclosure.observe(&response, name, truncated);
     }
     let toggled = caret(ui, folder, expanded, egui::pos2(left, rect.top()));
     if toggled || (response.double_clicked() && !folder.folders.is_empty()) {
@@ -67,7 +89,7 @@ fn row(
     }
     if expanded {
         for child in &folder.folders {
-            row(ui, content, (child, depth + 1), reveal, actions);
+            row(ui, content, (child, depth + 1), reveal, actions, disclosure);
         }
     }
 }
@@ -82,10 +104,14 @@ fn paint_row(ui: &Ui, rect: Rect, response: &egui::Response, selected: bool) {
     } else if response.hovered() {
         painter.rect_filled(rect, 0, tokens::BG_HOVER);
     }
+    if response.has_focus() {
+        let ring = egui::Stroke::new(tokens::FOCUS_RING_WIDTH, tokens::ACCENT);
+        painter.rect_stroke(rect, 0, ring, egui::StrokeKind::Inside);
+    }
 }
 
 /// The folder icon, open when `expanded`, and the name, from `left` after the caret's column.
-fn paint_folder(ui: &Ui, rect: Rect, left: f32, name: &str, expanded: bool) {
+fn paint_folder(ui: &Ui, rect: Rect, left: f32, name: &str, expanded: bool) -> bool {
     let glyph = if expanded {
         icons::FOLDER_OPEN
     } else {
@@ -101,9 +127,11 @@ fn paint_folder(ui: &Ui, rect: Rect, left: f32, name: &str, expanded: bool) {
         egui::text::LayoutJob::simple_singleline(name.to_owned(), font, tokens::TEXT_PRIMARY);
     job.wrap = egui::text::TextWrapping::truncate_at_width(width);
     let galley = ui.painter().layout_job(job);
+    let truncated = width == 0.0 || galley.elided;
     let top = rect.center().y - galley.size().y / 2.0;
     ui.painter()
         .galley(egui::pos2(text_x, top), galley, tokens::TEXT_PRIMARY);
+    truncated
 }
 
 /// The caret that shows or hides the subfolders, at `min`. A folder with none gets its space
@@ -139,3 +167,6 @@ fn caret(ui: &mut Ui, folder: &Folder, expanded: bool, min: egui::Pos2) -> bool 
     );
     response.clicked()
 }
+
+#[cfg(test)]
+mod tests;

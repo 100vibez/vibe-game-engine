@@ -7,7 +7,10 @@
 //! it ([`look`], REQ-EDITOR-157). The Gizmos menu hides groups of them and sets the size of
 //! their icons (REQ-EDITOR-158). A marker is not part of the scene.
 
+mod chooser;
+mod layout;
 mod link;
+pub(in crate::shell) use chooser::Chooser;
 mod look;
 mod rule;
 
@@ -34,50 +37,131 @@ struct Marker {
     drawn: DrawnMarker,
     kind: Kind,
     selected: bool,
-    /// How far it is: the far ones are drawn first.
-    distance: f32,
+    depth: f32,
+    ordinal: usize,
     opacity: f32,
 }
 
-/// Draws the markers of the active scene, the far ones first, and lists them in `link`.
-/// `gizmo` is the centre of the gizmo, when one is shown: a marker on it is fainter.
-pub(super) fn paint(
-    painter: &egui::Painter,
-    view: &View,
-    session: &EditorSession,
-    link: &mut MarkerLink,
-    gizmo: Option<egui::Pos2>,
-) {
-    let mut markers = markers(view, session, link);
-    markers.sort_by(|a, b| b.distance.total_cmp(&a.distance));
-    link.drawn = markers.iter().map(|marker| marker.drawn).collect();
-    for mut marker in markers {
-        let on_gizmo = gizmo.is_some_and(|centre| {
-            centre.distance(marker.drawn.centre) <= marker.drawn.radius + OUTLINE
+/// Geometry shared by picking and painting within one frame.
+pub(super) struct Frame {
+    items: Vec<Marker>,
+    layout: layout::Layout,
+}
+
+impl Frame {
+    pub(super) fn new(
+        view: &View,
+        session: &EditorSession,
+        link: &mut MarkerLink,
+        controls: &[egui::Rect],
+    ) -> Self {
+        let mut items = markers(view, session, link);
+        items.sort_by(|a, b| {
+            a.depth
+                .total_cmp(&b.depth)
+                .then_with(|| b.ordinal.cmp(&a.ordinal))
+                .then_with(|| a.drawn.entity.cmp(&b.drawn.entity))
         });
-        if on_gizmo {
-            marker.opacity *= look::UNDER_GIZMO_OPACITY;
+        let layout = layout::Layout::new(&items, view, session, controls);
+        // Only painted discs participate in ADR-0101, still farthest first.
+        link.drawn = layout
+            .singles
+            .iter()
+            .rev()
+            .map(|&i| items[i].drawn)
+            .collect();
+        Self { items, layout }
+    }
+
+    pub(super) fn paint(&self, ui: &mut egui::Ui, pane: &egui::Response, session: &EditorSession) {
+        let painter = ui.painter_at(pane.rect);
+        for &i in self.layout.singles.iter().rev() {
+            paint_marker(&painter, &self.items[i]);
         }
-        paint_marker(painter, &marker);
+        for badge in &self.layout.badges {
+            badge.paint(ui, pane.id, &self.items, session);
+        }
+    }
+
+    pub(super) fn interact(
+        &self,
+        pane: &egui::Response,
+        session: &mut EditorSession,
+        state: &mut super::ViewportState,
+        allow_click: bool,
+    ) -> bool {
+        state.chooser.interact(
+            pane,
+            &self.items,
+            &self.layout.badges,
+            session,
+            allow_click,
+            &mut state.menu,
+        )
     }
 }
 
-/// The entities whose marker is under a point of the pane.
-pub(super) fn under(
-    point: egui::Pos2,
-    view: &View,
-    session: &EditorSession,
-    link: &MarkerLink,
-) -> Vec<Uuid> {
-    let markers = markers(view, session, link);
-    let hit = |marker: &&Marker| {
-        let reach = marker.drawn.radius + OUTLINE + SELECTION_RING;
-        marker.drawn.centre.distance(point) <= reach
-    };
-    markers
+impl layout::Badge {
+    fn id(&self, pane: egui::Id, items: &[Marker]) -> egui::Id {
+        pane.with(("marker_stack", items[self.members[0]].drawn.entity))
+    }
+
+    fn paint(&self, ui: &mut egui::Ui, pane: egui::Id, items: &[Marker], session: &EditorSession) {
+        use egui::{Color32, FontId, Role, StrokeKind, WidgetInfo};
+        let count = self.members.len();
+        let enabled = self
+            .members
+            .iter()
+            .any(|&i| session.is_selectable_in_viewport(items[i].drawn.entity));
+        let selected = self.members.iter().any(|&i| items[i].selected);
+        let id = self.id(pane, items);
+        let response = ui.interact(self.rect, id, egui::Sense::focusable_noninteractive());
+        let name = format!("{count} viewport markers");
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
+        let painter = ui.painter();
+        let edge = if selected {
+            SELECTION_COLOUR
+        } else {
+            Color32::WHITE
+        };
+        painter.rect(self.rect, 5.0, BG_BASE, (2.0, edge), StrokeKind::Inside);
+        if response.has_focus() {
+            painter.rect_stroke(
+                self.rect.shrink(3.0),
+                2.0,
+                (1.0, Color32::WHITE),
+                StrokeKind::Inside,
+            );
+        }
+        let text = if count > 99 {
+            "99+".to_owned()
+        } else {
+            count.to_string()
+        };
+        painter.text(
+            self.rect.center(),
+            egui::Align2::CENTER_CENTER,
+            text,
+            FontId::proportional(13.0),
+            Color32::WHITE,
+        );
+    }
+}
+
+/// Only the painted part of an isolated marker can be hit.
+pub(super) fn under(point: egui::Pos2, session: &EditorSession, link: &MarkerLink) -> Vec<Uuid> {
+    link.drawn
         .iter()
-        .filter(hit)
-        .map(|marker| marker.drawn.entity)
+        .filter(|m| {
+            let rings = (m.radius / look::RADIUS).max(0.75);
+            let extra = if session.selection().contains(&m.entity) {
+                SELECTION_RING
+            } else {
+                0.0
+            };
+            point.distance(m.centre) <= m.radius + (OUTLINE + extra) * rings
+        })
+        .map(|m| m.entity)
         .collect()
 }
 
@@ -92,7 +176,8 @@ fn markers(view: &View, session: &EditorSession, link: &MarkerLink) -> Vec<Marke
     let lineages = session.lineages();
     let selection = session.selection();
     let visible = session.visible_entities();
-    let marker = |entity: &Visible| {
+    let direction = view.ray(view.rect.center()).direction;
+    let marker = |(ordinal, entity): (usize, &Visible)| {
         let Look::Marker = entity.look else {
             return None;
         };
@@ -113,16 +198,21 @@ fn markers(view: &View, session: &EditorSession, link: &MarkerLink) -> Vec<Marke
             centre,
             radius: look::RADIUS * sized.scale * shown.size.factor(),
         };
-        let on_screen = view.rect.expand(drawn.radius).contains(centre);
-        (on_screen && opacity >= look::INVISIBLE).then(|| Marker {
+        let on_screen = overlaps(view.rect, &drawn);
+        (on_screen && sized.opacity >= look::INVISIBLE).then(|| Marker {
             drawn,
             kind,
             selected: selection.contains(&entity.id),
-            distance: (position - view.camera_position).length(),
+            ordinal,
+            depth: (position - view.camera_position).dot(direction),
             opacity,
         })
     };
-    visible.iter().filter_map(marker).collect()
+    visible.iter().enumerate().filter_map(marker).collect()
+}
+
+fn overlaps(rect: egui::Rect, disc: &DrawnMarker) -> bool {
+    rect.is_positive() && rect.distance_to_pos(disc.centre) < disc.radius
 }
 
 fn paint_marker(painter: &egui::Painter, marker: &Marker) {
@@ -131,7 +221,7 @@ fn paint_marker(painter: &egui::Painter, marker: &Marker) {
     let faded = |colour: egui::Color32| colour.gamma_multiply(marker.opacity);
     // The icon follows the disc; the rings stay thick enough to be seen.
     let scale = radius / look::RADIUS;
-    let rings = scale.max(0.75);
+    let rings = marker.rings();
     let (outline, ring) = (OUTLINE * rings, SELECTION_RING * rings);
     if marker.selected {
         let selection = faded(SELECTION_COLOUR);
@@ -147,3 +237,6 @@ fn paint_marker(painter: &egui::Painter, marker: &Marker) {
         faded(TEXT_ON_KIND),
     );
 }
+
+#[cfg(test)]
+mod tests;

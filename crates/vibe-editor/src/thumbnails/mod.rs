@@ -88,6 +88,7 @@ pub struct ThumbnailCache {
     mesh_queue: VecDeque<(PathBuf, Option<SourceVersion>)>,
     /// The background thread that reads mesh files; started with the first request.
     mesh_loader: Option<ModelLoader>,
+    rejected_models: HashSet<PathBuf>,
 }
 
 impl ThumbnailCache {
@@ -128,6 +129,7 @@ impl ThumbnailCache {
             mesh_renderer: None,
             mesh_queue: VecDeque::new(),
             mesh_loader: None,
+            rejected_models: HashSet::new(),
         }
     }
 
@@ -288,6 +290,8 @@ impl ThumbnailCache {
         self.textures.clear();
         self.pending.clear();
         self.mesh_queue.clear();
+        self.mesh_loader = None;
+        self.rejected_models.clear();
     }
 
     /// Clears the disk cache directory.

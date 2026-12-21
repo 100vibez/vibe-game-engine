@@ -60,11 +60,12 @@ fn req_editor_281_inspector_preserves_gate_and_unitless_vector_space() {
         session.set_selection(vec![id]);
         assert!(session.add_component(id, NewComponent::PointLight));
         let mut state = InspectorState::default();
+        let mut assets = crate::shell::assets::AssetsState::default();
         let mut h = Harness::builder()
             .with_context_setup(install_theme)
             .with_size(egui::vec2(width, 950.))
             .build_ui(|ui| {
-                show(ui, &mut session, &mut state);
+                show(ui, &mut session, &mut state, &mut assets);
             });
         h.run();
         let right = |label: &str| h.get_by_label(label).rect().right();

@@ -23,8 +23,34 @@ impl EntryResponse {
     }
 
     /// Turns what the user did to `entry` into actions.
-    pub(super) fn act(self, entry: &Entry, root: &Path, selected: bool, actions: &mut Vec<Action>) {
-        let response = self.response.on_hover_text(tooltip(entry, root));
+    pub(super) fn act(
+        self,
+        ui: &Ui,
+        entry: &Entry,
+        root: &Path,
+        selected: bool,
+        actions: &mut Vec<Action>,
+        reason: Option<&str>,
+    ) {
+        if self.response.has_focus() {
+            ui.painter().rect_stroke(
+                self.response.rect,
+                2.,
+                (2., crate::shell::theme::tokens::TEXT_PRIMARY),
+                egui::StrokeKind::Inside,
+            );
+        }
+        let mut tip = tooltip(entry, root);
+        if let Some(reason) = reason {
+            tip.push('\n');
+            tip.push_str(reason);
+        }
+        let response = self.response.on_hover_text(tip);
+        if response.has_focus() && !response.hovered() {
+            if let Some(reason) = reason {
+                response.show_tooltip_text(reason);
+            }
+        }
         let is_file = entry.kind != AssetKind::Folder;
         if response.double_clicked() {
             actions.push(Action::Open(entry.clone()));
@@ -57,6 +83,9 @@ pub(super) fn entry_response(ui: &Ui, rect: Rect, entry: &Entry, selected: bool)
     let id = ui.scope_id().with(("assets_entry", &entry.path));
     let response = ui.interact(rect, id, sense);
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, &entry.name));
+    if response.gained_focus() {
+        response.scroll_to_me(None);
+    }
     EntryResponse { response }
 }
 

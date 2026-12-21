@@ -179,7 +179,12 @@ enum Shown {
 }
 
 /// Draws the Inspector pane.
-pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut InspectorState) {
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    session: &mut EditorSession,
+    state: &mut InspectorState,
+    assets: &mut super::assets::AssetsState,
+) {
     state.text_drawn = false;
     let mut actions = Vec::new();
     let editable = session.scene_editable();
@@ -192,7 +197,11 @@ pub(super) fn show(ui: &mut egui::Ui, session: &mut EditorSession, state: &mut I
     ui.set_clip_rect(clip);
     match shown(session) {
         Shown::Nothing => empty::nothing_selected(&mut ui),
-        Shown::Asset(path) => empty::asset(&mut ui, &path),
+        Shown::Asset(path) => {
+            egui::ScrollArea::vertical().show(&mut ui, |ui| {
+                empty::asset(ui, &path, |ui| assets.inspect(ui, session));
+            });
+        }
         Shown::Entities(view) => {
             let mut fields = Fields::new(state, &mut actions, session, &view);
             // While the scene cannot be changed, during a Play that does not show the game
