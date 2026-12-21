@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#901) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | REQ-PHYS-030, REQ-PHYS-031. Issue #848, follows [ADR-0025](ADR-0025-character-controller.md), [ADR-0079](ADR-0079-physics-in-2d-beside-3d.md) and [ADR-0108](ADR-0108-colliders-from-tiles.md) |
 
