@@ -2,7 +2,7 @@
 //! scene, or showing why a scene did not load (REQ-DEMO-004, REQ-DEMO-005).
 //!
 //! The gameplay systems of the demo run only while it plays ([`Mode::plays`]), and the
-//! physics is held still in every other mode ([`hold_still`]). A pause therefore keeps the
+//! physics is held still in every other mode (`hold_still`). A pause therefore keeps the
 //! poses, velocities, held object, puzzle state and timers of the level, and a resume does
 //! not catch up on the paused time: the fixed steps of the pause are not replayed.
 
