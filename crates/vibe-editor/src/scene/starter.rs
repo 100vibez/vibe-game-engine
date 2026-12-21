@@ -80,12 +80,13 @@ pub fn add_daylight(document: &mut SceneDocument) {
         .build();
 }
 
-/// The material of the floor of a new scene: matte, of one grey, without a texture.
+/// The material of the floor of a new scene: matte grey with detail fixed to the surface.
 fn floor() -> Material {
     Material {
         base_color: Vec4::new(FLOOR_ALBEDO, FLOOR_ALBEDO, FLOOR_ALBEDO, 1.0),
         metallic: 0.0,
         roughness: 1.0,
+        texture_mapping: vibe_renderer::TextureMapping::Ground,
         ..Material::default()
     }
 }
@@ -141,6 +142,10 @@ mod tests {
         assert_eq!(material.base_color, Vec4::new(0.3, 0.3, 0.3, 1.0));
         assert_eq!((material.metallic, material.roughness), (0.0, 1.0));
         assert_eq!(material.base_color_texture, None);
+        assert_eq!(
+            material.texture_mapping,
+            vibe_renderer::TextureMapping::Ground
+        );
     }
 
     // REQ-EDITOR-097, criterion 6

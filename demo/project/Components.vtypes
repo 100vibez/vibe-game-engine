@@ -317,7 +317,8 @@
           "kind": "choice",
           "choices": [
             "Mesh",
-            "Box"
+            "Box",
+            "Ground"
           ]
         }
       },

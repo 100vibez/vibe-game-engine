@@ -410,6 +410,8 @@ fn req_editor_270_the_window_menu_shows_and_hides_the_pane() {
     assert!(harness.query_by_label("Sun Elevation").is_none());
 }
 
+mod physical_sky;
+
 #[test]
 fn req_editor_281_sun_and_unitless_exposure_end_together() {
     let dir = TempDir::new().expect("temp dir");

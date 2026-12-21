@@ -10,6 +10,16 @@ fn req_editor_281_environment_units_align_at_three_widths() {
         let dir = TempDir::new().expect("temp dir");
         let mut session = EditorSession::with_preferences_path(dir.path().join("prefs.json"));
         session.new_daylight_scene();
+        // Only a sky with a picture has a Rotation field.
+        let sky = session
+            .scene_environment()
+            .expect("environment")
+            .sky
+            .expect("sky");
+        let scene = session.active_document_mut().expect("scene");
+        let entity = scene.get_entity_mut(sky).expect("sky entity");
+        entity.components.get_mut("Skybox").expect("skybox").0["picture"] =
+            serde_json::json!(dir.path().join("sky.hdr"));
         let mut state = EnvironmentState::default();
         let mut h = Harness::builder()
             .with_context_setup(install_theme)

@@ -183,7 +183,8 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     let side = select(-1.0, 1.0, is_front);
     let curvature = curvature_spread(normalize(in.world_normal), model.texture_params.w);
 
-    var base_color = model.base_color;
+    let weight = ground_weight(in.uv);
+    var base_color = ground_colour(model.base_color, in.uv, model.texture_mapping.z, weight);
     if has_texture(flags, HAS_BASE_COLOR_TEXTURE) {
         base_color *= textureSampleBias(base_color_texture, base_color_sampler, in.uv, camera.camera_position.w);
     }
