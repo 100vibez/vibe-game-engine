@@ -7,7 +7,7 @@ use vibe_core::ecs::{EventWriter, ResMut};
 use vibe_core::{Clock, FixedTime, InputSource, KeyCode, MouseButton, TouchPhase, WindowReport};
 
 use crate::recorder::ClockFrames;
-use crate::{InputRecording, RecordingError};
+use crate::{InputLoads, InputRecording, RecordingError};
 
 /// Plays a recording of input in place of the devices of the window, one frame of the
 /// recording in each frame, and each frame one fixed step of the recording long.
@@ -42,45 +42,134 @@ pub struct InputPlayer {
     played: u64,
     ended: bool,
     /// The clock's frame length and the fixed step before the playing, while it holds them.
-    before: Option<(ClockFrames, Duration)>,
+    before: Option<(ClockFrames, Duration, InputSource)>,
     held: Held,
+    pub(crate) returning: Vec<WindowReport>,
+    loads: InputLoads,
 }
 vibe_core::resource!(InputPlayer);
 
 impl InputPlayer {
     /// Plays a recording from the next frame on. A recording that plays already is dropped.
+    /// For version 2 this refuses playback and sets [InputLoads::failure].
     pub fn play(&mut self, recording: InputRecording) {
+        self.begin(recording, false);
+    }
+
+    /// Play a version 2 recording. Declare each load through [Self::loads].
+    /// Check its failure as well as [Self::has_ended].
+    pub fn play_with_loads(&mut self, recording: InputRecording) {
+        self.begin(recording, true);
+    }
+
+    fn begin(&mut self, recording: InputRecording, loads: bool) {
+        self.stop();
+        self.returning.clear();
+        self.loads = InputLoads::default();
+        self.played = 0;
+        if loads != recording.waits.is_some() {
+            self.loads.reject("recording", "wrong playback mode");
+            return;
+        }
+        if let Err(reason) = recording.validate() {
+            self.loads.reject("recording", &reason);
+            return;
+        }
+        if loads {
+            self.loads = InputLoads::new();
+        }
         self.recording = Some(recording);
         self.starting = true;
-        self.played = 0;
-        self.ended = false;
     }
 
     /// Reads a recording from a file and plays it from the next frame on. When the file cannot
     /// be read, nothing changes and the reason is returned.
     pub fn play_file(&mut self, path: impl AsRef<Path>) -> Result<(), RecordingError> {
-        self.play(InputRecording::read_file(path)?);
+        let recording = InputRecording::read_file(path)?;
+        if recording.waits.is_some() {
+            return Err(RecordingError::Invalid(
+                "use play_with_loads for version 2".into(),
+            ));
+        }
+        self.play(recording);
         Ok(())
     }
 
     /// Ends the playing. From the next frame on, the input comes from the window again.
     pub fn stop(&mut self) {
+        if self.steps() {
+            self.loads.stop();
+        }
         self.recording = None;
         self.starting = false;
         self.ended = false;
     }
 
+    /// Requests, live loading controls and the reason for an interrupted run.
+    pub fn loads(&mut self) -> &mut InputLoads {
+        &mut self.loads
+    }
+
+    pub(crate) fn returning_to_window(&self) -> bool {
+        self.loads.was_started()
+            && !self.is_playing()
+            && matches!(self.before, Some((_, _, InputSource::Window)))
+    }
+
+    pub(crate) fn steps(&self) -> bool {
+        self.loads.enabled && self.is_playing()
+    }
+
+    pub(crate) fn prepare_loads(&mut self) -> &mut InputLoads {
+        let expected = self
+            .recording
+            .as_ref()
+            .and_then(|r| r.waits.as_ref())
+            .and_then(|waits| {
+                waits
+                    .binary_search_by_key(&self.played, |w| w.step)
+                    .ok()
+                    .map(|i| &waits[i])
+            });
+        self.loads.check(expected);
+        if expected.is_some() {
+            self.held = Held::default();
+        }
+        &mut self.loads
+    }
+
+    fn restore(
+        &mut self,
+        reports: &mut EventWriter<WindowReport>,
+        clock: &mut Clock,
+        fixed: &mut FixedTime,
+        source: &mut InputSource,
+    ) {
+        if let Some((frame, step, prior_source)) = self.before.take() {
+            for report in self.held.release() {
+                reports.send(report);
+            }
+            // Fresh presses follow the releases, even for the same key.
+            for report in self.returning.drain(..) {
+                reports.send(report);
+            }
+            frame.put_back(clock);
+            fixed.set_step(step);
+            *source = prior_source;
+        }
+    }
+
     /// Whether a recording plays: from [`Self::play`] until it has ended or [`Self::stop`].
     #[must_use]
     pub fn is_playing(&self) -> bool {
-        self.recording.is_some() && !self.ended
+        self.recording.is_some() && !self.ended && self.loads.failure().is_none()
     }
 
     /// Whether the recording has ended: true from the frame that plays its last frame, also
     /// for the systems of that frame, until the next `play` or `stop`.
     #[must_use]
     pub fn has_ended(&self) -> bool {
-        self.ended
+        self.ended && self.loads.failure().is_none()
     }
 
     /// The number of frames of the recording that were played.
@@ -107,7 +196,7 @@ struct Held {
 }
 
 impl Held {
-    fn note(&mut self, report: &WindowReport) {
+    fn note(&mut self, report: &WindowReport, with_loads: bool) {
         match *report {
             WindowReport::Key { key, pressed } => note_down(&mut self.keys, key, pressed),
             WindowReport::MouseButton { button, pressed } => {
@@ -119,6 +208,7 @@ impl Held {
                     self.touches.push((id, x, y));
                 }
             }
+            WindowReport::Focused(false) if with_loads => *self = Self::default(),
             _ => {}
         }
     }
@@ -173,28 +263,31 @@ pub(crate) fn play_input(
         }
         player
             .before
-            .get_or_insert((ClockFrames::of(&clock), fixed.step()));
+            .get_or_insert((ClockFrames::of(&clock), fixed.step(), *source));
         *source = InputSource::Recording;
     }
-    let Some(recording) = player.recording.as_ref().filter(|_| !player.ended) else {
-        if let Some((frame, step)) = player.before.take() {
-            for report in player.held.release() {
-                reports.send(report);
-            }
-            frame.put_back(&mut clock);
-            fixed.set_step(step);
-            *source = InputSource::Window;
-        }
+    let Some(recording) = player.recording.as_ref().filter(|_| player.is_playing()) else {
+        player.restore(&mut reports, &mut clock, &mut fixed, &mut source);
         return;
     };
     if player.played < recording.frame_count() {
+        if player.loads.enabled {
+            if player.loads.waiting() {
+                clock.set_frame(Duration::ZERO);
+                return;
+            }
+            player.loads.advance();
+        }
         clock.set_frame(recording.step());
         fixed.set_step(recording.step());
         for report in recording.reports(player.played) {
-            player.held.note(report);
+            player.held.note(report, player.loads.enabled);
             reports.send(*report);
         }
         player.played += 1;
     }
     player.ended = player.played >= recording.frame_count();
+    if player.ended {
+        player.loads.finish();
+    }
 }

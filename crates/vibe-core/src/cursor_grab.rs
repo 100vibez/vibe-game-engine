@@ -95,7 +95,9 @@ impl CursorGrab {
     }
 
     /// Follows one thing that the window reported: the focus, and the release key.
-    pub(crate) fn note(&mut self, report: &WindowReport) {
+    /// Also used by the input plugin for reports confined to the loading view.
+    #[doc(hidden)]
+    pub fn note(&mut self, report: &WindowReport) {
         match *report {
             WindowReport::Focused(focused) => {
                 self.focused = focused;

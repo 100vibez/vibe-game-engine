@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 use std::{fmt, fs, io};
 
+use crate::loads::Wait;
 use serde::{Deserialize, Serialize};
 use vibe_core::{KeyCode, MouseButton, TouchPhase, WindowReport};
 
@@ -17,6 +18,7 @@ use vibe_core::{KeyCode, MouseButton, TouchPhase, WindowReport};
 /// plays one. Frames are numbered from 0.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InputRecording {
+    pub(crate) waits: Option<Vec<Wait>>,
     step: Duration,
     frame_count: u64,
     /// The frames that have input, in the order of their numbers.
@@ -27,6 +29,7 @@ impl InputRecording {
     /// A recording of no frames, with frames of `step`.
     pub(crate) fn new(step: Duration) -> Self {
         Self {
+            waits: None,
             step,
             frame_count: 0,
             frames: Vec::new(),
@@ -60,6 +63,13 @@ impl InputRecording {
         self.frames
             .binary_search_by_key(&frame, |(number, _)| *number)
             .map_or(&[], |index| self.frames[index].1.as_slice())
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        if let Some(waits) = &self.waits {
+            crate::loads::validate(waits, self.frame_count)?;
+        }
+        Ok(())
     }
 
     /// Reads a recording from the text of its file:
@@ -97,6 +107,10 @@ impl InputRecording {
             "{{\n  \"step_nanos\": {step},\n  \"frame_count\": {},\n  \"frames\": [",
             self.frame_count
         );
+        if let Some(waits) = &self.waits {
+            let data = serde_json::to_string(waits).expect("waits contain names and integers");
+            text.insert_str(2, &format!("  \"version\": 2,\n  \"waits\": {data},\n"));
+        }
         for (index, (frame, reports)) in self.frames.iter().enumerate() {
             let line = FrameFile {
                 frame: *frame,
@@ -168,9 +182,19 @@ impl std::error::Error for RecordingError {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RecordingFile {
+    #[serde(default, deserialize_with = "present")]
+    version: Option<u32>,
+    #[serde(default, deserialize_with = "present")]
+    waits: Option<Vec<Wait>>,
     step_nanos: u64,
     frame_count: u64,
     frames: Vec<FrameFile>,
+}
+
+fn present<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
 }
 
 impl RecordingFile {
@@ -197,7 +221,13 @@ impl RecordingFile {
                 frames.push((frame.frame, reports));
             }
         }
+        match (&self.version, &self.waits) {
+            (None, None) => {}
+            (Some(2), Some(waits)) => crate::loads::validate(waits, self.frame_count)?,
+            _ => return Err("unknown version or missing waits or version".into()),
+        }
         Ok(InputRecording {
+            waits: self.waits,
             step: Duration::from_nanos(self.step_nanos),
             frame_count: self.frame_count,
             frames,
