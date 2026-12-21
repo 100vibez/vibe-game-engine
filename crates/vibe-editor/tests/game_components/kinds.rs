@@ -192,3 +192,60 @@ fn req_editor_074_the_text_components_of_the_engine_have_the_same_fields() {
     assert_eq!(text.look.color[1], 0.5);
     assert_eq!(text.look.size, 48.0);
 }
+
+fn enter_colour(h: &mut Shell, name: &str, value: &str) {
+    h.get_by_label(name).click();
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.get_by_label(name).type_text(value);
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
+#[test]
+fn req_editor_283_hex_bytes_and_linear_share_one_edit() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut h = shell_with_door(&dir);
+    let steps = undo_count(&h);
+    click(&mut h, "Door Tint picker");
+    enter_colour(&mut h, "Hex", "80808080");
+    let tint = door_of_game(&h).tint;
+    assert!((tint[0] - 0.215_861).abs() < 0.000_001);
+    assert!((tint[3] - 0.501_961).abs() < 0.000_001);
+    enter_colour(&mut h, "sRGB G", "255");
+    enter_colour(&mut h, "Linear A", "0");
+    assert_eq!(door_of_game(&h).tint, [tint[0], 1.0, tint[2], 0.0]);
+    assert_eq!(value(&h, "Hex"), "#80FF8000");
+    enter_colour(&mut h, "Hex", "FF0000");
+    assert_eq!(door_of_game(&h).tint, [1.0, 0.0, 0.0, 0.0]);
+    assert_eq!(undo_count(&h), steps + 1);
+}
+
+#[test]
+fn req_editor_283_invalid_rgb_stays_open_and_escape_cancels() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut h = shell_with_door(&dir);
+    let steps = undo_count(&h);
+    click(&mut h, "Door Look Color picker");
+    enter_colour(&mut h, "Hex", "#FF0000FF");
+    h.get_by_label("Use six hex digits.");
+    h.key_press(egui::Key::Escape);
+    h.run();
+    assert_eq!(undo_count(&h), steps);
+    assert_eq!(door_of_game(&h).look.color, [0.5; 3]);
+}
+
+#[test]
+fn req_editor_283_visual_choice_preserves_hidden_alpha() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut h = shell_with_door(&dir);
+    click(&mut h, "Door Tint picker");
+    enter_colour(&mut h, "Hex", "#FF000000");
+    h.get_by_label("Saturation and brightness").click();
+    h.run();
+    let tint = door_of_game(&h).tint;
+    assert_eq!(tint[3], 0.);
+    assert!(tint[0] > 0. && tint[0] < 1.);
+    assert!(tint[1] > 0.);
+}

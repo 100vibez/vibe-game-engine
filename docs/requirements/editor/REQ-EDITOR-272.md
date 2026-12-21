@@ -26,7 +26,7 @@ Every number field dragged by a fixed amount, 0.1 per point for the numbers of a
 5. A field whose unit is degrees changes by 0.5° per point (the rotation of the transform too), one in radians by as much, and one in EV100 by 0.05 per point. A part of a colour and a restitution, from 0 to 1, change by 0.01 per point.
 6. The fields of a vector or of a list of numbers drag by the size of their largest number: Y of a position of (100, 0, 0) changes by 1 m per point. The letter of an axis and the name of a row drag their number as its field does.
 7. While Shift alone is held a drag is ten times slower; while Ctrl alone (⌘ on macOS) is held, ten times faster; with both, as with neither.
-8. Typing a number, and the decimals shown (REQ-EDITOR-216), are as before.
+8. Typing and display precision follow REQ-EDITOR-216 and REQ-EDITOR-281. A drag starts at the stored value regardless of the rounded display.
 
 ## Verification
 
@@ -37,7 +37,7 @@ Every number field dragged by a fixed amount, 0.1 per point for the numbers of a
 | 2, 3 | `req_editor_272_zero_and_negative_values` |
 | 6, 7 | `req_editor_272_the_fields_of_a_vector_drag_by_the_largest` and `req_editor_272_shift_is_slower_and_ctrl_faster` |
 | 4 | `req_editor_121_dragging_the_name_drags_the_number` in `crates/vibe-editor/tests/inspector/grid.rs` |
-| 8 | The tests of REQ-EDITOR-013 and REQ-EDITOR-216, which are unchanged |
+| 8 | The tests of REQ-EDITOR-013, REQ-EDITOR-216 and REQ-EDITOR-281 |
 
 ## Notes
 

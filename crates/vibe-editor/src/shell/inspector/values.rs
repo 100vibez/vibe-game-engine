@@ -41,13 +41,21 @@ impl Component<'_> {
                 kinds::asset(fields, ui, &name, value, extensions, mixed)
             }
             (Some(FieldKind::Vector), Some(items)) => {
-                let spec = NumberSpec::new(self.rate(path, false));
+                let mut spec = NumberSpec::new(self.rate(path, false));
+                spec.has_unit = self.kind.and_then(|k| k.unit_of(&path.join("."))).is_some();
                 vector(fields, ui, &name, &items, &spec, &elements(items.len()))
             }
             (Some(FieldKind::Colour), Some(items)) => {
-                let (parts, drag) =
-                    axes::colour(fields, ui, &name, &items, &elements(items.len()))?;
-                Some((numbers_value(parts), drag))
+                let edit = axes::colour(
+                    fields,
+                    ui,
+                    &name,
+                    &items,
+                    &elements(items.len()),
+                    self.outside_bytes(path),
+                )?;
+                self.set_colour(fields, path, edit);
+                None
             }
             (Some(FieldKind::Numbers), Some(items)) => {
                 let whole = kinds::is_whole(value);
@@ -90,6 +98,7 @@ impl Component<'_> {
                 let numbers: Vec<f64> = items.iter().filter_map(Value::as_f64).collect();
                 let whole = items.iter().all(|item| item.is_i64() || item.is_u64());
                 let mut spec = NumberSpec::new(self.rate(path, whole));
+                spec.has_unit = self.kind.and_then(|k| k.unit_of(&path.join("."))).is_some();
                 if whole {
                     spec.decimals = Some(0);
                 }
@@ -154,16 +163,18 @@ pub(super) fn with_unit<R>(
     unit: &str,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
-    let font = egui::FontId::proportional(theme::BODY_SIZE);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(unit.to_owned(), font, tokens::TEXT_SECONDARY);
-    let width = (ui.available_width() - galley.size().x - tokens::SPACE_6).max(0.0);
+    // Independent of the visible rows, even while filtering or scrolling.
+    let width = ui.available_width() - 38.0 - tokens::SPACE_6;
     let layout = egui::Layout::left_to_right(egui::Align::Center);
-    let size = egui::vec2(width, tokens::ROW_HEIGHT);
+    let size = egui::vec2(width.max(0.0), tokens::ROW_HEIGHT);
     let inner = ui.allocate_ui_with_layout(size, layout, add).inner;
-    ui.add_space(tokens::SPACE_6 - ui.spacing().item_spacing.x);
-    ui.label(egui::RichText::new(unit).color(tokens::TEXT_SECONDARY));
+    if !unit.is_empty() {
+        ui.add_space(tokens::SPACE_6 - ui.spacing().item_spacing.x);
+        let text = egui::RichText::new(unit)
+            .size(theme::BODY_SIZE)
+            .color(tokens::TEXT_SECONDARY);
+        ui.add(egui::Label::new(text).truncate());
+    }
     inner
 }
 

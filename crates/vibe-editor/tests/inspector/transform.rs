@@ -96,7 +96,7 @@ fn req_editor_216_numbers_show_two_decimals_at_the_left() {
     assert_eq!(row_values(&harness, "Rotation"), ["0.00", "0.00", "0.00"]);
     assert_eq!(row_values(&harness, "Scale"), ["1.00", "1.00", "1.00"]);
 
-    // A narrow pane gives up a decimal for the whole row, and keeps one.
+    // A narrow pane gives up a decimal for the whole row, and uses an ellipsis where even the integer cannot fit.
     harness.set_size(egui::vec2(700.0, 900.0));
     harness.run();
     let narrow = row_values(&harness, "Position");
@@ -107,7 +107,7 @@ fn req_editor_216_numbers_show_two_decimals_at_the_left() {
             .all(|text| decimals(text) == decimals(&narrow[0])),
         "{narrow:?}"
     );
-    assert!(decimals(&narrow[0]) >= 1, "{narrow:?}");
+    assert_eq!(narrow, ["0", "2", "…"]);
 
     let dir = TempDir::new().expect("temp dir");
     let mut harness = shell(&dir, &["Crate"]);
@@ -124,4 +124,26 @@ fn req_editor_216_numbers_show_two_decimals_at_the_left() {
     assert_eq!(super::value(&harness, "Position X"), "1.23456");
     harness.key_press(egui::Key::Escape);
     harness.run();
+}
+
+#[test]
+fn req_editor_281_focus_and_cancel_preserve_more_than_six_places() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut h = shell(&dir, &["Crate"]);
+    let id = super::id(&h.state().session, "Crate");
+    let mut t = entity(&h, "Crate").transform.clone();
+    t.position.x = 0.123_456_78;
+    assert!(h
+        .state_mut()
+        .session
+        .set_entity_transform(id, t.clone(), None));
+    h.run();
+    let count = undo_count(&h);
+    h.get_by_label("Position X").click();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    super::type_into_number(&mut h, "Position X", "8888", egui::Key::Escape);
+    assert_eq!(entity(&h, "Crate").transform.position.x, t.position.x);
+    assert_eq!(undo_count(&h), count);
 }

@@ -172,7 +172,7 @@ The picture fills the pane; the controls float over it in rounded groups of `bg.
 - **Sections**, one per component, the Transform first: a header bar of 28 points in `bg.raised` with a caret, the component's icon in its colour, its name in Section style, and at the right a menu (Reset, Copy, Paste values, Remove, Move up and down). A changed value shows a dot at the left of its label; the menu of a property resets it.
 - **Property grid:** labels in a column of the same width in every section (114 points, resizable for the whole pane), in `text.secondary`, written as words ("Half Extents", not "half_extents"); the field fills the rest. Dragging the label changes a number like dragging the field.
 - **Vectors:** three fields of equal width, each with its axis letter on a strip of the axis colour at its left. Every vector of every component looks the same.
-- **Colours:** a swatch that opens a picker (wheel, sliders, hex, alpha), and the four numbers in one row; never a second line.
+- **Colours:** a swatch that opens a picker (hue strip, saturation and brightness, hex, bytes and linear values), and three or four numbers in one row; never a second line.
 - **Choices** are drop-downs with a caret icon; **assets** are a field with the asset's icon and name, a button to pick and a drop target.
 - **Add Component** at the bottom, a full-width button that opens a searchable list grouped by origin (the engine's, the game's).
 - **Search properties** in the pane's header when the entity has more than one section.

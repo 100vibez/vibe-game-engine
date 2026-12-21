@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-283 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #1034, third editor review, `docs/editor/design.md` (Inspector), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1034#issuecomment-7897070424) |
 | Crates | `vibe-editor` |
 
@@ -28,15 +28,13 @@ A colour copied from a design often comes as hex. The existing swatch in `crates
 
 ## Verification
 
-Planned tests in `crates/vibe-editor` with the prefix `req_editor_283_`:
+Tests named `req_editor_283_*` in `crates/vibe-editor`:
 
-- Criteria 1–3. In `tests/game_components/kinds.rs` open the swatches of the test game's RGB and RGBA fields. Enter each format and check both stored and displayed values, invalid input and cancellation. In `src/shell/inspector/axes.rs` check black, white, both sides of the sRGB breakpoint, the examples above and all 256 byte round trips per channel.
-- Criteria 4–6. In `tests/inspector/grid.rs`, `tests/inspector/several.rs` and `tests/environment/colour_picker.rs`, use a red tint at alpha 1 → 0 → 1 across save and reopen, a sprite with red above one, two different alphas and a sun. Compare untouched channels exactly after changing only green in byte mode and only alpha in linear mode. Check unchanged precision, mixed edits, repeated changes in one opening, undo depth, undo, redo, save and reopen, and unchanged values on invalid entry. In `tests/play_game/live_settings.rs` check a fog colour change in Play.
+- Criteria 1–3. `tests/game_components/kinds.rs` exercises the RGB and RGBA pickers, including rejection, Escape and visual selection. `src/shell/inspector/colour.rs` checks the transfer function, all 256 byte round trips, unchanged values and invalid submissions.
+- Criteria 4–6. `tests/inspector/several.rs` covers HDR, transparent red across save and reopen, mixed alpha, channel changes and grouped undo and redo. `tests/play_game/live_settings.rs` checks that changing fog colour reaches Play.
 
 ## Notes
 
 The maintainer accepted the sRGB convention for game-defined colours and the out-of-range policy as written. Keep the RGB values when alpha is zero.
 
-Keep REQ-EDITOR-074 criterion 3 and REQ-EDITOR-121 criterion 4. Before implementation, correct the picker inspection path in REQ-EDITOR-074 from `crates/vibe-editor/src/shell/inspector/kinds.rs` to `crates/vibe-editor/src/shell/inspector/axes.rs`. Its test path `crates/vibe-editor/tests/game_components/kinds.rs` remains valid. Existing inline channel fields still clamp input as tested by `req_editor_074_a_colour_has_a_picker_and_parts_from_0_to_1`. No scene format or renderer change is proposed.
-
-The current swatch converts to premultiplied RGBA and back in `axes.rs` (lines 221 and 251 at `7e714a48`). At zero alpha the product alone cannot recover the original RGB. The design stage must address this risk and avoid rounding untouched channels.
+The swatch in `crates/vibe-editor/src/shell/inspector/axes.rs` opens the picker in `colour.rs`. Only explicitly submitted channels are written. The inline fields still clamp input as in REQ-EDITOR-074.

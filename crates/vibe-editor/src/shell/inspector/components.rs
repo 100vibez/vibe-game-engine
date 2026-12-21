@@ -273,7 +273,9 @@ impl Component<'_> {
         }
         let unit = self.kind.and_then(|kind| kind.unit_of(&joined));
         // A unit that the name says already is not said twice: "EV100".
-        let unit = unit.filter(|unit| *unit != label);
+        let unit = unit
+            .filter(|unit| *unit != label)
+            .or_else(|| value.is_number().then_some(""));
         let top = path.len() == 1;
         let changed = top && self.is_changed(path[0]);
         let shown = fields.row(ui, label, changed, |fields, ui| match unit {
@@ -329,6 +331,56 @@ impl Component<'_> {
         self.replace(fields, data, drag);
     }
 
+    /// A byte value cannot describe the selection if any entity is outside its range.
+    pub(super) fn outside_bytes(&self, path: &[&str]) -> bool {
+        self.view.entities.iter().any(|e| {
+            let Some(data) = e.components.get(self.name) else {
+                return false;
+            };
+            path.iter()
+                .try_fold(data.as_json(), |data, k| data.get(*k))
+                .and_then(Value::as_array)
+                .is_some_and(|parts| {
+                    parts
+                        .iter()
+                        .filter_map(Value::as_f64)
+                        .any(|p| !(0.0..=1.0).contains(&p))
+                })
+        })
+    }
+
+    /// A mixed colour can be set to the first entity's colour. Use the submitted
+    /// channels, not a diff against that entity, to patch every selected entity.
+    pub(super) fn set_colour(
+        &self,
+        fields: &mut Fields<'_>,
+        path: &[&str],
+        edit: super::colour::Edit,
+    ) {
+        let drag = edit.drag;
+        if fields.one().is_some() {
+            self.set_at(fields, path, Value::from(edit.parts), drag);
+            return;
+        }
+        let places = edit
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| edit.changed[*i])
+            .map(|(i, v)| {
+                let mut keys: Vec<_> = path.iter().map(|k| k.to_string()).collect();
+                keys.push(i.to_string());
+                (keys, Value::from(*v))
+            })
+            .collect();
+        fields.actions.push(Action::PatchComponent {
+            entities: fields.targets.clone(),
+            component: self.name.to_string(),
+            places,
+            drag,
+        });
+    }
+
     /// The field `key` of the component of each entity shown, or `None` where the data
     /// leaves it out.
     pub(super) fn each<'b>(&'b self, key: &'b str) -> impl Iterator<Item = Option<&'b Value>> {
@@ -382,8 +434,7 @@ impl Component<'_> {
             None => Action::PatchComponent {
                 entities: fields.targets.clone(),
                 component,
-                before: self.data.as_json().clone(),
-                after: data,
+                places: super::patch::changes(self.data.as_json(), &data),
                 drag,
             },
         };

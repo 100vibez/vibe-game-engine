@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::commands::EntityValues;
 use crate::session::EditorSession;
 
-use super::patch::{changes, set_at};
+use super::patch::set_at;
 use super::transform::{degrees_from_rotation, rotation_from_degrees};
 use super::{Action, Part, TextTarget};
 
@@ -57,11 +57,9 @@ fn apply_to_components(action: Action, session: &mut EditorSession) {
         Action::PatchComponent {
             entities,
             component,
-            before,
-            after,
+            places,
             drag,
         } => {
-            let places = changes(&before, &after);
             let describe = format!("Change {component} of {}", count(&entities));
             session.set_values_of_entities(&entities, drag, &describe, |values| {
                 for (place, value) in &places {
