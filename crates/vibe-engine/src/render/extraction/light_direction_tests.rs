@@ -65,3 +65,24 @@ fn lights_without_rotation_point_down_by_default() {
         assert_close(light.direction, Vec3::NEG_Y);
     }
 }
+
+#[test]
+fn req_editor_288_ambient_keeps_the_fallback_but_a_local_light_removes_it() {
+    let mut world = World::new();
+    world.insert_resource(AmbientLight::default());
+    let lights = build_lighting(&collect_lights(&mut world));
+    assert_eq!(lights.uniform.num_directional, 1);
+    let (_, lux) = lights.sun().expect("fallback");
+    assert!((lux - std::f32::consts::PI).abs() < 1e-5);
+    for spot in [false, true] {
+        let mut world = World::new();
+        if spot {
+            world.spawn((Transform::default(), SpotLight::default()));
+        } else {
+            world.spawn((Transform::default(), PointLight::default()));
+        }
+        let lights = build_lighting(&collect_lights(&mut world));
+        assert_eq!(lights.uniform.num_directional, 0);
+        assert!(lights.sun().is_none());
+    }
+}

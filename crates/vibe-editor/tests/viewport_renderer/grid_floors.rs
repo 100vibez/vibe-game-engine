@@ -16,6 +16,7 @@ use vibe_scene::{ComponentData, SceneDocument};
 
 use super::grid::{pixel, start_pitch};
 use super::shell;
+mod ground;
 use crate::support::viewport::{save, Viewport};
 
 /// The albedo of a floor that is about as dark in the picture as the floorboards of the
@@ -78,6 +79,7 @@ fn set_albedo(scene: &mut SceneDocument, [r, g, b]: [f32; 3]) {
     let data = floor.components.get_mut("Material").expect("a material");
     let mut material: Material = data.to_value().expect("a material");
     material.base_color = glam::Vec4::new(r, g, b, 1.0);
+    material.texture_mapping = vibe_renderer::TextureMapping::Mesh;
     *data = ComponentData::from_value(&material).expect("a material");
 }
 
