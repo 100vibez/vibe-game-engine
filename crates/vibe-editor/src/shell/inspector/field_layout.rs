@@ -86,13 +86,18 @@ fn req_editor_281_long_unit_is_elided_and_the_column_stays_fixed() {
         .with_context_setup(install_theme)
         .with_size(egui::vec2(320., 200.))
         .build_ui(|ui| {
-            for unit in ["lux", long] {
+            for unit in ["lux", "cd/m²", "N·s", long] {
                 ui.horizontal(|ui| {
                     values::with_unit(ui, unit, fill);
                 });
             }
         });
     h.run();
+    for short in ["cd/m²", "N·s"] {
+        assert!(h.output().shapes.iter().any(|s| {
+            matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == short && !t.galley.elided)
+        }), "{short}");
+    }
     let unit = h.get_by_label(long).rect();
     assert!((h.get_by_label("lux").rect().left() - unit.left()).abs() <= 1.);
     assert!(unit.width() <= 39.);

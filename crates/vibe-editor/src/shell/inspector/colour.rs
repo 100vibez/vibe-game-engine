@@ -128,6 +128,9 @@ impl Picker<'_> {
                 return self.parse_hex(text);
             }
             Input::Byte(i) => {
+                if !text.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err("Use a whole number from 0 to 255.");
+                }
                 let byte = text
                     .parse::<u8>()
                     .map_err(|_| "Use a whole number from 0 to 255.")?;
@@ -346,6 +349,7 @@ mod tests {
         for invalid in ["", "123", "#ffff", "##000000", "#000000ff", "00000g"] {
             assert!(picker.parse(Input::Hex, invalid).is_err());
         }
+        assert!(picker.parse(Input::Byte(0), "+12").is_err());
         for invalid in ["-1", "1.5", "256", "NaN", ""] {
             assert!(picker.parse(Input::Byte(0), invalid).is_err());
             assert!(picker.parse(Input::Linear(0), invalid).is_err());

@@ -156,6 +156,9 @@ pub(super) fn vector(
     Some((numbers_value(values), change.drag))
 }
 
+/// Space for built-in unit labels up to cd/m², in points.
+const UNIT_WIDTH: f32 = 38.0;
+
 /// The field of a value whose row has a unit: the field, then the unit in the colour of
 /// labels at the end of the row.
 pub(super) fn with_unit<R>(
@@ -164,7 +167,7 @@ pub(super) fn with_unit<R>(
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
     // Independent of the visible rows, even while filtering or scrolling.
-    let width = ui.available_width() - 38.0 - tokens::SPACE_6;
+    let width = ui.available_width() - UNIT_WIDTH - tokens::SPACE_6;
     let layout = egui::Layout::left_to_right(egui::Align::Center);
     let size = egui::vec2(width.max(0.0), tokens::ROW_HEIGHT);
     let inner = ui.allocate_ui_with_layout(size, layout, add).inner;

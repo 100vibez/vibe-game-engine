@@ -54,6 +54,8 @@ pub(super) struct NumberSpec {
     pub(super) joined: bool,
     /// A vector with a suffix fills the space up to the unit column.
     pub(super) has_unit: bool,
+    /// A transform component widened for editing still has single precision on disk.
+    pub(super) single_precision: bool,
     /// The most decimals that the field shows: [`numbers::REAL_DECIMALS`] for a real number
     /// and none for a whole number unless set (REQ-EDITOR-216).
     pub(super) decimals: Option<usize>,
@@ -70,6 +72,7 @@ impl NumberSpec {
             width: None,
             joined: false,
             has_unit: false,
+            single_precision: false,
             decimals: None,
         }
     }
@@ -171,13 +174,14 @@ impl<'a> Fields<'a> {
             .accessible_name(name);
         if !spec.mixed {
             let stored = value.to_f64();
-            response.clone().on_hover_text(
-                if stored.abs() >= 1e12 || (stored != 0.0 && stored.abs() < 1e-6) {
-                    format!("{stored:e}")
-                } else {
-                    stored.to_string()
-                },
-            );
+            let text = if spec.single_precision {
+                #[allow(clippy::cast_possible_truncation)]
+                let component = stored as f32;
+                numbers::hover(component)
+            } else {
+                numbers::hover(stored)
+            };
+            response.clone().on_hover_text(text);
         }
         self.number_change(&response)
     }

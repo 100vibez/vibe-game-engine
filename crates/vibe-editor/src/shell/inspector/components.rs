@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value};
 use uuid::Uuid;
-use vibe_scene::{ComponentData, ComponentType};
+use vibe_scene::{ComponentData, ComponentType, FieldKind};
 
 use super::drag::Rate;
 use super::section::{section, Choice, Header, Menu};
@@ -271,11 +271,13 @@ impl Component<'_> {
             self.group(fields, ui, path, values);
             return;
         }
+        let numeric = value.is_number()
+            && !matches!(kind, Some(FieldKind::Choice { .. } | FieldKind::Entity));
         let unit = self.kind.and_then(|kind| kind.unit_of(&joined));
         // A unit that the name says already is not said twice: "EV100".
         let unit = unit
             .filter(|unit| *unit != label)
-            .or_else(|| value.is_number().then_some(""));
+            .or_else(|| numeric.then_some(""));
         let top = path.len() == 1;
         let changed = top && self.is_changed(path[0]);
         let shown = fields.row(ui, label, changed, |fields, ui| match unit {

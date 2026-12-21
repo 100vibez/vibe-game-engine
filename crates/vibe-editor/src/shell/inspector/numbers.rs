@@ -83,6 +83,28 @@ pub(super) fn all_decimals(value: f64) -> String {
     }
 }
 
+/// Use the stored precision for the tooltip, including very small nonzero values.
+pub(super) fn hover(
+    value: impl std::fmt::Display + std::fmt::LowerExp + Into<f64> + Copy,
+) -> String {
+    let stored = value.into();
+    if stored.abs() >= 1e12 || (stored != 0.0 && stored.abs() < 1e-6) {
+        format!("{value:e}")
+    } else {
+        value.to_string()
+    }
+}
+
+// Tab may give the field focus inside DragValue::ui. Choose the initial
+// edit text only after that transfer, before the widget remembers it.
+fn edit_or_display(ctx: &egui::Context, id: egui::Id, value: f64, idle: &str) -> String {
+    if ctx.memory(|memory| memory.has_focus(id)) {
+        all_decimals(value)
+    } else {
+        idle.to_owned()
+    }
+}
+
 /// The number field of `value` as `spec` says, `width` points wide: its number with the
 /// decimals that fit, all of them while it is typed into, or [`MIXED`]. A drag changes it at
 /// the rate of `spec` (REQ-EDITOR-272).
@@ -94,7 +116,7 @@ pub(super) fn drag_value<'a, N: egui::emath::Numeric>(
 ) -> egui::DragValue<'a> {
     // The id that the field takes next, to know whether it is typed into or dragged.
     let id = ui.next_auto_id();
-    let typed_into = ui.memory(|memory| memory.has_focus(id));
+    let ctx = ui.ctx().clone();
     let dragged = ui.ctx().is_being_dragged(id);
     let size = spec.size.unwrap_or_else(|| value.to_f64());
     // egui makes a drag with Shift ten times slower itself (REQ-EDITOR-272).
@@ -131,10 +153,8 @@ pub(super) fn drag_value<'a, N: egui::emath::Numeric>(
         .update_while_editing(false);
     if spec.mixed {
         field.custom_formatter(|_, _| MIXED.to_owned())
-    } else if typed_into {
-        field.custom_formatter(|value, _| all_decimals(value))
     } else {
-        field.custom_formatter(move |_, _| idle.clone())
+        field.custom_formatter(move |value, _| edit_or_display(&ctx, id, value, &idle))
     }
 }
 
@@ -172,6 +192,7 @@ mod tests {
 
     #[test]
     fn req_editor_216_a_typed_field_shows_all_decimals() {
+        assert_eq!(super::hover(0.1_f32), "0.1");
         assert_eq!(all_decimals(1.234_56), "1.23456");
         assert_eq!(all_decimals(f64::from(0.1_f32)), "0.1");
         assert_eq!(all_decimals(2.0), "2");

@@ -438,3 +438,37 @@ fn req_editor_281_courtyard_rounding_does_not_change_the_saved_lux() {
     click(&mut h, "Skybox Illuminance");
     assert_eq!(number(&h, "Skybox Illuminance"), 14000.25);
 }
+
+#[test]
+fn req_editor_281_tabbing_through_lux_keeps_the_fraction_until_edited() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = session(&dir);
+    assert!(scene.open_scene(&courtyard()));
+    let mut h = shell(scene, false);
+    let field = "Skybox Illuminance";
+    type_number(&mut h, field, "14000.25");
+    let before = undo_count(&h);
+    click(&mut h, "Skybox Intensity");
+    // A changed row may also have a reset button in the tab order.
+    for _ in 0..8 {
+        h.key_press(egui::Key::Tab);
+        h.run();
+        if h.get_by_label(field).is_focused() {
+            break;
+        }
+    }
+    assert!(h.get_by_label(field).is_focused());
+    assert_eq!(number(&h, field), 14000.25);
+    h.key_press(egui::Key::Tab);
+    h.run();
+    assert_eq!(undo_count(&h), before);
+    click(&mut h, field);
+    assert_eq!(number(&h, field), 14000.25);
+    h.get_by_label(field).type_text("14000");
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert_eq!(undo_count(&h), before + 1);
+    click(&mut h, field);
+    assert_eq!(number(&h, field), 14000.);
+}

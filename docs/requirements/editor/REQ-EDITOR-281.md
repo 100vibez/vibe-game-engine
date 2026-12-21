@@ -37,7 +37,7 @@ Tests named `req_editor_281_*` in `crates/vibe-editor`:
 
 - Criteria 1–2 and 4. `src/shell/inspector/field_layout.rs` exercises both panes at 250, 320 and 480 points, including the Gate position, ambient light, EV100 and a long custom unit. `tests/inspector_physics.rs` covers the impulse threshold, filtering and the label divider.
 - Criteria 3–4. `src/shell/inspector/numbers.rs` checks the magnitude boundary, both signs, ties, shared precision, overflow and the character budgets above.
-- Criterion 5. `tests/inspector/transform.rs` checks focus and cancellation. `tests/environment.rs` checks fractional lux, undo, redo and reopening a scene. See also the drag tests of REQ-EDITOR-272.
+- Criterion 5. `tests/inspector/transform.rs` checks focus and cancellation. `tests/environment.rs` checks Tab navigation, fractional lux, undo, redo and reopening a scene. `tests/inspector/drag_speed.rs` checks that positions with the same displayed value drag from their distinct stored values.
 
 ## Notes
 
