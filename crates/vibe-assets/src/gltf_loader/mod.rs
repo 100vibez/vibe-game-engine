@@ -195,7 +195,7 @@ impl GltfLoader {
 
             meshes.push(MeshInModel {
                 name: mesh.name().map(String::from),
-                primitives,
+                parts: primitives,
             });
         }
 

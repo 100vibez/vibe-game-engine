@@ -241,7 +241,7 @@ fn model(path: &Path) -> Result<Detail, String> {
     let scene = &inspected.scene;
     let mut slots = BTreeSet::new();
     let mut collect =
-        |i: usize| slots.extend(scene.meshes[i].primitives.iter().map(|p| p.material_index));
+        |i: usize| slots.extend(scene.meshes[i].parts.iter().map(|p| p.material_index));
     if scene.nodes.is_empty() {
         (0..scene.meshes.len()).for_each(collect);
     } else {

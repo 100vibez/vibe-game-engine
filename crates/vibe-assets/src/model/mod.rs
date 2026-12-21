@@ -77,8 +77,8 @@ pub struct MeshInModel {
     /// Optional name of the mesh.
     pub name: Option<String>,
 
-    /// Primitives that make up this mesh.
-    pub primitives: Vec<MeshPart>,
+    /// The parts of the mesh, each with one material.
+    pub parts: Vec<MeshPart>,
 }
 
 /// A mesh placed in a model.

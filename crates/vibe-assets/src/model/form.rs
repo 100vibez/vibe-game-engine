@@ -38,10 +38,8 @@ pub(crate) fn encode(model: &Model, folder: Option<&Path>) -> Vec<u8> {
     out.len(model.meshes.len());
     for mesh in &model.meshes {
         out.text(mesh.name.as_deref());
-        out.len(mesh.primitives.len());
-        mesh.primitives
-            .iter()
-            .for_each(|part| part_into(&mut out, part));
+        out.len(mesh.parts.len());
+        mesh.parts.iter().for_each(|part| part_into(&mut out, part));
     }
     out.len(model.materials.len());
     model
@@ -68,7 +66,9 @@ fn part_into(out: &mut Writer, part: &MeshPart) {
     out.flag(part.indices.is_some());
     if let Some(indices) = &part.indices {
         out.len(indices.len());
-        indices.iter().for_each(|&i| out.u32(i));
+        for &index in indices {
+            out.u32(index);
+        }
     }
     out.index(part.material_index);
 }
@@ -170,6 +170,8 @@ impl Writer {
     /// A count of floats, then the floats.
     fn floats(&mut self, values: &[f32]) {
         self.len(values.len());
-        values.iter().for_each(|&v| self.f32(v));
+        for &value in values {
+            self.f32(value);
+        }
     }
 }

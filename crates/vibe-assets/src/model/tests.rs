@@ -20,22 +20,7 @@ fn model(folder: &Path) -> Model {
         indices: None,
         material_index: None,
     };
-    let glass = ModelMaterial {
-        name: Some("glass".into()),
-        base_color: [0.5, 0.25, 1.0, 0.75],
-        transmission: 0.9,
-        transmission_texture_index: Some(1),
-        alpha_mode: AlphaMode::Mask { cutoff: 0.3 },
-        base_color_texture_index: Some(0),
-        double_sided: true,
-        emissive: [1.0, 0.5, 0.0],
-        emissive_strength: 4.0,
-        ..ModelMaterial::default()
-    };
-    let blended = ModelMaterial {
-        alpha_mode: AlphaMode::Blend,
-        ..ModelMaterial::default()
-    };
+    let (blended, glass) = materials();
     Model {
         nodes: vec![
             ModelNode {
@@ -55,33 +40,59 @@ fn model(folder: &Path) -> Model {
         meshes: vec![
             MeshInModel {
                 name: Some("table".into()),
-                primitives: vec![part, bare.clone()],
+                parts: vec![part, bare.clone()],
             },
             MeshInModel {
                 name: None,
-                primitives: vec![bare],
+                parts: vec![bare],
             },
         ],
         materials: vec![blended, glass],
-        textures: vec![
-            ModelTexture {
-                name: Some("inside".into()),
-                data: vec![1, 2, 3],
-                mime_type: Some("image/png".into()),
-                path: None,
-                image_index: 0,
-            },
-            ModelTexture {
-                name: None,
-                data: Vec::new(),
-                mime_type: None,
-                path: Some(folder.join("pictures/wood one.png")),
-                image_index: 1,
-            },
-        ],
+        textures: textures(folder),
         picture_settings: PictureSettings::default(),
         emissive_luminance: 683.0,
     }
+}
+
+/// A picture inside the model, and a picture in a file of its own in `folder`.
+fn textures(folder: &Path) -> Vec<ModelTexture> {
+    vec![
+        ModelTexture {
+            name: Some("inside".into()),
+            data: vec![1, 2, 3],
+            mime_type: Some("image/png".into()),
+            path: None,
+            image_index: 0,
+        },
+        ModelTexture {
+            name: None,
+            data: Vec::new(),
+            mime_type: None,
+            path: Some(folder.join("pictures/wood one.png")),
+            image_index: 1,
+        },
+    ]
+}
+
+/// A material with every kind of value, and one that is blended.
+fn materials() -> (ModelMaterial, ModelMaterial) {
+    let glass = ModelMaterial {
+        name: Some("glass".into()),
+        base_color: [0.5, 0.25, 1.0, 0.75],
+        transmission: 0.9,
+        transmission_texture_index: Some(1),
+        alpha_mode: AlphaMode::Mask { cutoff: 0.3 },
+        base_color_texture_index: Some(0),
+        double_sided: true,
+        emissive: [1.0, 0.5, 0.0],
+        emissive_strength: 4.0,
+        ..ModelMaterial::default()
+    };
+    let blended = ModelMaterial {
+        alpha_mode: AlphaMode::Blend,
+        ..ModelMaterial::default()
+    };
+    (blended, glass)
 }
 
 fn folder() -> PathBuf {

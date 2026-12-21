@@ -28,7 +28,7 @@ fn triangle() -> Model {
     };
     let mesh = MeshInModel {
         name: None,
-        primitives: vec![primitive],
+        parts: vec![primitive],
     };
     let node = ModelNode {
         mesh_index: 0,

@@ -94,7 +94,7 @@ fn req_asset_018_a_model_with_a_buffer_file_and_a_picture_is_built_and_loaded() 
 
     let game = game(root.path(), pack, &index);
     let hero = read_model(&game, root.path().join(HERO)).expect("the model is read");
-    assert_eq!(hero.meshes[0].primitives[0].positions.len(), 3);
+    assert_eq!(hero.meshes[0].parts[0].positions.len(), 3);
     assert_eq!(hero.nodes[0].transform[3], [1.0, 2.0, 3.0, 1.0]);
     let picture = hero.textures[0]
         .path

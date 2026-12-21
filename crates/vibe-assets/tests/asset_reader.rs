@@ -98,7 +98,7 @@ fn req_asset_004_a_model_is_read_through_the_reader_of_the_caller() {
     let files = game_files();
     let scene = GltfLoader::load_with(&files.reader(), "models/hero.gltf").expect("the model");
 
-    let primitive = &scene.meshes[0].primitives[0];
+    let primitive = &scene.meshes[0].parts[0];
     assert_eq!(primitive.positions[1], [1.0, 0.0, 0.0]);
     assert_eq!(files.reads_of("models/hero.gltf"), 1);
     assert_eq!(files.reads_of("models/hero.bin"), 1);

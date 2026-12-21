@@ -249,7 +249,7 @@ fn corner(world: &World) -> [f32; 3] {
         .resource::<Assets<Model>>()
         .get(&handle)
         .expect("loaded");
-    scene.meshes[0].primitives[0].positions[0]
+    scene.meshes[0].parts[0].positions[0]
 }
 
 #[test]

@@ -42,7 +42,10 @@ pub(crate) fn decode(bytes: &[u8], folder: Option<&Path>) -> Result<Model, Model
     let meshes = input.list(|input| {
         let name = input.text()?;
         let primitives = input.list(part)?;
-        Ok(MeshInModel { name, primitives })
+        Ok(MeshInModel {
+            name,
+            parts: primitives,
+        })
     })?;
     let materials = input.list(material)?;
     let textures = input.list(|input| texture(input, folder))?;
@@ -229,20 +232,10 @@ impl<'a> Reader<'a> {
         if !count.is_multiple_of(N) {
             return Err(ModelError::NotTheForm("vectors are cut short".into()));
         }
-        let bytes = self.take(count.checked_mul(4).unwrap_or(usize::MAX))?;
-        let floats = bytes.chunks_exact(4).map(|b| {
-            let mut word = [0; 4];
-            word.copy_from_slice(b);
-            f32::from_le_bytes(word)
-        });
-        let floats: Vec<f32> = floats.collect();
-        Ok(floats
-            .chunks_exact(N)
-            .map(|v| {
-                let mut vector = [0.0; N];
-                vector.copy_from_slice(v);
-                vector
-            })
-            .collect())
+        let bytes = self.take(count.saturating_mul(4))?;
+        let (words, _) = bytes.as_chunks::<4>();
+        let floats: Vec<f32> = words.iter().map(|word| f32::from_le_bytes(*word)).collect();
+        let (vectors, _) = floats.as_chunks::<N>();
+        Ok(vectors.to_vec())
     }
 }

@@ -30,7 +30,7 @@ impl MeshThumbnailRenderer {
         let used = scene
             .meshes
             .iter()
-            .flat_map(|mesh| &mesh.primitives)
+            .flat_map(|mesh| &mesh.parts)
             .filter_map(|primitive| Self::material_of(scene, primitive.material_index).texture);
         for index in used {
             if textures.contains_key(&index) {
@@ -69,7 +69,7 @@ impl MeshThumbnailRenderer {
             let Some(mesh) = scene.meshes.get(mesh_index) else {
                 continue;
             };
-            for primitive in &mesh.primitives {
+            for primitive in &mesh.parts {
                 let mut data = Self::primitive_to_mesh_data(primitive);
                 transform_mesh(&mut data, transform);
                 let look = Self::material_of(scene, primitive.material_index);

@@ -17,7 +17,7 @@ use vibe_assets::{read_model, AssetReader, ModelError};
 fn main() -> Result<(), ModelError> {
     let model = read_model(&AssetReader::default(), "models/king.glb")?;
     for mesh in &model.meshes {
-        for part in &mesh.primitives {
+        for part in &mesh.parts {
             println!("{:?}: {} vertices", mesh.name, part.positions.len());
         }
     }

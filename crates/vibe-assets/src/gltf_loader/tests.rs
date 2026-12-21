@@ -67,7 +67,7 @@ fn test_gltf_primitive_creation() {
 fn test_gltf_mesh_creation() {
     let mesh = MeshInModel {
         name: Some("test_mesh".to_string()),
-        primitives: vec![MeshPart {
+        parts: vec![MeshPart {
             positions: vec![[0.0, 0.0, 0.0]],
             normals: None,
             uvs: None,
@@ -77,7 +77,7 @@ fn test_gltf_mesh_creation() {
     };
 
     assert_eq!(mesh.name, Some("test_mesh".to_string()));
-    assert_eq!(mesh.primitives.len(), 1);
+    assert_eq!(mesh.parts.len(), 1);
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn test_gltf_loader_no_garbage_data() {
     assert!(!scene.meshes.is_empty(), "Should have at least one mesh");
 
     for mesh in &scene.meshes {
-        for primitive in &mesh.primitives {
+        for primitive in &mesh.parts {
             assert!(
                 !primitive.positions.is_empty(),
                 "Primitive should have positions"

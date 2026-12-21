@@ -31,7 +31,7 @@ pub(super) fn merge_by_material(scene: &Model) -> BTreeMap<Option<usize>, MeshDa
     let mut merged = BTreeMap::new();
     for node in &scene.nodes {
         let transform = Mat4::from_cols_array_2d(&node.transform);
-        for primitive in &scene.meshes[node.mesh_index].primitives {
+        for primitive in &scene.meshes[node.mesh_index].parts {
             let mesh = merged
                 .entry(primitive.material_index)
                 .or_insert_with(|| MeshData {

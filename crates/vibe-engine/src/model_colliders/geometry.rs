@@ -57,7 +57,7 @@ pub(crate) fn points(
     let mut vertices = Vec::new();
     let mut triangles = Vec::new();
     for (mesh, transform) in placed {
-        let primitives = model.meshes.get(*mesh).map(|mesh| &mesh.primitives);
+        let primitives = model.meshes.get(*mesh).map(|mesh| &mesh.parts);
         for primitive in primitives.into_iter().flatten() {
             let first = u32::try_from(vertices.len()).map_err(|_| too_many())?;
             let positions = primitive.positions.iter();
