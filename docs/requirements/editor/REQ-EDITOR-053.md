@@ -19,7 +19,7 @@ The entities are seen in the viewport, but their operations could be reached onl
 
 ## Acceptance criteria
 
-1. A right click in the viewport opens a menu while a scene is open. With no scene open, no menu opens.
+1. A right click in the viewport opens a menu while a scene is open. On a selectable stack badge, choose the entity first (REQ-EDITOR-286). Only confirmation opens the context menu. With no scene open, no menu opens.
 2. A right click on an entity that is not selected selects that entity only. On a selected entity, and on empty space, the selection stays as it is.
 3. On an entity the menu has Create, Duplicate, Copy, Paste, Delete, Focus on Selection and Reset Camera. On empty space it has Create, Paste, Focus on Selection and Reset Camera.
 4. Create offers Empty Entity, Cube, Plane and Sphere, as in the Hierarchy (REQ-EDITOR-010). Duplicate, Copy, Paste and Delete do what the items of the Edit menu do.

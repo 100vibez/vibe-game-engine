@@ -1,6 +1,6 @@
 //! What is drawn over the picture of the scene, and the hit test that follows the meshes and
 //! the markers (REQ-EDITOR-071, criteria 4 to 8, REQ-EDITOR-070, criteria 3 and 4,
-//! REQ-EDITOR-147 and REQ-EDITOR-220).
+//! REQ-EDITOR-147, REQ-EDITOR-220 and REQ-EDITOR-286).
 
 use image::RgbaImage;
 use vibe_editor::session::{PictureReport, UnreadableFile};
@@ -407,4 +407,40 @@ fn req_editor_068_the_pane_shows_the_picture_unchanged() {
         let same = shown.0.iter().zip(drawn.0).all(|(a, b)| a.abs_diff(b) <= 3);
         assert!(same, "({x}, {y}) is {shown:?} and not {drawn:?}");
     }
+}
+
+#[test]
+fn req_editor_286_badge_count_and_ring_are_inside_the_painted_bounds() {
+    let dir = TempDir::new().expect("dir");
+    let mut scene = session(&dir, &[]);
+    let doc = scene.active_document_mut().expect("scene");
+    for i in 0..100 {
+        doc.spawn(format!("Item {i}")).build();
+    }
+    scene.gizmo_mode = GizmoMode::Select;
+    scene.set_selection(vec![id_in(&scene, "Item 1")]);
+    let mut h = Harness::builder()
+        .with_size(SIZE)
+        .with_context_setup(install_theme)
+        .renderer(crate::support::painter::renderer())
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(scene),
+        );
+    h.run();
+    let bounds = h.get_by_label("100 viewport markers").rect();
+    let img = h.render().expect("offscreen picture");
+    let p = bounds.center();
+    let pixel = |x: i32, y: i32| {
+        img.get_pixel((p.x as i32 + x) as u32, (p.y as i32 + y) as u32)
+            .0
+    };
+    let orange = |p: [u8; 4]| p[0] > 220 && p[1] > 130 && p[1] < 190 && p[2] < 80;
+    assert!(orange(pixel(0, -11)) && orange(pixel(0, 10)));
+    assert!(orange(pixel(-17, 0)) && orange(pixel(16, 0)));
+    assert!(!orange(pixel(-20, 0)) && !orange(pixel(19, 0)));
+    assert!(h.output().shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t)
+        if t.galley.text()=="99+" && bounds.contains_rect(egui::Rect::from_min_size(t.pos,t.galley.size())))));
+    let fill = pixel(-12, -7);
+    assert!(fill[0] < 30 && fill[1] < 30 && fill[2] < 30 && fill[3] == 255);
 }

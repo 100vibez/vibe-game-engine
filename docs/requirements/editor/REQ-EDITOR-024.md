@@ -11,7 +11,7 @@
 
 ## Requirement
 
-A click in the viewport SHALL select the nearest enabled entity whose drawn mesh or marker is under the pointer, or clear the selection when there is none, and with Ctrl (Cmd on macOS) SHALL add that entity to the selection or remove it.
+Outside the stack badges of REQ-EDITOR-286, a click in the viewport SHALL select the nearest enabled entity whose drawn mesh or marker is under the pointer, or clear the selection when there is none, and with Ctrl (Cmd on macOS) SHALL add that entity to the selection or remove it.
 
 ## Rationale
 
@@ -19,7 +19,7 @@ Selecting what one sees is the most direct way to choose what the other tools ac
 
 ## Acceptance criteria
 
-1. A click on an entity selects that entity only.
+1. A click on an entity selects that entity only. A selectable stack badge opens the chooser before any mesh or sprite underneath can be picked (REQ-EDITOR-286).
 2. A click where no entity is clears the selection.
 3. Ctrl + click (Cmd on macOS) on an entity adds it to the selection, or removes it when it is selected; on no entity it leaves the selection as it is.
 4. A click with Alt held does not change the selection: Alt is for the camera (REQ-EDITOR-004).

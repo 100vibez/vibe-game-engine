@@ -36,6 +36,27 @@ fn marked(harness: &Shell) -> BTreeSet<String> {
     drawn.map(|marker| name(marker.entity)).collect()
 }
 
+/// The complete list also includes stacked and omitted markers.
+fn candidates(shell: &mut Shell) -> BTreeSet<String> {
+    shell.key_press(egui::Key::F8);
+    shell.run();
+    let names = shell
+        .query_all_by_label_contains(" · #")
+        .filter_map(|row| row.accesskit_node().label())
+        .filter_map(|label| {
+            label
+                .split(" · ")
+                .next()?
+                .rsplit(" / ")
+                .next()
+                .map(str::to_owned)
+        })
+        .collect();
+    shell.key_press(egui::Key::Escape);
+    shell.run();
+    names
+}
+
 /// The entities of `document` that draw a mesh or a sprite, or hold one that does.
 fn drawing_subtrees(document: &SceneDocument) -> HashSet<Uuid> {
     let draws = |id: Uuid| {
@@ -92,7 +113,7 @@ fn req_editor_149_the_courtyard_has_markers_only_where_nothing_draws() {
         .filter(|name| !name.starts_with("ArcadeLamp1") && !name.starts_with("ArcadeLamp2"))
         .cloned()
         .collect();
-    assert_eq!(marked(&harness), default_view, "the default view");
+    assert_eq!(candidates(&mut harness), default_view, "the default view");
 
     // From above, the whole Courtyard: the sun, the sky, the player and its camera too.
     let camera = &mut harness.state_mut().session.camera;
@@ -106,7 +127,7 @@ fn req_editor_149_the_courtyard_has_markers_only_where_nothing_draws() {
     for name in ["Sun", "Sky", "Player", "Camera", "ArcadeProbes"] {
         expected.insert(name.to_owned());
     }
-    assert_eq!(marked(&harness), expected, "the Top view");
+    assert_eq!(candidates(&mut harness), expected, "the Top view");
 }
 
 /// A shell with a lamp and a camera at the origin, seen from `distance`.
@@ -144,6 +165,12 @@ fn req_editor_157_a_far_marker_is_smaller_and_a_very_far_one_is_not_drawn() {
     let near = radius_of(&harness, "Lamp").expect("a near marker");
     assert_eq!(near, 11.0, "the full size");
     harness.state_mut().session.camera.distance = 30.0;
+    harness.run();
+    // At 30 m the lamp and camera now form one stack. Measure the same
+    // lamp by itself, retaining the distance and fade checks below.
+    harness.get_by_label("2 viewport markers");
+    let camera = id(&harness, "Camera");
+    harness.state_mut().session.set_hidden(camera, true);
     harness.run();
     let far = radius_of(&harness, "Lamp").expect("a far marker");
     assert!(far < near * 0.85 && far > near * 0.5, "{far}");

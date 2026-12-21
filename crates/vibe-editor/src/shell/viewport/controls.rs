@@ -63,7 +63,7 @@ pub(super) fn show(
     rect: Rect,
     session: &mut EditorSession,
     state: &mut ControlsState,
-) {
+) -> [Rect; 2] {
     let bar = bar(rect);
     let row = |layout| UiBuilder::new().max_rect(bar).layout(layout);
     let left = ui.scope_builder(row(Layout::left_to_right(Align::Center)), |ui| {
@@ -88,6 +88,7 @@ pub(super) fn show(
                 .request_discard("the controls of the viewport were measured");
         }
     }
+    [left.response.rect, right.response.rect]
 }
 
 /// Draws the tools over the game, adding Focus only for the free camera (REQ-EDITOR-295).
