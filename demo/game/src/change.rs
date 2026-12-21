@@ -196,8 +196,14 @@ impl SceneChanges {
 /// it the demo starts on its title.
 #[must_use]
 pub fn direct_start() -> Option<Destination> {
-    let path = std::env::var_os(START_SCENE).filter(|path| !path.is_empty())?;
-    let path = PathBuf::from(path);
+    start_scene(std::env::var_os(START_SCENE))
+}
+
+/// The level of a direct start from the path that `VIBE_START_SCENE` gives, if it gives
+/// one: the scene is read now, so that Restart level gives it as it was at launch.
+#[must_use]
+pub fn start_scene(path: Option<std::ffi::OsString>) -> Option<Destination> {
+    let path = PathBuf::from(path.filter(|path| !path.is_empty())?);
     let name = path
         .file_stem()
         .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());

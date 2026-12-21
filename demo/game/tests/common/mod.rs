@@ -8,6 +8,7 @@
 
 #![allow(dead_code)] // Each test file uses a part of it.
 
+pub mod gate;
 pub mod menu;
 
 use vibe_demo::change::FIRST_LEVEL;

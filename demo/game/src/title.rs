@@ -2,8 +2,8 @@
 //! without its player and exits, seen from a camera that travels slowly round it.
 //!
 //! The title is made from the scene as it is loaded, in a build from its pack as well:
-//! [`leave_out_gameplay`] turns off the player, with its camera, and the exits, and
-//! [`keep_title_view`] adds the travelling camera while the title is shown. Nothing else
+//! `leave_out_gameplay` turns off the player, with its camera, and the exits, and
+//! `keep_title_view` adds the travelling camera while the title is shown. Nothing else
 //! moves: the physics is held still on the title.
 
 use vibe_engine::ecs::{Commands, Entity, With, Without};

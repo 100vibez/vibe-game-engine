@@ -59,20 +59,24 @@ handed over once, complete, with its first playable picture holding every essent
    scene plays without it, as after `Scenes::load`. Then, in `Input` of frame N, the staged roots are asked to be on
    (`World::set_active`), which takes effect at the boundary before the next `Input`
    (REQ-CORE-028, criterion 1). In `Input` of frame N + 1, before the systems of the game: the
-   old scenes are removed, the staged ids enter `EntityIdMap`, the `Staged` marks are removed,
-   the settings of the scene become resources, and the request is `Loaded`. Frame N draws and
-   simulates the old scene alone; frame N + 1 the new one alone. A clash of ids with what
-   survives the change is checked in frame N, before anything is turned on.
-5. **Cancellation and failure.** `Scenes::remove` of a pending change, a later change, or a
-   failed read drops it: staged entities are despawned, its id map is discarded, and a result
+   clash of ids is checked again, for what came in between, and a clash fails the change before
+   anything is removed; then the changes asked for earlier that are still on their way are
+   dropped, the old scenes are removed, the staged ids enter `EntityIdMap`, the `Staged` marks
+   are removed, the settings of the scene become resources, and the request is `Loaded`. Frame
+   N draws and simulates the old scene alone; frame N + 1 the new one alone. A clash of ids
+   with what survives the change is checked in frame N too, before anything is turned on.
+5. **Cancellation and failure.** `Scenes::remove` of a pending change, a later change that is
+   handed over first, or a failed read drops it: staged entities are despawned, its id map is discarded, and a result
    that the reader sends later for it is ignored. The read itself is not interrupted; the reader
    thread drops the result. Quit does not wait for the reader.
 6. **Test and measurement hooks.** Tests hold a read behind a gate by giving the game an
    `AssetReader` that blocks on a barrier with a timeout, and delay one asset by its path. The
    engine records, when `FrameTrace` is a resource, monotonic nanoseconds at frame entry and
    immediately before and after the window `queue.present` in
-   `crates/vibe-engine/src/render/setup.rs`, with the frame number and the scene events of the
-   frame (request, read, last unit, assets ready, handover). The buffer is kept in memory and
+   `crates/vibe-engine/src/render/setup.rs`, with the frame number, the wait for the surface of
+   the window, the view and projection of the camera before the jitter of temporal
+   antialiasing, and the scene events of the frame (request, read, last unit, assets ready,
+   handover). The interval between pictures is taken between pictures whose matrices differ. The buffer is kept in memory and
    written by the game after the run (REQ-DEMO-005, criterion 4 protocol).
 
 `Scenes::change_to` and `Scenes::load` keep their one-frame behaviour (REQ-SCENE-025).

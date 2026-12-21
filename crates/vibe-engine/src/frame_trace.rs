@@ -3,7 +3,10 @@
 //!
 //! A game that inserts [`FrameTrace`] as a resource gets, for each frame, monotonic
 //! nanoseconds at the entry of the frame and just before and after the picture is handed to
-//! the window, with what happened to changes of scene in that frame. Without the resource the
+//! the window, how long the frame waited for the surface of the window, the matrices of the
+//! camera before the jitter of temporal antialiasing, and what happened to changes of scene
+//! in that frame. The interval between two pictures is taken between pictures whose
+//! matrices differ: a picture with the matrices of the last one shows the same view again. Without the resource the
 //! engine records nothing. The records stay in memory; the game writes them after the run.
 
 use std::time::Instant;
@@ -28,7 +31,7 @@ pub enum TraceEvent {
 }
 
 /// One frame of the trace. The times are nanoseconds since the trace was made.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrameRecord {
     /// The number of the frame, counted from the first one that was traced.
     pub frame: u64,
@@ -38,6 +41,14 @@ pub struct FrameRecord {
     pub before_present_ns: Option<u64>,
     /// Just after the picture was handed to the window.
     pub after_present_ns: Option<u64>,
+    /// How long the frame waited for the surface of the window to draw into. It is part of
+    /// the interval between pictures, and is reported here on its own as well.
+    pub acquire_wait_ns: Option<u64>,
+    /// The view matrix of the camera of the picture, columns first.
+    pub view: Option<[f32; 16]>,
+    /// The projection of the camera of the picture before the jitter of temporal
+    /// antialiasing, columns first.
+    pub projection: Option<[f32; 16]>,
     /// What happened to scenes in the frame.
     pub events: Vec<TraceEvent>,
 }
@@ -115,5 +126,48 @@ pub(crate) fn note_present(world: &mut World, after: bool) {
             &mut record.before_present_ns
         };
         *slot = Some(now);
+    }
+}
+
+/// Notes the matrices of the camera that the picture of this frame is drawn with, before
+/// the jitter.
+pub(crate) fn note_camera(world: &mut World, view: [f32; 16], projection: [f32; 16]) {
+    if let Some(mut trace) = world.get_resource_mut::<FrameTrace>() {
+        if let Some(record) = trace.current() {
+            record.view = Some(view);
+            record.projection = Some(projection);
+        }
+    }
+}
+
+/// Notes how long the frame waited for the surface of the window.
+pub(crate) fn note_acquire_wait(world: &mut World, waited: std::time::Duration) {
+    if let Some(mut trace) = world.get_resource_mut::<FrameTrace>() {
+        if let Some(record) = trace.current() {
+            record.acquire_wait_ns = Some(u64::try_from(waited.as_nanos()).unwrap_or(u64::MAX));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// REQ-DEMO-005, criterion 4, as G2 rules it: a frame keeps the matrices of its camera
+    /// before the jitter and its wait for the surface, and a world without the trace keeps
+    /// nothing.
+    #[test]
+    fn req_demo_005_a_frame_keeps_its_matrices_and_its_wait_for_the_surface() {
+        let mut world = World::new();
+        note_camera(&mut world, [1.0; 16], [2.0; 16]);
+        world.insert_resource(FrameTrace::default());
+        world.resource_mut::<FrameTrace>().enter();
+        note_camera(&mut world, [1.0; 16], [2.0; 16]);
+        note_acquire_wait(&mut world, std::time::Duration::from_micros(3));
+        let records = world.resource::<FrameTrace>().records().to_vec();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].view, Some([1.0; 16]));
+        assert_eq!(records[0].projection, Some([2.0; 16]));
+        assert_eq!(records[0].acquire_wait_ns, Some(3_000));
     }
 }

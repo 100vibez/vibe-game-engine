@@ -182,6 +182,12 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
         capture_request: world.get_resource::<RenderCaptureRequest>().cloned(),
         copy_budget: copy_budget(world),
     };
+    let camera = &work.scene_data.camera;
+    let matrices = (
+        camera.view.to_cols_array(),
+        camera.projection.to_cols_array(),
+    );
+    crate::frame_trace::note_camera(world, matrices.0, matrices.1);
     // The render state leaves the world while it draws, so that it can read the stores of
     // the assets.
     let captured = world.resource_scope(|world, mut render_state: Mut<RenderState>| {
@@ -212,7 +218,10 @@ fn draw(
         Some(texture) => Target::Frame(texture),
         None => {
             let window = work.window.as_ref();
-            Target::Surface(acquire_texture(render_state, window, surface_watch)?)
+            let started = std::time::Instant::now();
+            let acquired = acquire_texture(render_state, window, surface_watch);
+            crate::frame_trace::note_acquire_wait(world, started.elapsed());
+            Target::Surface(acquired?)
         }
     };
     let view = output

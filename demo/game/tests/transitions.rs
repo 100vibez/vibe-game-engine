@@ -7,139 +7,17 @@
 
 mod common;
 
-use std::io;
-use std::path::Path;
-use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use common::gate::*;
 use common::menu::*;
 use common::Run;
 use vibe_demo::menus::{MAIN_MENU, QUIT, RESTART, RETRY, START};
-use vibe_demo::{Mode, SceneChanges};
-use vibe_engine::assets::AssetReader;
-use vibe_engine::core::{MouseButton, Name, WindowReport};
-use vibe_engine::ecs::{Entity, Without};
+use vibe_demo::{Destination, Mode, SceneChanges};
+use vibe_engine::core::{MouseButton, WindowReport};
 use vibe_engine::prelude::*;
-use vibe_engine::scene::EntityIdMap;
+use vibe_engine::scene::SceneDocument;
 use vibe_engine::ui::MenuItem;
-
-const COURTYARD: &str = "Courtyard.vscene";
-
-/// What the gate does with the reads of scene files.
-#[derive(Default)]
-struct Gate {
-    /// A read whose path has this in it waits.
-    held: Option<&'static str>,
-    /// A read whose path has this in it fails.
-    failing: Option<&'static str>,
-    /// Each read: its path and the name of its thread.
-    reads: Vec<(String, String)>,
-}
-
-#[derive(Clone, Default)]
-struct Gated(Arc<(Mutex<Gate>, Condvar)>);
-
-impl Gated {
-    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        let shown = path.to_string_lossy().replace('\\', "/");
-        let (lock, wake) = &*self.0;
-        let mut gate = lock.lock().expect("the gate");
-        let thread = std::thread::current().name().unwrap_or_default().to_owned();
-        gate.reads.push((shown.clone(), thread));
-        let start = Instant::now();
-        while gate.held.is_some_and(|held| shown.contains(held)) {
-            if start.elapsed() > Duration::from_secs(10) {
-                return Err(io::Error::other("the gate was never opened"));
-            }
-            let wait = wake.wait_timeout(gate, Duration::from_millis(50));
-            gate = wait.expect("the gate").0;
-        }
-        if gate.failing.is_some_and(|failing| shown.contains(failing)) {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "taken away by the test",
-            ));
-        }
-        drop(gate);
-        std::fs::read(path)
-    }
-
-    fn set(&self, change: impl FnOnce(&mut Gate)) {
-        change(&mut self.0 .0.lock().expect("the gate"));
-        self.0 .1.notify_all();
-    }
-
-    fn reads_of(&self, name: &str) -> Vec<String> {
-        let gate = self.0 .0.lock().expect("the gate");
-        let reads = gate.reads.iter().filter(|(path, _)| path.contains(name));
-        reads.map(|(_, thread)| thread.clone()).collect()
-    }
-}
-
-/// A run with a screen for the mouse, whose files are read through a gate.
-fn gated(run: Run) -> (Run, Gated) {
-    let mut run = with_screen(run);
-    run.loads = false;
-    let gate = Gated::default();
-    let reader = gate.clone();
-    run.app
-        .insert_resource(AssetReader::new(move |path| reader.read(path)));
-    (run, gate)
-}
-
-/// The active entities of a name that play: not staged for a change.
-fn playing(run: &mut Run, name: &str) -> usize {
-    let world = run.app.world_mut();
-    let mut query = world.query_filtered::<(Entity, &Name), Without<Staged>>();
-    let named: Vec<Entity> = query
-        .iter(world)
-        .filter(|(_, named)| named.0 == name)
-        .map(|(entity, _)| entity)
-        .collect();
-    named.into_iter().filter(|e| world.is_active(*e)).count()
-}
-
-/// Frames while the destination is held: the old scene plays alone, the loading view has
-/// the focus on Quit, and the cursor is free.
-fn while_held(run: &mut Run, scene: &str, frames: usize) {
-    for _ in 0..frames {
-        run.frame(&[]);
-        std::thread::sleep(Duration::from_millis(1));
-        assert_eq!(mode(run), Mode::Loading);
-        assert_eq!(shows(run), scene, "the old scene is still there");
-        assert_eq!(focused(run, Mode::Loading), QUIT);
-        assert!(!run.app.world().resource::<CursorGrab>().is_grabbed());
-    }
-}
-
-/// Runs frames until the change is over, checking in each that no frame has two players.
-fn settle_alone(run: &mut Run) {
-    let start = Instant::now();
-    while mode(run) == Mode::Loading {
-        assert!(
-            start.elapsed().as_secs() < 10,
-            "the change is still loading"
-        );
-        assert!(playing(run, "Player") <= 1, "two levels at once");
-        run.frame(&[]);
-        std::thread::sleep(Duration::from_millis(1));
-    }
-    run.frame(&[]);
-}
-
-/// The same place of the player, but for the capsule settling on the ground in its first
-/// steps, which a run that starts in another frame takes at another time.
-fn near(at: Vec3, expected: Vec3) -> bool {
-    (at - expected).length() < 0.01
-}
-
-/// The ids of the entities of the scenes, sorted.
-fn ids(run: &Run) -> Vec<String> {
-    let map = run.app.world().resource::<EntityIdMap>();
-    let mut ids: Vec<String> = map.iter().map(|(id, _)| id.to_string()).collect();
-    ids.sort();
-    ids
-}
 
 /// Criteria 1 to 3 for Start: the read is on a thread of its own, the title keeps drawing
 /// with the loading view for frames that answer input, the commands of criterion 3 are
@@ -296,4 +174,44 @@ fn req_demo_005_restart_and_main_menu_from_the_courtyard() {
     settle_alone(&mut run);
     assert_eq!((mode(&run), shows(&mut run)), (Mode::Title, "title".into()));
     assert_eq!(playing(&mut run, "Player"), 0);
+}
+
+/// A level of one cube whose picture only the gate has.
+fn level_with_held_picture() -> Destination {
+    let text = format!(
+        r#"{{"format_version": 3, "id": "00000000-0000-0000-0000-00000000e1d0", "name": "Held",
+        "entities": [{{"id": "00000000-0000-0000-0000-00000000e1d1", "name": "Cube",
+        "components": {{"Mesh": {{"source": {{"Primitive": "Cube"}}}},
+        "Material": {{"base_color_texture": "{HELD_PICTURE}"}}}}}}]}}"#
+    );
+    let scene = SceneDocument::from_json(&text).expect("the scene of the test");
+    Destination {
+        name: "Held".to_owned(),
+        source: SceneSource::Document(scene),
+        title: false,
+    }
+}
+
+/// Criteria 1 and 2 with an asset of the destination that is late (ADR-0166, decisions 4
+/// and 6): while the read of one picture is held by its path, the change stays loading and
+/// the title keeps drawing; the change is handed over once the picture is in.
+#[test]
+fn req_demo_005_a_late_asset_holds_the_change() {
+    let (mut run, gate) = gated(Run::title());
+    gate.set(|gate| gate.held = Some(HELD_PICTURE));
+    change_to(&mut run, level_with_held_picture());
+    run.frame(&[]);
+    let start = Instant::now();
+    while gate.reads_of(HELD_PICTURE).is_empty() {
+        assert!(start.elapsed().as_secs() < 10, "the picture is never read");
+        while_held(&mut run, "title", 1);
+    }
+    while_held(&mut run, "title", 20);
+    gate.set(|gate| gate.held = None);
+    settle_alone(&mut run);
+    assert_eq!(
+        (mode(&run), shows(&mut run)),
+        (Mode::Playing, "Held".into())
+    );
+    assert_eq!(playing(&mut run, "Cube"), 1);
 }
