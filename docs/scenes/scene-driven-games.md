@@ -220,8 +220,16 @@ The build reports the units of each part ([REQ-SCENE-055](../requirements/scene/
 
 An entity of an instance is named with its derived id and with the ids on the way to it (`source_ids`), so two instances of one scene can be told apart. A game with component types of its own prints the report from the program that builds its pack:
 
-```rust,ignore
-let report = build_scene_pack_files(&scenes, &sources, &registry, settings, &pack, &index)?;
+```rust,no_run
+# use std::path::Path;
+# use vibe_engine::scene::SceneSources;
+# use vibe_engine::{build_scene_pack_files, component_registry, ScenePackError, ScenePackSettings};
+# fn main() -> Result<(), ScenePackError> {
+# let scenes = ["levels/yard.vscene"];
+# let (sources, registry) = (SceneSources::files(), component_registry());
+# let settings = ScenePackSettings::default();
+# let (pack, index) = (Path::new("scenes.vpack"), Path::new("scenes.vidx"));
+let report = build_scene_pack_files(&scenes, &sources, &registry, settings, pack, index)?;
 for part in &report.units {
     println!("{}: units {}, entities {}, largest {}", part.entry, part.units, part.entities, part.largest);
     let Some(largest) = &part.largest_unit else { continue };
@@ -232,6 +240,8 @@ for part in &report.units {
         println!("  {} names {}", join.from.name, join.to.name);
     }
 }
+# Ok(())
+# }
 ```
 
 The program `vibe-scene-pack` prints the same for each scene, with the ids, when it is given `--units`. Without it, its output is as before.
@@ -263,7 +273,7 @@ The number of entities does not give the time a unit takes. The components of a 
 1. Make a release build of the game. Use a scene or a cell that has the largest unit of the report, with the components that make the unit expensive and with the references that join it.
 2. Set `WorldLoadSettings::budget` to zero. One unit then appears in each frame.
 3. Use a profiler to measure the time of the frame in which the unit appears. Measure the placing of the unit itself, with the work that the engine does for it. Repeat the measurement several times.
-4. Compare those times with the budget that the game will use, and leave time in the frame for the rest of the game's work. Measure the removal of a cell separately, where the engine removes cells over several frames.
+4. Compare those times with the budget that the game will use, and leave time in the frame for the rest of the game's work. Measure the removal of a cell separately.
 5. Make the unit smaller where it is too large:
    - put parts that do not depend on each other under roots of their own;
    - remove references that join trees without need;

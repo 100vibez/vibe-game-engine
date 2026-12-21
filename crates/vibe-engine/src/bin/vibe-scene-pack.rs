@@ -9,6 +9,7 @@
 //! that has component types of its own calls [`vibe_engine::build_scene_pack_files`] with
 //! its registry in place of this program.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -204,10 +205,12 @@ fn print_units(part: &PartUnits) {
         let tree = counted(root.tree, "entity", "entities");
         println!("  tree {}: {tree}", named(&root.entity));
     }
-    let root_name = |id: uuid::Uuid| {
-        let root = largest.roots.iter().find(|root| root.entity.id == id);
-        root.map_or_else(|| id.to_string(), |root| named(&root.entity))
-    };
+    let roots: HashMap<uuid::Uuid, String> = largest
+        .roots
+        .iter()
+        .map(|root| (root.entity.id, named(&root.entity)))
+        .collect();
+    let root_name = |id: uuid::Uuid| roots.get(&id).cloned().unwrap_or_else(|| id.to_string());
     for join in &largest.joins {
         println!(
             "  reference from {} to {} joins the trees {} and {}",
