@@ -89,6 +89,8 @@ still appears unit by unit, as REQ-SCENE-044 has it.
   scene without a pack is read and built on the reader thread.
 - REQ-SCENE-045 criterion 4 gains the wait for essential assets and the activation at the
   boundary between the two frames of the handover (decision 4).
+- REQ-SCENE-044 criterion 11: a background load of a scene without a pack is read on the
+  thread as well (decision 1), so it is loading for some frames and not loaded in one.
 
 ## Options not taken
 

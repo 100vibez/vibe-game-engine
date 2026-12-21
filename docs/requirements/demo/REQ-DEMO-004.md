@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-004 |
 | Area | Demo |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | [Issue #909](https://github.com/100vibez/vibe-game-engine/issues/909), demo milestone M3 |
 | Crates | `vibe-demo` |
 
