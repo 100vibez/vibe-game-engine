@@ -40,7 +40,7 @@ An item that cannot act is shown disabled. An item with a [shortcut](keyboard-sh
 | Save Project | Saves every changed scene that already has a file, then the project file and the asset registry |
 | Build | Builds the project into its folder `Build/`: the release program of the game, its packs and the project file. Enabled when the project names a program and no game runs. See [Build and Run](projects-and-scenes.md#build-and-run) |
 | Run Build | Starts the game of the build. Enabled when the project has a build and no game runs |
-| New Scene | Adds an untitled scene in a new tab, with a sun, a sky, a camera and a floor |
+| New Scene | Adds an untitled scene in a new tab, with a sun, a sky, a camera and a floor with fine surface detail. Choose **Mesh** for the material’s texture mapping to make it plain |
 | New Empty Scene | Adds an untitled scene without entities in a new tab |
 | Open Scene... | Opens a scene file in a new tab |
 | Open Recent Scene | Up to ten scene files opened or saved last, newest first |
@@ -238,12 +238,13 @@ The Environment pane shows the light and the air of the active scene, whatever i
 
 | Section | Values | Where it is kept |
 |---|---|---|
-| Sky | Picture, Intensity (×), Illuminance (lux), Rotation (°) | The `Skybox` of the first entity that has one |
+| Sky | Picture and Intensity (×). With a picture, also Illuminance (lux) and Rotation (°) | The `Skybox` of the first entity that has one |
 | Sun | Elevation and Azimuth (°) of where the sun stands, Illuminance (lux), Color, Shadows | The first directional light that casts shadows |
 | Ambient Light | Color, Intensity (cd/m²) | The scene's `AmbientLight` setting |
 | Fog | Enabled, Falloff, Density (/m) or Start and End (m), Color, Height Falloff (/m), Base Height (m) | The scene's `FogSettings` setting |
 | Exposure | EV100 | The `CameraExposure` of the active camera |
 
+- Without a picture, **Physical sky** follows the Sun. Intensity scales the sky and its light. If the scene has only local lamps the sky is dark. With neither a sun nor local lamps, the renderer supplies a faint sun of π lux. At EV100 15 it can look nearly black.
 - The fields are those of the Inspector, and each change is one undo step. During Play in the Viewport a change reaches the game.
 - The bar of a section names the entity that holds it; a click on the name selects the entity.
 - The azimuth is measured from the middle of the sky's picture (-Z) towards +X. Elevation 90 is straight above.

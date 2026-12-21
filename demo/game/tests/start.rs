@@ -135,7 +135,7 @@ fn req_scene_015_the_scenes_of_the_demo_spawn_as_written() {
         .collect();
     files.sort();
 
-    assert_eq!(files.len(), 3, "{files:?}");
+    assert_eq!(files.len(), 4, "{files:?}");
     for file in &files {
         let scene = SceneDocument::load(file).expect("the scene is read");
         let mut world = World::new();

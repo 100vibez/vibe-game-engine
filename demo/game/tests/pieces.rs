@@ -243,3 +243,13 @@ fn the_standalone_room_still_leads_back_to_the_courtyard() {
     assert_eq!(run.scene(), "Courtyard");
     assert!(!run.plate_pressed());
 }
+
+#[path = "pieces/platform.rs"]
+mod platform;
+#[path = "pieces/stack.rs"]
+mod stack;
+#[path = "pieces/summit.rs"]
+mod summit;
+
+#[path = "pieces/recovery.rs"]
+mod recovery;

@@ -12,8 +12,8 @@
 //!
 //! | Phase | Systems |
 //! |---|---|
-//! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye in the world and the player still; a player in an exit changes the scene |
-//! | `FixedStep`, before physics | Lamps light, the player uses a lever or picks up, drops and throws; carrying; the doors move |
+//! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye in the world and the player still; a player in an exit changes the scene; the Tower restarts after a fall or changes to End after the final switch (leave_tower) |
+//! | `FixedStep`, before physics | Lamps light, the player uses a lever or picks up, drops and throws; carrying; doors and platforms move |
 //! | `FixedStep`, after physics | The plates find whether something is on them |
 
 use std::ffi::OsString;
@@ -28,14 +28,18 @@ pub mod bindings;
 pub mod carry;
 pub mod components;
 mod exit;
+mod platform;
+pub use platform::{MovingPlatform, PlatformDeparted};
 pub mod player;
 mod power;
 mod puzzle;
 pub mod view;
 
 pub use components::{
-    Door, LevelExit, Lever, Pickup, Player, PlayerState, PoweredDoor, PoweredLight, PressurePlate,
+    Door, LastSwitch, LevelExit, Lever, Pickup, Player, PlayerState, PoweredDoor, PoweredLight,
+    PressurePlate,
 };
+pub use exit::EndRequested;
 pub use power::{LampLit, LeverUsed};
 pub use view::FixedView;
 
@@ -102,6 +106,12 @@ pub fn game(project: Project) -> Game {
         .describe_component(ComponentType::of::<Lever>("Lever"))
         .describe_component(powered("PoweredDoor"))
         .describe_component(lamp_type())
+        .register_component::<LastSwitch>("LastSwitch")
+        .describe_component(ComponentType::of::<LastSwitch>("LastSwitch"))
+        .register_component::<MovingPlatform>("MovingPlatform")
+        .describe_component(
+            ComponentType::of::<MovingPlatform>("MovingPlatform").field("stops", FieldKind::Entity),
+        )
         .plugin(DemoPlugin)
 }
 
@@ -128,6 +138,9 @@ impl Plugin for DemoPlugin {
         app.add_startup_system(power::start_dark);
         // Game loads the requested scene immediately before MenuControls.
         app.add_system_in(Phase::Input, power::start_dark.in_group(MenuControls));
+
+        app.add_event::<PlatformDeparted>();
+        app.add_event::<EndRequested>();
         app.add_startup_system(player::free_cursor_with_escape);
         app.add_system(
             (
@@ -137,6 +150,7 @@ impl Plugin for DemoPlugin {
                 view::hold_fixed_view,
                 player::grab_cursor,
                 exit::leave_by_exits,
+                exit::leave_tower,
             )
                 .chain(),
         );
@@ -147,6 +161,7 @@ impl Plugin for DemoPlugin {
                 carry::use_things,
                 carry::carry,
                 puzzle::move_doors,
+                platform::travel,
             )
                 .chain()
                 .before(sync_removed_bodies),

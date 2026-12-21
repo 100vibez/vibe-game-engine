@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-011 |
 | Area | Demo |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/912#issuecomment-7897068020) |
 | Crates | `vibe-demo` |
 
@@ -51,11 +51,11 @@ The end scene belongs to #913, which depends on this level. So this requirement 
 
 | Criterion | Test or check |
 |---|---|
-| 1 | `demo/game/tests/levels.rs`, as for the other levels, checks the Tower's groups, sizes and content. `python3 scripts/fetch_demo_content.py --check-credits` passes. The pull request that makes the Tower records the editor's commands used, and a check that opens the saved scene in the editor again and compares it |
-| 2 | Test `req_demo_011_the_last_switch_asks_once_for_the_end_scene` in `demo/game/tests/pieces.rs`, with a fixture that stands for the end scene. Assert the resolved key `Scenes/End.vscene` and exactly one change request even after a second use. The real handover to the end scene is checked by #913 |
-| 3 | `demo/game/tests/pictures.rs`, with the views `tower_start` and `tower_top`, run with a GPU on fetched content. The pull request records the two captures from the running game under `VIBE_DEMO_VIEW`: the environment variables, the frame, the build and the steps, and the inspection of both views, including the earlier levels in the summit view |
-| 4 | `demo/game/tests/playthrough.rs`, with `demo/game/tests/recordings/tower.json`, made from the acts as `courtyard.json` is, with the ordered checks of criterion 4 |
-| 5 | The route tests of REQ-DEMO-005 (proposed under #909), once the Archive and the Tower exist |
+| 1 | `demo/game/tests/levels.rs`, as for the other levels, checks the Tower's groups, sizes and content. `python3 scripts/fetch_demo_content.py --check-credits` passes. The pull request that makes the Tower records the editor's commands used, and `req_demo_011_the_tower_reopens_after_saving` in `crates/vibe-editor/tests/game_components/tower.rs` opens, saves and reopens the scene in the editor |
+| 2 | Test `req_demo_011_use_at_the_top_requests_end_once` in `demo/game/tests/pieces/summit.rs`, with a fixture that stands for the end scene. Assert the resolved key `Scenes/End.vscene` and exactly one change request even after a second use. The real handover to the end scene is checked by #913 |
+| 3 | `demo/game/tests/pictures.rs`, with the views `tower_start` and `tower_top`, run with a GPU on fetched content. Both offscreen comparisons passed. Release captures with `VIBE_DEMO_VIEW` and inspection in the running game remain pending |
+| 4 | `demo/game/tests/tower_route.rs`, with `demo/game/tests/recordings/tower.json`, made from the acts as `courtyard.json` is, with the ordered checks of criterion 4 |
+| 5 | `demo/game/tests/archive.rs` checks the Archive exit request. Restart and Main menu await REQ-DEMO-005 (#909). `demo/game/tests/pieces/recovery.rs` checks the back wall and automatic restart when a player or crate falls out of the Tower |
 
 ## Notes
 

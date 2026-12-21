@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-009 |
 | Area | Demo |
 | Priority | High |
-| Status | Accepted |
+| Status | Verified |
 | Source | [Issue #912](https://github.com/100vibez/vibe-game-engine/issues/912), demo milestone M3 ([roadmap](https://github.com/100vibez/vibe-game-engine/blob/7e714a4800ef9f53d08963861cadbad728b6912f/devlog/roadmap/demo-game.md)), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/912#issuecomment-7897068020) |
 | Crates | `vibe-demo` |
 
@@ -47,26 +47,26 @@ Level 3 of the demo, the Tower, is climbed partly by riding a moving platform. T
 
 | Criterion | Test or check |
 |---|---|
-| 1, 2, 10 | `demo/game/tests/levels.rs` reads each `MovingPlatform` of `Tower.vscene`: its body type and collider, its stops resolved to entities, their count and places, its speed and that its wait is not negative |
-| 3 | A test of the editor that sets the fields and the stops with the editor's commands, saves, opens the scene again and compares. The pull request that makes the Tower records the commands used |
-| 4–7 | Tests `req_demo_009_*` in `demo/game/tests/pieces.rs`. They drive a platform with fixed steps and with frames of 7 to 31 ms, and read its position, its waits and the departures that are reported |
-| 8–9 | Tests `req_demo_009_*` in `demo/game/tests/pieces.rs`, one for each direction, standing and walking. Each step they check the state of the player's controller, its position relative to the platform and the gap between the colliders. For walking, they compare the player's horizontal displacement minus the platform's against `CharacterMotion::walk` × the step |
+| 1, 2, 10 | `demo/game/tests/levels/climb.rs` reads each `MovingPlatform` of `Tower.vscene`: its body type and collider, its stops resolved to entities, their count and places, its speed and that its wait is not negative |
+| 3 | `req_demo_009_the_platform_and_its_ordered_stops_reopen` in `crates/vibe-editor/tests/game_components/tower.rs` sets the fields and the stops with the editor's commands, saves, opens the scene again and compares. The pull request that makes the Tower records the commands used |
+| 4–7 | Tests `req_demo_009_*` in `demo/game/tests/pieces/platform.rs`. They drive a platform with fixed steps and with frames of 7 to 31 ms, and read its position, its waits and the departures that are reported |
+| 8–9 | Tests `req_demo_009_*` in `demo/game/tests/pieces/platform.rs`, one for each direction, standing and walking. Each step they check the state of the player's controller, its position relative to the platform and the gap between the colliders. For walking, they compare the player's horizontal displacement minus the platform's against `CharacterMotion::walk` × the step |
 
 ## Notes
 
-**Before implementation.** The engine's character controller must carry a character on moving kinematic ground. That capability is a separate issue, #1143, and it is not part of this requirement.
+**Riding.** The character controller carries the player on moving kinematic ground (#1143).
 
-**The stops as children.** The description of component types ([ADR-0028](../../decisions/ADR-0028-game-types-in-the-editor.md)) has a kind for one entity, one vector or a list of numbers, but none for a list of entities or a list of points. Two ways remain:
+**The stops as children.** The description of component types ([ADR-0028](../../decisions/ADR-0028-game-types-in-the-editor.md)) has a kind for one entity, one vector or a list of numbers, but none for a list of entities or a list of points. The demo uses children.
 
-- **Children (proposed).** The stops are the children of one entity that a single `EntityRef` names. The editor shows and orders them in the Hierarchy today.
-- **List kinds (not proposed).** A kind for a list of entities or of points would change the engine's description of component types, and it needs its own decision.
+- **Children.** The stops are the children of one entity that a single `EntityRef` names. The editor shows and orders them in the Hierarchy today.
+- **Alternative.** A kind for a list of entities or of points would change the engine's description of component types, and it needs its own decision.
 
 **Where the thresholds come from:**
 
 - **0.02 m** is the default skin of the character controller (ADR-0025).
 - **0.05 m** is the skin plus the one fixed step (1/60 s) that the character trails a platform moving at 1 m/s, which is 0.0167 m, rounded up. The first measurements on #912 for rising and falling platforms at 1 m/s gave gaps of 0.0033 to 0.0367 m.
 - **1.0 m/s:** above about 1.2 m/s at 60 Hz, the same measurements showed the character overlapping a rising platform.
-- **5 %** is a proposed margin.
+- **5 %** is the accepted margin.
 
 **Alternative route.** The route could go round in a loop instead of back and forth. The route goes back and forth because a stop at each end needs no return path.
 
