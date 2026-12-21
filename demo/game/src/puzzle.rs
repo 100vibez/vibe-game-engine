@@ -4,7 +4,8 @@ use vibe_engine::advanced::PhysicsWorld;
 use vibe_engine::physics::QueryFilter;
 use vibe_engine::prelude::*;
 
-use crate::components::{Door, PressurePlate};
+use crate::components::{Door, Lever, PoweredDoor, PressurePlate};
+use crate::power::{has_power, MissingLever};
 
 /// How high over the top of a plate a thing still presses it, in metres. It is more than
 /// the gap that a character keeps to the ground (`CharacterController::skin`).
@@ -51,21 +52,33 @@ fn something_on(
     hit.is_some()
 }
 
-/// Moves each door toward open while all of its plates are pressed, and toward closed
-/// otherwise, at its speed.
+/// Opens a door only when all its plates and any power supply agree.
 pub(crate) fn move_doors(
     time: Res<Time>,
     plates: Query<&PressurePlate>,
-    mut doors: Query<(Entity, &mut Door, &mut Transform)>,
+    levers: Query<&Lever>,
+    warned: Query<&MissingLever>,
+    mut commands: Commands,
+    mut doors: Query<(Entity, &mut Door, &mut Transform, Option<&PoweredDoor>)>,
 ) {
     let step = time.delta_secs();
-    for (entity, mut door, mut transform) in doors.iter_mut() {
+    for (entity, mut door, mut transform, power) in doors.iter_mut() {
         let closed = *door.closed_at.get_or_insert(transform.position);
         let mine = plates.iter().filter(|plate| plate.door.entity() == entity);
         let (count, pressed) = mine.fold((0, 0), |(count, pressed), plate| {
             (count + 1, pressed + usize::from(plate.pressed))
         });
-        let wanted = count > 0 && pressed == count;
+        let enabled = match power {
+            Some(power) => has_power(
+                entity,
+                power.lever.entity(),
+                &levers,
+                &warned,
+                &mut commands,
+            ),
+            None => count > 0,
+        };
+        let wanted = enabled && pressed == count;
         let target = if wanted {
             closed + door.open_offset
         } else {

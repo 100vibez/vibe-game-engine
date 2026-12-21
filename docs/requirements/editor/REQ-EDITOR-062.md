@@ -19,7 +19,7 @@ With several entities selected, a drag changed only the first one (issue #125), 
 
 ## Acceptance criteria
 
-1. Move: every selected entity moves by the same distance along the handle's axis; rotation and scale do not change.
+1. Move: every selected entity moves by the same distance along the handle's axis; rotation and scale do not change. During a surface drag only the lead turns and the roots share its world displacement (REQ-EDITOR-279).
 2. Rotate: every selected entity turns by the same angle around the handle's axis, each around its own position; no position changes.
 3. Scale: the scale of every selected entity is multiplied by the same factor on the handle's axis; no position changes.
 4. An entity that is not selected does not change.

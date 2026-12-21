@@ -18,7 +18,7 @@ fn right_click_in_scene(harness: &mut Shell, point: Vec3) {
 }
 
 /// Presses and releases the right button at `pos` of the window.
-fn right_click_at(harness: &mut Shell, pos: egui::Pos2) {
+pub(super) fn right_click_at(harness: &mut Shell, pos: egui::Pos2) {
     harness.hover_at(pos);
     for pressed in [true, false] {
         harness.event(egui::Event::PointerButton {

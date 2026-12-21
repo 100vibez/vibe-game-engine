@@ -65,6 +65,7 @@ pub struct FrameFeatures {
     exposure: Option<AdaptingExposure>,
     local_exposure: Option<LocalContrast>,
     bloom: Option<Glow>,
+    material_views: Option<DebugViews>,
     debug_views: Option<DebugViews>,
     tonemapping: Option<ToneCurve>,
     fast_smoothing: Option<FastSmoothing>,
@@ -130,7 +131,32 @@ impl FrameFeatures {
     /// made and measured, and gets the settings of now; one that is no longer chosen is
     /// dropped, since it would miss what changes until it is chosen again.
     pub fn update(&mut self, config: &RenderConfig) {
+        let material = config.debug.mode.filter(|mode| mode.material());
+        set(&mut self.material_views, material);
+        set(
+            &mut self.debug_views,
+            config.debug.mode.filter(|mode| !mode.material()),
+        );
+        let mut plain;
+        let config = if material.is_some() {
+            plain = config.clone();
+            plain.exposure = Exposure::Fixed;
+            plain.local_exposure = LocalExposure::None;
+            plain.bloom = Bloom::None;
+            plain.tonemapping = crate::pipeline_config::Tonemapping::None;
+            plain.output.exposure = 0.0;
+            if !matches!(plain.smoothing, Smoothing::FixedView(_)) {
+                plain.smoothing = Smoothing::None;
+            }
+            &plain
+        } else {
+            config
+        };
         self.update_scene(config);
+        self.update_post(config);
+    }
+
+    fn update_post(&mut self, config: &RenderConfig) {
         set(
             &mut self.smoothing,
             Some(config.smoothing == Smoothing::Temporal),
@@ -152,7 +178,6 @@ impl FrameFeatures {
             Bloom::None => None,
         };
         set(&mut self.bloom, bloom);
-        set(&mut self.debug_views, config.debug.mode);
         // A debug view replaces the picture after bloom; the glow of the scene stays out of it.
         let glow = if config.debug.mode.is_some() {
             0.0
@@ -305,6 +330,7 @@ impl FrameFeatures {
             [
                 chosen(&mut self.reflections),
                 chosen(&mut self.transparent),
+                chosen(&mut self.material_views),
                 chosen(&mut self.sprites),
                 chosen(&mut self.world_text),
             ]

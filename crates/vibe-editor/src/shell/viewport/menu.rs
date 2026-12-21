@@ -11,6 +11,8 @@ use super::{pick, View};
 pub(super) struct MenuState {
     /// Whether the right click that opened the menu was on an entity.
     on_entity: bool,
+    requested: Option<egui::Pos2>,
+    opening: bool,
 }
 
 /// What the user chose in the menu.
@@ -25,6 +27,27 @@ enum Choice {
 }
 
 impl MenuState {
+    /// Use the same context actions and multi-selection policy for a list choice.
+    pub(super) fn open_for(
+        &mut self,
+        entity: uuid::Uuid,
+        pane: &egui::Response,
+        session: &mut EditorSession,
+    ) {
+        if !session.selection().contains(&entity) {
+            session.set_selection(vec![entity]);
+        }
+        self.on_entity = true;
+        self.requested = Some(
+            pane.ctx
+                .input(|i| i.pointer.interact_pos())
+                .filter(|_| pane.ctx.input(|i| i.pointer.any_released()))
+                .unwrap_or(pane.rect.center()),
+        );
+        self.opening = true;
+        pane.ctx.request_repaint();
+    }
+
     /// Opens the menu on a right click and carries out what is chosen in it. A right click
     /// on an entity that is not selected selects that entity only; one on empty space leaves
     /// the selection as it is.
@@ -42,7 +65,17 @@ impl MenuState {
         }
         let mut choice = None;
         let on_entity = self.on_entity;
-        response.context_menu(|ui| choice = items(ui, session, on_entity));
+        let mut popup = egui::Popup::context_menu(response);
+        if let Some(position) = self.requested {
+            popup = popup.at_position(position);
+        }
+        if std::mem::take(&mut self.opening) {
+            egui::Popup::open_id(&response.ctx, egui::Popup::default_response_id(response));
+        }
+        popup.show(|ui| choice = items(ui, session, on_entity));
+        if !response.context_menu_opened() {
+            self.requested = None;
+        }
         if let Some(choice) = choice {
             apply(choice, session, &response.ctx);
         }

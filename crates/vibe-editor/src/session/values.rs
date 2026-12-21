@@ -100,9 +100,9 @@ impl EditorSession {
     }
 
     /// Applies `change` to the values of each of `entities`, as one undo step for all of them:
-    /// what the Inspector does when several entities are selected. An entity that `change`
-    /// leaves as it is, or that the active scene does not have, is left out. Returns `true`
-    /// when something changed.
+    /// what the Inspector does when several entities are selected. Returns `true` only
+    /// when something changed. Keep the whole selection for a grouped edit: successive
+    /// channels in a picker can change different subsets of it (REQ-EDITOR-283).
     ///
     /// `drag` groups changes into one undo step as for [`EditorSession::set_entity_transform`],
     /// when they are made to the same entities.
@@ -117,6 +117,7 @@ impl EditorSession {
             return false;
         };
         let mut changes = Vec::new();
+        let mut changed = false;
         for &entity_id in entities {
             let Some(entity) = document.get_entity(entity_id) else {
                 continue;
@@ -124,11 +125,13 @@ impl EditorSession {
             let before = EntityValues::of(entity);
             let mut after = before.clone();
             change(&mut after);
-            if !after.same_as(&before) {
+            let differs = !after.same_as(&before);
+            changed |= differs;
+            if differs || drag.is_some() {
                 changes.push((entity_id, before, after));
             }
         }
-        if changes.is_empty() {
+        if !changed {
             return false;
         }
         let command = SetEntityValuesCommand::of_entities(description.to_owned(), changes, drag);

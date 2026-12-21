@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#823) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-15 |
 | Serves | [Editor Interface Design](../editor/design.md), "Design language" and "Viewport"; issue #794; REQ-EDITOR-220 |
 

@@ -129,11 +129,10 @@ fn surface_row(
     let changed = component.is_changed(key);
     let mut number = value.as_f64().unwrap_or_default();
     let unit = component.kind.and_then(|kind| kind.unit_of(key));
-    let row = fields.row(ui, &label, changed, |fields, ui| match unit {
-        Some(unit) => with_unit(ui, unit, |ui| {
+    let row = fields.row(ui, &label, changed, |fields, ui| {
+        with_unit(ui, unit.unwrap_or_default(), |ui| {
             fields.number_with(ui, &mut number, &spec, &name)
-        }),
-        None => fields.number_with(ui, &mut number, &spec, &name),
+        })
     });
     let Some((typed, row)) = row else {
         return;
@@ -319,7 +318,7 @@ fn real(
     name: &str,
 ) -> Option<Change> {
     let mut number = value.as_f64()?;
-    let change = fields.number_with(ui, &mut number, spec, name)?;
+    let change = with_unit(ui, "", |ui| fields.number_with(ui, &mut number, spec, name))?;
     Some((Value::from(number), change.drag))
 }
 

@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use glam::Mat4;
 use vibe_assets::{AssetId, AssetNames, AssetRoot, Sheet};
-use vibe_core::ecs::{Entity, World};
+use vibe_core::ecs::{Active, Entity, World};
 use vibe_core::GlobalTransform;
 use vibe_renderer::{Sprite, SpriteRow};
 
@@ -196,7 +196,7 @@ type SpriteInWorld<'a> = (
 
 /// Reads the visible sprites that do not wait for their sheet.
 pub(crate) fn collect_sprites(world: &mut World) -> ExtractedSprites {
-    let mut query = world.query::<SpriteInWorld<'static>>();
+    let mut query = world.query_filtered::<SpriteInWorld<'static>, Active>();
     if query.iter(world).next().is_none() {
         world.remove_resource::<KnownSprites>();
         return ExtractedSprites::default();

@@ -1,9 +1,11 @@
 //! Operations of the viewport: dragging a transform gizmo, focusing the camera on the
 //! selection, looking from the camera of a scene and adding a model at a point of the scene.
 
+mod slide;
+
 use std::path::{Component, Path};
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use uuid::Uuid;
 use vibe_core::Transform;
 use vibe_renderer::Camera;
@@ -129,6 +131,10 @@ impl EditorSession {
     /// the same turn around its own position, the same factor of scale. Returns `false` when
     /// no drag is open or the entity is gone.
     pub fn drag_transform(&mut self, transform: Transform) -> bool {
+        self.apply_drag(transform, false)
+    }
+
+    fn apply_drag(&mut self, transform: Transform, slide: bool) -> bool {
         let Some(before) = self.transform_drag.as_ref().map(|drag| drag.start.clone()) else {
             return false;
         };
@@ -143,10 +149,14 @@ impl EditorSession {
         };
         let mut moves = vec![(lead.id, entity.transform)];
         entity.transform = transform;
+        let mut shared = transform;
+        if slide {
+            shared.rotation = lead.transform.rotation;
+        }
         for follower in &before[1..] {
             if let Some(entity) = document.get_entity_mut(follower.id) {
                 moves.push((follower.id, entity.transform));
-                entity.transform = with_same_change(follower, &lead, &transform);
+                entity.transform = with_same_change(follower, &lead, &shared);
             }
         }
         self.send_drag(&moves);
@@ -229,15 +239,24 @@ impl EditorSession {
         let Some((centre, radius)) = enclosing_sphere(&self.selected_spheres()) else {
             return false;
         };
-        let fit = radius / (self.camera.fov / 2.0).sin();
+        let camera = if self.game_in_viewport() {
+            let Some(camera) = self.play_camera_mut() else {
+                return false;
+            };
+            camera
+        } else {
+            &mut self.camera
+        };
+        let fit = radius / (camera.fov / 2.0).sin();
         let (nearest, farthest) = CAMERA_DISTANCE_RANGE;
         // The camera of the 2D mode keeps its focus on the plane Z = 0 (REQ-EDITOR-148).
-        let depth = self.camera.target.z;
-        self.camera.focus_on(centre);
-        if self.camera.two_d {
-            self.camera.target.z = depth;
+        let depth = camera.target.z;
+        camera.focus_on(centre);
+        if camera.two_d {
+            camera.target.z = depth;
         }
-        self.camera.distance = (fit * FOCUS_MARGIN).clamp(nearest, farthest);
+        camera.distance = (fit * FOCUS_MARGIN).clamp(nearest, farthest);
+        self.send_play_camera();
         true
     }
 
@@ -246,22 +265,29 @@ impl EditorSession {
     /// Returns `false`, and leaves the camera, when the scene has no enabled entity with an
     /// active `Camera`.
     pub(super) fn look_from_scene_camera(&mut self) -> bool {
-        self.follow_view_mode();
         let Some(document) = self.active_document() else {
             return false;
         };
-        let camera = document.entities.iter().find(|e| is_active_camera(e));
-        let Some(matrix) = camera.and_then(|e| world_matrix(document, e.id)) else {
+        let camera = document
+            .entities
+            .iter()
+            .filter(|e| is_active_camera(e))
+            .find_map(|e| {
+                let matrix = world_matrix(document, e.id)?;
+                let forward = matrix.transform_vector3(Vec3::NEG_Z);
+                (matrix.is_finite() && forward.try_normalize().is_some())
+                    .then_some((e, matrix, forward))
+            });
+        let Some((entity, matrix, forward)) = camera else {
             return false;
         };
         if self.is_2d() {
-            let lens = camera.and_then(|e| e.components.get("Camera")?.to_value().ok());
+            let lens = entity
+                .components
+                .get("Camera")
+                .and_then(|c| c.to_value().ok());
             self.look_in_plane_from(matrix.transform_point3(Vec3::ZERO), lens);
             return true;
-        }
-        let forward = matrix.transform_vector3(Vec3::NEG_Z);
-        if forward.length_squared() == 0.0 {
-            return false;
         }
         self.camera
             .look_from(matrix.transform_point3(Vec3::ZERO), forward);
@@ -276,6 +302,10 @@ impl EditorSession {
     /// ([`EditorSession::scene_editable`]), when no scene or no project is open, and for a file
     /// outside the project folder; a notice says why. Returns `true` when the entity was added.
     pub fn add_model(&mut self, path: &Path, position: Vec3) -> bool {
+        self.add_turned_model(path, position, Quat::IDENTITY)
+    }
+
+    pub(super) fn add_turned_model(&mut self, path: &Path, position: Vec3, rotation: Quat) -> bool {
         if self.refused_edit("add a model") {
             return false;
         }
@@ -294,7 +324,8 @@ impl EditorSession {
             );
             return false;
         };
-        let command = AddAssetToSceneCommand::new(stored, position.to_array());
+        let mut command = AddAssetToSceneCommand::new(stored, position.to_array());
+        command.rotation = rotation;
         let added = self.execute_command(Box::new(command));
         if added {
             let name = path.file_name().unwrap_or_default().to_string_lossy();

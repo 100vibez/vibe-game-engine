@@ -222,7 +222,8 @@ pub(super) fn view_menu(ui: &mut Ui, session: &mut EditorSession) {
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             heading(ui, "View mode");
-            view_mode_contents(ui, session);
+            // Leave room for the grid and statistics at the foot of the folded menu.
+            ui.horizontal_wrapped(|ui| view_mode_contents(ui, session));
             ui.separator();
             heading(ui, "Projection");
             projection_contents(ui, session);

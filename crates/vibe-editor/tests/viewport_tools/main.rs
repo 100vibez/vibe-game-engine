@@ -2,6 +2,7 @@
 //!
 //! Points of the scene are found on screen with the session's camera. With the default camera an entity at the origin gets a gizmo 1.5 units long: its X arrow runs from (0, 0, 0) to (1.5, 0, 0) and its rings have a radius of 1.2.
 mod camera;
+mod clearance;
 mod controls;
 mod drop;
 mod group;
@@ -12,7 +13,10 @@ mod markers;
 mod menu;
 mod no_gizmo;
 mod overlays;
+mod scene_views;
 mod snapping;
+mod stacks;
+mod surface;
 mod two_d;
 mod two_d_sprites;
 

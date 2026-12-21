@@ -102,7 +102,14 @@ impl Pane<'_> {
                 let rotation = world_rotation(document, entity.id);
                 self.present(ui, part, entity.clone(), rotation);
             }
-            other => missing::show(self.requests, ui, part, other),
+            other => missing::show(
+                self.requests,
+                ui,
+                part,
+                other,
+                self.session.scene_editable(),
+                self.environment.sky.is_some(),
+            ),
         }
     }
 
@@ -132,6 +139,9 @@ impl Pane<'_> {
         let mut fields = Fields::new(self.state, self.actions, session, &view);
         let choice = section(ui, &header, |ui| {
             rows(&component, &mut fields, ui, part, rotation);
+            if matches!(part, Part::Sky | Part::Sun) {
+                super::super::alignment::buttons(&mut fields, ui, name, view.shown.id);
+            }
         });
         let entity = view.shown.id;
         match choice {

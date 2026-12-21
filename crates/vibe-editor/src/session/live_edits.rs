@@ -161,6 +161,7 @@ impl EditorSession {
         let Some(scene) = self.active_document().cloned() else {
             return false;
         };
+        self.cancel_drop("the scene restarted");
         let Some(game) = self.viewport_game.as_mut() else {
             return false;
         };

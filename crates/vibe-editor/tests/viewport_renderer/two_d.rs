@@ -187,3 +187,17 @@ fn req_editor_148_the_grid_lies_in_the_plane_of_x_and_y() {
     assert!(x_axis[0] > x_axis[1] + 80, "{x_axis:?}");
     assert!(y_axis[1] > y_axis[0] + 40, "{y_axis:?}");
 }
+
+#[test]
+fn req_editor_298_both_views_show_the_sprite_without_mesh_lines() {
+    use vibe_editor::session::ViewMode;
+    let dir = TempDir::new().expect("temp dir");
+    let mut shell = shell_2d(&dir, scene_with(&sprite(&dir), 0.));
+    let mut viewport = Viewport::new();
+    shell.session.view_mode = ViewMode::Unlit;
+    let plain = viewport.render(&mut shell);
+    shell.session.view_mode = ViewMode::Wireframe;
+    let wire = viewport.render(&mut shell);
+    assert_eq!(plain.as_raw(), wire.as_raw());
+    assert!(wire.pixels().filter(|p| p.0[0] > 245).count() > 100);
+}

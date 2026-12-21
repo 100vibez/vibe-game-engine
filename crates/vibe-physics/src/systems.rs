@@ -3,7 +3,7 @@
 // Systems of the ECS library take ownership of their parameters by design
 #![allow(clippy::needless_pass_by_value)]
 
-use vibe_core::ecs::{Entity, Query, RemovedComponents, ResMut};
+use vibe_core::ecs::{Active, Entity, Query, RemovedComponents, ResMut};
 
 use glam::{Mat4, Quat, Vec3};
 
@@ -18,9 +18,9 @@ use crate::world::PhysicsWorld;
 /// System to apply external forces and impulses.
 pub fn apply_forces(
     mut world: ResMut<PhysicsWorld>,
-    force_query: Query<(Entity, &ExternalForce)>,
+    force_query: Query<(Entity, &ExternalForce), Active>,
     mut without_force: RemovedComponents<ExternalForce>,
-    mut impulse_query: Query<(Entity, &mut ExternalImpulse)>,
+    mut impulse_query: Query<(Entity, &mut ExternalImpulse), Active>,
 ) {
     // A body that lost its force stops being pushed.
     for entity in without_force.read() {

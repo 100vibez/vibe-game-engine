@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-293 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #1033, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1033#issuecomment-7897071343) |
 | Crates | `vibe-editor`, `vibe-engine`, `vibe-scene` |
 
@@ -27,7 +27,9 @@ In `shell/assets/grid.rs`, only pictures and models supply a preview. A row of s
 
 ## Verification
 
-Planned `req_editor_293_*` tests in `crates/vibe-editor/tests/scene_thumbnails.rs`:
+The `req_editor_293_*` tests in `crates/vibe-editor/src/shell/assets/scenes/tests.rs` check the saved view against a direct square camera render, inactive and absent cameras, nested scenes, changed dependencies, cache reuse, read failures and a late worker. The Grid and List test in `crates/vibe-editor/tests/assets/inspection.rs` requests a model and scene together and checks the saved picture and selection without an open tab.
+
+Full verification checklist (including follow-up checks):
 
 - For 1–2 render a saved fixture with a parented camera looking at a centred red square facing it, an inactive camera looking at blue and an editor view looking away. Place contrasting markers just inside the left and right edges of the square view and another visible only at 16:9. Compare with a direct 160 × 160 scene-camera render at the same settings and settled frame count. Require both edge markers, exclude the wide-only marker and check that the red region’s width and height differ by at most one pixel. Check the fitted rectangle on 88-point and 160-point cards at 1× and 2× scale, with no clipping or overlap of the strip. Check Grid and List, accessible names, selection and double click. Swap activity and test perspective and orthographic projection. With both cameras active check stable choice from the two views and one warning. Disable both and remove both in separate cases.
 - For 3–5 delay one read across navigation and project change. Count renders per frame with Inspector previews, model tiles and scene thumbnails pending together. Exercise invalid data between two successful pictures, absent GPU with and without a cached image, unsaved edits followed by Save, changed nested content, missing texture and repair, import and old-path reuse after a supported move. Check the icon and accessible reasons, unchanged session and file bytes, and zero game launches and audio starts.
@@ -36,12 +38,12 @@ Planned `req_editor_293_*` tests in `crates/vibe-editor/tests/scene_thumbnails.r
 
 The render limit includes Inspector previews as well as model tiles and scene thumbnails.
 
-A camera stores no aspect ratio (REQ-RND-039 criterion 7). The proposed square matches the Grid card and 160 pixels matches its maximum logical side at 1×. At 2× a 160-point card spans 320 physical pixels before allowing for the strip. Fitting the 160-pixel scene picture enlarges it and can soften detail. The proposal prioritizes framing at a fixed render size. REQ-EDITOR-064 Notes explain the separate 256-pixel model preview for sharpness on an 88-point card at 2×. That model size stays unchanged.
+A camera stores no aspect ratio (REQ-RND-039 criterion 7). The square matches the Grid card and 160 pixels matches its maximum logical side at 1×. At 2× a 160-point card spans 320 physical pixels before allowing for the strip. Fitting the 160-pixel scene picture enlarges it and can soften detail. This prioritizes framing at a fixed render size. REQ-EDITOR-064 Notes explain the separate 256-pixel model preview for sharpness on an 88-point card at 2×. That model size stays unchanged.
 
-Before implementation, make the following changes together:
+Companion amendments in the same change:
 
 - In the REQ-EDITOR-019 statement and criterion 3 exempt ready scene and model pictures from the general icon rule. Scenes retain their icon while pending or unavailable.
 - In REQ-EDITOR-131 criterion 2 include ready scenes among fitted card pictures. In REQ-EDITOR-132 criterion 3 give a ready scene the same picture in the List image slot.
 - In `docs/editor/design.md`, Assets, Tiles, list scenes alongside models and textures as showing a picture when ready. Other file kinds keep their icons.
 
-Preserve REQ-EDITOR-018 and coordinate identity with #932. The view here is the saved scene before gameplay. No running game or stored editor view is required. Cache design remains for G3.
+Preserve REQ-EDITOR-018 and coordinate identity with #932. The view here is the saved scene before gameplay. No running game or stored editor view is required. ADR-0153 describes the cache.

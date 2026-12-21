@@ -73,6 +73,7 @@ crate::system_group!(PhysicsSystems);
 #[derive(Default)]
 pub(crate) struct Frame {
     phases: [Systems; 6],
+    pub(crate) before_input: Vec<fn(&mut World)>,
 }
 
 impl Frame {
@@ -96,16 +97,26 @@ impl Frame {
 
     /// Runs every phase in order: the fixed step zero or more times, the others once.
     pub(crate) fn run(&mut self, world: &mut World, find_unordered: bool) {
+        world.apply_activation();
+        vibe_ecs::engine::running_frame(world, true);
+        for prepare in &self.before_input {
+            prepare(world);
+        }
         for phase in Phase::ALL {
             // A system of an earlier phase may have changed what this phase needs.
             self.prepare(world, find_unordered);
             let systems = self.systems_mut(phase);
-            if phase != Phase::FixedStep {
+            let mut run = |world: &mut World| {
                 systems.run(world);
-            } else if run_fixed_steps(world, |world| systems.run(world)) > 0 {
+                vibe_ecs::engine::end_construction(world);
+            };
+            if phase != Phase::FixedStep {
+                run(world);
+            } else if run_fixed_steps(world, run) > 0 {
                 EventLists::note_fixed_step(world);
             }
         }
+        vibe_ecs::engine::running_frame(world, false);
     }
 
     pub(crate) fn names(&self) -> Vec<(Phase, Vec<String>)> {

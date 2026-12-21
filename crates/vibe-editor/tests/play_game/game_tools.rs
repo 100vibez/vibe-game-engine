@@ -7,6 +7,7 @@
 //! [`GAME_SHIFT`] from where the scene has it, as physics would have moved it, and sees
 //! through a camera at [`GAME_CAMERA`].
 
+pub(super) mod surface;
 use std::time::Instant;
 
 use egui_kittest::kittest::Queryable;
@@ -325,3 +326,5 @@ fn check_strip(h: &mut Shell, cube: Uuid, drawn: egui::Pos2) {
         && egui::Rect::from_points(&path.points).contains(drawn)
         && s.clip_rect.top() >= button.bottom())));
 }
+
+mod camera;

@@ -80,6 +80,22 @@ No gizmo is shown with the Select tool, with nothing selected, or while the game
 
 Each drag is one undo step, also for several entities, recorded when the button is released. A drag that ends where it started records nothing.
 
+#### Placing on a surface
+
+To hang a lamp on a wall, select **Move** (W), hold **Shift** as you start dragging any arrow and drag onto the wall. The origin follows the surface under the pointer. Release Shift after starting if you like. Snapping and its modifier have no effect on this drag. Press **Escape** to cancel.
+
+Click the pin beside snapping to cycle **Surface alignment**. Hover to check the current choice. The choice also applies to [model drops](asset-browser.md#dropping-assets-into-the-viewport).
+
+| Choice | What turns towards the visible side of the face |
+|---|---|
+| Off (initial) | Nothing. The entity keeps its original rotation. |
+| Up | The local +Y axis, useful for standing objects on slopes |
+| Front | The local +Z axis, useful for a lamp facing out from a wall |
+
+With several objects selected, only the one with the gizmo turns. The other roots move by the same amount. Children follow their parents. The drag ignores the objects being moved and their children. If a parent has zero scale on an axis, restore its scale before dragging.
+
+Shift Move works in 3D outside Play. In Play and in 2D, handles work as usual. In 2D alignment has no effect.
+
 #### In the 2D mode
 
 In the [2D mode](user-interface.md#2d-mode) of the viewport the gizmo has only the handles of the plane. Z, the depth, does not change.
@@ -195,7 +211,7 @@ The Inspector shows every field of a described component, also one that the scen
 | Text | A text field |
 | Choice | A list of its texts, such as the variants of an enum |
 | Vector | A number field for X, Y, Z and W |
-| Colour | A button that opens a colour picker, and a field from 0 to 1 for R, G, B and A |
+| Colour | A swatch for visual, hex, byte and linear entry, with inline fields from 0 to 1 for R, G, B and optional A |
 | List of numbers | A field for each number; **+** adds a number at the end, **-** removes the last |
 | Entity | A list of the entities of the scene by name, and `None` |
 | Asset | A list of the files of the content folders with the endings of the field, as `Content/...` |

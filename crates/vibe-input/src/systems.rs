@@ -25,10 +25,14 @@ impl Plugin for InputPlugin {
         world.init_resource::<Touches>();
         world.init_resource::<InputActions>();
         world.init_resource::<InputPlayer>();
+        world.init_resource::<crate::live::Live>();
+        world.insert_resource(vibe_core::InputRoute(crate::live::route));
         world.init_resource::<InputRecorder>();
         app.add_system_in(
             Phase::Input,
-            (play_input, record_input).chain().before(StartOfFrame),
+            (crate::live::prepare, play_input, record_input)
+                .chain()
+                .before(StartOfFrame),
         );
         app.add_system_in(
             Phase::Input,

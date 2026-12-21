@@ -1,25 +1,32 @@
 //! The sound output of the engine: the device or an offline mixer, and the voices that play.
 
-use std::collections::{HashMap, HashSet};
-use std::num::NonZero;
-use std::sync::{Arc, Mutex};
+mod admission;
 
-use rodio::cpal::BufferSize;
-use rodio::mixer::{Mixer, MixerSource};
-use rodio::{DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Player, SampleRate, Source};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use rodio::{Player, Source};
 use vibe_core::ecs::Entity;
 
 use crate::components::AudioSource;
 use crate::computed::Computed;
-use crate::limit::{admit, Held, Rank};
+use crate::ended::{Ends, SoundEnd};
+use crate::impacts::ImpactPlaying;
+use crate::limit::Rank;
 use crate::sounds::Play;
+use crate::step_voices::StepPlaying;
 use crate::synth::random::Random;
 use crate::systems::speed_of;
-use crate::voice::{Controls, Voice, STEREO};
+use crate::voice::Controls;
+
+mod device;
+
+pub(crate) use device::Mixing;
+use device::{buffer_size, offline, open_device};
 
 /// The seed of the generator of the seeds of the plays: the same for every run, so that the
 /// same input in the same order gives the same sounds.
-const SEEDS: u64 = 0x5EED_5EED_5EED_5EED;
+pub(crate) const SEEDS: u64 = 0x5EED_5EED_5EED_5EED;
 
 /// Where the engine sends its sounds. The game chooses it with [`AudioSettings`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,10 +74,9 @@ impl Default for DeviceBuffer {
     }
 }
 
-/// The most sounds that play at once by default. Measured on a desktop processor of 2018, in
-/// release: 32 voices of the dearest sound, hits on metal at their start, take the device
-/// thread about a quarter of the time of each buffer of 512 frames; 32 files about a
-/// twentieth (REQ-AUDIO-012, `docs/systems/audio.md`).
+/// The most sounds that play at once by default. On a desktop processor of 2018,
+/// 32 continuous weather voices took up to about four fifths of a 512-frame buffer
+/// on average. See the measurements by sound kind in `docs/systems/audio.md`.
 pub const DEFAULT_MAX_VOICES: usize = 32;
 
 /// The settings of the sound output. A game that wants another than the default inserts it
@@ -113,39 +119,29 @@ pub enum OutputStatus {
     None,
 }
 
-/// The mixer of an open output.
-enum Mixing {
-    /// The device reads the mixer. Closing the device stops it, so it is kept.
-    Device(MixerDeviceSink),
-    /// The program reads the mixer at a rate.
-    Offline(Mixer, Mutex<MixerSource>, SampleRate),
-}
-
-impl Mixing {
-    fn mixer(&self) -> &Mixer {
-        match self {
-            Self::Device(device) => device.mixer(),
-            Self::Offline(mixer, ..) => mixer,
-        }
-    }
-
-    /// The samples per second of the mix.
-    fn rate(&self) -> SampleRate {
-        match self {
-            Self::Device(device) => device.config().sample_rate(),
-            Self::Offline(.., rate) => *rate,
-        }
-    }
-}
-
 /// One playing sound of an entity.
 pub(crate) struct Playing {
     pub player: Player,
+    pub paused: bool,
     pub controls: Arc<Controls>,
     /// What decides whether it keeps its voice, as of the last frame.
     pub rank: Rank,
     /// When it started: a smaller number is older.
-    started: u64,
+    pub started: u64,
+    /// Whether it was looped when it started.
+    pub looped: bool,
+}
+
+/// What names a sound that holds a voice.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Holder {
+    /// The sound of the source of an entity.
+    Source(Entity),
+    /// A voice of a hit, by its number.
+    Impact(u64),
+    /// A voice of a step, by its number.
+    Step(u64),
+    Weather(crate::weather::Key),
 }
 
 /// The sound output and the sounds that play. The engine keeps it as a resource.
@@ -153,16 +149,23 @@ pub(crate) struct Playing {
 /// A game reads from it whether the sound of an entity plays, and an offline output gives
 /// its mixed samples.
 pub struct AudioOutput {
+    pub(crate) weather: crate::weather::Weather,
     status: OutputStatus,
-    mixing: Option<Mixing>,
+    pub(crate) mixing: Option<Mixing>,
     pub(crate) voices: HashMap<Entity, Playing>,
     /// The sounds that gave way and fade out. Each is kept until it ends, as dropping its
     /// player would cut it.
-    pub(crate) fading: Vec<Playing>,
+    pub(crate) fading: Vec<(Entity, Playing)>,
+    /// The voices of hits on surfaces that play, which no entity has (REQ-AUDIO-014).
+    pub(crate) impacts: Vec<ImpactPlaying>,
+    /// The voices of steps of characters that play, which no entity has (REQ-AUDIO-026).
+    pub(crate) steps: Vec<StepPlaying>,
+    /// The voices of hits and steps that gave way and fade out, kept until they end.
+    pub(crate) impacts_fading: Vec<Playing>,
     /// The most sounds that play at once, from the settings.
     max_voices: usize,
     /// The number of sounds started: the age of the next one.
-    started: u64,
+    pub(crate) started: u64,
     /// The entities whose sound was asked to play and is not loaded yet, each with whether
     /// the game paused it while it waited.
     pub(crate) waiting: HashMap<Entity, bool>,
@@ -170,6 +173,8 @@ pub struct AudioOutput {
     pub(crate) unplayable: HashSet<String>,
     /// The things that were said once in the log.
     pub(crate) said: Said,
+    /// How the plays ended, and which take their entity away.
+    pub(crate) ends: Ends,
     /// Draws the seed of each play of a computed sound.
     seeds: Random,
 }
@@ -188,40 +193,55 @@ impl Default for AudioOutput {
     fn default() -> Self {
         Self {
             status: OutputStatus::NotOpen,
+            weather: crate::weather::Weather::default(),
             mixing: None,
             voices: HashMap::new(),
             fading: Vec::new(),
+            impacts: Vec::new(),
+            steps: Vec::new(),
+            impacts_fading: Vec::new(),
             max_voices: DEFAULT_MAX_VOICES,
             started: 0,
             waiting: HashMap::new(),
             unplayable: HashSet::new(),
             said: Said::default(),
+            ends: Ends::default(),
             seeds: Random::new(SEEDS),
         }
     }
 }
 
 impl AudioOutput {
+    /// Connects one decoded recording to a dedicated open output.
+    pub(crate) fn play_recording(&self, sound: Arc<crate::Sound>) -> Player {
+        let mixing = self.mixing.as_ref().expect("recording output is open");
+        let (player, queue) = Player::new();
+        player.append(crate::voice::Samples::new(sound, false));
+        mixing.mixer().add(queue);
+        player
+    }
+
     /// The state of the output.
     #[must_use]
     pub fn status(&self) -> OutputStatus {
         self.status
     }
 
-    /// Whether the sound of an entity plays: it was started, is not paused, and has not
-    /// ended. Without an output nothing plays.
+    /// Whether an active entity has a playing sound. A paused or suspended voice
+    /// is silent and still counts towards the voice limit.
     #[must_use]
     pub fn is_playing(&self, entity: Entity) -> bool {
         self.voices
             .get(&entity)
-            .is_some_and(|voice| !voice.player.empty() && !voice.player.is_paused())
+            .is_some_and(|voice| !voice.player.empty() && !voice.controls.held())
     }
 
     /// The number of sounds that play or are paused, at most
-    /// [`AudioSettings::max_voices`]. The sounds that gave way and fade out are not counted.
+    /// [`AudioSettings::max_voices`]: sources, weather, hits on surfaces and steps. The
+    /// sounds that gave way and fade out are not counted.
     #[must_use]
     pub fn voices(&self) -> usize {
-        self.voices.len()
+        self.voices.len() + self.impacts.len() + self.weather.held().count() + self.steps.len()
     }
 
     /// Whether the sound of an entity was asked to play and waits for its sound to be
@@ -231,6 +251,18 @@ impl AudioOutput {
         self.waiting.contains_key(&entity)
     }
 
+    /// How the last play of the sound of an entity ended, from the frame in which the engine
+    /// sees the end until the sound is played again or its source is replaced. `None` while
+    /// it plays, is paused or waits, and for a source that never played.
+    ///
+    /// A source that is [`despawned_when_ended`](AudioSource::despawned_when_ended) keeps its
+    /// entity for one more frame, so that the systems of the game read the end in their next
+    /// update (REQ-AUDIO-013). Suspension defers cleanup until after return (REQ-CORE-028).
+    #[must_use]
+    pub fn ended(&self, entity: Entity) -> Option<SoundEnd> {
+        self.ends.of(entity)
+    }
+
     /// The next `frames` frames of an offline output, as pairs of a left and a right sample.
     /// `None` for another output.
     pub fn render(&mut self, frames: usize) -> Option<Vec<[f32; 2]>> {
@@ -238,6 +270,9 @@ impl AudioOutput {
             return None;
         };
         let mut source = source.lock().ok()?;
+        self.weather
+            .buffer
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // The mixer gives nothing while it has no sound; that is silence.
         let mut next = || source.next().unwrap_or(0.0);
         Some((0..frames).map(|_| [next(), next()]).collect())
@@ -249,6 +284,12 @@ impl AudioOutput {
             return;
         }
         self.max_voices = settings.max_voices;
+        if matches!(settings.output, AudioOutputKind::Device) {
+            self.weather.frames = match settings.device_buffer {
+                DeviceBuffer::Frames(n) if n > 0 => n,
+                _ => DEFAULT_DEVICE_BUFFER,
+            };
+        }
         let (status, mixing) = match settings.output {
             AudioOutputKind::Device => open_device(buffer_size(settings.device_buffer)),
             AudioOutputKind::Offline { sample_rate } => offline(sample_rate),
@@ -265,40 +306,6 @@ impl AudioOutput {
         if !std::mem::replace(&mut self.said.no_output, true) {
             log::warn!("No sound is played: there is no sound output ({reason})");
         }
-    }
-
-    /// Decides which of the sounds of `ranks` start, by the limit on voices, and fades out
-    /// the sounds that give way to them. Gives for each whether it starts.
-    pub(crate) fn make_room(&mut self, ranks: &[Rank]) -> Vec<bool> {
-        let held = self
-            .voices
-            .iter()
-            .filter(|(_, voice)| !voice.player.empty())
-            .map(|(entity, voice)| Held {
-                entity: Some(*entity),
-                rank: voice.rank,
-                started: voice.started,
-            })
-            .collect();
-        let admission = admit(held, ranks, self.max_voices);
-        for entity in admission.give_way {
-            self.give_way(entity);
-        }
-        admission.start
-    }
-
-    /// Fades out the sound of an entity, which gives its voice to another. A paused sound is
-    /// silent and stops at once.
-    fn give_way(&mut self, entity: Entity) {
-        let Some(voice) = self.voices.remove(&entity) else {
-            return;
-        };
-        if voice.player.is_paused() {
-            voice.player.stop();
-            return;
-        }
-        voice.controls.fade_out();
-        self.fading.push(voice);
     }
 
     /// Starts what a source plays for an entity, or holds it paused. A sound of the entity
@@ -323,32 +330,20 @@ impl AudioOutput {
                 Box::new(Computed::new(description, seed, rate, source.looped))
             }
         };
-        let controls = Arc::new(Controls::new(gains, speed_of(source.pitch)));
-        let voice = Voice::new(samples, source.spatial, controls.clone());
-        // The voice goes into the queue of the player before the queue goes to the mixer:
-        // the mixer reads the channels and the rate of the queue when it gets it.
-        let (player, queue) = Player::new();
-        if paused {
-            player.pause();
-        }
-        player.append(voice);
-        mixing.mixer().add(queue);
-        let started = self.started;
-        self.started += 1;
+        let speed = speed_of(source.pitch);
         let rank = Rank::of(source, gains);
-        let playing = Playing {
-            player,
-            controls,
-            rank,
-            started,
-        };
-        self.voices.insert(entity, playing);
+        let playing = self.new_voice(samples, (source.spatial, paused), (gains, speed), rank);
+        if let Some(mut playing) = playing {
+            playing.looped = source.looped;
+            self.voices.insert(entity, playing);
+        }
     }
 
     /// Stops the sound of an entity, or forgets that it waits to play.
     pub(crate) fn stop(&mut self, entity: Entity) {
         self.waiting.remove(&entity);
         if let Some(voice) = self.voices.remove(&entity) {
+            voice.controls.hold(true);
             voice.player.stop();
         }
     }
@@ -359,65 +354,10 @@ impl AudioOutput {
     }
 }
 
-/// The buffer size that the device is asked for. A buffer of no frames is the size that the
-/// system chooses.
-fn buffer_size(buffer: DeviceBuffer) -> BufferSize {
-    match buffer {
-        DeviceBuffer::Frames(frames) if frames > 0 => BufferSize::Fixed(frames),
-        _ => BufferSize::Default,
-    }
-}
-
-/// Opens the default sound device with a buffer of `size`.
-fn open_device(size: BufferSize) -> (OutputStatus, Result<Mixing, String>) {
-    match open_sink(size) {
-        Ok(mut device) => {
-            device.log_on_drop(false);
-            (OutputStatus::Device, Ok(Mixing::Device(device)))
-        }
-        Err(err) => (OutputStatus::None, Err(format!("no sound device: {err}"))),
-    }
-}
-
-/// Opens the default device with a buffer of `size`. When the device does not take the size,
-/// the log says so and the device gets the size that the system chooses. When that fails too,
-/// or there is no default device, the library tries its own size and the other devices.
-fn open_sink(size: BufferSize) -> Result<MixerDeviceSink, DeviceSinkError> {
-    let Ok(builder) = DeviceSinkBuilder::from_default_device() else {
-        return DeviceSinkBuilder::open_default_sink();
-    };
-    let err = match builder.with_buffer_size(size).open_stream() {
-        Ok(sink) => return Ok(sink),
-        Err(err) => err,
-    };
-    if let BufferSize::Fixed(frames) = size {
-        log::warn!(
-            "The sound device does not take a buffer of {frames} frames ({err}); \
-             it gets the size that the system chooses"
-        );
-        let system = DeviceSinkBuilder::from_default_device()
-            .and_then(|builder| builder.with_buffer_size(BufferSize::Default).open_stream());
-        if system.is_ok() {
-            return system;
-        }
-    }
-    DeviceSinkBuilder::open_default_sink()
-}
-
-/// A stereo mixer that the program reads.
-fn offline(sample_rate: u32) -> (OutputStatus, Result<Mixing, String>) {
-    let Some(rate) = NonZero::new(sample_rate) else {
-        return (OutputStatus::None, Err("the sample rate is 0".into()));
-    };
-    let (mixer, source) = rodio::mixer::mixer(STEREO, rate);
-    (
-        OutputStatus::Offline,
-        Ok(Mixing::Offline(mixer, Mutex::new(source), rate)),
-    )
-}
-
 #[cfg(test)]
 mod tests {
+    use rodio::cpal::BufferSize;
+
     use super::*;
 
     #[test]

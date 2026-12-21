@@ -13,7 +13,7 @@
 //! | Phase | Systems |
 //! |---|---|
 //! | `Update` | New players and pickups get what the demo keeps of them; the player reads the actions, turns its view and sets its walk; a fixed view, if there is one, holds the eye in the world and the player still; a player in an exit changes the scene |
-//! | `FixedStep`, before physics | Picking up, dropping and throwing; carrying; the doors move |
+//! | `FixedStep`, before physics | Lamps light, the player uses a lever or picks up, drops and throws; carrying; the doors move |
 //! | `FixedStep`, after physics | The plates find whether something is on them |
 
 use std::ffi::OsString;
@@ -22,16 +22,21 @@ use std::path::PathBuf;
 use vibe_engine::assets::project::{project_beside_program, Project};
 use vibe_engine::physics::{sync_removed_bodies, sync_velocities_from_rapier};
 use vibe_engine::prelude::*;
+use vibe_engine::scene::{ComponentType, FieldKind};
 
 pub mod bindings;
 pub mod carry;
 pub mod components;
 mod exit;
 pub mod player;
+mod power;
 mod puzzle;
 pub mod view;
 
-pub use components::{Door, LevelExit, Pickup, Player, PlayerState, PressurePlate};
+pub use components::{
+    Door, LevelExit, Lever, Pickup, Player, PlayerState, PoweredDoor, PoweredLight, PressurePlate,
+};
+pub use power::{LampLit, LeverUsed};
 pub use view::FixedView;
 
 /// The project folder of the demo in this repository, where the crate was built.
@@ -91,7 +96,26 @@ pub fn game(project: Project) -> Game {
         .register_component::<PressurePlate>("PressurePlate")
         .register_component::<Door>("Door")
         .register_component::<LevelExit>("LevelExit")
+        .register_component::<Lever>("Lever")
+        .register_component::<PoweredDoor>("PoweredDoor")
+        .register_component::<PoweredLight>("PoweredLight")
+        .describe_component(ComponentType::of::<Lever>("Lever"))
+        .describe_component(powered("PoweredDoor"))
+        .describe_component(lamp_type())
         .plugin(DemoPlugin)
+}
+
+/// The editor starts with an empty entity field until the author picks a lever.
+fn powered(name: &str) -> ComponentType {
+    let mut kind = ComponentType::new(name, Default::default()).field("lever", FieldKind::Entity);
+    kind.default["lever"] = Default::default();
+    kind
+}
+
+fn lamp_type() -> ComponentType {
+    let mut lamp = powered("PoweredLight");
+    lamp.default["delay"] = 0.25.into();
+    lamp.field("delay", FieldKind::Number).unit("delay", "s")
 }
 
 /// The systems of the demo. [`game`] adds it.
@@ -99,6 +123,11 @@ pub struct DemoPlugin;
 
 impl Plugin for DemoPlugin {
     fn build(&self, app: &mut App) {
+        app.add_event::<LeverUsed>();
+        app.add_event::<LampLit>();
+        app.add_startup_system(power::start_dark);
+        // Game loads the requested scene immediately before MenuControls.
+        app.add_system_in(Phase::Input, power::start_dark.in_group(MenuControls));
         app.add_startup_system(player::free_cursor_with_escape);
         app.add_system(
             (
@@ -113,7 +142,12 @@ impl Plugin for DemoPlugin {
         );
         app.add_system_in(
             Phase::FixedStep,
-            (carry::use_things, carry::carry, puzzle::move_doors)
+            (
+                power::light_lamps,
+                carry::use_things,
+                carry::carry,
+                puzzle::move_doors,
+            )
                 .chain()
                 .before(sync_removed_bodies),
         );

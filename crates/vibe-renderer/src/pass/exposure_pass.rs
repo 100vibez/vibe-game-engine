@@ -140,6 +140,18 @@ impl Node for ExposurePass {
     }
 
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
+        // Keep both the last measurement and the first-frame flag. The
+        // first player picture may arrive only after an inspection view.
+        if !resources.hold_exposure {
+            self.meter(ctx, resources)?;
+        }
+        resources.outputs.borrow_mut().exposure = Some(Arc::clone(&self.exposure));
+        Ok(())
+    }
+}
+
+impl ExposurePass {
+    fn meter(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         let hdr = resources.targets.hdr.as_ref();
         let hdr = hdr.ok_or_else(|| NodeError::MissingResource("hdr_view".into()))?;
         let (width, height) = (hdr.texture().width(), hdr.texture().height());
@@ -189,7 +201,6 @@ impl Node for ExposurePass {
             pass.set_pipeline(&self.choose);
             pass.dispatch_workgroups(1, 1, 1);
         }
-        resources.outputs.borrow_mut().exposure = Some(Arc::clone(&self.exposure));
         Ok(())
     }
 }

@@ -20,7 +20,18 @@
 //! VIBE_UPDATE_DEMO_PICTURE=room cargo test -p vibe-demo --test pictures -- --ignored
 //! ```
 //!
-//! Run the comparison again with the variable unset.
+//! For the Archive choose `archive_rooms_before`, `archive_rooms_after`,
+//! `archive_lever_before` or `archive_lever_after`. Run the comparison again
+//! with the variable unset. Time the four views separately on an Apple M5.
+//!
+//! ```text
+//! VIBE_MEASURE_ARCHIVE=1 cargo test -p vibe-demo --release --test pictures req_demo_016_measure_archive_frames -- --ignored --nocapture
+//! ```
+
+#[path = "pictures/archive.rs"]
+mod archive;
+#[path = "pictures/shadows.rs"]
+mod shadows;
 
 use std::path::{Path, PathBuf};
 
@@ -129,25 +140,34 @@ fn render_config() -> RenderConfig {
     choices.expect("the project has render settings").config()
 }
 
-/// Draws a level from its view, writes the picture into `target/demo-pictures/`, and gives
-/// its small version.
-fn draw(view: &View) -> Picture {
-    let file = Path::new(PROJECT_FOLDER).join(view.scene);
-    let scene = SceneDocument::load(&file).expect("the level is read");
+/// Create a renderer with the project settings and place the camera.
+fn prepare(view: &View, scene: SceneDocument, size: (u32, u32)) -> HeadlessRenderer {
     // The camera is under the player, and is placed against it.
     let player = scene.entities.iter().find(|entity| entity.name == "Player");
     let player = player.expect("the level has a player").transform.position;
-    let (width, height) = DRAWN;
+    let (width, height) = size;
     let mut renderer = HeadlessRenderer::new(scene, render_config(), width, height)
         .unwrap_or_else(|err| panic!("the level is not drawn: {err}"));
     renderer
         .world_mut()
         .insert_resource(AssetRoot::new(PROJECT_FOLDER));
     renderer.move_camera(view.eye - player, looking(view.eye, view.target));
-    let image = renderer.render(FRAMES).expect("a picture");
+    renderer
+}
+
+fn draw(view: &View) -> Picture {
+    let file = Path::new(PROJECT_FOLDER).join(view.scene);
+    let scene = SceneDocument::load(&file).expect("the level is read");
+    let mut renderer = prepare(view, scene, DRAWN);
+    picture(&mut renderer, view.name, FRAMES)
+}
+
+fn picture(renderer: &mut HeadlessRenderer, name: &str, frames: u32) -> Picture {
+    let (width, height) = DRAWN;
+    let image = renderer.render(frames).expect("a picture");
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("../demo-pictures");
     std::fs::create_dir_all(&folder).expect("the folder of the pictures is made");
-    let drawn = folder.join(format!("{}.png", view.name));
+    let drawn = folder.join(format!("{name}.png"));
     image.save(&drawn).expect("the picture is written");
     let rgb = image.as_raw().chunks(4).flat_map(|p| [p[0], p[1], p[2]]);
     let picture = Picture {
@@ -177,9 +197,9 @@ fn small(picture: &Picture) -> Picture {
 }
 
 /// The file of the kept picture of a level.
-fn kept(view: &View) -> PathBuf {
+fn kept(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pictures");
-    folder.join(format!("{}.ppm", view.name))
+    folder.join(format!("{name}.ppm"))
 }
 
 /// The average difference of the colours, and the part of the pixels that differ.
@@ -201,24 +221,30 @@ fn compare(drawn: &Picture, kept: &Picture) -> (f32, f32) {
 fn each_level_looks_as_its_kept_picture() {
     // A separate ignored writer could run alongside the comparison under `--ignored`.
     if let Some(name) = std::env::var_os("VIBE_UPDATE_DEMO_PICTURE") {
+        if archive::update(&name) {
+            return;
+        }
         let view = VIEWS
             .iter()
             .find(|view| name == view.name)
             .unwrap_or_else(|| panic!("unknown demo view {name:?}"));
-        std::fs::write(kept(view), draw(view).ppm()).expect("the kept picture is written");
+        std::fs::write(kept(view.name), draw(view).ppm()).expect("the kept picture is written");
         return;
     }
 
     for view in &VIEWS {
-        let file = kept(view);
-        let bytes = std::fs::read(&file).expect("the kept picture is read");
-        let (mean, differing) = compare(&draw(view), &Picture::read_ppm(&bytes));
-        assert!(
-            mean < MEAN_LIMIT && differing < DIFFERING_LIMIT,
-            "{}: the colours differ by {mean:.3} on average, and {:.1}% of the pixels \
-             differ; the picture drawn is in target/demo-pictures/",
-            view.name,
-            differing * 100.0
-        );
+        check(view.name, &draw(view));
     }
+    archive::check_views();
+}
+
+fn check(name: &str, drawn: &Picture) {
+    let bytes = std::fs::read(kept(name)).unwrap_or_else(|err| panic!("cannot read {name}: {err}"));
+    let (mean, differing) = compare(drawn, &Picture::read_ppm(&bytes));
+    assert!(
+        mean < MEAN_LIMIT && differing < DIFFERING_LIMIT,
+        "{name}: the colours differ by {mean:.3} on average, and {:.1}% of the pixels \
+         differ; the picture drawn is in target/demo-pictures/",
+        differing * 100.0
+    );
 }

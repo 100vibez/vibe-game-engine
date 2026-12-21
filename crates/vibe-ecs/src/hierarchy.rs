@@ -215,6 +215,7 @@ fn keep_the_list(mut world: DeferredWorld, context: HookContext) {
 /// Runs after an entity got a `Parent`, in any way: puts it in the list of that parent.
 fn add_to_children(mut world: DeferredWorld, context: HookContext) {
     let child = context.entity;
+    crate::activation::changed(&mut world, Entity::wrap(child));
     let Some(parent) = world.get::<Parent>(child).map(|parent| parent.0.library()) else {
         return;
     };
@@ -253,6 +254,7 @@ fn add_with_a_new_list(world: &mut LibraryWorld, child: LibraryEntity, parent: L
 /// removed: takes it out of the list of that parent.
 fn take_from_children(mut world: DeferredWorld, context: HookContext) {
     let child = context.entity;
+    crate::activation::changed(&mut world, Entity::wrap(child));
     let Some(parent) = world.get::<Parent>(child).map(|parent| parent.0.library()) else {
         return;
     };

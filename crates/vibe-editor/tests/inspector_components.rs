@@ -50,6 +50,9 @@ fn component_names(session: &EditorSession) -> Vec<String> {
 }
 
 fn add(harness: &mut Shell, component: &str) {
+    // A component with sky alignment controls can push the button below the fold.
+    harness.get_by_label("Add Component").scroll_to_me();
+    harness.run();
     click(harness, "Add Component");
     click(harness, component);
 }

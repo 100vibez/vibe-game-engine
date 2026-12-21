@@ -22,7 +22,7 @@ The transform of an entity in a scene is relative to its parent (`EntityData::tr
 1. A child at position (1, 0, 0) of a parent at position (5, 0, 0), rotated 90° about Y and scaled 2, is drawn where a game draws it: the viewport's picture of the scene matches that of `HeadlessRenderer` as in REQ-EDITOR-068, criterion 1.
 2. A click on the drawn child selects the child; a click at the place that its own transform alone gives, where nothing is drawn, selects nothing (REQ-EDITOR-024).
 3. The handles of the gizmo are at the world position of the entity. With the axes of the entity (REQ-EDITOR-063), they point along its world axes, turned by its own rotation and those of its ancestors.
-4. Dragging the X arrow of the Move tool on that child, with the world axes, moves the child along the world X axis by the distance the pointer moved along it; the change is stored in the child's own transform, relative to its parent, and the parent does not change.
+4. Dragging the X arrow of the Move tool on that child, with the world axes, moves the child along the world X axis by the distance the pointer moved along it; the change is stored in the child's own transform, relative to its parent, and the parent does not change. In a Shift Move drag outside Play in 3D, convert the surface position and turn through the parent instead (REQ-EDITOR-279).
 5. Rotate and Scale on a child act about the child's world position and along the chosen world or entity axes; the parent does not change.
 6. Focus brings the world bounds of the selected entities into view (REQ-EDITOR-028).
 7. Moving, rotating or scaling a parent, by the gizmo or the Inspector, moves its descendants in the picture of the next frame, and their own transforms do not change.

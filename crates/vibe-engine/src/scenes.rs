@@ -1,11 +1,13 @@
 //! A running game loads, removes and changes scenes (REQ-SCENE-025), and loads a scene or
 //! changes to one in the background (REQ-SCENE-044, REQ-SCENE-045).
 
+mod removal;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use vibe_assets::AssetRoot;
+use vibe_assets::{AssetPath, AssetRoot};
 use vibe_core::ecs::World;
 
 use crate::game::{read_scene, spawn_document, InitialSceneError, SceneSource};
@@ -33,6 +35,8 @@ pub enum SceneState {
     Loaded(SceneHandle),
     /// The scene could not be read or spawned. The world is as it was before the request.
     Failed(Arc<SceneError>),
+    /// Only the surviving units of a packed scene remain.
+    Removing(SceneHandle),
     /// The scene was loaded, and was removed since.
     Removed,
 }
@@ -67,7 +71,7 @@ impl ReadScene {
     fn spawn(self, world: &mut World) -> Result<SceneHandle, SceneError> {
         match self {
             Self::Text(scene) => spawn_document(world, *scene),
-            Self::Runtime(scene) => spawn_runtime_scene(world, &scene),
+            Self::Runtime(scene) => spawn_runtime_scene(world, scene),
         }
     }
 }
@@ -77,6 +81,7 @@ enum Ask {
     Load(SceneSource),
     LoadInBackground(SceneSource),
     Remove,
+    Gradual,
     Change(SceneSource),
     ChangeInBackground(SceneSource),
 }
@@ -86,7 +91,8 @@ enum Ask {
 ///
 /// The engine does what was asked once in a frame, in the phase `Input`, before the systems
 /// of the game run. So the entities of a scene that was asked for in one frame exist in the
-/// next frame, and those of a removed scene are gone. The requests of a frame are done in
+/// next frame, and those of a removed scene are gone unless [`Scenes::remove_gradually`]
+/// was used. The requests of a frame are done in
 /// the order in which they were made.
 ///
 /// A change removes every scene that was loaded through this resource and loads the new
@@ -143,6 +149,7 @@ pub struct Scenes {
     asked: Vec<(SceneRequest, Ask)>,
     states: HashMap<SceneRequest, SceneState>,
     initial: Option<SceneRequest>,
+    entries: HashMap<SceneRequest, AssetPath>,
     /// The pack that scenes with a path are read from. `None` reads their text files.
     pack: Option<Arc<PackedScenes>>,
 }
@@ -227,6 +234,9 @@ impl Scenes {
 
     /// Notes what became of a scene that was loaded in the background.
     pub(crate) fn note(&mut self, request: SceneRequest, state: SceneState) {
+        if matches!(state, SceneState::Failed(_) | SceneState::Removed) {
+            self.entries.remove(&request);
+        }
         self.states.insert(request, state);
     }
 
@@ -244,11 +254,14 @@ impl Scenes {
     }
 
     fn remove_now(&mut self, world: &mut World, request: SceneRequest) {
+        self.entries.remove(&request);
         if drop_from_background(world, request) {
             self.states.insert(request, SceneState::Removed);
             return;
         }
-        let Some(SceneState::Loaded(handle)) = self.states.get(&request) else {
+        let Some(SceneState::Loaded(handle) | SceneState::Removing(handle)) =
+            self.states.get(&request)
+        else {
             log::warn!("A scene that is not loaded was asked to be removed");
             return;
         };
@@ -268,7 +281,7 @@ impl Scenes {
     /// Removes every loaded scene that was asked for before `request`: a change to the
     /// scene of `request`, which was loaded in the background, is done.
     pub(crate) fn remove_loaded_before(&mut self, world: &mut World, request: SceneRequest) {
-        for loaded in self.loaded() {
+        for loaded in self.replacing() {
             if loaded < request {
                 self.remove_now(world, loaded);
             }
@@ -300,6 +313,8 @@ impl Scenes {
     fn read(&self, world: &World, from: SceneSource) -> Result<ReadScene, SceneError> {
         if let (Some(pack), SceneSource::File(path)) = (&self.pack, &from) {
             let scene = pack.scene(&name_in_pack(world, path))?;
+            // Validate the entire scene before handover. Unit spawning alone
+            // would allow an absent parent to resolve against the running world.
             SceneSpawner::check_runtime(&scene)?;
             return Ok(ReadScene::Runtime(scene));
         }
@@ -319,7 +334,7 @@ impl Scenes {
     ) {
         let loaded = self.read(world, from).and_then(|scene| {
             if alone {
-                self.remove_all(world);
+                return self.replace(world, scene);
             }
             scene.spawn(world)
         });
@@ -335,7 +350,7 @@ impl Scenes {
                 SceneState::Failed(Arc::new(error))
             }
         };
-        self.states.insert(request, state);
+        self.note(request, state);
     }
 }
 
@@ -365,6 +380,9 @@ pub(crate) fn do_scene_requests(world: &mut World) {
         return;
     };
     for (request, ask) in std::mem::take(&mut scenes.asked) {
+        if scenes.refused(world, request, &ask) {
+            continue;
+        }
         match ask {
             Ask::Load(from) => scenes.load_now(world, request, from, false),
             Ask::LoadInBackground(from) => {
@@ -375,6 +393,12 @@ pub(crate) fn do_scene_requests(world: &mut World) {
                 scenes.load_in_background_now(world, request, from, true);
             }
             Ask::Remove => scenes.remove_now(world, request),
+            Ask::Gradual => {
+                if let SceneState::Loaded(handle) = scenes.state(request) {
+                    scenes.note(request, SceneState::Removing(handle));
+                    crate::open_worlds::queue_scene(world, request, handle);
+                }
+            }
         }
     }
     world.insert_resource(scenes);
@@ -396,7 +420,10 @@ pub(crate) fn restart_initial_scene(
         scenes.next += 1;
         SceneRequest(scenes.next)
     });
-    if let Some(SceneState::Loaded(handle)) = scenes.states.get(&initial) {
+    scenes.entries.remove(&initial);
+    if let Some(SceneState::Loaded(handle) | SceneState::Removing(handle)) =
+        scenes.states.get(&initial)
+    {
         // The handle is of this world and was not removed, so this does not fail.
         if let Err(error) = SceneSpawner::despawn(world, *handle) {
             log::warn!("{error}");

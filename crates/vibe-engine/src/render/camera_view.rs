@@ -68,6 +68,14 @@ fn note_camera_view(world: &mut World) {
 /// The view of the last picture. Its size is that of the window, or of a fixed view in the
 /// configuration of the game, which is shown in the window by a factor.
 pub(crate) fn last_view(world: &mut World) -> Option<CameraView> {
+    picture_view(world, None)
+}
+
+/// Use the same display mapping for either lens. Only the game view becomes a resource.
+pub(crate) fn picture_view(
+    world: &mut World,
+    editor: Option<(glam::Mat4, vibe_renderer::Projection)>,
+) -> Option<CameraView> {
     let size = *world.get_resource::<ScreenSize>()?;
     let window = (size.width, size.height);
     let config = world.get_resource::<RenderConfigResource>();
@@ -76,10 +84,18 @@ pub(crate) fn last_view(world: &mut World) -> Option<CameraView> {
         _ => None,
     });
     let picture = fixed.map_or(window, |view| (view.width.max(1), view.height.max(1)));
-    let entity = active_camera(world)?;
-    let view = drawn_view(world, entity, picture)?;
     let size = Vec2::new(picture.0 as f32, picture.1 as f32);
-    let shown = CameraView::new(&view.camera, view.place, size);
+    let shown = if let Some((place, projection)) = editor {
+        let camera = vibe_renderer::Camera {
+            projection,
+            is_active: true,
+        };
+        CameraView::new(&camera, place, size)
+    } else {
+        let entity = active_camera(world)?;
+        let view = drawn_view(world, entity, picture)?;
+        CameraView::new(&view.camera, view.place, size)
+    };
     Some(match fixed {
         Some(fixed) => shown.shown_at(fixed.corner(window), fixed.factor(window)),
         None => shown,

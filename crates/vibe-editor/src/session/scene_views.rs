@@ -1,19 +1,20 @@
-//! The mode of the viewport (3D or 2D) that the user chose for each scene of a project
-//! (REQ-EDITOR-148, ADR-0110), kept in [`SCENE_VIEWS_FILE`] in the project's `.vibe/Saved`
-//! folder: a view of one user, not a change of the scene, and not kept in version control.
+//! Per-project viewport state (ADR-0110, ADR-0148). Keep the old mode map intact.
+//! Decode each camera independently so a bad value costs only that view.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::project::ProjectState;
+use crate::scene::OpenScene;
+use crate::viewport::OrbitCamera;
 
-/// The name of the file, in the project's `.vibe/Saved` folder, of the modes of its scenes.
+/// Name of the per-user scene views file under the project's saved folder.
 pub const SCENE_VIEWS_FILE: &str = "scene_views.json";
 
-/// A mode of the viewport, as the file names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 enum Mode {
     #[serde(rename = "3d")]
     ThreeD,
@@ -21,39 +22,148 @@ enum Mode {
     TwoD,
 }
 
-/// The mode chosen for each scene file, by its path relative to the project folder.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 pub(super) struct SceneViews {
     scenes: BTreeMap<PathBuf, Mode>,
+    #[serde(default)]
+    orbit: BTreeMap<PathBuf, Value>,
+    #[serde(default)]
+    plane: BTreeMap<PathBuf, Value>,
+}
+
+#[derive(Serialize, Deserialize)]
+enum Projection {
+    Perspective,
+    Orthographic,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Orbit {
+    target: [f32; 3],
+    distance: f32,
+    yaw: f32,
+    pitch: f32,
+    projection: Projection,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Plane {
+    centre: [f32; 2],
+    height: f32,
+}
+
+fn bounded(value: f32, min: f32, max: f32) -> Option<f32> {
+    let clamped = value.clamp(min, max);
+    ((value - clamped).abs() <= 1e-5 * clamped.max(1.)).then_some(clamped)
+}
+
+impl Orbit {
+    fn camera(value: &Value) -> Option<OrbitCamera> {
+        let view: Self = serde_json::from_value(value.clone()).ok()?;
+        let target = glam::Vec3::from_array(view.target);
+        if !target.is_finite()
+            || !view.yaw.is_finite()
+            || view.pitch.abs() > std::f32::consts::FRAC_PI_2
+        {
+            return None;
+        }
+        Some(OrbitCamera {
+            target,
+            distance: bounded(view.distance, 0.5, 500.)?,
+            yaw: view.yaw,
+            pitch: view.pitch,
+            orthographic: matches!(view.projection, Projection::Orthographic),
+            ..OrbitCamera::default()
+        })
+    }
+
+    fn encode(camera: &OrbitCamera) -> Value {
+        let projection = if camera.orthographic {
+            Projection::Orthographic
+        } else {
+            Projection::Perspective
+        };
+        serde_json::json!(Self {
+            target: camera.target.to_array(),
+            distance: camera.distance,
+            yaw: camera.yaw,
+            pitch: camera.pitch,
+            projection,
+        })
+    }
+}
+
+impl Plane {
+    fn camera(value: &Value) -> Option<OrbitCamera> {
+        let view: Self = serde_json::from_value(value.clone()).ok()?;
+        let centre = glam::Vec2::from_array(view.centre);
+        if !centre.is_finite() {
+            return None;
+        }
+        let mut camera = OrbitCamera::two_d_start();
+        let scale = 2. * (camera.fov / 2.).tan();
+        camera.show_in_plane(centre, bounded(view.height, 0.5 * scale, 500. * scale)?);
+        Some(camera)
+    }
+
+    fn encode(camera: &OrbitCamera) -> Value {
+        serde_json::json!(Self {
+            centre: camera.target.truncate().to_array(),
+            height: camera.orthographic_height(),
+        })
+    }
 }
 
 impl SceneViews {
-    /// The modes kept for `project`; none when there is no file or it cannot be read.
     pub(super) fn read(project: &ProjectState) -> Self {
         let file = file(project);
-        let Ok(text) = std::fs::read_to_string(&file) else {
-            return Self::default();
-        };
-        serde_json::from_str(&text)
-            .inspect_err(|e| log::warn!("Ignoring {}: {e}", file.display()))
-            .unwrap_or_default()
-    }
-
-    /// Whether the scene `path` of `project` is seen in 2D, when a mode was chosen for it.
-    pub(super) fn is_2d(&self, project: &ProjectState, path: &Path) -> Option<bool> {
-        let mode = self.scenes.get(&key(project, path))?;
-        Some(*mode == Mode::TwoD)
-    }
-
-    /// Keeps the mode `two_d` for the scene `path` of `project`, and writes the file.
-    pub(super) fn keep(project: &ProjectState, path: &Path, two_d: bool) {
-        let mut views = Self::read(project);
-        let mode = if two_d { Mode::TwoD } else { Mode::ThreeD };
-        if views.scenes.insert(key(project, path), mode) == Some(mode) {
-            return;
+        match std::fs::read(&file) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .inspect_err(|e| log::warn!("Ignoring {}: {e}", file.display()))
+                .unwrap_or_default(),
+            Err(e) => {
+                if e.kind() != std::io::ErrorKind::NotFound {
+                    log::warn!("Ignoring {}: {e}", file.display());
+                }
+                Self::default()
+            }
         }
+    }
+
+    pub(super) fn restore(&self, project: &ProjectState, scene: &mut OpenScene) {
+        let Some(key) = scene.path().and_then(|path| key(project, path)) else {
+            return;
+        };
+        scene.orbit = self.orbit.get(&key).and_then(Orbit::camera);
+        scene.plane = self.plane.get(&key).and_then(Plane::camera);
+        if let Some(mode) = self.scenes.get(&key) {
+            scene.set_2d(matches!(mode, Mode::TwoD));
+        }
+    }
+
+    pub(super) fn keep(&mut self, project: &ProjectState, scene: &OpenScene) {
+        let Some(key) = scene.path().and_then(|path| key(project, path)) else {
+            return;
+        };
+        let mode = if scene.is_2d() {
+            Mode::TwoD
+        } else {
+            Mode::ThreeD
+        };
+        self.scenes.insert(key.clone(), mode);
+        self.orbit.remove(&key);
+        self.plane.remove(&key);
+        if let Some(camera) = &scene.orbit {
+            self.orbit.insert(key.clone(), Orbit::encode(camera));
+        }
+        if let Some(camera) = &scene.plane {
+            self.plane.insert(key, Plane::encode(camera));
+        }
+        self.scenes.retain(|path, _| valid_file(project, path));
+        self.orbit.retain(|path, _| self.scenes.contains_key(path));
+        self.plane.retain(|path, _| self.scenes.contains_key(path));
         let file = file(project);
-        if let Err(e) = views.write(&file) {
+        if let Err(e) = self.write(&file) {
             log::warn!("Failed to write {}: {e}", file.display());
         }
     }
@@ -67,15 +177,20 @@ impl SceneViews {
     }
 }
 
-/// The file of the modes of the scenes of `project`.
-#[must_use]
-pub fn file(project: &ProjectState) -> PathBuf {
+fn file(project: &ProjectState) -> PathBuf {
     project.paths.saved_dir().join(SCENE_VIEWS_FILE)
 }
 
-/// The path of the scene `path` in the file: relative to the project folder when inside it.
-fn key(project: &ProjectState, path: &Path) -> PathBuf {
-    path.strip_prefix(&project.root)
-        .unwrap_or(path)
-        .to_path_buf()
+fn key(project: &ProjectState, path: &Path) -> Option<PathBuf> {
+    let file = path.canonicalize().ok()?;
+    Some(
+        file.strip_prefix(project.root.canonicalize().ok()?)
+            .ok()?
+            .to_owned(),
+    )
+}
+
+fn valid_file(project: &ProjectState, path: &Path) -> bool {
+    let file = project.root.join(path);
+    file.is_file() && key(project, &file).as_deref() == Some(path)
 }

@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-026 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #979; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 5 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/979#issuecomment-7897066435) |
 | Crates | `vibe-engine`, `vibe-audio` |
 
@@ -57,7 +57,7 @@ The setup of REQ-AUDIO-025 applies, with the floor's `Surface` on the floor's co
 5. **The cadence in the output.**
    - Walking on gravel for 10 s, 20 voices of steps start at 1.4 m/s and 40 at 2.8 m/s.
    - The root mean square of the output is higher at 2.8 m/s than at 1.4 m/s.
-6. **A landing from higher is louder.** On gravel, with the seeds of the output 1 to 20, the peak of the output is taken in the 0.4 s from the first sample of the landing's first voice. The median peak of a landing from 2 m is higher than that of a landing from 0.5 m.
+6. **A landing from higher is louder.** On gravel, with the seeds of the output 1 to 20, the peak of the output is taken in the 0.4 s from the first sample of the landing's first voice. The median peak of a landing from 2 m is higher than that of a landing from 0.5 m. *Amended at G3 (#979): the seed of the output is a constant that a game cannot set (REQ-AUDIO-025, criterion 8, makes the seed of a step from it). The test varies the seeds of the steps instead, by spawning 1 to 20 entities before the character, which changes the character and so the seed of each step; the 20 landings from each height are compared as written.*
 7. **The limit on sounds.**
    - The voices of steps count in `AudioSettings::max_voices`. They have a priority below the default priority of an `AudioSource` (0), by default −1.
    - With `max_voices` 1 and one looped `AudioSource` of the default priority, no step starts, and the source keeps its voice.
@@ -69,11 +69,11 @@ The setup of REQ-AUDIO-025 applies, with the floor's `Surface` on the floor's co
 
 ## Verification
 
-Integration tests in `crates/vibe-engine/tests/footsteps.rs`, beside those of REQ-AUDIO-025, with the 2D case behind the feature `physics-2d`. Pull requests do not run them: the workflow "Full tests" does (`cargo nextest run --all-features` in `.github/workflows/full-tests.yml`), and alone `cargo test -p vibe-engine --all-features --test footsteps`.
+Integration tests in `crates/vibe-engine/tests/footsteps.rs`, beside those of REQ-AUDIO-025 (`footsteps/heard.rs` for criteria 1–4, `footsteps/mixed.rs` for criteria 5–9), with the 2D case behind the feature `physics-2d`. They read the steps from the event `Footstep`, the voices of steps that play from `AudioOutput::steps`, and the samples that the offline output mixes ([ADR-0162](../../decisions/ADR-0162-footsteps-computed-on-the-game-thread.md)). Criterion 6 varies the seeds of the steps by entities, as amended at G3. Criterion 8 walks at 0.7 m/s, so that each voice has ended before the next starts and only steps play, one at a time. `a_step_plays_on_when_its_character_is_despawned` checks that a voice of a step plays to its end and is then forgotten when its character and its ground are despawned. Pull requests do not run them: the workflow "Full tests" does (`cargo nextest run --all-features` in `.github/workflows/full-tests.yml`), and alone `cargo test -p vibe-engine --all-features --test footsteps`.
 
-| Criterion | Planned test |
+| Criterion | Test |
 |---|---|
-| 1 | `req_audio_026_the_ground_chooses_the_steps_and_without_a_surface_they_are_silent` |
+| 1 | `req_audio_026_the_ground_chooses_the_steps_and_without_a_surface_they_are_silent`, `req_audio_026_a_walk_onto_gravel_sounds_from_its_first_step_there` |
 | 2 | `req_audio_026_each_step_sounds_the_ground_of_its_fixed_step` |
 | 3 | `req_audio_026_a_step_is_heard_from_the_character` |
 | 4 | `req_audio_026_a_step_starts_at_its_delay_in_the_frame_of_its_fixed_step` |

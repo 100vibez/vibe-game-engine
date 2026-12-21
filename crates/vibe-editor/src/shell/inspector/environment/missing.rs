@@ -18,6 +18,8 @@ pub(super) fn show(
     ui: &mut egui::Ui,
     part: Part,
     camera: Option<&EntityData>,
+    editable: bool,
+    has_sky: bool,
 ) {
     let camera = camera.filter(|_| part == Part::Exposure);
     let (icon, colour) = component_icon(part.component());
@@ -36,12 +38,25 @@ pub(super) fn show(
             left: super::super::row::MARK_ROOM as i8,
             ..egui::Margin::ZERO
         };
-        egui::Frame::new()
-            .inner_margin(indent)
-            .show(ui, |ui| body(ui, hint, action, requests));
+        egui::Frame::new().inner_margin(indent).show(ui, |ui| {
+            body(ui, hint, action, requests);
+            if matches!(part, Part::Sky | Part::Sun) {
+                super::super::alignment::disabled(ui, missing_reason(editable, has_sky));
+            }
+        });
     });
     if let (Some(Choice::Select), Some(camera)) = (choice, camera) {
         requests.push(Request::Select(camera.id));
+    }
+}
+
+fn missing_reason(editable: bool, has_sky: bool) -> &'static str {
+    if !editable {
+        "Scene editing is locked"
+    } else if !has_sky {
+        "Add a sky to the scene"
+    } else {
+        "Add a sun to the scene"
     }
 }
 

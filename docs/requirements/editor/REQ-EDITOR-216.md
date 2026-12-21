@@ -1,4 +1,4 @@
-# REQ-EDITOR-216: The numbers of the Inspector show two decimals, at the left of their fields
+# REQ-EDITOR-216: Inspector numbers line up at the left of their fields
 
 | Field | Value |
 |---|---|
@@ -11,7 +11,7 @@
 
 ## Requirement
 
-The Inspector SHALL show every real number with two decimals and every whole number with none, at the left of its field with room at both of its ends, in every row and every section alike; a number SHALL show fewer decimals only when it does not fit its field with two.
+The Inspector SHALL show numbers at the left of their fields with room at both ends. Whole numbers have no decimals. Real numbers share precision within a row below a magnitude of 1,000 as specified in REQ-EDITOR-281.
 
 ## Rationale
 
@@ -19,9 +19,9 @@ The position of the demo's Gate read "0.0 | 1.5 | -16.25": each field chose its 
 
 ## Acceptance criteria
 
-1. A real number has two decimals: a position of (0, 1.5, -16.25) is "0.00", "1.50", "-16.25"; a rotation of (0, 0, 0) is "0.00"; a scale of (1, 1, 1) is "1.00"; a friction of 0.5 is "0.50"; a colour's part of 1 is "1.00". A whole number has none: "3".
+1. With enough room, real numbers below 1,000 in magnitude have two decimals unless a smaller part needs more places (REQ-EDITOR-281). For example, a position of (0, 1.5, -16.25) is "0.00", "1.50", "-16.25"; a rotation of (0, 0, 0) is "0.00"; a scale of (1, 1, 1) is "1.00"; a friction of 0.5 is "0.50"; a colour's part of 1 is "1.00". A whole number has none: "3".
 2. The text of a number is at the left of its field. A field of one number has the room of a text field at its ends (6 points), so that numbers, texts and drop-downs of one column start at one line; the fields of a vector, a colour or a list, which share their row, have 3 points at each end. The letter of an axis is on a strip of 12 points, so that "-16.25" fits the field of a vector in an Inspector of the default width (320 points).
-3. A number that does not fit its field with two decimals shows one, and then none. The decimals do not depend on the width otherwise: they are the same in a narrow and in a wide pane while the numbers fit.
+3. Reduce the shared precision one place at a time down to zero to fit the row. At or above 1,000 in magnitude, round separately to a whole number. Show “…” for a number that still does not fit or a nonzero part that would read as zero (REQ-EDITOR-281).
 4. What is shown is not written back: a typed or a stored value keeps all of its decimals, and a field that is typed into shows the value with all of its decimals (up to 6).
 
 ## Verification

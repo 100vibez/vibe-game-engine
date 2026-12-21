@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-053 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #715; REQ-SCENE-037, which left it to later work, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/715#issuecomment-7897073561) |
 | Crates | `vibe-engine` |
 
@@ -32,16 +32,14 @@ So a game whose first level is a world needs a startup system of its own to open
 
 ## Verification
 
-Tests named `req_scene_053_*`. Those of criteria 1 to 6 and 8 are in a new file, `crates/vibe-engine/tests/initial_world.rs`. Each of them runs a `Game` turned into an app with `Game::into_app`, without a window, and updates it frame by frame. The worlds are those of `crates/vibe-engine/tests/town_pack/`, and the reader of the pack is behind a gate that the test opens, as the tests of REQ-SCENE-039 have. The tests check:
+Tests named `req_scene_053_*`. Those of criteria 1 to 6 and 8 are in `crates/vibe-engine/tests/initial_world.rs`. Each runs a `Game` turned into an app with `Game::into_app`, without a window, and updates it frame by frame. The world is the yard of `crates/vibe-engine/tests/town_pack/yard.rs`, in a pack read through the gate of the tests of REQ-SCENE-039, or as a text scene on the disk.
 
-- what a startup system records of the request, of `Worlds::initial()` and of the entities, with a pack and without one (criteria 2 and 3);
-- the world after each frame, with a budget of zero, compared frame by frame with the same game that opens the world from its first startup system (criterion 4);
-- the path passed to `Game::world` and the world it opens (criterion 1);
-- a world that the pack does not have, and a text scene that is missing, with `InitialSceneError` read in each frame and the log collected as `req_scene_025_a_failed_load_is_written_to_the_log_once` collects it (criterion 5);
-- calls of the builder in both orders (criterion 6);
-- a system that closes the world, and one that changes the scene (criterion 8).
-
-The test of criterion 7 is in the tests module of `crates/vibe-engine/src/game/start_scene.rs`, next to the `req_asset_023_*` tests. It gives the value of `VIBE_START_SCENE` to a game that names a world, as those tests give it, and does not set the variable in the environment of a test program that runs other games.
+- **Criteria 1 to 3.** `startup_systems_find_the_world_waiting` checks the world with a pack and without one. Two startup systems each record `Worlds::initial()`, the state `Waiting` and no entity. The test then opens the world with its walls. A game that names no world has `None`.
+- **Criterion 4.** `the_world_opens_as_if_the_first_startup_system_opened_it` compares the game with the same game whose first startup system opens the world. Each frame of both is recorded with a budget of zero: the names, the state, the loaded cells and `is_ready`. A load point placed by a startup system makes the cell load too. Frames that repeat the one before are recorded once, because the number of frames that a read on the thread takes is not fixed. The sequences are equal, and the walls arrive one in each frame.
+- **Criterion 5.** `a_world_that_fails_is_the_initial_scene_error` uses a world that the pack does not have, and a text scene that is missing. A system of the game reads both the state and `InitialSceneError` in each frame. They appear in the same frame, with the same `Arc` of the error. The log has one line saying that the world is not opened, and the running world has no entity.
+- **Criterion 6.** `the_last_scene_or_world_named_is_the_start` calls the builder in both orders, and again with `Game::scene` between two calls of `Game::world`. `Game::project` sets the same field as `Game::scene` and is not tested apart.
+- **Criterion 7.** `req_scene_053_the_scene_of_the_editor_opens_no_world` is in the tests module of `crates/vibe-engine/src/game/start_scene.rs`. It gives the value of `VIBE_START_SCENE` to the game as the `req_asset_023_*` tests do.
+- **Criterion 8.** `a_system_closes_the_world_and_a_change_of_scene_does_not`.
 
 ## Notes
 

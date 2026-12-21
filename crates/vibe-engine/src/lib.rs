@@ -53,6 +53,7 @@ mod asset_reload;
 mod asset_stores;
 mod asset_uses;
 mod convenience;
+mod footsteps;
 pub use convenience::DefaultPlugins;
 mod model_colliders;
 
@@ -74,6 +75,7 @@ pub use vibe_renderer::shader_files::SHADER_SOURCES;
 
 // Game builder for scene-driven development
 mod game;
+mod impact_sounds;
 pub use game::write_render_choices;
 pub use game::{
     read_render_choices, rendering_file, BuildPacksError, Game, InitialSceneError,
@@ -98,14 +100,17 @@ mod sprite_animation;
 mod tile_colliders;
 mod tile_layer;
 mod world_boxes;
+pub use footsteps::{Foot, Footstep, Footsteps, FootstepsPlugin, DEFAULT_STRIDE};
+pub use impact_sounds::{ImpactHit, ImpactHitVoice, ImpactSoundsPlugin};
 pub use parallax::Parallax;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
 #[cfg(feature = "physics-2d")]
 pub use scene_components::register_physics_2d;
 pub use scene_pack::{
-    build_scene_pack, build_scene_pack_files, BuiltSceneReport, BuiltWorldReport, PackedSceneError,
-    PackedWorld, ScenePack, ScenePackError, ScenePackReport, ScenePackSettings, SCENE_STAMP_NAME,
+    build_scene_pack, build_scene_pack_files, BuiltSceneReport, BuiltWorldReport, LargestUnit,
+    PackedSceneError, PackedWorld, PartUnits, ScenePack, ScenePackError, ScenePackReport,
+    ScenePackSettings, UnitEntity, UnitJoin, UnitPart, UnitRoot, SCENE_STAMP_NAME,
 };
 pub use sprite_animation::{SpriteAnimation, SpriteAnimationEnded};
 #[cfg(feature = "physics-2d")]
@@ -214,7 +219,7 @@ pub mod prelude {
     // ===== AUDIO =====
     pub use crate::audio::{
         AudioGroup, AudioListener, AudioOutput, AudioPlugin, AudioSettings, AudioSource,
-        AudioVolumes, Sound, StreamedSound, Surface, SurfaceSounds,
+        AudioVolumes, RainSound, Sound, SoundEnd, StreamedSound, Surface, SurfaceSounds, WindSound,
     };
 
     // ===== CONVENIENCE =====

@@ -4,7 +4,7 @@
 |---|---|
 | Issue | #230 |
 | Date | 2026-12-06 |
-| State | Written; the decision is proposed in [ADR-0011](../../docs/decisions/ADR-0011-scenes-and-worlds.md) |
+| State | Written; the decision is [ADR-0011](../../docs/decisions/ADR-0011-scenes-and-worlds.md), accepted on 2026-12-05 |
 
 ## Question
 

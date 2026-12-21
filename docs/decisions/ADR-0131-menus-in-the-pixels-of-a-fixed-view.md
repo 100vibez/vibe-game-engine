@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-16: the pull request that added this record (#1037) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-16 |
 | Serves | Issue #946, found by #928; [REQ-UI-008](../requirements/ui/REQ-UI-008.md) |
 | Follows | [ADR-0029](ADR-0029-game-ui.md) (menus), [ADR-0077](ADR-0077-fixed-view.md) ("Texts on the screen and menus", which left the view open) |

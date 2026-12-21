@@ -20,7 +20,7 @@ Two kinds of work can run at once (the game is compiled while the pictures of th
 ## Acceptance criteria
 
 1. With two tasks or more, a pill "<n> tasks" stands at the right of the first task's Cancel.
-2. A click on the first task or on the pill opens a list above the status bar: the header "Tasks" with "<n> running", then a row per task with a spinner, its name, the time, Cancel when it can be cancelled, its stage, its units and share (`112 / 240  ·  46%`, or "Counting"), a bar over the width of the row, and what it works on (what Cargo compiles) when it is known.
+2. A click on the first task or on the pill opens a list above the status bar: the header "Tasks" with "<n> running", then a row per task with a spinner, its name, the time, Cancel when it can be cancelled, its stage, its units and share (`112 / 240  ·  46%`, or "Counting"; for an import the files and the share of its bytes, `0 / 4  ·  87%`, REQ-EDITOR-284), a bar over the width of the row, and what it works on (what Cargo compiles) when it is known.
 3. The Build button of the top bar opens the same list while the build runs (REQ-EDITOR-103).
 4. The list closes on a click outside it.
 

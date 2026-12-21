@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use glam::Mat4;
 use vibe_assets::AssetId;
-use vibe_core::ecs::{Component, DetectChanges, Entity, Ref, Tick, World};
+use vibe_core::ecs::{Active, Component, DetectChanges, Entity, Ref, Tick, World};
 use vibe_renderer::{TextInWorld, TextLook, TextOnScreen};
 
 use super::super::asset_paths;
@@ -105,7 +105,7 @@ vibe_core::resource!(<T> TextCopies<T>);
 
 /// Copies the visible texts of one kind, in no order.
 fn copies_of<T: SceneText>(world: &mut World) -> Vec<(Entity, ExtractedText<T>)> {
-    let mut query = world.query::<(Entity, Ref<T>)>();
+    let mut query = world.query_filtered::<(Entity, Ref<T>), Active>();
     if !query.iter(world).any(|(_, text)| text.is_shown()) {
         world.remove_resource::<TextCopies<T>>();
         return Vec::new();

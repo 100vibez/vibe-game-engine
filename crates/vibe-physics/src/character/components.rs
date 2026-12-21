@@ -57,7 +57,8 @@ impl Default for CharacterController {
 /// It can be set in any phase. The steps read it until the game changes it, except `jump`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct CharacterMotion {
-    /// The velocity, in metres per second, with which the character walks, in the world.
+    /// The velocity, in metres per second, with which the character walks, in world axes.
+    /// On a translating 3D platform this is relative to the deck (REQ-PHYS-033).
     /// The part along Y is not used: the controller moves the character up and down.
     pub walk: Vector,
     /// Asks for a jump. The next step jumps when the character stands on the ground, and

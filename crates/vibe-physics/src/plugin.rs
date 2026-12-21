@@ -16,6 +16,9 @@ use crate::world::PhysicsWorld;
 
 /// Physics plugin that integrates Rapier physics into the Vibe engine.
 ///
+/// Before Input it removes suspended entities and restores returning ones so queries
+/// reflect the active branches even in a frame without a step.
+///
 /// It adds the systems of physics to the phase `FixedStep`, in this order: remove what
 /// lost its components, make new bodies and colliders, apply forces, step, write the
 /// results to the components. It also keeps the poses before and after the step in
@@ -86,6 +89,7 @@ fn add_physics(app: &mut App) {
     }
     app.world_mut().insert_resource(SystemsAdded);
     app.world_mut().init_resource::<StepPoses>();
+    app.before_input(crate::activation::sync_activation);
     app.add_event::<CollisionStarted>()
         .add_event::<CollisionStopped>()
         .add_event::<ContactImpact>();

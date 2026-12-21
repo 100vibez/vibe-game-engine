@@ -5,7 +5,7 @@
 | ID | REQ-RND-011 |
 | Area | Rendering |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Finding #44, `devlog/research/engine-review-2026-12-02.md`; analysis for GitHub issue 54, [thin transmission decision on #820](https://github.com/100vibez/vibe-game-engine/issues/820#issuecomment-7897072286) |
 | Crates | `vibe-assets`, `vibe-engine` |
 
@@ -39,7 +39,7 @@ The tests are in `crates/vibe-engine/tests/render_features/models.rs`.
 
 ## Notes
 
-The [decision on thin transmission](https://github.com/100vibez/vibe-game-engine/issues/820#issuecomment-7897072286) changes what a covered pixel can show. This requirement returns to Accepted for fresh verification. The `BLEND` rule is unchanged.
+The [decision on thin transmission](https://github.com/100vibez/vibe-game-engine/issues/820#issuecomment-7897072286) changes what a covered pixel can show. The coverage tests above now include thin panes. The `BLEND` rule is unchanged.
 
 Depends on REQ-RND-009, and on REQ-RND-010 for alpha in textures.
 

@@ -150,6 +150,7 @@ impl Player {
     /// Follows one message of the editor.
     pub(super) fn apply(&mut self, world: &mut World, message: ToGame) {
         match message {
+            ToGame::Camera(request) => play_mut(world).camera = request,
             ToGame::Size {
                 width,
                 height,

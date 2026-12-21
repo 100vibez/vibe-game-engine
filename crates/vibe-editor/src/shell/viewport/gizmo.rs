@@ -1,16 +1,8 @@
-//! The transform gizmo, drawn over the scene with the egui painter.
-//!
-//! Its handles and their hit tests are those of the old interface ([`crate::gizmo`]): three
-//! arrows (Move), three rings (Rotate) or three lines ending in a box (Scale), along the axes
-//! of the world or of the entity ([`GizmoSpace`]), on the first of the entities that a drag changes
-//! ([`EditorSession::gizmo_entities`]). The old gizmo is drawn with wgpu inside the scene;
-//! here only its toolkit-free math is reused, and the handles are projected with the camera.
-//!
-//! The gizmo is at the world position of the entity, and the axes of the entity are its world
-//! axes, turned by its own rotation and those of its ancestors (REQ-EDITOR-069). A drag is
-//! worked out in the world and stored in the entity's own transform, relative to its parent.
-//!
-//! In the 2D mode it has the handles of the plane ([`super::gizmo_2d`], REQ-EDITOR-148).
+//! The transform gizmo projects [`crate::gizmo`] handles into the scene pane.
+//! It follows the first of [`EditorSession::gizmo_entities`] in world or local
+//! axes ([`GizmoSpace`]). Drags map world motion back through the parent
+//! (REQ-EDITOR-069). Shift moves along surfaces in 3D edit mode (REQ-EDITOR-279).
+//! Plane handles live in [`super::gizmo_2d`] (REQ-EDITOR-148).
 
 use glam::{Mat4, Quat, Vec3};
 use uuid::Uuid;
@@ -54,6 +46,7 @@ pub(super) struct GizmoState {
 /// start position is the world position of the entity; its rotation and scale are the
 /// entity's own.
 struct Drag {
+    surface: Option<crate::session::Alignment>,
     state: GizmoDragState,
     /// The rotation of the handles when the drag began.
     frame: Quat,
@@ -198,9 +191,16 @@ impl GizmoState {
         let Some(drag) = &self.drag else {
             return;
         };
+        // Include the release point even if there was no intervening move event.
+        if let Some((alignment, p)) = drag.surface.zip(response.interact_pointer_pos()) {
+            session.slide(&view.ray(p), view.camera_position, alignment);
+        }
         if !response.dragged_by(egui::PointerButton::Primary) {
             self.drag = None;
             session.end_transform_drag();
+            return;
+        }
+        if drag.surface.is_some() {
             return;
         }
         // Ctrl (Cmd on macOS) does the opposite of the switch of snapping.
@@ -219,11 +219,24 @@ impl GizmoState {
         let (axis, Some(point)) = gizmo.hit(view, origin) else {
             return;
         };
-        if axis == GizmoAxis::None || !session.begin_transform_drag(gizmo.entity) {
+        if axis == GizmoAxis::None {
+            return;
+        }
+        let surface = gizmo.mode == GizmoMode::Translate
+            && !gizmo.two_d
+            && !session.game_in_viewport()
+            && ui.input(|i| i.modifiers.shift);
+        let started = if surface {
+            session.begin_slide(gizmo.entity)
+        } else {
+            session.begin_transform_drag(gizmo.entity)
+        };
+        if !started {
             return;
         }
         self.hovered = axis;
         self.drag = Some(Drag {
+            surface: surface.then_some(session.alignment),
             state: GizmoDragState {
                 axis,
                 mode: gizmo.mode,
@@ -273,6 +286,52 @@ impl GizmoState {
 /// Where the centre of the gizmo of this frame is in the pane, when one is shown.
 pub(super) fn centre(view: &View, session: &EditorSession) -> Option<egui::Pos2> {
     view.project(Gizmo::current(session)?.position())
+}
+
+/// Project conservative bounds of the handle hit volumes used by pick_axis.
+/// Subdivide shafts and rings so badges can still fit between handles.
+pub(super) fn handle_bounds(view: &View, session: &EditorSession) -> Vec<egui::Rect> {
+    let Some(g) = Gizmo::current(session) else {
+        return vec![];
+    };
+    let size = g.size(view);
+    let mut bounds = vec![];
+    for axis in g.axes() {
+        let d = axis.direction();
+        if g.mode == GizmoMode::Rotate {
+            let u = d.any_orthonormal_vector();
+            let v = d.cross(u);
+            for i in 0..RING_SEGMENTS {
+                let t = std::f32::consts::TAU * i as f32 / RING_SEGMENTS as f32;
+                // The pick band is 0.15 wide on each side. Another 0.05
+                // covers the half interval to the neighbouring sample.
+                let offset = (u * t.cos() + v * t.sin()) * RING_RADIUS;
+                bounds.push(g.bounds(view, offset * size, 0.2 * size));
+            }
+        } else {
+            // Eight segments, each with half length 1/16, plus the 0.15
+            // picking radius. Include the scale box at the end.
+            for i in 0..=8 {
+                bounds.push(g.bounds(view, d * (size * i as f32 / 8.0), 0.2125 * size));
+            }
+        }
+    }
+    bounds
+}
+
+impl Gizmo {
+    fn bounds(&self, view: &View, offset: Vec3, radius: f32) -> egui::Rect {
+        let mut rect = egui::Rect::NOTHING;
+        for i in 0..8 {
+            let side = |bit| if i & bit == 0 { -radius } else { radius };
+            let corner = offset + Vec3::new(side(1), side(2), side(4));
+            let Some(p) = view.project(self.position() + self.frame * corner) else {
+                return view.rect;
+            };
+            rect.extend_with(p);
+        }
+        rect
+    }
 }
 
 /// Whether Escape was pressed in this frame; the key press is used up.

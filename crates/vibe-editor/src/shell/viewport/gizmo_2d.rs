@@ -31,6 +31,11 @@ pub(super) fn has_centre(mode: GizmoMode, two_d: bool) -> bool {
     two_d && matches!(mode, GizmoMode::Translate | GizmoMode::Scale)
 }
 
+/// Painted bounds including the half stroke on the outside.
+pub(super) fn square(centre: egui::Pos2) -> egui::Rect {
+    egui::Rect::from_center_size(centre, egui::Vec2::splat(2.0 * CENTRE_HALF_SIZE + 1.5))
+}
+
 /// The square in the middle, when `point` of the pane is on it, and the point of the plane
 /// of the gizmo at `position` under it.
 pub(super) fn centre_hit(

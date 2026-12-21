@@ -19,7 +19,7 @@ This is how the transform tools of the old interface work, and the new viewport 
 
 ## Acceptance criteria
 
-1. Move: dragging the X arrow moves the entity along X by about the distance the pointer moved in the scene; its Y and Z position, rotation and scale do not change.
+1. Move: dragging the X arrow moves the entity along X by about the distance the pointer moved in the scene; its Y and Z position, rotation and scale do not change. A 3D Shift Move drag outside Play follows the surface instead (REQ-EDITOR-279).
 2. Rotate: dragging along the Y ring turns the entity around the world Y axis; its position and scale do not change.
 3. Scale: dragging the box of the X handle away from the entity multiplies its X scale by about the ratio of the distances from the entity; its Y and Z scale and its position do not change.
 4. The camera does not move during a drag.

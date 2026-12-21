@@ -48,64 +48,8 @@ pub(super) const GAME_SHIFT: glam::Vec3 = glam::Vec3::new(2.0, 0.0, 0.0);
 /// Where the camera of the games is: above and in front of the origin, looking at it.
 pub(super) const GAME_CAMERA: glam::Vec3 = glam::Vec3::new(0.0, 5.0, 10.0);
 
-/// What the games know of their world: where they draw the entities of the scene of Play, by
-/// their ids, and which of them the editor watches.
-#[derive(Default)]
-struct World {
-    places: Vec<(uuid::Uuid, glam::Mat4)>,
-    watched: Vec<uuid::Uuid>,
-}
-
-impl World {
-    /// The entities of the scene of Play, each drawn [`GAME_SHIFT`] from its place.
-    fn of_scene() -> Self {
-        let scene = std::env::var_os(START_SCENE).map(vibe_scene::SceneDocument::load);
-        let Some(Ok(scene)) = scene else {
-            return Self::default();
-        };
-        let shift = glam::Mat4::from_translation(GAME_SHIFT);
-        let places = scene.entities.iter();
-        let places = places.map(|entity| (entity.id, shift * entity.transform.to_matrix()));
-        Self {
-            places: places.collect(),
-            watched: Vec::new(),
-        }
-    }
-
-    /// Watches the entities of `ToGame::Watch`, and answers `ToGame::AskPlaces`.
-    fn follow(&mut self, link: &mut Link<ToEditor, ToGame>, message: ToGame) {
-        match message {
-            ToGame::Watch(ids) => self.watched = ids,
-            ToGame::AskPlaces => {
-                let places = ToEditor::Places(self.places.clone());
-                link.send(&places).expect("sent");
-            }
-            _ => {}
-        }
-    }
-
-    /// What the games say of a frame of `width` by `height` pixels.
-    fn view(&self, width: u32, height: u32) -> FrameView {
-        let camera = vibe_renderer::Camera::perspective(60.0, 0.1, 100.0);
-        let look =
-            glam::camera::rh::view::look_at_mat4(GAME_CAMERA, glam::Vec3::ZERO, glam::Vec3::Y);
-        let place = look.inverse();
-        let size = glam::Vec2::new(width as f32, height as f32);
-        let places = self
-            .places
-            .iter()
-            .filter(|(id, _)| self.watched.contains(id));
-        let places = places.map(|&(id, place)| Placed {
-            id,
-            place,
-            parent: glam::Mat4::IDENTITY,
-        });
-        FrameView {
-            camera: Some(vibe_renderer::CameraView::new(&camera, place, size)),
-            places: places.collect(),
-        }
-    }
-}
+mod world;
+use world::World;
 
 /// The file into which the games write the scene of each restart, as a line of JSON.
 pub(super) const RESTARTS: &str = "restarts.txt";
@@ -181,7 +125,7 @@ fn play(link: &mut Link<ToEditor, ToGame>, crash: bool) {
             ToGame::Taken { slot, .. } | ToGame::Shown { slot, .. } => {
                 hand_over(link, (frames.as_ref(), &world), 1 - slot);
             }
-            ToGame::Watch(_) | ToGame::AskPlaces => world.follow(link, message),
+            ToGame::Watch(_) | ToGame::AskPlaces | ToGame::Camera(_) => world.follow(link, message),
             // Its frames are in a file, which the editor copies and returns at once.
             ToGame::Stores(_) | ToGame::Refused { .. } => {}
             other => records.write(other),
@@ -271,14 +215,14 @@ fn hand_over(
 }
 
 /// The reports of input that the game got, one on a line.
-fn inputs(session: &EditorSession) -> Vec<String> {
+pub(super) fn inputs(session: &EditorSession) -> Vec<String> {
     let file = root_of(session).join(INPUTS);
     let text = std::fs::read_to_string(file).unwrap_or_default();
     text.lines().map(str::to_owned).collect()
 }
 
 /// Waits until the game got a report of input that contains `text`.
-fn wait_for_input(session: &EditorSession, text: &str) {
+pub(super) fn wait_for_input(session: &EditorSession, text: &str) {
     let start = Instant::now();
     while !inputs(session).iter().any(|line| line.contains(text)) {
         assert!(
@@ -366,20 +310,20 @@ fn req_editor_250_the_viewport_shows_the_frames_of_the_game() {
     let (_, _, device, queue) = crate::support::viewport::gpu();
     let mut shown = 0;
     let start = Instant::now();
-    let mut texture = None;
-    while shown < 3 {
+    use vibe_editor::session::ViewMode;
+    let modes = [ViewMode::Unlit, ViewMode::Wireframe, ViewMode::Lit];
+    while shown < modes.len() {
+        session.view_mode = modes[shown];
         assert!(start.elapsed() < PATIENCE, "{shown} frames shown");
         session.update_game();
         let frame = session.show_game_frame(|frames, slot| frames.show(&device, &queue, slot));
         if let Some(frame) = frame {
             shown += 1;
-            texture = Some(frame);
+            assert_eq!((frame.width(), frame.height()), (64, 32));
+            check_frame(&device, &queue, &frame);
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    let texture = texture.expect("a frame");
-    assert_eq!((texture.width(), texture.height()), (64, 32));
-    assert_eq!(read_pixel(&device, &queue, &texture), COLOUR);
     assert!(session.game_frame_shown());
     assert!(
         !session.game_starting(),
@@ -395,11 +339,11 @@ fn req_editor_250_the_viewport_shows_the_frames_of_the_game() {
     session.stop();
 }
 
-/// The first pixel of `texture`.
-fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> [u8; 4] {
+/// Check every pixel under each editor view mode (REQ-EDITOR-298).
+fn check_frame(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) {
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: 256,
+        size: 256 * 32,
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -408,13 +352,12 @@ fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Textur
         texture.as_image_copy(),
         wgpu::TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout::default(),
+            layout: wgpu::TexelCopyBufferLayout {
+                bytes_per_row: Some(256),
+                ..Default::default()
+            },
         },
-        wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
+        texture.size(),
     );
     queue.submit([encoder.finish()]);
     buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
@@ -422,7 +365,11 @@ fn read_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Textur
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("the copy is done");
     let bytes = buffer.slice(..).get_mapped_range().expect("mapped");
-    [bytes[0], bytes[1], bytes[2], bytes[3]]
+    assert!(bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|pixel| *pixel == COLOUR));
 }
 
 /// The primary button goes down (`pressed`) or up at `pos`.

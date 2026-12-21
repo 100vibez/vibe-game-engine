@@ -19,6 +19,10 @@ use vibe_physics::PhysicsPlugin;
 /// - [`UiPlugin`](crate::ui::UiPlugin) - Menus that take the input of the keyboard and the mouse
 /// - [`AudioPlugin`] - Sounds and music; the sound device is opened when the first
 ///   `AudioSource` appears
+/// - [`ImpactSoundsPlugin`](crate::ImpactSoundsPlugin) - Things that collide are heard, each
+///   by its `Surface`
+/// - [`FootstepsPlugin`](crate::FootstepsPlugin) - Characters with `Footsteps` are heard
+///   walking on the `Surface` of their ground
 ///
 /// Drawing needs no plugin: `Game` adds the system that draws the frame with
 /// `setup_renderer`.
@@ -48,6 +52,8 @@ impl Plugin for DefaultPlugins {
         app.add_plugin(crate::render::CameraViewPlugin);
         app.add_plugin(crate::ui::UiPlugin);
         app.add_plugin(AudioPlugin);
+        app.add_plugin(crate::ImpactSoundsPlugin);
+        app.add_plugin(crate::FootstepsPlugin);
     }
 
     fn name(&self) -> &'static str {

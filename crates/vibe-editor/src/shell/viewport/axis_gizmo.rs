@@ -87,11 +87,11 @@ fn ends(centre: Pos2, session: &EditorSession) -> Vec<End> {
 }
 
 /// Draws the gizmo of the pane `rect` and carries out a click or a drag on it.
-pub(super) fn show(ui: &mut Ui, rect: Rect, session: &mut EditorSession) {
+pub(super) fn show(ui: &mut Ui, rect: Rect, session: &mut EditorSession) -> Option<Rect> {
     let centre = centre(rect);
     let area = Rect::from_center_size(centre, egui::Vec2::splat(2.0 * RADIUS));
     if !rect.contains_rect(area) {
-        return;
+        return None;
     }
     let id = egui::Id::unique("viewport_axis_gizmo");
     let response = ui.interact(area, id, Sense::drag());
@@ -112,6 +112,7 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, session: &mut EditorSession) {
     }
     // Last, so that it is over the ends of an axis that points at the camera.
     centre_button(ui, centre, id, session);
+    Some(area)
 }
 
 /// The centre: a click switches between perspective and orthographic projection.

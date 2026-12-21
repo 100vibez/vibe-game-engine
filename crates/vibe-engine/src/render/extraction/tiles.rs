@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 use vibe_assets::{AssetId, AssetNames, Assets, EncodedImage, LoadState, Sheet, Tile, TileGrid};
-use vibe_core::ecs::{Entity, World};
+use vibe_core::ecs::{Active, Entity, World};
 use vibe_core::GlobalTransform;
 
 use super::super::asset_paths;
@@ -46,7 +46,7 @@ type LayerInWorld<'a> = (Entity, &'a TileLayer, Option<&'a GlobalTransform>);
 /// Returns the tiles and the sheets that the layers name, for a world without the systems of
 /// the assets. A layer whose tiles or sheet are not loaded is not drawn.
 pub(crate) fn collect_tile_layers(world: &mut World, sprites: &mut ExtractedSprites) -> Vec<Named> {
-    let mut query = world.query::<LayerInWorld<'static>>();
+    let mut query = world.query_filtered::<LayerInWorld<'static>, Active>();
     if query.iter(world).next().is_none() {
         return Vec::new();
     }
@@ -87,7 +87,7 @@ pub(crate) fn collect_tile_layers(world: &mut World, sprites: &mut ExtractedSpri
 /// of the assets, as the view of the editor is one: its first picture then shows the layers.
 /// Returns what was named. The picture of a sheet is named by the extraction.
 pub(crate) fn load_tile_assets(world: &mut World) -> Vec<Named> {
-    let mut query = world.query::<&TileLayer>();
+    let mut query = world.query_filtered::<&TileLayer, Active>();
     if query.iter(world).next().is_none() {
         return Vec::new();
     }

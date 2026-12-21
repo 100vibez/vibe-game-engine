@@ -19,7 +19,7 @@ A copy has a use only when the editor did not end in order: after a crash, or wh
 
 ## Acceptance criteria
 
-1. Saving a scene, with Save or Save As, removes its copy.
+1. Saving a scene, with Save or Save As, removes its copy. So does Save Project, for each scene it writes.
 2. Closing a scene removes its copy. So does opening or creating a project, which closes the open scenes, and an exit of the editor that the user confirmed.
 3. When a scene is opened from its file and a copy exists whose content differs from the file, the editor asks, naming the scene, and offers Recover and Discard. The scene shows the content of its file meanwhile.
 4. Recover replaces the content of the scene with the copy's. The scene then has unsaved changes and an empty undo history. The copy stays until the scene is saved or closed.

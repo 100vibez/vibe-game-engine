@@ -92,6 +92,53 @@ impl fmt::Debug for Sound {
     }
 }
 
+/// An independent output for listening to one decoded recording outside a game.
+/// Dropping it closes the output and stops the recording.
+pub struct RecordingOutput {
+    output: crate::AudioOutput,
+    player: Option<rodio::Player>,
+}
+
+impl RecordingOutput {
+    /// Opens a silent output. Opening a device may block.
+    ///
+    /// # Errors
+    ///
+    /// Returns a reason if output is disabled or could not be opened.
+    pub fn open(kind: crate::AudioOutputKind) -> Result<Self, String> {
+        let mut output = crate::AudioOutput::default();
+        output.open(crate::AudioSettings {
+            output: kind,
+            ..Default::default()
+        });
+        if !output.is_open() {
+            return Err("Sound output is unavailable.".to_owned());
+        }
+        Ok(Self {
+            output,
+            player: None,
+        })
+    }
+
+    /// Starts at the beginning. While a recording plays, further requests have no effect.
+    pub fn play(&mut self, sound: Arc<Sound>) {
+        if !self.is_playing() {
+            self.player = Some(self.output.play_recording(sound));
+        }
+    }
+
+    /// Whether the recording has started and still has samples to play.
+    #[must_use]
+    pub fn is_playing(&self) -> bool {
+        self.player.as_ref().is_some_and(|player| !player.empty())
+    }
+
+    /// Reads the next stereo frames on an offline output, or returns None on a device.
+    pub fn render(&mut self, frames: usize) -> Option<Vec<[f32; 2]>> {
+        self.output.render(frames)
+    }
+}
+
 /// The bytes of a sound file, which a source that is streamed decodes while it plays.
 ///
 /// The whole file is read into memory on a loading thread of the engine, so no read of a

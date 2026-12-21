@@ -441,3 +441,29 @@ fn expect_read_by_a_2d_game(harness: &Shell) {
     let (_, warnings) = SceneSpawner::spawn_reporting(&mut world, document).expect("spawned");
     assert!(warnings.is_empty(), "{warnings:?}");
 }
+
+#[test]
+fn req_editor_281_collider_number_edges_survive_filter_and_divider_drag() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut h = shell_with(&dir, "Collider", sphere());
+    let field = "Collider Impact Threshold";
+    let right = |h: &Shell| h.get_by_label(field).rect().right();
+    let edge = right(&h);
+    assert!((edge - h.get_by_label("Collider Friction").rect().right()).abs() <= 1.);
+    assert!(h.get_by_label("N·s").rect().left() > edge);
+    let at = h.get_by_label(field).rect().left_center() - egui::vec2(3., 0.);
+    h.hover_at(at);
+    h.drag_at(at);
+    h.run();
+    h.hover_at(at + egui::vec2(24., 0.));
+    h.run();
+    h.drop_at(at + egui::vec2(24., 0.));
+    h.run();
+    assert!((right(&h) - edge).abs() <= 1.);
+    h.get_by_label("Search properties").focus();
+    h.run();
+    h.get_by_label("Search properties").type_text("friction");
+    h.run();
+    assert!(h.query_by_label(field).is_none());
+    assert!((edge - h.get_by_label("Collider Friction").rect().right()).abs() <= 1.);
+}

@@ -4,8 +4,12 @@ use vibe_core::ecs::SystemOrder;
 use vibe_core::systems::propagate_transforms;
 use vibe_core::{App, Phase, Plugin};
 
+use crate::impacts::ImpactVoices;
 use crate::output::AudioOutput;
-use crate::systems::{play_voices, start_sources, start_waiting, AudioSystems};
+use crate::step_voices::StepVoices;
+use crate::systems::{
+    despawn_ended, forget_sourceless, play_voices, start_sources, start_waiting, AudioSystems,
+};
 use crate::volumes::AudioVolumes;
 
 /// Adds sound to an app: the resources [`AudioOutput`] and [`AudioVolumes`], and the systems
@@ -36,12 +40,22 @@ impl Plugin for AudioPlugin {
             return;
         }
         app.world_mut().insert_resource(AudioOutput::default());
+        app.world_mut().insert_resource(ImpactVoices::default());
+        app.world_mut().insert_resource(StepVoices::default());
+        app.before_input(hold_inactive);
         if !app.world().contains_resource::<AudioVolumes>() {
             app.world_mut().insert_resource(AudioVolumes::default());
         }
         app.add_system_in(
             Phase::Derive,
-            (start_sources, start_waiting, play_voices)
+            (
+                start_sources,
+                despawn_ended,
+                forget_sourceless,
+                crate::weather::update_weather,
+                start_waiting,
+                play_voices,
+            )
                 .chain()
                 .after(propagate_transforms)
                 .in_group(AudioSystems),
@@ -51,4 +65,30 @@ impl Plugin for AudioPlugin {
     fn name(&self) -> &'static str {
         "AudioPlugin"
     }
+}
+
+/// The mixer can run between Input and Derive. Gate existing voices at the
+/// boundary, but leave resumption to Derive after requests and gains are known.
+fn hold_inactive(world: &mut vibe_core::World) {
+    if world.activation_changes().is_empty() {
+        return;
+    }
+    world.resource_scope::<AudioOutput, _>(|world, mut output| {
+        for &entity in world.activation_changes() {
+            if world.is_active(entity) {
+                output.ends.returned(entity);
+                continue;
+            }
+            output.weather.suspend(entity);
+            if let Some(voice) = output.voices.get(&entity) {
+                voice.controls.hold(true);
+            }
+        }
+        for (entity, voice) in &output.fading {
+            // A despawned entity is not active either. Let its tail finish.
+            if world.contains(*entity) && !world.is_active(*entity) {
+                voice.controls.hold(true);
+            }
+        }
+    });
 }
