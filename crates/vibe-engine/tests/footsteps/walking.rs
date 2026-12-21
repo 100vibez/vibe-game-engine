@@ -196,6 +196,18 @@ fn req_audio_025_the_force_grows_with_the_speed() {
     }
 }
 
+/// The fixed steps in the air of `walked`: from the first off the ground to the first on
+/// the ground after it.
+fn in_the_air(walked: &[(bool, Vec<Footstep>)]) -> std::ops::Range<usize> {
+    let off = |(on_ground, _): &&(bool, Vec<Footstep>)| !on_ground;
+    let left = walked
+        .iter()
+        .position(|step| off(&step))
+        .expect("it leaves the ground");
+    let after = walked[left..].iter().position(|step| !off(&step));
+    left..left + after.expect("it lands")
+}
+
 /// Criterion 5: no walking step in a jump, in a slide down a slope too steep, or in a fall
 /// off a ledge; the landing is the only step of a jump.
 #[test]
@@ -205,24 +217,13 @@ fn req_audio_025_no_step_in_the_air() {
     run(&mut app, 30);
     jump(&mut app, character);
     let flight = steps_with_state(&mut app, character, 120);
-    let left = flight
+    let air = in_the_air(&flight);
+    assert!(flight[air.clone()]
         .iter()
-        .position(|(on_ground, _)| !on_ground)
-        .expect("it leaves the ground");
-    let landed = left
-        + flight[left..]
-            .iter()
-            .position(|(on_ground, _)| *on_ground)
-            .expect("it lands");
-    for (on_ground, steps) in &flight[left..landed] {
-        assert!(!on_ground && steps.is_empty());
-    }
-    assert!(
-        flight[landed].1.iter().all(|step| step.landing),
-        "{:?}",
-        flight[landed].1
-    );
-    assert_eq!(flight[landed].1.len(), 2);
+        .all(|(_, steps)| steps.is_empty()));
+    let landing = &flight[air.end].1;
+    assert_eq!(landing.len(), 2);
+    assert!(landing.iter().all(|step| step.landing), "{landing:?}");
 
     let mut app = world();
     ramp(&mut app, 60.0);
@@ -244,20 +245,12 @@ fn req_audio_025_no_step_in_the_air() {
     run(&mut app, 10);
     walk(&mut app, character, Vec3::X * 1.4);
     let walked = steps_with_state(&mut app, character, 180);
-    let left = walked
-        .iter()
-        .position(|(on_ground, _)| !on_ground)
-        .expect("it walks off");
-    let landed = left
-        + walked[left..]
-            .iter()
-            .position(|(on_ground, _)| *on_ground)
-            .expect("it lands");
+    let air = in_the_air(&walked);
     assert!(
-        walked[left..landed]
+        walked[air.clone()]
             .iter()
             .all(|(_, steps)| steps.is_empty()),
         "falling"
     );
-    assert!(walked[landed].1.iter().all(|step| step.landing));
+    assert!(walked[air.end].1.iter().all(|step| step.landing));
 }

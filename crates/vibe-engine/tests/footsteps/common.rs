@@ -70,15 +70,8 @@ fn listen(
     }
 }
 
-/// A world with the shipped surfaces, an offline output with `voices` voices, fixed steps of
-/// 1/60 s, and a listener at `ear` that looks along -z. The clock stands still until [`run`]
-/// moves it.
-pub fn world_with(voices: usize, ear: Vec3) -> App {
-    world_of(&Files::default(), voices, ear)
-}
-
-/// The same with the files of a test.
-pub fn world_of(files: &Files, voices: usize, ear: Vec3) -> App {
+/// Writes the shipped surfaces, a file that is not a surface and a hum.
+fn write_files(files: &Files) {
     for (name, text) in [
         (
             GRAVEL,
@@ -105,6 +98,18 @@ pub fn world_of(files: &Files, voices: usize, ear: Vec3) -> App {
     }
     files.write(WRONG, b"not a surface".to_vec());
     files.write(HUM, wav(&vec![0.25; RATE as usize / 2], 1));
+}
+
+/// A world with the shipped surfaces, an offline output with `voices` voices, fixed steps of
+/// 1/60 s, and a listener at `ear` that looks along -z. The clock stands still until [`run`]
+/// moves it.
+pub fn world_with(voices: usize, ear: Vec3) -> App {
+    world_of(&Files::default(), voices, ear)
+}
+
+/// The same with the files of a test.
+pub fn world_of(files: &Files, voices: usize, ear: Vec3) -> App {
+    write_files(files);
     let settings = AudioSettings {
         output: AudioOutputKind::Offline { sample_rate: RATE },
         max_voices: voices,
