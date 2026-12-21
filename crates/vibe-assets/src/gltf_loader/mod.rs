@@ -16,6 +16,13 @@ use crate::{AssetReader, PictureSettings};
 
 pub use materials::{emissive_luminance, BLENDER_EMISSIVE_LUMINANCE, GLTF_EMISSIVE_LUMINANCE};
 
+#[cfg(test)]
+thread_local! {
+    /// How often the reader read a file on this thread, for the tests that a game with a pack
+    /// does not call it (REQ-ASSET-018, criterion 2).
+    pub(crate) static CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// GLTF file loader.
 pub struct GltfLoader;
 
@@ -75,10 +82,7 @@ impl GltfLoader {
         path: &Path,
         bytes: &[u8],
     ) -> Result<Model, ModelError> {
-        let gltf =
-            gltf::Gltf::from_slice(bytes).map_err(|e| ModelError::ParseError(e.to_string()))?;
-        let buffers = buffers::read(&gltf.document, gltf.blob, path.parent(), reader)?;
-        Self::parse_gltf_document(gltf.document, buffers, path.parent())
+        Self::read_for_pack(reader, path, bytes).map(|(model, _)| model)
     }
 
     /// Loads the file `path`, whose bytes are `bytes`, for the build step, and names what the
@@ -126,7 +130,7 @@ impl GltfLoader {
         Self::parse_gltf(gltf, buffer_data)
     }
 
-    /// Parse a GLTF Document with buffer data into a `Model`.
+    /// Parse a GLTF Document with buffer data into a `Model`. Every reading of a file comes here.
     ///
     /// This is used by `import_slice` which returns a `Document` directly.
     /// `folder` is where images in separate files are found.
@@ -136,6 +140,8 @@ impl GltfLoader {
         buffer_data: Vec<gltf::buffer::Data>,
         folder: Option<&Path>,
     ) -> Result<Model, ModelError> {
+        #[cfg(test)]
+        CALLS.with(|calls| calls.set(calls.get() + 1));
         let mut meshes = Vec::new();
         let mut materials = Vec::new();
         let mut textures = Vec::new();

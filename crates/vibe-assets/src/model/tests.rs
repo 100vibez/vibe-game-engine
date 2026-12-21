@@ -1,8 +1,11 @@
 //! Tests of the form of a model in a pack (REQ-ASSET-018).
 
+use std::cell::Cell;
+use std::io::{self, Cursor};
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::{build_asset_pack, AssetRoot};
 
 /// A model with every kind of value that the form carries.
 fn model(folder: &Path) -> Model {
@@ -178,4 +181,32 @@ impl Model {
             emissive_luminance: 1.0,
         }
     }
+}
+
+/// Criterion 2: a game that is given a pack loads the model without calling the reader of the
+/// source format, which counts its calls. The build step calls it once for the model.
+#[test]
+fn req_asset_018_a_game_with_a_pack_does_not_call_the_gltf_reader() {
+    let model = br#"{"asset":{"version":"2.0"},"materials":[{"name":"oak"}]}"#.to_vec();
+    let files = AssetReader::new(move |file| {
+        let known = file == Path::new("game/models/table.gltf");
+        known
+            .then(|| model.clone())
+            .ok_or(io::ErrorKind::NotFound.into())
+    });
+    let root = AssetRoot::new("game");
+    let names = ["models/table.gltf"];
+    let (mut pack, mut index) = (Cursor::new(Vec::new()), Vec::new());
+    let calls = || crate::gltf_loader::CALLS.with(Cell::get);
+
+    build_asset_pack(&root, &files, &names, &mut pack, &mut index).expect("the pack is built");
+    assert_eq!(calls(), 1, "the build step reads the model once");
+    let game = AssetReader::of_pack_bytes(pack.into_inner(), &index, &root).expect("opens");
+    let file = root.file_of(names[0]);
+    let from_pack = read_model(&game, &file).expect("the model from the pack");
+    assert_eq!(calls(), 1, "the game with a pack does not call the reader");
+    let from_file = read_model(&files, &file).expect("the model from its file");
+    assert_eq!(calls(), 2, "the game without a pack calls the reader");
+
+    assert_eq!(from_pack, from_file);
 }

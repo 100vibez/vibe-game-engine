@@ -134,6 +134,8 @@ struct Entry {
     size: u64,
     hash: u64,
     left_out: Vec<String>,
+    /// The form of a model, made once at the first reading and written as it is.
+    form: Option<Vec<u8>>,
 }
 
 impl Entry {
@@ -277,9 +279,13 @@ fn write(
     Ok(kept)
 }
 
-/// Reads the file of an entry a second time and compresses it. A file that is not the one
-/// of the first reading is an error.
+/// Compresses the content of an entry. A model is its form of the first reading; the file of
+/// any other asset is read a second time, and a file that is not the one of the first reading
+/// is an error.
 fn compressed(reader: &AssetReader, entry: &Entry) -> Result<Vec<u8>, AssetPackError> {
+    if let Some(form) = &entry.form {
+        return Ok(CODEC.compress(form).map_err(PackError::from)?);
+    }
     let (data, _) = content(reader, entry)?;
     if data.len() as u64 != entry.size || xxh64(&data, 0) != entry.hash {
         return Err(AssetPackError::Changed { name: entry.name() });
@@ -333,10 +339,13 @@ fn entries<N: AsRef<str>>(
             size: 0,
             hash: 0,
             left_out: Vec::new(),
+            form: None,
         };
         let (data, left_out) = content(reader, &entry)?;
         entry.size = data.len() as u64;
         entry.hash = xxh64(&data, 0);
+        let is_model = AssetType::from_path(&entry.name) == AssetType::Mesh;
+        entry.form = is_model.then_some(data);
         entry.left_out = left_out;
         entries.push(entry);
     }

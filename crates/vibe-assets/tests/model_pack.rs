@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use vibe_assets::{
-    build_asset_pack, guid_of_name, read_model, AssetPackReport, AssetReader, AssetRoot,
-    AssetStore, AssetTypeId, ChunkHeader, CompressionCodec, GltfLoader, IndexWriter, LeftOut,
-    ModelError, PackWriter, MODEL_FORM_VERSION,
+    build_asset_pack, build_asset_pack_files, guid_of_name, read_model, AssetPackReport,
+    AssetReader, AssetRoot, AssetStore, AssetTypeId, ChunkHeader, CompressionCodec, GltfLoader,
+    IndexWriter, LeftOut, ModelError, PackWriter, MODEL_FORM_VERSION,
 };
 use xxhash_rust::xxh64::xxh64;
 
@@ -121,11 +121,12 @@ fn req_asset_018_the_model_from_the_pack_is_the_model_from_the_source_file() {
     assert_eq!(from_pack, from_source);
 }
 
-/// Criterion 2: a game that is given a pack loads the model without the source file. The
-/// reader of the files counts its calls: the build calls it, and loading from the pack does
-/// not, and the pack has no source file to give.
+/// Criterion 2: a game that is given a pack loads the model without the source file and its
+/// buffer. The reader of the files counts its calls: the build calls it, and loading from the
+/// pack does not, and the pack has no source file to give. That the reader of the source format
+/// is not called is a test of the crate (`model/tests.rs`).
 #[test]
-fn req_asset_018_a_game_with_a_pack_does_not_read_the_source_format() {
+fn req_asset_018_a_game_with_a_pack_reads_no_source_file() {
     let root = root();
     let calls = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&calls);
@@ -251,4 +252,28 @@ fn req_asset_018_what_the_form_does_not_carry_is_returned_by_the_build() {
         what,
     };
     assert_eq!(report.left_out, [guard]);
+}
+
+/// Criteria 1 and 5 with REQ-ASSET-012, criterion 6: the buffer is part of the content of the
+/// model, so a change of the buffer file alone gives the model another entry in the next pack.
+#[test]
+fn req_asset_018_a_changed_buffer_file_gives_the_model_again() {
+    let root = root();
+    let out = tempfile::tempdir().expect("a folder for the pack");
+    let (pack, index) = (out.path().join("game.vpack"), out.path().join("game.vidx"));
+    let asset_root = AssetRoot::new(root.path());
+    let files = AssetReader::default();
+    let build = || build_asset_pack_files(&asset_root, &files, &[HERO, SKIN], &pack, &index);
+    build().expect("the first build");
+    let mut moved = triangle();
+    moved[..4].copy_from_slice(&0.5_f32.to_le_bytes());
+    fs::write(root.path().join(BUFFER), moved).expect("the buffer is written");
+
+    let report = build().expect("the second build");
+
+    assert!(report.written);
+    assert_eq!(report.kept, [SKIN]);
+    let game = AssetReader::of_pack_files(&pack, &index, &asset_root).expect("the pack opens");
+    let hero = read_model(&game, root.path().join(HERO)).expect("the model");
+    assert_eq!(hero.meshes[0].parts[0].positions[0], [0.5, 0.0, 0.0]);
 }
