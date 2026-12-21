@@ -388,3 +388,87 @@ fn req_editor_270_the_window_menu_shows_and_hides_the_pane() {
 
     assert!(harness.query_by_label("Sun Elevation").is_none());
 }
+
+#[test]
+fn req_editor_281_sun_and_unitless_exposure_end_together() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut h = new_scene_shell(&dir);
+    let field = "Directional Light Intensity";
+    let right = |h: &Shell, label: &str| h.get_by_label(label).rect().right();
+    for label in ["Sun Elevation", "Skybox Intensity", "Camera Exposure EV100"] {
+        assert!(
+            (right(&h, label) - right(&h, field)).abs() <= 1.0,
+            "{label}"
+        );
+    }
+    let before = undo_count(&h);
+    type_number(&mut h, field, "14000.25");
+    assert_eq!(h.get_by_label(field).value().as_deref(), Some("14000"));
+    assert_eq!(undo_count(&h), before + 1);
+    undo(&mut h);
+    assert_eq!(number(&h, field), SUN_LUX);
+    assert!(h.state_mut().session.redo());
+    h.run();
+    h.get_by_label(field).click();
+    h.run();
+    assert_eq!(h.get_by_label(field).value().as_deref(), Some("14000.25"));
+    h.key_press(egui::Key::Escape);
+    h.run();
+    assert_eq!(undo_count(&h), before + 1);
+}
+
+#[test]
+fn req_editor_281_courtyard_rounding_does_not_change_the_saved_lux() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = session(&dir);
+    assert!(scene.open_scene(&courtyard()));
+    let mut h = shell(scene, false);
+    type_number(&mut h, "Skybox Illuminance", "14000.25");
+    let file = dir.path().join("sky.vscene");
+    h.state()
+        .session
+        .active_document()
+        .expect("scene")
+        .save(&file)
+        .expect("save");
+    let mut loaded = session(&dir);
+    assert!(loaded.open_scene(&file));
+    let mut h = shell(loaded, false);
+    assert_eq!(number(&h, "Skybox Illuminance"), 14000.);
+    click(&mut h, "Skybox Illuminance");
+    assert_eq!(number(&h, "Skybox Illuminance"), 14000.25);
+}
+
+#[test]
+fn req_editor_281_tabbing_through_lux_keeps_the_fraction_until_edited() {
+    let dir = TempDir::new().expect("temp dir");
+    let mut scene = session(&dir);
+    assert!(scene.open_scene(&courtyard()));
+    let mut h = shell(scene, false);
+    let field = "Skybox Illuminance";
+    type_number(&mut h, field, "14000.25");
+    let before = undo_count(&h);
+    click(&mut h, "Skybox Intensity");
+    // A changed row may also have a reset button in the tab order.
+    for _ in 0..8 {
+        h.key_press(egui::Key::Tab);
+        h.run();
+        if h.get_by_label(field).is_focused() {
+            break;
+        }
+    }
+    assert!(h.get_by_label(field).is_focused());
+    assert_eq!(number(&h, field), 14000.25);
+    h.key_press(egui::Key::Tab);
+    h.run();
+    assert_eq!(undo_count(&h), before);
+    click(&mut h, field);
+    assert_eq!(number(&h, field), 14000.25);
+    h.get_by_label(field).type_text("14000");
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert_eq!(undo_count(&h), before + 1);
+    click(&mut h, field);
+    assert_eq!(number(&h, field), 14000.);
+}

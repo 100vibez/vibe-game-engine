@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-281 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #1034, third editor review, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/1034#issuecomment-7897070424) |
 | Crates | `vibe-editor` |
 
@@ -33,12 +33,12 @@ The snapshot `crates/vibe-editor/tests/snapshots/environment_courtyard_fog.png` 
 
 ## Verification
 
-Planned tests in `crates/vibe-editor` with the prefix `req_editor_281_`:
+Tests named `req_editor_281_*` in `crates/vibe-editor`:
 
-- Criteria 1–2 and 4. In `tests/inspector/field_layout.rs` and `tests/environment/field_layout.rs`, measure field and unit rectangles at 250, 320 and 480 points before and after the layout changes above. Include a collider threshold, a unitless scalar, a long custom unit, the Courtyard sky, sun and exposure, then add ambient light. Check for overlap and clipping and inspect both panes at 320 points.
-- Criteria 3–4. In `src/shell/inspector/numbers.rs`, check both signs, zero, either side of 1000, ties, tiny values, both example rows with fixed character budgets and progressively smaller widths including overflow.
-- Criterion 5. In `tests/inspector/transform.rs` and `tests/environment/field_layout.rs`, compare stored values and undo depth before and after focus, cancel, typing, drag and reopen. Include an unchanged high-precision value.
+- Criteria 1–2 and 4. `src/shell/inspector/field_layout.rs` exercises both panes at 250, 320 and 480 points, including the Gate position, ambient light, EV100 and a long custom unit. `tests/inspector_physics.rs` covers the impulse threshold, filtering and the label divider.
+- Criteria 3–4. `src/shell/inspector/numbers.rs` checks the magnitude boundary, both signs, ties, shared precision, overflow and the character budgets above.
+- Criterion 5. `tests/inspector/transform.rs` checks focus and cancellation. `tests/environment.rs` checks Tab navigation, fractional lux, undo, redo and reopening a scene. `tests/inspector/drag_speed.rs` checks that positions with the same displayed value drag from their distinct stored values.
 
 ## Notes
 
-Values below 1,000 share precision within a row. Larger values and 1,000 itself round independently. Before implementation, amend REQ-EDITOR-216's statement and criteria 1 and 3 and reconcile REQ-EDITOR-272 criterion 8. The current formatter in `numbers.rs` chooses a shared precision for a row, adds places for small numbers and keeps at least one decimal for reals. Preserve the Gate alignment in REQ-EDITOR-216’s rationale and update its tests for the magnitude exception and shared reduction to zero places. Record the inclusive 90-point minimum and reserved column of criterion 2 in REQ-EDITOR-121 criteria 1 and 6.
+The shared precision and independent large values follow the maintainer's decision. REQ-EDITOR-121, REQ-EDITOR-216 and REQ-EDITOR-272 reflect this layout and display rule.

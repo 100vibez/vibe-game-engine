@@ -35,6 +35,7 @@ The session runs without a window (REQ-EDITOR-001), so the tests call it directl
 | Hierarchy: kinds and icons, search, hide and lock, drops between rows, keyboard | 006 to 010, 110 to 118 |
 | Inspector: words, a property grid, sections, search, several entities, units, choices as words, the Mesh section | 011 to 015, 067, 072, 088, 120 to 126, 213, 215, 216 |
 | Dragging a number at a rate that suits its size | 272 |
+| Inspector and Environment aligned units, precision and colour entry in hex, bytes or linear values | 281, 283 |
 | Components of the game, fields by their kind, entities, assets, tags; the kind, icon and colour of a component | 073 to 077, 214, 220 |
 | The scan writes a path relative to the content folder in each new `.vmeta` (#821) | REQ-ASSET-016 |
 | Assets pane: tiles and list, folder tree, breadcrumbs, import, pictures of images and models | 016 to 020, 030, 064, 130 to 134, 222 |

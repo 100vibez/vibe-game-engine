@@ -12,6 +12,7 @@
 mod add;
 mod apply;
 mod axes;
+mod colour;
 mod components;
 mod drag;
 mod empty;
@@ -137,13 +138,12 @@ enum Action {
     },
     ResetTransform(Vec<Uuid>, Part),
     SetComponent(Uuid, String, ComponentData, Option<Uuid>),
-    /// What changed between `before` and `after`, the data shown for several entities, is
-    /// written into the component of each of them; the rest of each stays as it is.
+    /// Explicit edits to the component of each selected entity, including mixed
+    /// channels set to the value already shown by the first entity.
     PatchComponent {
         entities: Vec<Uuid>,
         component: String,
-        before: serde_json::Value,
-        after: serde_json::Value,
+        places: Vec<(Vec<String>, serde_json::Value)>,
         drag: Option<Uuid>,
     },
     /// The field `key` of the component of each entity is set to `value`.
@@ -256,3 +256,6 @@ struct Addable {
     built_in: Vec<NewComponent>,
     game: Vec<String>,
 }
+
+#[cfg(test)]
+mod field_layout;
