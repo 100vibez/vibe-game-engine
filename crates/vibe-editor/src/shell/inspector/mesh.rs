@@ -160,7 +160,9 @@ fn size_rows(
                 .range(4.0..=256.0)
                 .mixed(component.mixed(&["source", "Primitive", "Sphere", "subdivisions"]));
             let row = fields.row(ui, "Subdivisions", false, |fields, ui| {
-                fields.number_with(ui, &mut count, &spec, "Mesh Subdivisions")
+                super::values::with_unit(ui, "", |ui| {
+                    fields.number_with(ui, &mut count, &spec, "Mesh Subdivisions")
+                })
             });
             let change = row?.0?;
             let count = count.clamp(least, most);
@@ -197,7 +199,9 @@ fn round_rows(
             .mixed(component.mixed(&path));
         let name = format!("Mesh {label}");
         let row = fields.row(ui, &label, false, |fields, ui| {
-            fields.number_with(ui, &mut values[index], &spec, &name)
+            super::values::with_unit(ui, "", |ui| {
+                fields.number_with(ui, &mut values[index], &spec, &name)
+            })
         });
         if let Some((Some(typed), _)) = row {
             change = Some(typed.drag);

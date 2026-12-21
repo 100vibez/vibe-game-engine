@@ -325,3 +325,5 @@ fn check_strip(h: &mut Shell, cube: Uuid, drawn: egui::Pos2) {
         && egui::Rect::from_points(&path.points).contains(drawn)
         && s.clip_rect.top() >= button.bottom())));
 }
+
+mod camera;

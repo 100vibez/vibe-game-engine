@@ -365,3 +365,52 @@ fn req_asset_012_a_game_runs_its_scene_from_the_pack_of_that_scene() {
     assert_eq!(failed, 0);
     fs::remove_dir_all(out).expect("the folder is removed");
 }
+
+#[test]
+fn req_rnd_081_transmission_only_picture_is_required_in_the_pack() {
+    use std::io::Cursor;
+    use vibe_engine::assets::{build_asset_pack, AssetReader};
+    let files = Files::good();
+    let mut model: serde_json::Value =
+        serde_json::from_str(&triangle("../textures/wood.png")).expect("model");
+    model["extensionsUsed"] = serde_json::json!(["KHR_materials_transmission"]);
+    model["materials"][0] = serde_json::json!({"extensions":{"KHR_materials_transmission":{
+        "transmissionFactor":1,"transmissionTexture":{"index":0}
+    }}});
+    files.write(MODEL, model.to_string().into_bytes());
+    let level = || {
+        scene(
+            "Level",
+            vec![with(entity(1, "Glass"), "Mesh", &Mesh::asset(MODEL))],
+        )
+    };
+    let assets = found(&files, vec![(LEVEL, level())]).expect("assets");
+    assert_eq!(names(&assets), [MODEL, WOOD]);
+    let root = AssetRoot::default();
+    let (mut pack, mut index) = (Cursor::new(Vec::new()), Vec::new());
+    build_asset_pack(
+        &root,
+        &files.reader(),
+        &names(&assets),
+        &mut pack,
+        &mut index,
+    )
+    .expect("pack");
+    let reader = AssetReader::of_pack_bytes(pack.into_inner(), &index, &root).expect("open");
+    assert_eq!(
+        reader.read(WOOD).expect("read"),
+        files.reader().read(WOOD).expect("original")
+    );
+    model["images"][0]["uri"] = "../textures/missing.png".into();
+    files.write(MODEL, model.to_string().into_bytes());
+    let assets = found(&files, vec![(LEVEL, level())]).expect("discover missing name");
+    let error = build_asset_pack(
+        &root,
+        &files.reader(),
+        &names(&assets),
+        &mut Cursor::new(Vec::new()),
+        &mut Vec::new(),
+    )
+    .expect_err("missing map");
+    assert!(error.to_string().contains(MISSING), "{error}");
+}

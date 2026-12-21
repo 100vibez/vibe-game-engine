@@ -129,9 +129,9 @@ pub struct ModelUniformPbr {
     pub base_color: [f32; 4],
     /// Metallic factor (x), roughness factor (y), emissive strength (z), `normal_scale` (w).
     pub metallic_roughness: [f32; 4],
-    /// Emissive color (xyz) with padding (w).
+    /// Emission (xyz) and transmission (w), negative with a transmission map (ADR-0154).
     pub emissive_color: [f32; 4],
-    /// Texture flags (x), `ao_strength` (y), alpha cutoff or 0 (z), padding (w).
+    /// Texture flags (x), `ao_strength` (y), alpha cutoff or 0 (z), curvature (w).
     /// Flags are stored as a number, since GPUs may flush small bit patterns to zero.
     /// Flags: bit 0 = `base_color`, bit 1 = `metallic_roughness`, bit 2 = normal,
     ///        bit 3 = emissive, bit 4 = occlusion
@@ -140,7 +140,7 @@ pub struct ModelUniformPbr {
     pub previous_model: [[f32; 4]; 4],
     /// How the textures are placed (REQ-RND-046): how many times they repeat across (x) and
     /// down (y), 1 in z for [`TextureMapping::Box`] and 0 for [`TextureMapping::Mesh`], and
-    /// padding (w).
+    /// 1 in w for a pane with full coverage after the cutoff.
     pub texture_mapping: [f32; 4],
 }
 

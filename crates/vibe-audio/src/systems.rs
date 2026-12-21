@@ -4,11 +4,13 @@
 use glam::{Quat, Vec3};
 use vibe_assets::{AssetNames, Assets};
 use vibe_core::ecs::{
-    Changed, DetectChanges, DetectChangesMut, Entity, OptionalRes, Query, Res, ResMut, With,
+    Changed, Commands, DetectChanges, DetectChangesMut, Entity, OptionalRes, Query, Res, ResMut,
+    With,
 };
 use vibe_core::GlobalTransform;
 
 use crate::components::{AudioListener, AudioSource, Request};
+use crate::ended::SoundEnd;
 use crate::limit::Rank;
 use crate::output::{AudioOutput, AudioSettings, Said};
 use crate::sound::{Sound, StreamedSound};
@@ -30,38 +32,85 @@ pub struct AudioSystems;
 vibe_core::system_group!(AudioSystems);
 
 /// Opens the output when the first source appears, and does what the game asked of each
-/// source that changed. A request to play waits for the sound ([`start_waiting`]).
+/// source that changed. A request to play waits for the sound ([`start_waiting`]). A source
+/// that appears replaces the play of the source that the entity had before.
 pub(crate) fn start_sources(
     mut output: ResMut<AudioOutput>,
     settings: OptionalRes<AudioSettings>,
     mut sources: Query<(Entity, &mut AudioSource), Changed<AudioSource>>,
 ) {
     let settings = settings.get().copied().unwrap_or_default();
+    output.ends.next_frame();
     for (entity, mut source) in &mut sources {
         let mut request = source.bypass_change_detection().take_request();
         if source.is_added() {
             output.open(settings);
+            output.stop(entity);
+            output.ends.forget(entity);
             if source.autoplay && request.is_none() {
                 request = Some(Request::Play);
             }
         }
         if let Some(request) = request {
-            act(&mut output, entity, request);
+            act(&mut output, entity, &source, request);
         }
     }
 }
 
+/// Despawns the entities whose play ended in an earlier frame and that asked for it, after
+/// the requests of this frame: a new play keeps the entity. An entity that lost its source
+/// since is not taken away.
+pub(crate) fn despawn_ended(
+    mut output: ResMut<AudioOutput>,
+    sources: Query<Entity, With<AudioSource>>,
+    mut commands: Commands,
+) {
+    for entity in output.ends.take_due() {
+        if sources.get(entity).is_some() {
+            commands.despawn(entity);
+        }
+    }
+}
+
+/// Stops and forgets the sounds of the entities that lost their source, also those that
+/// [`despawn_ended`] took away with an ancestor, before a new sound asks for a voice: a sound
+/// without a source holds no voice and gets no end.
+pub(crate) fn forget_sourceless(
+    mut output: ResMut<AudioOutput>,
+    sources: Query<Entity, With<AudioSource>>,
+) {
+    let has_source = |entity: Entity| sources.get(entity).is_some();
+    let output = &mut *output;
+    output.voices.retain(|entity, voice| {
+        let keep = has_source(*entity);
+        if !keep {
+            voice.player.stop();
+        }
+        keep
+    });
+    output.waiting.retain(|entity, _| has_source(*entity));
+    output.ends.retain(has_source);
+}
+
 /// Does one request of a source. A source that waits for its sound keeps whether it was
-/// paused, and starts so.
-fn act(output: &mut AudioOutput, entity: Entity, request: Request) {
+/// paused, and starts so. A play without an output ends at once.
+fn act(output: &mut AudioOutput, entity: Entity, source: &AudioSource, request: Request) {
     match request {
         Request::Play => {
             output.stop(entity);
+            output.ends.begin(entity, source.despawned_when_ended);
             if output.is_open() {
                 output.waiting.insert(entity, false);
+            } else {
+                output.ends.end(entity, SoundEnd::NoOutput);
             }
         }
-        Request::Stop => output.stop(entity),
+        Request::Stop => {
+            if output.is_waiting(entity) || output.voices.contains_key(&entity) {
+                output.stop(entity);
+                output.ends.end(entity, SoundEnd::Stopped);
+            }
+        }
         Request::Pause | Request::Resume => {
             let paused = request == Request::Pause;
             if let Some(waits_paused) = output.waiting.get_mut(&entity) {
@@ -123,7 +172,7 @@ pub(crate) fn start_waiting(
     }
     // A vector allocates only when a sound is ready, which is not in every frame.
     let mut ready: Vec<Ready> = Vec::new();
-    let unplayable = &mut output.unplayable;
+    let (unplayable, ends) = (&mut output.unplayable, &mut output.ends);
     output.waiting.retain(|entity, paused| {
         let Some((source, _)) = sources.get(*entity) else {
             return false;
@@ -131,8 +180,9 @@ pub(crate) fn start_waiting(
         match stores.find(source) {
             Found::Ready(samples) => ready.push((*entity, samples, *paused)),
             Found::Waiting => return true,
-            Found::Failed => {}
+            Found::Failed => ends.end(*entity, SoundEnd::Failed),
             Found::Unplayable(reason) => {
+                ends.end(*entity, SoundEnd::Failed);
                 if unplayable.insert(source.sound.clone()) {
                     let name = &source.sound;
                     log::warn!("The sound \"{name}\" cannot be played: {reason}");
@@ -174,13 +224,15 @@ fn start_ready<'a>(
     for ((entity, source, play, gains), chosen) in starts.into_iter().zip(chosen) {
         if chosen {
             output.start(entity, source, play, gains);
+        } else {
+            output.ends.end(entity, SoundEnd::Refused);
         }
     }
 }
 
-/// Forgets the sounds that ended or whose entity lost its source, and the sounds that gave
-/// way and have faded out, and gives every other one its gains, its speed and its rank for
-/// this frame.
+/// Notes how the sounds that ran out of samples ended. Forgets them, the sounds whose entity
+/// lost its source and the sounds that gave way and have faded out. Gives every other one
+/// its gains, its speed and its rank for this frame.
 pub(crate) fn play_voices(
     mut output: ResMut<AudioOutput>,
     volumes: Res<AudioVolumes>,
@@ -189,10 +241,20 @@ pub(crate) fn play_voices(
 ) {
     let output = &mut *output;
     let ear = ear_of(&listeners, &mut output.said);
+    let ends = &mut output.ends;
     output.voices.retain(|entity, voice| {
-        let keep = sources.get(*entity).is_some() && !voice.player.empty();
+        let has_source = sources.get(*entity).is_some();
+        let keep = has_source && !voice.player.empty();
         if !keep {
             voice.player.stop();
+        }
+        if has_source && !keep {
+            let end = if voice.looped {
+                SoundEnd::LoopRanOut
+            } else {
+                SoundEnd::Finished
+            };
+            ends.end(*entity, end);
         }
         keep
     });

@@ -47,6 +47,7 @@ mod components;
 mod computed;
 #[cfg(test)]
 mod cost;
+mod ended;
 mod limit;
 mod output;
 mod plugin;
@@ -60,6 +61,7 @@ mod voice;
 mod volumes;
 
 pub use components::{AudioGroup, AudioListener, AudioSource, Rolloff};
+pub use ended::SoundEnd;
 pub use output::{
     AudioOutput, AudioOutputKind, AudioSettings, DeviceBuffer, OutputStatus, DEFAULT_DEVICE_BUFFER,
     DEFAULT_MAX_VOICES,

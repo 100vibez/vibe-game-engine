@@ -11,8 +11,9 @@ use vibe_editor::shell::{install_theme, EditorShell};
 use super::{inputs, playing, press_at, root_of, wait_for_input};
 use crate::support::Shell;
 
-pub(super) const BUTTON: &str = "The editor has the input Shift+F1 or a click here gives it to the game. Give the input to the game";
-pub(super) const STATUS: &str = "The game has the input Shift+F1 gives it back";
+pub(super) const BUTTON: &str = "The editor has the input Shift+F1 or a click here gives it to the game. Give the input to the game. Game camera Shift+F2";
+pub(super) const STATUS: &str =
+    "The game has the input Shift+F1 gives it back. Game camera Shift+F2";
 
 pub(super) fn record_size(width: u32, height: u32, scale: f32) {
     use std::io::Write;
@@ -480,3 +481,5 @@ fn req_editor_286_f8_never_opens_markers_with_either_play_owner() {
     }
     h.state_mut().session.stop();
 }
+
+mod camera;

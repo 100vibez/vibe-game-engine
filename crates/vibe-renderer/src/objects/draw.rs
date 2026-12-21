@@ -1,0 +1,83 @@
+//! Draw each visible batch in order, including all three channels of each pane.
+use super::{DrawList, DrawObject, ObjectTable};
+use crate::work::CountedPass;
+use std::sync::Arc;
+use wgpu::{BindGroup, RenderPass, RenderPipeline};
+
+impl ObjectTable {
+    /// Draws a list. The table is bound at the group `table`.
+    ///
+    /// `material` is the group of the textures, and the ones for objects without any.
+    /// `pipeline` chooses how an object is drawn.
+    pub fn draw<'a>(
+        &self,
+        pass: &mut RenderPass<'_>,
+        list: &DrawList,
+        table: u32,
+        material: Option<(u32, &BindGroup)>,
+        pipeline: impl Fn(&DrawObject) -> &'a RenderPipeline,
+    ) {
+        self.draw_layers(pass, list, table, material, pipeline, None);
+    }
+
+    pub(crate) fn draw_layers<'a>(
+        &self,
+        pass: &mut RenderPass<'_>,
+        list: &DrawList,
+        table: u32,
+        material: Option<(u32, &BindGroup)>,
+        pipeline: impl Fn(&DrawObject) -> &'a RenderPipeline,
+        glass: Option<&dyn Fn() -> &'a [RenderPipeline; 3]>,
+    ) {
+        pass.set_bind_group(table, self.bind_group.as_ref(), &[]);
+        let mut last: Option<&DrawObject> = None;
+        for batch in &list.batches {
+            let object = &self.objects[batch.object as usize];
+            let chosen = pipeline(object);
+            if last.is_none_or(|last| !std::ptr::eq(pipeline(last), chosen)) {
+                pass.set_pipeline(chosen);
+            }
+            let same_mesh = last.is_some_and(|last| {
+                Arc::ptr_eq(&last.vertex_buffer, &object.vertex_buffer)
+                    && Arc::ptr_eq(&last.index_buffer, &object.index_buffer)
+            });
+            if !same_mesh {
+                pass.set_vertex_buffer(0, object.vertex_buffer.slice(..));
+                pass.set_index_buffer(object.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            }
+            let channels = glass
+                .filter(|_| self.rows[object.row as usize].emissive_color[3] != 0.)
+                .map(|get| get());
+            draw_surface(pass, object, batch, last, material, chosen, channels);
+            last = Some(object);
+        }
+    }
+}
+fn draw_surface(
+    pass: &mut RenderPass<'_>,
+    object: &DrawObject,
+    batch: &super::Batch,
+    last: Option<&DrawObject>,
+    material: Option<(u32, &BindGroup)>,
+    chosen: &RenderPipeline,
+    glass: Option<&[RenderPipeline; 3]>,
+) {
+    if let Some((group, none)) = material {
+        let textures = |object: &DrawObject| object.material.as_ref().map(Arc::as_ptr);
+        if last.map(textures) != Some(textures(object)) {
+            pass.set_bind_group(group, object.material.as_deref().unwrap_or(none), &[]);
+        }
+    }
+    let draw = |pass: &mut RenderPass<'_>| {
+        pass.draw_indexed_counted(object.indices.clone(), 0, batch.instances.clone());
+    };
+    if let Some(channels) = glass {
+        for channel in channels {
+            pass.set_pipeline(channel);
+            draw(pass);
+        }
+        pass.set_pipeline(chosen);
+    } else {
+        draw(pass);
+    }
+}

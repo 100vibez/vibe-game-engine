@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance. Amended with the implementation (#759) |
+| Status | Accepted on 2026-12-15: the pull request that added this record (#840) was merged, which this record named as the maintainer's acceptance. Amended with the implementation (#759) |
 | Date | 2026-12-15 |
 | Serves | REQ-RND-057, REQ-RND-025. Issue #759. Supersedes ADR-0075 |
 

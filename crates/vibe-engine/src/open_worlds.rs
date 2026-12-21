@@ -8,6 +8,8 @@ mod layers;
 mod loading;
 mod parts;
 mod reading;
+mod removal;
+pub(crate) use removal::queue_scene;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -16,6 +18,7 @@ use std::sync::Arc;
 use vibe_core::ecs::World;
 use vibe_core::App;
 
+use crate::game::InitialSceneError;
 use crate::packed_scenes::PackedScenes;
 use crate::scene::{Cell, SceneError, SceneHandle};
 use crate::scenes::{do_scene_requests, SceneRequest};
@@ -45,6 +48,8 @@ pub enum WorldState {
     /// The world could not be read or its always loaded part could not be spawned.
     /// Nothing of it is in the running world.
     Failed(Arc<SceneError>),
+    /// A packed world is shedding its remaining units, cells before parents.
+    Closing,
     /// The world was open, and was closed since.
     Closed,
 }
@@ -68,6 +73,7 @@ enum Ask {
     /// The path of the text scene of the world, and the layers that are on from the start.
     Open(PathBuf, Vec<String>),
     Close,
+    Cancel,
 }
 
 /// A world that is open, or on its way to it.
@@ -79,6 +85,8 @@ struct OpenWorld {
     /// none before the header is read, and none for a world that was opened from its text
     /// scene.
     cells: Vec<OpenCell>,
+    /// A failed cell was cleared since the last check, possibly in an off layer.
+    retry_pending: bool,
     /// The layers of the world, in the order of its header. Before the header is read,
     /// they are the layers that the request named.
     layers: Vec<Layer>,
@@ -121,7 +129,8 @@ struct OpenWorld {
 /// game changed in it is not kept.
 ///
 /// A cell that cannot be read or spawned is written to the log once. Its state is
-/// [`CellState::Failed`] until the world is closed, and the other cells are loaded.
+/// [`CellState::Failed`] until the game calls [`Worlds::retry_cell`] or closes the world.
+/// Other cells continue loading.
 ///
 /// **Layers.** An entity of a world puts itself and everything under it into a layer with
 /// the mark [`InLayer`](crate::scene::InLayer). A layer is off when its world is opened,
@@ -159,6 +168,9 @@ pub struct Worlds {
     states: HashMap<WorldRequest, WorldState>,
     /// The worlds that are open, and those that are on their way to it.
     open: BTreeMap<WorldRequest, OpenWorld>,
+    closing: BTreeMap<WorldRequest, String>,
+    removing: std::collections::VecDeque<removal::Removal>,
+    place_next: bool,
     /// The pack that worlds are read from. `None` reads their text scenes.
     pack: Option<Arc<PackedScenes>>,
     reader: Reader,
@@ -168,6 +180,8 @@ pub struct Worlds {
     /// The scenes that are loaded in the background and are not loaded yet
     /// ([`Scenes::load_in_background`](crate::Scenes::load_in_background)).
     scenes: BTreeMap<SceneRequest, SceneOnItsWay>,
+    /// The world that the game starts with (`Game::world`, REQ-SCENE-053).
+    initial: Option<WorldRequest>,
 }
 vibe_core::resource!(Worlds);
 
@@ -194,10 +208,32 @@ impl Worlds {
         request
     }
 
+    /// The request of the world that the game starts with, named by
+    /// [`Game::world`](crate::Game::world): the first request of this resource. A startup
+    /// system finds it [`WorldState::Waiting`], with no entity of the world in the running
+    /// world: the engine comes to it in the first frame, as it does to a world that the
+    /// first startup system opens. `None` for a game that names no world (REQ-SCENE-053).
+    ///
+    /// A world that cannot be opened makes the request [`WorldState::Failed`], and the
+    /// engine inserts [`InitialSceneError`] with the same error in that frame, before the
+    /// systems of the game run.
+    #[must_use]
+    pub fn initial(&self) -> Option<WorldRequest> {
+        self.initial
+    }
+
     /// Asks for an open world to be closed: its always loaded part and every loaded cell
-    /// are removed. A request that is not open when the engine comes to it is left as it
-    /// is, with a warning in the log.
+    /// are removed. Packed worlds close within the shared budget. A new opening
+    /// of that entry waits for the frame after [`WorldState::Closed`]. Closing
+    /// the waiting request cancels it. Text worlds close immediately at dispatch.
     pub fn close(&mut self, world: WorldRequest) {
+        let queued = self.asked.iter_mut().find(|(id, _)| *id == world);
+        if let (Some(_), Some((_, ask))) = (&self.pack, queued) {
+            if matches!(ask, Ask::Open(..)) {
+                *ask = Ask::Cancel;
+            }
+            return;
+        }
         self.asked.push((world, Ask::Close));
     }
 
@@ -239,14 +275,16 @@ impl Worlds {
     /// The engine looks once in a frame, before the systems of the game. So a load point
     /// that a system moves counts from the next frame on. A layer that a system turned on
     /// counts at once: the world is not ready until the engine has looked at the layer.
+    /// Clearing a failure with [`Worlds::retry_cell`] also waits for the next check,
+    /// even if the layer is off.
     #[must_use]
     pub fn is_ready(&self, world: WorldRequest) -> bool {
         let Some(open) = self.open.get(&world) else {
             return false;
         };
         let is_open = matches!(open.always_loaded, Part::Loaded(_));
-        let is_loading = open.cells.iter().any(|cell| cell.part.is_loading());
-        is_open && !is_loading && !open.has_unseen_layer()
+        let is_loading = open.cells.iter().any(|cell| cell.loading());
+        is_open && !open.retry_pending && !is_loading && !open.has_unseen_layer()
     }
 
     /// Starts to open a world. From a pack, its header and its always loaded part are
@@ -262,10 +300,19 @@ impl Worlds {
             name: scene.to_string_lossy().into_owned(),
             always_loaded: Part::NotLoaded,
             cells: Vec::new(),
+            retry_pending: false,
             layers: on.into_iter().map(Layer::on).collect(),
             text: None,
         };
         if let Some(pack) = &self.pack {
+            open.name = vibe_assets::AssetPath::new(scene.to_string_lossy())
+                .as_str()
+                .to_owned();
+            if self.closing.values().any(|name| *name == open.name) {
+                let on = open.layers.into_iter().map(|layer| layer.name).collect();
+                self.asked.push((request, Ask::Open(scene.to_owned(), on)));
+                return;
+            }
             let read = self.reader.send(pack, What::World(scene.to_owned()));
             self.reads.insert(read, (request, None));
             open.always_loaded = Part::Reading(read);
@@ -284,11 +331,30 @@ impl Worlds {
         if let Some(mut open) = self.open.remove(&request) {
             open.always_loaded.remove(world);
         }
-        let state = WorldState::Failed(Arc::new(error));
-        self.states.insert(request, state);
+        self.failed(world, request, Arc::new(error));
+    }
+
+    /// Makes the request failed. The failure of the world that the game starts with is
+    /// also the resource [`InitialSceneError`].
+    fn failed(&mut self, world: &mut World, request: WorldRequest, error: Arc<SceneError>) {
+        if self.initial == Some(request) {
+            let error = Arc::clone(&error);
+            world.insert_resource(InitialSceneError { error });
+        }
+        self.states.insert(request, WorldState::Failed(error));
     }
 
     fn close_now(&mut self, world: &mut World, request: WorldRequest) {
+        if self.pack.is_some() {
+            if let Some(open) = self.open.get(&request) {
+                self.closing.insert(request, open.name.clone());
+                self.states.insert(request, WorldState::Closing);
+                return;
+            }
+            if self.closing.contains_key(&request) {
+                return;
+            }
+        }
         let Some(mut open) = self.open.remove(&request) else {
             log::warn!("A world that is not open was asked to be closed");
             return;
@@ -320,7 +386,10 @@ pub(crate) fn do_scene_and_world_requests(world: &mut World) {
 
 fn do_world_requests(world: &mut World) {
     let has_work = |worlds: &Worlds| {
-        !(worlds.asked.is_empty() && worlds.open.is_empty() && worlds.scenes.is_empty())
+        !(worlds.asked.is_empty()
+            && worlds.open.is_empty()
+            && worlds.scenes.is_empty()
+            && worlds.removing.is_empty())
     };
     if !world.get_resource::<Worlds>().is_some_and(has_work) {
         return;
@@ -332,13 +401,18 @@ fn do_world_requests(world: &mut World) {
         match ask {
             Ask::Open(scene, on) => worlds.open_now(world, request, &scene, on),
             Ask::Close => worlds.close_now(world, request),
+            Ask::Cancel => {
+                worlds.states.insert(request, WorldState::Closed);
+            }
         }
     }
     if let Some(pack) = worlds.pack.clone() {
+        worlds.prepare_removals(world);
         worlds.take_what_was_read(world);
         worlds.put_units(world, settings_of(world).budget);
         // After the units: a world that opened in this frame asks for its cells in it,
         // so that it is not ready before they are loaded.
+        worlds.finish_closes();
         worlds.keep_near(world, &pack);
     } else {
         let open = worlds.open.values_mut();
@@ -348,13 +422,17 @@ fn do_world_requests(world: &mut World) {
 }
 
 /// Gives an app the worlds of a game, which are read from `pack` when the game has one,
-/// and the settings of their loading, unless the game gave them.
-pub(crate) fn add_worlds(app: &mut App, pack: Option<Arc<PackedScenes>>) {
+/// and the settings of their loading, unless the game gave them. `initial` is the world
+/// that the game starts with: its request is the first one.
+pub(crate) fn add_worlds(app: &mut App, pack: Option<Arc<PackedScenes>>, initial: Option<PathBuf>) {
     if app.world().get_resource::<WorldLoadSettings>().is_none() {
         app.insert_resource(WorldLoadSettings::default());
     }
-    app.insert_resource(Worlds {
+    let mut worlds = Worlds {
         pack,
         ..Default::default()
-    });
+    };
+    let request = initial.map(|scene| worlds.open(scene));
+    worlds.initial = request;
+    app.insert_resource(worlds);
 }

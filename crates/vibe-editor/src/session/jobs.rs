@@ -11,7 +11,7 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use super::activity::Units;
-use super::tasks::{TaskId, TaskList, QUIET_TIME};
+use super::tasks::{Share, TaskId, TaskList, QUIET_TIME};
 
 /// The result of a job.
 pub(super) trait Outcome: Send + 'static {
@@ -27,6 +27,8 @@ enum Report<T> {
     Detail(String),
     /// The units done of those planned.
     Units(Units),
+    /// The share done apart from the units: bytes (REQ-EDITOR-284).
+    Share(Share),
     /// It is done, with its result.
     Done(T),
 }
@@ -56,6 +58,11 @@ impl<T> Reporter<T> {
             planned: u32::try_from(planned).unwrap_or(u32::MAX),
         };
         let _ = self.send.send(Report::Units(units));
+    }
+
+    /// Says how much is done of the whole apart from the units: the bytes of an import.
+    pub(super) fn share(&self, done: u64, planned: u64) {
+        let _ = self.send.send(Report::Share(Share { done, planned }));
     }
 
     /// Whether the work was cancelled, or the session that waits for it is gone.
@@ -173,6 +180,7 @@ impl<T> Job<T> {
             Report::Stage(stage) => tasks.report(self.task, Some(stage), None, None),
             Report::Detail(detail) => tasks.report(self.task, None, Some(&detail), None),
             Report::Units(units) => tasks.report(self.task, None, None, Some(units)),
+            Report::Share(share) => tasks.share(self.task, share),
             Report::Done(result) => {
                 tasks.remove(self.task);
                 self.join();

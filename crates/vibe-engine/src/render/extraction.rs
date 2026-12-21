@@ -276,6 +276,10 @@ pub(crate) fn camera_data(
     aspect: f32,
 ) -> CameraData {
     unusable_view::warn_if_unusable(world, &camera.projection);
+    lens_data(place, camera, aspect)
+}
+
+pub(super) fn lens_data(place: Mat4, camera: &Camera, aspect: f32) -> CameraData {
     let (_, rotation, position) = place.to_scale_rotation_translation();
     let (near, far) = camera.projection.planes();
     CameraData {
@@ -387,11 +391,10 @@ fn copy_of_material(
     }
 }
 
-/// Aggregated scene data extracted from ECS, ready for GPU upload.
-///
-/// This struct holds all the data needed to render a frame, collected from
-/// the ECS world and ready to be converted to GPU buffers.
+/// Scene data extracted from the ECS world, ready for GPU upload.
 pub(crate) struct ExtractedSceneData {
+    /// An inspection view must not meter its picture into the player’s exposure.
+    pub hold_exposure: bool,
     /// Camera matrices and position.
     pub camera: CameraData,
     /// All lights in the scene (packed into GPU-ready format).
@@ -428,14 +431,14 @@ pub(crate) struct ExtractedSceneData {
     pub exposure: f32,
 }
 
-/// Extracts all scene data needed for rendering from the ECS world.
-///
-/// This is the main entry point for the extraction phase, collecting
-/// camera, lights, and entities in a single pass.
+/// Extracts the scene from the game world before applying the editor lens.
 pub(crate) fn extract_scene_data(world: &mut World, size: (u32, u32)) -> ExtractedSceneData {
     between_steps::find_drawn_places(world);
     let camera = collect_camera_data(world, size);
-    extract_from(world, camera)
+    let mut scene = extract_from(world, camera);
+    // Keep game-relative extraction, including grid placement and layer shifts.
+    super::editor_lens::apply(world, size, &mut scene);
+    scene
 }
 
 /// The same, seen from `camera`.
@@ -468,6 +471,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     let exposure = active_camera::exposure_of_active_camera(world);
 
     ExtractedSceneData {
+        hold_exposure: false,
         exposure,
         camera,
         lighting,

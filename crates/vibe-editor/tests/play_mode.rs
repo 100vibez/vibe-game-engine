@@ -276,6 +276,7 @@ fn req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode() {
     assert!(!session.autosave_if_due(after(400)), "not in play mode");
     assert!(session.stop());
     assert!(session.autosave_if_due(after(400)));
+    session.wait_for_autosave();
     assert!(
         session.is_active_scene_dirty(),
         "the scene itself is not saved"
@@ -287,6 +288,7 @@ fn req_editor_046_autosave_waits_a_whole_interval_and_not_in_play_mode() {
     session.create_entity("Torus");
     assert!(!session.autosave_if_due(after(699)));
     assert!(session.autosave_if_due(after(700)));
+    session.wait_for_autosave();
 }
 
 #[test]
@@ -308,6 +310,7 @@ fn req_editor_046_the_first_change_is_not_saved_at_once() {
     );
     assert!(!reopened.autosave_if_due(start + Duration::from_secs(299)));
     assert!(reopened.autosave_if_due(start + Duration::from_secs(300)));
+    reopened.wait_for_autosave();
     assert!(!reopened.autosave_if_due(start + Duration::from_secs(301)));
 
     reopened.preferences.auto_save = false;
@@ -333,6 +336,7 @@ fn req_editor_046_each_copy_is_reported_and_a_failed_one_is_an_error() {
 
     assert!(!session.autosave_if_due(start), "the interval starts");
     assert!(session.autosave_if_due(start + Duration::from_secs(300)));
+    session.wait_for_autosave();
     let notices = session.take_notices();
     let (errors, messages): (Vec<_>, Vec<_>) = notices
         .iter()

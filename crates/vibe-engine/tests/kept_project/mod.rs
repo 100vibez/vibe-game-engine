@@ -1,6 +1,9 @@
 //! The game of the tests of REQ-SCENE-030: its scenes, which are in memory and change
 //! between builds, and the builds of its pack.
 
+// Each test program uses a part of this.
+#![allow(dead_code)]
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Cursor;
@@ -114,6 +117,11 @@ impl Built {
         assert!(self.pack == other.pack, "{when}: the packs differ");
         assert!(self.index == other.index, "{when}: the indexes differ");
         assert_eq!(self.report.stamp, other.report.stamp, "{when}");
+        // The units of each part (REQ-SCENE-055, criterion 5).
+        assert_eq!(
+            self.report.units, other.report.units,
+            "{when}: the units differ"
+        );
         let found = |built: &Built| {
             let scenes = built.report.scenes.clone().into_iter();
             let found = scenes.map(|scene| (scene.name, scene.warnings, scene.kept_as_text));
