@@ -4,7 +4,7 @@ use std::path::Path;
 
 use super::{MAGIC, MODEL_FORM_VERSION};
 use crate::model::{
-    AlphaMode, MeshOfModel, MeshPart, Model, ModelError, ModelMaterial, ModelNode, ModelTexture,
+    AlphaMode, MeshInModel, MeshPart, Model, ModelError, ModelMaterial, ModelNode, ModelTexture,
 };
 use crate::PictureSettings;
 
@@ -42,7 +42,7 @@ pub(crate) fn decode(bytes: &[u8], folder: Option<&Path>) -> Result<Model, Model
     let meshes = input.list(|input| {
         let name = input.text()?;
         let primitives = input.list(part)?;
-        Ok(MeshOfModel { name, primitives })
+        Ok(MeshInModel { name, primitives })
     })?;
     let materials = input.list(material)?;
     let textures = input.list(|input| texture(input, folder))?;

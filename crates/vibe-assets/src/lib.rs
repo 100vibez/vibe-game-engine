@@ -128,7 +128,7 @@ pub use hdr::{HdrError, HdrImage, HdrLoader};
 pub use index::{IndexEntry, IndexHeader, IndexReader, IndexWriter, INDEX_MAGIC, INDEX_VERSION};
 pub use load_state::LoadState;
 pub use model::{
-    read_model, AlphaMode, MeshOfModel, MeshPart, Model, ModelError, ModelMaterial, ModelNode,
+    read_model, AlphaMode, MeshInModel, MeshPart, Model, ModelError, ModelMaterial, ModelNode,
     ModelTexture, MODEL_FORM_VERSION,
 };
 pub use names::AssetNames;

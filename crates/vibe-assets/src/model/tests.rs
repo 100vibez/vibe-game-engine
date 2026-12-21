@@ -53,11 +53,11 @@ fn model(folder: &Path) -> Model {
             },
         ],
         meshes: vec![
-            MeshOfModel {
+            MeshInModel {
                 name: Some("table".into()),
                 primitives: vec![part, bare.clone()],
             },
-            MeshOfModel {
+            MeshInModel {
                 name: None,
                 primitives: vec![bare],
             },

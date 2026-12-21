@@ -65,7 +65,7 @@ fn test_gltf_primitive_creation() {
 
 #[test]
 fn test_gltf_mesh_creation() {
-    let mesh = MeshOfModel {
+    let mesh = MeshInModel {
         name: Some("test_mesh".to_string()),
         primitives: vec![MeshPart {
             positions: vec![[0.0, 0.0, 0.0]],

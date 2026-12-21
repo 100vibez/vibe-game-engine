@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use glam::Mat4;
 use vibe_assets::{AssetNames, Assets, EncodedImage, HdrImage, Model};
-use vibe_assets::{MeshOfModel, MeshPart, ModelNode};
+use vibe_assets::{MeshInModel, MeshPart, ModelNode};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
@@ -26,7 +26,7 @@ fn triangle() -> Model {
         indices: Some(vec![0, 1, 2]),
         material_index: None,
     };
-    let mesh = MeshOfModel {
+    let mesh = MeshInModel {
         name: None,
         primitives: vec![primitive],
     };

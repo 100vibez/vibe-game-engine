@@ -2,7 +2,7 @@
 //! of a model file, and the box of a collider.
 
 use glam::{Mat4, Vec3};
-use vibe_assets::{AssetReader, AssetRoot, GltfLoader, Model};
+use vibe_assets::{read_model, AssetReader, AssetRoot, Model};
 use vibe_physics::{Collider, ColliderShape, MeshOfModel};
 use vibe_scene::{AxisBox, Extent, ModelBoxes, ModelMesh, PlacedBounds};
 
@@ -28,11 +28,11 @@ pub fn model_boxes(root: &AssetRoot, reader: &AssetReader) -> ModelBoxes {
     let (root, reader) = (root.clone(), reader.clone());
     let (placed_root, placed_reader) = (root.clone(), reader.clone());
     ModelBoxes::new(move |file| {
-        let model = GltfLoader::load_with(&reader, root.file_of(file));
+        let model = read_model(&reader, root.file_of(file));
         Ok(box_of_model(&model.map_err(|error| error.to_string())?))
     })
     .with_placed(move |file, mesh| {
-        let model = GltfLoader::load_with(&placed_reader, placed_root.file_of(file))
+        let model = read_model(&placed_reader, placed_root.file_of(file))
             .map_err(|error| error.to_string())?;
         let mesh = mesh.map(|mesh| match mesh {
             ModelMesh::Index(index) => MeshOfModel::Index(*index),

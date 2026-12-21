@@ -11,7 +11,7 @@ mod materials;
 
 use std::path::Path;
 
-use crate::model::{MeshOfModel, MeshPart, Model, ModelError, ModelNode};
+use crate::model::{MeshInModel, MeshPart, Model, ModelError, ModelNode};
 use crate::{AssetReader, PictureSettings};
 
 pub use materials::{emissive_luminance, BLENDER_EMISSIVE_LUMINANCE, GLTF_EMISSIVE_LUMINANCE};
@@ -193,7 +193,7 @@ impl GltfLoader {
                 });
             }
 
-            meshes.push(MeshOfModel {
+            meshes.push(MeshInModel {
                 name: mesh.name().map(String::from),
                 primitives,
             });

@@ -73,7 +73,7 @@ pub struct MeshPart {
 
 /// A mesh of a model.
 #[derive(Debug, Clone, PartialEq)]
-pub struct MeshOfModel {
+pub struct MeshInModel {
     /// Optional name of the mesh.
     pub name: Option<String>,
 
@@ -101,7 +101,7 @@ pub struct Model {
     pub nodes: Vec<ModelNode>,
 
     /// All meshes of the model.
-    pub meshes: Vec<MeshOfModel>,
+    pub meshes: Vec<MeshInModel>,
 
     /// All materials of the model.
     pub materials: Vec<ModelMaterial>,
