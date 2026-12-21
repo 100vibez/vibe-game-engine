@@ -115,7 +115,11 @@ mod tests {
             ("[steps]\nmodel = 'sand'\n", 2, "unknown variant"),
             // The table is read whole before its model chooses its fields, so a wrong value in
             // it is reported at the line of the table.
-            ("[steps]\nmodel = 'board'\nmodes = 'many'\n", 1, "invalid type"),
+            (
+                "[steps]\nmodel = 'board'\nmodes = 'many'\n",
+                1,
+                "invalid type",
+            ),
         ] {
             let error = SurfaceSounds::parse(text).expect_err(text);
             assert_eq!(error.line(), line, "{text}: {error}");

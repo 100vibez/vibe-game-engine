@@ -13,6 +13,7 @@ use crate::computed::{Computed, ComputedSource};
 use crate::impacts::Mixer;
 use crate::limit::{level_of, Rank};
 use crate::output::{AudioOutput, Playing, SEEDS};
+use crate::synth::random::Random;
 use crate::synth::{Step, StepsDescription};
 use crate::systems::{gains_of, Ear};
 use crate::volumes::AudioVolumes;
@@ -54,6 +55,53 @@ pub fn step_seed(step: u64, character: Entity, index: u32) -> u64 {
     let mut mixer = Mixer(SEEDS);
     ("step", step, character, index).hash(&mut mixer);
     mixer.finish()
+}
+
+/// What a step draws from its seed (REQ-AUDIO-025, criteria 6 and 7): the values that vary
+/// from one step to the next, the same on every machine.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StepDraw {
+    /// The seconds from the first sample of its voice to its sound: 0 to 0.012.
+    pub delay: f32,
+    /// The factor of its force: 0.85 to 1.1.
+    pub factor: f32,
+    /// The seconds from heel to toe: 0.085 to 0.125.
+    pub gap: f32,
+    /// The seconds by which the second foot of a landing comes after the first: 0.03 to 0.06.
+    pub later: f32,
+    /// The seed of its sound, which tunes its resonances (REQ-AUDIO-024).
+    pub tuning: u64,
+}
+
+impl StepDraw {
+    /// The values that the step of `seed` draws.
+    ///
+    /// ```
+    /// use vibe_audio::StepDraw;
+    ///
+    /// let drawn = StepDraw::of(7);
+    /// assert!((0.0..=0.012).contains(&drawn.delay));
+    /// assert_eq!(drawn, StepDraw::of(7));
+    /// ```
+    #[must_use]
+    pub fn of(seed: u64) -> Self {
+        let mut random = Random::new(seed);
+        let mut between = |low: f32, high: f32| {
+            let unit = f32::midpoint(random.signed(), 1.0);
+            low + (high - low) * unit
+        };
+        let delay = between(0.0, 0.012);
+        let factor = between(0.85, 1.1);
+        let gap = between(0.085, 0.125);
+        let later = between(0.03, 0.06);
+        Self {
+            delay,
+            factor,
+            gap,
+            later,
+            tuning: random.next_u64(),
+        }
+    }
 }
 
 /// The steps that the engine took in this frame, which the systems of sound start in it. The

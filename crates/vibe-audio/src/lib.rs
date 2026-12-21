@@ -72,7 +72,7 @@ pub use output::{
 pub use plugin::AudioPlugin;
 pub use sound::{RecordingOutput, Sound, SoundError, StreamedSound};
 pub use spatial::{channel_gains, distance_gain, heard, pan_of, Heard, SMALLEST_MIN_DISTANCE};
-pub use step_voices::{step_seed, StepSound, StepVoices, STEP_PRIORITY};
+pub use step_voices::{step_seed, StepDraw, StepSound, StepVoices, STEP_PRIORITY};
 pub use surface::{Surface, SurfaceSounds};
 pub use synth::description::{Envelope, SoundDescription, Variation, Vibrato, Wave};
 pub use synth::impact::description::{Hit, ImpactBody, ImpactClick, ImpactDescription, ModeShape};

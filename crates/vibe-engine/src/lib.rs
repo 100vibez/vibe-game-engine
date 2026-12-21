@@ -53,6 +53,7 @@ mod asset_reload;
 mod asset_stores;
 mod asset_uses;
 mod convenience;
+mod footsteps;
 pub use convenience::DefaultPlugins;
 mod model_colliders;
 
@@ -99,6 +100,7 @@ mod sprite_animation;
 mod tile_colliders;
 mod tile_layer;
 mod world_boxes;
+pub use footsteps::{Foot, Footstep, Footsteps, FootstepsPlugin, DEFAULT_STRIDE};
 pub use impact_sounds::{ImpactHit, ImpactHitVoice, ImpactSoundsPlugin};
 pub use parallax::Parallax;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
