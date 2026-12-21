@@ -9,12 +9,14 @@
 //! that has component types of its own calls [`vibe_engine::build_scene_pack_files`] with
 //! its registry in place of this program.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use vibe_engine::scene::SceneSources;
 use vibe_engine::{
-    build_scene_pack_files, component_registry, ScenePackError, ScenePackReport, ScenePackSettings,
+    build_scene_pack_files, component_registry, PartUnits, ScenePackError, ScenePackReport,
+    ScenePackSettings, UnitEntity,
 };
 
 const USAGE: &str = "\
@@ -29,6 +31,8 @@ engine. A scene is named by its path from the working directory, as the game nam
                           scenes that changed.
   --every-scene           Build every scene, also one that the folder of --kept has.
   --warnings-are-errors   Stop for a warning, and write nothing.
+  --units                 Also print the units of each scene: how many, how many
+                          entities, and the trees and references of the largest.
   -h, --help              Print this text.
 
 The program ends with 0 when the pack is built, with 1 when a scene cannot be built or
@@ -45,6 +49,7 @@ struct Build {
     pack: PathBuf,
     index: PathBuf,
     settings: ScenePackSettings,
+    units: bool,
 }
 
 /// What the arguments ask for.
@@ -60,6 +65,7 @@ struct Given {
     pack: Option<PathBuf>,
     index: Option<PathBuf>,
     settings: ScenePackSettings,
+    units: bool,
     help: bool,
 }
 
@@ -89,6 +95,7 @@ impl Given {
                 "--kept" => file_of(&argument, &mut arguments, &mut given.settings.kept_in)?,
                 "--every-scene" => given.settings.build_every_scene = true,
                 "--warnings-are-errors" => given.settings.warnings_are_errors = true,
+                "--units" => given.units = true,
                 "-h" | "--help" => given.help = true,
                 option if option.starts_with('-') => {
                     return Err(format!("There is no option {option}."));
@@ -118,6 +125,7 @@ impl Given {
             index: self.index.unwrap_or_else(|| pack.with_extension("vidx")),
             pack,
             settings: self.settings,
+            units: self.units,
         }))
     }
 }
@@ -156,6 +164,61 @@ impl Build {
             "as it was"
         };
         println!("{}: {count}, {how}", self.pack.display());
+        if self.units {
+            report.units.iter().for_each(print_units);
+        }
+    }
+}
+
+/// A number with the word for one or for many.
+fn counted(number: usize, one: &str, many: &str) -> String {
+    match number {
+        1 => format!("1 {one}"),
+        number => format!("{number} {many}"),
+    }
+}
+
+/// An entity as the units name it: its name and id, and for an entity of an instance the
+/// ids on the way to it.
+fn named(entity: &UnitEntity) -> String {
+    let named = format!("{} ({})", entity.name, entity.id);
+    if entity.source_ids.is_empty() {
+        return named;
+    }
+    let way: Vec<String> = entity.source_ids.iter().map(ToString::to_string).collect();
+    format!("{named}, from the instance {}", way.join(" / "))
+}
+
+/// Prints the units of a part (REQ-SCENE-055): their number, the entities, and the trees
+/// and references of the largest unit.
+fn print_units(part: &PartUnits) {
+    let units = counted(part.units, "unit", "units");
+    let entities = counted(part.entities, "entity", "entities");
+    println!(
+        "units of {}: {units}, {entities}, the largest has {}",
+        part.entry, part.largest
+    );
+    let Some(largest) = &part.largest_unit else {
+        return;
+    };
+    for root in &largest.roots {
+        let tree = counted(root.tree, "entity", "entities");
+        println!("  tree {}: {tree}", named(&root.entity));
+    }
+    let roots: HashMap<uuid::Uuid, String> = largest
+        .roots
+        .iter()
+        .map(|root| (root.entity.id, named(&root.entity)))
+        .collect();
+    let root_name = |id: uuid::Uuid| roots.get(&id).cloned().unwrap_or_else(|| id.to_string());
+    for join in &largest.joins {
+        println!(
+            "  reference from {} to {} joins the trees {} and {}",
+            named(&join.from),
+            named(&join.to),
+            root_name(join.from_root),
+            root_name(join.to_root)
+        );
     }
 }
 

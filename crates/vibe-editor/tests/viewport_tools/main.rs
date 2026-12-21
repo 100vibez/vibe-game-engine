@@ -12,6 +12,7 @@ mod markers;
 mod menu;
 mod no_gizmo;
 mod overlays;
+mod scene_views;
 mod snapping;
 mod two_d;
 mod two_d_sprites;

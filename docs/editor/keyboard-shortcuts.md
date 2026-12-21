@@ -28,6 +28,7 @@ A disabled menu item has no active shortcut. While a dialog is open, its [own sh
 | `` ` `` (backquote) | Show or hide the Console |
 | F5 | Play |
 | Shift+F1 | Switch input between the game and editor during [Play in the Viewport](projects-and-scenes.md#play-pause-and-stop) (default) |
+| Shift+F2 | Switch cameras during Viewport Play while the editor has input (default) |
 | F6 | Pause or resume when no game program is running |
 | Shift+F5 | Stop |
 | Ctrl+Shift+F5 | Restart the scene of the game in the Viewport |

@@ -14,6 +14,7 @@ use super::copies::{Made, Makers};
 use super::texture_upload::{LevelData, Uploads};
 use super::TextureSettings;
 
+mod glass;
 mod pictures;
 mod spread;
 

@@ -231,7 +231,7 @@ impl Worlds {
         if !layer.on {
             return Ok(LayerState::Off);
         }
-        let is_loading = open.cells_of(place).any(|cell| cell.part.is_loading());
+        let is_loading = open.cells_of(place).any(|cell| cell.loading());
         let is_loaded = layer.seen && !is_loading;
         Ok(if is_loaded {
             LayerState::Loaded

@@ -440,6 +440,7 @@ pub(crate) fn used_textures(scene: &GltfScene) -> Vec<usize> {
             material.normal_texture_index,
             material.emissive_texture_index,
             material.occlusion_texture_index,
+            material.transmission_texture_index,
         ]
     };
     let used = scene.materials.iter().flat_map(of_material);

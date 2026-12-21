@@ -116,6 +116,12 @@ pub struct AudioSource {
     /// values give way before the default. A sound of the group `Music` never gives way.
     /// Default: 0.
     pub priority: i32,
+    /// Whether the engine despawns the entity, and every entity under it, when a play has
+    /// ended, in any way: one frame after the end, so that the game reads it with
+    /// [`AudioOutput::ended`](crate::AudioOutput::ended) first. Each play takes the value
+    /// that the source has when it starts; a later change is for the next play. A pause
+    /// does not end a play. Default: no, the entity stays (REQ-AUDIO-013).
+    pub despawned_when_ended: bool,
     #[serde(skip)]
     request: Option<Request>,
 }
@@ -137,6 +143,7 @@ impl Default for AudioSource {
             max_distance: 500.0,
             seed: None,
             priority: 0,
+            despawned_when_ended: false,
             request: None,
         }
     }
@@ -231,6 +238,13 @@ impl AudioSource {
         self
     }
 
+    /// The same source, whose entity the engine despawns when a play has ended.
+    #[must_use]
+    pub fn despawning_when_ended(mut self) -> Self {
+        self.despawned_when_ended = true;
+        self
+    }
+
     /// Whether the source names a `.vsound` file, a sound that the engine computes, by the
     /// ending of [`sound`](Self::sound); case is ignored.
     #[must_use]
@@ -244,12 +258,13 @@ impl AudioSource {
     }
 
     /// Starts the sound from its beginning in the next frame. A sound that plays already
-    /// starts again.
+    /// starts again, and how the last play ended is forgotten.
     pub fn play(&mut self) {
         self.request = Some(Request::Play);
     }
 
-    /// Stops the sound in the next frame.
+    /// Stops the sound in the next frame: a sound that plays, is paused or waits to be loaded
+    /// then ends as [`SoundEnd::Stopped`](crate::SoundEnd::Stopped).
     pub fn stop(&mut self) {
         self.request = Some(Request::Stop);
     }

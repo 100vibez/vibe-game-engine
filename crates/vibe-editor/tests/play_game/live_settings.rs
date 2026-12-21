@@ -184,3 +184,33 @@ fn req_editor_270_fog_added_and_changed_in_the_environment_pane_reaches_the_game
     assert_eq!(got[1].settings["FogSettings"]["density"], json!(0.08));
     assert!(session.stop());
 }
+
+#[test]
+fn req_editor_283_fog_hex_edit_reaches_play() {
+    let dir = TempDir::new().expect("temp dir");
+    let (session, _) = session_with_lamp(&dir);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280., 720.))
+        .with_context_setup(install_theme)
+        .build_ui_state(
+            |ui, shell: &mut EditorShell| shell.ui(ui),
+            EditorShell::new(play_in_viewport(session)),
+        );
+    h.run();
+    click(&mut h, "Environment");
+    click(&mut h, "Add Fog");
+    click(&mut h, "Fog Settings Color picker");
+    click(&mut h, "Hex");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.get_by_label("Hex").type_text("FF0000");
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    let session = &mut h.state_mut().session;
+    let edits = wait_for_edits(session, 2);
+    assert!(session.stop());
+    assert_eq!(
+        edits[1].settings["FogSettings"]["color"],
+        json!([1., 0., 0.])
+    );
+}

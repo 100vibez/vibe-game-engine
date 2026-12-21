@@ -109,9 +109,7 @@ impl Worlds {
         };
     }
 
-    /// For each open world: removes the cells that no load point is near and those of
-    /// the layers that are off, and gives the cells that a load point is near to the
-    /// thread, the nearest first.
+    /// After placement, ask for nearby cells, including those of newly opened worlds.
     pub(super) fn keep_near(&mut self, world: &mut World, pack: &Arc<PackedScenes>) {
         let points = load_points(world);
         let settings = settings_of(world);
@@ -119,7 +117,7 @@ impl Worlds {
             if !matches!(open.always_loaded, Part::Loaded(_)) {
                 continue;
             }
-            let near = cells::keep_near(world, &mut open.cells, &open.layers, &points, settings);
+            let near = cells::keep_near(&mut open.cells, &open.layers, &points, settings);
             for index in near {
                 let cell = &mut open.cells[index];
                 let what = What::Cell(open.name.clone(), cell.of.layer, cell.of.cell);
@@ -157,22 +155,41 @@ impl Worlds {
         parts.chain(scenes).collect()
     }
 
-    /// Puts units into the running world until the budget of the frame is used, and at
-    /// least one.
+    /// Share a single measured interval, alternating while both queues have work.
     pub(super) fn put_units(&mut self, world: &mut World, budget: Duration) {
         let started = Instant::now();
+        self.spend(world, budget, || started.elapsed());
+    }
+
+    fn spend(&mut self, world: &mut World, budget: Duration, elapsed: impl Fn() -> Duration) {
         let mut parts = self.putting().into_iter();
         let mut next = parts.next();
-        while let Some(waits) = next {
-            let has_more = match waits {
-                Waits::Part(request, cell) => self.put_unit(world, request, cell),
-                Waits::Scene(request) => self.put_unit_of_scene(world, request),
-            };
-            if started.elapsed() >= budget {
+        while next.is_some() || !self.removing.is_empty() {
+            if !self.removing.is_empty() && (!self.place_next || next.is_none()) {
+                self.remove_unit(world);
+                self.place_next = next.is_some() && !self.removing.is_empty();
+            } else {
+                self.place_next = false;
+                next = next
+                    .filter(|&waits| self.place(world, waits))
+                    .or_else(|| parts.next());
+            }
+            if elapsed() >= budget {
                 return;
             }
-            if !has_more {
-                next = parts.next();
+        }
+    }
+
+    fn place(&mut self, world: &mut World, waits: Waits) -> bool {
+        match waits {
+            Waits::Part(request, cell) => self.put_unit(world, request, cell),
+            Waits::Scene(request) => {
+                if self.put_unit_of_scene(world, request) {
+                    return true;
+                }
+                // A background handover can retire queued scene handles.
+                self.discard_retired_scenes(world);
+                false
             }
         }
     }
@@ -201,7 +218,7 @@ impl Worlds {
                 let (name, error) = (open.name.clone(), Arc::clone(error));
                 self.open.remove(&request);
                 log::error!("The world '{name}' is not opened: {error}");
-                self.states.insert(request, WorldState::Failed(error));
+                self.failed(world, request, error);
             }
             _ => {}
         }
@@ -217,4 +234,50 @@ fn log_failed_cell(name: &str, layer: Option<&str>, cell: Cell, error: &SceneErr
         "The cell at level {level}, x {x}, z {z}{layer} of the world '{name}' is not loaded: \
          {error}"
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::{RuntimeEntity, SceneSpawner};
+    use crate::{SceneSource, Scenes};
+    use std::cell::Cell as Count;
+
+    #[test]
+    fn req_scene_054_charge_id_cleanup_before_testing_the_allowance() {
+        for (ticks, expected) in [([2, 2], 1), ([3, 3], 1), ([1, 3], 2), ([1, 2], 2)] {
+            let mut app = crate::Game::new().into_app();
+            let world = app.world_mut();
+            let mut handle = None;
+            for n in 1..=3 {
+                let unit = RuntimeEntity {
+                    id: uuid::Uuid::from_u128(n),
+                    name: format!("unit {n}"),
+                    source_ids: vec![],
+                    parent: None,
+                    transform: Default::default(),
+                    tags: vec![],
+                    components: vec![],
+                    ids_in_text: vec![],
+                };
+                let put = SceneSpawner::spawn_runtime_unit_reporting(world, handle, &[unit]);
+                handle = Some(put.expect("a unit").0);
+            }
+            let handle = handle.expect("spawn");
+            let scene = world
+                .resource_mut::<Scenes>()
+                .load(SceneSource::File("test".into()));
+            super::super::queue_scene(world, scene, handle);
+            let mut worlds = world.remove_resource::<Worlds>().expect("worlds");
+            let calls = Count::new(0);
+            worlds.spend(world, Duration::from_millis(2), || {
+                let index = calls.get();
+                calls.set(index + 1);
+                Duration::from_millis(ticks[index])
+            });
+            assert_eq!(calls.get(), expected);
+            let members = SceneSpawner::entities(world, handle).expect("still there");
+            assert_eq!(members.len(), 3 - expected);
+        }
+    }
 }

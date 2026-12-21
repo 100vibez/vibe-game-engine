@@ -38,6 +38,8 @@ Tests named `req_phys_022_*` in `crates/vibe-physics/tests/character_fall.rs`.
 
 ## Notes
 
+[REQ-PHYS-033](REQ-PHYS-033.md) applies on a translating 3D platform. Criterion 4 above tests standing on a fixed floor. A rider with zero walk follows the deck while grounded. A jump leaves before carry and takes no velocity from the deck.
+
 The fall follows the exact path under constant gravity in each step, so the top of a jump does not depend on the length of the step.
 
 Ground counts as walkable by the normal of its surface under the character, read by a short ray, and not by the normal of the contact: on the edge of a step that normal points to the round bottom of the capsule.

@@ -219,10 +219,11 @@ impl EditorSession {
     /// project that was open are remembered first. When the project opens no scene, a new
     /// one is made as File > New Scene makes it.
     pub(super) fn replace_scenes_with(&mut self, project: LoadedProject, path: &Path) {
+        self.keep_view();
         self.remember_open_scenes();
         let closed_scenes = self.scenes.close_all();
         for path in closed_scenes.iter().filter_map(|scene| scene.path()) {
-            super::autosave::remove_copy(path);
+            self.drop_autosave(path);
         }
         let closed = closed_scenes.len();
         if closed > 0 {
@@ -255,6 +256,7 @@ impl EditorSession {
         let default_scene = project.default_scene_path();
         self.project_generation += 1;
         self.selected_asset_path = None;
+        self.scene_views = super::scene_views::SceneViews::read(&project);
         self.project = Some(project);
         self.read_render_choices();
         self.remembered_scenes = None;

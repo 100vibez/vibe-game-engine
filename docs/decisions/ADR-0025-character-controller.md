@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-13: the pull request that added this record (#570) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-13 |
 | Serves | REQ-PHYS-020 to REQ-PHYS-024. Issue #563, item G3 of the demo game (#558) |
 
@@ -120,3 +120,17 @@ The defaults:
 - Crouching, swimming, flying and ladders.
 - Carrying a box: the demo's `Pickup` does it with a ray cast (G4) and game code.
 - Moving platforms, as above.
+
+## Amendment of 21 December 2026 for translating platforms
+
+**Status of this amendment.** Proposed. Merging the pull request that adds this record is the maintainer's acceptance.
+
+**Serves** [REQ-PHYS-033](../requirements/physics/REQ-PHYS-033.md) (#1143). This supersedes the moving-platform limitation and the corresponding open question above for horizontal boxes translating in 3D.
+
+The game supplies the platform target before physics. Reading the last velocity would miss starts and reversals. Adding the translation after the controller moves could push a character through a wall. Even with the platform stopped, sweeping against the supporting box can stall a walk at repeated hits at time zero.
+
+Use the support from the last completed step. Discard a missing or filtered support before gravity and jump. A jump detaches before carry and inherits no platform velocity. Otherwise add the position target minus the current position of the supporting kinematic box to the requested walk. Sweep that combined motion once against obstacles, excluding the support to avoid a second contribution from the library.
+
+The query tree still has the old box. Test the final capsule back in that frame by subtracting the box displacement for the downward cast. This costs a support query but preserves the rim and skin rules without moving the tree. At a flush crossing from a fixed landing to a stopped deck the walk continues across the seam. Before a fall sweep, look down from the requested horizontal destination through the fall distance plus ground reach. Exclude a deck found there from the sweep and test its new top separately. This avoids applying friction from its previous velocity on landing. A new support carries from the next step. On departure, the last supported move stands and the next step starts falling without inherited velocity.
+
+Check the fixed steps in `character_platform.rs`, including blocked travel, stops, reversal, departure, jumps and landing. Rotation, crushing and imparting momentum to other bodies through carry remain outside this decision.

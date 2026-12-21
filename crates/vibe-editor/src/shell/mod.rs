@@ -310,6 +310,8 @@ impl EditorShell {
     /// [`EditorSession::save_preferences`] saves it and the next [`EditorShell::new`] restores
     /// it.
     pub fn store_layout(&mut self) {
+        self.session.keep_view();
+        self.session.remember_open_scenes();
         self.session.preferences.pane_layout = saved_layout::save(&self.tree);
     }
 
