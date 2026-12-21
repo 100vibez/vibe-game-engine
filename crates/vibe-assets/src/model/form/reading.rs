@@ -68,7 +68,7 @@ fn part(input: &mut Reader) -> Result<MeshPart, ModelError> {
     let positions = input.vectors::<3>()?;
     let normals = input.maybe(Reader::vectors::<3>)?;
     let uvs = input.maybe(Reader::vectors::<2>)?;
-    let indices = input.maybe(|input| input.list(Reader::u32))?;
+    let indices = input.maybe(Reader::words)?;
     let material_index = input.maybe(Reader::len)?;
     Ok(MeshPart {
         positions,
@@ -226,6 +226,14 @@ impl<'a> Reader<'a> {
         (0..count).map(|_| read(self)).collect()
     }
 
+    /// A count, then that many numbers of 32 bits.
+    fn words(&mut self) -> Result<Vec<u32>, ModelError> {
+        let count = self.len()?;
+        let bytes = self.take(count.saturating_mul(4))?;
+        let (words, _) = bytes.as_chunks::<4>();
+        Ok(words.iter().copied().map(u32::from_le_bytes).collect())
+    }
+
     /// A count of floats, then the floats, in vectors of `N`.
     fn vectors<const N: usize>(&mut self) -> Result<Vec<[f32; N]>, ModelError> {
         let count = self.len()?;
@@ -234,8 +242,10 @@ impl<'a> Reader<'a> {
         }
         let bytes = self.take(count.saturating_mul(4))?;
         let (words, _) = bytes.as_chunks::<4>();
-        let floats: Vec<f32> = words.iter().map(|word| f32::from_le_bytes(*word)).collect();
-        let (vectors, _) = floats.as_chunks::<N>();
-        Ok(vectors.to_vec())
+        let (vectors, _) = words.as_chunks::<N>();
+        Ok(vectors
+            .iter()
+            .map(|vector| vector.map(f32::from_le_bytes))
+            .collect())
     }
 }
