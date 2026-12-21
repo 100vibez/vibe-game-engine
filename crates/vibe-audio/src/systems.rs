@@ -58,17 +58,38 @@ pub(crate) fn start_sources(
 }
 
 /// Despawns the entities whose play ended in an earlier frame and that asked for it, after
-/// the requests of this frame: a new play keeps the entity. Forgets the ends of the entities
-/// that lost their source.
+/// the requests of this frame: a new play keeps the entity. An entity that lost its source
+/// since is not taken away.
 pub(crate) fn despawn_ended(
     mut output: ResMut<AudioOutput>,
     sources: Query<Entity, With<AudioSource>>,
     mut commands: Commands,
 ) {
-    output.ends.retain(|entity| sources.get(entity).is_some());
     for entity in output.ends.take_due() {
-        commands.despawn(entity);
+        if sources.get(entity).is_some() {
+            commands.despawn(entity);
+        }
     }
+}
+
+/// Stops and forgets the sounds of the entities that lost their source, also those that
+/// [`despawn_ended`] took away with an ancestor, before a new sound asks for a voice: a sound
+/// without a source holds no voice and gets no end.
+pub(crate) fn forget_sourceless(
+    mut output: ResMut<AudioOutput>,
+    sources: Query<Entity, With<AudioSource>>,
+) {
+    let has_source = |entity: Entity| sources.get(entity).is_some();
+    let output = &mut *output;
+    output.voices.retain(|entity, voice| {
+        let keep = has_source(*entity);
+        if !keep {
+            voice.player.stop();
+        }
+        keep
+    });
+    output.waiting.retain(|entity, _| has_source(*entity));
+    output.ends.retain(has_source);
 }
 
 /// Does one request of a source. A source that waits for its sound keeps whether it was

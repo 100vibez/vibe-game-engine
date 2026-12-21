@@ -5,7 +5,9 @@ use vibe_core::systems::propagate_transforms;
 use vibe_core::{App, Phase, Plugin};
 
 use crate::output::AudioOutput;
-use crate::systems::{despawn_ended, play_voices, start_sources, start_waiting, AudioSystems};
+use crate::systems::{
+    despawn_ended, forget_sourceless, play_voices, start_sources, start_waiting, AudioSystems,
+};
 use crate::volumes::AudioVolumes;
 
 /// Adds sound to an app: the resources [`AudioOutput`] and [`AudioVolumes`], and the systems
@@ -41,7 +43,13 @@ impl Plugin for AudioPlugin {
         }
         app.add_system_in(
             Phase::Derive,
-            (start_sources, despawn_ended, start_waiting, play_voices)
+            (
+                start_sources,
+                despawn_ended,
+                forget_sourceless,
+                start_waiting,
+                play_voices,
+            )
                 .chain()
                 .after(propagate_transforms)
                 .in_group(AudioSystems),

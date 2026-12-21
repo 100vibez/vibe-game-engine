@@ -57,12 +57,12 @@ fn mix_and_update(app: &mut App, seconds: f32) {
     app.update();
 }
 
-/// An app whose output has one voice.
-fn one_voice() -> App {
+/// An app whose output has `max` voices.
+fn voices(max: usize) -> App {
     let mut app = sounds();
     app.world_mut().insert_resource(AudioSettings {
         output: AudioOutputKind::Offline { sample_rate: RATE },
-        max_voices: 1,
+        max_voices: max,
         ..AudioSettings::default()
     });
     app
@@ -141,7 +141,7 @@ fn req_audio_013_without_an_output_a_play_ends_at_once() {
 /// does not start is refused. A looped sound without samples ran out.
 #[test]
 fn req_audio_013_the_limit_on_voices_and_an_empty_loop_are_told_apart() {
-    let mut app = one_voice();
+    let mut app = voices(1);
     let low = spawn(&mut app, AudioSource::new(SHORT).with_priority(-1));
     app.update();
     let high = spawn(&mut app, AudioSource::new(SHORT).with_priority(1));
@@ -319,7 +319,7 @@ fn req_audio_013_the_game_reads_the_end_for_one_frame_before_the_entity_goes() {
 /// Criterion 5: every way a play ends gets the same frame before the entity goes.
 #[test]
 fn req_audio_013_every_end_gets_the_frame_before_the_entity_goes() {
-    let mut app = one_voice();
+    let mut app = voices(1);
     let kept = spawn(&mut app, AudioSource::new(SHORT).with_priority(1));
     app.update();
     let gone = |source: AudioSource| source.despawning_when_ended();
@@ -421,6 +421,52 @@ fn req_audio_013_a_removed_source_leaves_nothing_behind() {
     );
     assert_eq!((ended(&app, removed), ended(&app, despawned)), (None, None));
     assert_eq!(output(&app).voices(), 0);
+}
+
+/// Criterion 6: a source removed in the frame in which another starts holds no voice: with
+/// one voice, the new sound starts, and the old one gets no end, also when it is weaker.
+#[test]
+fn req_audio_013_a_removed_source_frees_its_voice_in_the_same_frame() {
+    let mut app = voices(1);
+    let music = AudioSource::new(SHORT).in_group(vibe_audio::AudioGroup::Music);
+    let music = spawn(&mut app, music.looping());
+    app.update();
+    app.world_mut().remove::<AudioSource>(music);
+    let effect = spawn(&mut app, AudioSource::new(SHORT).with_priority(-1));
+    app.update();
+    assert!(output(&app).is_playing(effect));
+    assert_eq!((ended(&app, music), ended(&app, effect)), (None, None));
+
+    app.world_mut().remove::<AudioSource>(effect);
+    let stronger = spawn(&mut app, AudioSource::new(SHORT).with_priority(1));
+    app.update();
+    assert!(output(&app).is_playing(stronger));
+    assert_eq!(ended(&app, effect), None, "not displaced: it had no source");
+}
+
+/// Criterion 5: a child source goes with the ancestor whose play asked for it, in the same
+/// frame, and its voice is free at once: with two voices, two new sounds start then.
+#[test]
+fn req_audio_013_a_child_source_goes_with_its_ancestor() {
+    let mut app = voices(2);
+    let parent = spawn(&mut app, AudioSource::new(SHORT).despawning_when_ended());
+    let child = AudioSource::new(SHORT).looping().not_spatial();
+    let child = app.world_mut().spawn((child, Parent(parent)));
+    app.update();
+    mix_and_update(&mut app, 0.11);
+    assert_eq!(ended(&app, parent), Some(SoundEnd::Finished));
+    assert!(output(&app).is_playing(child));
+
+    let next = [0, 1].map(|_| spawn(&mut app, AudioSource::new(SHORT)));
+    app.update();
+    assert!(!app.world().contains(parent) && !app.world().contains(child));
+    assert_eq!(ended(&app, child), None);
+    for source in next {
+        assert!(
+            output(&app).is_playing(source),
+            "the voice of the child is free"
+        );
+    }
 }
 
 /// Criterion 6: a change of volume while a sound plays reaches it without a new start, and

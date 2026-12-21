@@ -284,6 +284,7 @@ The systems of the plugin run in the phase `Derive`, after `propagate_transforms
 |---|---|
 | `start_sources` | Opens the output for the first source, and does what the game asked of each source: play, stop, pause, resume. A request to play waits for the sound |
 | `despawn_ended` | Despawns the entities whose play ended in an earlier frame and asked for it |
+| `forget_sourceless` | Stops and forgets the sounds of the entities that lost their source, so that they hold no voice when new sounds start |
 | `start_waiting` | Starts each sound that waits and whose sound is now in its store, from its beginning, within the limit on voices: the sounds that give way fade out |
 | `play_voices` | Notes how the sounds that ran out ended, forgets them and the sounds that lost their source or have faded out, and gives every other one its gains, speed and rank for this frame |
 
