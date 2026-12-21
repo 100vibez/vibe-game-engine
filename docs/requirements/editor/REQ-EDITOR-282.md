@@ -15,12 +15,14 @@ Each open scene SHALL have its own view of the viewport, for 3D and for 2D. A sc
 
 ## Rationale
 
-The editor used to share one camera across all scenes in each mode.
-Switching tabs carried the last scene's view into the next. Opening a
-scene again reset the view to the scene camera when one was available.
-The project's `.vibe/Saved/scene_views.json` kept only each scene's mode
-(REQ-EDITOR-148, ADR-0110). Users working on several levels had to find
-their place again after switching tabs or restarting.
+The editor has one camera for the scenes seen in 3D and one for the scenes seen in 2D (`EditorSession::camera` and `other_camera`, `crates/vibe-editor/src/session/two_d.rs`). Neither is saved.
+- **Tab switches.** A switch between two tabs of the same mode keeps whatever view the camera has, so the second scene is seen from where the user looked at the first.
+- **Opening again.** A scene opened again is seen from its active camera again (REQ-EDITOR-170, criterion 3). That includes the active tab when the project opens with the scenes that were open (`crates/vibe-editor/src/session/open_scenes.rs`).
+- **Scenes without a camera.** A scene without an active camera keeps the view of the scene before it.
+- **Opening in 2D.** A scene that opens in 2D with a perspective camera takes the height of the 2D camera of whichever scene was seen before (`EditorSession::look_in_plane_from`).
+- **What is saved.** The project's `.vibe/Saved/scene_views.json` keeps only the mode of each scene (REQ-EDITOR-148, ADR-0110).
+
+A user who works on several levels goes back and forth between them. Each time, the user has to find again the place from which they were looking at the level, after every switch of tab and every restart.
 
 The view is the user's, as the mode is (ADR-0110): it is not part of the level, and two users can look at one level from different places. It is therefore kept with the user's saved state of the project, and it never asks for a save.
 
@@ -111,6 +113,8 @@ The native inspection remains open. An inspection of the running editor checks t
 It switches between them, quits, starts again, and records screenshots of each tab before the quit and after the start.
 
 ## Notes
+
+Keep one view per scene and mode with the existing zoom range. Decide the file format in a decision record at G3.
 
 ADR-0148 extends the mode file
 of ADR-0110 with one view per scene and mode. The zoom range is unchanged.

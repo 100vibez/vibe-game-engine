@@ -34,11 +34,11 @@ Interaction tests with `egui_kittest` in `crates/vibe-editor/tests/viewport_tool
 | Criterion | Tests |
 |---|---|
 | 1 | `the_projection_menu_switches_and_keeps_the_3d_camera`, `the_menu_shows_the_2d_mode_as_chosen`, `the_view_menu_of_a_narrow_pane_switches`, `the_mode_is_a_view_of_the_user` |
-| 2 | `the_camera_looks_along_minus_z_with_x_right_and_y_up`, `a_pan_keeps_the_point_under_the_pointer`, `a_zoom_keeps_the_point_under_the_pointer`, `the_camera_of_the_2d_mode_resets_to_its_start`, `drags_pan_in_the_plane`, `the_wheel_zooms_around_the_pointer`, `focus_shows_the_rectangle_of_a_sprite_in_the_plane`, `a_dropped_model_lands_on_the_plane`, `the_grid_lies_in_the_plane_of_x_and_y` (unit and GPU) |
-| 3 | `switching_keeps_each_camera_as_it_was`, `the_first_2d_view_shows_the_plane_at_the_focus_point`, `the_projection_menu_switches_and_keeps_the_3d_camera`, `a_scene_opens_in_its_mode_and_each_tab_has_its_own` |
+| 2 | `the_camera_looks_along_minus_z_with_x_right_and_y_up`, `a_pan_keeps_the_point_under_the_pointer`, `a_zoom_keeps_the_point_under_the_pointer`, `the_camera_of_the_2d_mode_resets_to_its_start`, `drags_pan_in_the_plane`, `the_wheel_zooms_around_the_pointer`, `focus_shows_the_rectangle_of_a_sprite_in_the_plane`, `a_dropped_model_lands_on_the_plane`, `the_grid_lies_in_the_plane_of_x_and_y` (unit and GPU), `req_editor_282_first_visits_clamp_height_and_start_3d_at_the_eye` |
+| 3 | `switching_keeps_each_camera_as_it_was`, `the_first_2d_view_shows_the_plane_at_the_focus_point`, `the_projection_menu_switches_and_keeps_the_3d_camera`, `a_scene_opens_in_its_mode_and_each_tab_has_its_own`, `req_editor_282_each_tab_keeps_its_views_and_shares_speed` |
 | 4 | `the_rectangle_has_the_size_of_the_part_and_its_anchor`, `the_rectangle_follows_rotation_scale_and_mirror`, `a_sprite_that_is_not_drawn_has_no_rectangle`, `the_size_of_a_picture_is_read_from_its_file`, `a_click_selects_a_sprite_by_its_rectangle`, `where_sprites_overlap_the_one_in_front_is_selected`, `the_whole_picture_counts_also_where_it_is_transparent`, `focus_shows_the_rectangle_of_a_sprite_in_the_plane`; GPU: `a_sprite_is_drawn_in_the_rectangle_that_a_click_hits`, `a_selected_sprite_is_marked_by_its_rectangle` |
 | 5 | `the_gizmo_moves_in_the_plane`, `the_gizmo_turns_and_scales_in_the_plane` |
-| 6 | `a_scene_opens_in_its_mode_and_each_tab_has_its_own`, `a_kept_mode_wins_over_the_file`, `the_mode_is_kept_for_the_next_opening` |
+| 6 | `a_scene_opens_in_its_mode_and_each_tab_has_its_own`, `a_kept_mode_wins_over_the_file`, `the_mode_is_kept_for_the_next_opening`, `req_editor_282_first_visits_clamp_height_and_start_3d_at_the_eye` |
 | 7 | `the_mode_does_not_change_during_play` |
 
 The per-scene changes to criteria 2, 3 and 6 are also exercised by the tests of [REQ-EDITOR-282](REQ-EDITOR-282.md) in `crates/vibe-editor/tests/viewport_tools/scene_views.rs`.

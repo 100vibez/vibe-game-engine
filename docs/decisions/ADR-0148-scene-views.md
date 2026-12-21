@@ -49,7 +49,9 @@ belongs to the session.
 
 ## Consequences
 
-The editor reads the file once on opening a project. A tab keeps both
+The editor reads the file once on opening a project. Saving a visited
+scene's view records its mode too, including 3D, so the kept mode takes
+precedence over a later change to `editor_view`. A tab keeps both
 views in memory, including while untitled. Saving to a project file
 replaces that path's views. An older editor can discard both maps if
 it rewrites the file. The next visit then uses the mode alone.
