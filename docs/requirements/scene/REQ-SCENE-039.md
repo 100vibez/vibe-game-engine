@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-039 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Verified |
+| Status | Accepted |
 | Source | Issue #542; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine`, `vibe-scene` |
 
@@ -21,13 +21,13 @@ A runtime scene of a pack is read, expanded, checked and spawned on the main thr
 
 1. While the reader of a cell has not returned, frames go on, and the state of the cell is loading.
 2. Reading a cell, expanding it, checking its hash and decoding it happen off the main thread.
-3. In each frame the engine puts units of the cells that are ready into the running world until the budget is used. It puts at least one unit, so that loading always moves on.
+3. Placement shares the budget with gradual removal (REQ-SCENE-054). Do at least one unit of ready work, alternating when both kinds are ready.
 4. The budget is a setting that a game can change. Its default is stated in the documentation of the setting.
-5. With a budget of zero and a cell of five units, one unit appears in each of the next five frames.
+5. With a budget of zero and a cell of five units, one unit appears in each of the next five frames. This applies when only that cell is ready for work.
 6. A unit appears whole: every entity of it, with its components and its parents, in one frame. No system sees a part of a unit.
 7. Units appear at one point of the frame, before the systems of the game run. A system never sees an entity appear between two of its own reads in one frame.
 8. The state of a cell becomes loaded in the frame in which its last unit appears.
-9. A cell that is no longer wanted before it is loaded is dropped: its units that appeared are removed, and the others never appear.
+9. A cell that is no longer wanted before it is loaded is dropped: its units that appeared are removed, and the others never appear. Remove its placed units within the shared budget (REQ-SCENE-054).
 10. The always loaded part of a world is loaded in the same way when the world is opened. The state of the request says when it is there.
 
 ## Verification
@@ -44,13 +44,13 @@ The parts of a world of a pack are read on a thread and put into the running wor
 
 **The units of a part** are those of the build step (REQ-SCENE-034): `RuntimeScene::into_units` of `vibe-scene` gives each entity without a parent in the part, with every entity of the part under it, in the order of the part. Since issue #604 the units that a reference joined are one unit (REQ-SCENE-040). `SceneSpawner::spawn_runtime_unit_reporting` puts one unit into a world, as a spawn of its own or as more of a spawn that is there. So a cell is one spawn, as before.
 
-**In each frame**, in the phase `Input`, after the requests for scenes and before the systems of the game: the requests for worlds are done; what the thread has read is taken; units are put into the running world; then the cells are compared with the load points, the cells that are no longer wanted are removed or dropped, and the cells that are wanted are given to the thread.
+**In each frame** the Input phase processes scene requests and world requests, drops distant cells before accepting new read results and shares the budget between removal and placement. It then requests nearby cells, including those of newly opened worlds.
 
-**The budget** is `WorldLoadSettings::budget`, 2 milliseconds by default, as the budget of assets is (REQ-ASSET-009). The engine reads it in every frame. Units are put one after another until the time is used, and at least one in a frame. A unit is not divided, so one unit that takes longer than the budget makes a longer frame. First come the always loaded parts of the worlds that are being opened, in the order of the requests, and then the cells, the nearest to a load point first.
+**The budget** is `WorldLoadSettings::budget`, 2 milliseconds by default, as the budget of assets is (REQ-ASSET-009). The engine reads it in every frame. Placement and removal take turns until the time is used. At least one ready unit runs. A unit is not divided, so one unit that takes longer than the budget makes a longer frame. First come the always loaded parts of the worlds that are being opened, in the order of the requests, and then the cells, the nearest to a load point first.
 
-**States.** A world is `Waiting` until the last unit of its always loaded part is in the running world; then it is `Open`. Its cells are asked for from that frame on. A cell is `Loading` from the frame that asks for it until the frame in which its last unit appears; then it is `Loaded`. A part without an entity is a spawn without one. `Worlds::is_ready(request)` says whether the world is open and none of its cells is loading (REQ-SCENE-037, criterion 10).
+**States.** A world is `Waiting` until the last unit of its always loaded part is in the running world; then it is `Open`. Its cells are asked for from that frame on. A cell is `Loading` from the frame that asks for it until the frame in which its last unit appears; then it is `Loaded`. A part without an entity is a spawn without one. `Worlds::is_ready(request)` says whether the world is open and no wanted cell is loading or awaiting a fresh copy (REQ-SCENE-037, criterion 10).
 
-**A cell that is no longer wanted** before it is loaded, at the remove distance of REQ-SCENE-037, is `NotLoaded` again in that frame: its units that are in the running world are removed, and what the thread reads of it later is passed over. A world that is closed while it loads leaves nothing in the same way.
+**A cell beyond the removal distance** stops loading immediately. Discard its late reads. Its resident units leave gradually, as do the units of a closing packed world (REQ-SCENE-054).
 
 **A unit that cannot be spawned** fails its part: what is in the running world of the part is removed. A cell is then `Failed`, and an always loaded part fails the world.
 
@@ -62,7 +62,7 @@ The parts of a world of a pack are read on a thread and put into the running wor
 
 **Limits.**
 
-- Removing a cell is done in one frame, and so is closing a world. The measurement below has what it cost.
+- The measurement below predates gradual removal of cells and closing worlds.
 - The always loaded parts are put before any cell. A world with a large always loaded part that is opened while another world is open holds the cells of that world back until it is open.
 - One thread reads. A cell that is slow to read holds back the cells after it.
 - A target without threads has no thread to start: every read is then done on the main thread, whole, in the frame that asks for it. The putting stays within the budget. This was not run.
@@ -120,7 +120,7 @@ No limit in milliseconds is set here. ADR-0011 leaves the limits to these requir
 
 The models and pictures that the entities of a cell name are loaded as for any entity (REQ-ASSET-009). A cell is loaded when its entities are in the world; their assets can still be loading. A game waits for them with the marks of REQ-ASSET-007.
 
-Removing a cell is done in one frame. If the measurement shows that this is long, the budget has to cover it too, and this requirement changes.
+REQ-SCENE-054 extends this budget to removal following the measurements on #713.
 
 Which threads do the work, those that read assets or others, is left to the design.
 

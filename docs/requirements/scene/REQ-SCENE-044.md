@@ -5,7 +5,7 @@
 | ID | REQ-SCENE-044 |
 | Area | Scene |
 | Priority | Medium |
-| Status | Verified |
+| Status | Accepted |
 | Source | Issue #686; step 3 of `docs/decisions/ADR-0011-scenes-and-worlds.md` |
 | Crates | `vibe-engine`, `vibe-scene` |
 
@@ -23,8 +23,8 @@ The maintainer chose on 2026-12-14 that this is a request of its own, which a ga
 
 1. A system asks for a scene to be loaded in the background, next to the scenes that are loaded. The request has a state that a system reads: loading, loaded with the spawn, or failed with the error.
 2. For a scene with a path, in a game that was given a pack: while the reader of the scene has not returned, frames go on, and the request is loading. Reading the scene, expanding it, checking its hash, decoding it and checking it happen off the main thread.
-3. In each frame the engine puts units of the scene into the running world until the budget is used. The budget is the one of REQ-SCENE-039: the parts of worlds and such scenes share it, and at least one unit of all of them is put in a frame.
-4. With a budget of zero and a scene of five units, one unit appears in each of five frames.
+3. Background scenes, parts of worlds and gradual removal share one budget (REQ-SCENE-039, REQ-SCENE-054). At least one ready unit runs each frame.
+4. With a budget of zero and a scene of five units, one unit appears in each of five frames. This applies when only that scene is ready for work.
 5. A unit is an entity without a parent with everything under it. Two of these are one unit when a component of the one names an entity of the other. A unit appears whole: every entity of it, with its components and its parents, in one frame. An entity that a component of a loaded entity names is loaded.
 6. Units appear at one point of the frame, before the systems of the game run.
 7. The request becomes loaded in the frame in which the last unit appears. The settings of the scene become resources in that frame.
@@ -54,7 +54,7 @@ Tests named `req_scene_044_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 
 **The order of the entities in the spawn** (`SceneSpawner::entities`) is that of the units, and inside a unit that of the scene. It is the order of the scene unless an entity is written apart from the entity that it is under, or two units were joined. Nothing else of the world differs from that of `Scenes::load`.
 
-**Removing.** `Scenes::remove` of a request that is loading takes its units out of the running world and forgets what the thread reads of it later. The state is `SceneState::Removed`. `Scenes::change_to` does the same for every scene that is loading, when the new scene was read and found valid.
+**Removing.** `Scenes::remove` of a request that is loading takes its units out of the running world and forgets what the thread reads of it later. The state is `SceneState::Removed`. `Scenes::change_to` does the same for every scene that is loading, when the new scene was read and found valid. For a loaded packed scene, `Scenes::remove_gradually` opts into REQ-SCENE-054.
 
 **Without the thread.** A scene from text or from a document is not in the pack, and a game without a pack reads text scenes. These are loaded in the frame in which the engine comes to the request, as `Scenes::load` loads them, and are never `Loading`.
 
@@ -68,7 +68,7 @@ Tests named `req_scene_044_*` in `vibe-engine`, with a `vibe_core::App`, no wind
 - One thread reads. A large scene that is read holds back the cells of an open world that were asked for after it.
 - The scenes come after the cells of open worlds. While cells use the whole budget in every frame, a scene does not move on.
 - While a scene is loading, its entities are in the running world without a handle that a game can ask for. A system that looks at all entities sees them.
-- Removing a scene is done in one frame, as before.
+- Ordinary `Scenes::remove` still takes one frame, including any units left during gradual removal.
 - A change of scene in the background is REQ-SCENE-045 (issue #695).
 - No time was measured. The times of REQ-SCENE-039 are for the same thread and the same budget, with the units of a world.
 
