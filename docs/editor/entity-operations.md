@@ -171,6 +171,9 @@ An entity that physics moves and that touches others needs both a `RigidBody` an
 
 Another shape keeps the radius and the half height of the one before. A convex hull or a triangle mesh from a scene file is shown with the number of its points or triangles, which cannot be changed here. A shape made from a model is shown with its model and its mesh. The Inspector chooses the model that the entity draws; another model file or one mesh of it is written in the scene file ([Scene Format](../scenes/scene-format.md#physics)).
 
+The Collider section also has local XYZ position in metres and XYZ rotation in degrees. Edit these fields to place the collision shape without moving the entity or its mesh. The 3D scene view shows the selected collider as a contrasting wire, including a sensor and a collider on a visible mesh. A missing or unreadable collider model is shown as a geometry problem in the Inspector, with no wire until its geometry is ready. The game picture has no editor wire.
+
+
 ### Components of the game
 
 A game describes the components that it registers, and writes the descriptions into the file `Components.vtypes` in the folder of its project ([ADR-0028](../decisions/ADR-0028-game-types-in-the-editor.md)). The editor reads the file when it opens the project, and Add Component lists those components after the built-in ones. A new one has the values of a new component of the game.

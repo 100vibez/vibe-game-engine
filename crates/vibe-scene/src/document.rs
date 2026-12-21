@@ -1,32 +1,29 @@
 //! Scene document format for serialization.
 
 use crate::{EntityData, SceneError};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::path::Path;
 use uuid::Uuid;
 
 /// The version of the scene format that this engine writes, and the newest that it reads.
-pub const SCENE_FORMAT_VERSION: u32 = 2;
+pub const SCENE_FORMAT_VERSION: u32 = 3;
 
-/// The version of a document that was read from a file that does not name one. Such a file
-/// is of version 1, and reading it brings it to the current version.
-fn first_format_version() -> u32 {
-    SCENE_FORMAT_VERSION
-}
-
-/// Reads the format version, and refuses one that this engine does not know.
-fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+/// Reads only the current format. Older text scenes must be updated before loading.
+fn supported_format_version<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<u32>, D::Error> {
     let version = u32::deserialize(deserializer)?;
-    // Version 2 only adds the field `instance`, so reading an older file brings it up to
-    // date, and it is written as the current version.
-    if (1..=SCENE_FORMAT_VERSION).contains(&version) {
-        return Ok(SCENE_FORMAT_VERSION);
+    if version == SCENE_FORMAT_VERSION {
+        return Ok(Some(version));
     }
     Err(serde::de::Error::custom(format!(
-        "the scene is written in format version {version}; this engine reads versions 1 to \
-         {SCENE_FORMAT_VERSION}"
+        "the scene is written in format version {version}; this engine reads format version {SCENE_FORMAT_VERSION}"
     )))
+}
+
+fn write_current_version<S: Serializer>(_: &u32, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_u32(SCENE_FORMAT_VERSION)
 }
 
 /// A scene document that can be saved to and loaded from JSON files.
@@ -39,7 +36,7 @@ fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Resul
 ///
 /// ```json
 /// {
-///   "format_version": 1,
+///   "format_version": 3,
 ///   "id": "550e8400-e29b-41d4-a716-446655440000",
 ///   "name": "Level 1",
 ///   "entities": [
@@ -60,16 +57,12 @@ fn supported_format_version<'de, D: Deserializer<'de>>(deserializer: D) -> Resul
 /// }
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "SceneDocumentReader")]
 pub struct SceneDocument {
     /// The version of the scene format that the document is written in.
     ///
-    /// A document made in code has [`SCENE_FORMAT_VERSION`]. So has a document that was
-    /// read: a file of an older version, or without the field (version 1), is brought up to
-    /// date by reading it. A file of a newer version than this engine knows is not read.
-    #[serde(
-        default = "first_format_version",
-        deserialize_with = "supported_format_version"
-    )]
+    /// The reader requires [`SCENE_FORMAT_VERSION`] explicitly. Saving writes that version.
+    #[serde(serialize_with = "write_current_version")]
     pub format_version: u32,
 
     /// Unique identifier for this scene.
@@ -91,6 +84,38 @@ pub struct SceneDocument {
     pub metadata: BTreeMap<String, serde_json::Value>,
 }
 vibe_core::resource!(SceneDocument);
+
+/// The input form distinguishes an absent version from a present, invalid version.
+#[derive(Deserialize)]
+struct SceneDocumentReader {
+    #[serde(default, deserialize_with = "supported_format_version")]
+    format_version: Option<u32>,
+    id: Uuid,
+    name: String,
+    description: Option<String>,
+    #[serde(default)]
+    entities: Vec<EntityData>,
+    #[serde(default)]
+    metadata: BTreeMap<String, serde_json::Value>,
+}
+
+impl TryFrom<SceneDocumentReader> for SceneDocument {
+    type Error = String;
+
+    fn try_from(reader: SceneDocumentReader) -> Result<Self, Self::Error> {
+        let format_version = reader.format_version.ok_or_else(|| {
+            format!("missing field `format_version`; this engine requires format version {SCENE_FORMAT_VERSION}")
+        })?;
+        Ok(Self {
+            format_version,
+            id: reader.id,
+            name: reader.name,
+            description: reader.description,
+            entities: reader.entities,
+            metadata: reader.metadata,
+        })
+    }
+}
 
 impl SceneDocument {
     /// Creates a new empty scene with the given name.

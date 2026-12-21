@@ -21,6 +21,8 @@ pub enum ModeShape {
     /// A solid of no regular shape: a rock, a lump, a brick. Modes at random places, the same
     /// for every hit of one description, more of them higher up.
     Random,
+    /// A water splash with rising bubbles instead of solid modes.
+    Water,
 }
 
 /// The sound of the contact itself: a short burst of noise in a band, which grows faster with
@@ -71,8 +73,9 @@ impl Default for ImpactBody {
     }
 }
 
-/// What a hit on a surface sounds like: the modes of a shape at a fundamental for a reference
-/// size, how a material damps them, and the contact that excites them (ADR-0124).
+/// What a hit on a surface sounds like. Solids use modes at a fundamental for a reference
+/// size, damping and the contact that excites them (ADR-0124). Water uses its reference
+/// size, volume, a splash and ringing bubbles (ADR-0163).
 ///
 /// Every field has a default, so a description in a file names only what it changes.
 /// [`render`](Self::render) gives the samples of one hit without a sound device; the same
@@ -100,7 +103,7 @@ impl Default for ImpactBody {
 /// let samples = board.render(hit, 48_000);
 /// assert_eq!(samples, board.render(hit, 48_000));
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ImpactDescription {
     /// The shape of the modes. Default `Plate`.
@@ -142,6 +145,37 @@ pub struct ImpactDescription {
     pub click: ImpactClick,
     /// A low resonance under the modes. `None`, the default, is none.
     pub body: Option<ImpactBody>,
+}
+
+impl Serialize for ImpactDescription {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let water = self.modes == ModeShape::Water;
+        let mut fields =
+            serializer.serialize_struct("ImpactDescription", if water { 3 } else { 16 })?;
+        fields.serialize_field("modes", &self.modes)?;
+        if water {
+            fields.serialize_field("size", &self.size)?;
+            fields.serialize_field("volume", &self.volume)?;
+        } else {
+            fields.serialize_field("fundamental", &self.fundamental)?;
+            fields.serialize_field("size", &self.size)?;
+            fields.serialize_field("count", &self.count)?;
+            fields.serialize_field("top", &self.top)?;
+            fields.serialize_field("aspect", &self.aspect)?;
+            fields.serialize_field("stiffness_ratio", &self.stiffness_ratio)?;
+            fields.serialize_field("damping", &self.damping)?;
+            fields.serialize_field("internal_friction", &self.internal_friction)?;
+            fields.serialize_field("rolloff", &self.rolloff)?;
+            fields.serialize_field("twins", &self.twins)?;
+            fields.serialize_field("contact", &self.contact)?;
+            fields.serialize_field("detune", &self.detune)?;
+            fields.serialize_field("volume", &self.volume)?;
+            fields.serialize_field("click", &self.click)?;
+            fields.serialize_field("body", &self.body)?;
+        }
+        fields.end()
+    }
 }
 
 impl Default for ImpactDescription {
@@ -187,9 +221,9 @@ impl Hit {
 }
 
 impl ImpactDescription {
-    /// The samples of one hit: mono, `rate` samples a second, from silence until the slowest
-    /// mode is 100 dB down. The same description, hit and rate give the same samples on every
-    /// machine.
+    /// The samples of one hit: mono, `rate` samples a second. A solid ends when its slowest
+    /// mode is 100 dB down; a water splash ends within one second. The same description,
+    /// hit and rate give the same samples on every machine.
     ///
     /// A value that is not a finite number is taken as its default, and each value is kept
     /// within its range. A rate of 0 is taken as 1.

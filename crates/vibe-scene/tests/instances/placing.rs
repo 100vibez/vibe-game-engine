@@ -4,7 +4,7 @@ use super::*;
 use vibe_scene::{InstanceData, Tags, SCENE_FORMAT_VERSION};
 
 const FOREST: &str = r#"{
-    "format_version": 2,
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-0000000000f0",
     "name": "Forest",
     "entities": [
@@ -253,10 +253,12 @@ fn req_scene_018_a_document_without_instances_spawns_the_same_world() {
 /// Criterion 10: the engine writes version 2, also for a file of version 1, which is read
 /// with no change to its meaning.
 #[test]
-fn req_scene_018_the_format_version_is_2() {
-    assert_eq!(SCENE_FORMAT_VERSION, 2);
+fn req_scene_018_instances_use_the_current_format() {
     let written = forest().to_json().expect("the forest is written");
-    assert!(written.contains(r#""format_version": 2"#), "{written}");
+    assert!(
+        written.contains(&format!(r#""format_version": {SCENE_FORMAT_VERSION}"#)),
+        "{written}"
+    );
 
     let old = r#"{
         "format_version": 1,
@@ -271,7 +273,9 @@ fn req_scene_018_the_format_version_is_2() {
             }
         ]
     }"#;
-    let old = SceneDocument::from_json(old).expect("a file of version 1 is read");
+    assert!(SceneDocument::from_json(old).is_err());
+    let migrated = old.replace(r#""format_version": 1"#, r#""format_version": 3"#);
+    let old = SceneDocument::from_json(&migrated).expect("the updated file is read");
     assert!(!old.has_instances());
     let mut world = world(no_scenes());
     SceneSpawner::spawn(&mut world, &old).expect("the old scene spawns");
@@ -280,7 +284,10 @@ fn req_scene_018_the_format_version_is_2() {
         [pair("Ground", None), pair("Stone", Some("Ground"))]
     );
     let written = old.to_json().expect("the old scene is written");
-    assert!(written.contains(r#""format_version": 2"#), "{written}");
+    assert!(
+        written.contains(&format!(r#""format_version": {SCENE_FORMAT_VERSION}"#)),
+        "{written}"
+    );
 }
 
 /// Criterion 11: the rules of REQ-SCENE-001 hold for the scene with its instances put in.

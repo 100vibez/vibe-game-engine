@@ -218,3 +218,67 @@ fn req_scene_033_the_box_holds_mesh_collider_and_light() {
         [5.0, 8.0, 2.0],
     );
 }
+
+#[test]
+fn req_scene_050_bounds_include_a_placed_shape_and_a_collider_only_model() {
+    let mut at = Transform::from_xyz(5., 0., 0.).with_scale(Vec3::new(2., 1., 1.));
+    at.rotation = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+    let box_entity = with(
+        entity(1, "Placed box", at),
+        "Collider",
+        json!({
+            "shape": {"Box":{"half_extents":[0.5,0.25,0.125]}},
+            "local_position":[1.,0.,0.], "local_rotation_degrees":[0.,0.,90.]
+        }),
+    );
+    let model_entity = with(
+        entity(2, "Collider model", Transform::default()),
+        "Collider",
+        json!({
+            "shape": {"ModelTriMesh": {"model": ARROW}},
+            "local_position": [10.,0.,0.]
+        }),
+    );
+    let yard = scene(vec![box_entity, model_entity]);
+    let found = boxes(&yard, &files()).expect("placed geometry");
+    assert_box(
+        found.of_entity(id(1)),
+        [4.875, -1., -2.25],
+        [5.125, 1., -1.75],
+    );
+    assert_box(found.of_entity(id(2)), [10., 0., 0.], [12., 4., 3.]);
+}
+
+#[test]
+fn req_scene_050_a_missing_collider_only_model_is_a_build_error() {
+    for offset in [json!([0., 0., 0.]), json!([2., 3., 4.])] {
+        let yard = scene(vec![with(
+            entity(7, "Collider model", Transform::default()),
+            "Collider",
+            json!({
+                "shape":{"ModelTriMesh":{"model":"models/none.gltf"}}, "local_position":offset
+            }),
+        )]);
+        let Err(SceneError::Model(error)) = boxes(&yard, &files()) else {
+            panic!("missing collider model accepted");
+        };
+        assert_eq!(error.file, "models/none.gltf");
+        assert_eq!(error.entity, id(7));
+        assert_eq!(error.scene, "Yard");
+        let source = SceneSources::new(move |_| Ok(yard.clone()));
+        let settings = vibe_engine::ScenePackSettings {
+            models: Some(model_boxes(&AssetRoot::new(ROOT), &files().reader())),
+            ..Default::default()
+        };
+        let result = vibe_engine::build_scene_pack(
+            &["Yard.vscene"],
+            &source,
+            &component_registry(),
+            settings,
+            std::io::Cursor::new(Vec::new()),
+            Vec::new(),
+        );
+        let error = result.expect_err("ordinary scene pack must also refuse the model");
+        assert!(error.to_string().contains("models/none.gltf"), "{error}");
+    }
+}

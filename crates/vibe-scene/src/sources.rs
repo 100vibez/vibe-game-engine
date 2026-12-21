@@ -16,7 +16,7 @@ type Read = dyn Fn(&str) -> Result<SceneDocument, SceneError> + Send + Sync;
 /// ```
 /// use vibe_scene::{SceneDocument, SceneError, SceneSources};
 ///
-/// const TREE: &str = r#"{ "id": "00000000-0000-0000-0000-000000000001", "name": "Tree" }"#;
+/// const TREE: &str = r#"{ "format_version": 3, "id": "00000000-0000-0000-0000-000000000001", "name": "Tree" }"#;
 ///
 /// let sources = SceneSources::new(|path| match path {
 ///     "tree.vscene" => SceneDocument::from_json(TREE),

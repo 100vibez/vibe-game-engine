@@ -10,7 +10,7 @@ use vibe_physics::{CookedShape, MeshOfModel};
 ///
 /// A mesh is where the nodes of the file place it, as it is drawn. A named mesh that no
 /// node places is taken at the origin of the model.
-pub(super) fn cook(
+pub fn cook_model_collider(
     model: &GltfScene,
     mesh: Option<&MeshOfModel>,
     convex: bool,
@@ -26,7 +26,10 @@ pub(super) fn cook(
 }
 
 /// The meshes that are used, each with a place where the model puts it.
-fn placed(model: &GltfScene, mesh: Option<&MeshOfModel>) -> Result<Vec<(usize, Mat4)>, String> {
+pub(crate) fn placed(
+    model: &GltfScene,
+    mesh: Option<&MeshOfModel>,
+) -> Result<Vec<(usize, Mat4)>, String> {
     let placed = model
         .nodes
         .iter()
@@ -47,7 +50,7 @@ fn placed(model: &GltfScene, mesh: Option<&MeshOfModel>) -> Result<Vec<(usize, M
 }
 
 /// The points of every placed mesh in the space of the model, and the triangles.
-fn points(
+pub(crate) fn points(
     model: &GltfScene,
     placed: &[(usize, Mat4)],
 ) -> Result<(Vec<Vec3>, Vec<[u32; 3]>), String> {

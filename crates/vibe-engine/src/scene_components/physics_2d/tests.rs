@@ -26,6 +26,7 @@ fn registry() -> ComponentRegistry {
 /// its tiles, a character that passes one-way colliders, and a platform that is solid from
 /// the right.
 const YARD: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-000000000001",
     "name": "Yard",
     "entities": [

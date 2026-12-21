@@ -16,7 +16,7 @@ use vibe_core::ecs::{Changed, Entity, Query, ResMut};
 
 use crate::components::{Collider, CollisionGroups, Velocity};
 use crate::place::{place_of, Nodes};
-use crate::sync::{bring_collider_in_line, pose};
+use crate::sync::{bring_collider_in_line, pose, relative_pose};
 use crate::world::PhysicsWorld;
 
 /// The `Transform` of an entity as physics saw it or wrote it last.
@@ -72,7 +72,8 @@ pub fn sync_changed_transforms(
         let same_pose =
             before.is_some_and(|b| b.position == now.position && b.rotation == now.rotation);
         if !same_pose {
-            move_to(&mut world, entity, pose(&place));
+            let relative = collider.map_or(Pose::IDENTITY, |c| relative_pose(c, &place));
+            move_to(&mut world, entity, pose(&place), relative);
         }
         let same_scale = before.is_some_and(|b| b.scale == now.scale);
         if let (false, Some(collider)) = (same_scale, collider) {
@@ -81,19 +82,37 @@ pub fn sync_changed_transforms(
     }
 }
 
-fn move_to(world: &mut PhysicsWorld, entity: Entity, pose: Pose) {
+fn move_to(world: &mut PhysicsWorld, entity: Entity, pose: Pose, relative: Pose) {
     let body = world.entity_to_body.get(&entity).copied();
     if let Some(body) = body.and_then(|handle| world.bodies.get_mut(handle)) {
         if body.body_type() == LibraryBodyType::KinematicPositionBased {
             body.set_next_kinematic_position(pose);
         } else {
             body.set_position(pose, true);
+            #[cfg(dim3)]
+            if relative != Pose::IDENTITY {
+                move_collider_to(world, entity, pose * relative);
+            }
         }
         return;
     }
     let collider = world.entity_to_collider.get(&entity).copied();
     if let Some(collider) = collider.and_then(|handle| world.colliders.get_mut(handle)) {
-        collider.set_position(pose);
+        collider.set_position(pose * relative);
+    }
+    #[cfg(dim3)]
+    if let (true, Some(handle)) = (relative != Pose::IDENTITY, world.collider_handle(entity)) {
+        world.refresh_query_collider(handle);
+    }
+}
+
+#[cfg(dim3)]
+fn move_collider_to(world: &mut PhysicsWorld, entity: Entity, pose: Pose) {
+    if let Some(handle) = world.collider_handle(entity) {
+        if let Some(collider) = world.colliders.get_mut(handle) {
+            collider.set_position(pose);
+        }
+        world.refresh_query_collider(handle);
     }
 }
 

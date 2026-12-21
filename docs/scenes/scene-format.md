@@ -10,13 +10,13 @@ The content is JSON, so a text editor can colour it once it is told that `.vscen
 | Visual Studio Code | `"files.associations": { "*.vscene": "json" }` in the settings |
 | Vim and Neovim | `autocmd BufRead,BufNewFile *.vscene set filetype=json` |
 
-A file names the version of the format in `format_version`; this page describes version 2, which adds the field `instance` of an entity to version 1. A file of version 1 is read as it is, and the engine writes version 2. A file of a newer version is not read ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)). Fields that the reader does not know are ignored. For a field of a component that the spawner knows, it says so; see [Fields that are not read](#fields-that-are-not-read).
+A file names the version of the format in `format_version`; this page describes version 3, which adds a local collider pose to the instance support introduced in version 2. The engine reads and writes version 3. Versionless documents and earlier or later versions are refused ([REQ-SCENE-016](../requirements/scene/REQ-SCENE-016.md)). Fields that the reader does not know are ignored. For a field of a component that the spawner knows, it says so; see [Fields that are not read](#fields-that-are-not-read).
 
 ## Example
 
 ```json
 {
-  "format_version": 2,
+  "format_version": 3,
   "id": "00000000-0000-0000-0000-000000000001",
   "name": "Main Scene",
   "entities": [
@@ -65,7 +65,7 @@ A file names the version of the format in `format_version`; this page describes 
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `format_version` | Whole number | No | Version of the format, 1 or 2. 1 if left out. The engine writes 2, as the first field |
+| `format_version` | Whole number | Yes | Version 3, the only version read. The engine writes it as the first field |
 | `id` | UUID string | Yes | Identifier of the scene |
 | `name` | String | Yes | Name of the scene |
 | `description` | String | No | Free text |
@@ -640,3 +640,8 @@ A world can hold several scenes ([REQ-SCENE-023](../requirements/scene/REQ-SCENE
 The spawner gives each entity `EntityId`, `Name`, `Transform` (and with it `GlobalTransform`), `ParentId`, `ChildrenIds` and `Tags`, plus the components above. An entity with a parent also gets `Parent`, and the parent gets `Children`. `ChildrenIds` holds the ids of the spawned children in the order of the file, as `Children` holds their entities ([REQ-SCENE-007](../requirements/scene/REQ-SCENE-007.md)).
 
 Nothing writes a scene from a running world: there is no function that turns ECS entities back into a `SceneDocument`.
+
+
+### Local collider pose
+
+A 3D `Collider` may include `local_position` (three numbers in metres) and `local_rotation_degrees` (three XYZ angles in degrees). Each omitted field means three zeros. These fields place the shape relative to its entity, after scaling its dimensions by absolute world scale and its displacement by signed world scale. The entity's transform remains the body's pivot. For example, a box 0.34 m high centred 0.17 m above its pivot has `"local_position": [0, 0.17, 0]` ([REQ-PHYS-034](../requirements/physics/REQ-PHYS-034.md)).

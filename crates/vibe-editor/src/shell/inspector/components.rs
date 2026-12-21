@@ -262,7 +262,7 @@ impl Component<'_> {
     }
 
     /// The row of the value at `path`, named `label`.
-    fn row_with_label(
+    pub(super) fn row_with_label(
         &self,
         fields: &mut Fields<'_>,
         ui: &mut egui::Ui,

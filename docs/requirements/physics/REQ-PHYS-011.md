@@ -29,7 +29,7 @@ The rationale describes the code before issue #306.
 
 1. An entity has a `Collider`. `RigidBodyType` is added in a later update. After that update the parent of the entity's rapier collider is the entity's rapier body.
 2. An entity has both components. `RigidBodyType` is removed and `Collider` stays. After the update `PhysicsWorld::body_handle` returns `None`, `PhysicsWorld::collider_handle` returns a handle that exists in `PhysicsWorld::colliders`, and that collider has no parent.
-3. In the case of criterion 2, a ray cast aimed at the entity hits the entity.
+3. In the case of criterion 2, a ray cast through the collider at its placed shape (REQ-PHYS-034) hits the entity.
 4. In the case of criterion 2, `RigidBodyType` is added again in a later update. The entity has a new body and its collider is attached to it.
 5. An entity has both components. `Collider` is removed and `RigidBodyType` stays. The body remains, it has no collider, and `collider_handle` returns `None`.
 6. An entity with both components is despawned. After the update the numbers of bodies and of colliders in the physics world are what they were before the entity was spawned, and `body_handle` and `collider_handle` return `None` for it.

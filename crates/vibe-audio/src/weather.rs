@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use vibe_core::ecs::{Entity, Inactive, Query, RemovedComponents, Res, ResMut};
+pub(crate) mod placed;
 mod samples;
+pub use placed::{DripSound, FireSound, PourSound, StreamSound};
 use samples::Samples;
 
 /// Continuous stereo rain in Effects. Remove the component to fade it out.
@@ -37,6 +39,25 @@ vibe_core::component!(WindSound);
 pub(crate) enum Kind {
     Rain,
     Wind,
+    Drip,
+    Stream,
+    Pour,
+    Fire,
+}
+
+impl Kind {
+    fn maximum(self) -> f32 {
+        match self {
+            Self::Rain => 10000.0,
+            Self::Wind => 20.0,
+            Self::Drip => 10.0,
+            Self::Stream | Self::Pour | Self::Fire => 1.0,
+        }
+    }
+
+    fn placed(self) -> bool {
+        !matches!(self, Self::Rain | Self::Wind)
+    }
 }
 pub(crate) type Key = (Entity, Kind);
 
@@ -50,6 +71,7 @@ pub(crate) struct Weather {
 
 struct Entry {
     values: [f32; 2],
+    gains: (f32, f32),
     request: Option<Rank>,
     active: bool,
     voice: Option<Live>,
@@ -80,7 +102,14 @@ impl Weather {
     }
 
     pub(crate) fn suspend(&self, entity: Entity) {
-        for kind in [Kind::Rain, Kind::Wind] {
+        for kind in [
+            Kind::Rain,
+            Kind::Wind,
+            Kind::Drip,
+            Kind::Stream,
+            Kind::Pour,
+            Kind::Fire,
+        ] {
             if let Some(live) = self
                 .entries
                 .get(&(entity, kind))
@@ -91,21 +120,20 @@ impl Weather {
         }
     }
 
-    fn set(&mut self, key: Key, values: [f32; 2], rank: Rank, active: bool) {
+    fn set(&mut self, key: Key, values: [f32; 2], rank: Rank, active: bool, gains: (f32, f32)) {
         let entry = self.entries.entry(key).or_insert_with(|| Entry {
             values: [0.; 2],
+            gains,
             request: Some(rank),
             active,
             voice: None,
         });
         entry.active = active;
+        entry.gains = gains;
         if entry.request.is_some() {
             entry.request = Some(rank);
         }
-        let max = match key.1 {
-            Kind::Rain => 10000.,
-            Kind::Wind => 20.,
-        };
+        let max = key.1.maximum();
         for ((last, value), bound) in entry.values.iter_mut().zip(values).zip([max, 1.]) {
             if value.is_finite() {
                 *last = value.clamp(0., bound);
@@ -114,7 +142,7 @@ impl Weather {
         if let Some(live) = &mut entry.voice {
             live.target.store(pack(entry.values), Ordering::Relaxed);
             live.playing.rank = rank;
-            live.playing.controls.set((rank.level, rank.level));
+            live.playing.controls.set(gains);
             live.playing.controls.hold(!active);
         }
     }
@@ -155,9 +183,13 @@ impl AudioOutput {
             target.clone(),
             &self.weather,
         );
-        let gains = (rank.level, rank.level);
-        if let Some(playing) = self.new_voice(Box::new(samples), (false, false), (gains, 1.), rank)
-        {
+        let gains = entry.gains;
+        if let Some(playing) = self.new_voice(
+            Box::new(samples),
+            (key.1.placed(), false),
+            (gains, 1.),
+            rank,
+        ) {
             if let Some(entry) = self.weather.entries.get_mut(&key) {
                 entry.voice = Some(Live { target, playing });
             }
@@ -193,6 +225,7 @@ pub(crate) fn update_weather(
             [sound.drops_per_second, 0.],
             rank(sound.priority),
             inactive.is_none(),
+            (level, level),
         );
     }
     for (entity, sound, inactive) in &wind {
@@ -201,6 +234,7 @@ pub(crate) fn update_weather(
             [sound.speed, sound.gustiness],
             rank(sound.priority),
             inactive.is_none(),
+            (level, level),
         );
     }
 }
@@ -213,7 +247,7 @@ impl AudioOutput {
             priority: 0,
             level: 1.,
         };
-        self.weather.set(key, values, rank, true);
+        self.weather.set(key, values, rank, true, (1.0, 1.0));
         self.start_weather(key, rank);
     }
 }

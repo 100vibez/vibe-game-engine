@@ -46,3 +46,5 @@ Inspection: screenshots of the demo's Courtyard with the iron gate and a lamp se
 ## Notes
 
 The closing fills gaps up to a width on the screen, not in the scene: a gate seen from close enough that the gaps between its bars are wider than 24 points has a line along each bar again, thin against the bars.
+
+REQ-EDITOR-280 draws the collider wire as an editor overlay after the selection pass. Criterion 2 measures the selection outline itself.

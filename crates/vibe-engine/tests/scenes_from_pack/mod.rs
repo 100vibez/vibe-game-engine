@@ -29,6 +29,7 @@ const LIT_NAME: &str = "scenes/lit.vscene";
 
 /// A scene whose entity carries a setting of the scene.
 const LIT: &str = r#"{
+    "format_version": 3,
     "id": "00000000-0000-0000-0000-0000000000e0",
     "name": "Lit",
     "entities": [

@@ -106,13 +106,11 @@ impl Click {
     }
 }
 
-/// One hit on a surface while it sounds: a bank of damped resonators, one for each mode that
-/// the contact excites enough, driven by half a sine of force, and the click of the contact
-/// (ADR-0124).
+/// One hit on a surface while it sounds. A solid uses its damped modes and contact click;
+/// water uses a short splash and rising bubbles (ADR-0124, ADR-0163).
 ///
-/// [`new`](Self::new) makes the modes, which costs a few microseconds, so it can run on the
-/// thread of the game when a contact is reported; the voice then gives its samples on the
-/// thread of the sound device. It ends when its slowest mode is 100 dB down.
+/// [`new`](Self::new) makes the parts of the sound when the voice starts; the voice then
+/// gives its samples on the thread of the sound device.
 ///
 /// ```
 /// use vibe_audio::synth::ImpactVoice;
@@ -124,7 +122,58 @@ impl Click {
 /// let samples: Vec<f32> = voice.collect();
 /// assert!(samples.iter().all(|s| s.abs() < 1.0));
 /// ```
-pub struct ImpactVoice {
+pub struct ImpactVoice(VoiceKind);
+
+enum VoiceKind {
+    Solid(SolidVoice),
+    Water(crate::synth::water::Splash),
+}
+
+impl ImpactVoice {
+    /// The voice of a hit at the given sample rate.
+    #[must_use]
+    pub fn new(description: &ImpactDescription, hit: Hit, rate: u32) -> Self {
+        if description.modes == super::description::ModeShape::Water {
+            Self(VoiceKind::Water(crate::synth::water::Splash::new(
+                description,
+                hit,
+                rate,
+            )))
+        } else {
+            Self(VoiceKind::Solid(SolidVoice::new(description, hit, rate)))
+        }
+    }
+
+    /// The number of solid modes computed in this voice.
+    #[must_use]
+    pub fn modes(&self) -> usize {
+        match &self.0 {
+            VoiceKind::Solid(voice) => voice.modes(),
+            VoiceKind::Water(_) => 0,
+        }
+    }
+}
+
+impl Iterator for ImpactVoice {
+    type Item = f32;
+    fn next(&mut self) -> Option<f32> {
+        match &mut self.0 {
+            VoiceKind::Solid(voice) => voice.next(),
+            VoiceKind::Water(voice) => voice.next(),
+        }
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        match &self.0 {
+            VoiceKind::Solid(voice) => voice.size_hint(),
+            VoiceKind::Water(voice) => voice.size_hint(),
+        }
+    }
+}
+
+impl ExactSizeIterator for ImpactVoice {}
+
+struct SolidVoice {
     bank: Resonators,
     force: Vec<f32>,
     click: Click,
@@ -133,7 +182,7 @@ pub struct ImpactVoice {
     length: usize,
 }
 
-impl ImpactVoice {
+impl SolidVoice {
     /// The voice of `hit` on `description` at `rate` samples a second.
     #[must_use]
     pub fn new(description: &ImpactDescription, hit: Hit, rate: u32) -> Self {
@@ -186,7 +235,7 @@ fn excited_enough(all: Vec<Mode>, width: f32) -> Vec<Mode> {
         .collect()
 }
 
-impl Iterator for ImpactVoice {
+impl Iterator for SolidVoice {
     type Item = f32;
 
     fn next(&mut self) -> Option<f32> {
@@ -206,7 +255,7 @@ impl Iterator for ImpactVoice {
     }
 }
 
-impl ExactSizeIterator for ImpactVoice {}
+impl ExactSizeIterator for SolidVoice {}
 
 #[cfg(test)]
 mod tests {

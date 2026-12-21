@@ -206,6 +206,7 @@ fn req_audio_006_the_sounds_of_scenes_go_into_a_pack_and_play_from_it() {
 #[test]
 fn req_audio_006_a_source_with_fields_left_out_is_found_for_the_pack() {
     const ROOM: &str = r#"{
+        "format_version": 3,
         "id": "00000000-0000-0000-0000-000000000001",
         "name": "Room",
         "entities": [

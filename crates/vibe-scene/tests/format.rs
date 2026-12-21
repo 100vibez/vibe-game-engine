@@ -82,11 +82,22 @@ fn req_scene_016_a_scene_with_a_given_id_has_the_current_version() {
 }
 
 #[test]
-fn req_scene_016_a_file_without_the_field_is_version_1() {
-    let scene = SceneDocument::from_json(&scene_text(None)).expect("the scene is read");
-
-    assert_eq!(scene.format_version, SCENE_FORMAT_VERSION);
-    assert_eq!(scene.entities.len(), 1);
+fn req_scene_016_old_and_versionless_files_are_refused() {
+    let missing = SceneDocument::from_json(&scene_text(None)).expect_err("missing version");
+    assert!(missing.to_string().contains("format_version"));
+    assert!(missing
+        .to_string()
+        .contains(&format!("requires format version {SCENE_FORMAT_VERSION}")));
+    let direct =
+        serde_json::from_str::<SceneDocument>(&scene_text(None)).expect_err("missing version");
+    assert!(direct
+        .to_string()
+        .contains(&format!("requires format version {SCENE_FORMAT_VERSION}")));
+    for version in [1, 2] {
+        let text = refusal(&version.to_string());
+        assert!(text.contains(&format!("format version {version}")));
+        assert!(text.contains(&format!("reads format version {SCENE_FORMAT_VERSION}")));
+    }
 }
 
 #[test]
@@ -106,7 +117,7 @@ fn req_scene_016_a_newer_version_is_refused_with_both_versions_in_the_error() {
 
     assert!(text.contains(&format!("format version {newer}")), "{text}");
     assert!(
-        text.contains(&format!("versions 1 to {SCENE_FORMAT_VERSION}")),
+        text.contains(&format!("reads format version {SCENE_FORMAT_VERSION}")),
         "{text}"
     );
 }
@@ -263,6 +274,7 @@ fn req_scene_017_numbers_keep_their_bits() {
 fn projection_in_the_world(projection: &str) -> (Option<Projection>, Vec<String>) {
     let text = format!(
         r#"{{
+            "format_version": 3,
             "id": "00000000-0000-0000-0000-000000000001",
             "name": "Test",
             "entities": [{{

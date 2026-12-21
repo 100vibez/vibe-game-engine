@@ -103,6 +103,7 @@ mod tile_layer;
 mod world_boxes;
 pub use footsteps::{Foot, Footstep, Footsteps, FootstepsPlugin, DEFAULT_STRIDE};
 pub use impact_sounds::{ImpactHit, ImpactHitVoice, ImpactSoundsPlugin};
+pub use model_colliders::cook_model_collider;
 pub use parallax::Parallax;
 pub use scene_assets::{assets_of_scenes, NamedBy, SceneAssets, SceneAssetsError};
 pub use scene_components::component_registry;
@@ -220,7 +221,8 @@ pub mod prelude {
     // ===== AUDIO =====
     pub use crate::audio::{
         AudioGroup, AudioListener, AudioOutput, AudioPlugin, AudioSettings, AudioSource,
-        AudioVolumes, RainSound, Sound, SoundEnd, StreamedSound, Surface, SurfaceSounds, WindSound,
+        AudioVolumes, DripSound, FireSound, PourSound, RainSound, Sound, SoundEnd, StreamSound,
+        StreamedSound, Surface, SurfaceSounds, WindSound,
     };
 
     // ===== CONVENIENCE =====

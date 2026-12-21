@@ -16,7 +16,7 @@ use vibe_assets::{read_toml, TomlError};
 
 use super::SurfaceSounds;
 use crate::synth::{GrainSteps, StepsDescription};
-use crate::ImpactDescription;
+use crate::{ImpactDescription, ModeShape};
 
 /// The model that a `[steps]` table names, read alone.
 #[derive(Deserialize)]
@@ -32,6 +32,42 @@ enum Model {
 #[derive(Deserialize)]
 struct Models {
     steps: Option<ModelOnly>,
+    impact: Option<ImpactModel>,
+}
+
+#[derive(Deserialize)]
+struct ImpactModel {
+    #[serde(default)]
+    modes: ModeShape,
+}
+
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct WaterFields {
+    modes: ModeShape,
+    size: f32,
+    volume: f32,
+}
+
+impl Default for WaterFields {
+    fn default() -> Self {
+        Self {
+            modes: ModeShape::Water,
+            size: 0.4,
+            volume: 1.0,
+        }
+    }
+}
+
+impl From<WaterFields> for ImpactDescription {
+    fn from(water: WaterFields) -> Self {
+        Self {
+            modes: water.modes,
+            size: water.size,
+            volume: water.volume,
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -42,13 +78,13 @@ struct ModelOnly {
 /// The second reading, with the fields of the model `T`.
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
-#[serde(bound = "T: DeserializeOwned")]
-struct File<T> {
-    impact: Option<ImpactDescription>,
+#[serde(bound = "T: DeserializeOwned, I: DeserializeOwned")]
+struct File<T, I> {
+    impact: Option<I>,
     steps: Option<WithoutModel<T>>,
 }
 
-impl<T> Default for File<T> {
+impl<T, I> Default for File<T, I> {
     fn default() -> Self {
         Self {
             impact: None,
@@ -59,30 +95,44 @@ impl<T> Default for File<T> {
 
 /// The surface that `text` describes, each error at its own line.
 pub(super) fn read(text: &str) -> Result<SurfaceSounds, TomlError> {
-    let Models { steps } = read_toml(text)?;
+    let Models { steps, impact } = read_toml(text)?;
+    if impact.is_some_and(|impact| impact.modes == ModeShape::Water) {
+        read_surface::<WaterFields>(text, steps)
+    } else {
+        read_surface::<ImpactDescription>(text, steps)
+    }
+}
+
+fn read_surface<I: DeserializeOwned + Into<ImpactDescription>>(
+    text: &str,
+    steps: Option<ModelOnly>,
+) -> Result<SurfaceSounds, TomlError> {
     let Some(ModelOnly { model }) = steps else {
-        let File::<GrainSteps> { impact, .. } = read_toml(text)?;
+        let File::<GrainSteps, I> { impact, .. } = read_toml(text)?;
         return Ok(SurfaceSounds {
-            impact,
+            impact: impact.map(Into::into),
             steps: None,
         });
     };
     let (impact, steps) = match model {
-        Model::Grains => read_with(text, StepsDescription::Grains)?,
-        Model::Grass => read_with(text, StepsDescription::Grass)?,
-        Model::Board => read_with(text, StepsDescription::Board)?,
+        Model::Grains => read_with::<_, I>(text, StepsDescription::Grains)?,
+        Model::Grass => read_with::<_, I>(text, StepsDescription::Grass)?,
+        Model::Board => read_with::<_, I>(text, StepsDescription::Board)?,
     };
     Ok(SurfaceSounds { impact, steps })
 }
 
 type Read = (Option<ImpactDescription>, Option<StepsDescription>);
 
-fn read_with<T: DeserializeOwned>(
+fn read_with<T: DeserializeOwned, I: DeserializeOwned + Into<ImpactDescription>>(
     text: &str,
     described: fn(T) -> StepsDescription,
 ) -> Result<Read, TomlError> {
-    let file: File<T> = read_toml(text)?;
-    Ok((file.impact, file.steps.map(|steps| described(steps.0))))
+    let file: File<T, I> = read_toml(text)?;
+    Ok((
+        file.impact.map(Into::into),
+        file.steps.map(|steps| described(steps.0)),
+    ))
 }
 
 /// The fields of a model, from a table that also names the model.

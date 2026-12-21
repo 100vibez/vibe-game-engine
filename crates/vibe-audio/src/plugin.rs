@@ -53,6 +53,7 @@ impl Plugin for AudioPlugin {
                 despawn_ended,
                 forget_sourceless,
                 crate::weather::update_weather,
+                crate::weather::placed::update_placed,
                 start_waiting,
                 play_voices,
             )

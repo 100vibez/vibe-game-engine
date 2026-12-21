@@ -104,7 +104,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 
 ### `listen-wav`: sounds written as WAV files
 
-- **Why:** they are tools that write sounds to listen to, into `target/computed-sounds`, `target/impacts` and `target/vsound`. Judging a sound by ear is not a check.
+- **Why:** they are tools that write sounds to listen to, into `target/computed-sounds`, `target/impacts`, `target/vsound` or the explicit water evidence directory. Judging a sound by ear is not a check.
 - **Needs:** someone to listen.
 - **Asserts:** the one of `vsound` checks the peak level and that each sound ends at silence. The others only write. These checks run only when the files are written.
 - **Decision:** the pull request in the table.
@@ -116,6 +116,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `the_shipped_surfaces_are_written_as_wav_files` | `crates/vibe-audio/tests/impacts.rs` | `cargo test -p vibe-audio --test impacts the_shipped_surfaces_are_written_as_wav_files -- --ignored --nocapture` | #1002 |
 | `the_jump_and_the_pick_up_are_written_as_wav_files_through_the_output` | `crates/vibe-audio/tests/vsound.rs` | `cargo test -p vibe-audio --test vsound the_jump_and_the_pick_up_are_written_as_wav_files_through_the_output -- --ignored --nocapture` | #1036 |
 | `req_audio_014_a_box_and_a_pile_are_written_as_wav_files` | `crates/vibe-engine/tests/impact_landings.rs` | `cargo test -p vibe-engine --test impact_landings req_audio_014_a_box_and_a_pile_are_written_as_wav_files -- --ignored --nocapture` | #977 |
+| `req_audio_027_to_029_first_renders` | `crates/vibe-audio/src/synth/water/render.rs` | `VIBE_WATER_EVIDENCE="$PWD/target/water" cargo test -p vibe-audio --lib req_audio_027_to_029_first_renders -- --ignored --nocapture` | #980 |
 
 ### `sound-device`: the latency of the sound device
 

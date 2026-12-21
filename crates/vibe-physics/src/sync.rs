@@ -56,12 +56,16 @@ pub fn sync_new_bodies(
             Option<&Velocity>,
             Modifiers<'static>,
             Option<&Collider>,
+            Option<&CollisionGroups>,
         ),
         (Active, Changed<RigidBodyType>),
     >,
     nodes: Nodes,
 ) {
-    for (entity, kind, velocity, modifiers, collider) in query.iter() {
+    for (entity, kind, velocity, modifiers, collider, groups) in query.iter() {
+        let place = place_of(entity, &nodes);
+        let attaching =
+            world.body_handle(entity).is_none() && world.collider_handle(entity).is_some();
         sync_body(
             &mut world,
             entity,
@@ -69,8 +73,14 @@ pub fn sync_new_bodies(
             velocity,
             modifiers,
             collider,
-            || place_of(entity, &nodes),
+            || place,
         );
+        #[cfg(dim3)]
+        if let (true, Some(collider)) = (attaching, collider) {
+            bring_collider_in_line(&mut world, entity, (collider, groups), &place);
+        }
+        #[cfg(dim2)]
+        let _ = (attaching, groups);
         see(&mut world, entity, &nodes);
     }
 }
@@ -99,8 +109,8 @@ pub(crate) fn sync_body(
         }
         return;
     }
-    let pose = pose(&place());
-    let mut builder = RigidBodyBuilder::new(kind).pose(pose);
+    let place = place();
+    let mut builder = RigidBodyBuilder::new(kind).pose(pose(&place));
     if let Some(velocity) = velocity {
         builder = with_velocity(builder, velocity);
         world.seen_velocities.insert(entity, velocity.clone());
@@ -110,7 +120,8 @@ pub(crate) fn sync_body(
     if collider.and_then(model_shape_not_cooked) == Some(true) {
         body.set_enabled(false);
     }
-    world.add_body(entity, body);
+    let relative = collider.map_or(Pose::IDENTITY, |c| relative_pose(c, &place));
+    world.add_body(entity, body, relative);
     log::debug!("Created rigid body for entity {entity:?}");
 }
 
@@ -164,9 +175,35 @@ pub(crate) fn bring_collider_in_line(
         world.remove_collider(entity);
         return;
     };
-    if !update(world, entity, collider, shape.clone()) {
-        create(world, entity, (collider, groups), shape, pose(place));
+    let relative = relative_pose(collider, place);
+    #[cfg(dim3)]
+    let refresh_pose = relative != Pose::IDENTITY
+        || world
+            .collider_handle(entity)
+            .and_then(|h| world.colliders.get(h))
+            .is_some_and(|previous| {
+                previous.position_wrt_parent().map_or_else(
+                    || *previous.position() != pose(place),
+                    |previous| *previous != Pose::IDENTITY,
+                )
+            });
+    let absolute = world
+        .body_handle(entity)
+        .and_then(|h| world.bodies.get(h))
+        .map_or(pose(place), |body| *body.position())
+        * relative;
+    if !update(world, entity, collider, shape.clone(), relative, absolute) {
+        let at = if world.body_handle(entity).is_some() {
+            relative
+        } else {
+            absolute
+        };
+        create(world, entity, (collider, groups), shape, at);
         log::debug!("Created collider for entity {entity:?}");
+    }
+    #[cfg(dim3)]
+    if let (true, Some(handle)) = (refresh_pose, world.collider_handle(entity)) {
+        world.refresh_query_collider(handle);
     }
     crate::impacts::follow(world, entity, collider);
     hold_body(world, entity, false);
@@ -199,12 +236,28 @@ fn hold_body(world: &mut PhysicsWorld, entity: Entity, hold: bool) {
 }
 
 /// Writes the component into the collider that the entity has. `false` when it has none.
-fn update(world: &mut PhysicsWorld, entity: Entity, from: &Collider, shape: SharedShape) -> bool {
+fn update(
+    world: &mut PhysicsWorld,
+    entity: Entity,
+    from: &Collider,
+    shape: SharedShape,
+    relative: Pose,
+    absolute: Pose,
+) -> bool {
     let handle = world.entity_to_collider.get(&entity).copied();
     let Some(collider) = handle.and_then(|handle| world.colliders.get_mut(handle)) else {
         return false;
     };
     collider.set_shape(shape);
+    #[cfg(dim3)]
+    {
+        if collider.parent().is_some() {
+            collider.set_position_wrt_parent(relative);
+        }
+        collider.set_position(absolute);
+    }
+    #[cfg(dim2)]
+    let _ = (relative, absolute);
     collider.set_friction(from.friction);
     collider.set_restitution(from.restitution);
     collider.set_density(from.density);
@@ -243,4 +296,18 @@ pub(crate) fn pose(place: &Place) -> Pose {
 pub(crate) fn pose(place: &Place) -> Pose {
     let angle = place.rotation.to_euler(glam::EulerRot::ZYX).0;
     Pose::new(place.position.truncate(), angle)
+}
+
+/// The collider's pose relative to its entity, after signed displacement scaling.
+#[cfg(dim3)]
+pub(crate) fn relative_pose(collider: &Collider, place: &Place) -> Pose {
+    Pose::from_parts(
+        place.scale * collider.local_position,
+        collider.local_rotation(),
+    )
+}
+
+#[cfg(dim2)]
+pub(crate) fn relative_pose(_: &Collider, _: &Place) -> Pose {
+    Pose::IDENTITY
 }
