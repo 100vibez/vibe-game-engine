@@ -11,7 +11,10 @@ use crate::scene::OpenScene;
 
 use super::saving::{FileWrite, SaveFailure, Writing, Written};
 use super::scenes::SaveOutcome;
-use super::{autosave, EditorSession, NoticeLevel};
+use super::{EditorSession, NoticeLevel};
+
+#[cfg(test)]
+mod tests;
 
 /// The name of the task of a save.
 const NAME: &str = "Save";
@@ -20,8 +23,6 @@ const NAME: &str = "Save";
 pub(super) struct SaveRun {
     pub(super) writing: Writing,
     kind: SaveKind,
-    /// When the save was asked for, for the interval of the autosave.
-    now: Instant,
 }
 
 /// What a save writes.
@@ -61,7 +62,8 @@ impl SceneSave {
 impl EditorSession {
     /// Saves the active scene to its file.
     ///
-    /// `now` restarts the autosave interval.
+    /// `now` restarts the autosave interval, or, for a save that goes on in the
+    /// background, the first check of the autosave after the save ends.
     pub fn save_active_scene(&mut self, now: Instant) -> SaveOutcome {
         match self.active_tab_id() {
             Some(tab_id) => self.save_scene(tab_id, now),
@@ -71,7 +73,8 @@ impl EditorSession {
 
     /// Saves the active scene to `path`, which becomes its file.
     ///
-    /// `now` restarts the autosave interval.
+    /// `now` restarts the autosave interval, or, for a save that goes on in the
+    /// background, the first check of the autosave after the save ends.
     pub fn save_active_scene_as(&mut self, path: &Path, now: Instant) -> SaveOutcome {
         match self.active_tab_id() {
             Some(tab_id) => self.save_scene_as(tab_id, path, now),
@@ -81,7 +84,8 @@ impl EditorSession {
 
     /// Saves the open scene `tab_id` to its file, whether it is active or not.
     ///
-    /// `now` restarts the autosave interval.
+    /// `now` restarts the autosave interval, or, for a save that goes on in the
+    /// background, the first check of the autosave after the save ends.
     pub fn save_scene(&mut self, tab_id: u64, now: Instant) -> SaveOutcome {
         let Some(scene) = self.open_scene_by_tab(tab_id) else {
             return self.no_scene_to_save();
@@ -95,7 +99,8 @@ impl EditorSession {
     /// Saves the open scene `tab_id` to `path`, which becomes its file.
     ///
     /// The autosaved copy of the file the scene had before is removed too: its changes are
-    /// in `path` now. `now` restarts the autosave interval.
+    /// in `path` now. `now` restarts the autosave interval, or, for a save that goes on in the
+    /// background, the first check of the autosave after the save ends.
     pub fn save_scene_as(&mut self, tab_id: u64, path: &Path, now: Instant) -> SaveOutcome {
         if self.open_scene_by_tab(tab_id).is_none() {
             return self.no_scene_to_save();
@@ -125,6 +130,7 @@ impl EditorSession {
                 .map_err(|e| io::Error::other(e.to_string()))
         };
         writes.push(FileWrite::with(file, Box::new(write_descriptor)));
+        self.keep_view();
         self.remember_open_scenes();
         let kind = SaveKind::Project {
             scenes,
@@ -183,18 +189,19 @@ impl EditorSession {
     /// time; otherwise it goes on in the background.
     fn run_save(&mut self, kind: SaveKind, writes: Vec<FileWrite>, now: Instant) -> SaveOutcome {
         match self.write_files(NAME, writes) {
-            Ok((written, paths)) => self.finish_save(&kind, &paths, &written, now),
+            Ok((written, paths)) => self.finish_save(&kind, &paths, &written, Some(now)),
             Err(writing) => {
-                self.saves.push(SaveRun { writing, kind, now });
+                self.saves.push(SaveRun { writing, kind });
                 SaveOutcome::Saving
             }
         }
     }
 
-    /// Ends a save that went on in the background.
+    /// Ends a save that went on in the background. The interval of the autosave starts
+    /// again at the next check, the first time that the session is given after the end.
     pub(super) fn finish_save_run(&mut self, save: SaveRun, written: &Written) {
         let paths = save.writing.paths().to_vec();
-        self.finish_save(&save.kind, &paths, written, save.now);
+        self.finish_save(&save.kind, &paths, written, None);
     }
 
     fn finish_save(
@@ -202,16 +209,17 @@ impl EditorSession {
         kind: &SaveKind,
         paths: &[PathBuf],
         written: &Written,
-        now: Instant,
+        ended: Option<Instant>,
     ) -> SaveOutcome {
         match kind {
-            SaveKind::Scene(scene) => self.finish_scene_save(scene, &paths[0], written, now),
+            SaveKind::Scene(scene) => self.finish_scene_save(scene, &paths[0], written, ended),
             SaveKind::Project {
                 scenes,
                 name,
                 without_file,
             } => {
-                self.finish_project_save(scenes, paths, written, (name, *without_file));
+                let what = (name.as_str(), *without_file);
+                self.finish_project_save(scenes, paths, written, what, ended);
                 SaveOutcome::Saved
             }
         }
@@ -223,7 +231,7 @@ impl EditorSession {
         save: &SceneSave,
         path: &Path,
         written: &Written,
-        now: Instant,
+        ended: Option<Instant>,
     ) -> SaveOutcome {
         if let Some(reason) = written.failure(0) {
             let what = format!("scene {}", save.name);
@@ -239,11 +247,11 @@ impl EditorSession {
         };
         self.notify(NoticeLevel::Info, message);
         self.add_recent_file(&path.to_string_lossy());
-        autosave::remove_copy(path);
+        self.drop_autosave(path);
         if let (true, Some(old_path)) = (save_as, &save.old_path) {
-            autosave::remove_copy(old_path);
+            self.drop_autosave(old_path);
         }
-        self.last_autosave = Some(now);
+        self.restart_autosave_interval(ended);
         self.save_registry_after_save();
         SaveOutcome::Saved
     }
@@ -255,6 +263,7 @@ impl EditorSession {
         paths: &[PathBuf],
         written: &Written,
         (name, without_file): (&str, usize),
+        ended: Option<Instant>,
     ) {
         let mut failures = Vec::new();
         let mut saved = 0;
@@ -262,6 +271,10 @@ impl EditorSession {
             match written.failure(index) {
                 None => {
                     self.scene_saved(scene, &paths[index]);
+                    // As Save Scene: its copy goes and the interval starts again
+                    // (REQ-EDITOR-285, criterion 6).
+                    self.drop_autosave(&paths[index]);
+                    self.restart_autosave_interval(ended);
                     saved += 1;
                 }
                 Some(reason) => {
@@ -292,6 +305,7 @@ impl EditorSession {
     /// Records that the scene of `save` was written to `path`, when it is still open. Gives
     /// the name of the scene.
     fn scene_saved(&mut self, save: &SceneSave, path: &Path) -> String {
+        self.scene_saves += 1;
         let Some(index) = self.scenes.find_by_tab_id(save.tab_id) else {
             return save.name.clone();
         };
@@ -300,7 +314,7 @@ impl EditorSession {
         };
         scene.saved_as(path.to_path_buf(), save.revision);
         let name = scene.display_name().to_owned();
-        self.keep_mode_of_saved(save.tab_id, path);
+        self.keep_tab_view(save.tab_id);
         name
     }
 

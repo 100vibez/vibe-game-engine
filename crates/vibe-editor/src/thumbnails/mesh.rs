@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use vibe_assets::gltf_loader::GltfScene;
+use vibe_assets::gltf_loader::InspectedModel;
 
 use super::{SourceVersion, ThumbnailCache, ThumbnailEntry, ThumbnailStatus};
 use crate::mesh_thumbnails::MeshThumbnailRenderer;
@@ -46,7 +46,10 @@ impl ThumbnailCache {
         // Try to load from disk cache first
         let version = SourceVersion::of(path).ok();
         let dir = self.cache_dir.join(MODEL_PICTURES_DIR);
-        if let Some(entry) = version.and_then(|version| Self::load_from_dir(&dir, path, version)) {
+        if let Some(entry) = version
+            .filter(|_| !self.rejected_models.contains(path))
+            .and_then(|version| Self::load_from_dir(&dir, path, version))
+        {
             self.textures.insert(path.to_path_buf(), entry);
             return;
         }
@@ -120,12 +123,12 @@ impl ThumbnailCache {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         (path, version): (&Path, SourceVersion),
-        scene: &GltfScene,
+        model: &InspectedModel,
     ) -> Option<ThumbnailEntry> {
         let pixels = self
             .mesh_renderer
             .as_ref()?
-            .render_scene(device, queue, scene);
+            .render_scene(device, queue, &model.scene);
         let Some(pixels) = pixels else {
             log::warn!("Failed to render mesh thumbnail for {path:?}");
             return None;
@@ -135,8 +138,41 @@ impl ThumbnailCache {
         let dir = self.cache_dir.join(MODEL_PICTURES_DIR);
         if let Err(e) = Self::save_to_disk_cache(path, version, &entry, &dir) {
             log::warn!("Failed to save mesh thumbnail to disk: {e}");
+        } else if let Some(stamp) = self.stamp(path) {
+            if let Err(e) = std::fs::write(stamp, model.revision.to_le_bytes()) {
+                log::warn!("Failed to record model preview revision: {e}");
+            }
         }
         Some(entry)
+    }
+
+    fn stamp(&self, path: &Path) -> Option<PathBuf> {
+        let hash = Self::compute_path_hash(path)?;
+        Some(self.cache_dir.join(format!("{hash}.model-version")))
+    }
+
+    /// The tile can use the source timestamp. Explicit inspection has also read
+    /// the external files, so reject a picture that predates those bytes.
+    pub(crate) fn check_model(&mut self, path: &Path, revision: u64) -> bool {
+        let Some(stamp) = self.stamp(path) else {
+            return true;
+        };
+        match std::fs::read(&stamp) {
+            Ok(bytes) if bytes == revision.to_le_bytes() => return true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                // Old studio pictures have only the source version. Keep that
+                // check and remember the dependencies from this inspection.
+                self.request_mesh_thumbnail(path);
+                if self.status(path) == ThumbnailStatus::Ready {
+                    let _ = std::fs::write(stamp, revision.to_le_bytes());
+                }
+                return true;
+            }
+            _ => {}
+        }
+        self.invalidate(path);
+        self.rejected_models.insert(path.to_owned());
+        false
     }
 
     /// Returns the number of pending mesh thumbnails.

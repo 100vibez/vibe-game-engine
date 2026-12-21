@@ -25,6 +25,18 @@ The browser groups MP3 and FLAC files under Sound. For [playback in a game](../s
 
 Folders come first, then files, each sorted by name. Switch between tiles and a list, or change the tile size. Click a folder in the path above the grid to return to it.
 
+Hover over a shortened name in the folder tree or Tab to the row to read the full name. Press Escape to dismiss it.
+
+## Inspect a file
+
+Select a file in Grid or List, even before opening a scene. The Inspector shows its name, kind and path. These details are read-only.
+
+- For a model, check the studio picture, triangle count across all placements, material slots and import scale. The scale of 1× preserves the transforms in the file. Some primitive types have no reliable triangle count.
+- For a PNG or JPEG, check the whole picture, original pixel dimensions and colour space metadata. An unspecified setting means the sidecar has no recorded choice. The use of the picture determines its effective colour interpretation.
+- For WAV and Ogg Vorbis, check the duration and choose **Play** to listen. Choose **Stop** to interrupt it. Changing selection, refreshing, switching projects or entering game Play also stops the preview. If output is unavailable, the duration remains visible and you can try again.
+
+After replacing or repairing a file outside the editor, choose **Refresh** to reload it and its dependencies.
+
 ## Import
 
 Choose the destination folder in the Assets pane. Click **Import** and select files, or drop files from the file manager onto the editor window. The editor copies them into the folder and selects the first imported file. If a name is taken it adds a number. For a `.gltf` model with external buffers or images, it copies the model and its companion files into a folder of their own.
@@ -36,7 +48,7 @@ Choose the destination folder in the Assets pane. Click **Import** and select fi
 | Click a folder in the tree | Show it in the grid |
 | Click a folder's arrow in the tree | Show or hide its subfolders |
 | Double-click a folder in the grid | Show that folder |
-| Click a file | Select it. The Inspector shows its path |
+| Click a file, or Tab to it and press Enter or Space | Select it and inspect it without opening it |
 | Double-click a scene | Open it, or switch to its tab if it is open |
 | Click the empty space of the grid | Select no file |
 | **Refresh** | Read the content folder again |
@@ -86,12 +98,13 @@ The tile of an image shows a small picture of it. Pictures are prepared in the b
 
 The tile of a model shows a small picture of the model, seen from the front right. The file is read in the background, so the picture of a large model can take some seconds. Model pictures are kept in the same folder.
 
-Folders, scenes and other files show a square that names their kind. So does a model until its picture is ready, and a model or image that cannot be read.
+A scene shows the last saved view from its active camera in a square. Editing without saving or moving the editor camera leaves the picture unchanged. The editor uses the same picture in Grid and List. Hover over the file or focus it to see why a picture is unavailable, for example when there is no active camera.
+
+Until a picture is available the file keeps its kind icon. With no GPU, models and scenes need a current cached picture. Folders and other file kinds keep their icons.
 
 ## Known limitations
 
 - Use the file manager to move, rename or delete files.
 - **The list is not kept up to date.** It is read when a project is opened and on Refresh. Files added in another program do not appear until then.
 - Only the project's first content folder is shown.
-- The picture of a model shows only the first part of the file's first mesh. A model made of several parts is shown by one of them.
 - Models cannot be dropped when no scene is open.

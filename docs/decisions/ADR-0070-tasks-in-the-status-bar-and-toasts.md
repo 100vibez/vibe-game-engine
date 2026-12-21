@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance |
+| Status | Accepted on 2026-12-14: the pull request that added this record (#752) was merged, which this record named as the maintainer's acceptance |
 | Date | 2026-12-14 |
 | Serves | REQ-EDITOR-150 to REQ-EDITOR-156. Issue #669; `docs/editor/design.md`, "Notifications and progress" |
 | Changes | ADR-0042, decision 3 ("where the editor shows it") |

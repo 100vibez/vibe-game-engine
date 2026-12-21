@@ -9,13 +9,14 @@ use uuid::Uuid;
 use crate::commands::EntityValues;
 use crate::session::EditorSession;
 
-use super::patch::{changes, set_at};
+use super::patch::set_at;
 use super::transform::{degrees_from_rotation, rotation_from_degrees};
 use super::{Action, Part, TextTarget};
 
 /// Applies one change through an operation of the session, so that it can be undone.
 pub(super) fn apply(action: Action, session: &mut EditorSession) {
     match action {
+        Action::Align(pair, change) => pair.apply(session, change),
         Action::SetEnabled(entities, enabled) => {
             let verb = if enabled { "Enable" } else { "Disable" };
             let describe = format!("{verb} {}", count(&entities));
@@ -57,11 +58,9 @@ fn apply_to_components(action: Action, session: &mut EditorSession) {
         Action::PatchComponent {
             entities,
             component,
-            before,
-            after,
+            places,
             drag,
         } => {
-            let places = changes(&before, &after);
             let describe = format!("Change {component} of {}", count(&entities));
             session.set_values_of_entities(&entities, drag, &describe, |values| {
                 for (place, value) in &places {

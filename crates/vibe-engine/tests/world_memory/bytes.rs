@@ -86,6 +86,10 @@ fn light_and_heavy(test: &str) -> (Files, Files) {
 fn in_use_with(files: &Files) -> (App, [usize; 3]) {
     let before = in_use();
     let mut app = files.game();
+    // Finish startup before the reader can return the world. Otherwise the order
+    // of component insertion can change the capacity of the archetype cache.
+    // Keep this frame inside the count for both games.
+    app.update();
     let world = open(&mut app, PLOTS);
     let point = load_point(&mut app, FAR.0, FAR.1);
     run(&mut app, &[world]);
@@ -100,8 +104,7 @@ fn in_use_with(files: &Files) -> (App, [usize; 3]) {
 }
 
 /// What the thread that reads the parts of a world may take for itself a moment sooner or
-/// later. The two games had the same bytes in use, to the byte, in every run that was
-/// looked at.
+/// later. Measured with the world ready one frame apart: 64 bytes.
 const OF_THE_THREAD: usize = 1024;
 
 /// Criterion 5: for the cells that are not loaded a game holds the header, and nothing

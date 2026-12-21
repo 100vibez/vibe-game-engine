@@ -19,6 +19,8 @@ pub use bevy_ecs::message::Message as Event;
 pub use bevy_ecs::query::{Added, Changed, With, Without};
 pub use bevy_ecs::world::{Mut, Ref};
 
+mod activation;
+pub use activation::{Active, Inactive};
 pub mod engine;
 mod entity;
 mod event_params;

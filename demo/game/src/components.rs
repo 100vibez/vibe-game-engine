@@ -86,8 +86,8 @@ pub struct PressurePlate {
     pub pressed: bool,
 }
 
-/// A door that slides open while every plate that names it is pressed, and closes when one is
-/// not. A door that no plate names stays closed.
+/// A door slides open when every plate that names it is pressed and its
+/// [`PoweredDoor`], if present, has power. A door with neither stays closed.
 ///
 /// The entity also needs `RigidBody` `KinematicPositionBased` and a `Collider`, so that it
 /// pushes what is in its way.
@@ -136,3 +136,37 @@ vibe_engine::component!(Pickup);
 vibe_engine::component!(PressurePlate);
 vibe_engine::component!(Door);
 vibe_engine::component!(LevelExit);
+
+/// A switch with a collider within reach of the player's Use ray.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(crate = "vibe_engine::advanced::serde")]
+pub struct Lever {
+    /// Once used, this lever stays on until the scene is loaded again.
+    #[serde(skip)]
+    pub powered: bool,
+}
+
+/// The powered branch of a lamp. Keep its fixture outside this branch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(crate = "vibe_engine::advanced::serde")]
+pub struct PoweredLight {
+    /// The switch that powers this lamp.
+    pub lever: EntityRef,
+    /// Seconds after the switch is used before the lamp lights.
+    pub delay: f32,
+    /// Whether the delay has elapsed in this run of the level.
+    #[serde(skip)]
+    pub lit: bool,
+}
+
+/// A door with this component needs power as well as any pressure plates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(crate = "vibe_engine::advanced::serde")]
+pub struct PoweredDoor {
+    /// The switch that powers this door.
+    pub lever: EntityRef,
+}
+
+vibe_engine::component!(Lever);
+vibe_engine::component!(PoweredLight);
+vibe_engine::component!(PoweredDoor);

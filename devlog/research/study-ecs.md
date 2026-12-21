@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-12-07 |
 | Issue | #246 |
-| Result | [ADR-0012](../../docs/decisions/ADR-0012-ecs-border.md) (proposed), [ECS Features](../../docs/architecture/ecs-features.md) |
+| Result | [ADR-0012](../../docs/decisions/ADR-0012-ecs-border.md) (accepted on 2026-12-06), [ECS Features](../../docs/architecture/ecs-features.md) |
 
 ## Question
 

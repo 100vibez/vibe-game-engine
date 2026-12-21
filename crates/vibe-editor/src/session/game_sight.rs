@@ -20,7 +20,8 @@ use super::{EditorSession, Look};
 #[derive(Default)]
 pub(super) struct GameSight {
     /// What the game said of the frame that the Viewport showed last.
-    shown: FrameView,
+    pub(super) shown: FrameView,
+    pub(super) free: super::play_camera::PlayCamera,
     /// The size of that frame, in pixels.
     size: [u32; 2],
     /// The entities that the game was told to watch; `None` before it was told any.
@@ -102,9 +103,9 @@ impl EditorSession {
         (!size.contains(&0)).then_some(size)
     }
 
-    /// The view of the camera of the game in the frame that the Viewport shows, in pixels of
+    /// The view that drew the displayed frame (including a Play camera), in pixels of
     /// the frame, with the size of the frame in pixels. `None` without a game in the Viewport,
-    /// before its first frame, and while no camera of the game is active.
+    /// before its first frame, and when neither camera is active.
     #[must_use]
     pub fn game_camera(&self) -> Option<(CameraView, [u32; 2])> {
         let sight = &self.viewport_game.as_ref()?.sight;

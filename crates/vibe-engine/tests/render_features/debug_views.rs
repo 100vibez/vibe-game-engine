@@ -124,3 +124,5 @@ fn debug_views_are_shown_when_the_render_size_is_smaller() {
     let difference = full.difference(&half);
     assert!(difference < 0.02, "half size differs by {difference}");
 }
+
+mod materials;

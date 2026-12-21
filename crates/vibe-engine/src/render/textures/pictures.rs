@@ -25,6 +25,8 @@ pub(in crate::render) enum TextureId {
     /// The roughness of the first picture, whose smaller sizes have the spread of the normal
     /// map in the second (ADR-0098).
     Spread(Picture, Picture),
+    /// Linear transmission in alpha, with the optional emission in RGB.
+    Glass(Picture, Option<Picture>),
 }
 
 impl TextureId {
@@ -34,11 +36,11 @@ impl TextureId {
     }
 
     /// The picture of a texture that shows one.
-    fn picture(self) -> Option<Picture> {
+    pub(in crate::render) fn picture(self) -> Option<Picture> {
         match self {
             Self::File(asset) => Some(Picture::File(asset)),
             Self::InModel(model, image) => Some(Picture::InModel(model, image)),
-            Self::Spread(..) => None,
+            Self::Spread(..) | Self::Glass(..) => None,
         }
     }
 
@@ -46,6 +48,7 @@ impl TextureId {
     pub(in crate::render) fn pictures(self) -> [Option<Picture>; 2] {
         match self {
             Self::Spread(roughness, normals) => [Some(roughness), Some(normals)],
+            Self::Glass(map, glow) => [Some(map), glow],
             _ => [self.picture(), None],
         }
     }

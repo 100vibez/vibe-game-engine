@@ -31,7 +31,7 @@ tracks planned work.
 | Task | Use | Limit |
 |---|---|---|
 | [Shade a material](materials.md#properties) | Metallic-roughness shading, normal, occlusion and emissive maps | [Model materials](materials.md#materials-of-models) use one set of texture coordinates |
-| [Show holes or glass](materials.md#transparency) | Alpha cut-out or sorted blending | Sorting by centre can give the wrong order for intersecting surfaces. glTF transmission is unsupported |
+| [Show holes or glass](materials.md#transparency) | Alpha cut-out, sorted blending or thin glTF transmission | Sorting by centre can give the wrong order for intersecting surfaces. Thin panes do not refract light. |
 
 ## Light sources
 

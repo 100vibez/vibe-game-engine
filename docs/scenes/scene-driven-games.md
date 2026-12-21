@@ -35,6 +35,7 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `scene(path)` | Load the scene from a file when the game starts |
 | `scene_embedded(json)` | Parse the scene from a `&'static str`, for example from `include_str!` |
 | `scene_document(document)` | Use a `SceneDocument` built in code |
+| `world(path)` | Start with a world, opened from the first frame on. See [A world that is loaded in parts](#a-world-that-is-loaded-in-parts) |
 | `project(project)` | Start on a project made in the editor: its start scene, its folder as the asset root, its name as the title. See [A game on a project](#a-game-on-a-project) |
 | `scene_pack(pack, index)` | Read every scene that is named by a path from a pack of runtime scenes. See [Scenes from a pack](#scenes-from-a-pack) |
 | `scene_pack_bytes(pack, index)` | The same, for a pack that is in memory |
@@ -51,7 +52,7 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `build_packs(folder)` | Write the packs of the project of the game into a folder: every scene of its content folders, built with the game's component types, and every asset that they name. See [A build of a project](#a-build-of-a-project) |
 | `into_app()` | Put the game together and return its `App`, without opening a window |
 
-The builder settings return `Game` so you can chain them. The last call that selects a scene wins. This includes `project` when it supplies a startup scene. Without a starting scene the window opens empty. Use `into_app` to take the assembled app or `run` to start the window loop.
+The builder settings return `Game` so you can chain them. The last call that selects a scene or a world wins. This includes `project` when it supplies a startup scene. Without a starting scene the window opens empty. Use `into_app` to take the assembled app or `run` to start the window loop.
 
 A file path is relative to the working directory, not to the executable. The files that the scene names, such as models and textures, are read against the [asset root](../rendering/basics.md#where-files-are-read-from).
 
@@ -126,14 +127,16 @@ fn show_a_failure(scenes: Res<Scenes>, level: Res<Level>) {
 | `change_to_in_background(source)` | A change to the scene that loads in that way. The scenes that are there stay until it is whole. Returns the request |
 | `change_to(source)` | Every loaded scene removed and this one loaded, between two frames. Returns the request |
 | `remove(request)` | The scene of the request removed |
-| `state(request)` | `Waiting`, `Loading` in the background, `Loaded` with the handle of the spawn, `Failed` with the error, or `Removed` |
+| `remove_gradually(request)` | Returns true if the engine queued gradual removal of a loaded packed scene |
+| `state(request)` | `Waiting`, `Loading` in the background, `Loaded` with the handle of the spawn, `Removing` with that handle, `Failed` with the error, or `Removed` |
 | `initial()` | The request of the scene that was given to `Game` |
-| `loaded()` | The requests whose scenes are in the world |
+| `loaded()` | The requests whose scenes are fully loaded |
 
 - The engine does the requests once in a frame, in the phase `Input`, before the systems of the game. So the entities of a scene that was asked for in one frame are there in the next frame.
 - A scene is read and spawned whole in that step. A large scene makes that frame long.
 - `load_in_background` does not make a long frame, for a scene with a path in a game with a [pack of scenes](#scenes-from-a-pack) ([REQ-SCENE-044](../requirements/scene/REQ-SCENE-044.md)). The scene is read on another thread and put into the world unit by unit, within `WorldLoadSettings::budget` for each frame. A unit is an entity without a parent with everything under it, together with the units that its components name an entity of, and appears whole. The request is `Loading` until the last unit is there, and then `Loaded`, with the world that `load` gives. So a game waits for `Loaded` before it uses the scene. `remove`, and `change_to`, drop a scene that is loading. Without a pack, and for a scene from text or from a document, it does what `load` does.
-- `change_to_in_background` is a change that loads in that way ([REQ-SCENE-045](../requirements/scene/REQ-SCENE-045.md)). The scenes that are loaded stay whole while the new scene is read and its units appear next to them. In the frame in which its last unit appears, every scene that was asked for before the change is removed, and the request is `Loaded`. A scene that is asked for after the change stays. A change that fails removes nothing. The two scenes are in the world together for a time, so the new scene cannot have an entity with the id of an entity of a loaded scene, and the systems of the game see the entities of both. A game that goes from one level to another in the same place can `change_to` a small scene first. Without a pack, and for a scene from text or from a document, it does what `change_to` does.
+- To spread removal of a loaded packed scene over frames, call `scenes.remove_gradually(request)`. It returns false for a document, an unfinished load or a request already queued for removal. While `Removing`, surviving units remain visible. Wait for `Removed` before loading that pack entry again. An ordinary `remove` clears the rest at the next request phase.
+- `change_to_in_background` is a change that loads in that way ([REQ-SCENE-045](../requirements/scene/REQ-SCENE-045.md)). Unless separately removed, the scenes that are loaded stay whole while the new scene is read and its units appear next to them. In the frame in which its last unit appears, every scene that was asked for before the change is removed, and the request is `Loaded`. A scene that is asked for after the change stays. A change that fails removes nothing. The two scenes are in the world together for a time, so the new scene cannot have an entity with the id of an entity of a loaded scene, and the systems of the game see the entities of both. A game that goes from one level to another in the same place can `change_to` a small scene first. Without a pack, and for a scene from text or from a document, it does what `change_to` does.
 - A scene that cannot be read or spawned is written to the log once, and the world stays as it was. A change that fails removes nothing.
 - An entity that the game made in code stays. So does a scene that the game spawned itself with `SceneSpawner`.
 - Two loaded scenes cannot have an entity with the same id. So the same scene cannot be loaded two times next to itself; `change_to` the same scene loads it again.
@@ -196,6 +199,7 @@ fn start(mut worlds: ResMut<Worlds>, mut commands: Commands) {
 }
 ```
 
+- A game that starts with a world names it in `Game` instead: `Game::new().world("worlds/town.vscene")`. Its request is `Worlds::initial()`. Every startup system finds it waiting and no entity of it, with a pack and without one, and the engine opens it from the first frame on, as if the first startup system had opened it. A startup system can spawn the load points. A world that cannot be opened is the resource `InitialSceneError`, as a first scene that fails is ([REQ-SCENE-053](../requirements/scene/REQ-SCENE-053.md)). A game that starts with a world has no initial scene. With the scene of Play in the editor (`VIBE_START_SCENE`), the game starts on that scene and opens no world.
 - An open world has its always loaded part in the running world, and the cells that are near a load point. `Worlds::state` says what became of the request, and `Worlds::cells` what is loaded.
 - The always loaded part has what the place of an entity does not decide: an entity with the component `"AlwaysLoaded": {}` in the scene, with everything under it; an entity with a `DirectionalLight` or a `Skybox`; an entity that carries a setting of the scene, such as `AmbientLight`; and an entity that is too large for the grid. A component type of the game does as a `DirectionalLight` does when the game says so: `Game::always_loaded_component::<Weather>()`.
 - An entity with the component `"InLayer": { "name": "after the fire" }` in the scene belongs to that layer, with everything under it. The content of a layer has a place and is built into cells of its own. A layer is off until the game turns it on: `worlds.turn_layer_on(world, "after the fire")`, with the request that `open` gave, and `turn_layer_off`. `Worlds::open_with_layers` opens a world with layers on from the start. While a layer is on, its content is loaded and removed with the cells, and `Worlds::layer` says whether it is loaded. A layer that is turned off is gone before the systems of the next frame run.
@@ -205,8 +209,84 @@ fn start(mut worlds: ResMut<Worlds>, mut commands: Commands) {
 - The resource `WorldLoadSettings` has the two distances: a cell is loaded when a load point is nearer than `load_distance` to the box around its content, on the ground, and removed when none is nearer than `load_distance` and `remove_margin` together. A cell of each level of the grid has twice the distances of the level under it.
 - Units appear at one point of the frame, before the systems of the game run. A cell that no load point is near any more before it is loaded is dropped.
 - A cell that is removed takes its entities with it. An entity that the game made in code stays. A cell that is loaded again is as the build made it: what the game changed in it is not kept.
-- `Worlds::close` removes all of the world. `Scenes::change_to` does not close a world.
+- Gradual removal shares the budget with loading ([REQ-SCENE-054](../requirements/scene/REQ-SCENE-054.md)). Removal goes first when both are ready, then they alternate, even across frames. With a zero budget, one ready unit enters or leaves per frame. A unit can still take longer than the budget.
+- A cell in `CellState::Removing` finishes draining even if a point returns. Only renewed demand holds up readiness. The engine checks the load distance again in the frame after the last unit leaves.
+- `Worlds::close` of a packed world removes cells before the always loaded part. During `WorldState::Closing` the game can query surviving entities. A new opening of that entry waits for the frame after `Closed`. Closing the waiting request cancels it. Text worlds still close in one step. `Scenes::change_to` does not close a world.
 - A game without a pack of scenes opens the world from its text file. The whole scene is then loaded in one frame, and load points have no effect. So a game runs without a build while it is made.
+
+## How large a unit is
+
+A world, and a scene that is loaded in the background, is put into the running world unit by unit. A unit appears whole in one frame. It is an entity without a parent in its part, with everything under it, joined with each unit of which one of its components names an entity. One large unit therefore makes one long frame, whatever the budget is. The engine does not divide a unit and does not limit its size.
+
+The build reports the units of each part ([REQ-SCENE-055](../requirements/scene/REQ-SCENE-055.md)). `ScenePackReport::units` has one `PartUnits` for each scene, for the always loaded part of each world and for each of its cells, in the order of their names in the pack. Each one gives:
+
+- the number of units and of entities, and the size of the largest unit;
+- the trees of the first of the largest units, in `largest_unit`: each with its root and the number of entities under it;
+- each reference that joins two of those trees.
+
+An entity of an instance is named with its derived id and with the ids on the way to it (`source_ids`), so two instances of one scene can be told apart. A game with component types of its own prints the report from the program that builds its pack:
+
+```rust,no_run
+# use std::path::Path;
+# use vibe_engine::scene::SceneSources;
+# use vibe_engine::{build_scene_pack_files, component_registry, ScenePackError, ScenePackSettings};
+# fn main() -> Result<(), ScenePackError> {
+# let scenes = ["levels/yard.vscene"];
+# let (sources, registry) = (SceneSources::files(), component_registry());
+# let settings = ScenePackSettings::default();
+# let (pack, index) = (Path::new("scenes.vpack"), Path::new("scenes.vidx"));
+let report = build_scene_pack_files(&scenes, &sources, &registry, settings, pack, index)?;
+for part in &report.units {
+    println!("{}: units {}, entities {}, largest {}", part.entry, part.units, part.entities, part.largest);
+    let Some(largest) = &part.largest_unit else { continue };
+    for root in &largest.roots {
+        println!("  tree {}: entities {}", root.entity.name, root.tree);
+    }
+    for join in &largest.joins {
+        println!("  {} names {}", join.from.name, join.to.name);
+    }
+}
+# Ok(())
+# }
+```
+
+The program `vibe-scene-pack` prints the same for each scene, with the ids, when it is given `--units`. Without it, its output is as before.
+
+### An example
+
+A yard has two trees. One is a house with a door and a window, and the other is a shed with a key. The door has a component of the game, `Lock { key: EntityRef }`, that names the key. The report of the yard is:
+
+```text
+levels/yard.vscene: units 1, entities 5, largest 5
+  tree House: entities 3
+  tree Shed: entities 2
+  Door names Key
+```
+
+The house and the shed appear in one frame, because the lock names the key. Suppose the door needs the key only when the player uses it. The game can then find the key at that moment, by its `Name` or through `EntityIdMap`, and the scene does not need the lock. Without the lock the report is:
+
+```text
+levels/yard.vscene: units 2, entities 5, largest 3
+  tree House: entities 3
+```
+
+Keep a reference that the game needs in the frame in which the two entities appear. A reference that the game needs later can join two trees that need not appear together.
+
+### Measuring a unit
+
+The number of entities does not give the time a unit takes. The components of a unit cost different amounts of time: a body of the physics costs more than a name. A small unit can therefore be slow, and a unit that starts near the end of the budget makes the frame longer than the budget. Measure on the machines that the game is made for:
+
+1. Make a release build of the game. Use a scene or a cell that has the largest unit of the report, with the components that make the unit expensive and with the references that join it.
+2. Set `WorldLoadSettings::budget` to zero. One unit then appears in each frame.
+3. Use a profiler to measure the time of the frame in which the unit appears. Measure the placing of the unit itself, with the work that the engine does for it. Repeat the measurement several times.
+4. Compare those times with the budget that the game will use, and leave time in the frame for the rest of the game's work. Measure the removal of a cell separately.
+5. Make the unit smaller where it is too large:
+   - put parts that do not depend on each other under roots of their own;
+   - remove references that join trees without need;
+   - keep the references that the game needs.
+6. Measure again when the components, the content or the target machine change.
+
+A scene that the game loads in the foreground is put into the world whole, in one frame, whatever the size of its units.
 
 ## Game logic
 

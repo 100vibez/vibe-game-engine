@@ -33,6 +33,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from urllib.parse import unquote
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -191,6 +192,7 @@ def fetch(dest):
             fetched += fetch_item(item, dest)
         except FetchError as err:
             sys.exit(f"{item['name']}: {err}\nNothing wrong was kept; run the script again.")
+    warn_about_coverage(manifest, dest)
     total = sum(len(item["files"]) for item in manifest["items"])
     print(f"Fetched {fetched} files; all {total} files of {dest} match {MANIFEST.name}.")
 
@@ -211,8 +213,49 @@ def check(dest):
             print(f"  {line}")
         print("Run python3 scripts/fetch_demo_content.py to fetch them.")
         sys.exit(1)
+    warn_about_coverage(manifest, dest)
     total = sum(len(item["files"]) for item in manifest["items"])
     print(f"All {total} files of {dest} match {MANIFEST.name}.")
+
+
+def warn_about_coverage(manifest, dest):
+    """Inspect only verified relative file names. Never follow a URI to another file."""
+    known = {entry["path"]: target(dest, entry)
+             for item in manifest["items"] for entry in item["files"]}
+    for name, path in known.items():
+        if not name.lower().endswith(".gltf"):
+            continue
+        model = json.loads(path.read_text(encoding="utf-8"))
+        for index, material in enumerate(model.get("materials", [])):
+            image = base_picture(model, material)
+            if not image:
+                continue
+            relative = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(image)))
+            if relative not in known:
+                continue
+            with known[relative].open("rb") as picture:
+                if picture.read(3) != b"\xff\xd8\xff":
+                    continue
+            label = material.get("name") or f"material {index}"
+            print(f"Warning: {name}, {label}, {relative}: JPEG supplies no alpha. "
+                  "This blended surface can appear opaque. Check the intended coverage "
+                  "and use a verified image with alpha, such as an RGBA PNG, if needed.",
+                  file=sys.stderr)
+
+
+def base_picture(model, material):
+    """An external base image of a fully covered blend without transmission."""
+    pbr = material.get("pbrMetallicRoughness", {})
+    glass = material.get("extensions", {}).get("KHR_materials_transmission", {})
+    if (material.get("alphaMode") != "BLEND"
+            or pbr.get("baseColorFactor", [1] * 4)[3] != 1
+            or glass.get("transmissionFactor", 0) > 0):
+        return None
+    texture = pbr.get("baseColorTexture", {}).get("index")
+    if texture is None:
+        return None
+    image = model["textures"][texture].get("source")
+    return model["images"][image].get("uri") if image is not None else None
 
 
 def folder_of(item):

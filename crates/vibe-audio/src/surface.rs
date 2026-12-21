@@ -47,8 +47,8 @@ impl SurfaceSounds {
 /// Names the `.vsurface` file of what an entity is made of, against the asset root.
 ///
 /// The engine loads the file into `Assets<SurfaceSounds>`. A collider's entity that has one
-/// will sound when it is hit, once impacts are played from the contacts of the physics
-/// (ADR-0124, a later step); today nothing plays it.
+/// sounds when it is hit: the impact events of the physics that its collider asks for are
+/// played on it (REQ-AUDIO-014), unless the entity has [`ImpactsByGame`](crate::ImpactsByGame).
 ///
 /// ```
 /// use vibe_audio::Surface;

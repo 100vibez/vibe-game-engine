@@ -72,7 +72,8 @@ fn row(
         .iter()
         .any(|entity| !is_default(&entity.transform, part));
     let mut values = shown.map(f64::from);
-    let spec = NumberSpec::new(rate);
+    let mut spec = NumberSpec::new(rate);
+    spec.single_precision = true;
     let Some((change, row)) = fields.row(ui, name, changed, |fields, ui| {
         axes::vector(
             fields,

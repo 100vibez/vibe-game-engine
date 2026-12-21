@@ -110,10 +110,23 @@ fn req_editor_145_the_view_mode_is_chosen_in_its_menu() {
     harness.set_size(egui::vec2(1440., 720.));
     harness.run();
     assert_eq!(harness.state().session.view_mode, ViewMode::Lit);
-    for mode in [ViewMode::Depth, ViewMode::Overdraw, ViewMode::Lit] {
+    for mode in [
+        ViewMode::Depth,
+        ViewMode::Overdraw,
+        ViewMode::Unlit,
+        ViewMode::Wireframe,
+        ViewMode::Lit,
+    ] {
         click_button(&mut harness, "View mode");
         click_button(&mut harness, mode.name());
         assert_eq!(harness.state().session.view_mode, mode);
+        let y = rect_of(&harness, "View mode").center().y;
+        for control in RIGHT {
+            assert!(
+                rect_of(&harness, control).y_range().contains(y),
+                "{mode:?} {control}"
+            );
+        }
     }
 }
 

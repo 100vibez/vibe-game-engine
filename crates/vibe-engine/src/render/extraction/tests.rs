@@ -131,3 +131,161 @@ fn a_cycle_of_parents_does_not_hang_the_reading_of_the_world() {
     assert!(camera.position.is_finite());
     assert_eq!(lights.point.len(), 1);
 }
+
+fn branch(world: &mut World) -> (Entity, Entity) {
+    use vibe_renderer::{ProbeVolume, ReflectionProbe, Sprite, TextInWorld};
+
+    let parent = world.spawn(at(Vec3::Y));
+    let camera = world.spawn((Parent(parent), Transform::default(), Camera::default()));
+    world.spawn((
+        Parent(parent),
+        Transform::default(),
+        Mesh::cube(),
+        Material::default(),
+    ));
+    world.spawn((
+        Parent(parent),
+        Transform::default(),
+        Sprite::default(),
+        TextInWorld::new("Label"),
+    ));
+    world.spawn((
+        Parent(parent),
+        Transform::default(),
+        DirectionalLight::default(),
+        SpotLight::default(),
+        PointLight::default(),
+    ));
+    world.spawn((
+        Parent(parent),
+        Transform::default(),
+        Skybox::procedural(),
+        ProbeVolume::default(),
+        ReflectionProbe::default(),
+    ));
+    (parent, camera)
+}
+
+#[test]
+fn req_core_028_a_suspended_branch_supplies_no_view_or_lighting() {
+    let mut world = World::new();
+    let (parent, camera) = branch(&mut world);
+    let sibling = world.spawn((at(Vec3::X), Mesh::cube(), Material::default()));
+    for on in [true, false, false, true] {
+        world.set_active(parent, on);
+        world.apply_activation();
+        compute_global_transforms(&mut world);
+        assert_eq!(active_camera(&mut world), on.then_some(camera));
+        let scene = extract_scene_data(&mut world, (480, 270));
+        let count = usize::from(on);
+        assert_eq!(scene.entities.len(), count + 1);
+        assert!(scene.entities.iter().any(|entry| entry.entity == sibling));
+        assert_eq!(scene.sprites.sprites.len(), count);
+        assert_eq!(scene.world_texts.len(), count);
+        assert_eq!(scene.lights.directional.len(), count);
+        assert_eq!(scene.lights.point.len(), count);
+        assert_eq!(scene.lights.spot.len(), count);
+        assert_eq!(scene.lighting.lamps.len(), count * 2);
+        // With the final light gone the fallback sun supplies the frame.
+        assert_eq!(scene.lighting.uniform.num_directional, 1);
+        assert_eq!(scene.skybox.is_some(), on);
+        assert_eq!(scene.reflection_probes.len(), count);
+        assert_eq!(scene.probe_volumes.len(), count);
+    }
+}
+
+fn lamps(omit: bool) -> (World, Vec<Entity>) {
+    let mut world = World::new();
+    let mut switched = Vec::new();
+    for i in 0..12 {
+        if omit && i % 2 == 1 {
+            continue;
+        }
+        let entity = world.spawn((
+            at(Vec3::new(i as f32 - 6.0, 1.0, -6.0)),
+            PointLight::default().with_shadows(true),
+            SpotLight::default().with_shadows(true),
+        ));
+        if i % 2 == 1 {
+            switched.push(entity);
+        }
+    }
+    compute_global_transforms(&mut world);
+    (world, switched)
+}
+
+/// Compare the packed records, including the shadow owner of every layer, and
+/// the exact cluster lists that shading consumes.
+fn lamp_inputs(world: &mut World) -> (Vec<u8>, Vec<Mat4>, Vec<u32>) {
+    use vibe_renderer::{local_shadows::assign_local_shadows, LightClusters};
+
+    let lights = collect_lights(world);
+    let mut lamps = build_lighting(&lights).lamps;
+    let shadows = assign_local_shadows(&mut lamps, &lights.point, &lights.spot, Vec3::ZERO, None);
+    let projection = Camera::default().projection_matrix(1.0);
+    let clusters = LightClusters::new(&lamps, &Mat4::IDENTITY, &projection, 0.1);
+    (
+        bytemuck::cast_slice(&lamps).to_vec(),
+        shadows,
+        clusters.lists,
+    )
+}
+
+#[test]
+fn req_core_028_inactive_lamps_take_no_cluster_entry_or_shadow_layer() {
+    let (mut world, switched) = lamps(false);
+    let (mut control, _) = lamps(true);
+    let all = lamp_inputs(&mut world);
+    let half = lamp_inputs(&mut control);
+    assert_eq!(all.0.len(), half.0.len() * 2);
+    for &entity in &switched {
+        world.set_active(entity, false);
+    }
+    world.apply_activation();
+    assert_eq!(lamp_inputs(&mut world), half);
+    for &entity in &switched {
+        world.get_mut::<SpotLight>(entity).expect("spot").intensity = 0.0;
+        world.get_mut::<PointLight>(entity).expect("point").range = 1.0;
+    }
+    assert_eq!(lamp_inputs(&mut world), half);
+}
+
+#[test]
+fn req_scene_054_extract_only_surviving_units() {
+    use crate::scene::{RuntimeEntity, SceneSpawner};
+
+    let mut app = crate::Game::new().into_app();
+    let world = app.world_mut();
+    let mut spawn = None;
+    for n in 1..=3 {
+        let unit = RuntimeEntity {
+            id: uuid::Uuid::from_u128(n),
+            name: format!("cube {n}"),
+            source_ids: vec![],
+            parent: None,
+            transform: Transform::default(),
+            tags: vec![],
+            components: vec![],
+            ids_in_text: vec![],
+        };
+        let put = SceneSpawner::spawn_runtime_unit_reporting(world, spawn, &[unit]);
+        spawn = Some(put.expect("unit").0);
+    }
+    let handle = spawn.expect("spawn");
+    let members = SceneSpawner::entities(world, handle).expect("spawn members");
+    for &entity in &members {
+        world.insert(entity, (Mesh::cube(), Material::default()));
+    }
+    compute_global_transforms(world);
+    let camera = collect_camera_data(world, (100, 100));
+    for left in (0..=3).rev() {
+        let frame = extract_from(world, camera);
+        let seen: Vec<_> = frame.entities.iter().map(|object| object.entity).collect();
+        assert_eq!(seen.len(), left);
+        assert!(members[..left].iter().all(|member| seen.contains(member)));
+        if left > 0 {
+            let more = SceneSpawner::despawn_last_unit(world, handle).expect("unit removed");
+            assert_eq!(more, left > 1);
+        }
+    }
+}

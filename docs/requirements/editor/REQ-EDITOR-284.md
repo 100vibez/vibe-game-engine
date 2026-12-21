@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-284 |
 | Area | Editor |
 | Priority | Low |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #782, left from #753 (pull request #781), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/782#issuecomment-7897067086) |
 | Crates | `vibe-editor` |
 
@@ -41,25 +41,21 @@ The file in work is reported (`Reporter::detail`), but only the list of tasks sh
 
 ## Verification
 
-The following `req_editor_284_*` tests are planned.
-
-- `crates/vibe-editor/src/session/import/stage.rs`, with a `Watch` that records the reports. Copy one file of 3.5 MiB and three of 1 KiB, and check that:
-  - the share rises in steps of at most 1 MiB and reaches 100% at the end;
-  - the file count stays `done / 4` (`0 / 4` while the first file is copied with a share above 0);
-  - empty files end at 100% by files;
-  - a file grown after it was counted adds no more than its counted size;
-  - a file grown and another shrunk in the same import still rise monotonically and reach 100% only at the end;
-  - a source whose second file fails halfway is credited once: the bytes copied of that file are not counted twice, and the share ends at 100%;
-  - three empty files of one source, the first of which fails, end at 100% by files, each counted once;
-  - a source whose folder cannot be made in the staging folder, before its first file (`copy_plan` in `session/import/stage.rs`, lines 247–250), credits all its files once, and the import ends at 100%.
-- A test of the arithmetic of the share with planned bytes above 4 GiB, without writing them.
-- `crates/vibe-editor/tests/notifications.rs`, or a new test file if that one would pass 500 lines, with egui_kittest:
-  - A fixture task with the detail "rocks_4k.png" shows it beside the stage in the status bar.
-  - A long name is cut with "…" with its tooltip whole, and the units, the bar, the time and Cancel stay in the status bar at 1280 × 720 points.
-  - A task without a detail shows none, and so does a first task that changes to one without a detail.
-  - A task with the units `0 / 4` and a share of 87% shows `0 / 4  ·  87%` in the list, and both bars, in the status bar and in the list, are filled to 87%.
-  - Save, Build and Thumbnails keep their units.
-- The fixture of `req_editor_150_the_status_bar_matches_the_snapshot` (`tests/notifications.rs`, lines 144–155) gives its first task no detail. It gains one, and the snapshot `notifications_status_bar.png` is looked at before it is replaced.
+- `crates/vibe-editor/src/session/import/stage/tests.rs`, with a `Watch` that records the reports:
+  - `req_editor_284_the_share_follows_the_bytes_and_the_units_the_files`: one file of 3.5 MiB and three of 1 KiB; the share rises in steps of at most 1 MiB and ends at 100%, and the files stay `done / 4`, `0 / 4` while the first file is copied with a share above 0;
+  - `req_editor_284_empty_files_end_whole_by_files`;
+  - `req_editor_284_a_file_grown_or_shrunk_after_the_count_is_credited_its_count`: a file grown and another shrunk after the count; the share never passes the bytes counted, never goes down, and reaches 100% only when the last file is done;
+  - `req_editor_284_a_source_that_fails_halfway_is_credited_once`: the copy of the second file fails after its first piece; the bytes are credited once and the share ends at 100%;
+  - `req_editor_284_empty_files_of_a_source_whose_first_fails_count_once`;
+  - `req_editor_284_a_source_without_a_staging_folder_is_credited_whole`: the folder of a source cannot be made in the staging folder (`copy_files`); all its files are credited once and the import ends at 100%;
+  - `req_editor_284_the_share_of_more_than_4_gib_is_right`, without writing the bytes.
+- `crates/vibe-editor/tests/import_progress.rs`, with egui_kittest:
+  - `req_editor_284_the_status_bar_names_the_file_in_work`: "rocks_4k.png" beside the stage;
+  - `req_editor_284_a_long_name_is_cut_and_the_rest_stays`: a long name is cut, between the stage and the units, and the units, the time, Cancel and the stage stay in the status bar at 1280 × 720 points; the tooltip gives the name whole;
+  - `req_editor_284_a_task_that_reports_nothing_shows_nothing`: when the first task ends, nothing of its name stays;
+  - `req_editor_284_the_list_shows_the_files_and_the_share_by_bytes`: `0 / 4  ·  87%` in the list, and the part that both bars draw is 87%;
+  - `req_editor_284_other_tasks_keep_their_units`.
+- The fixture of `req_editor_150_the_status_bar_matches_the_snapshot` (`tests/notifications.rs`) gives its first task a detail, and the snapshot `notifications_status_bar.png` was looked at before it was replaced.
 
 ## Notes
 

@@ -21,10 +21,10 @@ A picture tells models apart faster than a name, as it does for images (REQ-EDIT
 
 1. The tile of a `.gltf` or `.glb` file shows its picture, fitted to the card, once it is ready; until then it shows the icon of its kind. The picture's accessible name is "Thumbnail of" and the file name.
 2. The model is seen upright, with its Y axis up, from the front right and a little from above. Every primitive of every mesh that the file's scene places is drawn where the file places it, and the picture is framed by the bounds of all of them as the camera sees them, with a margin of 6%: nothing is cut.
-3. The file is read on a background thread, one file at a time. The picture is drawn with the GPU of the window, at most one in a frame.
+3. The file is read on a background thread, one file at a time. The picture is drawn with the GPU of the window, at most one render per frame shared with Inspector previews and scene thumbnails (REQ-EDITOR-292 and REQ-EDITOR-293).
 4. Pictures are kept in the project's cache folder (`.vibe/Cache/thumbnails/`) and shown from there while the model file is unchanged, also when no GPU is lent to the interface.
 5. A file that cannot be read keeps the icon of its kind, is not read again until Refresh, and does not stop the pictures of other models.
-6. Without a GPU and without a kept picture, the tile shows the icon, and no model file is read.
+6. Without a GPU and without a kept picture, the tile shows the icon, and no model file is read for a tile. Explicit selection can still read model details (REQ-EDITOR-292).
 
 ## Verification
 

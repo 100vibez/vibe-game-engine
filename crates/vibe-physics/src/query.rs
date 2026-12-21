@@ -7,7 +7,7 @@
 
 use vibe_core::ecs::Entity;
 
-use crate::rapier::geometry::{Collider as LibraryCollider, ColliderHandle, Ray, Shape};
+use crate::rapier::geometry::{Aabb, Collider as LibraryCollider, ColliderHandle, Ray, Shape};
 use crate::rapier::math::Pose;
 use crate::rapier::parry::query::ShapeCastOptions;
 use crate::rapier::pipeline::{QueryFilter as LibraryFilter, QueryFilterFlags, QueryPipeline};
@@ -200,23 +200,29 @@ impl PhysicsWorld {
     /// for what it moves and for what changed before it; while the simulation is paused,
     /// nothing else does. It costs a box for each collider.
     pub(crate) fn refresh_query_tree(&mut self) {
-        let Self {
-            broad_phase,
-            colliders,
-            bodies,
-            integration_parameters,
-            ..
-        } = self;
-        for (handle, collider) in colliders.iter() {
-            if !collider.is_enabled() {
-                continue;
-            }
-            let aabb = collider.compute_broad_phase_aabb(integration_parameters, bodies);
-            // A box that is not finite would break the tree, as the library says.
-            if aabb.mins.is_finite() && aabb.maxs.is_finite() {
-                broad_phase.set_aabb(integration_parameters, handle, aabb);
+        for (handle, collider) in self.colliders.iter() {
+            if let Some(bounds) = self.query_bounds(collider) {
+                self.broad_phase
+                    .set_aabb(&self.integration_parameters, handle, bounds);
             }
         }
+    }
+
+    /// Make a returning collider immediately visible without scanning unrelated bodies.
+    pub(crate) fn refresh_query_collider(&mut self, handle: ColliderHandle) {
+        if let Some(bounds) = self.query_bounds(&self.colliders[handle]) {
+            self.broad_phase
+                .set_aabb(&self.integration_parameters, handle, bounds);
+        }
+    }
+
+    fn query_bounds(&self, collider: &LibraryCollider) -> Option<Aabb> {
+        if !collider.is_enabled() {
+            return None;
+        }
+        let bounds = collider.compute_broad_phase_aabb(&self.integration_parameters, &self.bodies);
+        // A box that is not finite would break the tree.
+        (bounds.mins.is_finite() && bounds.maxs.is_finite()).then_some(bounds)
     }
 
     /// The first collider on a ray that `filter` admits. The tests of the cost call it

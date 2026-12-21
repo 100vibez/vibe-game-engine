@@ -5,7 +5,7 @@
 | ID | REQ-EDITOR-287 |
 | Area | Editor |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | [Issue #675](https://github.com/100vibez/vibe-game-engine/issues/675), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/675#issuecomment-7897066752) |
 | Crates | `vibe-editor`, `vibe-renderer` |
 
@@ -85,25 +85,20 @@ Facts of `develop` that the actions must respect:
 
 ## Verification
 
-Planned tests are named `req_editor_287_*`. Except the test of the fetched sky, they use a windowless `EditorSession`, and pictures that the tests write themselves:
-- small equirectangular HDR pictures in a temporary folder;
-- each with a sky of constant brightness;
-- one with a sun disc of 0.5 degrees and a brightness 10,000 times that of the sky, at a known direction.
+ADR-0144 chooses detection in the original HDR picture. Tests named `req_editor_287_*` run without a window. The table gives the suffixes in `crates/vibe-editor/tests/picture_sun.rs` unless another file is named. The synthetic skies use a uniform background and discs 0.5 degrees across, 10,000 times as bright as the background.
 
-Scenes are made in the test or copied to a temporary folder, so no file of the demo is written.
-
-| Criterion | Planned test |
+| Criterion | Test |
 |---|---|
-| 1 | `the_actions_are_where_the_scene_sun_and_sky_are`: the pane, both Inspectors, and the disabled buttons of a second sky and a second light. |
-| 2 | `the_sun_of_the_picture_has_its_direction`: discs at (a, e) of (0, 30), (36, 24), (170, 10), (-170, 60) and (90, 85), with and without `illuminance`.<br>- Where the editor finds the sun, it is found within 0.5 degrees of each disc.<br>- Where the sky names it, each fixture also sets the named direction to the disc's, and the actions use it within 0.01 degrees.<br>`the_sun_of_the_picture_can_be_missing_or_ambiguous`: a picture without a disc and no direction named; and, where the editor finds the sun, two discs 90 degrees apart.<br>Where both are supported, `a_named_sun_wins_over_a_found_one`:<br>- a direction named 40 degrees away from the one visible disc is used;<br>- a direction named for a picture with two discs is used, and no ambiguity is reported. |
-| 3 | `set_sun_from_sky_points_the_light_at_the_picture_sun`: rotations of 0, 179.17 and -92.7; a light under a parent turned 90 degrees about Y and 30 degrees about X; all other fields compared. |
-| 4 | `turn_sky_to_sun_puts_the_picture_sun_at_the_light`, including the seam case. `the_turn_reports_the_elevation_left`. Also a sky entity under a turned parent. |
-| 5 | `each_action_is_one_step_and_undo_restores_it`; `an_action_already_in_place_makes_no_step`; `the_selection_stays`. |
-| 6 | `the_actions_follow_the_fields`: one test for each reason, which checks the line and that both actions are disabled.<br>`the_actions_reach_a_game_in_the_viewport`: with a game in the Viewport as in the tests of REQ-EDITOR-261, each action, then its Undo, then its Redo, each reaching the game. |
-| 7 | `each_action_says_why_it_alone_cannot_be_done`:<br>- a picture's sun at e = -10 and at its nadir (-90);<br>- a picture's sun at its zenith (+90);<br>- a light from straight above, and one from straight below.<br>Each checks which action is disabled, and that the other one, where it is enabled, gives its result. |
-| 8 | `the_actions_change_nothing_else`: compare every entity and component before and after; the scene's file is unchanged until Save. |
+| 1 | `the_actions_are_where_the_scene_sun_and_sky_are` checks both sections, both Inspectors and the reasons on other skies and lights. |
+| 2 | `the_sun_of_the_picture_has_its_direction` checks each disc with and without illuminance, including the seam and the horizon. `the_sun_of_the_picture_can_be_missing_or_ambiguous` covers an empty sky, two discs and a damaged picture. In `crates/vibe-renderer/src/sky/maps/picture_sun.rs`, `coarse_neighbours_across_the_seam_are_one_disc` and `missing_for_invalid_input_or_no_peak_above_the_cutoff` check resolution, radius and brightness boundaries. |
+| 3 | `set_sun_from_sky_points_the_light_at_the_picture_sun` checks rotations of 0, 179.17 and -92.7 degrees with both the light entity and its parent turned. |
+| 4 | `turn_sky_to_sun_puts_the_picture_sun_at_the_light` checks the seam, a rotated sky parent and the signed elevation difference to one decimal place. |
+| 5 | `each_action_is_one_step_and_undo_restores_it` checks the step name, repeated clicks, selection, active tab, exact Undo and Redo. |
+| 6 | `the_actions_follow_the_fields` checks missing scene components and picture access. In `crates/vibe-editor/tests/play_game/live_edits.rs`, `locked_scene_takes_priority` checks the first refusal and `the_actions_reach_a_game_in_the_viewport` checks both actions, Undo and Redo in Play. |
+| 7 | `each_action_says_why_it_alone_cannot_be_done` checks the horizon, a disc below it, both poles and vertical lights. |
+| 8 | `the_actions_change_nothing_else` compares the entire scene and checks that the file is unchanged. |
 
-One test reads the fetched sky of the demo. It is ignored by default, because it needs `python3 scripts/fetch_demo_content.py`, as the picture tests of `demo/game/tests/pictures.rs` do. It works on a copy of the Courtyard, whose sun comes from an azimuth of 216.87 and an elevation of 24.0 degrees under a sky turned by 179.17 degrees.
+`req_editor_287_the_courtyard_sun` reads the fetched sky of the demo. It is ignored by default, because it needs `python3 scripts/fetch_demo_content.py`, as the picture tests of `demo/game/tests/pictures.rs` do. It works on a copy of the Courtyard, whose sun comes from an azimuth of 216.87 and an elevation of 24.0 degrees under a sky turned by 179.17 degrees.
 
 The expected values:
 - **The azimuth.** The picture's sun stands 36.05 degrees to the right of the middle of `qwantani_late_afternoon_puresky_2k.hdr`. The Courtyard and the Room both imply it, within 0.01 degree of each other.
@@ -117,9 +112,7 @@ The test then:
 1. **Moves the light away first.** It sets the light to an azimuth of 276.87 and an elevation of 40, so that a direction left in place cannot pass for a result. Set Sun from Sky must then give 216.87 and 19, within those tolerances.
 2. **Turns the sky away first.** It sets the sky's rotation to -90.83, 90 degrees away, with the light at 216.87 and 24.0. Turn Sky to Sun must then give 179.17 within 0.5 degrees. It must report the picture's sun as 5 degrees lower than the light, within 1.0: a signed residual of -5.
 
-Where G3 chooses a sky that names its sun, without finding it, the test first sets the named direction to (36.05, 19), and checks only the actions.
-
-An inspection of the running editor checks both actions on that copy. It takes a screenshot before and after each action, with the sun of the sky and the shadows of the courtyard in view.
+The remaining manual inspection of the running editor checks both actions on that copy. It takes a screenshot before and after each action, with the sun of the sky and the shadows of the courtyard in view.
 
 ## Notes
 

@@ -1,6 +1,6 @@
 //! The courtyard is played from the start to the exit from a recording of input, as a player
 //! would: walk to the ledge, jump onto it, pick up the box, carry it onto the plate, walk
-//! through the gate that opens, and into the exit to the room.
+//! through the gate that opens, and into the exit to the Archive.
 //!
 //! The recording is the file `tests/recordings/courtyard.json`, which the engine's
 //! `InputPlayer` plays (REQ-INPUT-015). It is made from the acts written below, by the engine's
@@ -63,9 +63,9 @@ fn to_the_gate() -> Vec<Act> {
     vec![turn_left(90.0), Act::Hold(KeyCode::W, 45), turn_right(90.0)]
 }
 
-/// Through the gate and into the exit. The room loads about 30 frames before the walk ends,
-/// so that a run a little slower still reaches the exit; the player of the room, six metres
-/// from its own exit, walks about two metres in them.
+/// Through the gate and into the exit. The Archive loads about 30 frames before the walk ends,
+/// so that a run a little slower still reaches the exit; the player walks about two metres
+/// into the Archive in those remaining frames.
 fn to_the_exit() -> Vec<Act> {
     vec![Act::Hold(KeyCode::W, 190)]
 }
@@ -130,8 +130,8 @@ struct Reached {
     pressed: Option<u64>,
     /// The gate was open all the way, and where the player and the box were then.
     open: Option<(u64, Vec3, Vec3)>,
-    /// The room was loaded.
-    room: Option<u64>,
+    /// The Archive was loaded.
+    archive: Option<u64>,
     /// Where the player was after the last frame.
     end: Option<Vec3>,
 }
@@ -140,7 +140,7 @@ impl Reached {
     /// Notes what the run reached in this frame for the first time.
     fn note(&mut self, run: &mut Run, frame: u64) {
         if run.scene() != "Courtyard" {
-            self.room = self.room.or((run.scene() == "Room").then_some(frame));
+            self.archive = self.archive.or((run.scene() == "Archive").then_some(frame));
             return;
         }
         let player = run.position("Player");
@@ -161,7 +161,7 @@ fn play_the_recording() -> Reached {
     let mut reached = Reached::default();
     run.play_recording(recording(), |run, frame| reached.note(run, frame));
     reached.end = Some(run.position("Player"));
-    assert_eq!(run.scene(), "Room", "the exit leads to the room");
+    assert_eq!(run.scene(), "Archive", "the exit leads to the Archive");
     reached
 }
 
@@ -173,9 +173,9 @@ fn the_courtyard_is_played_from_the_recording_to_the_exit() {
     let carried = frame("the box is picked up", reached.carried);
     let pressed = frame("the box is on the plate", reached.pressed);
     let open = frame("the gate opens", reached.open.map(|(frame, _, _)| frame));
-    let room = frame("the exit leads to the room", reached.room);
+    let archive = frame("the exit leads to the Archive", reached.archive);
     assert!(
-        on_the_ledge < carried && carried < pressed && pressed < open && open < room,
+        on_the_ledge < carried && carried < pressed && pressed < open && open < archive,
         "in the order of the level: {reached:?}"
     );
 }

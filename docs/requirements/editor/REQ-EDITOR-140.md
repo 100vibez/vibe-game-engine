@@ -24,7 +24,7 @@ The viewport had a row of text buttons above its picture (Select, Move, Rotate, 
 3. Top right, 8 points from the edges: the view mode (REQ-EDITOR-145), the projection (REQ-EDITOR-144), the camera speed (REQ-EDITOR-142), the Gizmos menu (REQ-EDITOR-158), and toggles of the grid and of the statistics (REQ-EDITOR-146); under them the axis gizmo (REQ-EDITOR-143).
 4. The groups are `bg.raised` at 92% with a border of `line.subtle` and corners of 6 points; a button is 26 points square with a 16 point icon, `bg.hover` under the pointer and `bg.active` while pressed; every button has a tooltip with its name and its key, and keeps an accessible name.
 5. When the left group, the right group and the margins do not fit in the width of the pane, the right group is replaced by one View button whose menu has the same choices; nothing of the two groups overlaps at any width.
-6. A click on a control does not select, and a drag that starts on a control does not move the camera or a gizmo.
+6. Marker clearance uses the actual rectangles of the controls, including the folded View button. A gap can hold a target if it fits with the clearance of REQ-EDITOR-286. A click on a control does not select, and a drag that starts on a control does not move the camera or a gizmo.
 7. Messages about the picture (what it leaves out, REQ-EDITOR-070, and the render settings it is drawn with, REQ-EDITOR-095 when it exists) are one pill of `bg.raised` at the bottom centre.
 
 ## Verification

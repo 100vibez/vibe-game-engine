@@ -50,11 +50,22 @@ fn req_editor_145_a_view_mode_draws_its_view_and_lit_draws_the_scene_again() {
     let mut shell = shell_with(session, demo::scene());
     let mut viewport = Viewport::new();
     let (lit, _) = viewport.settle(&mut shell);
+    let scene = shell.session.active_document().cloned();
+    let choices = shell.session.render_choices().clone();
+    let game = choices.config();
 
-    for mode in [ViewMode::Depth, ViewMode::Overdraw] {
+    for mode in [
+        ViewMode::Depth,
+        ViewMode::Overdraw,
+        ViewMode::Unlit,
+        ViewMode::Wireframe,
+    ] {
         shell.session.view_mode = mode;
         let (view, _) = viewport.settle(&mut shell);
         assert!(differing(&lit, &view) > 5000, "{mode:?}");
+        assert_eq!(shell.session.active_document(), scene.as_ref());
+        assert_eq!(shell.session.render_choices(), &choices);
+        assert_eq!(shell.session.render_choices().config(), game);
     }
     shell.session.view_mode = ViewMode::Lit;
     let (again, _) = viewport.settle(&mut shell);

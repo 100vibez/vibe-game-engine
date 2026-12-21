@@ -5,7 +5,7 @@
 | ID | REQ-AUDIO-022 |
 | Area | Audio |
 | Priority | Medium |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #978; [ADR-0124](../../decisions/ADR-0124-sounds-of-the-world-made-by-models.md), step 4 (study #973), [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/978#issuecomment-7897072885) |
 | Crates | `vibe-audio`, `vibe-engine` |
 
@@ -96,16 +96,16 @@ The tests render the voice at 48 kHz without a sound device, with the seeds 1 to
 ## Verification
 
 - **Criteria 1 to 8:** unit tests of the model in `crates/vibe-audio/src/`. They run for each pull request (`cargo nextest run --all-features --profile pr --lib --test editor` in `.github/workflows/ci.yml`), and alone with `cargo test -p vibe-audio --lib req_audio_022`.
-  - How a test reads the strength, a layer and its gain is chosen at G3.
+  - Private tests read the strength and layer gains directly.
 - **Values that change while the voice plays:** REQ-AUDIO-023.
 - **Criterion 9:** an integration test through the offline output in `crates/vibe-audio/tests/rain_and_wind.rs`. Pull requests do not run it: the workflow "Full tests" does (`cargo nextest run --all-features` in `.github/workflows/full-tests.yml`), and alone `cargo test -p vibe-audio --test rain_and_wind`.
 - **Criterion 10:** an ignored test in `crates/vibe-audio/src/cost.rs`, run by hand with `cargo test -p vibe-audio --release --lib cost -- --ignored --nocapture --test-threads 1`.
 
-| Criterion | Planned test |
+| Criterion | Test |
 |---|---|
 | 1 | `req_audio_022_the_gusts_swing_the_strength_with_the_speed_and_the_gustiness` |
 | 2 | `req_audio_022_the_whistle_and_the_body_rise_with_the_strength` |
-| 3 | `req_audio_022_more_speed_is_louder_and_none_is_silence` |
+| 3 | `req_audio_022_more_speed_is_louder_and_none_is_silence`, `req_audio_022_no_wind_is_silent_at_every_gustiness` |
 | 4 | `req_audio_022_leaves_rustle_only_in_strong_gusts_and_the_buffet_is_low` |
 | 5 | `req_audio_022_the_right_side_hears_each_gust_later` |
 | 6 | `req_audio_022_values_out_of_range_are_kept_in_range` |
@@ -116,10 +116,7 @@ The tests render the voice at 48 kHz without a sound device, with the seeds 1 to
 
 ## Notes
 
-- **Left to G3:**
-  - the names of the component and of its fields (ADR-0124 proposes `WindSound { speed, gustiness }`);
-  - where the model lives;
-  - how a test reads the strength and the layers.
+- **Design.** [ADR-0158](../../decisions/ADR-0158-rain-and-wind-voices.md) describes the components, the voice and its checks.
 - **Decision.** Base strength reaches 1 at 20 m/s along a straight line from silence at zero. Tune gusts by ear later against the first version.
 - **The other requirements.** How the values reach the voice while it plays, and how they glide, is REQ-AUDIO-023. Rain is REQ-AUDIO-021.
 - **The demo.** #910 (pull request #1144) proposes recorded wind throughout the Tower of the demo. Whether the demo plays that recording or this model is for #910 and for step 8 of ADR-0124 (#982); a level that played both would hear wind twice.

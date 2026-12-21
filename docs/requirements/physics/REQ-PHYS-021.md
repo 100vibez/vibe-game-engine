@@ -37,6 +37,8 @@ Tests named `req_phys_021_*` in `crates/vibe-physics/tests/character_walk.rs`. T
 
 ## Notes
 
+[REQ-PHYS-033](REQ-PHYS-033.md) applies on a translating 3D platform. The same walkable shape test decides support at the edge of a translating deck, including partial overhang.
+
 A step is limited by the height of its top over the ground that the character stands on, so a character that stands on the edge of a step goes on to the next step of a stair, and does not climb a step higher than the limit by going over its edge in small steps.
 
 A character slides down a steep slope as a body without friction would: gravity along the slope.

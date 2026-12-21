@@ -9,6 +9,10 @@ pub enum ViewMode {
     /// The scene as a game draws it.
     #[default]
     Lit,
+    /// Material colours before lighting.
+    Unlit,
+    /// Mesh edges over the material colours.
+    Wireframe,
     /// The distance of each pixel.
     Depth,
     /// Which cascade of the sun's shadows covers each pixel.
@@ -19,13 +23,22 @@ pub enum ViewMode {
 
 impl ViewMode {
     /// Every mode, in the order of the menu.
-    pub const ALL: [Self; 4] = [Self::Lit, Self::Depth, Self::ShadowCascades, Self::Overdraw];
+    pub const ALL: [Self; 6] = [
+        Self::Lit,
+        Self::Unlit,
+        Self::Wireframe,
+        Self::Depth,
+        Self::ShadowCascades,
+        Self::Overdraw,
+    ];
 
     /// The name of the mode.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::Lit => "Lit",
+            Self::Unlit => "Unlit",
+            Self::Wireframe => "Wireframe",
             Self::Depth => "Depth",
             Self::ShadowCascades => "Shadow Cascades",
             Self::Overdraw => "Overdraw",
@@ -37,6 +50,8 @@ impl ViewMode {
     pub fn hint(self) -> &'static str {
         match self {
             Self::Lit => "The scene as the game draws it",
+            Self::Unlit => "The colour of each material, without light",
+            Self::Wireframe => "The edges of the triangles",
             Self::Depth => "The distance of each pixel: near is bright",
             Self::ShadowCascades => "Which cascade of the sun's shadows covers each pixel",
             Self::Overdraw => "How often each pixel is drawn: more is brighter",
@@ -45,6 +60,8 @@ impl ViewMode {
 
     fn debug_view(self) -> Option<DebugVisualization> {
         match self {
+            Self::Unlit => Some(DebugVisualization::Unlit),
+            Self::Wireframe => Some(DebugVisualization::Wireframe),
             Self::Lit => None,
             Self::Depth => Some(DebugVisualization::Depth),
             Self::ShadowCascades => Some(DebugVisualization::ShadowCascades),
@@ -77,6 +94,41 @@ mod tests {
     use vibe_renderer::{QualityTier, SunShadows};
 
     use super::*;
+
+    #[test]
+    fn req_editor_298_material_modes_are_always_available() {
+        assert_eq!(
+            ViewMode::ALL.map(ViewMode::name),
+            [
+                "Lit",
+                "Unlit",
+                "Wireframe",
+                "Depth",
+                "Shadow Cascades",
+                "Overdraw"
+            ]
+        );
+        assert_eq!(
+            ViewMode::Unlit.hint(),
+            "The colour of each material, without light"
+        );
+        assert_eq!(ViewMode::Wireframe.hint(), "The edges of the triangles");
+        for mut config in [RenderConfig::default(), RenderConfig::for_2d()] {
+            for sun in [SunShadows::None, SunShadows::of(QualityTier::High)] {
+                config.sun_shadows = sun;
+                check_material_modes(&config);
+            }
+        }
+    }
+
+    fn check_material_modes(config: &RenderConfig) {
+        for mode in [ViewMode::Unlit, ViewMode::Wireframe] {
+            assert!(mode.unavailable(&config).is_none());
+            let mut view = mode.applied_to(config.clone());
+            assert_eq!(view.debug.mode.take(), mode.debug_view());
+            assert_eq!(&view, config);
+        }
+    }
 
     #[test]
     fn req_editor_145_a_mode_shows_its_view_and_changes_nothing_else() {

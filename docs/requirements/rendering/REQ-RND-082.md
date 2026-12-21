@@ -5,7 +5,7 @@
 | ID | REQ-RND-082 |
 | Area | Rendering |
 | Priority | Low |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #705, found in #668; `docs/editor/design.md`, "Viewport"; REQ-EDITOR-145, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/705#issuecomment-7897071976) |
 | Crates | `vibe-renderer` |
 
@@ -53,9 +53,6 @@ Pictures are tested in `crates/vibe-engine/tests/render_features/debug_views.rs`
 
 The view serves the editor's view mode, REQ-EDITOR-298. The edges of the triangles over this picture are REQ-RND-083.
 
-Left to G3:
-- how the view is drawn: from the surface data of a deferred frame, or by drawing the surfaces again;
-- whether `DebugVisualization` gets a new value, which is a change of public API and needs an accepted decision record;
-- whether the view is a technique under ADR-0005. It does not define a part of the picture of a game.
+[ADR-0146](../../decisions/ADR-0146-material-and-triangle-views.md) records the view, the public API change and the cost. The picture checks are in the `materials` module of `debug_views`. The allocation check is `later_frames_make_no_gpu_objects` in `crates/vibe-engine/tests/frame_counts.rs`.
 
 The maintainer chose Unlit without emissive glow and with a fixed background so colours can be compared across scenes.

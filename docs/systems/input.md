@@ -262,7 +262,7 @@ In the phase `Input` the resource follows the focus and the release key from wha
 
 ## Recording and playing input
 
-A run of a game can be recorded and played again, so that a test plays a level the same way each time ([ADR-0031](../decisions/ADR-0031-recorded-input.md)). `InputPlugin` adds the resources `InputRecorder` and `InputPlayer`, and their two systems at the very start of the phase `Input`, before the clock.
+A run of a game can be recorded and played again, so that a test plays a level the same way each time ([ADR-0031](../decisions/ADR-0031-recorded-input.md)). `InputPlugin` adds the resources `InputRecorder` and `InputPlayer`, and their systems at the very start of the phase `Input`, before the clock.
 
 **Recording** ([REQ-INPUT-013](../requirements/input/REQ-INPUT-013.md)). From the first frame after `InputRecorder::start` until `stop`, each frame keeps the reports of input that its systems see: keys, mouse buttons, the pointer, the motion of the mouse itself, the wheel, touches and the focus, but not a new size of the window. Each recorded frame is one fixed step long (`FixedTime::step`, 1/60 s by default), whatever the clock of the machine says, so the phase `FixedStep` runs once in it. With a window, a frame that took less than a step waits for the rest, so the game runs at its real speed on a fast display; without one, no frame waits. After `stop`, the clock is as it was.
 
@@ -298,6 +298,19 @@ while !app.world().resource::<InputPlayer>().has_ended() {
 ```
 
 The same recording gives the same run when the game is the same: its levels, its systems and its bindings. A change of the game can make a recording miss, and then it is recorded again. A game that uses random numbers seeds them when the recording starts. Physics gives the same numbers only on processors of the same kind. On another kind a recording reaches the same steps of a level, which is what a playthrough test checks, not the same positions (REQ-INPUT-017, ADR-0031, "Processors of another kind").
+
+### When loading takes a different number of frames
+
+Use recording by game step ([REQ-INPUT-020](../requirements/input/REQ-INPUT-020.md)) when input must resume at the first playable frame of a level. Choose one of these for a run.
+
+- Record with `InputRecorder::start_with_loads()`. Take the recording with `stop()`.
+- Read it with `InputRecording::read_file(path)` and pass it to `InputPlayer::play_with_loads(recording)`. Ordinary playback refuses this format.
+
+Call `loads().request("camp")` on the recorder or player before the next step, even for an instant load. Keep the returned visit with that request. When every part of the level can accept input, call `loads().ready(&visit)`. For an error or Quit call `loads().fail(&visit, "cancelled")`. Check `loads().failure()` before checking for a successful end. An interrupted recording with a trailing wait cannot play.
+
+Keep updating the app. When `loads().loading_input()` gives `Some(reports)`, handle those reports in the loading view and skip gameplay updates. Fixed systems do not run on these frames. Spawn the same set of presentation objects in the same order for each visit, whatever the length of the wait. Insert any resources they need before the first wait. Losing focus or pressing the release key still frees the cursor. A key held from the menu must be released before pressing it in the level. A windowless runner feeds live reports through `InputGate::admit`. Sending game events directly bypasses the window gate.
+
+Version 2 saves the destination, visit number and next step for each wait ([ADR-0150](../decisions/ADR-0150-input-across-loads.md)).
 
 ## The fly camera
 

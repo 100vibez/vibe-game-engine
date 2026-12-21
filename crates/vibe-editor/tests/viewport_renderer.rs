@@ -348,3 +348,35 @@ fn vibe_editor_camera() -> (Vec3, Vec3) {
     let camera = session(&dir).camera.clone();
     (camera.position(), camera.target)
 }
+
+#[test]
+fn req_core_028_inspector_toggles_the_branch_in_the_next_viewport_picture() {
+    let dir = TempDir::new().expect("project");
+    let mut scene = SceneDocument::new("Power");
+    let parent = scene.spawn("Circuit").build();
+    scene.spawn("Lamp").parent(parent).mesh_cube().build();
+    let light = vibe_engine::renderer::PointLight::new(Vec3::ONE, 5.);
+    scene
+        .spawn("Bulb")
+        .parent(parent)
+        .position(0., 2., 0.)
+        .component("PointLight", &light)
+        .build();
+    let spare = scene
+        .spawn("Spare")
+        .parent(parent)
+        .position(1.5, 0., 0.)
+        .mesh_cube()
+        .build();
+    scene.get_entity_mut(spare).expect("spare").enabled = false;
+    let mut editor = shell(&dir, scene);
+    let mut view = Viewport::new();
+    let on = view.render(&mut editor);
+    assert!(editor.session.set_entity_enabled(parent, false));
+    let off = view.render(&mut editor);
+    assert!(differing(&on, &off) > 100);
+    assert!(editor.session.undo());
+    assert_same_picture(&view.render(&mut editor), &on);
+    assert!(editor.session.redo());
+    assert_same_picture(&view.render(&mut editor), &off);
+}

@@ -25,6 +25,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Points of the window and of the world | Each is turned into the other (REQ-RND-042) | `camera_view::*` |
 | Parent transforms | Meshes, cameras, positions and directions of lights | `camera_and_meshes::child_entities_follow_their_parent`, and unit tests in `render/extraction/` for cameras and lights |
 | Cube, plane, sphere, cylinder, capsule | | `camera_and_meshes::every_primitive_mesh_is_drawn` |
+| Thin glass | Tinted transmission through glTF parts, preserving emission (REQ-RND-081, ADR-0154) | `models::glass` |
 | glTF models | With the materials and textures of the file, or with the entity's material. The glow has the emissive strength of the file, in the units of its exporter (REQ-RND-059) | `models::*`, `camera_and_meshes::imported_gltf_mesh_is_drawn` |
 | Light in physical units | Lux, candela and cd/m². `CameraExposure` sets the exposure of the camera in EV100 (REQ-RND-047, ADR-0040) | `daylight::*` |
 | Directional lights | Up to 4 | `lighting::directional_light_…`, `lighting::four_directional_lights_add_up` (tests 3 plus a weak one) |
@@ -155,7 +156,6 @@ While the camera moves, the shadow maps of the sun are drawn again from time to 
 - Flicker has no measurement against a reference. Trails are measured in part: `vibe-reference motion` compares frames of a moving camera with the same view held still (#288). Otherwise only single cases are tested.
 - A scene that is too large for the grid of probes gets one 52.5 m wide, with a probe every 2.5 m, that stays around a camera in the scene and lies where the view comes down into the scene otherwise (ADR-0100). A view from high up at a slant shows more ground than it covers; cascades of coarser grids would cover the rest. A room inside such a scene can have a volume of probes (ADR-0119).
 - The air of aerial perspective is not shadowed (#770).
-- The glass of glTF models is opaque: transmission is not read (#820).
 - The highlights of normal maps miss limits A to D of their study (REQ-RND-057, #905).
 
 **Settings without effect**

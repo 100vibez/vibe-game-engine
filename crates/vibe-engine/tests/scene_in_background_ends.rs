@@ -386,3 +386,36 @@ fn req_scene_044_a_scene_shares_the_budget_with_the_parts_of_a_world() {
     let cell_and_camp: Vec<&[&str]> = cell.into_iter().chain(UNITS).collect();
     assert_eq!(then, sorted(&cell_and_camp));
 }
+
+#[test]
+fn req_scene_054_one_error_per_refused_reload() {
+    collect_the_log();
+    let (mut app, gate) = game(AT_ONCE);
+    let camp = load(&mut app);
+    assert!(until_settled(&mut app, camp).is_loaded());
+    let before = gate.reads().len();
+    let mut scenes = app.world_mut().resource_mut::<Scenes>();
+    assert!(scenes.remove_gradually(camp));
+    let refused = scenes.load_in_background(SceneSource::File(CAMP.into()));
+    frames(&mut app, 3);
+    assert!(state(&app, refused).is_failed());
+    assert_eq!(gate.reads().len(), before);
+    assert_eq!(errors_with("camp.vscene' is being removed").len(), 1);
+}
+
+#[test]
+fn req_scene_054_gradual_removal_refuses_a_background_read_without_cancelling_it() {
+    let (mut app, gate) = game(AT_ONCE);
+    gate.set(true);
+    let camp = load(&mut app);
+    app.update();
+    assert!(matches!(state(&app, camp), SceneState::Loading));
+    let accepted = app
+        .world_mut()
+        .resource_mut::<Scenes>()
+        .remove_gradually(camp);
+    gate.set(false);
+    assert!(!accepted);
+    assert!(until_settled(&mut app, camp).is_loaded());
+    assert_eq!(names(&mut app), after_units(5));
+}

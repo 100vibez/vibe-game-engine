@@ -1,5 +1,5 @@
 //! How large and how opaque a marker is drawn: by its distance from the camera, by how much of
-//! it the scene hides, and near the centre of the gizmo (REQ-EDITOR-157).
+//! it the scene hides (REQ-EDITOR-157).
 
 /// The radius of the disc at full size and medium icons, in points (REQ-EDITOR-147).
 pub(super) const RADIUS: f32 = 11.0;
@@ -17,8 +17,6 @@ const FADE_FROM: f32 = 35.0;
 const GONE_FROM: f32 = 70.0;
 /// How opaque a marker is where the scene hides it all.
 pub(super) const HIDDEN_OPACITY: f32 = 0.35;
-/// How opaque a marker is whose disc lies on the centre of the gizmo.
-pub(super) const UNDER_GIZMO_OPACITY: f32 = 0.4;
 /// The opacity under which a marker is neither drawn nor hit.
 pub(super) const INVISIBLE: f32 = 0.05;
 

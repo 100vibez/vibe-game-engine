@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging the pull request that adds this record is the maintainer's acceptance. Amended on 2026-12-15 (issue #809): Play builds with `cargo build` and starts the built program, and skips the run of the types when the program did not change; see the amendment below |
+| Status | Accepted on 2026-12-13: the pull request that added this record (#611) was merged, which this record named as the maintainer's acceptance. Amended on 2026-12-15 (issue #809): Play builds with `cargo build` and starts the built program, and skips the run of the types when the program did not change; see the amendment below |
 | Date | 2026-12-13 |
 | Serves | REQ-ASSET-022, REQ-ASSET-023, REQ-EDITOR-078 to REQ-EDITOR-081, REQ-EDITOR-230. Issue #608, line G8 of the plan of the demo game (`devlog/roadmap/demo-game.md`, tracker #558) |
 

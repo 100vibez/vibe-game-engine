@@ -5,11 +5,13 @@
 //! bodies, as in Half-Life 2 and Portal. It does not touch the player while it is carried.
 
 use vibe_engine::advanced::PhysicsWorld;
+use vibe_engine::ecs::EventWriter;
 use vibe_engine::physics::{CollisionGroups, QueryFilter};
 use vibe_engine::prelude::*;
 
 use crate::components::{Pickup, Player, PlayerState};
 use crate::player::PLAYER_GROUP;
+use crate::{power, Lever, LeverUsed};
 
 /// The highest speed, in metres per second, with which a carried body follows the view.
 const MAX_CARRY_SPEED: f32 = 12.0;
@@ -49,12 +51,15 @@ type Carriable<'a> = (
 );
 
 /// Does the use or the throw that a player asked for: drops or throws what it carries, or
-/// picks up the pickup that is in the view and in reach.
+/// uses the nearest lever or pickup in reach.
 pub(crate) fn use_things(
     physics: Res<PhysicsWorld>,
     mut players: Query<(Entity, &Player, &mut PlayerState, &Transform)>,
     views: Query<&Transform, (With<Camera>, Without<Player>, Without<Pickup>)>,
     mut pickups: Query<Carriable<'static>, Without<Player>>,
+    mut levers: Query<&mut Lever>,
+    places: Query<(&Transform, Option<&Parent>)>,
+    mut used: EventWriter<LeverUsed>,
 ) {
     for (entity, player, mut state, transform) in players.iter_mut() {
         let (wants_use, wants_throw) = (state.wants_use, state.wants_throw);
@@ -76,11 +81,19 @@ pub(crate) fn use_things(
         }
         let filter = QueryFilter::new().excluding(entity).without_sensors();
         let hit = physics.ray_cast_filtered(eye.origin, eye.direction, player.reach, true, &filter);
-        let Some(hit) = hit.filter(|hit| pickups.get(hit.entity).is_some()) else {
-            continue;
-        };
-        hold(&mut pickups, hit.entity);
-        state.carrying = Some(hit.entity);
+        let Some(hit) = hit else { continue };
+        if let Some(mut lever) = levers.get_mut(hit.entity) {
+            if !lever.powered {
+                lever.powered = true;
+                used.send(LeverUsed {
+                    entity: hit.entity,
+                    position: power::position(hit.entity, &places),
+                });
+            }
+        } else if pickups.get(hit.entity).is_some() {
+            hold(&mut pickups, hit.entity);
+            state.carrying = Some(hit.entity);
+        }
     }
 }
 

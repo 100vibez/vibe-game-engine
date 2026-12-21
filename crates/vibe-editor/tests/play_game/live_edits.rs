@@ -346,3 +346,49 @@ fn req_editor_266_redo_after_a_creation_reaches_the_game_for_the_same_id() {
     );
     assert!(session.stop());
 }
+
+#[test]
+fn req_editor_287_the_actions_reach_a_game_in_the_viewport() {
+    use crate::picture_sun::{click, environment, pair, picture, SET, TURN};
+    for (action, kind, key) in [
+        (SET, "DirectionalLight", "direction"),
+        (TURN, "Skybox", "rotation"),
+    ] {
+        let dir = TempDir::new().expect("folder");
+        let mut s = session_playing_with(&dir, Some(GAME));
+        let path = std::path::Path::new("Content/sun.hdr");
+        picture(&root_of(&s).join(path), &[(36., 24.)]);
+        pair(
+            s.active_document_mut().expect("scene"),
+            path,
+            30.,
+            Vec3::NEG_X,
+        );
+        let mut h = environment(play_in_viewport(s));
+        click(&mut h, action);
+        let s = &mut h.state_mut().session;
+        assert!(s.undo());
+        assert!(s.redo());
+        let edits = wait_for_edits(s, 3);
+        assert!(patch(&edits[0], kind).get(key).is_some());
+        assert_ne!(patch(&edits[0], kind), patch(&edits[1], kind));
+        assert_eq!(patch(&edits[0], kind), patch(&edits[2], kind));
+        assert!(s.stop());
+    }
+}
+
+#[test]
+fn req_editor_287_locked_scene_takes_priority() {
+    let dir = TempDir::new().expect("folder");
+    let mut s = session_playing_with(&dir, Some("program_that_plays"));
+    s.add_sun();
+    s.preferences.play.in_window = true;
+    // The Viewport stub exits without a channel. This windowless stub stays in Play.
+    assert!(s.play());
+    wait_until(&mut s, super::plays);
+    assert!(!s.scene_editable());
+    let mut h = crate::picture_sun::environment(s);
+    crate::picture_sun::unavailable(&h, "Scene editing is locked");
+    assert!(!h.state().session.scene_editable());
+    assert!(h.state_mut().session.stop());
+}

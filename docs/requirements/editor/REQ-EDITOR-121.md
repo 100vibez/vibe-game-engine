@@ -19,12 +19,12 @@ The fields of each section were placed by a grid of their own, so they started a
 
 ## Acceptance criteria
 
-1. The fields of every section start at one place. The column of names is 40% of the row, from 72 to 160 points, until the user drags its edge; then it has the width the user set in every section, and leaves the fields at least 90 points.
+1. The fields of every section start at one place. The column of names is 40% of the row, from 72 to 160 points, until the user drags its edge; then it has the width the user set in every section, and leaves the fields at least 90 points, including the unit column and its gap.
 2. A name that does not fit is cut with an ellipsis, and shown whole in its tooltip.
 3. A vector (the transform, a field that the type calls a vector, a list of two to four numbers) is one row of number fields of one width, each with the letter of its axis (X, Y, Z in the axis colours, W) on a strip at its left. Dragging the strip drags the number.
 4. A colour is one row: a swatch that opens a picker, then its parts as number fields.
 5. Dragging the name of a row whose value is a number drags the number, as a drag on its field: one undo step. A whole number stays whole.
-6. A unit of the field (REQ-EDITOR-088) is at the end of the row, unless the name says it already ("EV100").
+6. Units (REQ-EDITOR-088) start in a fixed column after the number fields. Single numbers leave this column blank if they have no unit or the name already includes it (“EV100”). Unitless vectors, lists and colours keep the full width (REQ-EDITOR-281).
 7. A value with fields of its own (the look of a text, the projection of a camera) is a row with its name and then a row for each field, indented.
 8. Number fields are inset like text fields; drop-downs have the caret icon; check boxes are drawn in the colours of the theme; an asset field shows the icon of its kind and the name of the file, with the path in its tooltip.
 9. No field reaches out of the pane; in a narrow pane the numbers of a vector or a colour take the small type.

@@ -9,6 +9,7 @@ mod support;
 #[path = "assets/main.rs"]
 mod assets;
 mod autosave;
+mod autosave_rounds;
 mod build_again;
 mod build_game;
 mod console;
@@ -19,6 +20,7 @@ mod file_menu;
 mod game_components;
 #[path = "hierarchy/main.rs"]
 mod hierarchy;
+mod import_progress;
 #[path = "inspector/main.rs"]
 mod inspector;
 mod inspector_components;
@@ -29,6 +31,7 @@ mod model_thumbnails;
 mod new_project_game;
 mod new_scene;
 mod notifications;
+mod picture_sun;
 #[path = "play_game/main.rs"]
 mod play_game;
 mod play_guidance;

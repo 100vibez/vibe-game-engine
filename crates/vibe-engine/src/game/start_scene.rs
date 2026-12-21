@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use super::{Game, SceneSource};
+use super::{Game, SceneSource, Start};
 use crate::scene::SceneDocument;
 
 /// The environment variable that names a scene file which the game opens in place of its
@@ -36,7 +36,7 @@ impl Game {
             Ok(document) => SceneSource::Document(document),
             Err(_) => SceneSource::File(path),
         };
-        self.initial_scene = Some(source);
+        self.start = Some(Start::Scene(source));
     }
 }
 
@@ -92,6 +92,28 @@ mod tests {
         let game = Game::new().scene_pack(dir.join("none.vpack"), dir.join("none.vidx"));
         let value = Some(played.into_os_string());
         assert_eq!(started_scene(game, value), "Played");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// REQ-SCENE-053, criterion 7: with the scene of the editor, a game that names a world
+    /// starts on that scene and opens no world.
+    #[test]
+    fn req_scene_053_the_scene_of_the_editor_opens_no_world() {
+        let dir = std::env::temp_dir().join(format!("vibe-start-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("a folder");
+        let played = scene_file(&dir, "Played");
+        let mut game = Game::new().world("worlds/town.vscene");
+        game.start_scene_from(Some(played.into_os_string()));
+        let mut app = game.into_app();
+        app.update();
+
+        let worlds = app.world().resource::<crate::Worlds>();
+        assert_eq!(worlds.initial(), None);
+        let scene = app
+            .world()
+            .get_resource::<SceneDocument>()
+            .expect("a scene");
+        assert_eq!(scene.name, "Played");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

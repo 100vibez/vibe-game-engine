@@ -301,7 +301,7 @@ fn save_and_close(session: &mut EditorSession, file: &std::path::Path) {
 }
 
 /// REQ-EDITOR-170, criterion 3: a scene opened from a file is seen from its active camera;
-/// one without a camera, one already open and a switch to another scene leave the camera.
+/// a first visit without a camera starts at home and open tabs keep their own view.
 #[test]
 fn req_editor_170_an_opened_scene_is_seen_from_its_camera() {
     let dir = TempDir::new().expect("temp dir");
@@ -317,6 +317,7 @@ fn req_editor_170_an_opened_scene_is_seen_from_its_camera() {
     session.new_scene();
 
     session.camera.orbit(-20.0, 10.0, 0.01);
+    let original = session.camera.position();
     assert!(session.open_scene(&day));
     let forward = (CAMERA_TARGET - CAMERA_POSITION).normalize();
     assert!(session.camera.eye().abs_diff_eq(CAMERA_POSITION, 1e-4));
@@ -325,12 +326,16 @@ fn req_editor_170_an_opened_scene_is_seen_from_its_camera() {
     session.camera.orbit(-20.0, 10.0, 0.01);
     let moved = session.camera.position();
     assert!(session.open_scene(&empty));
-    assert_eq!(session.camera.position(), moved, "a scene without a camera");
+    assert_eq!(
+        session.camera.position(),
+        OrbitCamera::default().position(),
+        "a scene without a camera"
+    );
     assert!(session.open_scene(&day));
     assert_eq!(session.camera.position(), moved, "a scene already open");
     let other = session.scenes.iter().next().expect("a scene").tab_id();
     assert!(session.activate_scene(other));
-    assert_eq!(session.camera.position(), moved, "a switch of scene");
+    assert_eq!(session.camera.position(), original, "a switch of scene");
 }
 
 /// REQ-EDITOR-170, criterion 4: the viewport shows a new scene with its sky above the horizon,
