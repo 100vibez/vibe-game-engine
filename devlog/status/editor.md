@@ -90,7 +90,6 @@ Every requirement names its tests. The check of #471 found criteria without a te
 | Item | Issue | Waits for |
 |---|---|---|
 | The game in the Viewport with shared textures on Windows (DirectX 12) and Linux (Vulkan); there the frames go through shared memory | #861 | |
-| The editor's free camera in the game's picture during Play | #1008 | |
 | The values of the running game shown in the Inspector, with a command that keeps them in the scene | none on purpose | A study of its own (ADR-0115, option 6) |
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |

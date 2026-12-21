@@ -21,7 +21,7 @@ A game that holds the pointer and takes every key would otherwise leave the user
 
 1. Play gives the input to the game.
 2. While the game has the input, the release shortcut gives it back to the editor. Its completing press reaches neither the game nor the editor’s shortcuts. The keys and buttons that the game was told are down are sent as released first, and the game is told that it lost the focus.
-3. The release keys are read from `play.release_keys` of the preferences, written as `Shift+F1` or `Ctrl+Alt+G`; keys that cannot be read are Shift+F1. F1 without Shift goes to the game.
+3. The release keys are read from `play.release_keys` of the preferences, written as `Shift+F1` or `Ctrl+Alt+G`; keys that cannot be read are Shift+F1. F1 without Shift goes to the game. The Play camera keys (`play.camera_keys`, Shift+F2 by default) must differ from the release keys (REQ-EDITOR-295).
 4. A press outside the picture gives input back to the editor, which receives the press. This includes any mouse button in the strip. The gesture cannot give input straight back to the game, even if released on the button or picture.
 5. The editor's window losing the focus gives the input back; a loss and a return of the focus in one frame, as a new window has, do not.
 6. With editor input, presses in the picture belong to the editor. Only a fresh release shortcut or button activation under [REQ-EDITOR-278](REQ-EDITOR-278.md) criteria 4–5 returns input to the game. Activate with a primary click begun and completed on the button or a fresh Space or Enter press while it has focus. Handoff keys reach neither side as commands. Tell the game it has focus without sending the shortcut modifiers.

@@ -198,7 +198,12 @@ impl EditorSession {
             (None, Some(name)) => self.shapes.picture_size(name, &folder),
             _ => None,
         };
-        let view = self.camera.view_matrix();
+        let view = match self.game_camera() {
+            Some((lens, _)) => {
+                Mat4::from_rotation_translation(lens.rotation(), lens.position()).inverse()
+            }
+            None => self.camera.view_matrix(),
+        };
         SpriteRect::new(sprite, (&entity.place, &view), picture)
     }
 
@@ -212,7 +217,13 @@ impl EditorSession {
         let selected: Vec<_> = self
             .selection()
             .iter()
-            .filter_map(|&id| mesh_and_place(document, id))
+            .filter_map(|&id| {
+                let (mesh, mut visible) = mesh_and_place(document, id)?;
+                if self.game_in_viewport() {
+                    visible.place = self.game_place(id)?.place;
+                }
+                Some((mesh, visible))
+            })
             .collect();
         let folder = self.asset_folder();
         let sphere = |(source, visible): (Option<MeshSource>, Visible)| {

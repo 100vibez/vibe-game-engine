@@ -92,12 +92,24 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// leave out, or not read; version 6 added [`ToGame::Restart`] (step 4), which a game of
 /// version 5 cannot read; version 7 added [`ToGame::AssetChanged`] (step 5); version 8 added
 /// [`ToGame::Watch`], [`ToGame::AskPlaces`], [`ToEditor::Places`] and the [`FrameView`] of each
-/// [`ToEditor::Frame`] (ADR-0130), which a game of version 7 would not send.
-pub const CHANNEL_VERSION: u32 = 8;
+/// [`ToEditor::Frame`] (ADR-0130), which a game of version 7 would not send. Version 9
+/// adds [`ToGame::Camera`] and tags each frame with the camera request (ADR-0151).
+pub const CHANNEL_VERSION: u32 = 9;
+
+/// The camera for drawing in the Viewport, independent of the game's world (ADR-0151).
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct CameraRequest {
+    /// Number of this change during Play. Zero is the initial game camera.
+    pub serial: u64,
+    /// World pose and lens, or the game's own view when absent.
+    pub editor: Option<(Mat4, vibe_renderer::Projection)>,
+}
 
 /// A message from the editor to the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ToGame {
+    /// Use this camera for frames started after this message.
+    Camera(CameraRequest),
     /// The size of the Viewport, in pixels of the display, and how many pixels of the display
     /// make a point of the editor's interface. The game draws at this size.
     Size {
@@ -189,8 +201,11 @@ pub struct Placed {
 /// What the editor needs of a frame of the game to draw its tools over it (ADR-0130).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FrameView {
-    /// How the camera of the game showed the world in the frame, in pixels of the frame;
-    /// `None` when no camera of the game was active.
+    /// The request in effect when drawing started, even if the frame arrived later.
+    pub camera_serial: u64,
+    /// Whether this frame was drawn with the editor's camera.
+    pub editor_camera: bool,
+    /// The drawn view in frame pixels, absent without either camera.
     pub camera: Option<CameraView>,
     /// Where the entities that the editor watches ([`ToGame::Watch`]) are drawn, of those
     /// that the game has.

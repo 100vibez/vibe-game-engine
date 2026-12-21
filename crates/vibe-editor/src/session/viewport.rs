@@ -229,15 +229,24 @@ impl EditorSession {
         let Some((centre, radius)) = enclosing_sphere(&self.selected_spheres()) else {
             return false;
         };
-        let fit = radius / (self.camera.fov / 2.0).sin();
+        let camera = if self.game_in_viewport() {
+            let Some(camera) = self.play_camera_mut() else {
+                return false;
+            };
+            camera
+        } else {
+            &mut self.camera
+        };
+        let fit = radius / (camera.fov / 2.0).sin();
         let (nearest, farthest) = CAMERA_DISTANCE_RANGE;
         // The camera of the 2D mode keeps its focus on the plane Z = 0 (REQ-EDITOR-148).
-        let depth = self.camera.target.z;
-        self.camera.focus_on(centre);
-        if self.camera.two_d {
-            self.camera.target.z = depth;
+        let depth = camera.target.z;
+        camera.focus_on(centre);
+        if camera.two_d {
+            camera.target.z = depth;
         }
-        self.camera.distance = (fit * FOCUS_MARGIN).clamp(nearest, farthest);
+        camera.distance = (fit * FOCUS_MARGIN).clamp(nearest, farthest);
+        self.send_play_camera();
         true
     }
 

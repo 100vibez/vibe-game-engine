@@ -33,6 +33,7 @@ mod opening;
 mod outline;
 mod picture;
 mod play;
+mod play_camera;
 mod project;
 mod rendering;
 mod save;

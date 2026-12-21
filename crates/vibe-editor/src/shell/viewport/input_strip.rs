@@ -170,7 +170,18 @@ impl Strip {
         } else {
             (button_id(), Sense::click(), Role::Button)
         };
-        let name = self.words.name(self.rows, game);
+        let owner = self.words.name(self.rows, game);
+        let keys = session
+            .preferences
+            .play
+            .camera_shortcut()
+            .format(&egui::ModifierNames::NAMES, false);
+        let camera = if session.shows_editor_camera() {
+            "Editor camera"
+        } else {
+            "Game camera"
+        };
+        let name = format!("{owner}. {camera} {keys}");
         let response = ui.interact(self.target, id, sense);
         response.widget_info(|| WidgetInfo::labeled(role, true, &name));
         let hot = !game && response.hovered();
@@ -189,10 +200,53 @@ impl Strip {
                 egui::StrokeKind::Inside,
             );
         }
+        self.camera_button(ui, session, &format!("{camera} {keys}"), &keys);
         if game {
             response.on_hover_text(name);
         } else {
             activate(response, session, name);
+        }
+    }
+
+    // Keep the input target centred. Budget for either name before showing the switch.
+    fn camera_button(&self, ui: &mut Ui, session: &mut EditorSession, label: &str, keys: &str) {
+        let font = FontId::proportional(theme::SMALL_SIZE);
+        let text = |s: &str| {
+            ui.painter()
+                .layout_no_wrap(s.into(), font.clone(), TEXT_PRIMARY)
+        };
+        let width = ["Game", "Editor"]
+            .map(|who| text(&format!("{who} camera {keys}")).size().x)
+            .into_iter()
+            .fold(0., f32::max)
+            + 2. * PADDING;
+        let left = self.target.right() + SPACE_6;
+        let id = button_id().with("camera");
+        if left + width > self.panel.right() || self.rows != CHOICES[0] {
+            if ui.memory(|m| m.has_focus(id)) {
+                ui.memory_mut(|m| m.request_focus(button_id()));
+            }
+            return;
+        }
+        let rect = Rect::from_min_size(pos2(left, self.panel.top()), vec2(width, ROW_HEIGHT));
+        let enabled = !session.game_has_input();
+        let sense = if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let response = ui.interact(rect, id, sense);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
+        let p = ui.painter_at(rect);
+        let hot = enabled && response.hovered();
+        p.rect_filled(rect, RADIUS_MENU, if hot { BG_HOVER } else { SCRIM });
+        let galley = text(label);
+        p.galley(rect.center() - galley.size() / 2., galley, TEXT_PRIMARY);
+        if response.has_focus() {
+            p.rect_stroke(rect, RADIUS_MENU, (2., ACCENT), egui::StrokeKind::Inside);
+        }
+        if enabled && activated(&response) {
+            session.switch_play_camera();
         }
     }
 
@@ -267,14 +321,18 @@ fn repeated(event: &egui::Event) -> bool {
     )
 }
 
-fn activate(response: egui::Response, session: &mut EditorSession, name: String) {
-    let click = super::primary_click(&response);
+fn activated(response: &egui::Response) -> bool {
+    let click = super::primary_click(response);
     let command = response.clicked()
         && !response.clicked_by(egui::PointerButton::Primary)
         && !response
             .ctx
             .input(|input| input.events.iter().any(repeated));
-    if click || command {
+    click || command
+}
+
+fn activate(response: egui::Response, session: &mut EditorSession, name: String) {
+    if activated(&response) {
         response.surrender_focus();
         session.set_game_input(true);
     }
