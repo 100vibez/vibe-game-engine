@@ -35,6 +35,7 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `scene(path)` | Load the scene from a file when the game starts |
 | `scene_embedded(json)` | Parse the scene from a `&'static str`, for example from `include_str!` |
 | `scene_document(document)` | Use a `SceneDocument` built in code |
+| `world(path)` | Start with a world, opened from the first frame on. See [A world that is loaded in parts](#a-world-that-is-loaded-in-parts) |
 | `project(project)` | Start on a project made in the editor: its start scene, its folder as the asset root, its name as the title. See [A game on a project](#a-game-on-a-project) |
 | `scene_pack(pack, index)` | Read every scene that is named by a path from a pack of runtime scenes. See [Scenes from a pack](#scenes-from-a-pack) |
 | `scene_pack_bytes(pack, index)` | The same, for a pack that is in memory |
@@ -51,7 +52,7 @@ This is the `game-from-scene` example. Run it from the root of the repository wi
 | `build_packs(folder)` | Write the packs of the project of the game into a folder: every scene of its content folders, built with the game's component types, and every asset that they name. See [A build of a project](#a-build-of-a-project) |
 | `into_app()` | Put the game together and return its `App`, without opening a window |
 
-The builder settings return `Game` so you can chain them. The last call that selects a scene wins. This includes `project` when it supplies a startup scene. Without a starting scene the window opens empty. Use `into_app` to take the assembled app or `run` to start the window loop.
+The builder settings return `Game` so you can chain them. The last call that selects a scene or a world wins. This includes `project` when it supplies a startup scene. Without a starting scene the window opens empty. Use `into_app` to take the assembled app or `run` to start the window loop.
 
 A file path is relative to the working directory, not to the executable. The files that the scene names, such as models and textures, are read against the [asset root](../rendering/basics.md#where-files-are-read-from).
 
@@ -196,6 +197,7 @@ fn start(mut worlds: ResMut<Worlds>, mut commands: Commands) {
 }
 ```
 
+- A game that starts with a world names it in `Game` instead: `Game::new().world("worlds/town.vscene")`. Its request is `Worlds::initial()`. Every startup system finds it waiting and no entity of it, with a pack and without one, and the engine opens it from the first frame on, as if the first startup system had opened it. A startup system can spawn the load points. A world that cannot be opened is the resource `InitialSceneError`, as a first scene that fails is ([REQ-SCENE-053](../requirements/scene/REQ-SCENE-053.md)). A game that starts with a world has no initial scene. With the scene of Play in the editor (`VIBE_START_SCENE`), the game starts on that scene and opens no world.
 - An open world has its always loaded part in the running world, and the cells that are near a load point. `Worlds::state` says what became of the request, and `Worlds::cells` what is loaded.
 - The always loaded part has what the place of an entity does not decide: an entity with the component `"AlwaysLoaded": {}` in the scene, with everything under it; an entity with a `DirectionalLight` or a `Skybox`; an entity that carries a setting of the scene, such as `AmbientLight`; and an entity that is too large for the grid. A component type of the game does as a `DirectionalLight` does when the game says so: `Game::always_loaded_component::<Weather>()`.
 - An entity with the component `"InLayer": { "name": "after the fire" }` in the scene belongs to that layer, with everything under it. The content of a layer has a place and is built into cells of its own. A layer is off until the game turns it on: `worlds.turn_layer_on(world, "after the fire")`, with the request that `open` gave, and `turn_layer_off`. `Worlds::open_with_layers` opens a world with layers on from the start. While a layer is on, its content is loaded and removed with the cells, and `Worlds::layer` says whether it is loaded. A layer that is turned off is gone before the systems of the next frame run.
