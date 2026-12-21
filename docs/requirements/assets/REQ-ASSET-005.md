@@ -40,7 +40,7 @@ Until REQ-ASSET-009 is done, the loading system waits for the file, so a game se
 
 ### As built (issue #383)
 
-The stores are three resources of the type `Assets<T>` of `vibe-assets`: `Assets<GltfScene>` for models, `Assets<EncodedImage>` for the pictures of materials and `Assets<HdrImage>` for sky pictures. `load_state` answers for a handle, and `get` gives the data while the state is `Loaded`. `AssetPlugin` adds them.
+The stores are three resources of the type `Assets<T>` of `vibe-assets`: `Assets<Model>` for models, `Assets<EncodedImage>` for the pictures of materials and `Assets<HdrImage>` for sky pictures. `load_state` answers for a handle, and `get` gives the data while the state is `Loaded`. `AssetPlugin` adds them.
 
 - **A model** is kept as its file describes it: meshes, materials, and the pictures that are inside the file.
 - **A picture of a material** is kept as `EncodedImage`: the bytes of its file and its size, which is read from the head of the file. The pixels are not decoded into the store. The renderer makes a compressed texture from the bytes, and finds one that it made in an earlier run by the bytes, without decoding. Decoded pixels in the store would need about four bytes for each pixel for as long as the asset lives, and would decode every picture at every start.

@@ -148,8 +148,10 @@ Game::new()
 
 - The game names its assets as before, by their paths against the asset root. No component and no scene changes.
 - No file under the root is opened. A name that the pack does not have is an asset that failed; the file is not read in its place.
-- A file that a model names as a file of its own has to be in the list too.
-- `vibe_engine::assets_of_scenes` makes the list from scenes: every model, picture, sky picture, font and sound that their entities name, with the files of each model. `SceneAssets::build_pack_files` then writes the pack, and takes a second list for the assets that only code names.
+- A model is written into the pack in the form of the engine, under the name of its source file ([REQ-ASSET-018](../requirements/assets/REQ-ASSET-018.md)). The game reads that form and does not read the glTF file. The buffers of the model are inside the form. A picture that a material of the model shows as a file of its own stays an asset of its own and has to be in the list too, once for all the models that show it.
+- What a model file has and the form does not carry, such as animations or cameras, is in `AssetPackReport::left_out`, by model.
+- A game refuses a model whose form is of another version of the engine, with an error that says to build the pack again.
+- `vibe_engine::assets_of_scenes` makes the list from scenes: every model, picture, sky picture, font and sound that their entities name, with the pictures of each model. `SceneAssets::build_pack_files` then writes the pack, and takes a second list for the assets that only code names.
 - `Game::asset_pack_bytes` takes the pack and its index from memory.
 - A scene file is not read from the pack.
 - The resource `AssetNames` gives the handle of a name without an entity, and the name of a handle.
