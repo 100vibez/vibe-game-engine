@@ -283,7 +283,7 @@ cargo nextest run --all-features --profile pr --lib --test editor \
   --test runtime_spawn --test repository_scenes --test surface_assets \
   --test vsound_assets --test screen_text_scene --test ui_scene --test world_text_scene \
   --test voice_limit --test vsound --test fonts \
-  --test archive --test ending --test fetched_content --test fixed_view --test levels \
+  --test archive --test ending --test fixed_view --test levels \
   --test pictures --test pieces --test routes --test start --test tower_route
 ```
 
