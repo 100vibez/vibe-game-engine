@@ -124,8 +124,8 @@ picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
 
 A change takes longer by what the player saw settle before. In the demo, from the request to
 the first picture, on a computer with Linux and a release build at 640 by 360 and 60 frames per
-second: Courtyard 0.10 s before and 0.52 s after, Tower 0.08 s and 0.22 s, Archive 0.10 s and
-0.55 s. The parts in the Courtyard: 0.14 s of copies, 0.16 s until the rays have the scene and
+second: Courtyard 0.10 s before and 0.52 s after, Tower 0.08 s and 0.23 s, Archive 0.10 s and
+0.52 s. The parts in the Courtyard: 0.14 s of copies, 0.16 s until the rays have the scene and
 the first rounds are measured, 0.09 s for the other rounds. The first picture then differs from
 the settled one by 1.6, 1.4 and 4.6 %.
 
