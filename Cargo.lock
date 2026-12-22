@@ -2035,6 +2035,7 @@ dependencies = [
  "env_logger",
  "glam 0.33.12",
  "vibe-engine",
+ "wgpu",
 ]
 
 [[package]]

@@ -8,6 +8,7 @@ description = "Carry the last sun through a stopped planetarium"
 
 [dependencies]
 glam.workspace = true
+wgpu.workspace = true
 vibe-engine = { path = "../../crates/vibe-engine" }
 env_logger = "0.11"
 
