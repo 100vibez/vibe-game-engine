@@ -224,8 +224,6 @@ fn req_audio_024_the_models_keep_their_character() {
     let StepsDescription::Board(wood) = named("wood") else {
         panic!("wood is a board");
     };
-    let creaks = (1..=200).filter(|seed| creaked(&wood, *seed)).count();
-    assert!((40..=80).contains(&creaks), "{creaks} of 200 creak");
     for (gap, seed) in [(0.085, 1), (0.105, 2), (0.125, 3)] {
         let start = toe_modes_start(&wood, gap, seed);
         let at = (gap * RATE as f32) as usize;
@@ -252,14 +250,34 @@ fn toe_modes_start(wood: &BoardSteps, gap: f32, seed: u64) -> usize {
         .expect("the toe sounds")
 }
 
-/// Whether the step of `seed` on the board creaks.
-fn creaked(wood: &BoardSteps, seed: u64) -> bool {
-    let with = StepsDescription::Board(wood.clone()).render(step(1.0, GAP, seed), RATE);
-    let without = BoardSteps {
-        creak_level: 0.0,
-        ..wood.clone()
+/// Apart from the other models, because its 200 steps take most of the time of criterion 4.
+#[test]
+fn req_audio_024_three_in_ten_steps_on_wood_creak() {
+    let StepsDescription::Board(wood) = named("wood") else {
+        panic!("wood is a board");
     };
-    with != StepsDescription::Board(without).render(step(1.0, GAP, seed), RATE)
+    let creak = creak_alone(&wood);
+    let creaks = (1..=200)
+        .filter(|seed| {
+            let samples = creak.render(step(1.0, GAP, *seed), RATE);
+            samples.iter().any(|s| *s != 0.0)
+        })
+        .count();
+    assert!((40..=80).contains(&creaks), "{creaks} of 200 creak");
+}
+
+/// The creak of the steps on the board alone: they strike at no speed and do not scuff, so
+/// a step without a creak is silent. The modes, silent too, are damped the most, so that they
+/// are not computed for long; their number stays, and with it the numbers drawn from the seed
+/// before the creak.
+fn creak_alone(wood: &BoardSteps) -> StepsDescription {
+    StepsDescription::Board(BoardSteps {
+        heel: [0.0, 0.0],
+        toe: [0.0, 0.0],
+        scuff_level: 0.0,
+        damping: 1000.0,
+        ..wood.clone()
+    })
 }
 
 #[test]

@@ -103,7 +103,7 @@ The tests render each step alone at 48 kHz without a sound device, over its whol
 | 1 | `req_audio_024_a_step_gives_the_same_samples_and_another_seed_others` |
 | 2 | `req_audio_024_the_force_has_a_heel_and_a_toe_after_the_gap` |
 | 3 | `req_audio_024_a_harder_step_is_louder` |
-| 4 | `req_audio_024_the_models_keep_their_character` |
+| 4 | `req_audio_024_the_models_keep_their_character`; the creaks in `req_audio_024_three_in_ten_steps_on_wood_creak` |
 | 5 | `req_audio_024_a_step_ends` |
 | 6 | `req_audio_024_the_shipped_steps_stay_below_full_scale` |
 | 7 | `req_audio_024_a_surface_file_describes_its_steps` |
