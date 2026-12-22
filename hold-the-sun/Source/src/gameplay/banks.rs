@@ -9,7 +9,7 @@ pub(super) struct Banks {
 
 impl Banks {
     pub(super) fn new(near: Transform, far: Transform, floors: Vec<Transform>) -> Self {
-        Self { near, far, floors }
+        Self { floors, near, far }
     }
     fn near_lip(&self) -> f32 {
         self.near.position.z - self.near.scale.z * 0.5

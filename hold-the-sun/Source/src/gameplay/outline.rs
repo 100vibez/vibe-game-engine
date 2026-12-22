@@ -1,6 +1,8 @@
 //! The far end closes when it lands. A stroke travels down the edges on arrival or capture.
-use super::*;
-use crate::projection::Path;
+use crate::projection::{Path, Receiver};
+use vibe_engine::prelude::{
+    Entity, GlobalTransform, Material, Mesh, Quat, Transform, Vec2, Vec3, World,
+};
 
 #[derive(Default)]
 pub(super) struct Outline {
