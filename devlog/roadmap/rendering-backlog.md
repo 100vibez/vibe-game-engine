@@ -86,7 +86,7 @@ All other rendering requirements are verified: every criterion has a test.
 | REQ-RND-017, cheaper ambient occlusion | Implemented | 1.4 ms in Sponza, where 1.2 ms is allowed. The limit stays |
 | REQ-RND-019, comparison with a path tracer | Implemented | Criteria 5 and 9 in part: only light and occlusion are compared, and flicker is not |
 | REQ-RND-025, compressed textures | Implemented | Criteria 6, 8 and 9 are not met on every machine |
-| REQ-RND-027, rays on the GPU | Proposed | Nothing built. Waits for ADR-0009 |
+| REQ-RND-027, rays on the GPU | Proposed | Standalone checked hardware and compute foundation (ADR-0170, #1260); raster integration, full-scene timing and parity of base probes remain |
 | REQ-RND-047 to 049, light units, a sky lit by its sun, a picture of the sky set by its illuminance | Implemented | Each criterion names a test or a review. The status was not moved to `Verified` |
 | REQ-RND-057, highlights of normal maps | Implemented | Limits A to D of the study are missed with the way that was built (ADR-0098). The study is repeated (#905) |
 | REQ-RND-059, the glow of a model file | Implemented | Criterion 6 was inspected again with the original glass under REQ-RND-081 (#820) |
