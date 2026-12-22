@@ -137,5 +137,9 @@ fn the_recording_ends_the_same_each_time() {
     assert_eq!(play_the_recording(), play_the_recording());
 }
 
+#[path = "playthrough/program.rs"]
+mod program;
+#[path = "playthrough/route.rs"]
+mod route;
 #[path = "playthrough/whole_game.rs"]
 mod whole_game;
