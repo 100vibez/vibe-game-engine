@@ -169,12 +169,12 @@ fn req_scene_045_the_wait_for_copies_and_for_light_ends() {
     until_held(&mut app, two);
     let since = app.world().resource::<HeldScene>().since;
     say(&mut app, &["crate.glb"], Some(ROUNDS));
-    go_on_at(app.world_mut(), since + COPIES_WITHIN - FRAME);
+    go_on_at(app.world_mut(), since + COPIES_WITHIN.saturating_sub(FRAME));
     assert!(!state(&app, two).is_loaded(), "a copy is missing");
     say(&mut app, &[], Some(0));
-    let copied = since + COPIES_WITHIN - FRAME;
+    let copied = since + COPIES_WITHIN.saturating_sub(FRAME);
     go_on_at(app.world_mut(), copied);
-    go_on_at(app.world_mut(), copied + LIGHT_WITHIN - FRAME);
+    go_on_at(app.world_mut(), copied + LIGHT_WITHIN.saturating_sub(FRAME));
     assert!(
         !state(&app, two).is_loaded(),
         "the light has a limit of its own"

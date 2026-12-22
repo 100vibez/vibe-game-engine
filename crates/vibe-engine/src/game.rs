@@ -377,7 +377,7 @@ impl Game {
                 .after(WindowInput)
                 .before(crate::ui::MenuControls),
         );
-        let quieten = world_system(crate::open_worlds::quieten).before(vibe_audio::AudioSystems);
+        let quieten = crate::open_worlds::quieten.before(vibe_audio::AudioSystems);
         self.app.add_system_in(Phase::Derive, quieten);
 
         // Set up render graph-based rendering

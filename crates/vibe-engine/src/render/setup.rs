@@ -163,15 +163,8 @@ struct FrameWork {
 /// Renders a frame using the render graph pipeline.
 fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     let pipeline_config = world.get_resource::<RenderConfigResource>().cloned();
-    // The view that the camera draws in this frame, with the configuration of this frame.
-    let size = {
-        let Some(state) = world.get_resource::<RenderState>() else {
-            return;
-        };
-        let config = pipeline_config
-            .as_ref()
-            .map_or(&state.pipeline_config, |c| &c.0);
-        view_size(config, state.dimensions())
+    let Some(size) = size_of_view(world, pipeline_config.as_ref()) else {
+        return;
     };
     let (slot, handed) = match editor_frame(world) {
         Ok(handed) => handed.unzip(),
@@ -208,6 +201,14 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     if outcome.captured == Some(true) {
         note_captured(world);
     }
+}
+
+/// The size of the view that the camera draws in this frame, with the configuration of this
+/// frame. `None` without a renderer.
+fn size_of_view(world: &World, config: Option<&RenderConfigResource>) -> Option<(u32, u32)> {
+    let state = world.get_resource::<RenderState>()?;
+    let config = config.map_or(&state.pipeline_config, |config| &config.0);
+    Some(view_size(config, state.dimensions()))
 }
 
 /// Notes the view of the camera of this frame in the trace.

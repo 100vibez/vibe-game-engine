@@ -9,7 +9,7 @@
 use std::time::{Duration, Instant};
 
 use vibe_audio::{AudioSource, RainSound, SoundWaits, WindSound};
-use vibe_core::ecs::{Entity, OptionalRes, ResMut, With, Without, World};
+use vibe_core::ecs::{Commands, Entity, OptionalRes, Query, ResMut, With, Without, World};
 use vibe_core::hold_time;
 use vibe_input::{Keyboard, Mouse, Touches};
 
@@ -129,24 +129,23 @@ pub(super) fn begin(world: &mut World, request: SceneRequest) {
 
 /// Lets the sounds of a scene that nobody sees yet wait, also one that a system gave an entity
 /// of it in this frame. Runs in every frame before the systems of sound.
-pub(crate) fn quieten(world: &mut World) {
-    if !world.contains_resource::<HeldScene>() {
+pub(crate) fn quieten(
+    held: OptionalRes<HeldScene>,
+    sources: Query<Entity, Unheard<AudioSource>>,
+    rain: Query<Entity, Unheard<RainSound>>,
+    wind: Query<Entity, Unheard<WindSound>>,
+    mut commands: Commands,
+) {
+    if held.get().is_none() {
         return;
     }
-    let mut query = world.query_filtered::<(
-        Entity,
-        Option<&AudioSource>,
-        Option<&RainSound>,
-        Option<&WindSound>,
-    ), (With<Staged>, Without<SoundWaits>)>();
-    let sounds = query
-        .iter(world)
-        .filter(|(_, source, rain, wind)| source.is_some() || rain.is_some() || wind.is_some());
-    let sounds: Vec<Entity> = sounds.map(|(entity, ..)| entity).collect();
-    for entity in sounds {
-        world.insert(entity, SoundWaits);
+    for entity in sources.iter().chain(rain.iter()).chain(wind.iter()) {
+        commands.insert(entity, SoundWaits);
     }
 }
+
+/// An entity of a scene that nobody sees yet, with a sound `S` that does not wait.
+type Unheard<S> = (With<S>, With<Staged>, Without<SoundWaits>);
 
 /// Takes the input of a frame whose scene nobody sees, after the menus used theirs: the player
 /// of the new scene does nothing before they see it.
