@@ -108,7 +108,8 @@ fn percentile(values: &mut [f64], fraction: f64) -> f64 {
 fn req_editor_291_cargo_play_and_shared_frame_timings() {
     let workspace = workspace();
     let (_temp, mut session) = demo_session(&workspace);
-    let (_, _, device, queue) = crate::support::viewport::gpu();
+    let (_, adapter, device, queue) = crate::support::viewport::gpu();
+    eprintln!("Default editor adapter: {:?}", adapter.get_info());
     let gpu = (&device, &queue);
     if std::env::var_os("VGE_MEASURE_VULKAN_FRAMES").is_none() {
         session.set_game_gpu(FrameGpu::of(&device));

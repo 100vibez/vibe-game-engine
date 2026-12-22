@@ -101,49 +101,83 @@ fn req_core_029_another_backend_uses_the_file_store() {
     eprintln!("fallback only: OpenGL game");
 }
 
-#[test]
-fn req_core_029_software_vulkan_game_beside_hardware_editor_uses_file() {
+fn vulkan_adapters() -> Vec<wgpu::Adapter> {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::VULKAN,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
     });
-    let adapters = pollster::block_on(instance.enumerate_adapters(wgpu::Backends::VULKAN));
-    let hardware = adapters.iter().find(|adapter| {
-        matches!(
-            adapter.get_info().device_type,
-            wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu
-        )
-    });
+    pollster::block_on(instance.enumerate_adapters(wgpu::Backends::VULKAN))
+}
+
+#[test]
+fn program_that_clears_software_vulkan_frames() {
+    let Ok(variable) = std::env::var(EDITOR_CHANNEL) else {
+        return;
+    };
+    let adapter = vulkan_adapters()
+        .into_iter()
+        .find(|adapter| adapter.get_info().device_type == wgpu::DeviceType::Cpu)
+        .expect("software Vulkan adapter");
+    eprintln!("Software game adapter: {:?}", adapter.get_info());
+    let (device, queue) = pollster::block_on(adapter.request_device(&Default::default()))
+        .expect("software Vulkan device");
+    serve_frames(&variable, &device, &queue, true);
+}
+
+#[test]
+fn req_core_029_software_vulkan_game_beside_hardware_editor_uses_file() {
+    let adapters = vulkan_adapters();
+    let hardware = adapters
+        .iter()
+        .find(|adapter| is_hardware(&adapter.get_info()));
     let software = adapters
         .iter()
-        .find(|adapter| adapter.get_info().device_type == wgpu::DeviceType::Cpu);
-    let (Some(hardware), Some(software)) = (hardware, software) else {
+        .any(|adapter| adapter.get_info().device_type == wgpu::DeviceType::Cpu);
+    let Some(hardware) = hardware.filter(|_| software) else {
         eprintln!("not run: separate hardware and software Vulkan adapters unavailable");
         return;
     };
-    let (Ok((editor, _)), Ok((game, _))) = (
-        pollster::block_on(hardware.request_device(&Default::default())),
-        pollster::block_on(software.request_device(&Default::default())),
-    ) else {
-        eprintln!("not run: one of the Vulkan devices could not be opened");
+    eprintln!("Hardware editor adapter: {:?}", hardware.get_info());
+    let Ok((device, queue)) = pollster::block_on(hardware.request_device(&Default::default()))
+    else {
+        eprintln!("not run: hardware Vulkan device could not be opened");
         return;
     };
+    if super::super::vulkan_frames::gpu_id(&device, false).is_none() {
+        eprintln!("not run: hardware editor cannot import Vulkan memory");
+        return;
+    }
     let mut listener = GameListener::open().expect("listener");
-    listener.expect_process(std::process::id());
-    let stores = listener.stores(Some(FrameGpu::of(&editor)));
-    let Some(StoreKind::Vulkan { gpu, .. }) = stores.first() else {
-        eprintln!("not run: hardware editor cannot import");
-        return;
+    let mut game = start_game(
+        &listener,
+        "fallback::program_that_clears_software_vulkan_frames",
+    );
+    listener.expect_process(game.id());
+    let stores = listener.stores(Some(FrameGpu::of(&device)));
+    assert!(
+        matches!(stores.first(), Some(StoreKind::Vulkan { .. })),
+        "hardware sharing offered"
+    );
+    let mut link = accept(&listener);
+    listener.check_hello(&next(&link)).expect("hello");
+    link.send(&ToGame::Stores(stores)).expect("stores");
+    let ToEditor::Frames(set) = next(&link) else {
+        panic!("Frames");
     };
-    assert_ne!(super::super::vulkan_frames::gpu_id(&game, true), Some(*gpu));
-    let mut sender = ChosenSender::new("key");
-    sender.offered(&stores);
-    assert!(matches!(
-        sender
-            .make(&game, (64, 32), 1)
-            .expect("file fallback")
-            .store,
-        FrameStore::File { .. }
-    ));
-    eprintln!("fallback only: software Vulkan game and hardware Vulkan editor");
+    assert!(
+        matches!(set.store, FrameStore::File { .. }),
+        "different devices must use files"
+    );
+    compare_frames(&listener, &mut link, &set, (&device, &queue), false);
+    drop(link);
+    assert!(game.wait().expect("game exits").success());
+    eprintln!("fallback only: software Vulkan game and hardware Vulkan editor, ten frames matched every pixel");
+}
+
+fn is_hardware(info: &wgpu::AdapterInfo) -> bool {
+    info.backend == wgpu::Backend::Vulkan
+        && matches!(
+            info.device_type,
+            wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu
+        )
 }

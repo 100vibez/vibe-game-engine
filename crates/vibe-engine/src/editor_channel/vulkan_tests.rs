@@ -10,6 +10,7 @@ use super::*;
 
 pub(super) fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
     let context = crate::render::test_gpu::headless(1, 1)?;
+    eprintln!("Default renderer adapter: {:?}", context.adapter.get_info());
     Some((context.device, context.queue))
 }
 
@@ -141,14 +142,24 @@ fn program_that_clears_vulkan_frames() {
     let Ok(variable) = std::env::var(EDITOR_CHANNEL) else {
         return;
     };
-    let mut link = Link::connect(&variable).expect("editor connects");
     let (device, queue) = gpu().expect("game GPU");
+    serve_frames(&variable, &device, &queue, false);
+}
+
+fn serve_frames(variable: &str, device: &wgpu::Device, queue: &wgpu::Queue, software: bool) {
+    let mut link = Link::connect(variable).expect("editor connects");
     let ToGame::Stores(kinds) = next(&link) else {
         panic!("Stores");
     };
-    let mut sender = ChosenSender::new(split(&variable).expect("key").1);
+    if software {
+        let Some(StoreKind::Vulkan { gpu, .. }) = kinds.first() else {
+            panic!("hardware editor must offer Vulkan sharing");
+        };
+        assert_ne!(super::vulkan_frames::gpu_id(device, true), Some(*gpu));
+    }
+    let mut sender = ChosenSender::new(split(variable).expect("key").1);
     sender.offered(&kinds);
-    let frames = sender.make(&device, (64, 32), 1).expect("frames");
+    let frames = sender.make(device, (64, 32), 1).expect("frames");
     let count = frames.slots;
     link.send(&ToEditor::Frames(frames)).expect("sent");
     let mut held = Vec::new();
@@ -160,7 +171,7 @@ fn program_that_clears_vulkan_frames() {
                 held.retain(|held| *held != slot);
             }
         }
-        draw_frame(&mut sender, &device, &queue, slot, number);
+        draw_frame(&mut sender, device, queue, slot, number);
         held.push(slot);
         link.send(&ToEditor::Frame {
             set: 1,
