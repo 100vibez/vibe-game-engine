@@ -210,3 +210,9 @@ fn the_open_lid_stays_beside_the_sun_on_pickup_and_placement() {
     w.walk(-10.0, 1.66);
     assert!(resting.distance(hinge_in_world(&mut w).1) < 0.001);
 }
+
+#[path = "crossing/footfalls.rs"]
+mod footfalls;
+
+#[path = "crossing/cost.rs"]
+mod cost;

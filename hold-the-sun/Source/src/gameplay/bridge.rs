@@ -9,14 +9,20 @@ use vibe_engine::prelude::*;
 pub(super) struct Bridge {
     shapes: Vec<(Path, bool)>,
     entities: Vec<Entity>,
+    support: Option<Entity>,
     outline: super::outline::Outline,
 }
 
 impl Bridge {
+    pub(super) fn is_support(&self, ground: Entity) -> bool {
+        self.support == Some(ground)
+    }
+
     pub(super) fn clear(&mut self, world: &mut World) {
         for e in self.entities.drain(..) {
             world.despawn(e);
         }
+        self.support = None;
         self.shapes.clear();
         self.outline.clear(world);
     }
@@ -41,7 +47,9 @@ impl Bridge {
         self.clear(world);
         for (path, firm) in &next {
             if *firm {
-                self.entities.push(spawn_support(world, plane, path));
+                let ground = spawn_support(world, plane, path);
+                self.support = Some(ground);
+                self.entities.push(ground);
             }
             self.outline.build(world, plane, path, landing);
             self.draw(world, plane, path, *firm);

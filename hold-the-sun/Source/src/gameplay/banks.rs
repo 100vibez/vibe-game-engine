@@ -11,7 +11,7 @@ impl Banks {
     pub(super) fn new(near: Transform, far: Transform, floors: Vec<Transform>) -> Self {
         Self { floors, near, far }
     }
-    fn near_lip(&self) -> f32 {
+    pub(super) fn near_lip(&self) -> f32 {
         self.near.position.z - self.near.scale.z * 0.5
     }
     pub(super) fn far_lip(&self) -> f32 {
