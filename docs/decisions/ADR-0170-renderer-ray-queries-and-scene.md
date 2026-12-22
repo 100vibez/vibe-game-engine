@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Date | 2026-12-22 |
 | Serves | [REQ-RND-027](../requirements/rendering/REQ-RND-027.md), issue #1260 |
 
 ## Context
 
-[ADR-0009](ADR-0009-rays-and-indirect-light.md) proposes two backends behind one interface, selecting ray queries where a startup check passes and using compute elsewhere. The part about gathering indirect light and denoising remains open. The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-rays-and-indirect-light.md) and [RTX measurements](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-rtx-2080-super-rays/README.md) measured the rays in programs using wgpu 30. The engine is now on wgpu 31.0.1. On the RTX 2080 Super one random bounce per pixel took 3.09 ms at 1920 × 1080 in Sponza; BLAS construction took 49–54 ms and rebuilding the list of 115 instances took 0.25 ms. The engine's probes currently use `gi::Bvh`, a world-space tree around a simplified copy of at most 400,000 triangles, and omit moving and transparent objects. `ObjectTable` holds the raster rows and their current transforms, and `scene_objects.rs` creates the indexed mesh pieces and material rows together.
+[ADR-0009](ADR-0009-rays-and-indirect-light.md) chooses two backends behind one interface, selecting ray queries where a startup check passes and using compute elsewhere. The part about gathering indirect light and denoising remains open. The [study](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/research/study-rays-and-indirect-light.md) and [RTX measurements](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-rtx-2080-super-rays/README.md) measured the rays in programs using wgpu 30. The engine is now on wgpu 31.0.1. On the RTX 2080 Super one random bounce per pixel took 3.09 ms at 1920 × 1080 in Sponza; BLAS construction took 49–54 ms and rebuilding the list of 115 instances took 0.25 ms. The engine's probes currently use `gi::Bvh`, a world-space tree around a simplified copy of at most 400,000 triangles, and omit moving and transparent objects. `ObjectTable` holds the raster rows and their current transforms, and `scene_objects.rs` creates the indexed mesh pieces and material rows together.
 
 ## Decision
 
@@ -30,7 +30,7 @@
 - PR2 connects the raster snapshot and the first visible soft shadow of a sized lamp, using the setting and agreed budget and denoiser. Full-scene accuracy and RTX/M5 timings remain required by REQ-RND-027.
 - PR3 migrates the probes, keeps their existing base profile and verifies no base time regression. The proxy currently counts zero-distance intersections while the new interface excludes them; migration must verify the actual light of probes on faces (ADR-0107), including thin floors and sky leaks. Reflections and per-pixel gather are later work. The requirement is only implemented when all its criteria have been covered.
 
-The proposed RTX 2080 Super limits are 3.5 ms for the 1920 × 1080 random-bounce pass (3.09 ms measured), 100 ms for scene structure construction (49–54 ms measured), and 0.5 ms for updating the 115 rigid instances (the study's list rebuild took 0.25 ms). These proposals add to the existing M5 criteria. The named study workload and separate GPU/clock time methods are retained; actual moving instances and raster integration need new physical measurements rather than claiming the study's results for this implementation.
+The RTX 2080 Super limits accepted with PR #1265 are 3.5 ms for the 1920 × 1080 random-bounce pass (3.09 ms measured), 100 ms for scene structure construction (49–54 ms measured), and 0.5 ms for updating the 115 rigid instances (the study's list rebuild took 0.25 ms). These limits add to the existing M5 criteria. The named study workload and separate GPU/clock time methods are retained; actual moving instances and raster integration need new physical measurements rather than claiming the study's results for this implementation.
 
 ### PR1 physical checks (2026-12-22)
 
