@@ -13,7 +13,7 @@
 //!
 //! `vibe-demo --replay <recording>` plays a recording from the start of the game, one step in
 //! each frame, prints each checkpoint and ends when the recording ends, with the outcome
-//! ([`program`]).
+//! ([`replaying`], [`replay_arguments`]).
 
 mod program;
 
