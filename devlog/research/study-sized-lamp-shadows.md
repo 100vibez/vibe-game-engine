@@ -90,7 +90,7 @@ C4 meets the .05 mean residual-flicker target for the carried lid at both distan
 
 The 46 original blocks and five repeated blocks ran at 60 Hz with ordinary graph GPU timestamp queries. Each left out 30 warm-up frames and measured 120 frames. One frame was paced at a time, waiting for its completion without waiting between individual passes. The ray column includes any TLAS update, visibility, filtering and resolve. The second column also includes motion vectors, which temporal anti-aliasing already needs when chosen. All durations are in milliseconds. These are small synthetic scenes, with a large rectangular blocker or the carried perforated lid, not the full Sponza or final demo workloads. The proposed 2.0 ms median and 3.0 ms p95 budget is for 1920 × 1080. At 2560 × 1440, C4 costs 3.0–3.2 ms median and up to 3.3 ms p95 including motion vectors on the small test scenes. The chosen default of the optional ray shadow is C4. C1 is the one-ray choice for slower machines. The A, B and C2 measurements are retained here as comparison evidence. Their selectable implementations were removed after the choice.
 
-The first run started after all Rust compilation ended and the one-minute load reached 1.92 (five and fifteen minute loads 4.00 and 3.43). The final load for that run was 1.27/2.87/3.08. The desktop indexer used three CPU seconds during the original run. No clock or power setting changed. GPU clock sampling at approximately 20 ms was joined to each frame by nearest midpoint. The median/p95 join offset was 5.861/10.974 ms. Every joined observation in the original run had a graphics clock of 1650 MHz. At 1440p A Walk the one-minute load rose from 0.94 to 2.38 and elapsed-frame p95 rose to 9.222 ms. The next four blocks began above 2. All five are repeated once below 2. The original data and repeats are both retained. Of the 6,120 measured frames in 51 blocks, one exceeded 16.67 ms (1440p B Turn, original frame 84, 28.834 ms elapsed, 2.088 ms ray GPU time, 3.064 ms total graph GPU time). The repeated block had no such frame. These observations measure the normal paced workload and retain its tails rather than selecting the best runs.
+The first run started after all Rust compilation ended and the one-minute load reached 1.92 (five and fifteen minute loads 4.00 and 3.43). The final load for that run was 1.27/2.87/3.08. The desktop indexer used three CPU seconds during the original run. No clock or power setting changed. GPU clock sampling at approximately 20 ms was joined to each frame by nearest midpoint. The median/p95 join offset was 5.861/10.974 ms. The median graphics clock was 1650 MHz in all but two blocks in the original run: 1785 MHz in 1440p Adaptive-LidWalk and 1680 MHz in 1440p AdaptiveTwo-LidWalk. At 1440p A Walk the one-minute load rose from 0.94 to 2.38 and elapsed-frame p95 rose to 9.222 ms. The next four blocks began above 2. All five are repeated once below 2. The original data and repeats are both retained. Of the 6,120 measured frames in 51 blocks, one exceeded 16.67 ms (1440p B Turn, original frame 84, 28.834 ms elapsed, 2.088 ms ray GPU time, 3.064 ms total graph GPU time). The repeated block had no such frame. These observations measure the normal paced workload and retain its tails rather than selecting the best runs.
 
 | Block | n | Ray median/p95 ms | Ray + motion ms | Graph GPU ms | Frame elapsed ms | >16.67ms | GPU clock min/med/max MHz | GPU utilization med | Load start / end |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -152,3 +152,35 @@ Joined telemetry offset median/p95 5.861/10.974 ms, max 47.6 ms.
 | 2560x1440-Temporal-Still | 120 | 2.427/2.433 | 2.529/2.536 | 3.403/3.411 | 6.140/6.356 | 0 | 1650/1650/1650 | 20% | 1.91 / 1.84 |
 | 2560x1440-Temporal-Sway | 120 | 1.984/2.004 | 2.085/2.104 | 2.962/2.982 | 5.431/5.809 | 0 | 1650/1650/1650 | 16% | 1.84 / 1.69 |
 | 2560x1440-Temporal-Turn | 120 | 2.029/2.087 | 2.132/2.190 | 3.007/3.064 | 5.817/6.193 | 0 | 1650/1650/1650 | 18% | 1.69 / 1.69 |
+
+
+### Paced timing on Apple M5
+
+Apple M5 10-core GPU, Metal 4, macOS 27.3 (26C62), AC power, head `27105cec`. The original 18 blocks (2,160 samples) produced zero graph GPU durations despite nonzero elapsed frame times. The device offers `TIMESTAMP_QUERY` with a 1 ns period. The same-submission query resolve also returned an older tick when actual pass markers were used. A diagnostic measurement records actual pass timestamps and resolves them in a separate submission after the GPU completes. It measures the span from trace start to resolve end, plus the motion passes. The graph total is unmeasured; the elapsed values include the diagnostic readback overhead. The ordinary graph profiler issue is tracked in #1281. The timing test now requires positive, finite measured durations and uses the actual pass method on Metal.
+
+The corrected 20 blocks each left out 30 warm-up frames and retained 120 paced samples. No competing build or game was running before the run. The one-minute load was 2.98 before and 3.45 after (five/fifteen minute loads 4.64/5.20 and 4.48/5.10). GPU clock measurements were unavailable. All ten 1080p blocks exceed the proposed median/p95 limits of 3.25/4.5 ms. C1 is 5.0–5.35 ms median and 6.3–7.4 ms p95; C4 is 5.3–6.0 ms median and 6.8–8.0 ms p95. At 1440p C1 is 7.4–7.6 ms median and 8.5–9.6 ms p95; C4 is 8.3–10.4 ms median and 9.7–12.6 ms p95. The small scene meets the RTX budget but misses the M5 budget. The feature remains off by default. The separate M5 investigation will measure trace, spatial and resolve individually and compare unpaced runs; GPU clock effects remain a possible explanation to investigate.
+
+| Block | n | Ray + motion median/p95 ms | Elapsed median/p95 ms | Load start / end | >16.67 ms |
+|---|---:|---:|---:|---|---:|
+| 1920x1080-Adaptive-Still | 120 | 5.350/7.368 | 11.596/13.764 | 2.98 / 3.06 | 0 |
+| 1920x1080-Adaptive-Sway | 120 | 5.244/7.000 | 10.854/13.131 | 3.06 / 3.06 | 1 |
+| 1920x1080-Adaptive-Turn | 120 | 5.320/7.303 | 11.982/14.482 | 3.06 / 2.90 | 0 |
+| 1920x1080-Adaptive-Walk | 120 | 5.211/6.577 | 11.481/13.039 | 2.90 / 2.90 | 0 |
+| 1920x1080-Adaptive-LidWalk | 120 | 4.996/6.322 | 11.044/13.443 | 2.90 / 2.91 | 0 |
+| 1920x1080-AdaptiveFour-Still | 120 | 5.325/7.327 | 10.328/12.730 | 2.91 / 2.91 | 0 |
+| 1920x1080-AdaptiveFour-Sway | 120 | 5.736/7.274 | 10.345/12.400 | 2.91 / 2.91 | 0 |
+| 1920x1080-AdaptiveFour-Turn | 120 | 6.021/8.012 | 11.250/13.341 | 2.91 / 3.24 | 0 |
+| 1920x1080-AdaptiveFour-Walk | 120 | 5.809/7.787 | 11.343/12.934 | 3.24 / 3.24 | 0 |
+| 1920x1080-AdaptiveFour-LidWalk | 120 | 5.625/6.759 | 12.271/13.937 | 3.30 / 3.30 | 1 |
+| 2560x1440-Adaptive-Still | 120 | 7.374/9.472 | 13.380/15.408 | 3.30 / 3.30 | 1 |
+| 2560x1440-Adaptive-Sway | 120 | 7.547/9.486 | 12.886/15.141 | 3.12 / 3.12 | 0 |
+| 2560x1440-Adaptive-Turn | 120 | 7.466/8.508 | 13.057/14.786 | 3.12 / 3.27 | 0 |
+| 2560x1440-Adaptive-Walk | 120 | 7.639/9.578 | 12.886/15.330 | 3.27 / 3.27 | 0 |
+| 2560x1440-Adaptive-LidWalk | 120 | 7.451/9.325 | 12.450/15.244 | 3.27 / 3.97 | 3 |
+| 2560x1440-AdaptiveFour-Still | 120 | 8.276/9.739 | 13.977/15.575 | 3.97 / 3.89 | 2 |
+| 2560x1440-AdaptiveFour-Sway | 120 | 10.130/11.843 | 14.610/16.606 | 3.89 / 3.89 | 5 |
+| 2560x1440-AdaptiveFour-Turn | 120 | 10.434/12.615 | 14.494/16.787 | 3.89 / 3.58 | 7 |
+| 2560x1440-AdaptiveFour-Walk | 120 | 10.289/12.407 | 14.534/16.875 | 3.58 / 3.58 | 7 |
+| 2560x1440-AdaptiveFour-LidWalk | 120 | 9.315/10.951 | 14.518/16.568 | 3.58 / 3.45 | 6 |
+
+The carried-lid quality measurement at 3/8 m gave C1 median residual flicker .0674/.0647 and C4 .0491/.0458. The 25 renderer and nine engine focused tests passed on M5 with Metal API and shader validation enabled; the validation output contained only the enablement messages. These are measurements of the small synthetic fixtures. Full-scene cost remains outstanding.

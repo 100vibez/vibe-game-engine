@@ -62,9 +62,11 @@ let lamp = PointLight::new(Vec3::ONE, 20.0)
     .with_radius(0.05);
 ```
 
-The default adaptive filter uses one ray per covered receiver and up to four rays in moving penumbrae. On a slower machine, set `config.ray_shadow_denoiser = RayShadowDenoiser::Adaptive` for the one-ray filter. Update the lamp's transform or `radius` while the game runs to move the light or change its size. Both values are read in the current frame.
+The default adaptive filter uses one ray per covered receiver and up to four rays in moving penumbrae. On a slower machine, set `config.ray_shadow_denoiser = RayShadowDenoiser::Adaptive` for the one-ray filter. Update the lamp's transform or `radius` while the game runs to move the light or change its size. Both values are read in the current frame, as is the lamp range. An opaque visible ember mesh must fit inside the emitting sphere: a closed mesh that encloses the sphere blocks every ray. Shadow maps can hide this problem inside their five-centimetre near plane.
 
 The first sized lamp that receives ordinary shadow maps uses rays for opaque and cut-out deferred surfaces. Other lamps, forward surfaces and transparent surfaces keep their ordinary maps. `Auto` uses ordinary shadow maps if ray queries cannot be selected and logs the reason. When ray shadows are requested with no lamp maps configured, the renderer enables `High` lamp maps for fallback. `RayPreference::Hardware` requires a device whose startup check passes. The ray interval can see blockers much closer to the source than the lamp maps' near plane.
+
+This initial ray-shadow implementation is intended for scenes with stable object lists and rigid movers. A spawn, despawn, new mesh or change to ray material inputs rebuilds the ray scene and waits for GPU completion. Keep the setting off in games that do those things during play until the asynchronous scene cache is available.
 
 ## Contact shadows
 
