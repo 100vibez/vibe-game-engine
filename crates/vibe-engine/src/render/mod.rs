@@ -43,6 +43,7 @@ pub use headless::HeadlessRenderer;
 pub use overlay::DebugOverlay;
 pub use scene_renderer::SceneRenderer;
 pub use setup::setup_renderer;
+pub(crate) use setup::GraphicsFailure;
 pub use state::counts::{PREPARE_FRAME, READ_WORLD};
 pub use state::RenderState;
 pub use texture_settings::{TextureCompression, TextureSettings};

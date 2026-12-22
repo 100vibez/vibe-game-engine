@@ -17,6 +17,8 @@ use super::sight::all_places;
 use super::{link, Link, Received, ToEditor, ToGame, EDITOR_CHANNEL};
 use crate::render::{RenderConfigResource, RenderState};
 
+mod startup_failure;
+
 /// How long the loop waits for a message while it may not draw, before it looks again.
 const WAIT: Duration = Duration::from_millis(100);
 
@@ -31,10 +33,26 @@ const STEP: Duration = Duration::from_millis(1);
 /// Runs `app`: for the editor, when [`EDITOR_CHANNEL`] names its channel, or in a window of
 /// its own.
 pub(crate) fn run_app(app: App) {
-    let channel = std::env::var(EDITOR_CHANNEL).ok();
-    match channel.filter(|value| !value.trim().is_empty()) {
+    let failure = app
+        .world()
+        .get_resource::<crate::render::GraphicsFailure>()
+        .cloned();
+    let title = app
+        .world()
+        .get_resource::<vibe_core::WindowConfig>()
+        .map(|config| config.title.clone())
+        .unwrap_or_default();
+    let channel = std::env::var(EDITOR_CHANNEL)
+        .ok()
+        .filter(|value| !value.trim().is_empty());
+    let standalone = channel.is_none() && std::env::var_os(crate::REPORT_SHOWN).is_none();
+    match channel {
         Some(channel) => run(app, &channel),
         None => app.run(),
+    }
+    if failure.is_some_and(|failure| failure.0.get().is_some()) {
+        startup_failure::report(&title, standalone);
+        std::process::exit(1);
     }
 }
 

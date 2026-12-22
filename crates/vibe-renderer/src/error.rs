@@ -6,8 +6,8 @@ use thiserror::Error;
 #[derive(Error, Debug)]
 pub enum RenderError {
     /// Failed to request a graphics adapter.
-    #[error("Failed to request graphics adapter")]
-    RequestAdapterError,
+    #[error("Failed to request graphics adapter: {0}")]
+    RequestAdapterError(#[from] wgpu::RequestAdapterError),
 
     /// Failed to request a graphics device.
     #[error("Failed to request graphics device: {0}")]
@@ -17,9 +17,13 @@ pub enum RenderError {
     #[error("Surface error: {0}")]
     SurfaceError(#[from] SurfaceError),
 
+    /// Native handles can be temporarily unavailable during window startup.
+    #[error("Failed to obtain window or display handle: {0}")]
+    WindowHandle(#[from] wgpu::rwh::HandleError),
+
     /// Failed to create surface.
-    #[error("Failed to create surface")]
-    CreateSurfaceError,
+    #[error("Failed to create surface: {0}")]
+    CreateSurfaceError(#[from] wgpu::CreateSurfaceError),
 }
 
 /// Why the next frame's surface texture could not be acquired.

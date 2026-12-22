@@ -41,3 +41,5 @@ For the older external launcher the program is `my-game`. For the demo use `demo
 3. Record the engine commit, game commit, target, graphics backend and observed result. Test separately for each platform you intend to distribute. Include applicable licenses and asset credits with the distribution.
 
 If a lookup fails, [diagnose the missing asset](../reference/troubleshooting.md#missing-assets) in the source project, rebuild and replace the whole test copy. For an engine change, follow [Upgrade a project](migrate.md).
+
+If graphics startup fails, the game writes the reason to the log, prints advice to stderr and exits with status 1. An interactive desktop launch also shows the advice in a native dialog. Set `VIBE_NO_ERROR_DIALOG=1` in a launcher or test script to receive the error on stderr without opening a dialog.
