@@ -29,6 +29,9 @@
 //! or compute passes is measured as a whole.
 
 mod gpu;
+mod shadow_benchmark;
+pub use shadow_benchmark::with_shadow_benchmark_queries;
+pub(crate) use shadow_benchmark::{benchmark_query, motion_compute_writes, motion_render_writes};
 #[cfg(test)]
 mod tests;
 

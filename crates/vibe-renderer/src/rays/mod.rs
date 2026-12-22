@@ -9,9 +9,16 @@ mod device;
 mod geometry;
 mod hardware;
 mod materials;
+mod pipeline;
+#[cfg(not(target_arch = "wasm32"))]
+mod raster_materials;
+#[cfg(not(target_arch = "wasm32"))]
+mod raster_transforms;
 #[cfg(not(target_arch = "wasm32"))]
 mod readback;
 mod scene;
+pub(crate) mod shadows;
+mod snapshot;
 mod software;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
@@ -23,7 +30,16 @@ use serde::{Deserialize, Serialize};
 pub use device::RayDevice;
 pub use geometry::RayInstance;
 pub use materials::{Coverage, RayMaterial};
+#[cfg(not(target_arch = "wasm32"))]
+pub use raster_materials::{RasterCoverage, RasterRayMaterial};
 pub use scene::RayScene;
+pub use shadows::{RayLamp, RayShadowDenoiser};
+pub use snapshot::RasterRaySnapshot;
+
+/// Additional mesh usages only on devices created with native ray queries.
+pub(crate) fn raster_mesh_usage(device: &wgpu::Device) -> wgpu::BufferUsages {
+    hardware::raster_mesh_usage(device)
+}
 
 /// The backend requested by the caller, before the device is created.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

@@ -164,7 +164,9 @@ fn fog() -> ComponentType {
 
 /// A point or a spot light: its luminous intensity and its reach.
 fn lamp(kind: ComponentType) -> ComponentType {
-    kind.unit("intensity", CANDELA).unit("range", METRES)
+    kind.unit("intensity", CANDELA)
+        .unit("range", METRES)
+        .unit("radius", METRES)
 }
 
 /// A material: its colours and its pictures.

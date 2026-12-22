@@ -100,6 +100,7 @@ pub fn light(scene: &mut SceneDocument) {
         color: Vec3::new(0.3, 0.6, 1.0),
         intensity: 6.0,
         range: 8.0,
+        radius: 0.0,
         cast_shadows: false,
     };
     let place = scene.spawn("Lamp").position(0.5, 1.6, 2.2);

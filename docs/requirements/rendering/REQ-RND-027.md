@@ -5,7 +5,7 @@
 | ID | REQ-RND-027 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Accepted |
 | Source | Issue #178; `devlog/research/study-rays-and-indirect-light.md`; `docs/decisions/ADR-0009-rays-and-indirect-light.md` |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
@@ -31,11 +31,11 @@ Choice:
 5. A setting forces either back end. Forcing ray queries on a device without them is an error that names the reason.
 6. Only one module names the types of `wgpu` for ray tracing, and it holds the only `unsafe` for them.
 
-Time, at 1920×1080 in Sponza with ray queries (RTX 2080 Super limits proposed in ADR-0170):
+Time, at 1920×1080 in Sponza with ray queries (RTX 2080 Super limits accepted with ADR-0170):
 
-7. One ray in a random direction from each pixel takes at most 4 ms on the Apple M5 and, proposed, at most 3.5 ms on the RTX 2080 Super.
-8. The structures of the scene are built in at most 0.2 s on the M5 and, proposed, at most 0.1 s on the RTX 2080 Super.
-9. Moving the 115 objects of the measured scene costs at most 1 ms in a frame on the M5 and, proposed, at most 0.5 ms on the RTX 2080 Super.
+7. One ray in a random direction from each pixel takes at most 4 ms on the Apple M5 and at most 3.5 ms on the RTX 2080 Super.
+8. The structures of the scene are built in at most 0.2 s on the M5 and at most 0.1 s on the RTX 2080 Super.
+9. Moving the 115 objects of the measured scene costs at most 1 ms in a frame on the M5 and at most 0.5 ms on the RTX 2080 Super.
 
 Base level:
 
@@ -54,7 +54,7 @@ Measured with the study programs on an Apple M5 before building the engine inter
 | 8 | 0.11 to 0.17 s |
 | 9 | 0.5 ms for the list of 115 objects |
 
-The other criteria get tests with the code. The RTX proposals use the [measurements for issue #184](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-rtx-2080-super-rays/README.md): 3.09 ms, 49–54 ms and 0.25 ms for rebuilding the instance list. The standalone foundation in ADR-0170 has synthetic verification; the full Sponza, raster integration, M5 and base probe measurements follow in later PRs.
+The other criteria get tests with the code. The RTX limits accepted with PR #1265 use the [measurements for issue #184](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-rtx-2080-super-rays/README.md): 3.09 ms, 49–54 ms and 0.25 ms for rebuilding the instance list. The standalone foundation in ADR-0170 has synthetic verification; the full Sponza, raster integration, M5 and base probe measurements follow in later PRs.
 
 ## Notes
 

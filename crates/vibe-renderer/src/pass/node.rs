@@ -110,6 +110,10 @@ pub struct PassResources {
     pub surface_format: TextureFormat,
     /// Everything that can be drawn.
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
+    /// Ray geometry captured from the same material rows and transforms, when enabled.
+    pub ray_snapshot: Option<crate::rays::RasterRaySnapshot>,
+    /// One eligible lamp, in the same index order as the lighting buffers.
+    pub ray_lamp: Option<crate::rays::RayLamp>,
     /// The sprites, from the first one on.
     pub sprites: Option<SpriteFrame>,
     /// The texts in the world, from the first one on.
@@ -181,6 +185,8 @@ impl Default for PassResources {
             hold_exposure: false,
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
+            ray_snapshot: None,
+            ray_lamp: None,
             sprites: None,
             world_text: None,
             camera_lists: Arc::default(),
@@ -439,60 +445,4 @@ pub trait Node: Send + Sync + Any {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    struct TestNode {
-        name: &'static str,
-    }
-
-    impl Node for TestNode {
-        fn name(&self) -> &str {
-            self.name
-        }
-
-        fn run(
-            &self,
-            _ctx: &mut NodeContext<'_>,
-            _resources: &PassResources,
-        ) -> Result<(), NodeError> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn test_node_id() {
-        let id = NodeId(42);
-        assert_eq!(id.value(), 42);
-
-        let id_from: NodeId = 10.into();
-        assert_eq!(id_from.value(), 10);
-    }
-
-    #[test]
-    fn test_node_error_display() {
-        let err = NodeError::MissingResource("depth".into());
-        assert!(err.to_string().contains("depth"));
-
-        let err = NodeError::GpuError("out of memory".into());
-        assert!(err.to_string().contains("GPU"));
-    }
-
-    #[test]
-    fn test_pass_resources() {
-        let mut resources = PassResources::new(1920, 1080);
-        assert_eq!(resources.width(), 1920);
-        assert_eq!(resources.height(), 1080);
-
-        resources.target_size = (1280, 720);
-        assert_eq!(resources.width(), 1280);
-        assert_eq!(resources.height(), 720);
-    }
-
-    #[test]
-    fn test_node_trait() {
-        let node = TestNode { name: "test" };
-
-        assert_eq!(node.name(), "test");
-    }
-}
+mod tests;

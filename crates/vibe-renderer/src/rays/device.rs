@@ -1,8 +1,10 @@
 //! Backend selection, including devices supplied by a caller and freshly requested devices.
 
+use std::sync::{Arc, OnceLock};
+
 use wgpu::{Adapter, Device, Instance, Queue, RequestAdapterOptions};
 
-use super::{hardware, RayBackend, RayError, RayPreference};
+use super::{hardware, pipeline::RayPipelines, RayBackend, RayError, RayPreference};
 use crate::RenderContext;
 
 /// An ordinary render device with a checked ray backend. The backend is private so a caller
@@ -13,6 +15,7 @@ pub struct RayDevice {
     pub(super) queue: Queue,
     backend: RayBackend,
     reason: Option<String>,
+    pipelines: OnceLock<Arc<RayPipelines>>,
 }
 
 impl RayDevice {
@@ -85,6 +88,7 @@ impl RayDevice {
                     queue,
                     backend: RayBackend::Hardware,
                     reason: None,
+                    pipelines: OnceLock::new(),
                 })
             }
             Err(error) if preference == RayPreference::Hardware => Err(error),
@@ -99,7 +103,15 @@ impl RayDevice {
             queue,
             backend: RayBackend::Software,
             reason: Some(reason),
+            pipelines: OnceLock::new(),
         }
+    }
+
+    pub(super) fn pipelines(&self) -> Arc<RayPipelines> {
+        Arc::clone(
+            self.pipelines
+                .get_or_init(|| Arc::new(RayPipelines::new(&self.device, self.backend))),
+        )
     }
 
     /// The device whose ray backend was selected.

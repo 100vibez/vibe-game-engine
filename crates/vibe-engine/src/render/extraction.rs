@@ -102,6 +102,7 @@ pub(crate) struct CollectedLights {
     pub directional: Vec<DirectionalLight>,
     pub point: Vec<(Vec3, PointLight)>,
     pub spot: Vec<(Vec3, SpotLight)>,
+    pub lamp_entities: Vec<(Entity, bool)>,
 }
 
 /// Moving a lamp between active and inactive tables can reorder the other rows.
@@ -110,7 +111,7 @@ pub(crate) struct CollectedLights {
 fn local_lamps<L: Component + Clone>(
     world: &mut World,
     orient: impl Fn(&World, Entity, &mut L),
-) -> Vec<(Vec3, L)> {
+) -> (Vec<(Vec3, L)>, Vec<Entity>) {
     let mut query = world.query_filtered::<(Entity, &L), (With<Transform>, Active)>();
     let mut active: Vec<_> = query.iter(world).collect();
     active.sort_unstable_by_key(|(entity, _)| *entity);
@@ -120,9 +121,9 @@ fn local_lamps<L: Component + Clone>(
             let position = world_transform(world, entity).w_axis.truncate();
             let mut light = light.clone();
             orient(world, entity, &mut light);
-            (position, light)
+            ((position, light), entity)
         })
-        .collect()
+        .unzip()
 }
 
 /// Collects the active lights, in the order that the renderer uses.
@@ -139,8 +140,8 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
             light
         })
         .collect();
-    let point = local_lamps(world, |_, _, _: &mut PointLight| {});
-    let spot = local_lamps(world, |world, entity, light: &mut SpotLight| {
+    let (point, points) = local_lamps(world, |_, _, _: &mut PointLight| {});
+    let (spot, spots) = local_lamps(world, |world, entity, light: &mut SpotLight| {
         light.direction = world_rotation(world, entity) * light.direction;
     });
     CollectedLights {
@@ -148,6 +149,11 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
         directional,
         point,
         spot,
+        lamp_entities: points
+            .into_iter()
+            .map(|entity| (entity, false))
+            .chain(spots.into_iter().map(|entity| (entity, true)))
+            .collect(),
     }
 }
 

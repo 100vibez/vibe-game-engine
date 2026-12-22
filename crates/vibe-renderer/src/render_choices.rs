@@ -94,6 +94,9 @@ pub struct RenderChoices {
     pub sun_shadows: Quality,
     /// The shadows of point and spot lights.
     pub lamp_shadows: Quality,
+    /// Optional checked ray shadows for a sized lamp; absent by default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ray_shadows: Option<crate::rays::RayPreference>,
     /// Light that arrives from around a place.
     pub indirect_light: IndirectLight,
     /// Ambient occlusion on the screen.
@@ -127,6 +130,7 @@ impl Default for RenderChoices {
             background: [0; 3],
             sun_shadows: Quality::Off,
             lamp_shadows: Quality::Off,
+            ray_shadows: None,
             indirect_light: IndirectLight::SkyOnly,
             ambient_occlusion: Quality::Off,
             contact_shadows: false,
@@ -183,6 +187,7 @@ impl RenderChoices {
             .lamp_shadows
             .tier()
             .map_or(LampShadows::None, LampShadows::of);
+        config.ray_shadows = self.ray_shadows;
         config.indirect_light = self.indirect_light;
         config.occlusion = self
             .ambient_occlusion

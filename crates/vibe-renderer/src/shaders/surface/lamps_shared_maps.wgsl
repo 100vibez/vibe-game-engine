@@ -14,7 +14,7 @@ struct LocalShadows {
 /// cast no shadow.
 ///
 /// light_vec: Vector from the surface to the lamp
-fn lamp_reaches(lamp: Lamp, world_pos: vec3<f32>, normal: vec3<f32>, light_vec: vec3<f32>) -> f32 {
+fn lamp_map_reaches(lamp: Lamp, world_pos: vec3<f32>, normal: vec3<f32>, light_vec: vec3<f32>) -> f32 {
     if lamp.color.w <= 0.5 {
         return 1.0;
     }
