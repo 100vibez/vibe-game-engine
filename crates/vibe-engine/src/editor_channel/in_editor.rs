@@ -136,6 +136,7 @@ impl PlayInEditor {
     pub(super) fn taken(&mut self, set: u32, slot: u32) {
         self.handed.retain(|handed| *handed != (set, slot));
         self.held.retain(|held| *held != (set, slot));
+        self.sender.taken(set, slot);
     }
 
     /// The editor shows the frame of `slot` of the set `set` in place, until it returns it.
@@ -155,7 +156,11 @@ impl PlayInEditor {
     /// The editor cannot open the frames of the set `set`: when it is the last one made, the
     /// next frame makes another, in a file.
     pub(super) fn refused(&mut self, set: u32) {
-        if self.frames.as_ref().is_some_and(|frames| frames.set == set) {
+        let vulkan = self.sender.refused_vulkan(set);
+        if self.frames.as_ref().is_some_and(|frames| {
+            frames.set == set
+                || (vulkan && matches!(frames.store, super::FrameStore::Vulkan { .. }))
+        }) {
             self.sender.refused();
             self.remake = true;
         }
@@ -165,7 +170,7 @@ impl PlayInEditor {
     /// the renderer draws at another size than the set has, and announced to the editor.
     pub(crate) fn target(
         &mut self,
-        device: &wgpu::Device,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         (width, height): (u32, u32),
     ) -> Result<(u32, wgpu::Texture), String> {
         let fits = self
@@ -182,6 +187,10 @@ impl PlayInEditor {
             self.views.clear();
         }
         let slot = self.free_slot().ok_or("no slot is free")?;
+        if let Err(error) = self.sender.prepare(device, queue, slot) {
+            self.remake |= self.sender.failed(&error);
+            return Err(error);
+        }
         let texture = self.sender.target(slot).ok_or("no frames were made")?;
         Ok((slot, texture))
     }
@@ -194,7 +203,10 @@ impl PlayInEditor {
         slot: u32,
         view: FrameView,
     ) -> Result<(), String> {
-        self.sender.submit(device, queue, slot)?;
+        if let Err(error) = self.sender.submit(device, queue, slot) {
+            self.remake |= self.sender.failed(&error);
+            return Err(error);
+        }
         self.submitted.push(slot);
         self.views.retain(|(earlier, _)| *earlier != slot);
         self.views.push((slot, view));
@@ -209,9 +221,6 @@ impl PlayInEditor {
         device: &wgpu::Device,
         wait: std::time::Duration,
     ) -> Result<(), String> {
-        if self.submitted.is_empty() {
-            return Ok(());
-        }
         for slot in self.sender.finished(device, wait)? {
             self.in_place(slot);
         }
@@ -390,3 +399,6 @@ mod tests {
         assert!(play.remake);
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod vulkan_pacing;

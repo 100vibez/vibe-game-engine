@@ -1,10 +1,11 @@
-//! The game's choice of how its frames go to the editor (ADR-0137): as IOSurfaces when the
-//! editor offers them and the game can make them on the editor's GPU, and through a file
-//! otherwise, and from the time the editor could not open them.
+//! The game's choice of frame store (ADR-0137, ADR-0169): shared GPU textures when offered
+//! and compatible, with frames through a file when shared textures cannot be used.
 
 use std::time::Duration;
 
 use super::frames::FrameSender;
+#[cfg(target_os = "linux")]
+use super::{vulkan_frames::VulkanSender, VulkanGpuId};
 use super::{FileFrameSender, FrameSet, StoreKind};
 
 /// The sender of the frames that the game uses now.
@@ -12,6 +13,8 @@ enum Active {
     File(FileFrameSender),
     #[cfg(target_os = "macos")]
     Surface(super::surface_frames::SurfaceFrameSender),
+    #[cfg(target_os = "linux")]
+    Vulkan(VulkanSender),
 }
 
 impl Active {
@@ -20,6 +23,8 @@ impl Active {
             Self::File(file) => file,
             #[cfg(target_os = "macos")]
             Self::Surface(surface) => surface,
+            #[cfg(target_os = "linux")]
+            Self::Vulkan(vulkan) => vulkan,
         }
     }
 
@@ -28,19 +33,29 @@ impl Active {
             Self::File(file) => file,
             #[cfg(target_os = "macos")]
             Self::Surface(surface) => surface,
+            #[cfg(target_os = "linux")]
+            Self::Vulkan(vulkan) => vulkan,
         }
     }
 }
 
 /// Makes each set of frames with the best sender that the editor accepts.
 pub(crate) struct ChosenSender {
-    /// The key of the channel, which the messages of IOSurfaces carry.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    /// The channel key carried by shared-resource transfers.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
     key: String,
     /// The editor's GPU and service for IOSurfaces, when it offered them and they were not
     /// refused.
     surfaces: Option<(u64, String)>,
     active: Active,
+    #[cfg(target_os = "linux")]
+    vulkan_offer: Option<(VulkanGpuId, std::path::PathBuf)>,
+    #[cfg(target_os = "linux")]
+    vulkan_disabled: bool,
+    #[cfg(target_os = "linux")]
+    vulkan_sets: std::collections::HashSet<u32>,
+    #[cfg(target_os = "linux")]
+    retired_vulkan: Option<VulkanSender>,
 }
 
 impl ChosenSender {
@@ -50,6 +65,14 @@ impl ChosenSender {
             key: key.to_owned(),
             surfaces: None,
             active: Active::File(FileFrameSender::default()),
+            #[cfg(target_os = "linux")]
+            vulkan_offer: None,
+            #[cfg(target_os = "linux")]
+            vulkan_disabled: false,
+            #[cfg(target_os = "linux")]
+            vulkan_sets: Default::default(),
+            #[cfg(target_os = "linux")]
+            retired_vulkan: None,
         }
     }
 
@@ -82,6 +105,54 @@ impl ChosenSender {
         self.surfaces = None;
         None
     }
+    #[cfg(target_os = "linux")]
+    fn make_vulkan(
+        &mut self,
+        device: &wgpu::Device,
+        size: (u32, u32),
+        set: u32,
+    ) -> Option<FrameSet> {
+        if self.vulkan_disabled {
+            return None;
+        }
+        let Some((gpu, path)) = self.vulkan_offer.clone() else {
+            self.disable_vulkan("the editor offered only frames through a file");
+            return None;
+        };
+        if !matches!(self.active, Active::Vulkan(_)) {
+            self.active = Active::Vulkan(VulkanSender::new(gpu, path, &self.key));
+        }
+        match self.active.sender().make(device, size, set) {
+            Ok(frames) => {
+                self.vulkan_sets.insert(set);
+                Some(frames)
+            }
+            Err(error) => {
+                self.disable_vulkan(&error);
+                None
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn disable_vulkan(&mut self, reason: &str) {
+        if !self.vulkan_disabled {
+            log::warn!("The frames go to the editor through a file: {reason}");
+            self.vulkan_disabled = true;
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn retire_vulkan(&mut self) {
+        if matches!(self.active, Active::Vulkan(_)) {
+            let before =
+                std::mem::replace(&mut self.active, Active::File(FileFrameSender::default()));
+            if let Active::Vulkan(mut sender) = before {
+                sender.retire();
+                self.retired_vulkan = Some(sender);
+            }
+        }
+    }
 }
 
 impl FrameSender for ChosenSender {
@@ -95,6 +166,13 @@ impl FrameSender for ChosenSender {
         if let Some(frames) = self.make_surfaces(device, size, set) {
             return Ok(frames);
         }
+        #[cfg(target_os = "linux")]
+        {
+            if let Some(frames) = self.make_vulkan(device, size, set) {
+                return Ok(frames);
+            }
+            self.retire_vulkan();
+        }
         if !matches!(self.active, Active::File(_)) {
             self.active = Active::File(FileFrameSender::default());
         }
@@ -103,6 +181,49 @@ impl FrameSender for ChosenSender {
 
     fn target(&self, slot: u32) -> Option<wgpu::Texture> {
         self.active.sender_ref().target(slot)
+    }
+
+    fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        slot: u32,
+    ) -> Result<(), String> {
+        self.active.sender().prepare(device, queue, slot)
+    }
+
+    fn taken(&mut self, set: u32, slot: u32) {
+        #[cfg(target_os = "linux")]
+        {
+            if let Active::Vulkan(sender) = &mut self.active {
+                sender.returned(set, slot);
+            }
+            if let Some(sender) = &mut self.retired_vulkan {
+                sender.returned(set, slot);
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = (set, slot);
+    }
+
+    fn failed(&mut self, error: &str) -> bool {
+        #[cfg(target_os = "linux")]
+        if matches!(self.active, Active::Vulkan(_)) {
+            self.disable_vulkan(error);
+            return true;
+        }
+        let _ = error;
+        false
+    }
+
+    fn refused_vulkan(&mut self, set: u32) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.vulkan_sets.contains(&set) {
+            self.disable_vulkan("the editor refused a Vulkan set");
+            return true;
+        }
+        let _ = set;
+        false
     }
 
     fn submit(
@@ -115,14 +236,25 @@ impl FrameSender for ChosenSender {
     }
 
     fn finished(&mut self, device: &wgpu::Device, wait: Duration) -> Result<Vec<u32>, String> {
+        #[cfg(target_os = "linux")]
+        if let Some(sender) = &mut self.retired_vulkan {
+            sender.reap(device)?;
+        }
         self.active.sender().finished(device, wait)
     }
 
     fn offered(&mut self, kinds: &[StoreKind]) {
         self.surfaces = kinds.iter().find_map(|kind| match kind {
             StoreKind::Surface { gpu, service } => Some((*gpu, service.clone())),
-            StoreKind::File => None,
+            _ => None,
         });
+        #[cfg(target_os = "linux")]
+        if !self.vulkan_disabled {
+            self.vulkan_offer = kinds.iter().find_map(|kind| match kind {
+                StoreKind::Vulkan { gpu, socket } => Some((*gpu, socket.clone())),
+                _ => None,
+            });
+        }
     }
 
     fn refused(&mut self) {

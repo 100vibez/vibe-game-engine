@@ -1,7 +1,7 @@
 //! The frames that a game hands to the editor: the interface of both ends, which each way of
 //! passing frames has (ADR-0076, decision 1). Frames go through a file everywhere
-//! ([`super::FileFrameSender`], ADR-0103), and as IOSurfaces on macOS (ADR-0137); the editor
-//! says which kinds it can open ([`StoreKind`]), and the game picks one.
+//! ([`super::FileFrameSender`], ADR-0103), as IOSurfaces on macOS (ADR-0137), or as shared
+//! Vulkan memory on Linux (ADR-0169). The editor offers the kinds it can open ([`StoreKind`]).
 
 use std::path::PathBuf;
 
@@ -29,6 +29,15 @@ pub struct FrameSet {
     pub store: FrameStore,
 }
 
+/// Vulkan's identity of the physical GPU and driver, common to both processes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VulkanGpuId {
+    /// Device UUID reported by Vulkan.
+    pub device: [u8; 16],
+    /// Driver UUID reported by Vulkan.
+    pub driver: [u8; 16],
+}
+
 /// Where the frames of a set are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FrameStore {
@@ -48,6 +57,11 @@ pub enum FrameStore {
         /// The registry id of the GPU (`MTLDevice.registryID`).
         gpu: u64,
     },
+    /// In Vulkan memory shared using opaque file descriptors (ADR-0169).
+    Vulkan {
+        /// The device and driver that exported the memory.
+        gpu: VulkanGpuId,
+    },
 }
 
 /// A kind of frames that the editor can open, as it tells the game in
@@ -64,6 +78,13 @@ pub enum StoreKind {
         gpu: u64,
         /// The name of the editor's service with the bootstrap server.
         service: String,
+    },
+    /// Vulkan memory, sent over a private Unix socket before Frames.
+    Vulkan {
+        /// The editor's Vulkan device and driver.
+        gpu: VulkanGpuId,
+        /// The private socket of this Play.
+        socket: PathBuf,
     },
 }
 
@@ -90,6 +111,24 @@ pub(crate) trait FrameSender: Send + Sync {
     /// The texture into which the frame of `slot` is drawn, of [`FRAME_FORMAT`] and the size
     /// of the set; `None` before a set was made.
     fn target(&self, slot: u32) -> Option<wgpu::Texture>;
+
+    /// Acquires a returned shared slot before the renderer draws into it.
+    fn prepare(&mut self, _: &wgpu::Device, _: &wgpu::Queue, _: u32) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Tracks a slot returned by the editor, including of a retired set.
+    fn taken(&mut self, _: u32, _: u32) {}
+
+    /// Latches fallback on an error of an active Vulkan set and reports whether it did so.
+    fn failed(&mut self, _: &str) -> bool {
+        false
+    }
+
+    /// Returns true if this refusal names a Vulkan set, including one already replaced.
+    fn refused_vulkan(&mut self, _: u32) -> bool {
+        false
+    }
 
     /// Starts handing the frame of `slot`, which was drawn and submitted, over to the editor,
     /// without waiting for the GPU. [`FrameSender::finished`] says when it is in place.
@@ -147,6 +186,34 @@ pub trait FrameReceiver: Send {
     /// The slots that the receiver still holds, when the editor stops showing its set: the
     /// game made a new one and does not draw into these again.
     fn close(&mut self) -> Vec<u32>;
+
+    /// Confirms that the texture returned by show will replace the displayed frame.
+    ///
+    /// # Errors
+    ///
+    /// When releasing the previous shared frame fails.
+    fn presented(&mut self, _: u32) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Releases an acquired but unshown frame after the caller failed to show it.
+    fn discard(&mut self) {}
+
+    /// Whether a slot still needs a GPU completion before Taken.
+    fn holds(&self, _: u32) -> bool {
+        false
+    }
+
+    /// Closes unused imports when a set is replaced or refused.
+    fn stop_accepting(&mut self) {}
+
+    /// Retires a displayed shared set after the replacement has been shown.
+    fn retire(&mut self) {}
+
+    /// Whether this retired receiver still has a displayed or GPU-read slot.
+    fn has_held(&self) -> bool {
+        false
+    }
 }
 
 /// The GPU on which the editor shows the frames of a game, as the channel names it: what
@@ -155,6 +222,7 @@ pub trait FrameReceiver: Send {
 pub struct FrameGpu {
     /// The registry id of the GPU (`MTLDevice.registryID`), when the backend is Metal.
     metal: Option<u64>,
+    vulkan: Option<VulkanGpuId>,
 }
 
 impl FrameGpu {
@@ -168,14 +236,18 @@ impl FrameGpu {
             let _ = device;
             None
         };
-        Self { metal }
+        #[cfg(target_os = "linux")]
+        let vulkan = super::vulkan_frames::gpu_id(device, false);
+        #[cfg(not(target_os = "linux"))]
+        let vulkan = None;
+        Self { metal, vulkan }
     }
 }
 
 impl GameListener {
     /// The kinds of frames that the editor can show on `gpu`, for [`super::ToGame::Stores`]:
-    /// frames through a file always, and on macOS IOSurfaces of `gpu` when its backend is
-    /// Metal. For those the listener registers a Mach service, the first time.
+    /// frames through a file always, plus a shared store when the GPU supports it. The
+    /// listener registers the Mach service or private Unix socket on the first offer.
     pub fn stores(&mut self, gpu: Option<FrameGpu>) -> Vec<StoreKind> {
         let mut kinds = Vec::new();
         #[cfg(target_os = "macos")]
@@ -187,6 +259,13 @@ impl GameListener {
         }
         #[cfg(not(target_os = "macos"))]
         let _ = gpu;
+        #[cfg(target_os = "linux")]
+        if let Some(kind) = gpu
+            .and_then(|gpu| gpu.vulkan)
+            .and_then(|gpu| self.vulkan_store(gpu))
+        {
+            kinds.push(kind);
+        }
         kinds.push(StoreKind::File);
         kinds
     }
@@ -200,6 +279,18 @@ impl GameListener {
     pub fn open_receiver(&self, set: &FrameSet) -> Result<Box<dyn FrameReceiver>, String> {
         match &set.store {
             FrameStore::File { .. } => Ok(Box::new(FileFrameReceiver::open(set)?)),
+            #[cfg(target_os = "linux")]
+            FrameStore::Vulkan { .. } => {
+                let service = self.vulkan.as_ref().ok_or("no Vulkan memory was offered")?;
+                let transfer = service
+                    .receive(&self.key, set.set)
+                    .map_err(|error| error.to_string())?;
+                Ok(Box::new(super::vulkan_frames::VulkanReceiver::open(
+                    set, transfer,
+                )?))
+            }
+            #[cfg(not(target_os = "linux"))]
+            FrameStore::Vulkan { .. } => Err("shared Vulkan frames are frames of Linux".into()),
             #[cfg(target_os = "macos")]
             FrameStore::Surface { .. } => {
                 let service = self.surfaces.as_ref().ok_or("no IOSurfaces were offered")?;
@@ -227,5 +318,23 @@ impl GameListener {
         }
         let service = self.surfaces.as_ref()?.name().to_owned();
         Some(StoreKind::Surface { gpu, service })
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl GameListener {
+    fn vulkan_store(&mut self, gpu: VulkanGpuId) -> Option<StoreKind> {
+        if self.vulkan.is_none() {
+            let pid = self.expected_pid?;
+            match super::vulkan_frames::Service::new(pid) {
+                Ok(service) => self.vulkan = Some(service),
+                Err(error) => {
+                    log::warn!("The game's frames will go through a file: {error}");
+                    return None;
+                }
+            }
+        }
+        let socket = self.vulkan.as_ref()?.path().to_path_buf();
+        Some(StoreKind::Vulkan { gpu, socket })
     }
 }

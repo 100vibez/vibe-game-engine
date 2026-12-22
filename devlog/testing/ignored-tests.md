@@ -184,6 +184,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 |---|---|---|---|
 | `req_editor_275_first_and_repeat_play` | `crates/vibe-editor/tests/new_project_game.rs` | `cargo test -p vibe-editor --test editor req_editor_275_first_and_repeat_play -- --ignored --nocapture --test-threads=1` | #1102 |
 | `req_editor_275_build_and_run_both_templates` | `crates/vibe-editor/tests/new_project_game.rs` | `cargo test -p vibe-editor --test editor req_editor_275_build_and_run_both_templates -- --ignored --nocapture --test-threads=1` | #1102 |
+| `req_editor_291_cargo_play_and_shared_frame_timings` | `crates/vibe-editor/tests/play_game/shared_frames/linux/cargo_play.rs` | `cargo test -p vibe-editor --test editor req_editor_291_cargo_play_and_shared_frame_timings -- --ignored --nocapture --test-threads=1` (Linux Vulkan GPU and Cargo-built demo; set `VGE_MEASURE_VULKAN_FRAMES=1` for timing on a quiet machine) | #861 |
 | `generated_project_preserves_edits_and_renders_the_opening_frame` | `examples/game-from-scene/src/bin/relay/tests.rs` | `cargo test -p game-from-scene --bin relay generated_project_preserves_edits_and_renders_the_opening_frame -- --ignored` | #1089 |
 
 ## Ignored without a display

@@ -87,11 +87,13 @@ Pressing Play while the first build is pending also worked for both templates. A
 
 Every requirement names its tests. The check of #471 found criteria without a test, and #474 wrote them; the four bugs those tests found (#488 to #491) are fixed.
 
+On Linux with Vulkan, Play shares images directly between the game and editor on the same GPU and driver when supported, with the file store as fallback (REQ-CORE-029, Linux criteria of REQ-EDITOR-291, [ADR-0169](../../docs/decisions/ADR-0169-frames-as-shared-vulkan-memory-on-linux.md)). The RTX measurements and physical test results are recorded there.
+
 ## Not done
 
 | Item | Issue | Waits for |
 |---|---|---|
-| The game in the Viewport with shared textures on Windows (DirectX 12) and Linux (Vulkan); there the frames go through shared memory | #861 | |
+| The game in the Viewport with shared textures on Windows (DirectX 12); there the frames go through a file | #861 | |
 | The values of the running game shown in the Inspector, with a command that keeps them in the scene | none on purpose | A study of its own (ADR-0115, option 6) |
 | File operations in the Assets pane: new folder, rename, delete, duplicate, move | #932 | |
 | A material as a file of the project that entities share | #671 | |
