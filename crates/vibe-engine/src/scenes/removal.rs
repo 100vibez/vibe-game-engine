@@ -33,7 +33,7 @@ impl Scenes {
         request: SceneRequest,
     ) -> impl Iterator<Item = SceneHandle> + '_ {
         let before = self.replacing().into_iter().filter(move |id| *id < request);
-        before.filter_map(|id| match self.state(id) {
+        before.filter_map(|id| match self.in_world(id) {
             SceneState::Loaded(handle) | SceneState::Removing(handle) => Some(handle),
             _ => None,
         })
@@ -46,7 +46,7 @@ impl Scenes {
     }
 
     pub(super) fn replacing(&self) -> Vec<SceneRequest> {
-        let mut loaded = self.loaded();
+        let mut loaded = self.all_in_world();
         loaded.extend(self.draining().map(|(id, _)| id));
         loaded
     }

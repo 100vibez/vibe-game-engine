@@ -144,6 +144,7 @@ impl Staging {
             world.set_active(*root, true);
         }
         self.step = Step::TurningOn;
+        super::holding::want_picture(world);
         frame_trace::note(world, TraceEvent::AssetsReady(request));
         Advance::Wait
     }
@@ -160,13 +161,10 @@ impl Staging {
         SceneSpawner::live_clash(world, &self.ids, gone)
     }
 
-    /// The handover, after the old scenes are removed: the ids become live and the marks go.
-    pub fn hand_over(self, world: &mut World, spawn: SceneHandle) -> Result<(), SceneError> {
-        SceneSpawner::adopt_ids(world, self.ids)?;
-        for entity in SceneSpawner::entities(world, spawn).unwrap_or_default() {
-            world.remove::<Staged>(entity);
-        }
-        Ok(())
+    /// The handover, after the old scenes are removed: the ids become live. The marks go when
+    /// the scene is shown (`holding::show`).
+    pub fn hand_over(self, world: &mut World) -> Result<(), SceneError> {
+        SceneSpawner::adopt_ids(world, self.ids)
     }
 }
 

@@ -1,6 +1,7 @@
 //! A running game loads, removes and changes scenes (REQ-SCENE-025), and loads a scene or
 //! changes to one in the background (REQ-SCENE-044, REQ-SCENE-045).
 
+mod held;
 mod removal;
 
 use std::collections::HashMap;
@@ -155,6 +156,8 @@ pub struct Scenes {
     entries: HashMap<SceneRequest, AssetPath>,
     /// The pack that scenes with a path are read from. `None` reads their text files.
     pack: Option<Arc<PackedScenes>>,
+    /// The change whose scene is in the world and whose picture is not shown yet.
+    held: Option<SceneRequest>,
 }
 vibe_core::resource!(Scenes);
 
@@ -211,8 +214,10 @@ impl Scenes {
     /// [`SceneState::Removed`].
     #[must_use]
     pub fn state(&self, request: SceneRequest) -> SceneState {
-        let state = self.states.get(&request).cloned();
-        state.unwrap_or(SceneState::Removed)
+        if self.is_held(request) {
+            return SceneState::Loading;
+        }
+        self.in_world(request)
     }
 
     /// The request of the scene that was given to `Game`. `None` for a game without one.
@@ -224,9 +229,8 @@ impl Scenes {
     /// The requests whose scenes are in the world, in the order in which they were made.
     #[must_use]
     pub fn loaded(&self) -> Vec<SceneRequest> {
-        let loaded = self.states.iter().filter(|(_, state)| state.is_loaded());
-        let mut loaded: Vec<SceneRequest> = loaded.map(|(request, _)| *request).collect();
-        loaded.sort_unstable();
+        let mut loaded = self.all_in_world();
+        loaded.retain(|request| !self.is_held(*request));
         loaded
     }
 
@@ -276,7 +280,7 @@ impl Scenes {
     }
 
     fn remove_all(&mut self, world: &mut World) {
-        for loaded in self.loaded().into_iter().chain(in_background(world)) {
+        for loaded in self.all_in_world().into_iter().chain(in_background(world)) {
             self.remove_now(world, loaded);
         }
     }
