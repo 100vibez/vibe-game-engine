@@ -1,0 +1,332 @@
+# Reflections and Occlusion
+
+This page belongs to the [Renderer Record](record.md). It covers reflection probes, how the surface
+shader combines the light of the surroundings, ambient occlusion and reflections on the screen. The
+probes of indirect light and the light of probe volumes are on [Indirect Light](record-indirect.md),
+which also has a diagram of the passes of both pages. It was read from `develop` at commit `6f12e7e`
+(22 December 2026). Paths are relative to `crates/vibe-renderer/src/` unless they start with
+`crates/`. Research claims link to the [sources](record-sources.md).
+`RenderConfig::default()` has `Occlusion::None` and `Reflections::SkyOnly` (`pipeline_config.rs:240`,
+`:242`); a new project has medium ambient occlusion and reflections (`render_choices.rs:155-157`).
+
+## Reflection probes
+
+### How it works
+
+A box whose surroundings are drawn from its middle into a cube; smooth surfaces inside mirror the
+cube corrected for the box (`reflection_probes/mod.rs:1-7`; ADR-0095).
+
+- **Capture and filtering.** One side a frame into a 128×128 cube: the sky, then still,
+  non-transparent objects, with the frame's surface shader without contact shadows, occlusion and
+  air (`reflection_probes/mod.rs:31`; `reflection_probes/capture.rs:1-8`, `:86-94`). In the
+  seventh frame, 5 levels are filtered by GGX importance sampling with 256 Hammersley samples; level
+  *k* has roughness *k*·0.25, level 0 is a copy (`shaders/cube_filter.wgsl:70-94`, `:124-154`;
+  `sky/maps.rs:185-197`).
+- **When.** A new or changed probe is drawn over 6 frames and filtered in the 7th; a new one twice
+  (`reflection_probes/schedule.rs:96-124`). Changes of still objects, surfaces or light redraw it;
+  with light probes, once more 120 frames later (`pass/reflection_probe_pass.rs:17-19`, `:91-105`).
+- **Reading.** The 16 nearest boxes, smallest first, each weighing `1 - smoothstep(0, border,
+  distance outside)` until coverage is full (`pass/reflection_probe_pass.rs:79-82`;
+  `shaders/reflection_probes.wgsl:26-69`). The lookup is the exit point of the reflected ray from
+  the box; the mip is roughness × 4 (`shaders/reflection_probes.wgsl:52-60`).
+
+### Defaults and settings
+
+No `RenderConfig` field: the first `ReflectionProbe` in a scene adds the pass, with solid surfaces
+only (`pipeline_builder/features.rs:89-91`, `:284-293`). Default: 10 m cube, 0.5 m border
+(`reflection_probes/mod.rs:52-70`).
+
+### Inputs, outputs and limits
+
+Reads objects, lights, shadow maps and `probes`; writes `reflection_probes`
+(`pipeline_builder/scene.rs:155-168`): a cube array in `Rgba16Float`, 128 per side, 5 mips, at most
+16 cubes; growing it forgets every cube (`reflection_probes/mod.rs:29-35`;
+`pass/reflection_probe_pass.rs:83-89`). Surfaces read group 6, bindings 12–14
+(`shaders/surface/reflections_probes.wgsl:4-6`).
+
+### Requirements and decisions
+
+Implemented: REQ-RND-060 (mirror the room in its place), REQ-RND-061 (follow changes without
+drawing every frame), REQ-RND-062 (nothing without a probe). ADR-0095: Accepted.
+
+### Tests and measured costs
+
+`req_rnd_061_a_new_probe_is_drawn_side_by_side_and_filtered_in_seven_frames`
+(`reflection_probes/schedule.rs`); GPU tests in `crates/vibe-engine/tests/render_features/reflection_probes.rs`.
+
+| What | Machine | Number | Source |
+|---|---|---|---|
+| Sponza, frames that draw no side | Apple M5, 2560×1440 | +0.20–0.23 ms | `docs/requirements/rendering/REQ-RND-062.md:38` |
+| A light changes every frame | Apple M5, 2560×1440 | +0.93–1.24 ms | `docs/requirements/rendering/REQ-RND-062.md:41` |
+| Memory | – | 1,047,552 bytes a probe | `docs/requirements/rendering/REQ-RND-062.md:42` |
+
+### Known limits
+
+Boxes are axis-aligned; one through a wall shows the next room; far probes get no sun shadows
+(`docs/rendering/ibl.md:127-128`). Moving and transparent objects are not captured
+(`docs/rendering/ibl.md:98`). The correction is exact only for a mirror at a point on the box
+(`docs/requirements/rendering/REQ-RND-060.md:44`).
+
+### Research
+
+- **Technique and its age.** Box-projected cube maps, [Lagarde 2012](record-sources-e-l.md#lagarde2012);
+  the sphere version, [Bjorke 2004](record-sources.md#bjorke2004); GGX prefiltering with the split
+  sum, [Karis 2013](record-sources-e-l.md#karis2013-course-notes).
+- **State of the art.** Dominant direction and distance-based roughness, so that probes and screen
+  reflections match [Lagarde 2014](record-sources-e-l.md#lagarde2014). Normalising probes by irradiance
+  [Lazarov 2013](record-sources-e-l.md#lazarov2013), per direction
+  [Drobot 2017](record-sources.md#drobot2017). All mips of a 128² cube in 160–730 µs on a GTX 980
+  [Manson 2016](record-sources-m-z.md#manson2016). Relighting a stored probe G-buffer instead of
+  redrawing [Sobek 2018](record-sources-m-z.md#sobek2018); a shipped game, as described in
+  [Leblanc 2025](record-sources-e-l.md#leblanc2025), relights its GI probes so and keeps a dynamic cube,
+  one side a frame, as the miss fallback of traced reflections. No 2022–2026 paper on local
+  reflection probes as such was found.
+- **Gap to 2027–2030.** The engine redraws whole sides when light changes (about 1.1 ms a frame on
+  the M5) where the sources relight, and has no distance-based roughness or dominant direction
+  (inference). It normalises the sky term only (`shaders/surface/indirect_probes.wgsl:27-37`).
+- **Directions.**
+  1. Refine the raster probes as above. Core WebGPU. Risk: the authors call the roughness term "a
+     coarse approximation".
+  2. Probes relit from a stored G-buffer. Risk: about 1.4 MB a probe at the 14 bytes a texel of
+     [Leblanc 2025](record-sources-e-l.md#leblanc2025) (inference); no far sun shadows.
+  3. Trace through the stored capture depth [Sobek 2018](record-sources-m-z.md#sobek2018). Risk:
+     cost (cube choice and tracing take 1.15 ms of a 3.3 ms system on a PS4 at 1080p); the source
+     says the technique had not shipped.
+  4. Traced reflections with probes on a miss. Needs `EXPERIMENTAL_RAY_QUERY`; no web path.
+
+  The maintainer decides.
+
+## How indirect light is combined in the surface shader
+
+### How it works
+
+`light_of` adds direct light, then the light of the surroundings
+(`shaders/surface/shared.wgsl:542-567`):
+
+- Occlusion is `min(material AO, screen AO)` and blocks only the surroundings, not direct light
+  (`shaders/surface/shared.wgsl:557-559`).
+- Diffuse: `albedo × (1 − metallic) × (ambient + energy.entered × surroundings.matt) × occlusion`;
+  specular: `energy.reflected × surroundings.mirrored × occlusion`
+  (`shaders/surface/shared.wgsl:563-567`). `energy` comes from the BRDF table with Turquin's
+  multiple-scattering factor (`shaders/surface/shared.wgsl:214-242`).
+- With probes, `light_around` mixes sky irradiance toward probe irradiance by the probes' trust.
+  Reflection probes come first; the sky fills what they leave, scaled by probe over sky irradiance
+  around the reflected direction, and on rough surfaces replaced by probe light
+  (`shaders/surface/indirect_probes.wgsl:10-41`). Without probes:
+  `shaders/surface/indirect_sky_only.wgsl:5-23`.
+- The alpha of `hdr` carries the brightness of the mirrored light for `ssr`
+  (`shaders/surface/shared.wgsl:587`). Transparent objects and world text use no occlusion
+  (`pipeline_builder/features.rs:247-252`).
+
+### Defaults and settings
+
+None of its own; it follows the slots through `SurfaceShader` (`pipeline_builder/features.rs:420-432`).
+
+### Inputs, outputs and limits
+
+Occlusion at group 6, binding 1 (`shaders/surface/occlusion_screen_space.wgsl:4-10`); probes at
+4–8, 15 and 16 ([Indirect Light](record-indirect.md#probe-light)); reflection probes at 12–14.
+
+### Requirements and decisions
+
+ADR-0006 (`docs/decisions/ADR-0006-light-and-frame.md:36-44`), ADR-0095, ADR-0097.
+
+### Tests and measured costs
+
+`reflections_do_not_take_light_away_in_a_room`
+(`crates/vibe-engine/tests/render_features/indirect_light.rs`). No measurement of its own.
+
+### Known limits
+
+One scalar occlusion dims diffuse and specular; no specular occlusion, no bent normal
+(`devlog/research/study-ambient-occlusion.md:149`).
+
+### Research
+
+- **Technique and its age.** Screen reflections, then local probes smallest first, then the distant
+  probe, and `min(baked AO, screen AO)`: [Lagarde 2014](record-sources-e-l.md#lagarde2014). AO on
+  ambient light only: [Mittring 2007](record-sources-m-z.md#mittring2007).
+- **State of the art.** Specular occlusion from AO, roughness and view
+  [Lagarde 2014](record-sources-e-l.md#lagarde2014); cone-based GTSO with a 4D table
+  [Jimenez 2019](record-sources-e-l.md#jimenez2019); occlusion of SH light by a visibility cone
+  [Roughton 2024b](record-sources-m-z.md#roughton2024b). No paper on specular occlusion from
+  visibility bitmasks was found.
+- **Gap to 2027–2030.** The diffuse AO on indirect specular is below 2014 shipped practice
+  (inference).
+- **Directions.** 1. The empirical formula of [Lagarde 2014](record-sources-e-l.md#lagarde2014); cheap,
+  "not physically based". 2. GTSO from a bent normal and cone out of the bitmask; needs a channel, a
+  table and a check against the path tracer. 3. Cone occlusion of probe light; made for diffuse SH.
+  The maintainer decides.
+
+## Ambient occlusion
+
+### How it works
+
+"GTAO with a visibility bitmask, and a way of our own to tell thin things from surfaces that
+continue unseen" (`ssao/mod.rs:10-12`), at every second pixel, then blur and upsample
+(`ssao/mod.rs:3-8`).
+
+- **Generate.** Slices through the view direction, 16 angles from a 4×4 pattern
+  (`shaders/ssao.wgsl:4-5`, `:201-208`). Each sample hides a range of a 32-bit bitmask whose bits
+  are equal parts of the cosine-weighted integral (`shaders/ssao.wgsl:6-8`, `:106-147`). Samples
+  with slope below 2.0 join as one surface; a lone sample gets the thickness
+  (`shaders/ssao.wgsl:10-12`, `:25`, `:257-268`).
+- **Blur and upsample.** Separable 5-tap blur, Gaussian on relative depth
+  (`shaders/ssao_blur.wgsl:4-46`); bilinear weights divided by squared depth difference
+  (`shaders/ssao_upscale.wgsl:26-59`).
+- **Game version.** `Occlusion::Custom(GameFeature)` puts a texture at `targets.occlusion`, render
+  size, openness in red (`slots.rs:102-104`). It takes the engine pass's slot
+  (`pipeline_builder/features.rs:233-239`, `:319-320`); surfaces read it the same way (`:428`).
+
+### Defaults and settings
+
+Medium (the default): 1 slice, 6 steps per half slice; Low: 3 steps; High and Ultra: 2 slices. All:
+`radius` 0.5, `thickness` 0.1, `intensity` 1.0, `blur_passes` 1, `half_resolution` true
+(`ssao/mod.rs:18-24`, `:53-90`; tiers `pipeline_config.rs:117-125`). Slot default `None`
+(`pipeline_config.rs:240`); new project Medium (`render_choices.rs:155`).
+
+### Inputs, outputs and limits
+
+In: depth, normals (`pipeline_builder/scene.rs:241-247`); not the depth pyramid. Work: two
+`Rg16Float` at half size (`ssao/pipeline.rs:13`, `:42-52`). Out: `R8Unorm` at render size
+(`ssao/pipeline.rs:15`, `:50`).
+
+### Requirements and decisions
+
+REQ-RND-017 (at most 1.2 ms in Sponza at 1920×1080 on an Apple M5,
+`docs/requirements/rendering/REQ-RND-017.md:14`): Implemented. REQ-RND-030 (criterion 3 is this
+slot): Verified. ADR-0010 (each job of the frame has a slot): Accepted.
+
+### Tests and measured costs
+
+`higher_levels_look_at_more_places` (`ssao/tests.rs`); `light_passes_behind_thin_things` and others
+in `crates/vibe-engine/tests/render_features/ambient_occlusion.rs`;
+`a_version_of_ambient_occlusion_from_the_game_fills_the_slot`
+(`crates/vibe-engine/tests/render_features/game_features.rs:357`).
+
+| What | Machine | Number | Source |
+|---|---|---|---|
+| Low, Medium, High added to a frame, 1920×1080 | Apple M5 | 0.7, 0.8, 1.3 ms | `docs/requirements/rendering/REQ-RND-017.md:40` |
+| Pass alone, Sponza, 1920×1080 | Apple M5 | 1.4 ms | `devlog/status/rendering.md:136` |
+| Mean difference from a path tracer, 2026-12-04 | Apple M5 | 2.0–5.6% | `devlog/research/study-ambient-occlusion.md:115` |
+
+### Known limits
+
+1.4 ms against the limit of 1.2 ms (`devlog/status/rendering.md:178`). Motion and large radii are
+not measured; bent normals and specular occlusion are not done
+(`devlog/research/study-ambient-occlusion.md:146-149`). No temporal accumulation (inference).
+
+### Research
+
+- **Technique and its age.** SSAO, [Mittring 2007](record-sources-m-z.md#mittring2007); horizon-based
+  AO, [Bavoil 2008](record-sources.md#bavoil2008); GTAO, presented in 2016 as the code cites
+  (`shaders/ssao.wgsl:4-5`), read as the memo [Jimenez 2019](record-sources-e-l.md#jimenez2019); the
+  visibility bitmask, [Therrien 2023](record-sources-m-z.md#therrien2023).
+- **State of the art.** GTAO takes 0.5 ms on a PS4 at 1080p with a half-resolution buffer, and gets
+  96 effective directions per pixel from 4×4 pixels and 6 frames
+  [Jimenez 2019](record-sources-e-l.md#jimenez2019). The bitmask costs 0.01–0.02 ms more than GTAO in
+  the sampling pass on an RTX 2080 at 1080p, and also gives directional ambient light and a bounce
+  [Therrien 2023](record-sources-m-z.md#therrien2023);
+  an open GTAO leaves the temporal part to TAA [Strugar 2021](record-sources-m-z.md#strugar2021).
+  Hidden layers by ray tracing [Brüll 2024](record-sources.md#brull2024); ray-traced AO
+  [Barré-Brisebois 2019](record-sources.md#barrebrisebois2019), with occluder reuse
+  [Jin 2026](record-sources-e-l.md#jin2026). A shipped game, as described in
+  [Leblanc 2025](record-sources-e-l.md#leblanc2025), keeps screen-space AO over traced GI.
+- **Gap to 2027–2030.** The AO term is at the 2023 method. Missing: directional and specular
+  occlusion, and temporal reuse, the documented lever for cost and quality (inference).
+- **Directions.**
+  1. Bent normal and cone from the bitmask. Core WebGPU.
+  2. Temporal accumulation over rotated slices. Needs motion vectors and a history; risk of trails.
+  3. Indirect light from the same bitmask: 1.07–4.33 ms at 1920×1080 (1.07 ms when run at half
+     resolution), on a GPU the table does not name [Therrien 2023](record-sources-m-z.md#therrien2023).
+  4. Ray tracing for hidden layers or AO. Needs `EXPERIMENTAL_RAY_QUERY`; no web path.
+
+  The maintainer decides.
+
+## Screen-space reflections
+
+### How it works
+
+- **Trace.** One mirror-direction ray per traced pixel (`shaders/ssr_raymarch.wgsl:290-296`). A
+  linear march in NDC of at most `max_steps` reads level 0 of the depth pyramid, then binary search
+  and a thickness test (`shaders/ssr_raymarch.wgsl:114-119`, `:186-232`). Confidence fades at screen
+  edges, with travel and near the roughness limit (`shaders/ssr_raymarch.wgsl:239-248`, `:334-336`).
+- **Half resolution.** One ray per 2×2 block; with TAA the traced pixel rotates over 4 frames
+  (`ssr/uniforms.rs:76-92`). No SSR history (inference from its absence in `ssr/`).
+- **Resolve.** `hdr` is copied and halved level by level with a 13-sample filter
+  (`ssr/scene_mips.rs:1-21`, `shaders/ssr_scene_mips.wgsl:1-5`; ADR-0133). Each pixel mixes the 4
+  nearest hits by closeness, normal and roughness, reading the level whose texel matches the GGX cone
+  (`shaders/ssr_resolve.wgsl:84-97`, `:152-206`). It takes away as much sky and probe reflection as
+  the opaque pass added, in proportion to confidence (`shaders/ssr_resolve.wgsl:240-257`).
+
+### Defaults and settings
+
+| Field | Medium (default) | Low | High | Ultra |
+|---|---|---|---|---|
+| `max_steps` / `refinement_steps` | 64 / 8 | 32 / 4 | 96 / 12 | 128 / 16 |
+| `half_resolution` | true | true | false | false |
+| `roughness_threshold` | 0.5 | 0.3 | 0.6 | 0.7 |
+
+All: `max_distance` 100, `thickness` 0.1, `edge_fade_distance` 0.1, `intensity` 1.0
+(`ssr/settings.rs:53-107`); `jitter_enabled` follows `Smoothing::Temporal`
+(`pipeline_config.rs:332-338`). Slot default `SkyOnly` (`pipeline_config.rs:242`); new project
+Medium (`render_choices.rs:157`).
+
+### Inputs, outputs and limits
+
+In: `hdr`, depth, normals, roughness, depth pyramid, reflection probes if present
+(`pipeline_builder/scene.rs:432-452`). Trace out: hit UV `Rgba16Float`, confidence `Rgba8Unorm`
+(`ssr/pipeline.rs:34-82`). The resolve blends into `hdr` (`ssr/resolve.rs:241-247`).
+
+### Requirements and decisions
+
+REQ-RND-079 (the light of the lobe's cone): Implemented. REQ-RND-008, REQ-RND-058: Verified.
+ADR-0133, ADR-0135: Accepted.
+
+### Tests and measured costs
+
+Unit tests in `ssr/settings.rs`, `ssr/uniforms.rs`, `ssr/resolve.rs`; GPU tests
+`ssr_reflects_objects_at_every_quality`
+(`crates/vibe-engine/tests/render_features/post_processing.rs:75`) and `reflection_cones.rs`.
+
+| What | Machine | Number | Source |
+|---|---|---|---|
+| Pass alone, Sponza, 1920×1080 | Apple M5 | 1.1 ms | `devlog/status/rendering.md:138` |
+| Sponza, deferred / forward, 1920×1080, 2026-12-04 | RTX 2080 Super, Vulkan | 1.10 / 0.94 ms | `devlog/measurements/2026-12-rtx-2080-super/README.md:163` |
+
+The RTX numbers predate the cone levels of ADR-0133 (inference from dates); their cost "Measured in
+the pull request" has no number here (`docs/decisions/ADR-0133-reflections-read-as-wide-as-their-cone.md:37`).
+
+### Known limits
+
+- Only solid objects on screen, camera-facing side; fades at screen edges
+  (`docs/rendering/post-processing.md:45`). Rougher than the threshold: none
+  (`shaders/ssr_raymarch.wgsl:276-288`).
+- **Code and docs.** `ssr/mod.rs:3-8` describes "HiZ ray marching"; the shader marches level 0
+  linearly. `ssr/pipeline.rs:22` says the mask is `R8Unorm`; the code makes `Rgba8Unorm` (`:66`).
+
+### Research
+
+- **Technique and its age.** Screen-space local reflections, [Sousa 2011](record-sources-m-z.md#sousa2011).
+  Linear marching with binary refinement is the method [McGuire 2014](record-sources-m-z.md#mcguire2014)
+  describes and replaces with a DDA. The code cites Uludag 2014 for the cone
+  (`shaders/ssr_resolve.wgsl:89`) and the 13-sample filter of
+  [Jimenez 2014](record-sources-e-l.md#jimenez2014) (`shaders/ssr_scene_mips.wgsl:3-5`). Uludag 2014 was
+  not read; of the Jimenez talk only the author's post was read, not the slides.
+- **State of the art.** Hierarchical min-Z tracing, and stochastic GGX rays with neighbour reuse and
+  a temporal filter [Stachowiak 2015](record-sources-m-z.md#stachowiak2015). Screen march, then BVH
+  rays, probes on a miss: a shipped game, as described in [Leblanc 2025](record-sources-e-l.md#leblanc2025),
+  at 3.22–3.77 ms for specular traced at half resolution of 1440p on an RTX 4070 and a PlayStation 5
+  Pro; screen-space reflections, then ray tracing, also in [AMD 2025](record-sources.md#amd2025).
+  [Barré-Brisebois 2019](record-sources.md#barrebrisebois2019) dropped SSR for rays alone. No
+  2022–2026 academic paper on screen-space marching for reflections was found.
+- **Gap to 2027–2030.** Rough reflections fade above 0.5 where the sources sample GGX; the pyramid
+  is not walked hierarchically (inference).
+- **Directions.**
+  1. Walk the pyramid hierarchically. Risk: needs a thickness test.
+  2. Stochastic SSR with a history. Risk: noise from small bright lights.
+  3. Screen march, then ray queries, probes on a miss. Needs `EXPERIMENTAL_RAY_QUERY` and a
+     denoiser; no web path.
+  4. Keep mirror SSR; improve the hand-over to probes. Risk: no rough reflections of moving objects.
+
+  The maintainer decides.

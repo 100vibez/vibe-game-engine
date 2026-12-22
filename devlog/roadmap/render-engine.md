@@ -183,6 +183,8 @@ Next to the steps, see `docs/decisions/ADR-0004-text-rendering.md` (accepted).
 
 A technique is chosen by a study before it is built (`docs/decisions/ADR-0005-choosing-rendering-techniques.md`). The order, and the sources so far, are in the [survey](../research/rendering-survey-2026-12-03.md).
 
+The [Renderer Record](../../docs/rendering/record.md) (#1237) describes every pass and feature of `develop` and sets each against current research: how old its technique is, the state of the art, the gap to 2027–2030 and the directions. Its proposals become work only when the maintainer chooses them.
+
 - [ ] Shading, light units and exposure. The energy of rough surfaces is done, see `docs/decisions/ADR-0006-light-and-frame.md`. Light units and exposure are decided in ADR-0040 and local exposure in ADR-0125. Shading models are not compared
 - [ ] Geometry and shading architecture. Before step 5. Deferred is in use and measured on an Apple M5 and an RTX 2080 Super, a visibility buffer is not compared
 - [ ] Temporal anti-aliasing and motion. Built before its study (ADR-0006), and studied since: [anti-aliasing](../research/study-anti-aliasing.md) (#290) and [temporal upscaling](../research/study-temporal-upscaling.md) (#275, a proposal whose quality is not measured yet). Flicker is not measured against a reference

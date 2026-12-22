@@ -209,6 +209,7 @@ fn show_times(state: Res<RenderState>, mut overlay: ResMut<DebugOverlay>) {
 - [Shadows](shadows.md): shadow maps and contact shadows
 - [Image-Based Lighting](ibl.md): light from the sky
 - [Post-Processing](post-processing.md): SSAO, SSR, bloom, tone mapping, anti-aliasing and fog
+- [Renderer Record](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/record.md): every pass and feature as the code has it, with the research behind each, its age and the current state of the art
 
 ## Explore Relay
 

@@ -12,7 +12,7 @@ if (versions.some(v=>! /^(next|v?\d+\.\d+\.\d+(?:-[\w.-]+)?)$/.test(v))) throw E
 export const repo = 'https://github.com/100vibez/vibe-game-engine';
 export const base = (process.env.DOCS_URL || 'https://100vibez.github.io/vibe-game-engine') + '/' + version;
 const read = file => fs.readFileSync(root+'/'+file,'utf8');
-const internal = /\/(design|feature-matrix|ecs-features|scene-features)\.md$|^docs\/rendering\/features.md$/;
+const internal = /\/(design|feature-matrix|ecs-features|scene-features)\.md$|^docs\/rendering\/(features|record(-[a-z0-9-]+)?)\.md$/;
 const files = git('ls-files','*.md').split('\n');
 const pages = [];
 const byFile = new Map();
