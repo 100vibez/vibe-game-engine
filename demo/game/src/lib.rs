@@ -198,6 +198,22 @@ fn add_fixed_step_systems(app: &mut App) {
 /// The systems of the demo. [`game`] adds it.
 pub struct DemoPlugin;
 
+/// The resources of the demo; a game may give its own credits, trace and changes first.
+fn insert_resources(app: &mut App) {
+    app.insert_resource(Mode::default());
+    app.insert_resource(loads::DeclaredLoad::default());
+    app.insert_resource(scroll::ScrollGuard::default());
+    if !app.world().contains_resource::<credits::CreditPages>() {
+        app.insert_resource(credits::CreditPages::default());
+    }
+    if !app.world().contains_resource::<replay::Trace>() {
+        app.insert_resource(replay::Trace::default());
+    }
+    if !app.world().contains_resource::<SceneChanges>() {
+        app.insert_resource(SceneChanges::default());
+    }
+}
+
 impl Plugin for DemoPlugin {
     fn build(&self, app: &mut App) {
         app.add_event::<LeverUsed>();
@@ -209,16 +225,7 @@ impl Plugin for DemoPlugin {
 
         app.add_event::<PlatformDeparted>();
         app.add_event::<EndRequested>();
-        app.insert_resource(Mode::default());
-        app.insert_resource(loads::DeclaredLoad::default());
-        app.insert_resource(scroll::ScrollGuard::default());
-        app.insert_resource(credits::CreditPages::default());
-        if !app.world().contains_resource::<replay::Trace>() {
-            app.insert_resource(replay::Trace::default());
-        }
-        if !app.world().contains_resource::<SceneChanges>() {
-            app.insert_resource(SceneChanges::default());
-        }
+        insert_resources(app);
         add_startup_systems(app);
         app.add_system(
             (
@@ -244,7 +251,11 @@ impl Plugin for DemoPlugin {
                 .chain(),
         );
         app.add_system(
-            (replay::trace_levels, replay::trace_scenes)
+            (
+                replay::trace_levels,
+                replay::trace_scenes,
+                replay::trace_pages,
+            )
                 .chain()
                 .after(loads::declare_loads),
         );

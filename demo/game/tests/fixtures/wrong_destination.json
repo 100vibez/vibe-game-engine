@@ -1,0 +1,8 @@
+{
+  "about": "REQ-DEMO-018, criterion 5: the demo project with the exit of the Courtyard leading to the Room instead of the Archive. A test fixture only: tests/playthrough/program.rs applies it to a copy of the project.",
+  "scene": "Content/Scenes/Courtyard.vscene",
+  "entity": "Exit",
+  "component": "LevelExit",
+  "field": "scene",
+  "value": "Scenes/Room.vscene"
+}

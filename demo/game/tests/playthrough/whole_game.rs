@@ -18,7 +18,8 @@ use std::time::{Duration, Instant};
 
 use super::common::gate::Gated;
 use super::common::{acts, Act, Run};
-use vibe_demo::credits::{credits, pages, shown};
+use super::route::{check_pages, expected, Expected};
+use vibe_demo::credits::{shown, CreditPages, MANIFEST};
 use vibe_demo::menus::START;
 use vibe_demo::replay::{replaying, Checkpoint, Milestone, Trace};
 use vibe_demo::{game, project_folder, Mode, TitleTravel};
@@ -30,7 +31,7 @@ use vibe_engine::prelude::*;
 use vibe_engine::scene::SceneDocument;
 
 /// The file of the recording, in this crate.
-const FILE: &str = concat!(
+pub const FILE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/recordings/whole_game.json"
 );
@@ -42,7 +43,7 @@ const RUN_LIMIT: Duration = Duration::from_secs(300);
 /// Frames without a step of the recording, out of a load, before a run counts as stalled.
 const STALL_LIMIT: u32 = 20;
 
-fn recording() -> InputRecording {
+pub fn recording() -> InputRecording {
     InputRecording::read_file(FILE).expect("the recording of the whole game is read")
 }
 
@@ -85,58 +86,6 @@ fn req_demo_018_whole_game_the_recording_is_that_of_the_acts() {
     assert!(text.contains("\"version\": 2"), "the loads are in it");
 }
 
-/// A checkpoint as the list expects it: its scene and milestone.
-type Expected = (&'static str, Milestone);
-
-/// The checkpoints of the whole game, in order.
-fn expected() -> Vec<Expected> {
-    use Milestone::*;
-    let s = String::from;
-    let mut list = vec![
-        ("Menu", Arrived),
-        ("Menu", Pressed(s(START))),
-        ("Menu", Left(s("Courtyard"))),
-        ("Courtyard", Arrived),
-        ("Courtyard", Carried(s("Box"))),
-        ("Courtyard", Plate(s("Plate"))),
-        ("Courtyard", Opened(s("Gate"))),
-        ("Courtyard", Touched(s("Exit"))),
-        ("Courtyard", Left(s("Archive"))),
-        ("Archive", Arrived),
-        ("Archive", Carried(s("BoxLeft"))),
-        ("Archive", Plate(s("PlateLeft"))),
-        ("Archive", Carried(s("BoxRight"))),
-        ("Archive", Plate(s("PlateRight"))),
-        ("Archive", Opened(s("Gate"))),
-        ("Archive", Lever(s("Lever"))),
-    ];
-    let lamp = |i: usize| ("Archive", Lamp(format!("ReadingLamp{i:02}")));
-    list.extend((0..5).map(lamp));
-    list.push(("Archive", Opened(s("PowerDoor"))));
-    list.extend((5..14).map(lamp));
-    list.extend([
-        ("Archive", Touched(s("Exit"))),
-        ("Archive", Left(s("Tower"))),
-        ("Tower", Arrived),
-        ("Tower", Carried(s("Crate1"))),
-        ("Tower", Carried(s("Crate2"))),
-        ("Tower", StoodOn(s("Crate3"))),
-        ("Tower", StoodOn(s("Crate2"))),
-        ("Tower", StoodOn(s("Lift"))),
-        ("Tower", Departed(s("Board"))),
-        ("Tower", Departed(s("Crown"))),
-        ("Tower", Switch),
-        ("Tower", Left(s("End"))),
-        ("End", Arrived),
-        ("End", Pressed(s(vibe_demo::credits::NEXT))),
-        ("End", Pressed(s(vibe_demo::credits::NEXT))),
-        ("End", Pressed(s(vibe_demo::menus::MAIN_MENU))),
-        ("End", Left(s("Menu"))),
-        ("Menu", Arrived),
-    ]);
-    list
-}
-
 /// Why a run stopped: where, what it expected next, at which step of the recording.
 #[derive(Debug, PartialEq)]
 pub struct Stop {
@@ -164,10 +113,11 @@ struct Landmarks {
     summit: Option<u64>,
 }
 
-/// The settings of the reads of a run.
+/// The settings of the reads of a run, and the manifest of its credits if not the demo's.
 #[derive(Default)]
 pub struct Reads {
     pub gate: Option<Gated>,
+    pub manifest: Option<String>,
 }
 
 /// Plays a recording of the whole game from the start of the demo, as `--replay` does.
@@ -176,6 +126,9 @@ pub fn play(recording: InputRecording, reads: &Reads) -> Result<Played, Stop> {
     let mut game = replaying(game(project), recording);
     if let Some(gate) = reads.gate.clone() {
         game = game.resource(AssetReader::new(move |path| gate.read(path)));
+    }
+    if let Some(manifest) = &reads.manifest {
+        game = game.resource(CreditPages::from_manifest(manifest));
     }
     let mut run = Run::of(game);
     run.loads = false;
@@ -287,7 +240,10 @@ fn check_checkpoint(run: &mut Run, played: &Played, checkpoint: &Checkpoint) {
         ("End", Milestone::Arrived) => {
             let (_, menu, _) = super::common::ending::end_menu(run);
             assert_eq!(menu.items[0].text(), "Thank you for playing");
-            assert_eq!(shown(&menu), Some(pages(&credits())[0].as_str()));
+            // The first page of the game's own pages; the end of the run compares every page
+            // shown with the manifest.
+            let pages = &run.app.world().resource::<CreditPages>().0;
+            assert_eq!(shown(&menu), pages.first().map(String::as_str));
         }
         _ => {}
     }
@@ -316,6 +272,10 @@ fn note_landmarks(run: &mut Run, marks: &mut Landmarks, position: u64) {
 fn finish(run: &mut Run, played: Played, position: u64) -> Result<Played, Stop> {
     if played.checkpoints.len() < expected().len() {
         return Err(stopped(&played, position, "the recording ended".into()));
+    }
+    let pages = &run.app.world().resource::<Trace>().pages;
+    if let Err(error) = check_pages(pages) {
+        return Err(stopped(&played, position, error));
     }
     assert_eq!(*run.app.world().resource::<Mode>(), Mode::Title);
     assert_eq!(super::common::menu::focused(run, Mode::Title), START);
@@ -362,7 +322,10 @@ fn req_demo_018_whole_game_slow_reads_change_no_step() {
     let fast = play(recording(), &Reads::default()).unwrap_or_else(|stop| panic!("{stop:?}"));
     let gate = Gated::default();
     gate.set(|gate| gate.delay = Some(Duration::from_millis(150)));
-    let reads = Reads { gate: Some(gate) };
+    let reads = Reads {
+        gate: Some(gate),
+        ..Reads::default()
+    };
     let slow = play(recording(), &reads).unwrap_or_else(|stop| panic!("{stop:?}"));
     assert_eq!(fast.checkpoints, slow.checkpoints);
     assert_eq!(fast.positions, slow.positions);
@@ -389,7 +352,11 @@ fn changed_scene(name: &str, change: impl FnOnce(&mut SceneDocument)) -> Vec<u8>
 fn swapped(name: &'static str, bytes: Vec<u8>) -> Result<Played, Stop> {
     let gate = Gated::default();
     gate.set(|gate| gate.swap = Some((name, bytes)));
-    play(recording(), &Reads { gate: Some(gate) })
+    let reads = Reads {
+        gate: Some(gate),
+        ..Reads::default()
+    };
+    play(recording(), &reads)
 }
 
 /// Criterion 3: a Courtyard without its exit stops the run in the Courtyard at its exit.
@@ -432,6 +399,7 @@ fn req_demo_018_whole_game_fails_when_a_read_never_completes() {
     gate.set(|gate| gate.held = Some("Tower.vscene"));
     let reads = Reads {
         gate: Some(gate.clone()),
+        ..Reads::default()
     };
     let stop = play(recording(), &reads).expect_err("the run stops");
     gate.set(|gate| gate.held = None);
@@ -454,4 +422,23 @@ fn req_demo_018_whole_game_fails_when_the_recording_is_cut() {
     assert_eq!(stop.scene, "Tower");
     assert_eq!(stop.position, 3000);
     assert_eq!(stop.reason, "the recording ended");
+}
+
+/// REQ-DEMO-017, criterion 2, in the run of the whole game: credits that differ from the
+/// manifest, here by one author, stop the run at its end with the entry that differs.
+#[test]
+fn req_demo_018_whole_game_fails_with_stale_credits() {
+    let stale = MANIFEST.replacen("\"author\": \"", "\"author\": \"Someone and ", 1);
+    assert_ne!(stale, MANIFEST);
+    let reads = Reads {
+        manifest: Some(stale),
+        ..Reads::default()
+    };
+    let stop = play(recording(), &reads).expect_err("the run stops");
+    let reason = &stop.reason;
+    assert!(
+        reason.starts_with("the credits shown: entry 0: "),
+        "{reason}"
+    );
+    assert!(reason.contains("Someone"), "{reason}");
 }

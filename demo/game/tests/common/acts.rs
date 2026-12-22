@@ -123,23 +123,25 @@ pub fn tower() -> Vec<Act> {
     ]
 }
 
-/// The End: two pages of the credits, then Previous, Main menu and a moment on the title.
+/// The End: Next to the last page of the credits, so that every page is shown once, then
+/// down to Main menu and a moment on the title.
 #[must_use]
 pub fn the_end() -> Vec<Act> {
     use Act::{Tap, Wait};
     use KeyCode::{ArrowDown, Enter};
-    vec![
-        Wait(60),
-        Tap(Enter),
-        Wait(60),
-        Tap(Enter),
-        Wait(30),
+    let turns = vibe_demo::credits::demo_pages().len() - 1;
+    let mut acts = vec![Wait(60)];
+    for _ in 0..turns {
+        acts.extend([Tap(Enter), Wait(30)]);
+    }
+    acts.extend([
         Tap(ArrowDown),
         Tap(ArrowDown),
         Wait(10),
         Tap(Enter),
         Wait(60),
-    ]
+    ]);
+    acts
 }
 
 /// The whole game, from the title: Start, the Courtyard into its exit, which its last step

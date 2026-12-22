@@ -11,6 +11,7 @@
 pub mod acts;
 pub mod ending;
 pub mod gate;
+pub mod manifest;
 pub mod menu;
 
 use vibe_demo::change::FIRST_LEVEL;

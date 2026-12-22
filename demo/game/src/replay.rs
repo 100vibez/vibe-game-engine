@@ -8,21 +8,26 @@
 //! handed over, or else the frames. The frames that wait for a load are counted apart, so a
 //! slower read changes no step.
 //!
+//! The trace notes the pages of the credits that the End shows, too ([`Trace::pages`]), so that
+//! a run can check them against the manifest of the content (REQ-DEMO-017, criterion 2).
+//!
 //! `vibe-demo --replay <recording>` plays a recording from the start of the game, one step in
-//! each frame, prints each checkpoint and ends when the recording ends, with the outcome.
+//! each frame, prints each checkpoint and ends when the recording ends, with the outcome
+//! ([`replaying`], [`replay_arguments`]).
 
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+mod program;
 
-use vibe_engine::core::{Clock, EndRequest};
+pub use program::*;
+
 use vibe_engine::ecs::{EventReader, Without};
-use vibe_engine::input::{InputPlayer, InputRecording};
+use vibe_engine::input::InputPlayer;
 use vibe_engine::physics::CollisionStarted;
 use vibe_engine::prelude::*;
 use vibe_engine::scene::SceneDocument;
 
 use crate::change::TITLE;
 use crate::components::{Door, LevelExit, Pickup, Player, PlayerState, PressurePlate};
+use crate::credits::{shown, Credits};
 use crate::{EndRequested, LampLit, LeverUsed, Mode, MovingPlatform, PlatformDeparted};
 
 /// What a run reached.
@@ -75,7 +80,9 @@ pub struct Trace {
     pub checkpoints: Vec<Checkpoint>,
     /// For each change, its destination and the frames that waited for it.
     pub waits: Vec<(String, u64)>,
-    /// Print each checkpoint as it is reached, as the replay does.
+    /// The pages of the credits that the End showed, in the order shown.
+    pub pages: Vec<String>,
+    /// Print each checkpoint and page as it is reached, as the replay does.
     pub print: bool,
     mode: Mode,
     scene: String,
@@ -252,150 +259,23 @@ pub(crate) fn trace_levels(
     }
 }
 
-/// Whether the last replay of the program ended as it should: at its last step, on the title,
-/// with no load failed.
-static REPLAY_PASSED: AtomicBool = AtomicBool::new(false);
-
-/// Whether the replay of the program ended on the title at its last step.
-#[must_use]
-pub fn replay_passed() -> bool {
-    REPLAY_PASSED.load(Ordering::SeqCst)
-}
-
-/// The recording that the game plays from its start. A resource.
-pub struct Replay(pub InputRecording);
-vibe_engine::resource!(Replay);
-
-/// The game, playing the recording in `file` from its start ([`replaying`]).
-///
-/// # Errors
-///
-/// When the recording cannot be read.
-pub fn replaying_file(game: Game, file: &Path) -> Result<Game, String> {
-    let recording = InputRecording::read_file(file).map_err(|error| error.to_string())?;
-    Ok(replaying(game, recording))
-}
-
-/// The game, playing `recording` from its start: one step in each frame, its loads waited
-/// for, each checkpoint printed, and the end of the game when it ends.
-#[must_use]
-pub fn replaying(game: Game, recording: InputRecording) -> Game {
-    let trace = Trace {
-        print: true,
-        ..Trace::default()
-    };
-    game.resource(Clock::with_frames_of(recording.step()))
-        .resource(trace)
-        .resource(Replay(recording))
-        .plugin(ReplayPlugin)
-}
-
-/// Plays the [`Replay`] from the start of the game and ends the game with it.
-struct ReplayPlugin;
-
-impl Plugin for ReplayPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_startup_system(start_replay);
-        app.add_system(end_replay.after(trace_scenes));
-    }
-
-    fn name(&self) -> &'static str {
-        "ReplayPlugin"
-    }
-}
-
-/// Starts to play the recording, in the first frame.
-fn start_replay(replay: Res<Replay>, mut player: ResMut<InputPlayer>) {
-    player.play_with_loads(replay.0.clone());
-}
-
-/// Ends the game when the recording has ended or a load of it failed, with the outcome.
-fn end_replay(
-    mut player: ResMut<InputPlayer>,
-    (mode, trace): (Res<Mode>, Res<Trace>),
-    mut end: ResMut<EndRequest>,
+/// Notes each page of the credits that the End shows, when it changes.
+pub(crate) fn trace_pages(
+    mode: Res<Mode>,
+    menus: Query<&Menu, (With<Credits>, Without<Staged>)>,
+    mut trace: ResMut<Trace>,
 ) {
-    if end.is_asked() {
+    if *mode != Mode::Ending {
         return;
     }
-    let failure = player.loads().failure().map(str::to_owned);
-    if !player.has_ended() && failure.is_none() {
-        return;
-    }
-    let passed = failure.is_none() && *mode == Mode::Title;
-    REPLAY_PASSED.store(passed, Ordering::SeqCst);
-    let steps = player.frames_played();
-    let outcome = if passed { "passed" } else { "failed" };
-    println!(
-        "replay {outcome}: {steps} steps, {} checkpoints, ended in {:?}{}",
-        trace.checkpoints.len(),
-        *mode,
-        failure.map_or_else(String::new, |failure| format!(", load failed: {failure}"))
-    );
-    end.ask();
-}
-
-/// What the arguments of the program ask of a replay.
-#[derive(Debug, Default, PartialEq)]
-pub struct ReplayArguments {
-    /// The recording that `--replay <file>` names.
-    pub recording: Option<std::path::PathBuf>,
-    /// `--no-window`: the replay runs the game without a window, drawing nothing.
-    pub no_window: bool,
-    /// The other arguments, in order.
-    pub rest: Vec<std::ffi::OsString>,
-}
-
-/// Takes `--replay <file>` and `--no-window` out of the arguments of the program.
-#[must_use]
-pub fn replay_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> ReplayArguments {
-    let mut found = ReplayArguments::default();
-    let mut arguments = arguments.peekable();
-    while let Some(argument) = arguments.next() {
-        if argument == "--replay" {
-            found.recording = arguments.next().map(std::path::PathBuf::from);
-        } else if argument == "--no-window" {
-            found.no_window = true;
-        } else {
-            found.rest.push(argument);
+    for page in menus.iter().filter_map(shown) {
+        if trace.pages.last().map(String::as_str) == Some(page) {
+            continue;
         }
-    }
-    found
-}
-
-/// The longest that a replay without a window may take before it counts as failed.
-const NO_WINDOW_LIMIT: std::time::Duration = std::time::Duration::from_secs(600);
-
-/// Runs a game without a window until it asks to end: the frames of a replay, as fast as the
-/// machine runs them, waiting a little in each frame that waits for a load.
-pub fn run_without_window(game: Game) {
-    let mut app = game.into_app();
-    let start = std::time::Instant::now();
-    while !app.world().resource::<EndRequest>().is_asked() {
-        if start.elapsed() > NO_WINDOW_LIMIT {
-            println!("replay failed: it did not end within {NO_WINDOW_LIMIT:?}");
-            return;
+        if trace.print {
+            let line = serde_json::to_string(page).expect("a text is written as JSON");
+            println!("credits {line}");
         }
-        if *app.world().resource::<Mode>() == Mode::Loading {
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
-        app.update();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn req_demo_018_the_replay_is_asked_for_by_its_arguments() {
-        let arguments = ["--replay", "a.json", "project", "--no-window"].map(Into::into);
-        let found = replay_arguments(arguments.into_iter());
-        assert_eq!(found.recording, Some("a.json".into()));
-        assert!(found.no_window);
-        assert_eq!(found.rest, ["project"]);
-        let plain = replay_arguments(["project"].map(Into::into).into_iter());
-        assert_eq!(plain.recording, None);
-        assert!(!plain.no_window);
+        trace.pages.push(page.to_owned());
     }
 }

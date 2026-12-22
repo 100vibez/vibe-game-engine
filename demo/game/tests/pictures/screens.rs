@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use vibe_demo::credits::{credits, pages, show, shown, NEXT};
+use vibe_demo::credits::{demo_pages, show, shown, NEXT};
 use vibe_demo::menus::{title_menu, START, TITLE};
 use vibe_demo::title::TITLE_EV100;
 use vibe_demo::{TitleTravel, PROJECT_FOLDER};
@@ -80,7 +80,7 @@ pub fn assert_end(menu: &Menu, state: &MenuState) {
     assert_eq!(menu.items[0].text(), "Thank you for playing");
     assert_eq!(
         shown(menu),
-        Some(pages(&credits())[0].as_str()),
+        Some(demo_pages()[0].as_str()),
         "the first page"
     );
     assert_eq!(state.focused(), menu.button_index(NEXT), "Next is in focus");
@@ -134,7 +134,7 @@ fn draw_end() -> Picture {
         panic!("the End has one menu");
     };
     let world = renderer.world_mut();
-    show(&mut menu, &pages(&credits())[0]);
+    show(&mut menu, &demo_pages()[0]);
     let state = focused(&menu, NEXT);
     assert_end(&menu, &state);
     world.insert(ending, (menu, state));

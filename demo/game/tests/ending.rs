@@ -11,7 +11,9 @@ use common::ending::*;
 use common::gate::{gated, playing, settle_alone};
 use common::menu::*;
 use common::Run;
-use vibe_demo::credits::{credits, pages, NEXT, PREVIOUS};
+use vibe_demo::credits::{
+    demo_pages, read_credits, CreditPages, MANIFEST, NEXT, PREVIOUS, UNREADABLE,
+};
 use vibe_demo::menus::{MAIN_MENU, RETRY, START};
 use vibe_demo::{Mode, PROJECT_FOLDER};
 use vibe_engine::core::{MouseButton, WindowReport};
@@ -43,7 +45,7 @@ fn req_demo_017_ending_the_last_switch_hands_over_once() {
         panic!("the End begins with its thanks");
     };
     assert_eq!(text, "Thank you for playing");
-    assert_eq!(shown_page(&mut run), pages(&credits())[0]);
+    assert_eq!(shown_page(&mut run), demo_pages()[0]);
     let buttons: Vec<&str> = menu
         .buttons()
         .filter_map(|item| menu.items[item].button_name())
@@ -57,7 +59,7 @@ fn req_demo_017_ending_the_last_switch_hands_over_once() {
     );
     run.frames(30);
     assert_eq!(mode(&run), Mode::Ending, "the End waits for the player");
-    assert_eq!(shown_page(&mut run), pages(&credits())[0]);
+    assert_eq!(shown_page(&mut run), demo_pages()[0]);
     assert_eq!(heard(&run).1, Vec::<String>::new());
 }
 
@@ -85,7 +87,7 @@ fn req_demo_017_ending_held_input_does_not_dismiss_it() {
     run.frame(&release);
     run.frames(10);
     assert_eq!(mode(&run), Mode::Ending);
-    assert_eq!(shown_page(&mut run), pages(&credits())[0]);
+    assert_eq!(shown_page(&mut run), demo_pages()[0]);
     assert_eq!(heard(&run).1, Vec::<String>::new(), "nothing was pressed");
 }
 
@@ -94,12 +96,15 @@ fn req_demo_017_ending_held_input_does_not_dismiss_it() {
 #[test]
 fn req_demo_017_ending_keyboard_reads_every_page_and_returns() {
     let mut run = at_the_end();
-    let pages = pages(&credits());
+    let pages = demo_pages();
     for page in pages.iter().skip(1) {
         key(&mut run, KeyCode::Enter);
         assert_eq!(&shown_page(&mut run), page);
     }
-    let last = credits().pop().expect("the manifest has items");
+    let last = read_credits(MANIFEST)
+        .expect("the manifest")
+        .pop()
+        .expect("the manifest has items");
     assert!(shown_page(&mut run).contains(&last.name));
     key(&mut run, KeyCode::Enter);
     assert_eq!(&shown_page(&mut run), pages.last().expect("pages"));
@@ -122,11 +127,36 @@ fn req_demo_017_ending_keyboard_reads_every_page_and_returns() {
     assert_eq!(playing(&mut run, "Player"), 1);
 }
 
+/// Criterion 2: a manifest built into the game that cannot be read gives the End one page that
+/// says so, and the End works as ever: Next stays there and Main menu returns.
+#[test]
+fn req_demo_017_ending_a_damaged_manifest_says_so() {
+    let mut run = with_screen(at_the_summit());
+    let damaged = CreditPages::from_manifest("{ \"items\": [ { \"name\": ");
+    run.app.world_mut().insert_resource(damaged);
+    use_the_switch(&mut run);
+    assert_eq!(mode(&run), Mode::Ending, "the switch leads to the End");
+    let page = shown_page(&mut run);
+    assert!(
+        page.lines()
+            .nth(1)
+            .is_some_and(|line| line.starts_with(UNREADABLE)),
+        "{page}"
+    );
+    key(&mut run, KeyCode::Enter);
+    assert_eq!(shown_page(&mut run), page);
+    key(&mut run, KeyCode::ArrowDown);
+    key(&mut run, KeyCode::ArrowDown);
+    assert_eq!(end_focused(&mut run), MAIN_MENU);
+    key(&mut run, KeyCode::Enter);
+    back_on_the_title(&mut run);
+}
+
 /// Criteria 3 and 4 with the mouse: Next, Previous and Main menu by clicks.
 #[test]
 fn req_demo_017_ending_mouse_turns_pages_and_returns() {
     let mut run = at_the_end();
-    let pages = pages(&credits());
+    let pages = demo_pages();
     click_end(&mut run, NEXT);
     click_end(&mut run, NEXT);
     assert_eq!(shown_page(&mut run), pages[2]);
@@ -212,7 +242,7 @@ fn req_demo_017_ending_every_page_fits_both_screens() {
     let mut run = at_the_end();
     let (_, mut menu, _) = end_menu(&mut run);
     let width = menu.look.button[0];
-    for page in pages(&credits()) {
+    for page in demo_pages() {
         for line in page.lines() {
             assert!(
                 line.chars().all(|c| c == ' ' || c.is_ascii_graphic()),

@@ -181,7 +181,10 @@ All scenes, with real content.
   Courtyard, the Archive, the Tower and the End back to the title; the game's own trace of
   checkpoints is compared with the route in `demo/game/tests/playthrough/whole_game.rs`
   (REQ-DEMO-018). The program plays the same recording with
-  `vibe-demo --replay <recording> [--no-window]`, also from a build. The pictures now include
+  `vibe-demo --replay <recording> [--no-window]`, also from a build: with a folder made by
+  File > Build in `VIBE_DEMO_BUILD`, the ignored tests of `tests/playthrough/program.rs` hold
+  the built program to the same route and credits, and to a failure at the wrong destination
+  of `tests/fixtures/wrong_destination.json` (#1242). The pictures now include
   the title (`menu`) and the End (`end`) with their menus (REQ-DEMO-019).
 - **Check:** the whole game is played from the main menu to the end by recorded input in CI,
   and each level has a picture compared with a stored one. Both parts run since #913. M3 is

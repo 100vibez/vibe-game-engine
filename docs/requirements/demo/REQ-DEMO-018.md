@@ -5,7 +5,7 @@
 | ID | REQ-DEMO-018 |
 | Area | Demo |
 | Priority | High |
-| Status | Implemented |
+| Status | Verified |
 | Source | Issue #913, the check of milestone M3 in #558, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/913#issuecomment-7897065568) |
 | Crates | `vibe-demo` |
 

@@ -2,56 +2,8 @@
 //! each once and in its order, with name, authors, notice, licence and source. The manifest is
 //! read here as plain JSON; line breaks of the layout do not count.
 
+use super::common::manifest::{check, expected, presented};
 use vibe_demo::credits::{pages, read_credits, MANIFEST};
-
-/// What an item of a manifest must show, as one line of words.
-fn expected(manifest: &str) -> Vec<String> {
-    let manifest: serde_json::Value = serde_json::from_str(manifest).expect("JSON");
-    let items = manifest["items"].as_array().expect("items");
-    let field = |item: &serde_json::Value, name: &str| item[name].as_str().map(str::to_owned);
-    let entry = |item: &serde_json::Value| {
-        let parts = [
-            field(item, "name"),
-            field(item, "author").map(|author| format!("by {author}")),
-            field(item, "notice"),
-            field(item, "licence"),
-            field(item, "source"),
-        ];
-        words(&parts.into_iter().flatten().collect::<Vec<_>>().join(" "))
-    };
-    items.iter().map(entry).collect()
-}
-
-/// The entries as the pages present them, each as one line of words, without the lines that
-/// number the pages.
-fn presented(pages: &[String]) -> Vec<String> {
-    let mut entries = Vec::new();
-    for (index, page) in pages.iter().enumerate() {
-        let mut lines = page.lines();
-        let head = format!("Credits {} of {}", index + 1, pages.len());
-        assert_eq!(lines.next(), Some(head.as_str()));
-        let text = lines.collect::<Vec<_>>().join("\n");
-        entries.extend(text.split("\n\n").map(words));
-    }
-    entries
-}
-
-fn words(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// Whether the presented entries are those of the manifest.
-fn check(presented: &[String], expected: &[String]) -> Result<(), String> {
-    if presented.len() != expected.len() {
-        return Err(format!(
-            "{} entries for {} items",
-            presented.len(),
-            expected.len()
-        ));
-    }
-    let wrong = presented.iter().zip(expected).position(|(a, b)| a != b);
-    wrong.map_or(Ok(()), |at| Err(format!("entry {at}: {:?}", presented[at])))
-}
 
 #[test]
 fn req_demo_017_credits_are_the_items_of_the_manifest() {
