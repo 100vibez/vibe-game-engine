@@ -1,6 +1,7 @@
 //! Writes the revision of the source that the program is built from into the program, as
 //! `VIBE_DEMO_REVISION`: the commit of `HEAD`, with `-dirty` after it when the files that make
-//! the program or the project that a build packs differ from that commit, or `unknown`
+//! the program or the project that a build packs differ from that commit (the tests and
+//! benchmarks of the crates do not count), or `unknown`
 //! without git. A replay prints it, so that a run of a build names the source that it ran
 //! (REQ-DEMO-018, criterion 5).
 //!
@@ -21,6 +22,13 @@ const SOURCES: [&str; 10] = [
     "../project/Config",
     "../project/Content/Scenes",
     "../project/Components.vtypes",
+];
+
+/// What the folders of [`SOURCES`] hold that is not built into the program: the tests and
+/// benchmarks of the crates.
+const NOT_SOURCES: [&str; 2] = [
+    ":(exclude,glob)../../crates/*/tests/**",
+    ":(exclude,glob)../../crates/*/benches/**",
 ];
 
 fn git(arguments: &[&str]) -> Option<String> {
@@ -46,6 +54,7 @@ fn main() {
     };
     let mut status = vec!["status", "--porcelain", "--untracked-files=all", "--"];
     status.extend(SOURCES);
+    status.extend(NOT_SOURCES);
     let changed = git(&status).is_none_or(|changes| !changes.is_empty());
     let mark = if changed { "-dirty" } else { "" };
     println!("cargo:rustc-env=VIBE_DEMO_REVISION={commit}{mark}");
