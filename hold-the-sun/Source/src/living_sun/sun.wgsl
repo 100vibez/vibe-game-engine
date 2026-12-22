@@ -106,7 +106,7 @@ fn surface(n: vec3<f32>, facing: f32, width: f32) -> f32 {
 // the middle to the pixel across the view, `away` its distance.
 fn tongues(side: vec3<f32>, view: vec3<f32>, away: f32, width: f32) -> f32 {
     var sum = 0.0;
-    for (var i = 0; i < 20; i++) {
+    for (var i = 0; i < 32; i++) {
         let k = f32(i);
         let own = hash3(vec3<f32>(k, 3.0, 11.0));
         let period = 5.0 + 5.0 * own.x;
@@ -131,7 +131,7 @@ fn tongues(side: vec3<f32>, view: vec3<f32>, away: f32, width: f32) -> f32 {
             continue;
         }
         // Most are low; one now and then is as high as half the radius.
-        let size = 0.07 + 0.43 * pow(h.z, 4.0);
+        let size = 0.10 + 0.40 * pow(h.z, 3.5);
         let tall = size * (0.30 + 0.70 * smoothstep(0.0, 0.55, age));
         let wide = 0.035 + size * (0.22 + 0.30 * g.y);
         let alive = smoothstep(0.0, 0.18, age) * (1.0 - smoothstep(0.60, 1.0, age));
