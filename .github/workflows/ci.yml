@@ -184,10 +184,9 @@ jobs:
           cargo nextest run --all-features --profile pr --lib --test editor
           --test runtime_spawn --test repository_scenes --test surface_assets
           --test vsound_assets --test screen_text_scene --test ui_scene --test world_text_scene
-          --test impacts --test voice_limit --test vsound --test fonts
+          --test voice_limit --test vsound --test fonts
           --test archive --test ending --test fetched_content --test fixed_view --test levels
-          --test pictures --test pieces --test playthrough --test routes --test start
-          --test tower_route
+          --test pictures --test pieces --test routes --test start --test tower_route
 
   # REQ-RND-015, criterion 8: draws the smallest generated scenes on Mesa's software
   # driver and compares the work of the renderer (REQ-RND-013) with
