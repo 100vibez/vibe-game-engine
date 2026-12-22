@@ -48,7 +48,7 @@ jobs:
             # On its own line, so that a failing diff stops the script. Without
             # rename detection, a moved file counts at its old place too.
             files=$(git diff --name-only --no-renames "$BASE...$HEAD")
-            pattern='^(crates/|demo/game/|demo/project/|assets/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|\.config/nextest\.toml$|scripts/code_standards)'
+            pattern='^(crates/|demo/game/|demo/project/|assets/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|scripts/fetch_demo_content\.json$|\.config/nextest\.toml$|scripts/code_standards)'
             if grep -Eq '^(\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)' <<< "$files"; then
               dependencies=true
             fi
@@ -180,13 +180,7 @@ jobs:
         env:
           CARGO_PROFILE_DEV_OPT_LEVEL: "0"
           CARGO_PROFILE_TEST_OPT_LEVEL: "0"
-        run: >-
-          cargo nextest run --all-features --profile pr --lib --test editor
-          --test runtime_spawn --test repository_scenes --test surface_assets
-          --test vsound_assets --test screen_text_scene --test ui_scene --test world_text_scene
-          --test voice_limit --test vsound --test fonts
-          --test archive --test ending --test fixed_view --test levels
-          --test pictures --test pieces --test routes --test start --test tower_route
+        run: cargo nextest run --all-features --profile pr --workspace --tests
 
   # REQ-RND-015, criterion 8: draws the smallest generated scenes on Mesa's software
   # driver and compares the work of the renderer (REQ-RND-013) with
