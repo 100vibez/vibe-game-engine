@@ -29,6 +29,7 @@ mod gpu_driver;
 mod highlights;
 mod horizon;
 mod indirect_light;
+mod lamp_exclusions;
 mod lamps;
 mod lighting;
 mod lit_fog;

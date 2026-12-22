@@ -171,6 +171,17 @@
       }
     },
     {
+      "name": "ExcludeFromLampShadow",
+      "default": {
+        "lamp": null
+      },
+      "fields": {
+        "lamp": {
+          "kind": "entity"
+        }
+      }
+    },
+    {
       "name": "ExternalForce",
       "default": {
         "force": [

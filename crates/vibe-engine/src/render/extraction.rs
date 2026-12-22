@@ -19,6 +19,7 @@ use vibe_renderer::{
 };
 
 use super::asset_paths::{self, TextureIds};
+use super::lamp_shadow::CollectedLights;
 use super::overlay::ExtractedOverlay;
 use crate::asset_loading::Named;
 use crate::open_worlds::SceneHandovers;
@@ -95,16 +96,6 @@ fn world_rotation(world: &World, entity: Entity) -> Quat {
         .1
 }
 
-/// Light data collected from the world, with positions and directions in world
-/// space.
-pub(crate) struct CollectedLights {
-    pub ambient: Option<AmbientLight>,
-    pub directional: Vec<DirectionalLight>,
-    pub point: Vec<(Vec3, PointLight)>,
-    pub spot: Vec<(Vec3, SpotLight)>,
-    pub lamp_entities: Vec<(Entity, bool)>,
-}
-
 /// Moving a lamp between active and inactive tables can reorder the other rows.
 /// Keep the packed records, cluster indices and shadow tie breaks in entity order.
 /// The table filter excludes inactive lamps before any per-lamp work.
@@ -149,6 +140,7 @@ pub(crate) fn collect_lights(world: &mut World) -> CollectedLights {
         directional,
         point,
         spot,
+        exclusions: super::lamp_shadow::collect(world),
         lamp_entities: points
             .into_iter()
             .map(|entity| (entity, false))

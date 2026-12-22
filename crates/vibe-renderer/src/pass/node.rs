@@ -140,6 +140,9 @@ pub struct PassResources {
     pub shadow_light_direction: Option<glam::Vec3>,
     /// View-projection matrix of every point and spot light shadow map layer.
     pub local_shadow_matrices: Vec<glam::Mat4>,
+    /// Per-layer caster exclusions; empty when all objects cast as usual.
+    pub local_shadow_exclusions:
+        Vec<Option<Arc<std::collections::HashSet<vibe_core::ecs::Entity>>>>,
     /// Camera position in world space.
     pub camera_position: glam::Vec3,
     /// IBL (Image-Based Lighting) bind group for PBR rendering.
@@ -200,6 +203,7 @@ impl Default for PassResources {
             camera_far: 1000.0,
             shadow_light_direction: None,
             local_shadow_matrices: Vec::new(),
+            local_shadow_exclusions: Vec::new(),
             camera_position: glam::Vec3::ZERO,
             ibl_bind_group: None,
             sky_view: None,
