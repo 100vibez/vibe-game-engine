@@ -44,8 +44,9 @@ pub(super) fn descriptor(adapter: &Adapter) -> Result<DeviceDescriptor<'static>,
             "adapter lacks the required acceleration structure limits".into(),
         ));
     }
-    // SAFETY: The coordinator approved the experimental query feature (proposed ADR-0170). Build and query calibrated
-    // structures via the validated wgpu API only, and check its actual results before use.
+    // SAFETY: ADR-0170 proposes the experimental query feature, which the maintainer accepts
+    // with the merge. Build and query calibrated structures via the validated wgpu API only,
+    // and check its actual results before use.
     // On failure the feature is not used by any renderer consumer. No raw handles or unsafe
     // TLAS builds are used; any upstream driver/API bug found is reported.
     desc.experimental_features = unsafe { wgpu::ExperimentalFeatures::enabled() };
