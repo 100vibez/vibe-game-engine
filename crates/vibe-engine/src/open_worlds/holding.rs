@@ -8,8 +8,10 @@
 
 use std::time::{Duration, Instant};
 
-use vibe_core::ecs::World;
+use vibe_audio::{AudioSource, RainSound, SoundWaits, WindSound};
+use vibe_core::ecs::{Entity, OptionalRes, ResMut, World};
 use vibe_core::hold_time;
+use vibe_input::{Keyboard, Mouse, Touches};
 
 use super::Staged;
 use crate::frame_trace::{self, TraceEvent};
@@ -108,6 +110,11 @@ pub(super) fn begin(world: &mut World, request: SceneRequest, spawn: SceneHandle
     if let Some(mut scenes) = world.get_resource_mut::<Scenes>() {
         scenes.hold(Some(request));
     }
+    for entity in SceneSpawner::entities(world, spawn).unwrap_or_default() {
+        if makes_sound(world, entity) {
+            world.insert(entity, SoundWaits);
+        }
+    }
     hold_time(world, true);
     world.insert_resource(HeldScene {
         request,
@@ -116,6 +123,28 @@ pub(super) fn begin(world: &mut World, request: SceneRequest, spawn: SceneHandle
         copied: None,
         missing: None,
     });
+}
+
+fn makes_sound(world: &World, entity: Entity) -> bool {
+    world.get::<AudioSource>(entity).is_some()
+        || world.get::<RainSound>(entity).is_some()
+        || world.get::<WindSound>(entity).is_some()
+}
+
+/// Takes the input of a frame whose scene nobody sees, after the menus used theirs: the player
+/// of the new scene does nothing before they see it.
+pub(crate) fn withhold_input(
+    held: OptionalRes<HeldScene>,
+    mut keyboard: ResMut<Keyboard>,
+    mut mouse: ResMut<Mouse>,
+    mut touches: ResMut<Touches>,
+) {
+    if held.get().is_none() {
+        return;
+    }
+    keyboard.take_all();
+    mouse.take_all();
+    touches.take_all();
 }
 
 /// Shows the held change if it is ready. Runs in every frame after the requests for scenes.
@@ -149,6 +178,7 @@ fn go_on_at(world: &mut World, now: Instant) {
 fn show(world: &mut World, request: SceneRequest, spawn: SceneHandle) {
     for entity in SceneSpawner::entities(world, spawn).unwrap_or_default() {
         world.remove::<Staged>(entity);
+        world.remove::<SoundWaits>(entity);
     }
     frame_trace::note(world, TraceEvent::Shown(request));
 }

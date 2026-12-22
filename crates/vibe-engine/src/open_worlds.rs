@@ -27,7 +27,7 @@ use crate::scene::{Cell, SceneError, SceneHandle};
 use crate::scenes::{do_scene_requests, SceneRequest};
 use cells::OpenCell;
 pub use cells::{CellState, LoadPoint, WorldLoadSettings};
-pub(crate) use holding::{HeldScene, KeepsPictures, Missing, PictureWanted};
+pub(crate) use holding::{withhold_input, HeldScene, KeepsPictures, Missing, PictureWanted};
 use in_background::SceneOnItsWay;
 pub(crate) use in_background::{
     drop_from_background, in_background, load_in_background, load_text_in_background,

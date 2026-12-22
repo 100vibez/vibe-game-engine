@@ -4,7 +4,9 @@ mod common;
 
 use common::*;
 use vibe_assets::{AssetNames, Assets, LoadState};
-use vibe_audio::{AudioListener, AudioOutput, AudioSettings, AudioSource, Sound, SoundEnd};
+use vibe_audio::{
+    AudioListener, AudioOutput, AudioSettings, AudioSource, Sound, SoundEnd, SoundWaits,
+};
 use vibe_core::ecs::Entity;
 use vibe_core::{App, GlobalTransform, Transform};
 
@@ -44,6 +46,20 @@ fn req_core_028_loop_freezes_at_the_next_sample_and_keeps_its_voice() {
     for (sample, expected) in frames(&mut app, 4).iter().zip([0.5, -0.75, -0.25, 0.25]) {
         assert!(near(sample[0], expected, 0.001));
     }
+}
+
+#[test]
+fn req_scene_045_a_sound_that_waits_starts_from_its_first_sample() {
+    let (mut app, source) = cue();
+    app.world_mut().insert(source, SoundWaits);
+    for _ in 0..3 {
+        app.update();
+        assert_eq!(output(&app).voices(), 0);
+        assert_eq!(frames(&mut app, 64), vec![[0.0; 2]; 64]);
+    }
+    app.world_mut().remove::<SoundWaits>(source);
+    app.update();
+    assert!(near(frames(&mut app, 1)[0][0], 0.25, 0.001));
 }
 
 #[test]

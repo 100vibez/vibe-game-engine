@@ -1,7 +1,9 @@
 //! The system that gives the input of a frame to the menu in front (REQ-UI-003, REQ-UI-004,
 //! REQ-UI-009).
 
-use vibe_core::ecs::{Commands, Entity, EventReader, EventWriter, OptionalRes, Query, Res, ResMut};
+use vibe_core::ecs::{
+    Commands, Entity, EventReader, EventWriter, OptionalRes, Query, Res, ResMut, Without,
+};
 use vibe_core::CursorGrab;
 use vibe_input::{KeyCode, Keyboard, Mouse, MouseButton};
 use vibe_renderer::{FixedView, Smoothing};
@@ -9,6 +11,7 @@ use vibe_renderer::{FixedView, Smoothing};
 use super::react::{react, rest, Keys, Pointer};
 use super::{Menu, MenuArea, MenuCommand, MenuFocusMoved, MenuInputFrom, MenuLayout};
 use super::{MenuPressed, MenuState, MenuWantsCursor, ScreenArea};
+use crate::open_worlds::Staged;
 use crate::render::{DisplayScale, RenderConfigResource, ScreenSize};
 
 /// The keys that a menu that is not modal takes while it is in front, besides Escape when it
@@ -21,8 +24,10 @@ const MENU_KEYS: [KeyCode; 5] = [
     KeyCode::Space,
 ];
 
-/// The menus, with their state if they have one yet.
-type Menus<'w, 's> = Query<'w, 's, (Entity, &'static Menu, Option<&'static mut MenuState>)>;
+/// The menus, with their state if they have one yet. A menu of a scene that nobody sees yet
+/// does not react.
+type Menus<'w, 's> =
+    Query<'w, 's, (Entity, &'static Menu, Option<&'static mut MenuState>), Without<Staged>>;
 
 /// The input of a frame.
 type Input<'w> = (ResMut<'w, Keyboard>, ResMut<'w, Mouse>);

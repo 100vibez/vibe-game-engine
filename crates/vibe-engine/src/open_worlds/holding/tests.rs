@@ -1,14 +1,16 @@
 //! Tests of the wait for the first picture of a change (REQ-SCENE-045, criterion 4). The
 //! tests say what a renderer would say, so they need no GPU.
 
-use vibe_core::ecs::{ResMut, With};
-use vibe_core::{App, Clock, Name, Phase, Time};
+use vibe_core::ecs::{EventReader, Res, With};
+use vibe_core::{App, Clock, Name, Phase, Time, WindowReport};
+use vibe_input::KeyCode;
 
 use super::*;
 use crate::frame_trace::FrameTrace;
 use crate::game::SceneSource;
 use crate::scene::{SceneBuilderExt, SceneDocument};
 use crate::scenes::SceneState;
+use crate::ui::{Menu, MenuPressed};
 use crate::Game;
 
 const FRAME: Duration = Duration::from_millis(20);
@@ -233,4 +235,89 @@ fn req_scene_045_a_held_change_can_be_removed_or_replaced_in_one_frame() {
     assert!(state(&app, four).is_loaded());
     assert!(!app.world().contains_resource::<HeldScene>());
     assert!(!app.world().resource::<Clock>().is_held());
+}
+
+/// What a system of the game saw of the input in its last frame.
+#[derive(Default)]
+struct Seen {
+    w: bool,
+    w_new: bool,
+    pressed: Vec<String>,
+}
+vibe_core::resource!(Seen);
+
+fn look(keys: Res<Keyboard>, mut menus: EventReader<MenuPressed>, mut seen: ResMut<Seen>) {
+    seen.w = keys.pressed(KeyCode::W);
+    seen.w_new = keys.just_pressed(KeyCode::W);
+    let pressed = menus.read().map(|event| event.button.clone());
+    seen.pressed.extend(pressed);
+}
+
+fn key(app: &mut App, key: KeyCode, pressed: bool) {
+    let report = WindowReport::Key { key, pressed };
+    app.world_mut().send_event(report);
+}
+
+#[test]
+fn req_scene_045_menus_answer_and_the_new_scene_gets_no_input() {
+    let mut app = game();
+    app.insert_resource(Seen::default());
+    app.add_system(look);
+    let quit = Menu::new().button("quit", "Quit");
+    let quit = app.world_mut().spawn(quit);
+    let two = change(&mut app, "Two");
+    until_held(&mut app, two);
+    let staged = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<Staged>>();
+        query.iter(world).next().expect("the entity of the scene")
+    };
+    let mut in_front = Menu::new().button("unseen", "Unseen");
+    in_front.order = 10;
+    app.world_mut().insert(staged, in_front);
+
+    key(&mut app, KeyCode::W, true);
+    key(&mut app, KeyCode::Enter, true);
+    app.update();
+    key(&mut app, KeyCode::Enter, false);
+    app.update();
+    let seen = app.world().resource::<Seen>();
+    assert!(!seen.w && !seen.w_new, "no key for the new scene");
+    assert_eq!(seen.pressed, ["quit"], "the menu that is seen answers");
+
+    // A modal menu keeps every key from the game.
+    app.world_mut().despawn(quit);
+    app.world_mut().remove::<Menu>(staged);
+    app.update();
+    assert!(!app.world().resource::<Seen>().w);
+    say(&mut app, &[], None);
+    app.update();
+    let seen = app.world().resource::<Seen>();
+    assert!(
+        seen.w,
+        "a key that is still held counts in the first picture"
+    );
+    assert!(!seen.w_new);
+}
+
+#[test]
+fn req_scene_045_the_sounds_of_the_new_scene_wait() {
+    let mut app = game();
+    let mut scene = SceneDocument::new("Two");
+    let sound = serde_json::json!({ "sound": "wind.ogg" });
+    let wind = scene.spawn("Wind").component("AudioSource", &sound);
+    wind.build();
+    let mut scenes = app.world_mut().resource_mut::<Scenes>();
+    let two = scenes.change_to_in_background(SceneSource::Document(scene));
+    until_held(&mut app, two);
+    assert_eq!(waiting(&mut app), 1);
+    say(&mut app, &[], None);
+    app.update();
+    assert_eq!(waiting(&mut app), 0);
+}
+
+fn waiting(app: &mut App) -> usize {
+    let world = app.world_mut();
+    let mut query = world.query_filtered::<&AudioSource, With<SoundWaits>>();
+    query.iter(world).count()
 }
