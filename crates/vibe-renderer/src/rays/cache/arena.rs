@@ -88,24 +88,31 @@ impl Arena {
         Ok(range)
     }
 
-    /// Reserve a growing prefix for dense material rows, preserving coverage-plane positions
-    /// relative to that prefix. Headers are written again by the caller when it changes.
+    pub fn max_prefix(&self) -> u32 {
+        self.limit - self.end
+    }
+
+    /// Reserve a prefix for dense material rows, preserving coverage-plane positions relative
+    /// to the prefix. Reclaim a large unused header reservation only when recovering from a
+    /// capacity refusal. The caller rewrites the headers when the buffer changes.
     pub fn reserve_prefix(
         &mut self,
         device: &Device,
         encoder: &mut CommandEncoder,
         count: u32,
+        reclaim: bool,
     ) -> Result<(), RayError> {
-        if count > self.prefix {
-            let max = self
-                .limit
-                .checked_sub(self.end)
-                .ok_or_else(|| self.full())?;
-            if count > max {
-                return Err(self.full());
-            }
-            let prefix = count.next_power_of_two().min(max);
-            self.grow(device, encoder, prefix, self.end)?;
+        let max = self.max_prefix();
+        if count > max {
+            return Err(self.full());
+        }
+        let desired = if reclaim || count == 0 {
+            count
+        } else {
+            count.next_power_of_two().min(max)
+        };
+        if desired > self.prefix || (reclaim && desired < self.prefix) {
+            self.grow(device, encoder, desired, self.end)?;
         }
         Ok(())
     }
@@ -142,6 +149,12 @@ impl Arena {
         self.capacity = capacity;
         self.prefix = prefix;
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub fn limit_for_test(&mut self, units: u32) {
+        assert!(units >= self.prefix + self.capacity);
+        self.limit = units.min(self.limit);
     }
 
     pub fn take_grew(&mut self) -> bool {

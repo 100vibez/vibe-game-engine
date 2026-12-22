@@ -13,18 +13,22 @@ fn complete(device: &RayDevice) {
         .expect("test GPU work completed");
 }
 
-fn hit(device: &RayDevice, scene: &mut CachedRasterScene, transforms: &[Mat4], x: f32) -> bool {
+fn submit_queries(
+    device: &RayDevice,
+    scene: &mut CachedRasterScene,
+    transforms: &[Mat4],
+    rays: &[Ray],
+) -> (wgpu::Buffer, wgpu::SubmissionIndex) {
     let mut encoder = device.device().create_command_encoder(&Default::default());
     scene
         .scene
         .move_instances(device.device(), &mut encoder, transforms)
         .expect("first TLAS and rays in one encoder");
-    let ray = Ray::new(Vec3::new(x, -0.5, 0.0), Vec3::Z, 0.0, 5.0);
     let buffer = readback::encode(
         device.device(),
         &mut encoder,
         &scene.scene,
-        &[ray],
+        rays,
         Query::Nearest,
     )
     .expect("ray query");
@@ -32,6 +36,12 @@ fn hit(device: &RayDevice, scene: &mut CachedRasterScene, transforms: &[Mat4], x
         .queue()
         .submit([encoder.finish()])
         .expect("frame submission");
+    (buffer, submission)
+}
+
+fn hit(device: &RayDevice, scene: &mut CachedRasterScene, transforms: &[Mat4], x: f32) -> bool {
+    let ray = Ray::new(Vec3::new(x, -0.5, 0.0), Vec3::Z, 0.0, 5.0);
+    let (buffer, submission) = submit_queries(device, scene, transforms, &[ray]);
     readback::read(device.device(), &buffer, submission).expect("ray readback")[0].found()
 }
 
@@ -207,4 +217,144 @@ fn req_rnd_027_cache_reclaims_ranges_for_a_thousand_new_meshes() {
         .update(&device, &[], None)
         .expect("release final mesh");
     assert_eq!(cache.stats().meshes, 0);
+}
+
+fn submit_old_mesh_query(
+    device: &RayDevice,
+    cache: &mut RasterRayCache,
+    entity: vibe_core::ecs::Entity,
+    material: &Material,
+) -> (wgpu::Buffer, wgpu::SubmissionIndex, RasterInstanceKey, u64) {
+    let mesh = crate::GpuMesh::from_mesh_data(device.device(), &quad());
+    let view = Arc::new(super::edges::alpha_texture(device));
+    let input = [piece(entity, &mesh, material, Some(coverage(&view)))];
+    cache.update(device, &input, None).expect("first upload");
+    let mut scene = admitted(device, cache, &input);
+    let rays = vec![Ray::new(Vec3::new(0.0, -0.5, 0.0), Vec3::Z, 0.0, 5.0); 262_144];
+    let (buffer, submission) = submit_queries(device, &mut scene, &[input[0].transform], &rays);
+    // Drop the scene and both source owners before reading the submitted query.
+    (
+        buffer,
+        submission,
+        scene.keys[0],
+        cache.stats().storage_bytes,
+    )
+}
+
+#[test]
+fn req_rnd_027_reclaims_in_flight_geometry_and_coverage_in_queue_order() {
+    let Some(device) = device(RayPreference::Hardware) else {
+        return;
+    };
+    let mut cache = RasterRayCache::new(&device).expect("cache");
+    let entity = World::new().spawn(());
+    let material = Material::default().with_alpha_cutoff(0.5);
+    let (old_buffer, old_submit, old_key, old_bytes) =
+        submit_old_mesh_query(&device, &mut cache, entity, &material);
+    let mut data = quad();
+    for vertex in &mut data.vertices {
+        vertex.position[0] += 3.0;
+    }
+    let mesh = crate::GpuMesh::from_mesh_data(device.device(), &data);
+    let view = Arc::new(super::edges::alpha_texture_pattern(
+        &device,
+        [255, 0, 255, 0, 255, 0],
+    ));
+    let input = [piece(entity, &mesh, &material, Some(coverage(&view)))];
+    // Same raster identity, genuinely different mesh and coverage. No wait was inserted
+    // between the old query's submission and the arena range reuse here.
+    cache
+        .update(&device, &input, None)
+        .expect("replacement upload");
+    let mut scene = admitted(&device, &mut cache, &input);
+    assert_ne!(scene.keys[0].mesh_version, old_key.mesh_version);
+    assert_eq!(cache.stats().storage_bytes, old_bytes);
+    assert_eq!(cache.stats().meshes, 1);
+    assert_eq!(cache.stats().coverage_planes, 1);
+    assert!(!hit(&device, &mut scene, &[input[0].transform], 0.0));
+    assert!(!hit(&device, &mut scene, &[input[0].transform], 3.0));
+    assert!(hit(&device, &mut scene, &[input[0].transform], 3.67));
+    let old_hits =
+        readback::read(device.device(), &old_buffer, old_submit).expect("earlier ray result");
+    assert_eq!(old_hits.len(), 262_144);
+    assert!(old_hits.iter().all(|hit| hit.found()));
+}
+
+#[test]
+fn req_rnd_027_retries_a_refused_material_when_coverage_space_returns() {
+    let Some(device) = device(RayPreference::Hardware) else {
+        return;
+    };
+    let mut cache = RasterRayCache::new(&device).expect("cache");
+    // Six texels use two words after a 16-word reservation for one material.
+    cache.coverage_limit_for_test(18);
+    let entity = World::new().spawn(());
+    let mesh = crate::GpuMesh::from_mesh_data(device.device(), &quad());
+    let material = Material::default().with_alpha_cutoff(0.5);
+    let old_view = Arc::new(super::edges::alpha_texture(&device));
+    let first = [piece(entity, &mesh, &material, Some(coverage(&old_view)))];
+    cache.update(&device, &first, None).expect("upload");
+    let mut old = admitted(&device, &mut cache, &first);
+    assert!(hit(&device, &mut old, &[first[0].transform], 0.0));
+    let new_view = Arc::new(super::edges::alpha_texture(&device));
+    let next = [piece(entity, &mesh, &material, Some(coverage(&new_view)))];
+    let refused = cache
+        .update(&device, &next, Some(&old.scene))
+        .expect("capacity refusal is per piece");
+    assert!(refused.pieces.is_empty());
+    assert!(
+        !cache.admission_ready(device.device()),
+        "no retry until room is freed"
+    );
+    drop(old_view);
+    assert!(
+        cache.admission_ready(device.device()),
+        "retry without a raster table change"
+    );
+    let mut recovered = cache
+        .update(&device, &next, Some(&refused.scene))
+        .expect("retry material row");
+    assert_eq!(recovered.pieces, [0]);
+    assert!(hit(&device, &mut recovered, &[next[0].transform], 0.0));
+    assert_eq!(cache.stats().coverage_packs, 2);
+    assert_eq!(cache.stats().blas_builds, 1);
+}
+
+#[test]
+fn req_rnd_027_retries_rows_when_header_reservation_reaches_limit() {
+    let Some(device) = device(RayPreference::Hardware) else {
+        return;
+    };
+    let mut cache = RasterRayCache::new(&device).expect("cache");
+    cache.coverage_limit_for_test(18);
+    let entity = World::new().spawn(());
+    let mesh = crate::GpuMesh::from_mesh_data(device.device(), &quad());
+    let view = Arc::new(super::edges::alpha_texture(&device));
+    let mask = Material::default().with_alpha_cutoff(0.5);
+    let first = [piece(entity, &mesh, &mask, Some(coverage(&view)))];
+    cache.update(&device, &first, None).expect("upload");
+    let mut old = admitted(&device, &mut cache, &first);
+    assert!(hit(&device, &mut old, &[first[0].transform], 0.0));
+    let opaque = Material::default();
+    let mut next = [
+        piece(entity, &mesh, &opaque, None),
+        piece(entity, &mesh, &opaque, None),
+    ];
+    next[1].piece = 1;
+    next[1].transform.w_axis.x = 3.0;
+    let mut refused = cache
+        .update(&device, &next, Some(&old.scene))
+        .expect("header refusal is per piece");
+    assert_eq!(refused.pieces, [0]);
+    assert!(hit(&device, &mut refused, &[next[0].transform], 0.0));
+    assert!(!hit(&device, &mut refused, &[next[0].transform], 3.0));
+    drop(view);
+    assert!(cache.admission_ready(device.device()));
+    let mut recovered = cache
+        .update(&device, &next, Some(&refused.scene))
+        .expect("rows now fit");
+    assert_eq!(recovered.pieces, [0, 1]);
+    let transforms = [next[0].transform, next[1].transform];
+    assert!(hit(&device, &mut recovered, &transforms, 3.0));
+    assert_eq!(cache.stats().blas_builds, 1);
 }

@@ -372,6 +372,10 @@ fn req_rnd_027_raster_cutoffs_match_comparison_outside_unit_interval() {
 }
 
 pub(super) fn alpha_texture(device: &RayDevice) -> wgpu::TextureView {
+    alpha_texture_pattern(device, [0, 255, 0, 255, 0, 255])
+}
+
+pub(super) fn alpha_texture_pattern(device: &RayDevice, alpha: [u8; 6]) -> wgpu::TextureView {
     use crate::work::{CountedDevice, CountedQueue};
     let size = wgpu::Extent3d {
         width: 3,
@@ -389,7 +393,7 @@ pub(super) fn alpha_texture(device: &RayDevice) -> wgpu::TextureView {
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
-    let rgba = [0u8, 255, 0, 255, 0, 255].map(|a| [255, 255, 255, a]);
+    let rgba = alpha.map(|a| [255, 255, 255, a]);
     device.queue().upload_texture(
         texture.as_image_copy(),
         bytemuck::cast_slice(&rgba),

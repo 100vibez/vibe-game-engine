@@ -238,6 +238,28 @@ fn req_rnd_027_emissive_changes_keep_ray_topology() {
     assert_eq!(stats.geometry_copy_bytes, initial_stats.geometry_copy_bytes);
 }
 
+fn pending_raster(
+    state: &mut RenderState,
+    world: &mut World,
+    entity: vibe_core::ecs::Entity,
+    removed: Option<vibe_core::ecs::Entity>,
+    rays: &[Ray],
+) {
+    compute_global_transforms(world);
+    let data = extract_scene_data(world, (64, 64));
+    state.bring_objects_up_to_date(&data.entities, Stores::of(world));
+    let snapshot = {
+        let table = state.objects.read().expect("raster table");
+        assert!(table.objects().iter().any(|object| object.entity == entity));
+        assert!(!table
+            .objects()
+            .iter()
+            .any(|object| Some(object.entity) == removed));
+        state.rays.snapshot(&table).expect("pending ray scene")
+    };
+    assert!(!read(state, &snapshot, rays)[0].found());
+}
+
 #[test]
 fn req_rnd_027_new_raster_piece_is_visible_before_ray_admission() {
     let Some(mut state) = state() else {
@@ -249,15 +271,69 @@ fn req_rnd_027_new_raster_piece_is_visible_before_ray_admission() {
         Mesh::cube(),
         Material::default(),
     ));
-    compute_global_transforms(&mut world);
-    let data = extract_scene_data(&mut world, (64, 64));
-    state.bring_objects_up_to_date(&data.entities, Stores::of(&world));
-    let snapshot = {
-        let table = state.objects.read().expect("raster table");
-        assert!(table.objects().iter().any(|object| object.entity == entity));
-        state.rays.snapshot(&table).expect("pending ray scene")
-    };
     let rays = [Ray::new(Vec3::new(0.12, 0.13, 0.), Vec3::Z, 0., 5.)];
-    assert!(!read(&state, &snapshot, &rays)[0].found());
+    pending_raster(&mut state, &mut world, entity, None, &rays);
     assert!(frame(&mut state, &mut world, &rays)[0].found());
+    // Replace the blocker in one raster frame: the old piece leaves, the new piece is
+    // visible immediately, and neither casts a stale ray shadow while the BLAS builds.
+    assert!(world.despawn(entity));
+    let successor = world.spawn((
+        Transform::from_xyz(0., 0., 2.),
+        Mesh::primitive(vibe_renderer::PrimitiveType::Sphere { subdivisions: 8 }),
+        Material::default(),
+    ));
+    pending_raster(&mut state, &mut world, successor, Some(entity), &rays);
+    assert!(frame(&mut state, &mut world, &rays)[0].found());
+}
+
+#[test]
+fn req_rnd_027_reloaded_model_under_same_handle_gets_new_ray_mesh() {
+    use crate::asset_loading::{load, Named};
+    use crate::asset_reload::{put_reread, reread, rereading};
+    use vibe_assets::{AssetRoot, Model};
+    let Some(mut state) = state() else {
+        return;
+    };
+    struct TestFolder(std::path::PathBuf);
+    impl Drop for TestFolder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let folder =
+        TestFolder(std::env::temp_dir().join(format!("vibe-ray-reload-{}", uuid::Uuid::new_v4())));
+    std::fs::create_dir_all(&folder.0).expect("test folder");
+    let file = "shape.gltf";
+    let path = folder.0.join(file);
+    std::fs::write(&path, super::reload_tests::square(1.0, 0.0)).expect("original model");
+    let mut world = World::new();
+    world.insert_resource(AssetRoot::new(&folder.0));
+    let mut names = AssetNames::default();
+    let id = names.handle::<Model>(file).id();
+    world.insert_resource(names);
+    load(&mut world, &[Named::Model(id)]);
+    world.spawn((
+        Transform::from_xyz(0., 0., 2.),
+        Mesh::asset(file),
+        Material::default(),
+    ));
+    let rays = [0.12, 4.12].map(|x| Ray::new(Vec3::new(x, 0.13, 0.0), Vec3::Z, 0., 5.));
+    let found = |hits: Vec<Hit>| hits.into_iter().map(|hit| hit.found()).collect::<Vec<_>>();
+    assert_eq!(found(frame(&mut state, &mut world, &rays)), [true, false]);
+    let before = state.rays.stats();
+    std::fs::write(&path, super::reload_tests::square(1.0, 4.0)).expect("updated model");
+    let work = rereading(&world, file).expect("reload same model");
+    assert_eq!(put_reread(&mut world, reread(work)).len(), 1);
+    assert_eq!(
+        world
+            .resource::<AssetNames>()
+            .find::<Model>(file)
+            .expect("same handle")
+            .id(),
+        id
+    );
+    assert_eq!(found(frame(&mut state, &mut world, &rays)), [false, true]);
+    let after = state.rays.stats();
+    assert_eq!(after.blas_builds, before.blas_builds + 1);
+    assert_eq!(after.meshes, before.meshes);
 }

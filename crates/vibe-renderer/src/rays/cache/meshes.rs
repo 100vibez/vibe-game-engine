@@ -15,7 +15,7 @@ use super::super::{
     hardware::{raster_mesh_usage, CachedBlas},
     RayError,
 };
-use super::{arena::Arena, CachedGeometry};
+use super::{arena::Arena, CachedGeometry, CachedRasterPiece};
 
 // The safe wgpu API does not expose a BLAS's driver allocation size. Bound both the
 // number of acceleration structures and their total primitive count, alongside the
@@ -55,6 +55,7 @@ struct Refusal {
     vertex: Weak<Buffer>,
     index: Weak<Buffer>,
     retry_when_room: bool,
+    retry_now: bool,
 }
 
 pub(super) struct Meshes {
@@ -62,7 +63,6 @@ pub(super) struct Meshes {
     indices: Arena,
     entries: HashMap<MeshKey, Entry>,
     refused: HashMap<MeshKey, Refusal>,
-    reported: HashSet<String>,
     triangles: u64,
     pub builds: u64,
     pub copied_bytes: u64,
@@ -75,7 +75,6 @@ impl Meshes {
             indices: Arena::new(device, "Ray index", 4),
             entries: HashMap::new(),
             refused: HashMap::new(),
-            reported: HashSet::new(),
             triangles: 0,
             builds: 0,
             copied_bytes: 0,
@@ -97,11 +96,18 @@ impl Meshes {
             *triangles -= u64::from(range.indices / 3);
             false
         });
-        let refused = self.refused.len();
+        let mut retry = false;
         if self.entries.len() != before {
-            self.refused.retain(|_, refusal| !refusal.retry_when_room);
+            for refusal in self
+                .refused
+                .values_mut()
+                .filter(|refusal| refusal.retry_when_room)
+            {
+                refusal.retry_now = true;
+                retry = true;
+            }
         }
-        self.refused.len() != refused
+        retry
     }
 
     pub fn prune(&mut self, current: &HashSet<MeshKey>) {
@@ -117,23 +123,33 @@ impl Meshes {
         &mut self,
         device: &Device,
         encoder: &mut CommandEncoder,
-        mesh: &GpuMesh,
+        piece: &CachedRasterPiece<'_>,
         ready: &Arc<AtomicBool>,
     ) {
+        let mesh = piece.mesh;
         let key = MeshKey::of(mesh);
-        if self.entries.contains_key(&key) || self.refused.contains_key(&key) {
+        if self.entries.contains_key(&key)
+            || self
+                .refused
+                .get(&key)
+                .is_some_and(|refusal| !refusal.retry_now)
+        {
             return;
         }
         match self.build(device, encoder, mesh, ready) {
             Ok(entry) => {
                 self.triangles += u64::from(entry.range.indices / 3);
                 self.entries.insert(key, entry);
+                self.refused.remove(&key);
                 self.builds += 1;
             }
             Err(error) => {
-                let reason = error.to_string();
-                if self.reported.insert(reason.clone()) {
-                    log::warn!("Ray mesh omitted: {reason}");
+                if !self.refused.contains_key(&key) {
+                    log::warn!(
+                        "Ray mesh for entity {} piece {} omitted: {error}",
+                        piece.entity,
+                        piece.piece
+                    );
                 }
                 self.refused.insert(
                     key,
@@ -141,6 +157,7 @@ impl Meshes {
                         vertex: Arc::downgrade(&mesh.vertex_buffer),
                         index: Arc::downgrade(&mesh.index_buffer),
                         retry_when_room: matches!(error, RayError::Limit(_)),
+                        retry_now: false,
                     },
                 );
             }

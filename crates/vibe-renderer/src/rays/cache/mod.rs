@@ -6,7 +6,7 @@ mod coverage;
 mod meshes;
 mod rows;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
@@ -78,13 +78,23 @@ pub(super) struct CachedMaterials {
     pub masked: Vec<bool>,
 }
 
+fn instance_capacity(device: &Device) -> usize {
+    let limits = device.limits();
+    let storage_rows = limits
+        .max_buffer_size
+        .min(limits.max_storage_buffer_binding_size)
+        / size_of::<super::geometry::InstanceData>() as u64;
+    storage_rows.min(u64::from(limits.max_tlas_instance_count.min(0x00ff_ffff))) as usize
+}
+
 /// One cache per live raster renderer. The caller publishes raster rows independently, then
 /// republishes ray rows when pending meshes complete. No waits for GPU completion are made.
 pub struct RasterRayCache {
     meshes: Meshes,
     materials: Materials,
     pending: Vec<MeshKey>,
-    reported_materials: HashSet<String>,
+    reported_materials: HashMap<(Entity, u32), String>,
+    material_waiting: bool,
 }
 
 impl RasterRayCache {
@@ -102,7 +112,8 @@ impl RasterRayCache {
             meshes: Meshes::new(gpu),
             materials: Materials::new(gpu),
             pending: Vec::new(),
-            reported_materials: HashSet::new(),
+            reported_materials: HashMap::new(),
+            material_waiting: false,
         })
     }
 
@@ -121,8 +132,10 @@ impl RasterRayCache {
             }
         }
         let room_for_refused = self.meshes.prune_dead();
-        self.materials.prune();
-        room_for_refused || self.pending.iter().any(|&key| self.meshes.ready(key))
+        let room_for_materials = self.materials.prune() && self.material_waiting;
+        room_for_refused
+            || room_for_materials
+            || self.pending.iter().any(|&key| self.meshes.ready(key))
     }
 
     /// Update geometry and materials, submitting only uploads and new BLAS builds here. The
@@ -135,15 +148,12 @@ impl RasterRayCache {
         previous: Option<&RayScene>,
     ) -> Result<CachedRasterScene, RayError> {
         let gpu = device.device();
-        let current: HashSet<_> = pieces.iter().map(|piece| MeshKey::of(piece.mesh)).collect();
-        self.meshes.prune(&current);
-        self.materials.prune();
+        let current = self.prune_sources(pieces);
         let mut encoder = gpu.create_command_encoder(&Default::default());
         let completed = Arc::new(AtomicBool::new(false));
         let before = self.meshes.builds;
         for piece in pieces {
-            self.meshes
-                .request(gpu, &mut encoder, piece.mesh, &completed);
+            self.meshes.request(gpu, &mut encoder, piece, &completed);
         }
         let ready: HashSet<_> = current
             .iter()
@@ -175,6 +185,21 @@ impl RasterRayCache {
         result
     }
 
+    fn prune_sources(&mut self, pieces: &[CachedRasterPiece<'_>]) -> HashSet<MeshKey> {
+        let current: HashSet<_> = pieces.iter().map(|piece| MeshKey::of(piece.mesh)).collect();
+        self.meshes.prune(&current);
+        self.materials.prune();
+        if !self.reported_materials.is_empty() {
+            let current_materials: HashSet<_> = pieces
+                .iter()
+                .map(|piece| (piece.entity, piece.piece))
+                .collect();
+            self.reported_materials
+                .retain(|key, _| current_materials.contains(key));
+        }
+        current
+    }
+
     fn scene(
         &mut self,
         device: &RayDevice,
@@ -189,25 +214,26 @@ impl RasterRayCache {
             .iter()
             .filter(|piece| ready.contains(&MeshKey::of(piece.mesh)))
             .count();
-        self.materials.reserve(gpu, encoder, count)?;
-        let mut rows = Rows::new(count);
+        let count = count.min(instance_capacity(gpu));
+        let capacity = self
+            .materials
+            .reserve(gpu, encoder, count, self.material_waiting)?;
+        self.material_waiting = false;
+        let mut rows = Rows::new(capacity);
         for (index, piece) in pieces.iter().enumerate() {
             let key = MeshKey::of(piece.mesh);
             if !ready.contains(&key) {
                 continue;
             }
-            let record = match self.materials.record(
-                gpu,
-                encoder,
-                &pipelines,
-                piece.material,
-                piece.coverage,
-            ) {
-                Ok(record) => record,
-                Err(error) => {
-                    self.report_material(error);
-                    continue;
-                }
+            if rows.admitted.len() == capacity {
+                self.report_material(
+                    piece,
+                    RayError::Limit("ray scene material or instance row capacity".into()),
+                );
+                continue;
+            }
+            let Some(record) = self.material_record(gpu, encoder, &pipelines, piece) else {
+                continue;
             };
             rows.push(index, piece, key, self.meshes.version(key), record);
         }
@@ -233,11 +259,45 @@ impl RasterRayCache {
         })
     }
 
-    fn report_material(&mut self, error: RayError) {
-        let reason = error.to_string();
-        if self.reported_materials.insert(reason.clone()) {
-            log::warn!("Ray material omitted: {reason}");
+    fn material_record(
+        &mut self,
+        device: &Device,
+        encoder: &mut wgpu::CommandEncoder,
+        pipelines: &super::pipeline::RayPipelines,
+        piece: &CachedRasterPiece<'_>,
+    ) -> Option<[u32; super::materials::WORDS]> {
+        match self
+            .materials
+            .record(device, encoder, pipelines, piece.material, piece.coverage)
+        {
+            Ok(record) => {
+                self.reported_materials.remove(&(piece.entity, piece.piece));
+                Some(record)
+            }
+            Err(error) => {
+                self.report_material(piece, error);
+                None
+            }
         }
+    }
+
+    fn report_material(&mut self, piece: &CachedRasterPiece<'_>, error: RayError) {
+        self.material_waiting |= matches!(error, RayError::Limit(_));
+        let reason = error.to_string();
+        let key = (piece.entity, piece.piece);
+        if self.reported_materials.get(&key) != Some(&reason) {
+            log::warn!(
+                "Ray material for entity {} piece {} omitted: {reason}",
+                piece.entity,
+                piece.piece
+            );
+            self.reported_materials.insert(key, reason);
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn coverage_limit_for_test(&mut self, words: u32) {
+        self.materials.limit_for_test(words);
     }
 
     /// Current allocation bounds and cumulative cache work for the renderer's tests and

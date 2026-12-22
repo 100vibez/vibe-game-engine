@@ -138,8 +138,8 @@ struct History {
     lamp: RayLamp,
     geometry: RasterRaySnapshot,
     jitter: [f32; 2],
-    /// Blend from the ordinary maps over eight valid frames. Topology changes are synchronous
-    /// with raster publication, so they do not restart a working effect.
+    /// Blend from ordinary maps over eight valid frames. Pending pieces may contribute
+    /// through the map during this startup ramp. Cache admission never restarts it.
     blend_frames: u32,
 }
 

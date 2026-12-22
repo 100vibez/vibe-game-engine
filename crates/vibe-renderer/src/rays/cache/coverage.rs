@@ -43,7 +43,8 @@ impl Materials {
         }
     }
 
-    pub fn prune(&mut self) {
+    pub fn prune(&mut self) -> bool {
+        let before = self.planes.len();
         self.planes.retain(|_, plane| {
             if plane.source.strong_count() != 0 {
                 return true;
@@ -51,6 +52,7 @@ impl Materials {
             self.arena.release(plane.words.clone());
             false
         });
+        self.planes.len() != before
     }
 
     pub fn reserve(
@@ -58,12 +60,12 @@ impl Materials {
         device: &Device,
         encoder: &mut CommandEncoder,
         count: usize,
-    ) -> Result<(), RayError> {
-        let count = count
-            .checked_mul(WORDS)
-            .and_then(|n| u32::try_from(n).ok())
-            .ok_or_else(|| RayError::Limit("ray materials".into()))?;
-        self.arena.reserve_prefix(device, encoder, count)
+        reclaim: bool,
+    ) -> Result<usize, RayError> {
+        let count = count.min(self.arena.max_prefix() as usize / WORDS);
+        self.arena
+            .reserve_prefix(device, encoder, (count * WORDS) as u32, reclaim)?;
+        Ok(count)
     }
 
     pub fn record(
@@ -172,6 +174,11 @@ impl Materials {
         let grew = self.arena.take_grew();
         let dirty = std::mem::take(&mut self.dirty);
         grew || dirty
+    }
+
+    #[cfg(test)]
+    pub fn limit_for_test(&mut self, words: u32) {
+        self.arena.limit_for_test(words);
     }
 
     pub fn bytes(&self) -> u64 {
