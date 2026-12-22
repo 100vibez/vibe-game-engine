@@ -56,14 +56,10 @@ pub fn setup_renderer(app: &mut crate::core::App) {
 /// Makes the renderer, for the window or for the editor's frames, once there is one of them.
 /// A missing target leaves startup pending until another frame.
 fn start_renderer(world: &mut World) -> Result<bool, String> {
-    let config = world
-        .get_resource::<RenderConfigResource>()
-        .cloned()
-        .unwrap_or_default();
-    let textures = world
-        .get_resource::<TextureSettings>()
-        .cloned()
-        .unwrap_or_default();
+    let config = world.get_resource::<RenderConfigResource>().cloned();
+    let config = config.unwrap_or_default();
+    let textures = world.get_resource::<TextureSettings>().cloned();
+    let textures = textures.unwrap_or_default();
     let mut context = if let Some(window) = world.get_resource::<WindowHandle>() {
         let size = window.window().inner_size();
         if size.width == 0 || size.height == 0 {
