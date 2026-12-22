@@ -257,14 +257,19 @@ pub(crate) fn differing(a: &image::RgbaImage, b: &image::RgbaImage) -> f32 {
     count as f32 / (a.width() * a.height()) as f32
 }
 
+/// The picture once the probes rest.
+fn at_rest(renderer: &mut HeadlessRenderer) -> image::RgbaImage {
+    settle(renderer);
+    renderer.render(1).expect("a frame should render")
+}
+
 /// The picture once the probes rest, of a scene that is as it is from the first frame.
 fn fresh(scene: &TestScene, cube_at: Option<Vec3>) -> Option<image::RgbaImage> {
     let mut renderer = with_probes(scene)?;
     if let Some(place) = cube_at {
         cube(&mut renderer, place);
     }
-    settle(&mut renderer);
-    Some(renderer.render(1).expect("a frame should render"))
+    Some(at_rest(&mut renderer))
 }
 
 /// Criteria 1 to 3 for a run: no flash, a change large enough, and 40 % of it in 30 frames,
@@ -298,15 +303,23 @@ fn assert_passes(label: &str, run: &Run, brighter: bool) {
     );
 }
 
-// REQ-RND-080, criteria 1 and 3
+// REQ-RND-080, criteria 1, 3 and 4. The run from grey to red starts as the fresh start of the
+// grey room that criterion 4 compares with, so its picture before the change is that one.
 #[test]
-fn req_rnd_080_a_change_of_the_colour_of_the_floor_passes_without_a_flash() {
+fn req_rnd_080_a_change_of_the_colour_of_the_floor_passes_without_a_flash_to_a_fresh_start() {
     let red = room(RED, None);
-    let run = require_gpu!(changed(&red, "Floor", matte(GREY.x, GREY.y, GREY.z)));
-    assert_passes("red to grey", &run, true);
+    let to_grey = require_gpu!(changed(&red, "Floor", matte(GREY.x, GREY.y, GREY.z)));
+    assert_passes("red to grey", &to_grey, true);
+
     let grey = room(GREY, None);
-    let run = changed(&grey, "Floor", matte(RED.x, RED.y, RED.z)).expect("there is a GPU");
-    assert_passes("grey to red", &run, false);
+    let mut renderer = with_probes(&grey).expect("there is a GPU");
+    let fresh = at_rest(&mut renderer);
+    assert_ends_fresh("criterion 4", &to_grey, &fresh);
+
+    let red = matte(RED.x, RED.y, RED.z);
+    let change = |renderer: &mut HeadlessRenderer| edit(&grey, renderer, "Floor", &red);
+    let to_red = record(&grey, &mut renderer, change, |_, _| {});
+    assert_passes("grey to red", &to_red, false);
 }
 
 // REQ-RND-080, criteria 2 and 3
@@ -320,26 +333,9 @@ fn req_rnd_080_a_change_of_the_glow_of_a_panel_passes_without_a_flash() {
     assert_passes("glow off", &run, false);
 }
 
-// REQ-RND-080, criterion 4
-#[test]
-fn req_rnd_080_after_a_change_of_colour_the_picture_is_that_of_a_fresh_start() {
-    let red = room(RED, None);
-    let run = require_gpu!(changed(&red, "Floor", matte(GREY.x, GREY.y, GREY.z)));
-    let grey = fresh(&room(GREY, None), None).expect("there is a GPU");
-    let part = differing(&run.picture, &grey);
-    println!("criterion 4: {:.3} % of the pixels differ", part * 100.0);
-    assert!(
-        part <= DIFFERENT,
-        "{:.3} % of the pixels differ",
-        part * 100.0
-    );
-}
-
-/// Criterion 5 for one run: the picture at rest against a fresh start with the cube at
-/// `last`.
-fn assert_ends_fresh(label: &str, run: &Run, last: Vec3) {
-    let fresh = fresh(&room(GREY, None), Some(last)).expect("there is a GPU");
-    let part = differing(&run.picture, &fresh);
+/// The picture of a run at rest is that of a fresh start of its last scene.
+fn assert_ends_fresh(label: &str, run: &Run, fresh: &image::RgbaImage) {
+    let part = differing(&run.picture, fresh);
     println!("{label}: {:.3} % of the pixels differ", part * 100.0);
     assert!(
         part < DIFFERENT,
@@ -348,9 +344,10 @@ fn assert_ends_fresh(label: &str, run: &Run, last: Vec3) {
     );
 }
 
-// REQ-RND-080, criterion 5
+// REQ-RND-080, criterion 5, first and third run. Both end with the cube at the same place, so
+// they are compared with one fresh start.
 #[test]
-fn req_rnd_080_a_change_of_colour_with_one_of_the_geometry_ends_as_a_fresh_start() {
+fn req_rnd_080_a_cube_added_with_a_change_of_colour_ends_as_a_fresh_start() {
     let red = room(RED, None);
     let grey = matte(GREY.x, GREY.y, GREY.z);
     let mut renderer = require_gpu!(with_probes(&red));
@@ -358,10 +355,20 @@ fn req_rnd_080_a_change_of_colour_with_one_of_the_geometry_ends_as_a_fresh_start
         edit(&red, renderer, "Floor", &grey);
         cube(renderer, CUBE_FIRST);
     };
-    let run = record(&red, &mut renderer, change, |_, _| {});
-    assert_ends_fresh("added with the colour", &run, CUBE_FIRST);
+    let together = record(&red, &mut renderer, change, |_, _| {});
+    let fresh = fresh(&room(GREY, None), Some(CUBE_FIRST)).expect("there is a GPU");
+    assert_ends_fresh("added with the colour", &together, &fresh);
 
-    let mut renderer = with_probes(&red).expect("there is a GPU");
+    let held = added_while_the_colour_is_held(&red, &grey);
+    assert_ends_fresh("added while the colour was held", &held, &fresh);
+}
+
+// REQ-RND-080, criterion 5, second run
+#[test]
+fn req_rnd_080_a_cube_moved_with_a_change_of_colour_ends_as_a_fresh_start() {
+    let red = room(RED, None);
+    let grey = matte(GREY.x, GREY.y, GREY.z);
+    let mut renderer = require_gpu!(with_probes(&red));
     let standing = cube(&mut renderer, CUBE_FIRST);
     let change = |renderer: &mut HeadlessRenderer| {
         edit(&red, renderer, "Floor", &grey);
@@ -372,14 +379,13 @@ fn req_rnd_080_a_change_of_colour_with_one_of_the_geometry_ends_as_a_fresh_start
         place.position = CUBE_LAST;
     };
     let run = record(&red, &mut renderer, change, |_, _| {});
-    assert_ends_fresh("moved with the colour", &run, CUBE_LAST);
-
-    added_while_the_colour_is_held(&red, &grey);
+    let fresh = fresh(&room(GREY, None), Some(CUBE_LAST)).expect("there is a GPU");
+    assert_ends_fresh("moved with the colour", &run, &fresh);
 }
 
 /// Criterion 5, third run: the cube is added while the scene of the change of colour is held
 /// back, so that the two overlap.
-fn added_while_the_colour_is_held(red: &TestScene, grey: &Material) {
+fn added_while_the_colour_is_held(red: &TestScene, grey: &Material) -> Run {
     let mut renderer = with_probes(red).expect("there is a GPU");
     let mut held = Vec::new();
     let change = |renderer: &mut HeadlessRenderer| {
@@ -406,10 +412,11 @@ fn added_while_the_colour_is_held(red: &TestScene, grey: &Material) {
         still && held.iter().all(|rest| !rest),
         "the hold kept the scene back"
     );
-    assert_ends_fresh("added while the colour was held", &run, CUBE_FIRST);
+    run
 }
 
-// REQ-RND-080, criterion 6
+// REQ-RND-080, criterion 6. The changes follow each other in one run: each has to leave the
+// probes at rest, which the next one needs. The control, which does not, is the last.
 #[test]
 fn req_rnd_080_roughness_and_metalness_leave_the_probes_at_rest() {
     let grey = room(GREY, None);
@@ -430,9 +437,10 @@ fn req_rnd_080_roughness_and_metalness_leave_the_probes_at_rest() {
         ),
         ("colour, the control", matte(RED.x, RED.y, RED.z)),
     ];
+    let mut renderer = require_gpu!(with_probes(&grey));
+    settle(&mut renderer);
     for (label, material) in changes {
-        let mut renderer = require_gpu!(with_probes(&grey));
-        settle(&mut renderer);
+        assert!(rests(&renderer), "{label}: the probes rest before it");
         edit(&grey, &mut renderer, "Floor", &material);
         let resting: Vec<bool> = (0..30)
             .map(|_| {
@@ -469,24 +477,18 @@ fn after_changes_in_every_frame_the_picture_is_that_of_a_fresh_start() {
     };
     let run = record(&red, &mut renderer, |_| {}, then);
     let fresh = fresh(&room(GREY, None), None).expect("there is a GPU");
-    let part = differing(&run.picture, &fresh);
     let resting = run.rested[..CHANGES].iter().filter(|rest| **rest).count();
     println!(
         "changes in every frame: rest after {} frames, at rest in {resting} of the {CHANGES} \
-         frames of the changes, {:.3} % differ",
-        run.frames.len(),
-        part * 100.0
+         frames of the changes",
+        run.frames.len()
     );
     // Guards that the changes reached the probes: they never rested while the changes went
     // on, and the last one made every probe measure anew.
     assert_eq!(resting, 0, "the probes rested while the floor changed");
     let lower = CHANGES + MEASURED;
     assert!(run.frames.len() >= lower, "rest before frame {lower}");
-    assert!(
-        part <= DIFFERENT,
-        "{:.3} % of the pixels differ",
-        part * 100.0
-    );
+    assert_ends_fresh("changes in every frame", &run, &fresh);
 }
 
 /// Frames with a change of the floor in the test of changes in every frame, from the first;

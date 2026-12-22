@@ -85,24 +85,17 @@ fn grown_in(grown: usize) -> Option<Run> {
     Some(record(&red, &mut renderer, change, then))
 }
 
-// The first volume makes the buffers grow in the frame where the change of colour starts the
-// passage: the copy is taken from the buffers that were replaced.
+// The first volume makes the buffers grow. In the frame where the change of colour starts the
+// passage, the copy is taken from the buffers that were replaced; in frame 10 of the passage,
+// the copy is moved into the new buffers. Both runs end as the same scene, so they are
+// compared with one fresh start.
 #[test]
-fn the_buffers_grow_in_the_frame_that_starts_the_passage() {
-    let run = require_gpu!(grown_in(1));
-    assert_passes("grown with the colour", &run, &fresh_with_volume(None), 1);
-}
-
-// The buffers grow in frame 10 of the passage: the copy is moved into the new buffers.
-#[test]
-fn the_buffers_grow_during_the_passage() {
-    let run = require_gpu!(grown_in(10));
-    assert_passes(
-        "grown during the passage",
-        &run,
-        &fresh_with_volume(None),
-        10,
-    );
+fn the_buffers_grow_in_the_frame_that_starts_the_passage_and_during_it() {
+    let with_the_colour = require_gpu!(grown_in(1));
+    let fresh = fresh_with_volume(None);
+    assert_passes("grown with the colour", &with_the_colour, &fresh, 1);
+    let during = grown_in(10).expect("there is a GPU");
+    assert_passes("grown during the passage", &during, &fresh, 10);
 }
 
 // A volume taken away in frame 10 of the passage: the copy keeps its volumes, the probes
