@@ -1,11 +1,12 @@
 //! The bounced light when the exposure of the camera changes: the probes keep it apart from
 //! the exposure, so that what they measured before goes on being right (ADR-0140).
 
-use vibe_engine::ecs::With;
+use vibe_engine::core::Transform;
+use vibe_engine::ecs::{Entity, With};
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
-    AmbientLight, Camera, CameraExposure, IndirectLight, RenderConfig, SpotLight,
+    AmbientLight, Camera, CameraExposure, IndirectLight, Material, Mesh, RenderConfig, SpotLight,
 };
 
 use crate::common::*;
@@ -141,4 +142,39 @@ fn another_scene_shows_neither_the_light_of_the_scene_before_nor_the_sky() {
     // From here on the probes average, as after any beginning anew.
     let later = parts[29..].iter().copied().fold(f32::MAX, f32::min);
     assert!(later > 0.8, "{later} of the light after 30 frames");
+}
+
+/// Puts every surface `by` further along x as a new one in place of the old, as another scene
+/// brings its own: a surface that moves is not in the scene of the rays for a while.
+fn build_the_room_anew(renderer: &mut HeadlessRenderer, by: f32) {
+    let world = renderer.world_mut();
+    let mut surfaces = world.query::<(Entity, &Transform, &Mesh, &Material)>();
+    let old: Vec<_> = surfaces
+        .iter(world)
+        .map(|(entity, place, mesh, material)| (entity, *place, mesh.clone(), material.clone()))
+        .collect();
+    for (entity, mut place, mesh, material) in old {
+        world.despawn(entity);
+        place.position.x += by;
+        world.spawn((place, mesh, material));
+    }
+}
+
+// ADR-0140: the scene before lay somewhere else, so that its probes and their grid do not
+// reach the closed room that takes its place. The room does not show the sky, also in the
+// frames before its own probes are there.
+#[test]
+fn another_scene_in_another_place_does_not_show_the_sky() {
+    let scene = room(GREY, None);
+    let mut renderer = require_gpu!(under_a_sky(&scene));
+    build_the_room_anew(&mut renderer, 40.0);
+    let change = |renderer: &mut HeadlessRenderer| {
+        build_the_room_anew(renderer, -40.0);
+        renderer.hand_over_scene();
+    };
+    let run = record(&scene, &mut renderer, change, |_, _| {});
+    let parts: Vec<f32> = run.frames.iter().map(|v| v / run.after).collect();
+    let highest = parts.iter().copied().fold(0.0, f32::max);
+    println!("another place: highest {highest}, {:.2?}", &parts[..40]);
+    assert!(highest < 1.1, "a frame shows {highest} times the light");
 }

@@ -66,7 +66,8 @@ fn update_light(
     let measured = sum / max(weights, 1e-5);
     let value = mix(light_memory[place].rgb, measured, new_part(samples));
     light_memory[place] = vec4<f32>(value, 1.0);
-    textureStore(light_picture, tile_origin(index, LIGHT_PIXELS) + pixel.xy, vec4<f32>(value, 1.0));
+    // Not more than the picture can store.
+    textureStore(light_picture, tile_origin(index, LIGHT_PIXELS) + pixel.xy, vec4<f32>(min(value, vec3<f32>(65504.0)), 1.0));
 }
 
 @compute @workgroup_size(16, 16)

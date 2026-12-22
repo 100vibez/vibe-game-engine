@@ -476,9 +476,9 @@ The right exposure alone is not enough: the light of the sunlit Courtyard then m
 ### Decision
 
 1. **The probes keep their light without the exposure.** The rays divide by the factor of the exposure of their frame, and whoever reads the probes multiplies by that of its own. The copy, the probes that are not measured again yet and the history that a probe averages are then right at every exposure. A stored value of 1 stands for 16 cd/m², so that the 16-bit floats reach a million cd/m². The factor is a power of two, so it rounds nothing in the range that scenes use.
-2. **Another scene takes no light from the one before.** When a change of scene is handed over (REQ-SCENE-045), the probes forget everything and no copy is made. The renderer learns of it from a number that the engine counts up at each handover.
+2. **Another scene takes no light from the one before.** When a scene takes the place of the others (`Scenes::change_to`, or the handover of `Scenes::change_to_in_background`, REQ-SCENE-045), the probes forget everything and no copy is made. The renderer learns of it from a number that the engine counts up each time.
 3. **No frame waits.** The scene of the rays is prepared in the background, as after any change, and nothing is measured until it is there. Prepared in the frame, it took 36 to 247 ms (a build with optimisation level 1).
-4. **A place without a probe is dark, not lit by the sky, until every probe has been measured once.** This holds only after point 2, and only inside of the grid. Lit by the sky, as such places are otherwise, the closed Archive was 29 times too bright in its first frame.
+4. **A place without a probe is dark, not lit by the sky, until the probes can be of use.** This holds only after point 2. Every place is dark until the rays have the new scene and the grid is laid in it; then the places that the grid and the volumes cover, until each probe has been measured six times, since a probe can be moved out of a wall five times and forgets each time what it measured. The count begins again when the grid or the volumes get other places. Lit by the sky, as such places are otherwise, the closed Archive was 29 times too bright in its first frame.
 
 A change of the exposure alone still counts as a change of the light: the probes go on from what they knew, counted as few measurements. In the room of REQ-RND-080 the light moved by at most 3.9 % after it.
 
@@ -488,7 +488,7 @@ The bounced light of another scene is missing for the first frames and then sett
 
 ### How the implementation is checked
 
-`probe_exposure.rs` in `crates/vibe-engine/tests/render_features`: a change of the exposure alone, and one together with a new scene of the rays, in both directions, against the same change of the scene at one exposure; and a dark room that takes the place of a bright one under a bright sky, which shows neither. A unit test in `open_worlds/staging.rs` checks that a change of scene is counted and an added scene is not.
+`probe_exposure.rs` in `crates/vibe-engine/tests/render_features`: a change of the exposure alone, and one together with a new scene of the rays, in both directions, against the same change of the scene at one exposure; and a dark room that takes the place of a bright one under a bright sky, which shows neither, also when the scene before lay somewhere else. A unit test in `open_worlds/staging.rs` checks that both ways of changing the scene are counted and an added scene is not.
 
 ## References
 

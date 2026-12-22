@@ -49,12 +49,32 @@ struct State {
 /// How far the probes are after those of another scene were forgotten (ADR-0140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Fresh {
-    /// The rays have no scene yet: nothing is measured.
-    NoScene,
-    /// Not each probe has been measured.
-    Measuring,
+    /// So many probes have been measured since the places of the probes changed last, in turn:
+    /// not enough for each to be of use. Until the rays have the new scene there is no grid,
+    /// and nothing is measured.
+    Measuring(u32),
     /// Nothing is missing.
     Done,
+}
+
+/// How often each probe is measured until it is of use: it can be moved out of a wall five
+/// times, and forgets each time what it measured (`MAX_MOVES`, `probe_update.wgsl`).
+const ROUNDS_TO_USE: u32 = 6;
+
+impl Fresh {
+    /// Goes on by a frame that measures `measured` of `probes`. `moved` is whether the grid or
+    /// the volumes are others than in the frame before.
+    fn next_frame(&mut self, measured: u32, probes: u32, moved: bool) {
+        let Self::Measuring(so_far) = self else {
+            return;
+        };
+        let before = if moved { 0 } else { *so_far };
+        *self = if before >= ROUNDS_TO_USE * probes {
+            Self::Done
+        } else {
+            Self::Measuring(before + measured)
+        };
+    }
 }
 
 /// Keeps the probes up to date with the light and the scene.
@@ -203,18 +223,13 @@ impl State {
         // One that is being prepared may be of the scene before.
         self.coming = None;
         self.outdated = true;
-        self.fresh = Fresh::NoScene;
+        self.grid = None;
+        self.fresh = Fresh::Measuring(0);
     }
 
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
     /// the light, or the place of the grid.
     fn plan(&mut self, grid: &ProbeGrid, changes: Changes) {
-        if self.fresh == Fresh::NoScene {
-            if !changes.0 {
-                return;
-            }
-            self.fresh = Fresh::Measuring;
-        }
         let probes = (grid.probes(), self.volumes.probes());
         let transition = self.transition.copy().is_some();
         let planned = (&mut self.schedule, &mut self.arrivals);
@@ -244,13 +259,11 @@ impl State {
         let encoding = (ctx.queue, &mut *ctx.encoder);
         self.probes
             .measure(ctx.bind_groups, encoding, (frame, transition), sources);
-        // Probes that were forgotten and not measured are nothing to pass from.
-        if self.fresh != Fresh::NoScene {
-            self.before = Some((*frame, self.volumes.uniform()));
-        }
+        self.before = Some((*frame, self.volumes.uniform()));
     }
 
-    /// A scene without surfaces has no probes, so what was left to measure of the scene before
+    /// While the rays wait for the scene that took the place of another there is no light. A
+    /// scene without surfaces has no probes, so what was left to measure of the scene before
     /// is not measured any more (issue #791), and the picture passes from nothing.
     fn measure_nothing(&mut self, queue: &wgpu::Queue, scene_changed: bool) {
         self.schedule.stop();
@@ -260,6 +273,8 @@ impl State {
         if scene_changed {
             self.fresh = Fresh::Done;
             self.probes.switch_off(queue);
+        } else if self.fresh != Fresh::Done {
+            self.probes.give_no_light(queue);
         }
     }
 }
@@ -375,6 +390,7 @@ impl Node for IndirectLightPass {
         state.follow_handovers(handovers, ctx.encoder);
         let view = view_line(resources, &table);
         let held = self.hold.load(Ordering::Relaxed);
+        let laid = state.grid;
         let scene_changed = state.update_scene(ctx.device, &table, view, held);
         let (volumes_changed, replaced) =
             state.update_volumes(ctx.device, ctx.queue, resources, view.from);
@@ -383,16 +399,16 @@ impl Node for IndirectLightPass {
         if let Some(mut grid) = state.grid {
             let moved = grid.follow(view);
             state.grid = Some(grid);
-            state.plan(
-                &grid,
-                (scene_changed, volumes_changed, light_changed, moved),
-            );
+            // The volumes may have changed while the scene was prepared.
+            let volumes = volumes_changed || state.fresh == Fresh::Measuring(0);
+            state.plan(&grid, (scene_changed, volumes, light_changed, moved));
             let state = &mut *state;
-            let probes = grid.probes() + state.volumes.probes();
-            if state.fresh == Fresh::Measuring && state.schedule.measured_each(probes) {
-                state.fresh = Fresh::Done;
-            }
             let frame = state.schedule.next_frame(&grid, &state.volumes);
+            let probes = grid.probes() + state.volumes.probes();
+            let elsewhere = laid != state.grid || volumes_changed;
+            state
+                .fresh
+                .next_frame(frame.update_count, probes, elsewhere);
             let sources = LightSources {
                 light: &light,
                 sky,

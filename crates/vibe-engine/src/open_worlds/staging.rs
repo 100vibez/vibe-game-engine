@@ -207,5 +207,9 @@ mod tests {
         assert_eq!(SceneHandovers::of(app.world()), 0);
         load(&mut app, Scenes::change_to_in_background);
         assert_eq!(SceneHandovers::of(app.world()), 1);
+        load(&mut app, Scenes::load);
+        assert_eq!(SceneHandovers::of(app.world()), 1);
+        load(&mut app, Scenes::change_to);
+        assert_eq!(SceneHandovers::of(app.world()), 2);
     }
 }
