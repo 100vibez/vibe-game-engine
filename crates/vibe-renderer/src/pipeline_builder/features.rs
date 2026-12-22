@@ -119,6 +119,13 @@ impl FrameFeatures {
         self.indirect_light.as_ref().and_then(Probes::rests)
     }
 
+    /// How often each probe has measured the scene as it is now: `u32::MAX` once they rest, 0
+    /// while a newer scene for their rays is being prepared. `None` without probes.
+    #[must_use]
+    pub fn probe_rounds(&self) -> Option<u32> {
+        self.indirect_light.as_ref().and_then(Probes::rounds)
+    }
+
     /// Holds back the scenes of the rays of the probes that have been prepared, so that a
     /// test can make a change while the scene of an earlier one waits; `false` lets them in
     /// again. The first scene is prepared in its frame and is not held. Without probes it

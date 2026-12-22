@@ -27,6 +27,7 @@ use vibe_renderer::{
 
 pub(super) mod counts;
 mod graph_resources;
+mod kept_picture;
 mod material_textures;
 mod ray_snapshot;
 mod reflection_probes;
@@ -37,6 +38,7 @@ mod targets;
 mod world_text;
 
 use self::graph_resources::{frame_settings, sync_graph_frame_resources};
+pub(super) use self::kept_picture::PictureUse;
 use self::targets::Targets;
 use super::camera_view::view_size;
 
@@ -122,6 +124,8 @@ pub struct RenderState {
     taa_frame_index: u32,
     /// Whether the last frame had shadow-casting lights while shadows were disabled.
     shadow_mismatch: bool,
+    /// The picture of the scene before, during a change.
+    kept_picture: kept_picture::KeptPicture,
 }
 vibe_core::resource!(RenderState);
 
@@ -217,6 +221,7 @@ impl RenderState {
             prev_view_proj: glam::Mat4::IDENTITY,
             taa_frame_index: 0,
             shadow_mismatch: false,
+            kept_picture: Default::default(),
         })
     }
 
@@ -505,17 +510,6 @@ impl RenderState {
         self.frame_index
     }
 
-    pub(crate) fn render_graph_frame(
-        &mut self,
-        output_view: &wgpu::TextureView,
-        scene_data: &super::extraction::ExtractedSceneData,
-        stores: Stores<'_>,
-        delta_time: f32,
-    ) -> Result<(), GraphExecuteError> {
-        self.run_graph(output_view, (scene_data, stores), delta_time, false)
-            .map(|_| ())
-    }
-
     /// Renders a frame, and measures each pass if that is asked for.
     pub(crate) fn run_graph(
         &mut self,
@@ -536,7 +530,7 @@ impl RenderState {
         let mut textures = HashMap::new();
         textures.insert(
             self.graph_pipeline.resources.output,
-            Arc::new(output_view.clone()),
+            Arc::new(self.scene_target(output_view)),
         );
         textures.insert(
             self.graph_pipeline.resources.hdr,
@@ -554,6 +548,7 @@ impl RenderState {
         let imports = GraphImports::new(&textures, &buffers);
 
         let times = self.run_passes(&imports, measure);
+        self.show_kept_picture(output_view);
         self.draw_over_picture(output_view, (scene_data, stores), times.is_ok());
         times
     }

@@ -131,6 +131,20 @@ impl IndirectLightPass {
             &state.arrivals,
         )
     }
+
+    /// How often each probe has measured the scene that the rays have now: `u32::MAX` once
+    /// they rest, 0 while a newer scene is being prepared, and `None` for a scene without
+    /// surfaces, which has no probes.
+    #[must_use]
+    pub fn rounds(&self) -> Option<u32> {
+        let state = self.state.lock().expect("probes lock poisoned");
+        let coming = state.coming.is_some() || state.outdated;
+        let Some(grid) = state.grid.filter(|_| !coming) else {
+            return (coming || state.fresh != Fresh::Done).then_some(0);
+        };
+        let probes = grid.probes() + state.volumes.probes();
+        Some(state.schedule.rounds(probes))
+    }
 }
 
 /// Whether probes with `schedule` rest, when a newer scene is `coming` or not, a

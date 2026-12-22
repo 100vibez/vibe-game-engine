@@ -113,6 +113,12 @@ impl Probes {
         pass.as_ref().map(IndirectLightPass::rests)
     }
 
+    /// How often each probe measured the scene, or `None` without probes.
+    pub fn rounds(&self) -> Option<u32> {
+        let pass = self.node.lock().expect("probes lock poisoned");
+        pass.as_ref().and_then(IndirectLightPass::rounds)
+    }
+
     /// Holds back the scenes of the rays that have been prepared, or lets them in again.
     pub fn hold(&self, on: bool) {
         self.hold.store(on, Ordering::Relaxed);

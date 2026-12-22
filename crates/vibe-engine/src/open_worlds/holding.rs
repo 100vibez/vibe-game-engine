@@ -60,6 +60,25 @@ pub(crate) struct HeldScene {
 vibe_core::resource!(HeldScene);
 
 impl HeldScene {
+    /// The change of `request`, whose entities are of `spawn`, from now on.
+    fn new(request: SceneRequest, spawn: SceneHandle) -> Self {
+        Self {
+            request,
+            spawn,
+            since: Instant::now(),
+            copied: None,
+            missing: None,
+        }
+    }
+
+    /// A held change of no entities, for tests of what a held change does.
+    #[cfg(test)]
+    pub fn of(world: &mut World, request: SceneRequest) -> Self {
+        let empty = crate::scene::SceneDocument::new("Empty");
+        let spawn = SceneSpawner::spawn(world, &empty).expect("an empty scene");
+        Self::new(request, spawn)
+    }
+
     /// Notes what the renderer still needs, after it drew the scene.
     pub fn note(&mut self, missing: Missing) {
         self.missing = Some(missing);
@@ -116,13 +135,7 @@ pub(super) fn begin(world: &mut World, request: SceneRequest, spawn: SceneHandle
         }
     }
     hold_time(world, true);
-    world.insert_resource(HeldScene {
-        request,
-        spawn,
-        since: Instant::now(),
-        copied: None,
-        missing: None,
-    });
+    world.insert_resource(HeldScene::new(request, spawn));
 }
 
 fn makes_sound(world: &World, entity: Entity) -> bool {
