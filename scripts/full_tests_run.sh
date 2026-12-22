@@ -17,8 +17,11 @@ if [ "$left" -lt 1 ]; then
   left=1
 fi
 
-echo "FULL-TESTS STEP $name" >> "$log"
-timeout --signal=INT --kill-after=30 "$left" "$@" 2>&1 | tee -a "$log"
+echo "FULL-TESTS STEP $name" | tee -a "$log"
+# `timeout` interrupts its child and then the whole group. A second interrupt makes nextest kill
+# its tests without naming them, so its child is a shell, and nextest gets only the one.
+timeout --signal=INT --kill-after=30 "$left" bash -c '"$@"; exit "$?"' bash "$@" 2>&1 |
+  tee -a "$log"
 status=${PIPESTATUS[0]}
 
 # 124: stopped by the interrupt. 137: it did not end on that, and was killed.

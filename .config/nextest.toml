@@ -42,3 +42,9 @@ success-output = "final"
 [[profile.pr.overrides]]
 filter = 'test(/req_core_029_|req_editor_291_/)'
 success-output = "final"
+
+# The tests of the light probes take minutes on the software driver of `Full tests`. They run
+# first: one that starts late holds up the end of the run.
+[[profile.default.overrides]]
+filter = 'binary_id(=vibe-engine::render_features) & test(/^probe_/)'
+priority = 100

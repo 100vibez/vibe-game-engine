@@ -42,11 +42,11 @@ reached() {
     echo "No test had started: it was still building."
     return
   fi
-  # A test that was slow and has no result was running, if nextest was killed before it
-  # could name the tests that it interrupted.
+  # Running were the tests that the interrupt ended, and, if nextest was killed before it
+  # could name those, the slow ones without a result.
   running=$(
     {
-      from_step "$1" | tests SIGINT
+      from_step "$1" | sed -n '/^ *Cancelling due to interrupt/,$p' | tests 'SIG[A-Z]+'
       comm -23 <(from_step "$1" | tests SLOW) \
         <(from_step "$1" | tests 'PASS|FAIL|TIMEOUT|ABORT|SIG[A-Z]+')
     } | sort -u
