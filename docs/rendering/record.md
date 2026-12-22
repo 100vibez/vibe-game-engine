@@ -53,7 +53,7 @@ names another engine is cited by its authors and year only.
 | [Post-Processing in HDR](record-post.md) | TAA, scaling, exposure, local exposure, bloom, debug views |
 | [Tone Mapping and the Display](record-display.md) | Tone curves, FXAA, the swapchain and HDR output |
 | [The Architecture as a Whole](record-architecture.md) | Visibility buffer, GPU-driven drawing, bindless, ray tracing, virtual texturing and geometry, upscaling, the path-traced reference, render graphs, API features |
-| [Sources](record-sources.md) and [M to Z](record-sources-m-z.md) | Every source, read in full or in part |
+| [Sources](record-sources.md), [E to L](record-sources-e-l.md) and [M to Z](record-sources-m-z.md) | Every source, read in full or in part |
 | [Sources Not Read](record-unread.md) | Documents that could not be read, for the maintainer to supply |
 
 Decals (#818) and the hiding of texture repeats (#765) are reviewed separately; their reports will be

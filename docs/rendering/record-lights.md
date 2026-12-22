@@ -81,7 +81,7 @@ forward rendering and other GPUs are not measured (`:68`).
 ### Research
 
 - **Technique and its age.** The units and the exposure follow
-  [Lagarde 2014](record-sources.md#lagarde2014): punctual lights in lumens, profiled lights in
+  [Lagarde 2014](record-sources-e-l.md#lagarde2014): punctual lights in lumens, profiled lights in
   candela, sun in lux, sky and emission in cd/m², area lights in lumens, cd/m² or EV (§4.3,
   Table 8); a maximum luminance of 1.2 × 2^EV100 (§5.1, Listing 28), which is the engine's exposure
   (inference). It argues for area lights as "all real world sources have a physical shape" (§4.7).
@@ -89,27 +89,27 @@ forward rendering and other GPUs are not measured (`:68`).
   linearly transformed cosines (LTC) date from 2016; the paper was not read, its talk was: a
   clamped cosine under a 3×3 matrix stands for a GGX lobe, 0.9 ms for diffuse and specular at
   1080p on a PS4, and area-light shadows are "an open research problem"
-  [Hill 2016](record-sources.md#hill2016).
+  [Hill 2016](record-sources-e-l.md#hill2016).
 - **State of the art.**
   - LTC "remain today's leading approach". Anisotropic GGX needs an 8⁴ table (176 KB against
     112 KB), and fetching and inverting its matrix takes 0.610 ms full screen at 1080p on an
-    RTX 2080, about four times the isotropic cost [KT 2022](record-sources.md#kt2022). Glints under
+    RTX 2080, about four times the isotropic cost [KT 2022](record-sources-e-l.md#kt2022). Glints under
     a rectangle light take about 2.8 ms against 1.7 ms without, at 3840×2160 on an RTX 4090
-    [Kneiphof 2024](record-sources.md#kneiphof2024).
+    [Kneiphof 2024](record-sources-e-l.md#kneiphof2024).
   - Area-light shadows: an analytic result times a denoised ratio from 1 to 4 rays per light and
-    pixel [Heitz 2018](record-sources.md#heitz2018); sampling by projected solid angle at 0.74 to
+    pixel [Heitz 2018](record-sources-e-l.md#heitz2018); sampling by projected solid angle at 0.74 to
     1.47 ms (1440², 2 samples, RTX 2080 Ti) [Peters 2021](record-sources-m-z.md#peters2021).
   - Many lights: reservoir resampling over millions of emissive triangles
     [Bitterli 2020](record-sources.md#bitterli2020). A 2025 talk shades 941 shadowed area lights at
     1080p on a PS5 in 5.51 ms for all direct light
     [Narkowicz 2025](record-sources-m-z.md#narkowicz2025);
     a tile-based variant with shadow maps adds 0.66 ms on a low-end mobile GPU
-    [Lempiäinen 2025](record-sources.md#lempiainen2025). Photometric polygonal lights cost 0.41 ms
-    at 1080p on an RTX 2080 Ti [Luksch 2020](record-sources.md#luksch2020).
+    [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025). Photometric polygonal lights cost 0.41 ms
+    at 1080p on an RTX 2080 Ti [Luksch 2020](record-sources-e-l.md#luksch2020).
   - Units: `KHR_lights_punctual` uses candela and lux and recommends the falloff
-    max(min(1 − (d/range)⁴, 1), 0) / d² [Khronos 2026a](record-sources.md#khronos2026a). The draft
+    max(min(1 − (d/range)⁴, 1), 0) / d² [Khronos 2026a](record-sources-e-l.md#khronos2026a). The draft
     `EXT_lights_area` has one-sided rectangles and discs in cd/m²
-    [Khronos 2025b](record-sources.md#khronos2025b); OpenPBR gives emission in cd/m²
+    [Khronos 2025b](record-sources-e-l.md#khronos2025b); OpenPBR gives emission in cd/m²
     [ASF 2026](record-sources.md#asf2026). A shipped game, as described in
     [Yasutomi 2025](record-sources-m-z.md#yasutomi2025-v1-1), takes light values from measurements and
     notes real scenes above 10,000 nits without the sun.
@@ -119,9 +119,9 @@ forward rendering and other GPUs are not measured (`:68`).
   (1 − (d/r)²)² differs from glTF's (inference).
 - **Directions.**
   1. *LTC rectangles and discs*, unshadowed or with the shared maps. Needs two 64×64 tables of
-     about 112 KB [KT 2022](record-sources.md#kt2022), in core WebGPU, and cluster bounds for a
+     about 112 KB [KT 2022](record-sources-e-l.md#kt2022), in core WebGPU, and cluster bounds for a
      rectangle. Risk: horizon clipping and numerical stability, which fill most of the 2016 talk.
-  2. *LTC with ray-traced shadows* by the ratio estimator [Heitz 2018](record-sources.md#heitz2018).
+  2. *LTC with ray-traced shadows* by the ratio estimator [Heitz 2018](record-sources-e-l.md#heitz2018).
      Needs wgpu's experimental ray queries (acceleration structures on Metal since v29.0.0)
      [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026) and a denoiser; WebGPU has no ray queries
      [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026). Risk: experimental API; option 1 stays the fallback.

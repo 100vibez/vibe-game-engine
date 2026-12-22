@@ -98,18 +98,18 @@ the volume from the camera (`ADR-0072:90`).
 ### Research
 
 - **Technique and its age.** Frustum volumes ("froxels") come from volumetric fog
-  ([Wronski 2014](record-sources-m-z.md#wronski2014), [Hillaire 2015](record-sources.md#hillaire2015)).
-  [Hillaire 2020](record-sources.md#hillaire2020) fills one from the sky's tables: 32×32 over the
+  ([Wronski 2014](record-sources-m-z.md#wronski2014), [Hillaire 2015](record-sources-e-l.md#hillaire2015)).
+  [Hillaire 2020](record-sources-e-l.md#hillaire2020) fills one from the sky's tables: 32×32 over the
   screen, 32 slices over 32 km, one mean transmittance in alpha, 0.04 ms on a GTX 1080 at 1280×720.
   The engine
   keeps optical depth per channel instead.
 - **State of the art.** Shadowed air is ray marched with jitter and temporal smoothing, 32 samples,
-  1.0 ms for sky and air ([Hillaire 2020](record-sources.md#hillaire2020)). Masks that are blue
+  1.0 ms for sky and air ([Hillaire 2020](record-sources-e-l.md#hillaire2020)). Masks that are blue
   noise in space and time cut the error of such marches (RMSE 0.16 against 0.25 over 64 frames) for
   pixels that do not move ([Wolfe 2022](record-sources-m-z.md#wolfe2022)).
 - **Gap to 2027–2030.** Shadowed air for shafts and interiors, and one representation of
   in-scattering and transmittance for air, fog, particles and transparent surfaces
-  ([Hillaire 2015](record-sources.md#hillaire2015), [Mueller 2026](record-sources-m-z.md#mueller2026))
+  ([Hillaire 2015](record-sources-e-l.md#hillaire2015), [Mueller 2026](record-sources-m-z.md#mueller2026))
   (inference).
 - **Directions.** (1) A sun shadow term while filling, or the sun's shadow marched per pixel with
   jitter and TAA; risk: 32 slices over 32 km are too coarse for room-scale shafts (inference).
@@ -188,23 +188,23 @@ fogged over the distance to the far plane (`REQ-RND-078:35`).
   front to back and read with one 3D lookup by opaque and transparent surfaces, about 1.1 ms
   ([Wronski 2014](record-sources-m-z.md#wronski2014)). The physically based version: 64 slices,
   reprojection with a 5 % blend, energy-conserving slices, 0.83 to 2.95 ms at 900p on a console
-  ([Hillaire 2015](record-sources.md#hillaire2015)). In 2026 froxel fog is "pretty much standard";
+  ([Hillaire 2015](record-sources-e-l.md#hillaire2015)). In 2026 froxel fog is "pretty much standard";
   new effects are marched per pixel with moment-based volumetric shadows at about 30 % of the cost of
   regular shadow sampling and joined with order-independent transparency through transmittance
   functions, in a shipped game, as described in [Mueller 2026](record-sources-m-z.md#mueller2026). Fog
   droplets scatter as Henyey-Greenstein plus Draine lobes set by droplet size
-  ([Jendersie 2023](record-sources.md#jendersie2023)).
+  ([Jendersie 2023](record-sources-e-l.md#jendersie2023)).
 - **Gap to 2027–2030.** Shadowed, spatially varying fog in a frustum volume with reprojection, local
   volumes, shadows cast by media; the engine has analytic, unshadowed fog (inference from the
   sources above).
 - **Directions.**
   1. Froxel fog merged with the air volume: height fog and local volumes lit per froxel by the
      cascades and the sky's irradiance, reprojected with jitter
-     ([Hillaire 2015](record-sources.md#hillaire2015), [Wolfe 2022](record-sources-m-z.md#wolfe2022)).
+     ([Hillaire 2015](record-sources-e-l.md#hillaire2015), [Wolfe 2022](record-sources-m-z.md#wolfe2022)).
      Core WebGPU suffices; the engine already writes a 3D storage texture
      (`pass/air_volume_pass.rs:113-131`). Risks: ghosting of moving lights, a full surface bind
      group, no light list for local lights (inference).
-  2. Volumetric shadow maps for media ([Hillaire 2015](record-sources.md#hillaire2015),
+  2. Volumetric shadow maps for media ([Hillaire 2015](record-sources-e-l.md#hillaire2015),
      [Mueller 2026](record-sources-m-z.md#mueller2026)). Risk: memory; particle voxelisation needs
      atomics, portably through a storage buffer (inference).
   3. Keep analytic fog for 2D frames and low-end targets beside either.

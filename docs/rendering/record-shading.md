@@ -93,28 +93,28 @@ clear coat, sheen, specular colour or index of refraction is found in `shaders/s
   [Burley 2012](record-sources.md#burley2012) notes that it equals the Trowbridge-Reitz
   distribution of 1975 and maps α = roughness² for "a more perceptually linear change"; the engine
   uses that mapping (inference). The height-correlated Smith term is Eq. 99 of
-  [Heitz 2014](record-sources.md#heitz2014), recommended over the separable form at the same cost.
+  [Heitz 2014](record-sources-e-l.md#heitz2014), recommended over the separable form at the same cost.
   Schlick's Fresnel is from 1994 (not read). [Turquin 2019](record-sources-m-z.md#turquin2019) finds
   that single-scattering GGX loses about 60% of the energy at α = 1, and scales the lobe by
-  1 + F_ms (1 − E)/E with F_ms = F0; [Fdez-Agüera 2019](record-sources.md#fdezaguera2019) takes E
+  1 + F_ms (1 − E)/E with F_ms = F0; [Fdez-Agüera 2019](record-sources-e-l.md#fdezaguera2019) takes E
   from the split-sum table. The engine's `repeated` is that, the state of practice of 2019
   (inference).
 - **State of the art.**
   - The OpenPBR notes of 2025 say a non-absorbing material "should conserve energy and pass a white
     furnace test", by Heitz et al. 2016, Kulla and Conty 2017 or Turquin 2019
-    [Portsmouth 2025a](record-sources-m-z.md#portsmouth2025a). [Kulla 2017](record-sources.md#kulla2017)
+    [Portsmouth 2025a](record-sources-m-z.md#portsmouth2025a). [Kulla 2017](record-sources-e-l.md#kulla2017)
     adds a reciprocal second lobe from a 32² table; a polynomial fit matches table-based furnace
     results "almost exactly" [Sforza 2022](record-sources-m-z.md#sforza2022).
-  - Edge colour of metals (F82-tint): [Hoffman 2019](record-sources.md#hoffman2019) argues for
-    Schlick over the Fresnel equations in RGB; [Hoffman 2023](record-sources.md#hoffman2023) adds a
+  - Edge colour of metals (F82-tint): [Hoffman 2019](record-sources-e-l.md#hoffman2019) argues for
+    Schlick over the Fresnel equations in RGB; [Hoffman 2023](record-sources-e-l.md#hoffman2023) adds a
     term set by the reflectance at 82°. OpenPBR uses it with a closed-form albedo
     E_avg = F0 + (1 − F0)/21 − b/126; the tint is "visually significant" for chromium and "barely
     perceptible" for gold and copper [Portsmouth 2025a](record-sources-m-z.md#portsmouth2025a).
   - Anisotropic GGX is in OpenPBR and in the ratified `KHR_materials_anisotropy`
-    [Khronos 2026a](record-sources.md#khronos2026a).
+    [Khronos 2026a](record-sources-e-l.md#khronos2026a).
   - Retroreflection mirrors the view vector about the normal, keeps the albedo and so the
     compensation tables [Portsmouth 2026](record-sources-m-z.md#portsmouth2026); glTF ratified it
-    [Khronos 2026a](record-sources.md#khronos2026a).
+    [Khronos 2026a](record-sources-e-l.md#khronos2026a).
   - The typical real-time material is "a diffuse term, a single GGX microfacet reflection lobe, and
     sometimes an additional 'sheen' component" [Weidlich 2025](record-sources-m-z.md#weidlich2025).
 - **Gap to 2027–2030.** The engine meets the furnace standard for its single lobe (inference, from
@@ -183,7 +183,7 @@ sun add up within 0.002 (`reference.rs:37-49`); `ambient_light_brightens_everyth
   [Burley 2012](record-sources.md#burley2012). Weighting diffuse by 1 − E is the "albedo-scaling"
   form of OpenPBR (Eq. 41), beside a reciprocal form (Eq. 42)
   [Portsmouth 2025a](record-sources-m-z.md#portsmouth2025a);
-  [Fdez-Agüera 2019](record-sources.md#fdezaguera2019) gives it for sky light. The engine uses the
+  [Fdez-Agüera 2019](record-sources-e-l.md#fdezaguera2019) gives it for sky light. The engine uses the
   non-reciprocal form (inference).
 - **State of the art.**
   - EON (2025), an energy-preserving Oren-Nayar, passes the white furnace test and comes with GLSL.
@@ -191,13 +191,13 @@ sun add up within 0.002 (`reference.rs:37-49`); `ambient_light_brightens_everyth
     141.7 ns for the full Oren-Nayar. OpenPBR chose it
     [Portsmouth 2025b](record-sources-m-z.md#portsmouth2025b). In its authors' "informal survey" it is
     the only model rated well for energy, speed and sampling together
-    [Kutz 2025](record-sources.md#kutz2025).
+    [Kutz 2025](record-sources-e-l.md#kutz2025).
   - VMF Diffuse (2024) covers Lambert to porous surfaces with one parameter and is "mainly suited
     for offline rendering" [d'Eon 2024](record-sources.md#deon2024).
   - The draft `KHR_materials_diffuse_roughness` points to EON, says "Burley and regular Oren-Nayar
     diffuse models tend to lose or gain energy", and gives three ways for sky light; the fastest
     and least correct bends the normal towards the view
-    [Khronos 2025a](record-sources.md#khronos2025a).
+    [Khronos 2025a](record-sources-e-l.md#khronos2025a).
     OpenPBR 1.1 has `base_diffuse_roughness` [ASF 2026](record-sources.md#asf2026).
 - **Gap to 2027–2030.** An energy-preserving diffuse roughness of its own is likely expected, as
   OpenPBR has it and glTF drafts it; the engine cannot hold or import it (inference).
@@ -312,9 +312,9 @@ texture, normal scale, emission, cutoff, transparency, `normal_maps_follow_the_g
     [Portsmouth 2025a](record-sources-m-z.md#portsmouth2025a).
   - Ratified glTF extensions: anisotropy, clearcoat, dispersion, emissive strength, IOR,
     iridescence, retroreflection, sheen, specular, transmission, volume
-    [Khronos 2026a](record-sources.md#khronos2026a). Open pull requests align glTF with OpenPBR:
+    [Khronos 2026a](record-sources-e-l.md#khronos2026a). Open pull requests align glTF with OpenPBR:
     diffuse roughness, a new coat, fuzz, specular edge colour
-    [Khronos 2026b](record-sources.md#khronos2026b).
+    [Khronos 2026b](record-sources-e-l.md#khronos2026b).
   - Sheen fits "a single 32 × 32 three-channel texture" as an LTC
     [Zeltner 2022](record-sources-m-z.md#zeltner2022). A rough coat over a Lambertian base shades the
     full screen at 720p in about 0.5 ms on an RTX 2070
@@ -396,17 +396,17 @@ with them (inference from `brdf_lut/tests.rs:1-134`). **Measured.** No measureme
 
 - **Technique and its age.** The code names "Karis 2013, SIGGRAPH course on physically based
   shading" and a tutorial (`brdf_lut.rs:54-57`); neither was read for this record.
-  [Fdez-Agüera 2019](record-sources.md#fdezaguera2019) reads A + B of the same table as the
+  [Fdez-Agüera 2019](record-sources-e-l.md#fdezaguera2019) reads A + B of the same table as the
   single-scattering albedo, as the engine does. The roughness axis is √α, the axis of
   [Turquin 2019](record-sources-m-z.md#turquin2019) (inference, as α = roughness²).
 - **State of the art.** Tables of 32×32 are enough for the albedo
   [Turquin 2019](record-sources-m-z.md#turquin2019); "a 32² table is sufficient. This is 'just' 4Kb if
-  stored as floats" [Kulla 2017](record-sources.md#kulla2017). Fits replace tables, which their
+  stored as floats" [Kulla 2017](record-sources-e-l.md#kulla2017). Fits replace tables, which their
   authors call "notoriously cumbersome to use, in particular on GPUs"
   [Sforza 2022](record-sources-m-z.md#sforza2022).
   New lobes bring tables: sheen in one 32×32 three-channel texture
   [Zeltner 2022](record-sources-m-z.md#zeltner2022), isotropic LTC in 64×64 tables
-  [KT 2022](record-sources.md#kt2022). Sampling GGX for building them got faster: +7.58% and +3.28%
+  [KT 2022](record-sources-e-l.md#kt2022). Sampling GGX for building them got faster: +7.58% and +3.28%
   in two path-traced tests [Dupuy 2023](record-sources.md#dupuy2023), and a bounded form in "only
   five lines of code" [Tokuyoshi 2024](record-sources-m-z.md#tokuyoshi2024-bounded-vndf).
 - **Gap to 2027–2030.** The table has 64 times the entries the sources call enough for the albedo;

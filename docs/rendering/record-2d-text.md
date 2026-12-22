@@ -145,18 +145,18 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
     reduction in sharpness". Texel-edge filters ([Sassone 2021](record-sources-m-z.md#sassone2021)) take
     the nearest texel inside a texel and blend only at its edges, often with `fwidth`, for sprites
     that move, turn or scale by fractions.
-  - *2D lighting.* DynaPix ([Gandeaga 2022](record-sources.md#gandeaga2022)) estimates normals for
+  - *2D lighting.* DynaPix ([Gandeaga 2022](record-sources-e-l.md#gandeaga2022)) estimates normals for
     pixel art with a network; "Light the Sprite" ([Nikolov 2025](record-sources-m-z.md#nikolov2025))
     makes light maps from a sprite and a light vector in 0.0167 s per 128×128 sprite. Radiance
     cascades ([Sannikov 2023](record-sources-m-z.md#sannikov2023)) store near intervals at high spatial
     and low angular resolution and far ones the other way; in 2D all cascades cost about twice
     cascade 0 (§2.5), and the proof of concept takes "about 30ms" whatever the scene (§3).
-    Holographic radiance cascades ([Freeman 2025](record-sources.md#freeman2025)) fix its shadow
+    Holographic radiance cascades ([Freeman 2025](record-sources-e-l.md#freeman2025)) fix its shadow
     artefacts at 1.85 ms for 512×512 and 7.67 ms for 1024×1024 on an RTX 3080 Laptop GPU (Table 1).
 - **Gap to 2027–2030.** Dynamic 2D lights with normal maps as a standard feature (inference:
   2022-2025 work automates normal and light maps for pixel art, which presumes lighting at run
   time); the engine has none. Global light in 2D in a few milliseconds (inference from
-  [Freeman 2025](record-sources.md#freeman2025)). Pixel-art scaling without wobble in windows that
+  [Freeman 2025](record-sources-e-l.md#freeman2025)). Pixel-art scaling without wobble in windows that
   are not whole multiples (inference: sharp bilinear above gives it). A CPU cost of 3.4 to 4 ms
   for 50,000 sprites against 0.22 ms on the GPU.
 - **Directions.**
@@ -168,7 +168,7 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
   3. *2D global light with radiance cascades or the holographic form.* A compute pass over an image
      of emitters and occluders; compute and read-write storage textures are core WebGPU
      ([WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026)). Risks: artefacts with very small lights
-     ([Freeman 2025](record-sources.md#freeman2025) §5), tuning, a fixed cost in an empty scene.
+     ([Freeman 2025](record-sources-e-l.md#freeman2025) §5), tuning, a fixed cost in an empty scene.
   4. *Batching.* Keep eight textures per call for WebGPU, add a binding-array path on native
      backends, and move sorting to the GPU if the CPU cost becomes the limit (inference).
 
@@ -241,18 +241,18 @@ font size (`:59`). There is no `RenderConfig` setting and no quality tier.
 ### Research
 
 - **Technique and its age.** Single-channel distance fields for glyphs, from
-  [Green 2007](record-sources.md#green2007): one 8-bit channel from a high-resolution binary image,
+  [Green 2007](record-sources-e-l.md#green2007): one 8-bit channel from a high-resolution binary image,
   a threshold at 0.5, outlines and glows from the same field. They round corners; Green already
   proposes two channels combined with AND (§4.3). ADR-0021 cites no paper.
 - **State of the art.**
   - *Multi-channel fields* ([Chlumský 2015](record-sources.md#chlumsky2015)) take a median of three
     and cut mismatched pixels on average 2.59× to 3.38×, "but do not improve the rendering of
     curves" (ch. 6). They bring "a new class of difficult-to-avoid artifacts for complex glyphs"
-    ([Lengyel 2017](record-sources.md#lengyel2017) §1).
-  - *Curves in the fragment shader.* [Lengyel 2017](record-sources.md#lengyel2017) draws one quad
+    ([Lengyel 2017](record-sources-e-l.md#lengyel2017) §1).
+  - *Curves in the fragment shader.* [Lengyel 2017](record-sources-e-l.md#lengyel2017) draws one quad
     per glyph and counts winding against Bézier curves sorted into bands. Two megapixels of text at
     32 px per em take 1.1 ms (20 curves per glyph) to 13.3 ms (546 curves) on a GTX 1060, where an
-    atlas took 26 µs (Table 2, §5). The 2026 update ([Lengyel 2026](record-sources.md#lengyel2026))
+    atlas took 26 µs (Table 2, §5). The 2026 update ([Lengyel 2026](record-sources-e-l.md#lengyel2026))
     drops band splitting and supersampling, widens the quad by exactly half a pixel, and reports the
     patent dedicated to the public domain on 17 March 2026, with MIT reference shaders. This page
     calls it the Lengyel method.
@@ -330,7 +330,7 @@ Glyphs that do not fit in the atlas are left out and the rest drawn
 - **Technique and its age.** Prerendered glyph atlases have no single origin paper. Lengyel calls
   them the traditional method: "simple and extremely fast", but blurred "once the displayed sizes of
   the glyphs exceed the resolution at which they're stored"
-  ([Lengyel 2017](record-sources.md#lengyel2017) §1).
+  ([Lengyel 2017](record-sources-e-l.md#lengyel2017) §1).
 - **State of the art.**
   - The Lengyel method and Windfoil, above, also serve screen text. Windfoil is 5-6× faster than the
     Lengyel method below ~4 device pixels and 1.2-2.8× slower mid-zoom; on an Apple M2 laptop it
@@ -339,20 +339,20 @@ Glyphs that do not fit in the atlas are left out and the rest drawn
   - Vello on wgpu now has three renderers. `vello_gpu` ("Sparse Strips") flattens and bins paths on
     the CPU and rasterises "without requiring compute shaders"; it "is intended to become the
     primary renderer for production GPU use cases"
-    ([Linebender 2026a](record-sources.md#linebender2026a),
-    [Linebender 2026b](record-sources.md#linebender2026b)).
+    ([Linebender 2026a](record-sources-e-l.md#linebender2026a),
+    [Linebender 2026b](record-sources-e-l.md#linebender2026b)).
   - GPU stroke expansion in WGSL handles the whole Nehab timing set in under 1.5 ms on every GPU
-    tested but the mobile one ([Levien 2024](record-sources.md#levien2024) §9). Colour glyphs are
-    drawn as stacked independent glyphs ([Lengyel 2026](record-sources.md#lengyel2026)).
+    tested but the mobile one ([Levien 2024](record-sources-e-l.md#levien2024) §9). Colour glyphs are
+    drawn as stacked independent glyphs ([Lengyel 2026](record-sources-e-l.md#lengyel2026)).
 - **Gap to 2027–2030.** A GPU vector path for UI shapes, strokes and gradients (inference from
   Vello's move to a raster renderer and from GPU stroke expansion), and colour glyphs. Exact-size
   bitmaps stay the quality reference for 2D text at native size (inference).
 - **Directions.**
   1. *Keep bitmaps for UI at exact pixel sizes.* No change; scaled UI text stays blurred.
   2. *Curves in the shader for all text*, shared with text in the world: about 40× the cost of an
-     atlas ([Lengyel 2017](record-sources.md#lengyel2017) §5).
+     atlas ([Lengyel 2017](record-sources-e-l.md#lengyel2017) §5).
   3. *A hybrid 2D vector renderer of the Vello family for UI.* `vello_gpu` needs no compute shaders.
      Risks: a second stack to compose with the frame, and APIs still moving; the README calls Vello
-     CPU "currently overall more mature" ([Linebender 2026a](record-sources.md#linebender2026a)).
+     CPU "currently overall more mature" ([Linebender 2026a](record-sources-e-l.md#linebender2026a)).
 
   The maintainer decides.

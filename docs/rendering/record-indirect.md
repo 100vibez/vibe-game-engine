@@ -132,17 +132,17 @@ GPU tests in `crates/vibe-engine/tests/render_features/`, such as
     [Datta 2023](record-sources.md#datta2023); DDGI as a cache for resampling
     [Majercik 2022](record-sources-m-z.md#majercik2022).
   - Shipped 2024–2025 systems keep probes as a cache under a finer gather. A shipped game, as
-    described in [Leblanc 2025](record-sources.md#leblanc2025), uses 5 cascades of 16×16×8 probes
+    described in [Leblanc 2025](record-sources-e-l.md#leblanc2025), uses 5 cascades of 16×16×8 probes
     and updates 1024 a frame in 0.66–1.24 ms on consoles; its slides say "Probe interpolation always
     leaks". [Sousa 2025](record-sources-m-z.md#sousa2025) reads probes last, after the screen and a
     hashed world cache, all GI at 1.4–2.11 ms on consoles; [Apers 2024](record-sources.md#apers2024)
     pairs surfels with about 100k probes.
   - Successors: screen-space radiance caches [Wright 2022](record-sources-m-z.md#wright2022),
     [Boissé 2022](record-sources.md#boisse2022); distance fields
-    [Wijetunga 2024](record-sources-m-z.md#wijetunga2024); surfels [Halen 2021](record-sources.md#halen2021);
+    [Wijetunga 2024](record-sources-m-z.md#wijetunga2024); surfels [Halen 2021](record-sources-e-l.md#halen2021);
     radiance cascades [Sannikov 2023](record-sources-m-z.md#sannikov2023), sparse in 3D at 8.6–13.2 ms
-    on a laptop RTX 3080 [Freeman 2026](record-sources.md#freeman2026); learned fields for static
-    light [Iwanicki 2024](record-sources.md#iwanicki2024), [Coomans 2026](record-sources.md#coomans2026);
+    on a laptop RTX 3080 [Freeman 2026](record-sources-e-l.md#freeman2026); learned fields for static
+    light [Iwanicki 2024](record-sources-e-l.md#iwanicki2024), [Coomans 2026](record-sources.md#coomans2026);
     ZH3 [Roughton 2024a](record-sources-m-z.md#roughton2024a).
   - Rays: the engine's study finds hardware rays 4.5–5.7 times as fast as its software BVH for
     bounces (`devlog/measurements/2026-12-rtx-2080-super-rays/README.md:10`). In wgpu, ray queries
@@ -218,7 +218,7 @@ transparent surfaces read volumes in the surface shader, which costs more (`docs
   (`gi/volumes.rs:4-6`); the research file places multiple volumes in 7.4 and tracking windows in
   7.3 (inference: the code's section numbers may be off by one). The upsample's origin is not stated.
 - **State of the art.** Shipped gathers run at reduced resolution: ½ or ¼
-  [Sousa 2025](record-sources-m-z.md#sousa2025), a quarter [Leblanc 2025](record-sources.md#leblanc2025),
+  [Sousa 2025](record-sources-m-z.md#sousa2025), a quarter [Leblanc 2025](record-sources-e-l.md#leblanc2025),
   1/16 per axis [Wright 2022](record-sources-m-z.md#wright2022). RGB9E5 is preferred over R11G11B10F,
   which shows a colour shift and banding [Sousa 2025](record-sources-m-z.md#sousa2025).
 - **Gap to 2027–2030.** The pass reads probes and casts no rays, yet at 2.58 ms costs about as much

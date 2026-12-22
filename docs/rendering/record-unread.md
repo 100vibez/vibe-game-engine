@@ -14,7 +14,7 @@ to supply them.
 |---|---|---|---|---|---|---|---|
 | 1 | (title names an engine) | G. Wihlidal | 2024 | GDC 2024 | (URL names an engine) | Slide download via the engine vendor's blog post: HTTP 403. GDC Vault recording needs a subscription | Visibility buffer and GPU-driven rendering (materials) |
 | 2 | Adventures with Deferred Texturing in Horizon Forbidden West | M. McLaren | 2022 | GDC 2022 | https://www.guerrilla-games.com/read/adventures-with-deferred-texturing-in-horizon-forbidden-west | HTTP 504 (twice) | Visibility buffer and deferred texturing |
-| 3 | Triangle Visibility Buffer 2.0 | D. Erler, W. Engel | 2024 | I3D 2024 | web search | Only a video reference found (cited on slide 12 of [Hable 2024](record-sources.md#hable2024)); no paper or slides located | Visibility buffer and deferred texturing |
+| 3 | Triangle Visibility Buffer 2.0 | D. Erler, W. Engel | 2024 | I3D 2024 | web search | Only a video reference found (cited on slide 12 of [Hable 2024](record-sources-e-l.md#hable2024)); no paper or slides located | Visibility buffer and deferred texturing |
 | 4 | ? (Render Pipeline Shaders talk) | Z. Chen (AMD) | 2024 | GDC 2024 | web search | Slides not located (only a search-result mention) | Render graphs / frame graphs |
 | 5 | (title names an engine) | Y. O'Donnell | 2017 | GDC 2017 | https://www.gdcvault.com/play/1024612 | No PDF on GDC Vault; page shows a login limit. Only the SlideShare transcript was read ([O'Donnell 2017](record-sources-m-z.md#odonnell2017)) | Render graphs / frame graphs |
 | 6 | Neural Supersampling for Real-time Rendering | Xiao, Nouri, Chapman, Fix, Lanman, Kaplanyan | 2020 | ACM TOG 39(4), SIGGRAPH 2020 | https://dl.acm.org/doi/pdf/10.1145/3386569.3392376 | HTML page instead of the PDF (checked again 2026-12-22) | Temporal upscaling (origin of neural upsampling) |
@@ -53,10 +53,10 @@ to supply them.
 
 1. Console platform documentation (Sony PlayStation 5 / 5 Pro, Microsoft Xbox Series SDK documents) is under
    developer NDA; console figures come from studio talks only.
-2. Speaker notes and slide images of [Aldridge 2023](record-sources.md#aldridge2023) and of the .pptx versions of [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025) and [Lempiäinen 2025](record-sources.md#lempiainen2025) were not seen; slide
+2. Speaker notes and slide images of [Aldridge 2023](record-sources.md#aldridge2023) and of the .pptx versions of [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025) and [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025) were not seen; slide
    text was read from the PDF or slide XML.
-3. Values only in images: performance bars in [Story 2016](record-sources-m-z.md#story2016) and output resolutions in [Lempiäinen 2025](record-sources.md#lempiainen2025);
-   graphs in the decks of [Apers 2024](record-sources.md#apers2024), [Halen et al. 2021](record-sources.md#halen2021), Tatzgern et al. 2024 (the HPG slides) and [Wijetunga 2024](record-sources-m-z.md#wijetunga2024); the timing table of Ray Tracing Gems ch. 25,
+3. Values only in images: performance bars in [Story 2016](record-sources-m-z.md#story2016) and output resolutions in [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025);
+   graphs in the decks of [Apers 2024](record-sources.md#apers2024), [Halen et al. 2021](record-sources-e-l.md#halen2021), Tatzgern et al. 2024 (the HPG slides) and [Wijetunga 2024](record-sources-m-z.md#wijetunga2024); the timing table of Ray Tracing Gems ch. 25,
    Fig. 25-31, [Barré-Brisebois et al. 2019](record-sources.md#barrebrisebois2019).
 4. First publication of screen-space contact shadows is unknown; the earliest dated statement read is Days Gone,
    2019, via [Aldridge 2023](record-sources.md#aldridge2023).
@@ -71,7 +71,7 @@ were read for another page are in the table above and not repeated here.
 | Title | Authors | Year | Venue | Named in (record area) |
 |---|---|---|---|---|
 | Sparse Virtual Textures (talk: video, 118 JPEG slides, text slides in a demo archive at http://silverspaceship.com/src/svt/) | S. Barrett | 2008 | GDC 2008 | architecture (only the author's page, [Barrett 2008](record-sources.md#barrett2008), was read) |
-| Rearchitecting Spatiotemporal Resampling for Production | Wyman, Panteleev | 2021 | HPG 2021 | architecture (cited by [Wyman et al. 2023](record-sources-m-z.md#wyman2023), [Lin et al. 2026](record-sources.md#lin2026), [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025)) |
+| Rearchitecting Spatiotemporal Resampling for Production | Wyman, Panteleev | 2021 | HPG 2021 | architecture (cited by [Wyman et al. 2023](record-sources-m-z.md#wyman2023), [Lin et al. 2026](record-sources-e-l.md#lin2026), [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025)) |
 | Importance Sampling of Many Lights with Adaptive Tree Splitting | Conty Estevez, Kulla | 2018 | ? | architecture (cited by [Bitterli et al. 2020](record-sources.md#bitterli2020), [Tokuyoshi et al. 2024](record-sources-m-z.md#tokuyoshi2024-light-sampling)) |
 | Radiance Caching for Real-Time Global Illumination | D. Wright | 2021 | SIGGRAPH 2021 Advances | architecture (as "Wright 2021, screen-space radiance caching", cited by [Sousa 2025](record-sources-m-z.md#sousa2025)); indirect light (predecessor of [Wright et al. 2022](record-sources-m-z.md#wright2022), cited in [Sousa 2025](record-sources-m-z.md#sousa2025)) |
 | Your guide to Metal ray tracing | Apple | 2023 | WWDC | architecture (listed alongside [Apple n.d.](record-sources.md#applend)) |
@@ -100,8 +100,8 @@ were read for another page are in the table above and not repeated here.
 | ? (spectral precomputed atmospheres) | Elek, Kmoch | 2010 | ? | sky and air |
 | ? (SIGGRAPH course slides) | Hillaire | 2020 | SIGGRAPH 2020 course | sky and air |
 | ? (Prague sky model paper; only its summary inside [Vévoda et al. 2022](record-sources-m-z.md#vevoda2022) was read) | ? | 2021 | ? | sky and air |
-| ? (surfel-based radiance cascades) | Coppen | 2025 | ? | indirect light (cited in [Freeman et al. 2026](record-sources.md#freeman2026)) |
-| ? (3D radiance cascades shadertoy) | Mathis | 2024 | Shadertoy | indirect light (cited in [Freeman et al. 2026](record-sources.md#freeman2026)) |
+| ? (surfel-based radiance cascades) | Coppen | 2025 | ? | indirect light (cited in [Freeman et al. 2026](record-sources-e-l.md#freeman2026)) |
+| ? (3D radiance cascades shadertoy) | Mathis | 2024 | Shadertoy | indirect light (cited in [Freeman et al. 2026](record-sources-e-l.md#freeman2026)) |
 | Real-Time Global Illumination using Precomputed Light Field Probes | M. McGuire, M. Mara, D. Nowrouzezahrai, D. Luebke | 2017 | i3D 2017 | indirect light (origin of DDGI's visibility) |
 | On fast Construction of SAH-based Bounding Volume Hierarchies | I. Wald | 2007 | IEEE Symposium on Interactive Ray Tracing | indirect light (cited by this engine's BVH code) |
 | Reflections and Volumetrics of … (game title not recorded by the research) | M. Valient | 2014 | SIGGRAPH Advances | reflections and occlusion (known only through [Stachowiak 2015](record-sources-m-z.md#stachowiak2015), slides 12-16) |

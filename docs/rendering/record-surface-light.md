@@ -124,7 +124,7 @@ Each triangle that passes the depth test is shaded again (`docs/rendering/design
 ### Research
 
 - **Technique and its age.** Tiled forward shading [Olsson and Assarsson 2011](record-sources-m-z.md#olsson2011);
-  Forward+, light lists per tile in compute after a pre-pass [Harada et al. 2012](record-sources.md#harada2012);
+  Forward+, light lists per tile in compute after a pre-pass [Harada et al. 2012](record-sources-e-l.md#harada2012);
   clustered forward [Olsson et al. 2012](record-sources-m-z.md#olsson2012).
 - **State of the art.** A 2024 mobile renderer left forward for deferred over quad overdraw and
   pre-pass cost [Aaltonen 2024](record-sources.md#aaltonen2024); a 2016 design lit forward from
@@ -203,7 +203,7 @@ is a thousand unshadowed lamps.
   - Tiled lists scale "only linearly with light count per tile". A 2025 method picks lights per
     tile by reservoir sampling in pixel shaders: 0.51 ms for one sample per pixel on an Adreno 830
     at 2256×1080 with the sun, 0.02 ms for its big-tile sampling with 500 lights; TAA denoising is
-    open [Lempiäinen 2025](record-sources.md#lempiainen2025).
+    open [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025).
   - With ray tracing, 941 shadowed area lights on screen took 5.51 ms at 1080p on a console
     [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025). Resampling for "millions of
     dynamic light sources" is from [Bitterli et al. 2020](record-sources.md#bitterli2020).
@@ -217,7 +217,7 @@ is a thousand unshadowed lamps.
   2. Keep the CPU, rebuild only what changes, and bound unlimited lamps with stochastic ranges.
      Baseline: 0.736 ms for 1,024 lamps on the M5.
   3. Stochastic tile-based selection on the G-buffer and lamp shadows
-     [Lempiäinen 2025](record-sources.md#lempiainen2025). Needs a deferred shadow pass and a
+     [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025). Needs a deferred shadow pass and a
      denoiser. Risks: noise, ghosting.
   4. Ray-traced stochastic direct light. Ray queries are native only in wgpu and absent from
      WebGPU [wgpu crates 2026](record-sources-m-z.md#wgpu-crate-sources-2026), [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026).

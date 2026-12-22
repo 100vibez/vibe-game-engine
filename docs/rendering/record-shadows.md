@@ -200,7 +200,7 @@ Pass times do not add up to the cost of the frame
   [Zhang 2007](record-sources-m-z.md#zhang2007) credits the split to a 2006 paper, not read. Texel
   snapping and a padded fit ("fit to scene") are in [Microsoft 2018b](record-sources-m-z.md#microsoft2018b)
   and [Microsoft 2018a](record-sources-m-z.md#microsoft2018a); the engine's square is a padded fit
-  (inference). PCF is credited to a 1987 paper [Fernando 2005](record-sources.md#fernando2005); that
+  (inference). PCF is credited to a 1987 paper [Fernando 2005](record-sources-e-l.md#fernando2005); that
   paper and Isidoro 2006 (cited in the code) were not read. Copying a map of still casters before
   drawing moving ones is in [Acton 2012](record-sources.md#acton2012), with scrolling, which the
   engine does not do.
@@ -210,13 +210,13 @@ Pass times do not add up to the cost of the frame
     several frames, with culling by a shape stretched towards the light and offline per-mesh
     time-of-day visibility [Dybisz 2021](record-sources.md#dybisz2021). A 2025 talk adds a coarse
     1k × 1k map over 128 m, updated in 4×4 tiles over 16 frames, for probes and ray hits outside
-    the cascades [Leblanc 2025](record-sources.md#leblanc2025).
+    the cascades [Leblanc 2025](record-sources-e-l.md#leblanc2025).
   - Virtual (paged) maps. A 2025 thesis builds sun clipmaps with page tables, one shared physical
     texture and wrap-around addressing. Cached, its whole system (sun and lamps) costs 0.88 to
     2.81 ms on an RTX 4070 Ti SUPER, and caching gains a factor of five to ten in complex scenes
     [Sakmary 2025](record-sources-m-z.md#sakmary2025).
   - Soft shadows. PCSS adds a blocker search and a penumbra estimate
-    [Fernando 2005](record-sources.md#fernando2005). A 2016 hybrid blends frustum-traced hard
+    [Fernando 2005](record-sources-e-l.md#fernando2005). A 2016 hybrid blends frustum-traced hard
     shadows with PCSS by blocker distance, in the first cascade only
     [Story 2016](record-sources-m-z.md#story2016).
   - Prefiltered maps. Moment maps allow blurring and cost 1.46 ms against 1.73 ms for PCF on a
@@ -224,7 +224,7 @@ Pass times do not add up to the cost of the frame
     2022–2026 source read moves a shipped sun from PCF to moments (inference).
   - Ray tracing. A 2025 talk keeps shadow maps for the sun, because a far, sharp sun is costly in a
     BVH [Narkowicz 2025](record-sources-m-z.md#narkowicz2025). Another traces the sun for probes and
-    ray hits only in high modes on PC [Leblanc 2025](record-sources.md#leblanc2025).
+    ray hits only in high modes on PC [Leblanc 2025](record-sources-e-l.md#leblanc2025).
 - **Gap to 2027–2030.** The engine's maps reach 50 m with a default light and 500 m in the Ultra
   tier; the 2021 talk covers 256 km² (inference). Its caching is per cascade and draws the map
   again after 0.1 of the reach, where the sources cache per page or scroll (inference). It has no
@@ -232,8 +232,8 @@ Pass times do not add up to the cost of the frame
   which the 2025 talks feed to indirect light (inference).
 - **Directions.**
   1. *Keep cascades and close gaps*: scroll the `still` map [Acton 2012](record-sources.md#acton2012),
-     add a coarse far map updated over several frames [Leblanc 2025](record-sources.md#leblanc2025),
-     add PCSS [Fernando 2005](record-sources.md#fernando2005). Needs only WebGPU core. Risk: the
+     add a coarse far map updated over several frames [Leblanc 2025](record-sources-e-l.md#leblanc2025),
+     add PCSS [Fernando 2005](record-sources-e-l.md#fernando2005). Needs only WebGPU core. Risk: the
      cost of PCSS grows with the light's size (inference).
   2. *Virtual clipmap with pages in a shared pool* [Sakmary 2025](record-sources-m-z.md#sakmary2025).
      Needs compute, indirect draws and page tables in software, as wgpu has no sparse textures and
@@ -338,7 +338,7 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
   - Cached atlases with an update budget. A 2025 phone-to-PC talk keeps spot and point maps in one
     16-bit atlas with tiles sized by distance, octahedral tiles for point lights, static maps drawn
     again only when the light changes, and a priority queue that spreads updates over frames
-    [Lempiäinen 2025](record-sources.md#lempiainen2025). The 2021 open-world talk limits map
+    [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025). The 2021 open-world talk limits map
     refreshes per frame and splits maps into static and dynamic slices
     [Dybisz 2021](record-sources.md#dybisz2021).
   - Virtual pages for lamps share the sun's pool in the 2025 thesis. In one scene on an RTX 4070 Ti
@@ -349,7 +349,7 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
     [Zhang 2025](record-sources-m-z.md#zhang2025). Reservoir light sampling is from
     [Bitterli 2020](record-sources.md#bitterli2020).
   - Ray tracing. A 2023 talk traces up to 45 shadowed lights in one scene, with static shadows from
-    offline data and a variable rate per 2×2 quad [Jimenez 2023](record-sources.md#jimenez2023). A 2025
+    offline data and a variable rate per 2×2 quad [Jimenez 2023](record-sources-e-l.md#jimenez2023). A 2025
     talk shades 941 shadowed area lights at 1080p in 5.51 ms on a PlayStation 5, with one sample per
     pixel and one denoiser [Narkowicz 2025](record-sources-m-z.md#narkowicz2025).
 - **Gap to 2027–2030.** The sources reach tens to hundreds of shadowed lights; the engine stops at 4
@@ -357,7 +357,7 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
   them, and one resolution serves every lamp (inference).
 - **Directions.**
   1. *Cached atlas with priorities*: tiles sized by footprint, octahedral point tiles, static and
-     dynamic maps, an update budget [Lempiäinen 2025](record-sources.md#lempiainen2025). Needs only
+     dynamic maps, an update budget [Lempiäinen 2025](record-sources-e-l.md#lempiainen2025). Needs only
      WebGPU core. Risk: the borders of octahedral tiles; moving shadows lag when updates are spread
      (inference).
   2. *Virtual pages shared with the sun* (sun direction 2)
@@ -366,7 +366,7 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
   3. *Stochastic choice without ray tracing* [Zhang 2025](record-sources-m-z.md#zhang2025). Needs
      compute and a denoiser or TAA that tolerates noise. Risk: noise and lag.
   4. *Ray-traced lamp shadows* [Narkowicz 2025](record-sources-m-z.md#narkowicz2025),
-     [Jimenez 2023](record-sources.md#jimenez2023). Needs ray queries and acceleration structures
+     [Jimenez 2023](record-sources-e-l.md#jimenez2023). Needs ray queries and acceleration structures
      for animated meshes. Risk: no WebGPU path [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026).
 
   The maintainer decides.

@@ -115,7 +115,7 @@ pointers (inference). `pbr/mod.rs:10`, `:21` name "GPU-driven indirect rendering
   the bottleneck as scenes grow (inference). Without a CPU measurement, the gap is not known.
 - **Directions.**
   1. Two-phase occlusion culling of chunks: draw what was visible last frame, rebuild the pyramid,
-     test the rest, draw what was missed [Haar and Aaltonen 2015](record-sources.md#haar2015).
+     test the rest, draw what was missed [Haar and Aaltonen 2015](record-sources-e-l.md#haar2015).
      Needs indirect draws, and "indirect-first-instance" for a non-zero first instance
      [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026). Risks: a GPU-written instance list per batch
      (inference); a frame of delay for newly seen chunks.
@@ -171,7 +171,7 @@ G-buffer pass runs instead. Masked pixels get no early rejection (inference).
 ### Research
 
 - **Technique and its age.** No origin paper was found. Forward+ calls the pre-pass "critical to
-  minimize the cost of final shading" [Harada et al. 2012](record-sources.md#harada2012); "Clustered
+  minimize the cost of final shading" [Harada et al. 2012](record-sources-e-l.md#harada2012); "Clustered
   forward shading requires a pre-z pass" [Olsson et al. 2012](record-sources-m-z.md#olsson2012).
 - **State of the art.** On tile-based mobile GPUs a pre-pass "doesn't help ... much at all" and
   "would double our draw call count and double our triangle count"
@@ -279,7 +279,7 @@ One shading model. Material occlusion shares a target with emission. `oct_encode
     [Aaltonen 2024](record-sources.md#aaltonen2024).
   - Tile-based GPUs can keep the G-buffer on chip: Metal [Apple 2026s](record-sources.md#apple2026s),
     [Apple 2026t](record-sources.md#apple2026t); Vulkan extensions
-    [Khronos 2026s](record-sources.md#khronos2026s), [Khronos 2026t](record-sources.md#khronos2026t);
+    [Khronos 2026s](record-sources-e-l.md#khronos2026s), [Khronos 2026t](record-sources-e-l.md#khronos2026t);
     an experimental 16-byte pixel local storage in one WebGPU implementation
     [Dawn 2026](record-sources.md#dawn2026). WebGPU and wgpu 31 have nothing of the kind
     [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026), [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026). On a
@@ -356,7 +356,7 @@ Transparent objects get no motion. `linearize_depth` is not called (inference fr
   preferred)" [NVIDIA 2026d](record-sources-m-z.md#nvidia2026d). Another wants "all opaque, alpha-tested
   and alpha-blended objects" to write vectors and takes reactive and transparency masks
   [AMD 2026t](record-sources.md#amd2026t); a third takes R16G16_FLOAT without jitter
-  [Intel 2026s](record-sources.md#intel2026s). 3× upscaling is "the direction games are moving"
+  [Intel 2026s](record-sources-e-l.md#intel2026s). 3× upscaling is "the direction games are moving"
   [Craig 2026](record-sources.md#craig2026). Vectors are dilated with "a small 4-tap dilation
   window" [Yang et al. 2020](record-sources-m-z.md#yang2020).
 - **Gap to 2027–2030.** No vectors for blended objects, the minimum of 16 phases, no reactive mask,
@@ -430,13 +430,13 @@ Outside Sponza it is one of the three slowest passes, "each about 1 ms" (same, `
 - **Technique and its age.** The 1993 Z pyramid combines four values "by choosing the farthest Z";
   a polygon is hidden "If the nearest Z value of the polygon is farther away than this sample"; in
   animation the objects visible in the previous frame are drawn first
-  [Greene et al. 1993](record-sources.md#greene1993).
+  [Greene et al. 1993](record-sources-e-l.md#greene1993).
 - **State of the art.** A 2015 GPU-driven pipeline built its pyramid in 0.06 ms at 1080p on a
-  console [Haar and Aaltonen 2015](record-sources.md#haar2015). A vendor downsampler reduces "a
+  console [Haar and Aaltonen 2015](record-sources-e-l.md#haar2015). A vendor downsampler reduces "a
   4096x4096 texture to 1x1 in a single dispatch call" with min, max or mean, omitting the last row
   or column of odd sizes [AMD 2026s](record-sources.md#amd2026s). Reducing first to the previous
   power of two is conservative, with "slightly less efficient culling for odd input sizes"
-  [Kapoulkine 2021](record-sources.md#kapoulkine2021). A 2025 light grid skips hidden cells with
+  [Kapoulkine 2021](record-sources-e-l.md#kapoulkine2021). A 2025 light grid skips hidden cells with
   the pyramid [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025).
 - **Gap to 2027–2030.** 0.71 to 0.84 ms against 0.06 ms on other hardware; the copy per level and
   the oversized dispatch are likely causes (inference, not measured). No farthest-depth pyramid.

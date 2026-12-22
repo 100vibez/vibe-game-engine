@@ -140,7 +140,7 @@ determined.
     with weighted blending. RGB costs about 1.05× monochrome; the team's earlier 9-layer A-buffer
     took ~530 to ~754 MB and more than 2.5× the time.
   - *Older lines.* Stochastic transparency needs "64 samples" as a minimum
-    ([Enderton 2010](record-sources.md#enderton2010) §6); hashed alpha adds "0.1 to 0.3 ms per
+    ([Enderton 2010](record-sources-e-l.md#enderton2010) §6); hashed alpha adds "0.1 to 0.3 ms per
     frame" on a GTX 1080 ([Wyman 2017](record-sources-m-z.md#wyman2017) §7); per-pixel linked lists are
     exact but need a node buffer sized in advance ([Yang 2010](record-sources-m-z.md#yang2010) §3).
     k-buffers need raster-ordered views, which neither wgpu nor WebGPU has

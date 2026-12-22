@@ -77,7 +77,7 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
 ### Research
 
 - **Technique and its age.** `L/(1+L)` and its extended form [Reinhard 2002](record-sources-m-z.md#reinhard2002);
-  the Hable curve with the engine's constants [Hable 2010](record-sources.md#hable2010); the ACES
+  the Hable curve with the engine's constants [Hable 2010](record-sources-e-l.md#hable2010); the ACES
   fit, a luminance-only per-channel fit with "max fit error of 0.0138"
   [Narkowicz 2016](record-sources-m-z.md#narkowicz2016); AgX [Sobotka 2022](record-sources-m-z.md#sobotka2022).
   The engine's AgX range spans 16.5 stops, as stated for a widely used AgX variant
@@ -89,9 +89,9 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
   [ASWF 2026b](record-sources.md#aswf2026b); OCIO 2.4 has it as a "Preview Release"
   [OpenColorIO 2024](record-sources-m-z.md#opencolorio2024). Khronos PBR Neutral keeps base colours, less an
   offset of 0.04, for 0.08 ≤ R,G,B ≤ 0.8 without hue shift and "only supports output to sRGB"
-  [Khronos 2026](record-sources.md#khronos2026), [Lalish 2026](record-sources.md#lalish2026). A 48³
+  [Khronos 2026](record-sources-e-l.md#khronos2026), [Lalish 2026](record-sources-e-l.md#lalish2026). A 48³
   LUT is "intentionally boring" [Stachowiak 2023](record-sources-m-z.md#stachowiak2023-tony-mc-mapface). Curves take the
-  display peak as a parameter [Lottes 2016](record-sources.md#lottes2016), one for SDR, HDR and EDR
+  display peak as a parameter [Lottes 2016](record-sources-e-l.md#lottes2016), one for SDR, HDR and EDR
   without changing dark-to-mid values [Pestaluky 2025](record-sources-m-z.md#pestaluky2025). A shipped
   game, as described in [Yasutomi 2025](record-sources-m-z.md#yasutomi2025), maps the colour volume in a
   uniform colour space for peaks from 357 to 5,436 nits and bakes it into a 32-entry LUT indexed by
@@ -104,8 +104,8 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
      changes every picture and its tests.
   2. A colour-volume transform (ACES 2.0 or one in a uniform colour space) baked by compute into a
      32³–64³ `Rgba16Float` 3D LUT; ACES 2 in OCIO may change, and 10-bit precision was not reached
-     at 32³ [Lottes 2016](record-sources.md#lottes2016).
-  3. Dither before quantisation as a companion [Lottes 2016](record-sources.md#lottes2016).
+     at 32³ [Lottes 2016](record-sources-e-l.md#lottes2016).
+  3. Dither before quantisation as a companion [Lottes 2016](record-sources-e-l.md#lottes2016).
 
   The maintainer decides.
 
@@ -153,19 +153,19 @@ No measurement was found.
   other defaults, 0.125 and 0.0312 (`shaders/fxaa.wgsl:19-24`).
 - Graph textures get a default view with no other view formats (`graph/executor.rs:611`). With the
   preferred `Bgra8UnormSrgb` surface, FXAA reads decoded linear values; the whitepaper asks for
-  perceptually encoded input [Lottes 2009](record-sources.md#lottes2009). The effect is not measured.
+  perceptually encoded input [Lottes 2009](record-sources-e-l.md#lottes2009). The effect is not measured.
 
 ### Research
 
 - **Technique and its age.** Edge smoothing on the finished picture: FXAA checks local contrast,
   classifies the edge, searches for its ends and samples again at a sub-pixel shift, "under 1ms for
-  FXAA preset 2" at 1920×1200 on a GTX 480 [Lottes 2009](record-sources.md#lottes2009). The FXAA 3.11
+  FXAA preset 2" at 1920×1200 on a GTX 480 [Lottes 2009](record-sources-e-l.md#lottes2009). The FXAA 3.11
   source header could not be read.
 - **State of the art.** No 2022–2026 spatial-only method was found; the newest read is CMAA2 (2018).
   At 1920×1080 on a GTX 1080, FXAA added 0.11 ms, CMAA2 0.15 ms and SMAA 0.30 ms. Their PSNR,
   measured at 1920×1080 on a GTX 1070, was 36.75, 36.86 and 36.67 dB against 35.28 without
-  [Intel 2018](record-sources.md#intel2018). SMAA adds
-  diagonal patterns and temporal modes [Jimenez 2012](record-sources.md#jimenez2012). Inside TAA, a
+  [Intel 2018](record-sources-e-l.md#intel2018). SMAA adds
+  diagonal patterns and temporal modes [Jimenez 2012](record-sources-e-l.md#jimenez2012). Inside TAA, a
   morphological pass can treat pixels with little history [Yang 2020](record-sources-m-z.md#yang2020).
   WebGPU allows MSAA counts of 1 or 4 [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026).
 - **Gap to 2027–2030.** A cheap spatial mode stays useful for 2D, fixed views and weak GPUs
@@ -175,8 +175,8 @@ No measurement was found.
      the tone map, a measured cost; core WebGPU suffices.
   2. CMAA2: higher PSNR at similar cost; storage writes to `bgra8unorm` need an optional WebGPU
      feature [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026), and Intel has discontinued it
-     [Intel 2026](record-sources.md#intel2026-cmaa2).
-  3. SMAA 1x as a quality option, about 2–3× the cost of FXAA [Intel 2018](record-sources.md#intel2018).
+     [Intel 2026](record-sources-e-l.md#intel2026-cmaa2).
+  3. SMAA 1x as a quality option, about 2–3× the cost of FXAA [Intel 2018](record-sources-e-l.md#intel2018).
   4. MSAA ×4 plus a morphological pass for forward content.
 
   The maintainer decides.
@@ -224,7 +224,7 @@ without the suffix (`pass/tonemap_pass.rs:99-103`): too bright (inference; not s
 - **Technique and its age.** SDR output is the sRGB curve. HDR output is an absolute PQ signal on
   Rec.2020 primaries (BT.2100, HDR10) or a linear extended-range float surface that the system
   composites (scRGB, EDR). BT.2100-3 gives the PQ constants and puts HDR reference white at
-  "203 cd/m2" [ITU 2025](record-sources.md#itu2025).
+  "203 cd/m2" [ITU 2025](record-sources-e-l.md#itu2025).
 - **State of the art.**
   - Windows: FP16 scRGB, (1,1,1) = 80 nits, "the only option that works for all types of Advanced
     Color displays", or 10-bit HDR10; SDR content is scaled by `SdrWhiteLevelInNits / 80`, and

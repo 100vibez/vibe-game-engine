@@ -69,16 +69,16 @@ Boxes are axis-aligned; one through a wall shows the next room; far probes get n
 
 ### Research
 
-- **Technique and its age.** Box-projected cube maps, [Lagarde 2012](record-sources.md#lagarde2012);
+- **Technique and its age.** Box-projected cube maps, [Lagarde 2012](record-sources-e-l.md#lagarde2012);
   the sphere version, [Bjorke 2004](record-sources.md#bjorke2004); GGX prefiltering with the split
-  sum, [Karis 2013](record-sources.md#karis2013-course-notes).
+  sum, [Karis 2013](record-sources-e-l.md#karis2013-course-notes).
 - **State of the art.** Dominant direction and distance-based roughness, so that probes and screen
-  reflections match [Lagarde 2014](record-sources.md#lagarde2014). Normalising probes by irradiance
-  [Lazarov 2013](record-sources.md#lazarov2013), per direction
+  reflections match [Lagarde 2014](record-sources-e-l.md#lagarde2014). Normalising probes by irradiance
+  [Lazarov 2013](record-sources-e-l.md#lazarov2013), per direction
   [Drobot 2017](record-sources.md#drobot2017). All mips of a 128² cube in 160–730 µs on a GTX 980
   [Manson 2016](record-sources-m-z.md#manson2016). Relighting a stored probe G-buffer instead of
   redrawing [Sobek 2018](record-sources-m-z.md#sobek2018); a shipped game, as described in
-  [Leblanc 2025](record-sources.md#leblanc2025), relights its GI probes so and keeps a dynamic cube,
+  [Leblanc 2025](record-sources-e-l.md#leblanc2025), relights its GI probes so and keeps a dynamic cube,
   one side a frame, as the miss fallback of traced reflections. No 2022–2026 paper on local
   reflection probes as such was found.
 - **Gap to 2027–2030.** The engine redraws whole sides when light changes (about 1.1 ms a frame on
@@ -141,16 +141,16 @@ One scalar occlusion dims diffuse and specular; no specular occlusion, no bent n
 ### Research
 
 - **Technique and its age.** Screen reflections, then local probes smallest first, then the distant
-  probe, and `min(baked AO, screen AO)`: [Lagarde 2014](record-sources.md#lagarde2014). AO on
+  probe, and `min(baked AO, screen AO)`: [Lagarde 2014](record-sources-e-l.md#lagarde2014). AO on
   ambient light only: [Mittring 2007](record-sources-m-z.md#mittring2007).
 - **State of the art.** Specular occlusion from AO, roughness and view
-  [Lagarde 2014](record-sources.md#lagarde2014); cone-based GTSO with a 4D table
-  [Jimenez 2019](record-sources.md#jimenez2019); occlusion of SH light by a visibility cone
+  [Lagarde 2014](record-sources-e-l.md#lagarde2014); cone-based GTSO with a 4D table
+  [Jimenez 2019](record-sources-e-l.md#jimenez2019); occlusion of SH light by a visibility cone
   [Roughton 2024b](record-sources-m-z.md#roughton2024b). No paper on specular occlusion from
   visibility bitmasks was found.
 - **Gap to 2027–2030.** The diffuse AO on indirect specular is below 2014 shipped practice
   (inference).
-- **Directions.** 1. The empirical formula of [Lagarde 2014](record-sources.md#lagarde2014); cheap,
+- **Directions.** 1. The empirical formula of [Lagarde 2014](record-sources-e-l.md#lagarde2014); cheap,
   "not physically based". 2. GTSO from a bent normal and cone out of the bitmask; needs a channel, a
   table and a check against the path tracer. 3. Cone occlusion of probe light; made for diffuse SH.
   The maintainer decides.
@@ -217,17 +217,17 @@ not measured; bent normals and specular occlusion are not done
 
 - **Technique and its age.** SSAO, [Mittring 2007](record-sources-m-z.md#mittring2007); horizon-based
   AO, [Bavoil 2008](record-sources.md#bavoil2008); GTAO, presented in 2016 as the code cites
-  (`shaders/ssao.wgsl:4-5`), read as the memo [Jimenez 2019](record-sources.md#jimenez2019); the
+  (`shaders/ssao.wgsl:4-5`), read as the memo [Jimenez 2019](record-sources-e-l.md#jimenez2019); the
   visibility bitmask, [Therrien 2023](record-sources-m-z.md#therrien2023).
 - **State of the art.** GTAO takes 0.5 ms on a PS4 at 1080p with a half-resolution buffer, and gets
   96 effective directions per pixel from 4×4 pixels and 6 frames
-  [Jimenez 2019](record-sources.md#jimenez2019). The bitmask costs 0.01–0.02 ms more than GTAO and
+  [Jimenez 2019](record-sources-e-l.md#jimenez2019). The bitmask costs 0.01–0.02 ms more than GTAO and
   also gives directional ambient light and a bounce [Therrien 2023](record-sources-m-z.md#therrien2023);
   an open GTAO leaves the temporal part to TAA [Strugar 2021](record-sources-m-z.md#strugar2021).
   Hidden layers by ray tracing [Brüll 2024](record-sources.md#brull2024); ray-traced AO
   [Barré-Brisebois 2019](record-sources.md#barrebrisebois2019), with occluder reuse
-  [Jin 2026](record-sources.md#jin2026). A shipped game, as described in
-  [Leblanc 2025](record-sources.md#leblanc2025), keeps screen-space AO over traced GI.
+  [Jin 2026](record-sources-e-l.md#jin2026). A shipped game, as described in
+  [Leblanc 2025](record-sources-e-l.md#leblanc2025), keeps screen-space AO over traced GI.
 - **Gap to 2027–2030.** The AO term is at the 2023 method. Missing: directional and specular
   occlusion, and temporal reuse, the documented lever for cost and quality (inference).
 - **Directions.**
@@ -307,11 +307,11 @@ the pull request" has no number here (`docs/decisions/ADR-0133-reflections-read-
   Linear marching with binary refinement is the method [McGuire 2014](record-sources-m-z.md#mcguire2014)
   describes and replaces with a DDA. The code cites Uludag 2014 for the cone
   (`shaders/ssr_resolve.wgsl:89`) and the 13-sample filter of
-  [Jimenez 2014](record-sources.md#jimenez2014) (`shaders/ssr_scene_mips.wgsl:3-5`). Uludag 2014 was
+  [Jimenez 2014](record-sources-e-l.md#jimenez2014) (`shaders/ssr_scene_mips.wgsl:3-5`). Uludag 2014 was
   not read; of the Jimenez talk only the author's post was read, not the slides.
 - **State of the art.** Hierarchical min-Z tracing, and stochastic GGX rays with neighbour reuse and
   a temporal filter [Stachowiak 2015](record-sources-m-z.md#stachowiak2015). Screen march, then BVH
-  rays, probes on a miss: a shipped game, as described in [Leblanc 2025](record-sources.md#leblanc2025),
+  rays, probes on a miss: a shipped game, as described in [Leblanc 2025](record-sources-e-l.md#leblanc2025),
   at 3.22–3.77 ms for specular at 1440p; the same shape in [AMD 2025](record-sources.md#amd2025).
   [Barré-Brisebois 2019](record-sources.md#barrebrisebois2019) dropped SSR for rays alone. No
   2022–2026 academic paper on screen-space marching for reflections was found.

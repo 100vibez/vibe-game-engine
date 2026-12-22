@@ -95,15 +95,15 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 
 - **Technique and its age.** Amortised supersampling: jitter, reprojection and rectification of the
   history. From the sources the shader names (`shaders/temporal.wgsl:7-9`): Halton(2,3), the
-  `1/(1+L)` weight, front-most motion and a YCoCg clip [Karis 2014](record-sources.md#karis2014);
+  `1/(1+L)` weight, front-most motion and a YCoCg clip [Karis 2014](record-sources-e-l.md#karis2014);
   variance clipping, "We typically use gamma = 1" [Salvi 2016](record-sources-m-z.md#salvi2016); the
-  5-tap Catmull-Rom history [Jimenez 2016](record-sources.md#jimenez2016). The survey notes that
+  5-tap Catmull-Rom history [Jimenez 2016](record-sources-e-l.md#jimenez2016). The survey notes that
   "avoiding ghosting and flickering are often contradicting goals" [Yang 2020](record-sources-m-z.md#yang2020).
 - **State of the art.** In a grass scene, k-DOP clipping with 32 axes and variance lowered ghosting
   from 0.0538 to 0.0336 (FLIP) at 0.665 against 0.452 ms on a GTX 1080 Ti, with more shimmer and no new input
-  [Ikkala 2024](record-sources.md#ikkala2024). A small convolutional resolve "performs remarkably
+  [Ikkala 2024](record-sources-e-l.md#ikkala2024). A small convolutional resolve "performs remarkably
   better than variance clipping TAA"; its model alone took 2.827 ms on an RTX 3060 at 1920×1080
-  [Herveau 2023](record-sources.md#herveau2023). A vendor resolve adds a depth disocclusion mask,
+  [Herveau 2023](record-sources-e-l.md#herveau2023). A vendor resolve adds a depth disocclusion mask,
   locks for thin features, a reactive mask and sharpening, and needs no separate TAA pass
   [AMD 2026](record-sources.md#amd2026). CAS adapts its sharpening per pixel and was designed to
   improve existing TAA [AMD 2025a](record-sources.md#amd2025a).
@@ -119,7 +119,7 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
   1. Harden the resolve: depth test, reactive mask from transparent passes, anti-flicker, optional
      sharpening. No new API feature; every change trades ghosting against flicker, so a flicker
      measure comes first.
-  2. k-DOP clipping: +60 to +200 µs on a GTX 1080 Ti [Ikkala 2024](record-sources.md#ikkala2024).
+  2. k-DOP clipping: +60 to +200 µs on a GTX 1080 Ti [Ikkala 2024](record-sources-e-l.md#ikkala2024).
   3. A neural resolve: WebGPU has no cooperative-matrix feature [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026),
      wgpu native added cooperative-matrix operations in v29.0.0 and v30.0.0
      [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026);
@@ -189,7 +189,7 @@ The histogram meters light after albedo, so a white wall and a black wall become
 ### Research
 
 - **Technique and its age.** Histogram metering with a light-meter constant, EV100 = log2(L·S/K)
-  with K = 12.5, from [Lagarde 2014](record-sources.md#lagarde2014) section 5.1, which the shader
+  with K = 12.5, from [Lagarde 2014](record-sources-e-l.md#lagarde2014) section 5.1, which the shader
   names (`shaders/exposure.wgsl:5`). Its section 5.1.1 names the flaw: a scene "fully 10% grey or
   fully 90% grey" gives the same colour.
 - **State of the art.** A shipped game meters mainly illuminance and uses luminance only above a
@@ -326,8 +326,8 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
 - **Technique and its age.** A glare point-spread function "redistributes energy … but does not emit
   or absorb energy" [Spencer 1995](record-sources-m-z.md#spencer1995). The pyramid without a threshold,
   with an inverse-luma first downsample and a 3 × 3 tent up, is from
-  [Jimenez 2014](record-sources.md#jimenez2014), named at `bloom.rs:5-6`; the `1/(1+luma)` weight is
-  from [Karis 2013](record-sources.md#karis2013-tone-mapping).
+  [Jimenez 2014](record-sources-e-l.md#jimenez2014), named at `bloom.rs:5-6`; the `1/(1+luma)` weight is
+  from [Karis 2013](record-sources-e-l.md#karis2013-tone-mapping).
 - **State of the art.** The newest primary description reproduces the 2014 method with the same taps
   and weights, 5 mips, strength near 0.04 and a lens-dirt mask
   [Christensen 2022](record-sources.md#christensen2022); the Advances courses of 2022–2026 have no
