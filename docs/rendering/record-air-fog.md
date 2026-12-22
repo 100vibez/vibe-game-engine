@@ -64,7 +64,9 @@ One switch in the editor (`crates/vibe-editor/src/shell/project_settings/table.r
   volume lets everything through (`sky/maps.rs:127-141`).
 - Workgroup 8×8×1, dispatch `ceil(columns/8) × ceil(rows/8) × 1` (`pass/air_volume_pass.rs:23`,
   `:237`). Surfaces read it at group 6, bindings 10 and 11 (`shaders/surface/air_volume.wgsl:5-6`);
-  one texture keeps them at 15 of 16 sampled textures (`ADR-0072:41`).
+  one texture instead of two kept them at 15 of 16 sampled textures when the volume was added
+  (`ADR-0072:41`). With every feature on, the forward pass now binds all 16
+  (`docs/requirements/rendering/REQ-RND-087.md:77`).
 - Chosen when a lit surface, the transparent pass or world text reads it; then it runs every frame
   (`pipeline_builder/features.rs:297-305`).
 
@@ -98,7 +100,8 @@ the volume from the camera (`ADR-0072:90`).
 - **Technique and its age.** Frustum volumes ("froxels") come from volumetric fog
   ([Wronski 2014](record-sources.md#wronski2014), [Hillaire 2015](record-sources.md#hillaire2015)).
   [Hillaire 2020](record-sources.md#hillaire2020) fills one from the sky's tables: 32×32 over the
-  screen, 32 slices over 32 km, one mean transmittance in alpha, 0.04 ms on a GTX 1080. The engine
+  screen, 32 slices over 32 km, one mean transmittance in alpha, 0.04 ms on a GTX 1080 at 1280×720.
+  The engine
   keeps optical depth per channel instead.
 - **State of the art.** Shadowed air is ray marched with jitter and temporal smoothing, 32 samples,
   1.0 ms for sky and air ([Hillaire 2020](record-sources.md#hillaire2020)). Masks that are blue

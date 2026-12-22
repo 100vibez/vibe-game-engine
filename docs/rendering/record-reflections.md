@@ -250,8 +250,8 @@ not measured; bent normals and specular occlusion are not done
 - **Half resolution.** One ray per 2×2 block; with TAA the traced pixel rotates over 4 frames
   (`ssr/uniforms.rs:76-92`). No SSR history (inference from its absence in `ssr/`).
 - **Resolve.** `hdr` is copied and halved level by level with a 13-sample filter
-  (`ssr/scene_mips.rs:1-21`; ADR-0133). Each pixel mixes the 4 nearest hits by closeness, normal
-  and roughness, reading the level whose texel matches the GGX cone
+  (`ssr/scene_mips.rs:1-21`, `shaders/ssr_scene_mips.wgsl:1-5`; ADR-0133). Each pixel mixes the 4
+  nearest hits by closeness, normal and roughness, reading the level whose texel matches the GGX cone
   (`shaders/ssr_resolve.wgsl:84-97`, `:152-206`). It takes away as much sky and probe reflection as
   the opaque pass added, in proportion to confidence (`shaders/ssr_resolve.wgsl:240-257`).
 

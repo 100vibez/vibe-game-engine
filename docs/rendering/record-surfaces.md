@@ -335,7 +335,7 @@ steps of the simulation). Open: motion of transparent objects (`devlog/roadmap/r
 `pass/motion_vectors_pass/tests.rs:4-27`; `crates/vibe-engine/tests/render_features/temporal.rs:142`,
 `:153`, `:290`; `crates/vibe-engine/tests/render_features/changes.rs:210`. RTX 2080 Super, Vulkan,
 1920×1080, `68e11d2`, three runs of four scenes, no median published: 0.17 to 0.26 ms deferred,
-0.19 to 0.24 ms forward
+0.19 to 0.25 ms forward
 (`devlog/measurements/2026-12-rtx-2080-super/benchmark/68e11d2-{deferred,forward}-vulkan-run{1,2,3}.json`,
 lines 33-34, 118-119, 203-204, 288-289).
 

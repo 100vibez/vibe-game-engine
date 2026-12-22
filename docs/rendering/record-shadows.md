@@ -154,7 +154,7 @@ it). `DirectionalLight::shadow_resolution` and `shadow_bias` are stored and have
   `no_distance_means_no_cascades`. `csm/uniforms.rs:73-79`: sizes and biases.
 - `crates/vibe-engine/tests/render_features/shadows.rs:71-385`: covered ground, far from the origin,
   tiers differ, light straight down, the right light, moving objects, camera moves, material holes.
-- `crates/vibe-engine/tests/render_features/shadow_maps.rs:183-342`: nine `req_rnd_018_*` tests
+- `crates/vibe-engine/tests/render_features/shadow_maps.rs:183-356`: ten `req_rnd_018_*` tests
   that count what each map draws.
 - `crates/vibe-engine/tests/render_features/sun_shadow_reach.rs:64`, `:83` (REQ-RND-072);
   `crates/vibe-engine/tests/render_features/changes.rs:85-162` (stopped objects, switching on

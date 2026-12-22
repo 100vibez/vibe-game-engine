@@ -132,7 +132,9 @@ Quality sets only `span_max`: 6, 8, 10, 12 (`shaders/fxaa.wgsl:93-101`).
 
 ### Inputs, outputs and limits
 
-`ldr_output` exists only when FXAA or a late feature needs it (`pipeline_builder/frame.rs:424-433`).
+`ldr_output` exists only when FXAA or a late feature needs it (`pipeline_builder/frame.rs:375`,
+`feature.rs:38-39`; FXAA asks for it at `pipeline_builder/post.rs:330-335`; made at
+`pipeline_builder/frame.rs:426-433`).
 
 ### Requirements and decisions
 
@@ -160,8 +162,9 @@ No measurement was found.
   FXAA preset 2" at 1920×1200 on a GTX 480 [Lottes 2009](record-sources.md#lottes2009). The FXAA 3.11
   source header could not be read.
 - **State of the art.** No 2022–2026 spatial-only method was found; the newest read is CMAA2 (2018).
-  At 1920×1080 on a GTX 1080, FXAA added 0.11 ms, CMAA2 0.15 ms and SMAA 0.30 ms, at PSNR 36.75,
-  36.86 and 36.67 dB against 35.28 without [Intel 2018](record-sources.md#intel2018). SMAA adds
+  At 1920×1080 on a GTX 1080, FXAA added 0.11 ms, CMAA2 0.15 ms and SMAA 0.30 ms. Their PSNR,
+  measured at 1920×1080 on a GTX 1070, was 36.75, 36.86 and 36.67 dB against 35.28 without
+  [Intel 2018](record-sources.md#intel2018). SMAA adds
   diagonal patterns and temporal modes [Jimenez 2012](record-sources.md#jimenez2012). Inside TAA, a
   morphological pass can treat pixels with little history [Yang 2020](record-sources.md#yang2020).
   WebGPU allows MSAA counts of 1 or 4 [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).

@@ -53,8 +53,11 @@ flowchart TD
    laid out as in Bruneton's 2017 code (`:15-16`, `shaders/atmosphere.wgsl:72-108`); multiple
    scattering 32×32 by sun angle and height, 64 directions × 20 steps, all orders summed as in
    Hillaire 2020, section 5.5 (`:17-18`, `shaders/atmosphere.wgsl:231-258`); sky light on the
-   ground 64×1, a texel per 3.2 degrees of sun height, 256 directions × 40 steps (`:19-21`,
-   `shaders/atmosphere.wgsl:260-280`).
+   ground 64×1, 256 directions × 40 steps (`:19-21`, `shaders/atmosphere.wgsl:260-280`). Its
+   texels are even in the cosine of the sun's angle from −1 to 1 (`shaders/atmosphere.wgsl:139`,
+   `:264`): about 1.8 degrees of sun height per texel at the horizon and 14 near the zenith
+   (inference, by arithmetic). The code comment's "3.2 degrees" (`sky/maps/tables.rs:19-20`) does not fit
+   this.
 5. **A direction.** A 40-step march, steps placed by the square of their number, each integrated as
    in section 5.3; a ray that hits the ground sees albedo 0.2 (`shaders/atmosphere.wgsl:151-212`).
    The result is scaled to the scene's sun, held at least 2 degrees high for the scale (`:214-223`).
@@ -223,14 +226,49 @@ finder can miss a dim second disc below half the peak (`ADR-0144:113-114`).
 
 ### Research
 
-- **Technique and its age.** Equirectangular HDR environment pictures; the origin is not stated in
-  the repo or the research. The calibration rule is the repo's own (REQ-RND-049).
-- **State of the art.** Not searched for this record; no source is cited.
-- **Gap to 2027–2030.** Not established. A sun that lights but casts no shadow shows when no
-  matching directional light is set (inference).
-- **Directions.** (1) A directional light placed from the ADR-0144 direction on load; prerequisite
-  a rule for `Ambiguous`; risk a wrong light for a hidden or dim sun (inference). (2) Search the
-  literature on captured, calibrated skies first. The maintainer decides.
+- **Technique and its age.** Exposures fused into a radiance map known "up to factor of scale",
+  absolute only against a calibration luminaire, stored in Radiance's shared-exponent format
+  ([Debevec 1997](record-sources.md#debevec1997), sections 2.2.1, 2.5); such maps light synthetic
+  objects ([Debevec 1998](record-sources.md#debevec1998)). RGBE comes from Radiance, begun in 1985:
+  about 1 % steps over 76 orders of magnitude ([Ward n.d.](record-sources.md#wardnd)). The sun is
+  17 stops above the sky; pixels above a threshold became a 0.53° directional light at their
+  weighted centroid with their total energy ([Stumpfel 2004](record-sources.md#stumpfel2004),
+  sections 1, 5), the rule ADR-0144 uses for the direction (inference). REQ-RND-049 is the lux-meter
+  calibration of [Lagarde 2016](record-sources.md#lagarde2016) (eq. 5-7), with the sun clipped
+  (inference).
+- **State of the art.** A fisheye sky imager with a neutral density filter matches a sky-scanner
+  luminance meter with R² 0.9927, RMSE 7.7 % ([García 2022](record-sources.md#garcia2022));
+  panoramas calibrated per channel against a chroma meter's illuminance fit with R² 0.985 to 0.989
+  ([Bolduc 2023](record-sources.md#bolduc2023), section 3.4). A calibrated sun is about 1.6·10⁹
+  cd/m², above the half-float limit of 65504, so it is replaced by a directional light of
+  illuminance (E with sun − E without)/cos θ, shadows by a shadow picture under its shadow mask
+  ([Lagarde 2016](record-sources.md#lagarde2016), sections 5.8.3-6.3). Several bright sources are
+  cut out as connected components, one light each
+  ([Dastjerdi 2023](record-sources.md#dastjerdi2023), section 4.2). Learned skies are 128² to 256²
+  ([Valença 2023](record-sources.md#valenca2023), section 3.3;
+  [Mirbauer 2024](record-sources.md#mirbauer2024), section 6); trained on clipped captures they need
+  an added sun (Mirbauer, section 6); a sun estimated from photos is off by 23.7° on average
+  ([Liang 2025](record-sources.md#liang2025), Table 2). BC6H holds 4×4 half-float RGB texels in 16
+  bytes, cubes included ([Microsoft n.d.](record-sources.md#microsoftnd)); an 8-bit-per-pixel ASTC
+  HDR subset transcodes to it losing "a fraction of a dB PSNR"
+  ([Binomial 2026](record-sources.md#binomial2026)).
+- **Gap to 2027–2030.** A picture in cd/m² keeps at most 65504 of a sun of about 1.6·10⁹, and the
+  picture's sun casts no shadow unless a light is added by hand; the practice above derives that
+  light from the picture (inference). The picture and cube are Rgba16Float, eight times BC6H
+  (inference). Learned skies are not needed: they reach 256² against 12k × 24k captures
+  ([Valença 2023](record-sources.md#valenca2023), section 5) (inference).
+- **Directions.** (1) On load, before the clamp, turn the texels above the limit into a shadowed
+  directional light: direction from ADR-0144, illuminance from their energy or eq. 10 of
+  [Lagarde 2016](record-sources.md#lagarde2016); prerequisites a rule for `Ambiguous` and the f32
+  data; risk a clipped capture understates the sun (inference). (2) Keep pictures relative so the
+  peak fits in half floats and apply the calibration as a shader multiplier (Lagarde 2016, section
+  5.8.3). (3) BC6H for picture and cube: `texture-compression-bc` is optional (desktop, Apple9), the
+  web's ASTC formats are LDR only and ASTC HDR is native-only in wgpu
+  ([WebGPU ED 2026](record-sources.md#webgpu-ed-2026),
+  [wgpu features.rs 2026](record-sources.md#wgpu-types-features-rs-2026)); needs an offline encoder
+  and an Rgba16Float fallback; risk: cubes are filtered at run time today (inference). (4) One light
+  per bright component instead of `Ambiguous` ([Dastjerdi 2023](record-sources.md#dastjerdi2023));
+  risk the cost of more shadowed lights (inference). The maintainer decides.
 
 ## Light from the sky (image-based light)
 

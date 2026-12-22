@@ -222,8 +222,8 @@ sun add up within 0.002 (`reference.rs:37-49`); `ambient_light_brightens_everyth
   G-buffer shader the same, `shaders/gbuffer.wgsl:114-160`): base colour, cut below `alpha_cutoff`;
   roughness × red and metallic × green; normal x and y scaled by `normal_scale`, z rebuilt
   (`shaders/surface/forward.wgsl:137-162`); emission; occlusion as mix(1, texture, `ao_strength`).
-  Bits 1 to 16 say which exist (`material/texture_flags.rs:22-31`), stored as a float
-  (`pbr/uniforms.rs:134-136`).
+  Bits 0 to 4 (values 1 to 16) say which exist (`material/texture_flags.rs:22-32`), stored as a
+  float (`pbr/uniforms.rs:134-136`).
 - **Object row.** `ModelUniformPbr`, 272 bytes, holds the factors above with the matrices
   (`pbr/uniforms.rs:107`, `:123-145`).
 - **Emission.** Colour × `emissive_intensity` in cd/m², times the camera's exposure
@@ -295,7 +295,7 @@ texture, normal scale, emission, cutoff, transparency, `normal_maps_follow_the_g
   fallbacks included (`shaders/gbuffer.wgsl:114-118`).
 - Comments give the glTF channels, not the GPU ones: "Roughness in green and metallic in blue"
   (`pbr/bindings.rs:285`), "G = roughness, B = metallic" (`material.rs:79`, `:524`); the shader
-  reads red and green (`shaders/surface/forward.wgsl:215`).
+  reads red and green (`shaders/surface/forward.wgsl:217-218`).
 - `ModelUniform` is documented as "Total: 192 bytes" (`material.rs:355-358`); shaders read
   `ModelUniformPbr`.
 
@@ -332,8 +332,10 @@ texture, normal scale, emission, cutoff, transparency, `normal_maps_follow_the_g
      of the object row and G-buffer, and a table channel for sheen. Risk: the 16-texture limit and
      the size of the G-buffer (inference).
   2. *A slab model shaped like OpenPBR*: base, coat, fuzz, thin film, EON, F82-tint. Needs several
-     tables and a feature mask. Binding arrays would ease many textures; wgpu has them
-     [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026), WebGPU lists no such feature
+     tables and a feature mask. Binding arrays would ease many textures; wgpu has them on native
+     backends only, and not bounds-checked
+     [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026),
+     [wgpu issues 2026](record-sources.md#wgpu-issues-2026); WebGPU lists no such feature
      [WebGPU ED 2026](record-sources.md#webgpu-ed-2026). Risk: a deferred G-buffer must carry layer data.
   3. *Statistical layering* for correct coat darkening
      [de Dinechin 2022](record-sources.md#dedinechin2022). Risk: tables and fitting; little used in
@@ -384,9 +386,9 @@ with them (inference from `brdf_lut/tests.rs:1-134`). **Measured.** No measureme
 
 ### Known limits
 
-- The read-back waits for the GPU (`brdf_lut.rs:337`) and has two `unwrap()` (`:333`, `:338`;
-  `devlog/roadmap/rendering-backlog.md:191`). Two channels only: a sheen or coat lobe has no room
-  (`brdf_lut.rs:157`).
+- The read-back waits for the GPU (`brdf_lut.rs:337`) and has three `unwrap()` on two lines
+  (`:333`, `:338`); the backlog counts two (`devlog/roadmap/rendering-backlog.md:191`). Two
+  channels only: a sheen or coat lobe has no room (`brdf_lut.rs:157`).
 - `pbr/forward.rs:316-320` calls the IBL layout "not part of the default PbrPipeline"; it is group 5
   of every surface shader (`pbr/bindings.rs:111-119`).
 
@@ -411,7 +413,7 @@ with them (inference from `brdf_lut/tests.rs:1-134`). **Measured.** No measureme
   whether the sky's split sum needs more is not measured (inference). More lobes will need more
   channels or tables (inference).
 - **Directions.**
-  1. *Keep the table* and remove the two `unwrap()`.
+  1. *Keep the table* and remove the three `unwrap()`.
   2. *Make it once offline and ship it*, or keep it on the GPU without the read-back. Removes the
      wait. Risk: one more asset to keep in step with the BRDF.
   3. *A table array* with channels for sheen, coat and LTC when those lobes come. Risk: memory and

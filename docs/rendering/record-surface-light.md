@@ -129,7 +129,9 @@ Each triangle that passes the depth test is shaded again (`docs/rendering/design
 - **State of the art.** A 2024 mobile renderer left forward for deferred over quad overdraw and
   pre-pass cost [Aaltonen 2024](record-sources.md#aaltonen2024); a 2016 design lit forward from
   clusters and wrote a thin G-buffer [Sousa and Geffroy 2016](record-sources.md#sousa2016).
-- **Gap to 2027–2030.** Forward was slower in Sponza on both machines; it is the alternative.
+- **Gap to 2027–2030.** Forward was slower in Sponza on both machines
+  (`docs/decisions/ADR-0006-light-and-frame.md:50-53`;
+  `devlog/measurements/2026-12-rtx-2080-super/README.md:9`); it is the alternative.
 - **Directions.**
   1. Keep it as the alternative; measure per class of scene before changing a default on
      tile-based GPUs (inference).
@@ -176,7 +178,8 @@ a compute step (`docs/rendering/design.md:229`); a view of cluster fill is in th
 `a_lamp_without_a_limit_reaches_everything`); `pbr/surface_shader.rs:359` (lamps are read only
 through the lists). Apple M5, Metal, deferred, 1920×1080, 20 December 2026: 1,024 unshadowed point
 lights of 20 cd and range 3.375 m, each reaching six objects, added to `objects(2_500)`, raised the
-median frame time by 0.736 ms, clustering and shading together, against a limit of 1.0 ms
+frame time by 0.736 ms (median of six path means), clustering and shading together, against a
+limit of 1.0 ms
 (`devlog/measurements/2026-12-m5-lamps/README.md:1`, `:5`, `:9`, `:49-50`). An earlier 1.1 ms is
 not comparable (`:10-13`). Spot lights, forward lighting and other GPUs are unmeasured (`:68`).
 
@@ -225,8 +228,11 @@ is a thousand unshadowed lamps.
 ## Supporting parts
 
 - **Camera.** Right-handed projection, depth 0 to 1; fov 60°, near 0.1, far 1000 by default
-  (`camera.rs:133-138`, `:228-245`). The camera uniform has 288 bytes; `camera_position.w` is the
-  texture LOD bias (`pbr/uniforms.rs:15-42`). Exposure defaults to EV100 15 (`camera.rs:142-184`).
+  (`camera.rs:133-138`, `:228-245`). The camera uniform has 288 bytes
+  (`pbr/uniforms.rs:15-42`, which calls `w` padding). `camera_position.w` carries the texture LOD bias: the engine writes it while
+  frames are mixed (`crates/vibe-engine/src/render/extraction/buffers.rs:168-172`), it is 0 today
+  (`crates/vibe-engine/src/render/extraction.rs:207-212`), and `shaders/gbuffer.wgsl:114-118`
+  samples with it. Exposure defaults to EV100 15 (`camera.rs:142-184`).
   REQ-RND-001, -039, -042, -058 verified; ADR-0135 (orthographic cameras).
 - **Surface shader.** Nine choices and three entries, Forward, Deferred and Text
   (`pbr/surface_shader.rs:25-57`). `source()` joins `shared.wgsl`, fog and octahedral code, one file

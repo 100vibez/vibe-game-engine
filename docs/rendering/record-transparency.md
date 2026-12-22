@@ -84,7 +84,7 @@ the name of the pass.
 |---|---|---|---|---|
 | RTX 2080 Super, Linux, Vulkan, 1920×1080; `26b978d`, 2026-12-04 | Intel Sponza | 1.23 ms | 0.55 ms | `devlog/measurements/2026-12-rtx-2080-super/README.md:137`, `:162` |
 | Apple M5; `3d02491`, uncompressed textures | Intel Sponza | 1.32 ms | 1.34 ms | same file, `:150`, `:162` |
-| Apple M5, Metal; 2026-12-20 | `objects(2_500)`, case A, nothing transparent | 0.024 ms | – | `devlog/measurements/2026-12-m5-lamps/README.md:46`, `:64`, `:121` |
+| Apple M5, Metal; 2026-12-20 | `objects(2_500)`, case A, nothing transparent | 0.024 ms | – | `devlog/measurements/2026-12-m5-lamps/README.md:46`, `:64`, `:122` |
 
 Sponza times are medians of three runs, each pass measured alone; the deferred runs gave 1.23, 0.55
 and 1.32 ms (`README.md:171`). The last row is the cost of the pass with nothing to draw. GPU times

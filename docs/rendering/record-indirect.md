@@ -49,8 +49,8 @@ are exact and then stop, and rays use a software BVH (`gi/mod.rs:9-13`).
   sampling among at most 64, and the probes read at the hit (`shaders/probe_trace.wgsl:57`,
   `:173-212`, `:236-256`). Each object has one average colour and glow (`gi/bvh.rs:13-47`).
 - **Ray scene.** Still, non-transparent objects
-  (`crates/vibe-engine/src/render/state/scene_objects.rs:261`), simplified by vertex clustering to
-  400,000 triangles in all (`gi/proxy.rs:14-24`). Binned SAH BVH, 12 bins, leaves of up to 4
+  (`crates/vibe-engine/src/render/state/scene_objects.rs:261`, `objects.rs:428-435`), simplified
+  by vertex clustering to 400,000 triangles in all (`gi/proxy.rs:14-24`). Binned SAH BVH, 12 bins, leaves of up to 4
   triangles, a stack of 32 in the shader (`gi/bvh.rs:7-11`; `shaders/probe_trace.wgsl:8`).
 - **Update.** A texel is the cosine-weighted mean of the rays, blended with weight `2/(samples+2)`:
   a running average, not a fixed hysteresis (`shaders/probe_update.wgsl:25-29`, `:60-67`). After a
@@ -107,7 +107,7 @@ GPU tests in `crates/vibe-engine/tests/render_features/`, such as
 | Pass alone, Sponza | Apple M5 | 0.2 ms | `docs/requirements/rendering/REQ-RND-020.md:41` |
 | Pass alone, two scenes, 1920×1080, 2026-12-04 | RTX 2080 Super, Vulkan | 0.67–0.81 ms | `devlog/measurements/2026-12-rtx-2080-super/README.md:95` |
 | 8 probes read instead of 4 | Apple M5, 2560×1440 | +0.76 to +0.85 ms | `docs/decisions/ADR-0097-every-probe-of-the-cell-counts.md:51-52` |
-| Pass during edits, median, prototype | not stated | 413–450 µs | `docs/decisions/ADR-0140-the-picture-passes-from-the-old-probes-to-the-new-ones.md:364` |
+| Pass during edits, median, prototype | RTX 2080 Super, Vulkan (`:42`, `:320`) | 413–450 µs | `docs/decisions/ADR-0140-the-picture-passes-from-the-old-probes-to-the-new-ones.md:364` |
 
 ### Known limits
 
@@ -203,8 +203,8 @@ REQ-RND-073 (a room gets denser probes, blended into the grid): Implemented. ADR
 
 | What | Machine | Number | Source |
 |---|---|---|---|
-| Pass alone, front view of the Room | Apple M5, 2560×1440 | +2.58 ms; `opaque` −2.77 ms | `docs/decisions/ADR-0119-volumes-of-probes.md:132` |
-| Room frames, with volume against without | Apple M5, 2560×1440 | 0.29–0.49 ms faster | `docs/decisions/ADR-0119-volumes-of-probes.md:136` |
+| Pass alone, front view of the Room | Apple M5, 2560×1440 | +2.58 ms; `opaque` −2.77 ms | `docs/decisions/ADR-0119-volumes-of-probes.md:136` |
+| Room frames, front view at rest, with volume against without | Apple M5, 2560×1440 | 0.29–0.49 ms faster | `docs/decisions/ADR-0119-volumes-of-probes.md:132` |
 
 ### Known limits
 

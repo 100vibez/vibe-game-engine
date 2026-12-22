@@ -23,7 +23,7 @@ layer.
    `shaders/sprite.wgsl:348-355`). Pictures hold premultiplied colour (`sprite.wgsl:3-4`,
    `crates/vibe-engine/src/render/state/sprites.rs:12-14`). `version_of` picks the mip, a picture
    can be read pixel by pixel, and `smallest_version` keeps sheet cells from bleeding
-   (`sprite.wgsl:203-209`, `:241-242`, `:301`). A sprite faces its entity's turn, the camera, or the
+   (`sprite.wgsl:301`, `:241-242`, `:203-209`). A sprite faces its entity's turn, the camera, or the
    camera while upright (`sprite/facing.rs:19-30`).
 2. **Motion.** When the frame has motion vectors, `fs_moving` writes them, also two pixels around
    what is seen, from a quad that reaches out by `MARGIN` = 3 px (`sprite.wgsl:64-74`, `:369-403`).
@@ -157,7 +157,8 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
   2022-2025 work automates normal and light maps for pixel art, which presumes lighting at run
   time); the engine has none. Global light in 2D in a few milliseconds (inference from
   [Freeman 2025](record-sources.md#freeman2025)). Pixel-art scaling without wobble in windows that
-  are not whole multiples. A CPU cost of 3.4 to 4 ms for 50,000 sprites against 0.22 ms on the GPU.
+  are not whole multiples (inference: sharp bilinear above gives it). A CPU cost of 3.4 to 4 ms
+  for 50,000 sprites against 0.22 ms on the GPU.
 - **Directions.**
   1. *Sharp bilinear for a fixed view that does not fit a whole factor, and texel-edge filtering in
      the sprite shader.* No new API feature. Risk: texel-edge filtering needs a linear sampler with
@@ -185,13 +186,15 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
    not chosen (`docs/decisions/ADR-0021-text-in-the-world.md:19-20`).
 2. **Shader** (`shaders/surface/text.wgsl`). It mixes four texels from `textureGather` itself,
    because some drivers filter in 8 bits (`text.wgsl:119-134`). A pixel takes one sample per
-   `SAMPLE_TEXELS` = 2 texels it covers, at most 8 along the longer side and 4 along the shorter;
-   there are no mip maps (`:41`, `:136-154`). `fs_lit` lights a matt surface of roughness 1 with
-   `light_of`; `fs_shining` multiplies by its strength and the exposure, through air and fog
+   `SAMPLE_TEXELS` = 2 texels it covers along each side, at most 4 per side. When its shorter side
+   covers 2 texels or less, that side takes one sample and the longer side one per length of the
+   shorter side, at most 8. There are no mip maps (`:41`, `:136-154`). `fs_lit` lights a matt
+   surface of roughness 1 with `light_of`; `fs_shining` multiplies by its strength and the exposure, through air and fog
    (`:186-217`). A text that objects do not hide gets depth 0 (`:104-105`).
 3. **Order and pass.** Texts are sorted back to front by `BlendOrder`, and those that objects do not
    hide come last (`crates/vibe-engine/src/render/text/world.rs:63`, `:80-85`). `world_text` runs
-   after sprites (`pipeline_builder/text.rs:11-46`), from the first text on
+   after sprites (`pipeline_builder/features.rs:334-335`; the pass is built at
+   `pipeline_builder/text.rs:11-46`), from the first text on
    (`pipeline_builder/features.rs:99-103`).
 
 ### Defaults and settings
@@ -258,8 +261,8 @@ font size (`:59`). There is no `RenderConfig` setting and no quality tier.
     a mean error of 1.2×10⁻⁴ against 1.1×10⁻³ for the Lengyel method (§5). It is not exact "under
     rotation, shear, or perspective" (§6).
 - **Gap to 2027–2030.** Text sharp at any size and under perspective, with sharp corners and no
-  stall for new characters. With the Lengyel method free to implement since March 2026, it is a
-  realistic baseline (inference). The engine's fields round corners and stall ~20 ms for 30 new
+  stall for new characters (inference from the curve methods above). With the Lengyel method free
+  to implement since March 2026, it is a realistic baseline (inference). The engine's fields round corners and stall ~20 ms for 30 new
   characters.
 - **Directions.**
   1. *Multi-channel fields.* Sharp corners for one `median()` per sample; no new API feature. Risks:

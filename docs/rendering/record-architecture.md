@@ -30,7 +30,8 @@ textures, unclipped depth and timers, and no other optional feature (`context.rs
   `roughness` Rgba8Unorm (roughness and F0), `base_color` Rgba8UnormSrgb (colour and metallic) and
   `emissive` Rgba16Float (emission and material occlusion) (`pass/gbuffer_pass.rs:37-48`). That is
   24 bytes of colour and 4 of depth per pixel (inference, by arithmetic from the formats).
-- A full-screen pass reads the four targets and depth (`pass/opaque_pass/deferred.rs:38-58`). There
+- A full-screen pass reads the four targets and depth (`shaders/surface/deferred.wgsl:4-12`; its
+  pipeline at `pass/opaque_pass/deferred.rs:38-58`). There
   is one shading model and no material or shading-model ID (inference from the targets); "a
   material that needs other surface data needs another way" (`docs/rendering/design.md:250`).
 - On an Apple M5 in Sponza at 1920×1080, light took 6.7 ms forward and 3.1 ms deferred
@@ -172,8 +173,10 @@ The maintainer decides.
 ### Gap to 2027–2030
 
 Every native API read has a bindless path; no browser ships one (inference of the research). The
-engine is at the bindful limits already, and visibility buffers, ray-traced hit shading and an
-in-engine path tracer all need bindless (sections above and below).
+engine is at the bindful limits already. Visibility buffers need bindless textures or
+per-material passes ([above](#visibility-buffer-and-deferred-texturing)); the directions for
+ray-traced hit shading and an in-engine path tracer list bindless, or a material table, as a
+prerequisite (below). Bindless would serve all three (inference).
 
 ### Directions
 
@@ -191,13 +194,13 @@ The maintainer decides.
 
 - No hardware ray tracing. A grid of probes sends rays through a simplified copy of the scene in
   compute shaders (DDGI); ray queries "were never tried here"; moving objects neither block nor
-  reflect indirect light (`docs/decisions/ADR-0006-light-and-frame.md:36-40`, `:110`). Reflections,
+  reflect indirect light (`docs/decisions/ADR-0006-light-and-frame.md:36-40`, `:111`). Reflections,
   ambient occlusion and contact shadows are screen-space ([frame page](record-frame.md#passes-in-frame-order),
   [indirect light page](record-indirect.md)).
 - Lamps: 16 × 9 × 24 CPU clusters with lists of any length; each pixel evaluates every lamp in its
   list (`light_clusters.rs:14-18`, `:167-185`; `shaders/surface/shared.wgsl:443-494`). 1,024
-  unshadowed point lights added 0.736 ms to the median frame on an Apple M5, Metal, deferred,
-  1920×1080 (`devlog/measurements/2026-12-m5-lamps/README.md:5`, `:64-68`). The origin cited is
+  unshadowed point lights added 0.736 ms per frame (median of six path means) on an Apple M5,
+  Metal, deferred, 1920×1080 (`devlog/measurements/2026-12-m5-lamps/README.md:5`, `:64-68`). The origin cited is
   Olsson, Billeter and Assarsson 2012 (`light_clusters.rs:4-6`).
 - "Reflections and many lights with rays" is "Not started" (`devlog/roadmap/rendering-backlog.md:224`).
 
@@ -297,7 +300,7 @@ neither, so the size of a scene is bounded by GPU memory (inference).
 | Option | Prerequisites | Risks |
 |---|---|---|
 | 1. Cluster LOD hierarchy with streaming, drawn through indirect draws | GPU-driven culling ([above](#gpu-driven-rendering)); an existing builder ([Kapoulkine 2025](record-sources.md#kapoulkine2025)); runs on WebGPU | pool sizes and the error metric drive streaming ([Kapoulkine 2026](record-sources.md#kapoulkine2026)) |
-| 2. Option 1 with a compute rasterizer or mesh shaders on native | 64-bit atomics or mesh shaders | not on Apple7-class GPUs; experimental API |
+| 2. Option 1 with a compute rasterizer or mesh shaders on native | 64-bit atomics or mesh shaders | 64-bit atomics are not on Apple7-class GPUs ([table](#api-features-in-wgpu-and-webgpu)); mesh shaders are an experimental API |
 | 3. Software virtual texturing | indirection texture, page cache, feedback readback; core WebGPU only (inference of the research) | 2–3 frames of latency ([Etienne 2023](record-sources.md#etienne2023)); filtering across page borders is not covered by the sources read |
 
 The maintainer decides.

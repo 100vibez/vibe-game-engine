@@ -73,7 +73,7 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 
 ### Tests and measured costs
 
-- Five tests in `crates/vibe-engine/tests/render_features/temporal.rs:59-220`, among them
+- Eight tests in `crates/vibe-engine/tests/render_features/temporal.rs:59-299`, among them
   `req_rnd_021_taa_mixes_light_before_bloom_and_tone_mapping`;
   `what_is_seen_through_a_moving_hole_does_not_smear` (`…/render_features/changes.rs:210`);
   `req_rnd_021_a_still_picture_is_close_to_16_samples` (`tools/reference/src/still.rs:177`).
@@ -88,7 +88,7 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 - No depth test for disocclusion, no reactive mask, no sharpening, no upscaling
   (`shaders/temporal.wgsl:126-195`). Transparent objects have no motion of their own
   (`docs/rendering/post-processing.md:132`). Fine-detail flicker is not measured (REQ-RND-021).
-- `devlog/research/study-temporal-upscaling.md:14` gives an older falloff than the code's 3.0, and
+- `devlog/research/study-temporal-upscaling.md:15` gives an older falloff than the code's 3.0, and
   `docs/rendering/design.md:318` says TAA "can also scale a smaller image up"; it cannot.
 
 ### Research
@@ -301,8 +301,8 @@ Any debug view sets the intensity to 0 (`pipeline_builder/features.rs:181-186`).
 
 ### Inputs, outputs and limits
 
-Reads `display_hdr` and the exposure buffer; writes `bloom` at display size with a linear clamp
-sampler (`pipeline_builder/post.rs:157-171`).
+Reads `display_hdr` and the exposure buffer; writes `bloom` at display size
+(`pipeline_builder/post.rs:157-171`) with a linear clamp sampler (`bloom.rs:373-381`).
 
 ### Requirements and decisions
 

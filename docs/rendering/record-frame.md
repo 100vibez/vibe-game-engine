@@ -68,7 +68,7 @@ flowchart LR
 |---|---|
 | A pass whose result nobody uses is left out (`design.md:184`) | `compile` keeps every pass that was added (`graph/compiler.rs:411-519`). Passes are left out only when their feature is not chosen. |
 | Textures not needed at the same time are used again (`design.md:185`) | Lifetimes are recorded (`graph/compiler.rs:454-475`), but allocation is "simple 1:1 mapping for now" (`graph/compiler.rs:477`). Every transient gets its own texture. |
-| A resize does not create passes or pipelines again (`design.md:187`) | Nodes are keyed on the sizes (`pipeline_builder/frame.rs:75-112`), so a resize makes most of them again. |
+| A resize does not create passes or pipelines again (`design.md:188`) | Nodes are keyed on the sizes (`pipeline_builder/frame.rs:75-112`), so a resize makes most of them again. |
 
 The [architecture page](record-architecture.md#render-graphs) compares this with current work on
 render graphs.
@@ -122,10 +122,12 @@ shadows local_shadows indirect_light air_volume gbuffer motion_vectors hiz_gener
 ssao skybox opaque ssr transparent taa scale exposure bloom tonemap
 ```
 
-Two more tests pin the default deferred frame (`air_volume gbuffer skybox opaque transparent
-tonemap`, `pipeline_builder.rs:246-263`) and the 2D frame (`background tonemap`,
-`pipeline_builder/background.rs:99-110`). The orders of the forward frame and of a new project below
-follow from the code; no test pins them.
+A second test pins the 2D frame (`background tonemap`) and the default frame without a surface
+(`air_volume background transparent tonemap`, `pipeline_builder/background.rs:99-110`). For the
+default deferred frame a test checks only that it has six passes; its comment names them as the
+air, the G-buffer, the sky, the light of the surfaces, transparent objects and tone mapping
+(`pipeline_builder.rs:246-263`). The orders of the default deferred frame, the forward frame and a
+new project below follow from the code; no test pins them.
 
 ## Diagrams
 
