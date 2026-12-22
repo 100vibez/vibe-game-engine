@@ -290,7 +290,7 @@ The maintainer decides.
   in neither `wgpu` nor WebGPU ([wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026),
   [gpuweb 2026e](record-sources-e-l.md#gpuweb2026e)).
 - **Gaussian splats.** Since 2023 a scene captured in photos can be 1–5 million anisotropic 3D
-  Gaussians, sorted per tile and alpha-blended: 134–197 fps on an A6000 and 270–734 MB (means per data set),
+  Gaussians, sorted per tile and alpha-blended: 134–154 fps on an A6000 and 411–734 MB after 30K iterations (means per data set; 160–197 fps, 270–523 MB after 7K),
   with popping and artefacts where views are sparse ([Kerbl et al. 2023](record-sources-e-l.md#kerbl2023),
   §1, Table 1, §7.4). Light is baked into the colours, with no materials, animation or collision,
   so in this engine splats could only sit beside meshes (inference, from the representation).

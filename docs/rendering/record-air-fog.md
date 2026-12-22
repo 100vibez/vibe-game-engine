@@ -107,7 +107,7 @@ the volume from the camera (`ADR-0072:90`).
 - **State of the art.** Shadowed air is ray marched with jitter and temporal smoothing; with 32
   samples sky and air take 1.0 ms ([Hillaire 2020](record-sources-e-l.md#hillaire2020), section 7).
   Masks that are blue noise in space and time cut the error of a stochastic march through a cloud
-  to RMSE 0.16 from 0.25 for 2D blue-noise masks, averaged over 64 frames
+  to RMSE 0.16 from 0.25 for 2D blue-noise masks, with an exponential moving average (α = 0.1) over 64 frames
   ([Wolfe 2022](record-sources-m-z.md#wolfe2022), Figure 1); at one sample per pixel they converge
   better than white noise only for pixels that do not move (section 1).
 - **Gap to 2027–2030.** Shadowed air for shafts and interiors, and one representation of

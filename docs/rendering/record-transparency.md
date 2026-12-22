@@ -147,7 +147,7 @@ determined.
     in that talk, took ~530 MB (monochrome) to ~754 MB (RGB) at 4K and more than 2.5× the cost
     without OIT (pp.24-25).
   - *Older lines.* Basic stochastic transparency needs about 64 samples per pixel ("seems like a
-    minimum"); with alpha correction, 8 samples look "pleasant and undistracting" in detailed scenes
+    minimum"); with depth-based stochastic transparency, 8 samples look "pleasant and undistracting" in detailed scenes
     ([Enderton 2010](record-sources-e-l.md#enderton2010) §4). Hashed alpha adds "0.1 to 0.3 ms per
     frame" at 1920×1080 for scenes with typical numbers of alpha-mapped fragments, on a GTX 1080
     ([Wyman 2017](record-sources-m-z.md#wyman2017) §8, Table 1). Per-pixel linked lists are

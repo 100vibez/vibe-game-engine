@@ -181,7 +181,7 @@ No measurement was found.
      resolutions [Intel 2018](record-sources-e-l.md#intel2018); storage writes to `bgra8unorm` need an
      optional WebGPU feature [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026), and Intel has
      discontinued it [Intel 2026](record-sources-e-l.md#intel2026-cmaa2).
-  3. SMAA 1x as a quality option, about 2–3× the cost of FXAA [Intel 2018](record-sources-e-l.md#intel2018).
+  3. SMAA 1x as a quality option, about 3× the cost of FXAA on average (2–4× by content) [Intel 2018](record-sources-e-l.md#intel2018).
   4. MSAA ×4 plus a morphological pass for forward content.
 
   The maintainer decides.

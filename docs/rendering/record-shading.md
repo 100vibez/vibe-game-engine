@@ -327,7 +327,7 @@ texture, normal scale, emission, cutoff, transparency, `normal_maps_follow_the_g
     material and their mips into features read by a small network per material: 16 times the
     texels of BC at similar size (Fig. 1: 4096² in 3.8 MB against BC at 1024² in 5.3 MB). A 4K
     full-screen quad costs 1.15 to 1.92 ms with it, against 0.49 ms with trilinear BC7, on an
-    RTX 4090 (Table 4). Its trilinear filter is 8 times slower than its stochastic one, it always
+    RTX 4090 (Table 4). Its trilinear filter is 8 times slower than its stochastic one (§6.5.2), it always
     decodes every channel, and anisotropic filtering in software would be "prohibitively expensive"
     (§7.2) [Vaidyanathan 2023](record-sources-m-z.md#vaidyanathan2023). Stochastic texture filtering
     (2023) picks one texel by its filter weight and filters after lighting, which is more correct for
