@@ -17,7 +17,7 @@ use vibe_engine::scene::{
     SceneError, SceneSources,
 };
 
-use crate::both_ways::{engine_writers, id_of, text, Writer};
+use crate::both_ways::{engine_writers, id_of, Writer};
 
 pub const BRANCH: &str = "props/branch.vscene";
 pub const TREE: &str = "props/tree.vscene";
@@ -85,10 +85,10 @@ fn door(world: &World, entity: Entity) -> Option<Value> {
 /// The writers for the registry of [`registry`].
 pub fn writers() -> Vec<(&'static str, Writer)> {
     let mut writers = engine_writers();
-    writers.push(("Health", text::<Health>));
-    writers.push(("Door", door));
-    writers.push(("Label", text::<Label>));
-    writers.push(("Speed", speed));
+    writers.push(("Health", Writer::text::<Health>()));
+    writers.push(("Door", Writer::of::<Door>(door)));
+    writers.push(("Label", Writer::text::<Label>()));
+    writers.push(("Speed", Writer::of::<Speed>(speed)));
     writers
 }
 

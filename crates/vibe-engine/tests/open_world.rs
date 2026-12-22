@@ -10,7 +10,7 @@ use std::io::Cursor;
 use std::path::Path;
 use std::sync::{Mutex, Once};
 
-use both_ways::{by_id, engine_writers, text};
+use both_ways::{by_id, engine_writers, Writer};
 use town_pack::{
     game, game_with, id, load_point, loaded, names, open, registry, run, sources, town, worlds,
     Door, Pack, DISTANCES, HOUSE_CELL, MENU, MILL_CELL, TOWN, TREE_CELL,
@@ -213,7 +213,7 @@ fn req_scene_037_a_cell_that_cannot_be_read_is_failed_and_the_world_stays_open()
 #[test]
 fn req_scene_037_with_every_cell_loaded_the_world_is_the_text_scene() {
     let mut writers = engine_writers();
-    writers.push(("Door", text::<Door>));
+    writers.push(("Door", Writer::text::<Door>()));
     let mut whole = World::new();
     whole.insert_resource(sources(vec![]));
     let spawned = SceneSpawner::spawn_with(&mut whole, &town(), &registry());
