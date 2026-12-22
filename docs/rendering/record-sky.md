@@ -133,7 +133,7 @@ has no air and no sun disc (`crates/vibe-engine/src/render/state/sky.rs:164-178`
 - **State of the art.** [Hillaire 2020](record-sources.md#hillaire2020) updates its four tables in
   0.31 ms at 1280×720 on a GTX 1080, against 250 ms for the 2008 tables with their published code.
   No successor was found in 2022-2026 venues, and the Advances programmes of 2022-2026 hold no
-  sky-atmosphere talk ([Advances](record-sources.md#advances)). Mie theory gives the medium's phase
+  sky-atmosphere talk ([Advances course pages](record-sources.md#advances-course-pages)). Mie theory gives the medium's phase
   functions and coefficients at unchanged run-time cost, so far on the 2008 model
   ([Schneegans 2024](record-sources.md#schneegans2024)). A wide-spectrum fitted sky takes 550 MB at
   ground level, an offline reference (inference) ([Vévoda 2022](record-sources.md#vevoda2022)).
@@ -279,7 +279,7 @@ Occlusion maps and SSAO dim this light; shadow maps do not (`docs/rendering/ibl.
 
 - **Technique and its age.** The split sum: prefiltered cube mips times a BRDF table in two 16-bit
   channels, under N = V = R, which "means we don't get lengthy reflections at grazing angles"
-  ([Karis 2013](record-sources.md#karis2013)). The repo also cites Křivánek and Colbert 2008
+  ([Karis 2013](record-sources.md#karis2013-course-notes)). The repo also cites Křivánek and Colbert 2008
   (`shaders/cube_filter.wgsl:5-8`), not read for this record.
 - **State of the art.** A two-pass filter with precomputed sample tables filters a 128² cube in 0.16
   to 0.73 ms on a GTX 980 ([Manson 2016](record-sources.md#manson2016)); no 2022-2026 replacement was
@@ -302,9 +302,9 @@ Occlusion maps and SSAO dim this light; shadow maps do not (`docs/rendering/ibl.
   3. Sky occlusion: cones from SSAO ([Roughton 2024b](record-sources.md#roughton2024b)), and
      ray-queried visibility on native back ends. Ray queries are experimental and native-only in
      wgpu; the changelog records Metal support from v29.0.0, the feature's documentation lists
-     Vulkan only ([wgpu 2026](record-sources.md#wgpu2026),
-     [wgpu-types 2026](record-sources.md#wgputypes2026)); WebGPU lists no ray-tracing feature
-     ([WebGPU](record-sources.md#webgpu)). Not tested on the M5.
+     Vulkan only ([wgpu changelog 2026](record-sources.md#wgpu-changelog-2026),
+     [wgpu features.rs 2026](record-sources.md#wgpu-types-features-rs-2026)); WebGPU lists no ray-tracing feature
+     ([WebGPU ED 2026](record-sources.md#webgpu-ed-2026)). Not tested on the M5.
 
   The maintainer decides.
 

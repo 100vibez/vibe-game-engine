@@ -237,12 +237,12 @@ Pass times do not add up to the cost of the frame
      cost of PCSS grows with the light's size (inference).
   2. *Virtual clipmap with pages in a shared pool* [Sakmary 2025](record-sources.md#sakmary2025).
      Needs compute, indirect draws and page tables in software, as wgpu has no sparse textures and
-     no `MULTI_DRAW_INDIRECT_COUNT` on Metal [gfx-rs 2026b](record-sources.md#gfxrs2026b). Risk:
+     no `MULTI_DRAW_INDIRECT_COUNT` on Metal [wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026). Risk:
      complexity, and spikes of page drawing when the camera or the sun moves fast.
   3. *Ray-traced sun near the camera, maps further out*, as in the 2016 hybrid
      [Story 2016](record-sources.md#story2016). Needs `EXPERIMENTAL_RAY_QUERY`, whose docs name
-     Vulkan [gfx-rs 2026b](record-sources.md#gfxrs2026b) (the [architecture page](record-architecture.md)
-     covers Metal), and a denoiser. WebGPU has no ray queries [W3C 2026](record-sources.md#w3c2026).
+     Vulkan [wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026) (the [architecture page](record-architecture.md)
+     covers Metal), and a denoiser. WebGPU has no ray queries [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
      Risk: BVH cost for animated content [Narkowicz 2025](record-sources.md#narkowicz2025).
   4. *Moment maps for wide soft filtering* [Peters 2015](record-sources.md#peters2015). Needs a
      colour target instead of depth, and a blur pass. Risk: light leaks over short ranges.
@@ -367,7 +367,7 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
      compute and a denoiser or TAA that tolerates noise. Risk: noise and lag.
   4. *Ray-traced lamp shadows* [Narkowicz 2025](record-sources.md#narkowicz2025),
      [Jimenez 2023](record-sources.md#jimenez2023). Needs ray queries and acceleration structures
-     for animated meshes. Risk: no WebGPU path [W3C 2026](record-sources.md#w3c2026).
+     for animated meshes. Risk: no WebGPU path [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
 
   The maintainer decides.
 
@@ -461,7 +461,7 @@ refuses them in a frame without 3D objects (`docs/requirements/rendering/REQ-RND
     [Sony 2023](record-sources.md#sony2023).
   - Robust marching. Occlusion counts only where the ray is below both point-sampled and bilinear
     depth, against false shadows from stacks of small objects and at edges
-    [Stachowiak 2023](record-sources.md#stachowiak2023).
+    [Stachowiak 2023](record-sources.md#stachowiak2023-raymarch).
   - Screen traces as the first part of ray-traced shadows. A short, pixel-accurate hierarchical
     trace with a low thickness, then a world ray from where it stopped; 0.47 ms at 1080p on a
     PlayStation 5 [Narkowicz 2025](record-sources.md#narkowicz2025).
@@ -472,7 +472,7 @@ refuses them in a frame without 3D objects (`docs/requirements/rendering/REQ-RND
   detail to important lamps too; the engine reads the nearest texel and shadows the sun only
   (inference). Its cost is unknown, where the 2023 talk reports a fraction of a millisecond.
 - **Directions.**
-  1. *Fix the current march*: point and bilinear depth [Stachowiak 2023](record-sources.md#stachowiak2023),
+  1. *Fix the current march*: point and bilinear depth [Stachowiak 2023](record-sources.md#stachowiak2023-raymarch),
      fading of the last samples [Sony 2023](record-sources.md#sony2023), jitter resolved by TAA
      (inference), the pyramid for longer rays, and selected lamps. Needs only WebGPU core. Risk:
      cost per light and per lit pixel.
@@ -482,7 +482,7 @@ refuses them in a frame without 3D objects (`docs/requirements/rendering/REQ-RND
      (inference). Risk: tuning the thickness for orthographic cameras.
   3. *Screen trace plus ray query*, only together with ray-traced shadows
      [Narkowicz 2025](record-sources.md#narkowicz2025). Needs ray queries
-     [gfx-rs 2026b](record-sources.md#gfxrs2026b). Risk: none in WebGPU
-     [W3C 2026](record-sources.md#w3c2026).
+     [wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026). Risk: none in WebGPU
+     [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
 
   The maintainer decides.

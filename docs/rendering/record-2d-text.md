@@ -136,8 +136,8 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
   No paper was found as their origin; they are practice. The repository states no origin.
 - **State of the art.**
   - *Batching.* No 2022-2026 primary source was found. Bindless textures (`TEXTURE_BINDING_ARRAY`)
-    are native only in wgpu and absent from WebGPU ([wgpu 2026](record-sources.md#wgpu2026),
-    [WebGPU 2026](record-sources.md#webgpu2026); see
+    are native only in wgpu and absent from WebGPU ([wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026),
+    [WebGPU ED 2026](record-sources.md#webgpu-ed-2026); see
     [the API table](record-architecture.md#api-features-in-wgpu-and-webgpu)), so a path for the web
     batches with atlases, arrays or a fixed set of textures, as the limit of eight does (inference).
   - *Pixel-art scaling.* Sharp bilinear ([rsn8887](record-sources.md#rsn8887)) scales by a whole
@@ -166,7 +166,7 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
      in the 3D lighting (inference). Assets need normal maps, painted or generated.
   3. *2D global light with radiance cascades or the holographic form.* A compute pass over an image
      of emitters and occluders; compute and read-write storage textures are core WebGPU
-     ([WebGPU 2026](record-sources.md#webgpu2026)). Risks: artefacts with very small lights
+     ([WebGPU ED 2026](record-sources.md#webgpu-ed-2026)). Risks: artefacts with very small lights
      ([Freeman 2025](record-sources.md#freeman2025) §5), tuning, a fixed cost in an empty scene.
   4. *Batching.* Keep eight textures per call for WebGPU, add a binding-array path on native
      backends, and move sorting to the GPU if the CPU cost becomes the limit (inference).

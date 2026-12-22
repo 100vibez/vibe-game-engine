@@ -144,7 +144,7 @@ determined.
     frame" on a GTX 1080 ([Wyman 2017](record-sources.md#wyman2017) §7); per-pixel linked lists are
     exact but need a node buffer sized in advance ([Yang 2010](record-sources.md#yang2010) §3).
     k-buffers need raster-ordered views, which neither wgpu nor WebGPU has
-    ([wgpu 2026](record-sources.md#wgpu2026), [WebGPU 2026](record-sources.md#webgpu2026); inference
+    ([wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026), [WebGPU ED 2026](record-sources.md#webgpu-ed-2026); inference
     from the absence). A visibility buffer still draws transparency "separately"
     ([Burns 2013](record-sources.md#burns2013) §1). Rough refraction
     ([de Rousiers 2011](record-sources.md#derousiers2011)) runs at ~140 Hz at 512×512 on a GTX 260
@@ -161,7 +161,7 @@ determined.
 - **Directions.**
   1. *Keep sorting; draw coloured glass once with dual-source blending* (`src·1 + dst·src1`), the
      option ADR-0154 set aside. Needs `"dual-source-blending"` in WebGPU and `DUAL_SOURCE_BLENDING`
-     in wgpu ([wgpu 2026](record-sources.md#wgpu2026), [WebGPU 2026](record-sources.md#webgpu2026);
+     in wgpu ([wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026), [WebGPU ED 2026](record-sources.md#webgpu-ed-2026);
      see [the API table](record-architecture.md#api-features-in-wgpu-and-webgpu)). It "doesn't
      support multiple render targets", a conflict for a pass that also writes motion (inference). It
      fixes cost, not order (inference).

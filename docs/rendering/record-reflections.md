@@ -71,7 +71,7 @@ Boxes are axis-aligned; one through a wall shows the next room; far probes get n
 
 - **Technique and its age.** Box-projected cube maps, [Lagarde 2012](record-sources.md#lagarde2012);
   the sphere version, [Bjorke 2004](record-sources.md#bjorke2004); GGX prefiltering with the split
-  sum, [Karis 2013](record-sources.md#karis2013).
+  sum, [Karis 2013](record-sources.md#karis2013-course-notes).
 - **State of the art.** Dominant direction and distance-based roughness, so that probes and screen
   reflections match [Lagarde 2014](record-sources.md#lagarde2014). Normalising probes by irradiance
   [Lazarov 2013](record-sources.md#lazarov2013), per direction
@@ -306,8 +306,9 @@ the pull request" has no number here (`docs/decisions/ADR-0133-reflections-read-
 - **Technique and its age.** Screen-space local reflections, [Sousa 2011](record-sources.md#sousa2011).
   Linear marching with binary refinement is the method [McGuire 2014](record-sources.md#mcguire2014)
   describes and replaces with a DDA. The code cites Uludag 2014 for the cone
-  (`shaders/ssr_resolve.wgsl:89`) and Jimenez 2014 for the filter (`shaders/ssr_scene_mips.wgsl:3-5`);
-  neither was read.
+  (`shaders/ssr_resolve.wgsl:89`) and the 13-sample filter of
+  [Jimenez 2014](record-sources.md#jimenez2014) (`shaders/ssr_scene_mips.wgsl:3-5`). Uludag 2014 was
+  not read; of the Jimenez talk only the author's post was read, not the slides.
 - **State of the art.** Hierarchical min-Z tracing, and stochastic GGX rays with neighbour reuse and
   a temporal filter [Stachowiak 2015](record-sources.md#stachowiak2015). Screen march, then BVH
   rays, probes on a miss: a shipped game, as described in [Leblanc 2025](record-sources.md#leblanc2025),

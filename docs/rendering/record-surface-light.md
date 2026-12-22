@@ -217,7 +217,7 @@ is a thousand unshadowed lamps.
      [Lempiäinen 2025](record-sources.md#lempiainen2025). Needs a deferred shadow pass and a
      denoiser. Risks: noise, ghosting.
   4. Ray-traced stochastic direct light. Ray queries are native only in wgpu and absent from
-     WebGPU [wgpu 2026t](record-sources.md#wgpu2026t), [W3C 2026s](record-sources.md#w3c2026s).
+     WebGPU [wgpu crates 2026](record-sources.md#wgpu-crate-sources-2026), [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
      Risk: no web path, high fixed cost.
 
   The maintainer decides.

@@ -113,16 +113,16 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
   anti-flicker term or sharpening (inference). The survey measured 0.14 ms at 1920×1080 on an RTX
   2080 Ti [Yang 2020](record-sources.md#yang2020) against the engine's 0.51 ms on an RTX 2080 Super;
   the GPUs differ, so this only suggests headroom (inference). `rgba32float` is filterable in WebGPU
-  only with the optional `"float32-filterable"` [W3C 2026a](record-sources.md#w3c2026a). Upscaling:
+  only with the optional `"float32-filterable"` [WebGPU ED 2026](record-sources.md#webgpu-ed-2026). Upscaling:
   see the [architecture page](record-architecture.md#temporal-upscaling-and-frame-generation).
 - **Directions.**
   1. Harden the resolve: depth test, reactive mask from transparent passes, anti-flicker, optional
      sharpening. No new API feature; every change trades ghosting against flicker, so a flicker
      measure comes first.
   2. k-DOP clipping: +60 to +200 µs on a GTX 1080 Ti [Ikkala 2024](record-sources.md#ikkala2024).
-  3. A neural resolve: WebGPU has no cooperative-matrix feature [W3C 2026a](record-sources.md#w3c2026a),
+  3. A neural resolve: WebGPU has no cooperative-matrix feature [WebGPU ED 2026](record-sources.md#webgpu-ed-2026),
      wgpu native added cooperative-matrix operations in v29.0.0 and v30.0.0
-     [gfx-rs 2026a](record-sources.md#gfxrs2026a);
+     [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026);
      cost on the engine's GPUs and training data are open.
   4. Shape the inputs (dilated motion, masks, jitter) so that an upscaler can use them (inference).
 
@@ -194,10 +194,10 @@ The histogram meters light after albedo, so a white wall and a black wall become
   fully 90% grey" gives the same colour.
 - **State of the art.** A shipped game meters mainly illuminance and uses luminance only above a
   threshold, as described in [Patry 2021](record-sources.md#patry2021). The Advances courses of
-  2022–2026 list no talk on exposure or tone mapping [Advances 2026](record-sources.md#advances2026).
+  2022–2026 list no talk on exposure or tone mapping [Advances course pages](record-sources.md#advances-course-pages).
   Subgroups could reduce the atomics: wgpu `Features::SUBGROUP` since v0.20.0
-  [gfx-rs 2026a](record-sources.md#gfxrs2026a), optional `"subgroups"` in WebGPU
-  [W3C 2026b](record-sources.md#w3c2026b); no source read measured the gain.
+  [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026), optional `"subgroups"` in WebGPU
+  [WebGPU CR 2026](record-sources.md#webgpu-cr-2026); no source read measured the gain.
 - **Gap to 2027–2030.** Metering that does not darken scenes of bright albedo is missing (inference).
 - **Directions.**
   1. Meter illuminance, light divided by the G-buffer albedo, with luminance above a threshold
@@ -268,7 +268,7 @@ Halos: "a large bright region is a little brighter along its edges than in its m
   local Laplacian filters avoid them at 4 s per megapixel on 8 cores [Paris 2011](record-sources.md#paris2011).
 - **Gap to 2027–2030.** The engine follows the 2021 design with 15 % instead of 60 % wide share and a
   smaller wide blur, the trade-off behind its halos (inference). No 2022–2026 course talk on local
-  exposure was found [Advances 2026](record-sources.md#advances2026).
+  exposure was found [Advances course pages](record-sources.md#advances-course-pages).
 - **Directions.**
   1. Move share and radius toward the shipped balance; risk: less contrast in the REQ-RND-075 test.
   2. Exposure fusion behind the same interface, on the bloom mip chain (inference); risks: unprofiled
@@ -327,15 +327,15 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
   or absorb energy" [Spencer 1995](record-sources.md#spencer1995). The pyramid without a threshold,
   with an inverse-luma first downsample and a 3 × 3 tent up, is from
   [Jimenez 2014](record-sources.md#jimenez2014), named at `bloom.rs:5-6`; the `1/(1+luma)` weight is
-  from [Karis 2013](record-sources.md#karis2013).
+  from [Karis 2013](record-sources.md#karis2013-tone-mapping).
 - **State of the art.** The newest primary description reproduces the 2014 method with the same taps
   and weights, 5 mips, strength near 0.04 and a lens-dirt mask
   [Christensen 2022](record-sources.md#christensen2022); the Advances courses of 2022–2026 have no
-  bloom talk [Advances 2026](record-sources.md#advances2026). On a tile-based mobile GPU, frames took
+  bloom talk [Advances course pages](record-sources.md#advances-course-pages). On a tile-based mobile GPU, frames took
   10.29 ms with a mip-based bloom and 21.59 ms with a compute bloom
   [Tarigan 2026](record-sources.md#tarigan2026); a dual filter used 7 % of the bandwidth of a plain
   blur [Bjørge 2015](record-sources.md#bjorge2015). One compute pass makes "up to 12 MIP levels"
-  [AMD 2025b](record-sources.md#amd2025b). FFT glare with an aperture-derived kernel
+  [AMD 2025, SPD](record-sources.md#amd2025-spd). FFT glare with an aperture-derived kernel
   [Ritschel 2009](record-sources.md#ritschel2009) has no 2022–2026 timings read. Lens-flare ghosts
   cost 0.72 to 22.30 ms for one light on an RTX 3060 at 1920×1080
   [Bodonyi 2023](record-sources.md#bodonyi2023); a 2025 thesis lists this line
@@ -345,7 +345,7 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
   uses texture coordinates (inference from comparing the two).
 - **Directions.**
   1. Keep the pyramid, fix the comment, measure on the M5; a single-pass downsample needs write-only
-     `rgba16float` storage, core in WebGPU [W3C 2026b](record-sources.md#w3c2026b), but a compute
+     `rgba16float` storage, core in WebGPU [WebGPU CR 2026](record-sources.md#webgpu-cr-2026), but a compute
      bloom was slower on a tile-based GPU.
   2. Weight the levels as a sum of Gaussians toward a measured spread function; energy stays if the
      weights sum to 1; no diffraction spikes.

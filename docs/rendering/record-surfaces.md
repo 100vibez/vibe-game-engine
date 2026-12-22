@@ -117,7 +117,7 @@ pointers (inference). `pbr/mod.rs:10`, `:21` name "GPU-driven indirect rendering
   1. Two-phase occlusion culling of chunks: draw what was visible last frame, rebuild the pyramid,
      test the rest, draw what was missed [Haar and Aaltonen 2015](record-sources.md#haar2015).
      Needs indirect draws, and "indirect-first-instance" for a non-zero first instance
-     [W3C 2026s](record-sources.md#w3c2026s). Risks: a GPU-written instance list per batch
+     [WebGPU ED 2026](record-sources.md#webgpu-ed-2026). Risks: a GPU-written instance list per batch
      (inference); a frame of delay for newly seen chunks.
   2. For tile-based GPUs, occlusion tests inside one pass: a small occluder depth and bounding boxes
      whose fragments set a bit, then compacted indirect draws; splitting a pass costs a depth round
@@ -282,14 +282,14 @@ One shading model. Material occlusion shares a target with emission. `oct_encode
     [Khronos 2026s](record-sources.md#khronos2026s), [Khronos 2026t](record-sources.md#khronos2026t);
     an experimental 16-byte pixel local storage in one WebGPU implementation
     [Dawn 2026](record-sources.md#dawn2026). WebGPU and wgpu 31 have nothing of the kind
-    [W3C 2026s](record-sources.md#w3c2026s), [wgpu 2026s](record-sources.md#wgpu2026s). On a
+    [WebGPU ED 2026](record-sources.md#webgpu-ed-2026), [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026). On a
     headset, "Full screen 8 byte in 4 byte out passes cost almost 1 ms"
     [da Silva 2026](record-sources.md#dasilva2026).
 - **Gap to 2027–2030.** 28 bytes per pixel against 12 in the 2024 layout, about 58 MB written and
   read at 1920×1080 (inference). One shading model, no ID, no on-chip path on WebGPU.
 - **Directions.**
   1. A slimmer portable layout: one oct normal in 10:10 (core WebGPU) or 16:16 bits (needs
-     "texture-formats-tier1" [W3C 2026s](record-sources.md#w3c2026s)), with shading-model and
+     "texture-formats-tier1" [WebGPU ED 2026](record-sources.md#webgpu-ed-2026)), with shading-model and
      material IDs. Risks: artefacts in mirror reflections at low precision
      [Cigolle et al. 2014](record-sources.md#cigolle2014); new limits for the 0.002 test.
   2. Material IDs with material fetch in the light pass, which overlaps
@@ -353,7 +353,7 @@ Transparent objects get no motion. `linearize_depth` is not called (inference fr
   the engine uses this split (inference).
 - **State of the art.** Vendor upscalers take RG32 or RG16 float vectors and call poor ones "the
   most common cause of visual artifacts"; one asks for "at least 16 jitter phases (32 or more is
-  preferred)" [NVIDIA 2026s](record-sources.md#nvidia2026s). Another wants "all opaque, alpha-tested
+  preferred)" [NVIDIA 2026d](record-sources.md#nvidia2026d). Another wants "all opaque, alpha-tested
   and alpha-blended objects" to write vectors and takes reactive and transparency masks
   [AMD 2026t](record-sources.md#amd2026t); a third takes R16G16_FLOAT without jitter
   [Intel 2026s](record-sources.md#intel2026s). 3× upscaling is "the direction games are moving"
@@ -363,12 +363,12 @@ Transparent objects get no motion. `linearize_depth` is not called (inference fr
   standard depth. In UV units Rg16Float steps 0.94 pixels at 1920 for motion over half the screen,
   and at most 0.015 pixels below 1/64 of the screen; Rg32Float takes about 16.6 MB at 1080p against 8.3 MB
   (inference, by arithmetic). Storage writes of rg16float need "texture-formats-tier1"
-  [W3C 2026s](record-sources.md#w3c2026s), not exposed by wgpu 31
-  [wgpu 2026t](record-sources.md#wgpu2026t), likely why the engine uses Rg32Float (inference).
+  [WebGPU ED 2026](record-sources.md#webgpu-ed-2026), not exposed by wgpu 31
+  [wgpu crates 2026](record-sources.md#wgpu-crate-sources-2026), likely why the engine uses Rg32Float (inference).
 - **Directions.**
   1. Object velocity as an Rg16Float target of the G-buffer pass (core WebGPU); the table holds
      `previous_model`. Risks: another target within WebGPU's default of 32 colour bytes per sample
-     [W3C 2026s](record-sources.md#w3c2026s); forward lighting needs its own path.
+     [WebGPU ED 2026](record-sources.md#webgpu-ed-2026); forward lighting needs its own path.
   2. Keep both passes; add Rg16Float where available, vectors for transparent objects and a
      reactive mask. Risk: two code paths.
   3. Ready the inputs for upscalers: reversed depth, 32 or more phases, dilation by nearest depth
@@ -442,8 +442,8 @@ Outside Sponza it is one of the three slowest passes, "each about 1 ms" (same, `
   the oversized dispatch are likely causes (inference, not measured). No farthest-depth pyramid.
 - **Directions.**
   1. Fix it: no scratch copy, dispatch sized to the destination, conservative odd sizes; or one
-     dispatch for all levels. R32Float storage is core WebGPU [W3C 2026s](record-sources.md#w3c2026s);
-     one dispatch needs coherent storage, native only in wgpu [wgpu 2026t](record-sources.md#wgpu2026t).
+     dispatch for all levels. R32Float storage is core WebGPU [WebGPU ED 2026](record-sources.md#webgpu-ed-2026);
+     one dispatch needs coherent storage, native only in wgpu [wgpu crates 2026](record-sources.md#wgpu-crate-sources-2026).
      Risk: low.
   2. Also keep the farthest depth, in the same pass, for the culling directions above (inference).
 

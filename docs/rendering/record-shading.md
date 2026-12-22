@@ -333,13 +333,13 @@ texture, normal scale, emission, cutoff, transparency, `normal_maps_follow_the_g
      the size of the G-buffer (inference).
   2. *A slab model shaped like OpenPBR*: base, coat, fuzz, thin film, EON, F82-tint. Needs several
      tables and a feature mask. Binding arrays would ease many textures; wgpu has them
-     [gfx-rs 2026a](record-sources.md#gfxrs2026a), WebGPU lists no such feature
-     [W3C 2026](record-sources.md#w3c2026). Risk: a deferred G-buffer must carry layer data.
+     [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026), WebGPU lists no such feature
+     [WebGPU ED 2026](record-sources.md#webgpu-ed-2026). Risk: a deferred G-buffer must carry layer data.
   3. *Statistical layering* for correct coat darkening
      [de Dinechin 2022](record-sources.md#dedinechin2022). Risk: tables and fitting; little used in
      standards (inference).
   4. *Neural materials, as research only.* WebGPU lists `subgroups` and `shader-f16` but no matrix
-     feature [W3C 2026](record-sources.md#w3c2026). Risk: high; training and tools.
+     feature [WebGPU ED 2026](record-sources.md#webgpu-ed-2026). Risk: high; training and tools.
 
   The maintainer decides.
 
@@ -406,7 +406,7 @@ with them (inference from `brdf_lut/tests.rs:1-134`). **Measured.** No measureme
   [Zeltner 2022](record-sources.md#zeltner2022), isotropic LTC in 64×64 tables
   [KT 2022](record-sources.md#kt2022). Sampling GGX for building them got faster: +7.58% and +3.28%
   in two path-traced tests [Dupuy 2023](record-sources.md#dupuy2023), and a bounded form in "only
-  five lines of code" [Tokuyoshi 2024](record-sources.md#tokuyoshi2024).
+  five lines of code" [Tokuyoshi 2024](record-sources.md#tokuyoshi2024-bounded-vndf).
 - **Gap to 2027–2030.** The table has 64 times the entries the sources call enough for the albedo;
   whether the sky's split sum needs more is not measured (inference). More lobes will need more
   channels or tables (inference).

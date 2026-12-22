@@ -123,8 +123,9 @@ GPU tests in `crates/vibe-engine/tests/render_features/`, such as
 - **Technique and its age.** Dynamic diffuse global illumination (DDGI): octahedral irradiance and
   distance maps per probe, updated by rays, read with a Chebyshev test,
   [Majercik 2019](record-sources.md#majercik2019); production extensions in
-  [Majercik 2021](record-sources.md#majercik2021). The code also cites Cigolle et al. 2014 and Wald
-  2007 (`shaders/octahedral.wgsl:3`, `gi/bvh.rs:113-114`); neither was read.
+  [Majercik 2021](record-sources.md#majercik2021). The code also cites
+  [Cigolle et al. 2014](record-sources.md#cigolle2014) (read for the surfaces page) and Wald 2007
+  (`shaders/octahedral.wgsl:3`, `gi/bvh.rs:113-114`); Wald 2007 was not read.
 - **State of the art.**
   - Adaptive hysteresis, probe states with sleeping (30–50% gain) and scrolling volumes
     [Majercik 2021](record-sources.md#majercik2021); ray budgets apart from probe count
@@ -146,9 +147,9 @@ GPU tests in `crates/vibe-engine/tests/render_features/`, such as
   - Rays: the engine's study finds hardware rays 4.5–5.7 times as fast as its software BVH for
     bounces (`devlog/measurements/2026-12-rtx-2080-super-rays/README.md:10`). In wgpu, ray queries
     are experimental and native only; the changelog records Metal since v29.0.0, while the feature
-    documentation lists Vulkan only [gfx-rs 2026a](record-sources.md#gfxrs2026a),
-    [gfx-rs 2026b](record-sources.md#gfxrs2026b). Browser WebGPU has no ray queries
-    [W3C 2026](record-sources.md#w3c2026).
+    documentation lists Vulkan only [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026),
+    [wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026). Browser WebGPU has no ray queries
+    [WebGPU CR 2026](record-sources.md#webgpu-cr-2026).
 - **Gap to 2027–2030.** The sources have adaptive hysteresis, ray budgets, cascades of 10k–100k
   probes and moving objects in the ray scene; the engine has none, and its probes are its only
   diffuse indirect light, where shipped systems use them as a fallback (inference).
