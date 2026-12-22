@@ -33,29 +33,35 @@ impl Stars {
     pub(super) fn draw(&self, world: &mut World, bowl: &Bowl, plane: Receiver, shadow: &Shadow) {
         let at = bowl.position();
         for &(dir, e) in &self.dots {
-            let mut distance = 5.0_f32;
-            if bowl.aperture() < 0.5 {
-                for inv in &self.surfaces {
-                    if let Some(t) = box_hit(inv.transform_point3(at), inv.transform_vector3(dir)) {
-                        distance = distance.min(t);
-                    }
-                }
-                let t = (plane.origin.y - at.y) / dir.y;
-                if t > 0.0
-                    && t < distance
-                    && shadow
-                        .surfaces()
-                        .any(|p| p.contains(plane.local(at + dir * t)))
-                {
-                    distance = t;
-                }
-            }
+            let distance = if bowl.aperture() < 0.5 {
+                self.hit_distance(at, dir, plane, shadow)
+            } else {
+                5.0
+            };
             let mut dot = world.get_mut::<Transform>(e).expect("star dot");
             dot.position = if distance < 5.0 {
                 at + dir * (distance - 0.017)
             } else {
                 Vec3::Y * -100.0
             };
+        }
+    }
+    fn hit_distance(&self, at: Vec3, dir: Vec3, plane: Receiver, shadow: &Shadow) -> f32 {
+        let stone = self
+            .surfaces
+            .iter()
+            .filter_map(|inv| box_hit(inv.transform_point3(at), inv.transform_vector3(dir)))
+            .fold(5.0, f32::min);
+        let t = (plane.origin.y - at.y) / dir.y;
+        if t > 0.0
+            && t < stone
+            && shadow
+                .surfaces()
+                .any(|p| p.contains(plane.local(at + dir * t)))
+        {
+            t
+        } else {
+            stone
         }
     }
 }

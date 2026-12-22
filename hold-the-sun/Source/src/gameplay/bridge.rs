@@ -36,21 +36,7 @@ impl Bridge {
         for (path, firm) in &next {
             if *firm {
                 self.rim(world, plane, path);
-                let normal = plane.across.cross(plane.along);
-                let points = path
-                    .0
-                    .iter()
-                    .flat_map(|&p| {
-                        let v = plane.world(p);
-                        [v, v - normal * 0.09]
-                    })
-                    .collect();
-                self.entities.push(world.spawn((
-                    Transform::default(),
-                    GlobalTransform::default(),
-                    RigidBodyType::Static,
-                    Collider::new(ColliderShape::ConvexHull { points }),
-                )));
+                self.entities.push(spawn_support(world, plane, path));
             }
             self.draw(world, plane, path, *firm);
         }
@@ -117,6 +103,24 @@ impl Bridge {
             )));
         }
     }
+}
+
+fn spawn_support(world: &mut World, plane: Receiver, path: &Path) -> Entity {
+    let normal = plane.across.cross(plane.along);
+    let points = path
+        .0
+        .iter()
+        .flat_map(|&p| {
+            let v = plane.world(p);
+            [v, v - normal * 0.09]
+        })
+        .collect();
+    world.spawn((
+        Transform::default(),
+        GlobalTransform::default(),
+        RigidBodyType::Static,
+        Collider::new(ColliderShape::ConvexHull { points }),
+    ))
 }
 
 fn span(path: &Path, y: f32) -> Option<(f32, f32)> {
