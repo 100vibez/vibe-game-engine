@@ -1,8 +1,6 @@
 //! The far end closes when it lands. A stroke travels down the edges on arrival or capture.
 use crate::projection::{Path, Receiver};
-use vibe_engine::prelude::{
-    Entity, GlobalTransform, Material, Mesh, Quat, Transform, Vec2, Vec3, World,
-};
+use vibe_engine::prelude::{Entity, GlobalTransform, Sprite, Transform, Vec2, Vec3, World};
 
 #[derive(Default)]
 pub(super) struct Outline {
@@ -53,18 +51,14 @@ impl Outline {
         }
         let steps = (length / 0.4).ceil() as usize;
         let delta = plane.world(b) - plane.world(a);
-        let rot = Quat::from_rotation_arc(Vec3::Z, delta.normalize());
+        let rot = super::footfalls::pictures::stroke(delta);
         for i in 0..steps {
             let mid = a.lerp(b, (i as f32 + 0.5) / steps as f32);
             let t = Transform::from_position(plane.world(mid) + Vec3::Y * 0.012)
                 .with_rotation(rot)
-                .with_scale(Vec3::new(0.018, 0.012, length / steps as f32));
-            let mat = Material {
-                emissive: Vec3::new(1.0, 0.34, 0.11),
-                base_color: Vec3::splat(0.02).extend(1.0),
-                ..Default::default()
-            };
-            let entity = world.spawn((t, GlobalTransform::from(t), Mesh::cube(), mat));
+                .with_scale(Vec3::new(0.018, length / steps as f32, 1.0));
+            let stripe = super::footfalls::pictures::sprite(56).with_pixels_per_unit(160.0);
+            let entity = world.spawn((t, GlobalTransform::from(t), stripe));
             let along = ((mid.y - plane.min.y) / (landing - plane.min.y)).clamp(0.0, 1.08);
             self.segments
                 .push((entity, along, if dim { 0.25 } else { 1.0 }));
@@ -87,12 +81,10 @@ impl Outline {
             };
             let firm = closed && self.elapsed * 4.0 >= along;
             let mut t = world.get_mut::<Transform>(entity).expect("edge");
-            t.scale.x = if firm { 0.027 } else { 0.014 + 0.002 * wave };
-            world
-                .get_mut::<Material>(entity)
-                .expect("edge")
-                .emissive_intensity =
-                brightness * (if firm { 0.65 } else { 0.48 + 0.08 * wave }) + stroke * 4.0;
+            t.scale.x = 1.55 * if firm { 0.027 } else { 0.014 + 0.002 * wave };
+            let light = brightness * (if firm { 0.65 } else { 0.48 + 0.08 * wave }) + stroke * 4.0;
+            world.get_mut::<Sprite>(entity).expect("edge").color =
+                (Vec3::new(1.0, 0.34, 0.11) * light).extend(1.0).to_array();
         }
     }
 }

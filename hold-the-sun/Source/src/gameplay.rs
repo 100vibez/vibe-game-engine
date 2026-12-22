@@ -14,10 +14,12 @@ use vibe_engine::{
 };
 mod banks;
 mod bridge;
+mod footfalls;
 mod hinge;
 mod hints;
 mod lamp;
 mod outline;
+mod overlook;
 mod stars;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -74,7 +76,7 @@ impl Plugin for FirstMinute {
             intensity: 0.0,
         });
         app.insert_resource(self.0.clone());
-        app.add_system(update);
+        footfalls::install(app);
     }
 }
 
@@ -146,6 +148,7 @@ pub struct Play {
     lamp_shadows: lamp::BowlShadows,
     shadow: Shadow,
     bridge: bridge::Bridge,
+    great_bowl: overlook::GreatBowl,
     stars: stars::Stars,
     yaw: f32,
     pitch: f32,
@@ -170,7 +173,9 @@ impl Play {
             Collider::capsule(0.6, 0.3),
             CharacterController::default(),
             CharacterMotion::default(),
+            vibe_engine::Footsteps::default(),
         ));
+        footfalls::pictures::install(world);
         let stars = stars::Stars::new(world);
         let local = world
             .get::<Transform>(scene.names["Lid hinge"])
@@ -183,6 +188,10 @@ impl Play {
             hints: hints::Hints::spawn(world),
             lamp_shadows: lamp::BowlShadows::from_scene(world, scene.names["Sunlight"]),
             hinge,
+            great_bowl: overlook::GreatBowl::new(
+                world,
+                scene.names.get("Great bowl interior").copied(),
+            ),
             bowl: Bowl::new(scene.wake),
             scene,
             player,
@@ -218,6 +227,10 @@ impl Play {
     pub fn breathe(&mut self, on: bool) {
         self.breathes = on;
     }
+    /// Progress of the outward pulse while it is travelling to the great bowl.
+    pub fn overlook_pulse(&self) -> Option<f32> {
+        self.great_bowl.front()
+    }
     /// World position of the bowl.
     pub fn light(&self) -> Vec3 {
         self.bowl.position()
@@ -243,7 +256,10 @@ impl Play {
         self.draw_bowl(world);
         self.stars
             .draw(world, &self.bowl, self.scene.receiver, &self.shadow);
-        if feet.distance(self.scene.overlook) < 1.4 && self.bowl.is_open() {
+        let here = feet.distance(self.scene.overlook) < 1.4;
+        self.great_bowl
+            .advance(world, here, self.bowl.is_open(), dt);
+        if here && self.bowl.is_open() {
             self.revealed = true;
         }
     }
@@ -406,6 +422,7 @@ impl Play {
         // The breath comes last: at the change of the casters the lamp stays at zero.
         lamp.intensity =
             lamp::output(aperture, 3.5, lamp.intensity) * breath(self.time, self.breathes);
+        lamp.radius = optics.diameter * 0.5;
         lamp.range = 6.0 + 109.0 * aperture;
         lamp.cast_shadows = true;
         let mut sun = world
@@ -446,4 +463,5 @@ fn update(world: &mut World) {
     };
     play.frame(world);
     world.insert_resource(play);
+    footfalls::draw(world);
 }
