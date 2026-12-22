@@ -40,7 +40,6 @@
     "crates/vibe-renderer/src/blit.rs": 1,
     "crates/vibe-renderer/src/bloom.rs": 2,
     "crates/vibe-renderer/src/brdf_lut.rs": 2,
-    "crates/vibe-renderer/src/context.rs": 1,
     "crates/vibe-renderer/src/depth_prepass/hiz.rs": 2,
     "crates/vibe-renderer/src/fxaa.rs": 1,
     "crates/vibe-renderer/src/gi/bvh.rs": 1,
