@@ -31,7 +31,11 @@ fn context(size: (u32, u32), preference: Option<RayPreference>) -> Option<Render
             eprintln!("REQ-RND-027 lamp shadows not run: {reason}");
             None
         }
-        Err(RenderError::RequestAdapterError) if !require_gpu => None,
+        Err(RenderError::RequestAdapterError(wgpu::RequestAdapterError::NotFound { .. }))
+            if !require_gpu =>
+        {
+            None
+        }
         Err(error) => panic!("sized lamp device: {error}"),
     }
 }

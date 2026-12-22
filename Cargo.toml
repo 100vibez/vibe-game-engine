@@ -16,6 +16,7 @@ members = [
     "crates/vibe-editor",
     "crates/integration-tests",
     "demo/game",
+    "hold-the-sun/Source",
     "examples/physics-demo",
     "examples/simple-scene",
     "examples/game-from-scene",
