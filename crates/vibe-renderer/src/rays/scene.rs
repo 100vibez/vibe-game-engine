@@ -136,6 +136,7 @@ impl RayScene {
     }
 
     /// Replace the rigid transforms before recording a consumer's rays in this encoder.
+    /// Submit this encoder before, or with, any later rays that use the new snapshot.
     /// Hardware retains its BLASes. The software scene is static in this implementation.
     /// The caller can retain a bind group from an earlier snapshot until its GPU work completes.
     pub fn move_instances(

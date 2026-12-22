@@ -132,3 +132,61 @@ fn req_rnd_027_auto_selects_checked_backend() {
         device.backend() == RayBackend::Hardware
     );
 }
+
+fn box_coverage(device: &RayDevice) {
+    let mut material = Material::default().with_alpha_cutoff(0.5);
+    material.texture_mapping = crate::TextureMapping::Box;
+    let mut mesh = quad();
+    // Deliberately irrelevant mesh UVs: the box mapping must use metres on the face.
+    for vertex in &mut mesh.vertices {
+        vertex.uv = [0.0, 0.0];
+    }
+    let coverage = Coverage {
+        size: [2, 1],
+        alpha: &[0, 255],
+        filter: wgpu::FilterMode::Nearest,
+        edges: wgpu::AddressMode::MirrorRepeat,
+    };
+    let meshes = [mesh];
+    let instances = [RayInstance::new(
+        0,
+        0,
+        Mat4::from_scale_rotation_translation(
+            Vec3::new(2.0, 1.0, 1.0),
+            Quat::IDENTITY,
+            Vec3::Z * 2.0,
+        ),
+    )];
+    let scene = RayScene::new(
+        device,
+        &meshes,
+        &[RayMaterial::new(&material, Some(coverage))],
+        &instances,
+    )
+    .expect("box cut-out scene");
+    let rays = [-1.75, -1.25, -0.75, -0.25, 0.25, 0.75, 1.25, 1.75]
+        .map(|x| Ray::new(Vec3::new(x, 0.21, 0.0), Vec3::Z, 0.0, 5.0));
+    let accepted = [false, true, true, false, false, true, true, false];
+    for query in [Query::Nearest, Query::Any] {
+        let hits = read(device, &scene, &rays, query);
+        assert_eq!(hits.iter().map(|h| h.found()).collect::<Vec<_>>(), accepted);
+        for (i, hit) in hits.into_iter().enumerate().filter(|(_, h)| h.found()) {
+            let expected = cpu_nearest(rays[i], &meshes, &instances).expect("valid box triangle");
+            compare_hit(hit, expected, i);
+        }
+    }
+}
+
+#[test]
+fn req_rnd_027_software_box_coverage_in_metres_and_mirrored_edges() {
+    if let Some(device) = device(RayPreference::Software) {
+        box_coverage(&device);
+    }
+}
+
+#[test]
+fn req_rnd_027_hardware_box_coverage_in_metres_and_mirrored_edges() {
+    if let Some(device) = device(RayPreference::Hardware) {
+        box_coverage(&device);
+    }
+}

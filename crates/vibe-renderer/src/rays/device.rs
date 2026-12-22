@@ -26,7 +26,10 @@ impl RayDevice {
         let adapter = instance
             .request_adapter(options)
             .await
-            .map_err(|e| RayError::Device(e.to_string()))?;
+            .map_err(|e| match e {
+                wgpu::RequestAdapterError::NotFound { .. } => RayError::NoAdapter(e.to_string()),
+                _ => RayError::Device(e.to_string()),
+            })?;
         if preference == RayPreference::Software {
             let device = base(&adapter, "software forced".into()).await?;
             return Ok((adapter, device));
@@ -40,17 +43,16 @@ impl RayDevice {
             }
         };
         match adapter.request_device(&desc).await {
-            Ok((device, queue)) => {
-                let selected = Self::select(device, queue, preference).await?;
-                if let Some(reason) = selected.software_reason() {
+            Ok((device, queue)) => match Self::select(device, queue, RayPreference::Hardware).await
+            {
+                Ok(selected) => Ok((adapter, selected)),
+                Err(error) if preference == RayPreference::Auto => {
                     // A failed probe may have lost the experimental device. Request an
                     // ordinary device before handing any work to the software backend.
-                    let reason = reason.to_owned();
-                    drop(selected);
-                    return fresh_base(instance, options, reason).await;
+                    fresh_base(instance, options, error.to_string()).await
                 }
-                Ok((adapter, selected))
-            }
+                Err(error) => Err(error),
+            },
             Err(error) if preference == RayPreference::Hardware => {
                 Err(RayError::Hardware(format!("device request: {error}")))
             }

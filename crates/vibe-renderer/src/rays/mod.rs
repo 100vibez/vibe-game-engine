@@ -47,6 +47,10 @@ pub enum RayBackend {
 /// The reasons a ray device, scene, or query could not be made.
 #[derive(Debug, thiserror::Error)]
 pub enum RayError {
+    #[error("no ray device adapter: {0}")]
+    NoAdapter(String),
+    #[error("hardware ray queries unsupported: {0}")]
+    UnsupportedHardware(String),
     #[error("ray device: {0}")]
     Device(String),
     #[error("hardware ray queries unavailable: {0}")]

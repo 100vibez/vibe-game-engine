@@ -28,7 +28,7 @@ pub(super) fn descriptor(adapter: &Adapter) -> Result<DeviceDescriptor<'static>,
         .features()
         .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
     {
-        return Err(RayError::Hardware(format!(
+        return Err(RayError::UnsupportedHardware(format!(
             "{} {:?} adapter does not report ray queries",
             adapter.get_info().name,
             adapter.get_info().backend
@@ -40,11 +40,11 @@ pub(super) fn descriptor(adapter: &Adapter) -> Result<DeviceDescriptor<'static>,
         .required_limits
         .using_minimum_supported_acceleration_structure_values();
     if !desc.required_limits.check_limits(&adapter.limits()) {
-        return Err(RayError::Hardware(
+        return Err(RayError::UnsupportedHardware(
             "adapter lacks the required acceleration structure limits".into(),
         ));
     }
-    // SAFETY: ADR-0170 approves the experimental query feature. Build and query calibrated
+    // SAFETY: The coordinator approved the experimental query feature (proposed ADR-0170). Build and query calibrated
     // structures via the validated wgpu API only, and check its actual results before use.
     // On failure the feature is not used by any renderer consumer. No raw handles or unsafe
     // TLAS builds are used; any upstream driver/API bug found is reported.
@@ -54,7 +54,7 @@ pub(super) fn descriptor(adapter: &Adapter) -> Result<DeviceDescriptor<'static>,
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn descriptor(_adapter: &Adapter) -> Result<DeviceDescriptor<'static>, RayError> {
-    Err(RayError::Hardware(
+    Err(RayError::UnsupportedHardware(
         "ray queries are unavailable on WebGPU".into(),
     ))
 }
@@ -65,7 +65,7 @@ pub(super) async fn check(device: &Device, queue: &Queue) -> Result<(), RayError
         .features()
         .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
     {
-        return Err(RayError::Hardware(
+        return Err(RayError::UnsupportedHardware(
             "device does not have ray queries enabled".into(),
         ));
     }
@@ -86,7 +86,7 @@ pub(super) async fn check(device: &Device, queue: &Queue) -> Result<(), RayError
 
 #[cfg(target_arch = "wasm32")]
 pub(super) async fn check(_device: &Device, _queue: &Queue) -> Result<(), RayError> {
-    Err(RayError::Hardware(
+    Err(RayError::UnsupportedHardware(
         "ray queries are unavailable on WebGPU".into(),
     ))
 }
@@ -283,8 +283,15 @@ pub(super) fn probe(device: &Device, queue: &Queue) -> Result<(), RayError> {
         filter: wgpu::FilterMode::Nearest,
         edges: wgpu::AddressMode::ClampToEdge,
     };
-    let materials = [RayMaterial::new(&material, Some(coverage))];
-    let initial = RayInstance::new(0, 0, Mat4::from_translation(Vec3::Z * 2.0));
+    let opaque = Material::default();
+    let materials = [
+        RayMaterial::new(&material, Some(coverage)),
+        RayMaterial::new(&opaque, None),
+    ];
+    let instances = [
+        RayInstance::new(0, 0, Mat4::from_translation(Vec3::Z * 2.0)),
+        RayInstance::new(0, 1, Mat4::from_translation(Vec3::new(5.0, 0.0, 2.0))),
+    ];
     let mut encoder = device.create_command_encoder(&Default::default());
     let mut scene = RayScene::build(
         device,
@@ -292,27 +299,41 @@ pub(super) fn probe(device: &Device, queue: &Queue) -> Result<(), RayError> {
         RayBackend::Hardware,
         &[probe_mesh()],
         &materials,
-        &[initial],
+        &instances,
     )?;
-    let first = probe_rays(device, queue, encoder, &scene, &[0.25, -0.25, 2.0])?;
+    let first = probe_rays(device, queue, encoder, &scene, &[0.25, -0.25, 2.0, 4.75])?;
     let mut encoder = device.create_command_encoder(&Default::default());
     scene.move_instances(
         device,
         &mut encoder,
-        &[Mat4::from_translation(Vec3::new(3.0, 0.0, 2.0))],
+        &[
+            Mat4::from_translation(Vec3::new(3.0, 0.0, 2.0)),
+            instances[1].transform,
+        ],
     )?;
-    let moved = probe_rays(device, queue, encoder, &scene, &[0.25, 3.25])?;
-    let hit = |h: &super::Hit| {
-        h.found() && h.instance == 0 && h.primitive == 0 && (h.distance - 2.0).abs() < 1e-4
+    let moved = probe_rays(device, queue, encoder, &scene, &[0.25, 3.25, 4.75])?;
+    verify_probe(&first, &moved)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn verify_probe(first: &[super::Hit], moved: &[super::Hit]) -> Result<(), RayError> {
+    let hit = |h: &super::Hit, instance| {
+        h.found()
+            && h.instance == instance
+            && h.material == instance
+            && h.primitive == 0
+            && (h.distance - 2.0).abs() < 1e-4
     };
-    if !hit(&first[0])
+    if !hit(&first[0], 0)
         || first[1].found()
         || first[2].found()
+        || !hit(&first[3], 1)
         || moved[0].found()
-        || !hit(&moved[1])
+        || !hit(&moved[1], 0)
+        || !hit(&moved[2], 1)
     {
         return Err(RayError::Query(format!(
-            "known triangle, hole, miss or move returned wrong answers: {first:?}, {moved:?}"
+            "known cut-out, opaque triangle, hole, miss or move returned wrong answers: {first:?}, {moved:?}"
         )));
     }
     Ok(())

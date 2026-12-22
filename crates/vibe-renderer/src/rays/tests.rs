@@ -14,6 +14,8 @@ fn device(preference: RayPreference) -> Option<RayDevice> {
         power_preference: wgpu::PowerPreference::HighPerformance,
         ..Default::default()
     };
+    let require_hardware = std::env::var_os("VIBE_REQUIRE_RAY_HARDWARE").is_some();
+    let require_gpu = std::env::var_os("VIBE_REQUIRE_GPU").is_some() || require_hardware;
     match pollster::block_on(RayDevice::request(&instance, &options, preference)) {
         Ok((adapter, device)) => {
             eprintln!(
@@ -21,18 +23,29 @@ fn device(preference: RayPreference) -> Option<RayDevice> {
                 device.backend(),
                 adapter.get_info()
             );
+            if preference == RayPreference::Auto {
+                // An advertised feature with sufficient limits must pass the startup check.
+                let available = hardware::descriptor(&adapter).is_ok();
+                assert_eq!(
+                    device.backend() == RayBackend::Hardware,
+                    available,
+                    "{:?}",
+                    device.software_reason()
+                );
+            }
             Some(device)
         }
-        Err(error) => {
-            let required = if preference == RayPreference::Hardware {
-                std::env::var_os("VIBE_REQUIRE_RAY_HARDWARE").is_some()
-            } else {
-                std::env::var_os("VIBE_REQUIRE_GPU").is_some()
-            };
-            assert!(!required, "required {preference:?}: {error}");
+        Err(error @ RayError::NoAdapter(_)) if !require_gpu => {
             eprintln!("REQ-RND-027: {preference:?} not run: {error}");
             None
         }
+        Err(error @ RayError::UnsupportedHardware(_))
+            if preference == RayPreference::Hardware && !require_hardware =>
+        {
+            eprintln!("REQ-RND-027: {preference:?} not run: {error}");
+            None
+        }
+        Err(error) => panic!("required {preference:?}: {error}"),
     }
 }
 
@@ -94,32 +107,45 @@ fn cpu_triangle(ray: Ray, [a, b, c]: [Vec3; 3]) -> Option<(f32, [f32; 2], u32)> 
     Some((t as f32, [u as f32, v as f32], u32::from(den < 0.0)))
 }
 
+fn cpu_hit(
+    ray: Ray,
+    meshes: &[MeshData],
+    instances: &[RayInstance],
+    id: u32,
+    primitive: u32,
+) -> Option<Hit> {
+    let instance = instances.get(id as usize)?;
+    if u32::from(instance.mask) & ray.mask == 0 {
+        return None;
+    }
+    let mesh = &meshes[instance.mesh];
+    let triangle = mesh.indices.as_chunks::<3>().0.get(primitive as usize)?;
+    let corners = triangle.map(|index| {
+        instance
+            .transform
+            .transform_point3(Vec3::from_array(mesh.vertices[index as usize].position))
+    });
+    let (distance, barycentrics, front_face) = cpu_triangle(ray, corners)?;
+    Some(Hit {
+        distance,
+        instance: id,
+        primitive,
+        material: instance.material as u32,
+        barycentrics,
+        front_face,
+        _padding: 0,
+    })
+}
+
 fn cpu_nearest(ray: Ray, meshes: &[MeshData], instances: &[RayInstance]) -> Option<Hit> {
     let mut best: Option<Hit> = None;
     for (i, instance) in instances.iter().enumerate() {
-        if u32::from(instance.mask) & ray.mask == 0 {
-            continue;
-        }
-        let mesh = &meshes[instance.mesh];
-        for (primitive, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-            let corners = [tri[0], tri[1], tri[2]].map(|index| {
-                instance
-                    .transform
-                    .transform_point3(Vec3::from_array(mesh.vertices[index as usize].position))
-            });
-            let Some((distance, barycentrics, front_face)) = cpu_triangle(ray, corners) else {
+        for primitive in 0..meshes[instance.mesh].indices.len() / 3 {
+            let Some(hit) = cpu_hit(ray, meshes, instances, i as u32, primitive as u32) else {
                 continue;
             };
-            if best.is_none_or(|hit| hit.distance > distance) {
-                best = Some(Hit {
-                    distance,
-                    instance: i as u32,
-                    primitive: primitive as u32,
-                    material: instance.material as u32,
-                    barycentrics,
-                    front_face,
-                    _padding: 0,
-                });
+            if best.is_none_or(|old| old.distance > hit.distance) {
+                best = Some(hit);
             }
         }
     }
@@ -145,17 +171,13 @@ fn synthetic() -> ([MeshData; 2], [RayInstance; 3]) {
     )
 }
 
-fn compare_cpu(device: &RayDevice) {
-    let (meshes, instances) = synthetic();
-    let material = Material::default();
-    let materials = [RayMaterial::new(&material, None); 2];
-    let scene = RayScene::new(device, &meshes, &materials, &instances).expect("scene");
+fn synthetic_rays() -> Vec<Ray> {
     let mut seed = 134_368_u32;
     let mut random = || {
         seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         (seed >> 8) as f32 / 16_777_216.0
     };
-    let rays = (0..1600)
+    (0..1600)
         .map(|i| {
             let mut ray = Ray::new(
                 Vec3::new(random() * 4.0 - 2.0, random() * 2.5 - 1.25, -1.0),
@@ -168,7 +190,15 @@ fn compare_cpu(device: &RayDevice) {
             }
             ray
         })
-        .collect::<Vec<_>>();
+        .collect()
+}
+
+fn compare_cpu(device: &RayDevice) {
+    let (meshes, instances) = synthetic();
+    let material = Material::default();
+    let materials = [RayMaterial::new(&material, None); 2];
+    let scene = RayScene::new(device, &meshes, &materials, &instances).expect("scene");
+    let rays = synthetic_rays();
     let nearest = read(device, &scene, &rays, Query::Nearest);
     let any = read(device, &scene, &rays, Query::Any);
     let mut found = 0;
@@ -182,6 +212,15 @@ fn compare_cpu(device: &RayDevice) {
                 found += 1;
                 compare_hit(nearest[i], expected, i);
                 assert!(any[i].found(), "any hit {i}");
+                let expected_any =
+                    cpu_hit(ray, &meshes, &instances, any[i].instance, any[i].primitive)
+                        .unwrap_or_else(|| {
+                            panic!(
+                                "any hit {i} names an invalid or nonintersected triangle: {:?}",
+                                any[i]
+                            )
+                        });
+                compare_hit(any[i], expected_any, i);
             }
         }
     }
@@ -270,6 +309,9 @@ fn cutout(device: &RayDevice) {
         any.iter().map(|h| h.found()).collect::<Vec<_>>(),
         [false, true, true, false]
     );
+    for index in [1, 2] {
+        compare_hit(any[index], hits[index], index);
+    }
 }
 
 #[test]
@@ -297,6 +339,7 @@ fn filtered_coverage(device: &RayDevice) {
     for (edges, expected) in [
         (wgpu::AddressMode::Repeat, [true, false, true, false]),
         (wgpu::AddressMode::ClampToEdge, [true, true, true, true]),
+        (wgpu::AddressMode::MirrorRepeat, [true, true, false, true]),
     ] {
         let coverage = Coverage {
             size: [2, 1],
@@ -384,7 +427,7 @@ fn req_rnd_027_hardware_repeated_builds_find_known_triangle() {
             .unwrap_or_else(|e| panic!("build repeat {repeat}: {e}"));
     }
     eprintln!(
-        "REQ-RND-027: 20/20 independent BLAS/TLAS builds, cut-out, miss and move controls passed"
+        "REQ-RND-027: 20/20 independent BLAS/TLAS builds, opaque, cut-out, miss and move controls passed"
     );
 }
 
