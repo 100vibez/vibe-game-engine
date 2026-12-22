@@ -45,7 +45,14 @@ A spot light uses one shadow map and a point light uses six, one for each direct
 
 Each map is 512 pixels wide on `Low`, 1024 on `Medium` and `High`, and 2048 on `Ultra`.
 
-Every map draws the whole scene again, so point light shadows are expensive. Lamp maps begin five centimetres from the source. Geometry closer to the source can let light through.
+Every map draws the whole scene again, so point light shadows are expensive. A lamp with zero emitting radius keeps its five-centimetre near plane. For a sized lamp, the near distance is the greater of two values (REQ-RND-091).
+
+- The emitting radius plus a 0.1% margin, capped at five centimetres. This clips a bulb that fits the emitting sphere up to that size.
+- The depth precision bound, `range * 2^-24 * resolution / tan(half map field of view)`. With the forward-Z 32-bit floating-point depth map, the farthest depth step is at most half a texel wide at the far plane. The near plane is kept below the far plane.
+
+For example, at 115 m with a 1024-pixel point map, one texel at the far plane is about 23.4 cm wide. With a 5 cm near plane the far depth step is about 1.6 cm, and with a fixed 1 mm near plane it would be about 78 cm. The precision bound brings the near distance to about 6.7 mm for a very small source at that range. A 0.25 mm radius ember with a 6 m range instead uses a near distance of about 0.35 mm.
+
+A point map clips at the axial depth of each cube face, so blockers between the emitting radius and about √3 times the near distance towards a cube corner can still be missed. A bulb larger than the cap can shadow its own lamp; use its per-lamp exclusion when appropriate.
 
 ## Sized-lamp ray shadows
 
@@ -62,7 +69,7 @@ let lamp = PointLight::new(Vec3::ONE, 20.0)
     .with_radius(0.05);
 ```
 
-The default adaptive filter uses one ray per covered receiver and up to four rays in moving penumbrae. On a slower machine, set `config.ray_shadow_denoiser = RayShadowDenoiser::Adaptive` for the one-ray filter. Update the lamp's transform or `radius` while the game runs to move the light or change its size. Both values are read in the current frame, as is the lamp range. An opaque visible ember mesh must fit inside the emitting sphere: a closed mesh that encloses the sphere blocks every ray. Shadow maps can hide this problem inside their five-centimetre near plane.
+The default adaptive filter uses one ray per covered receiver and up to four rays in moving penumbrae. On a slower machine, set `config.ray_shadow_denoiser = RayShadowDenoiser::Adaptive` for the one-ray filter. Update the lamp's transform or `radius` while the game runs to move the light or change its size. Both values are read in the current frame, as is the lamp range. An opaque visible ember mesh must fit inside the emitting sphere: a closed mesh that encloses the sphere blocks every ray. Shadow maps clip a matching bulb up to the five-centimetre cap, as described above.
 
 The first sized lamp that receives ordinary shadow maps uses rays for opaque and cut-out deferred surfaces. Other lamps, forward surfaces and transparent surfaces keep their ordinary maps. `Auto` uses ordinary shadow maps if ray queries cannot be selected and logs the reason. When ray shadows are requested with no lamp maps configured, the renderer enables `High` lamp maps for fallback. `RayPreference::Hardware` requires a device whose startup check passes. The ray interval can see blockers much closer to the source than the lamp maps' near plane.
 

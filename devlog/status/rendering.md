@@ -48,7 +48,7 @@ Test names are relative to `crates/vibe-engine/tests/render_features/`.
 | Double-sided surfaces | From the materials of models | `models::double_sided_…` |
 | Transparency | Sorted by the depth of each object along the view (REQ-RND-040) | `materials::transparent_material_…`, `blended_order::*` |
 | Directional shadows | 1 to 4 cascades, one light. Maps are kept until something in them changes. Edges stay still while the camera moves (unit test in `csm/cascade.rs`). They reach over what a camera far from the scene shows (REQ-RND-072) | `shadows::shadows_*`, `shadows::shadow_*`, `shadows::light_pointing_straight_down_…`, `shadow_maps::*`, `sun_shadow_reach::*` |
-| Point and spot light shadows | 24 shared map layers. A caster subtree can be excluded from one lamp’s raster maps (REQ-RND-090). | `shadows::point_light*`, `shadows::spot_lights_cast_shadows`, `lamp_exclusions::req_rnd_090_*` |
+| Point and spot light shadows | 24 shared map layers. A caster subtree can be excluded from one lamp’s raster maps (REQ-RND-090). Sized lamps adapt their map near plane to source size and depth precision (REQ-RND-091). | `shadows::point_light*`, `shadows::spot_lights_cast_shadows`, `lamp_exclusions::req_rnd_090_*`, `sized_lamp_maps::req_rnd_091_*` |
 | Contact shadows | Same light as the directional shadows | `shadows::contact_shadows_…` |
 | SSAO | Close to a path tracer, see below. Dims indirect light only. Computed at half the resolution | `post_processing::ssao_…`, `ambient_occlusion::*` |
 | SSR | Four quality tiers | `post_processing::ssr_*`, `post_processing::reflections_*` |
