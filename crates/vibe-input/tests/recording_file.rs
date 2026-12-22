@@ -96,6 +96,79 @@ fn req_input_014_a_recording_written_and_read_again_is_the_same() {
     assert_eq!(empty.frame_count(), 0);
 }
 
+/// Four planned game steps, with a load before the second and last step.
+fn recording_with_loads(failed_step: Option<u64>) -> InputRecording {
+    let mut app = App::new();
+    app.add_plugin(InputPlugin);
+    app.world_mut()
+        .resource_mut::<InputRecorder>()
+        .start_with_loads();
+    for (step, destination) in [(0, None), (1, Some("town")), (2, None), (3, Some("tower"))] {
+        if let Some(destination) = destination {
+            let mut recorder = app.world_mut().resource_mut::<InputRecorder>();
+            let visit = recorder.loads().request(destination);
+            if failed_step == Some(step) {
+                recorder.loads().fail(&visit, "loading failed");
+                assert!(!recorder.is_recording());
+            } else {
+                recorder.loads().ready(&visit);
+            }
+        }
+        app.update();
+    }
+    app.world_mut().resource_mut::<InputRecorder>().stop()
+}
+
+fn assert_failed_load_refuses_write(step: u64, destination: &str) {
+    let valid = recording_with_loads(None);
+    let incomplete = recording_with_loads(Some(step));
+    assert_eq!(incomplete.frame_count(), step);
+    assert!(InputRecording::from_json(&incomplete.to_json()).is_err());
+
+    let path = temporary(&format!("failed-{destination}.json"));
+    let check_error = |error| {
+        assert!(
+            matches!(error, RecordingError::Invalid(ref reason)
+            if reason.contains(destination)),
+            "{error:?}"
+        );
+    };
+    check_error(
+        incomplete
+            .write_file(&path)
+            .expect_err("incomplete recording"),
+    );
+    assert!(!path.exists());
+
+    valid
+        .write_file(&path)
+        .expect("complete recording is written");
+    let before = std::fs::read(&path).expect("original bytes");
+    check_error(
+        incomplete
+            .write_file(&path)
+            .expect_err("incomplete recording"),
+    );
+    assert_eq!(std::fs::read(&path).expect("preserved bytes"), before);
+    assert_eq!(
+        InputRecording::read_file(&path).expect("still readable"),
+        valid
+    );
+    std::fs::remove_file(path).expect("remove test file");
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "writes and reads a file, which Miri does not allow")]
+fn req_input_020_a_failed_last_load_refuses_to_write() {
+    assert_failed_load_refuses_write(3, "tower");
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "writes and reads a file, which Miri does not allow")]
+fn req_input_020_a_failed_middle_load_refuses_to_write() {
+    assert_failed_load_refuses_write(1, "town");
+}
+
 #[test]
 #[cfg_attr(miri, ignore = "writes and reads a file, which Miri does not allow")]
 fn req_input_014_a_missing_file_is_missing() {
