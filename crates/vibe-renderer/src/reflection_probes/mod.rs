@@ -115,14 +115,17 @@ impl ProbePlace {
     }
 }
 
-/// The probes of a frame, and the factor of the exposure that their glowing surfaces are
-/// drawn with.
+/// The reflection probes of a frame, and what they and the probes of indirect light have to
+/// know of its scene.
 #[derive(Clone, Debug)]
 pub struct ProbeScene {
     /// Every probe of the scene.
     pub places: Arc<[ProbePlace]>,
     /// The factor of the exposure of the camera, as in `CameraUniformPbr::exposure`.
     pub exposure: f32,
+    /// How often one scene took the place of another. When it goes up, what the probes of
+    /// indirect light measured is of another scene (ADR-0140).
+    pub handovers: u64,
 }
 
 impl Default for ProbeScene {
@@ -130,6 +133,7 @@ impl Default for ProbeScene {
         Self {
             places: Arc::new([]),
             exposure: 1.0,
+            handovers: 0,
         }
     }
 }

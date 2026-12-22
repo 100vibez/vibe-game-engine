@@ -23,12 +23,19 @@ use resources::{DEPTH_PIXELS, LIGHT_PIXELS};
 /// The buffers grow for the probes of volumes by this many probes at a time.
 const VOLUME_STEP: u32 = 1024;
 
+/// The least factor of an exposure that the probes divide by.
+const LEAST_EXPOSURE: f32 = 1e-30;
+
 /// Where the light of a frame comes from.
 pub struct LightSources<'a> {
     pub light: &'a LightBuffers,
     /// Cube map.
     pub sky: &'a TextureView,
     pub sky_sampler: &'a Sampler,
+    /// The factor of the exposure of the camera, by which the light was multiplied.
+    pub exposure: f32,
+    /// Whether a covered place without a probe of use is dark, rather than lit by the sky.
+    pub dark: bool,
 }
 
 /// Measures the light at the probes of a grid and of its volumes.
@@ -196,6 +203,18 @@ impl Probes {
         self.resources.set_old_volumes(queue, &copy.volumes);
     }
 
+    /// Forgets what the probes measured: none is of use until it is measured again.
+    pub(crate) fn forget(&self, encoder: &mut CommandEncoder) {
+        encoder.clear_buffer(&self.resources.states, 0, None);
+    }
+
+    /// Makes every place dark that asks for the light of the probes, until the next
+    /// [`Self::measure`] or [`Self::switch_off`].
+    pub(crate) fn give_no_light(&mut self, queue: &Queue) {
+        self.resources.passing = false;
+        self.write_grids(queue, &ProbeGrids::dark());
+    }
+
     /// Switches the probes off for surfaces.
     pub fn disable(&self, queue: &Queue) {
         let empty: ProbeGridUniform = bytemuck::Zeroable::zeroed();
@@ -230,7 +249,10 @@ impl Probes {
         (frame, transition): (&ProbeGridUniform, &Transition),
         sources: &LightSources<'_>,
     ) {
-        let grids = transition.grids(frame, self.resources.capacity);
+        let mut grids = transition.grids(frame, self.resources.capacity);
+        // An exposure can be too small for a number that is divided by.
+        grids.exposure = sources.exposure.max(LEAST_EXPOSURE);
+        grids.dark = u32::from(sources.dark);
         self.resources.passing = grids.weight < 1.0;
         self.write_grids(queue, &grids);
         let Some((boxes, triangles)) = &self.scene else {

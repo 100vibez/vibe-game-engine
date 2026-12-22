@@ -83,6 +83,8 @@ fn the_grids_have_the_layout_of_the_shader() {
     assert_eq!(std::mem::offset_of!(ProbeGrids, old), 64);
     assert_eq!(std::mem::offset_of!(ProbeGrids, weight), 128);
     assert_eq!(std::mem::offset_of!(ProbeGrids, old_states), 132);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, exposure), 136);
+    assert_eq!(std::mem::offset_of!(ProbeGrids, dark), 140);
 }
 
 // ADR-0140: a grid that follows the view and moves during a transition keeps the epoch of the

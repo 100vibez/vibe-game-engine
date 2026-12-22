@@ -40,6 +40,41 @@ struct State {
     transition: Transition,
     /// Scenes of the rays that arrive one soon after another (ADR-0140).
     arrivals: Arrivals,
+    /// How often the scene of the frame took the place of another, in the last frame.
+    handovers: u64,
+    /// What is still missing after the probes of another scene were forgotten.
+    fresh: Fresh,
+}
+
+/// How far the probes are after those of another scene were forgotten (ADR-0140).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fresh {
+    /// So many probes have been measured since the places of the probes changed last, in turn:
+    /// not enough for each to be of use. Until the rays have the new scene there is no grid,
+    /// and nothing is measured.
+    Measuring(u32),
+    /// Nothing is missing.
+    Done,
+}
+
+/// How often each probe is measured until it is of use: it can be moved out of a wall five
+/// times, and forgets each time what it measured (`MAX_MOVES`, `probe_update.wgsl`).
+const ROUNDS_TO_USE: u32 = 6;
+
+impl Fresh {
+    /// Goes on by a frame that measures `measured` of `probes`. `moved` is whether the grid or
+    /// the volumes are others than in the frame before.
+    fn next_frame(&mut self, measured: u32, probes: u32, moved: bool) {
+        let Self::Measuring(so_far) = self else {
+            return;
+        };
+        let before = if moved { 0 } else { *so_far };
+        *self = if before >= ROUNDS_TO_USE * probes {
+            Self::Done
+        } else {
+            Self::Measuring(before + measured)
+        };
+    }
 }
 
 /// Keeps the probes up to date with the light and the scene.
@@ -74,6 +109,8 @@ impl IndirectLightPass {
                 before: None,
                 transition: Transition::default(),
                 arrivals: Arrivals::default(),
+                handovers: 0,
+                fresh: Fresh::Done,
             }),
         }
     }
@@ -171,6 +208,25 @@ impl State {
 }
 
 impl State {
+    /// Forgets the probes when another scene took the place of the one that they measured
+    /// (ADR-0140). Nothing is measured until the rays have the new scene, which is prepared in
+    /// the background, so that no frame waits for it.
+    fn follow_handovers(&mut self, handovers: u64, encoder: &mut wgpu::CommandEncoder) {
+        if std::mem::replace(&mut self.handovers, handovers) == handovers || !self.built {
+            return;
+        }
+        self.probes.forget(encoder);
+        self.schedule.stop();
+        self.transition.stop();
+        self.arrivals.forget();
+        self.before = None;
+        // One that is being prepared may be of the scene before.
+        self.coming = None;
+        self.outdated = true;
+        self.grid = None;
+        self.fresh = Fresh::Measuring(0);
+    }
+
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
     /// the light, or the place of the grid.
     fn plan(&mut self, grid: &ProbeGrid, changes: Changes) {
@@ -204,6 +260,22 @@ impl State {
         self.probes
             .measure(ctx.bind_groups, encoding, (frame, transition), sources);
         self.before = Some((*frame, self.volumes.uniform()));
+    }
+
+    /// While the rays wait for the scene that took the place of another there is no light. A
+    /// scene without surfaces has no probes, so what was left to measure of the scene before
+    /// is not measured any more (issue #791), and the picture passes from nothing.
+    fn measure_nothing(&mut self, queue: &wgpu::Queue, scene_changed: bool) {
+        self.schedule.stop();
+        self.transition.stop();
+        self.arrivals.forget();
+        self.before = None;
+        if scene_changed {
+            self.fresh = Fresh::Done;
+            self.probes.switch_off(queue);
+        } else if self.fresh != Fresh::Done {
+            self.probes.give_no_light(queue);
+        }
     }
 }
 
@@ -314,8 +386,11 @@ impl Node for IndirectLightPass {
         let table = resources.object_table()?;
         let mut state = self.state.lock().expect("probes lock poisoned");
 
+        let handovers = resources.reflection_probes.handovers;
+        state.follow_handovers(handovers, ctx.encoder);
         let view = view_line(resources, &table);
         let held = self.hold.load(Ordering::Relaxed);
+        let laid = state.grid;
         let scene_changed = state.update_scene(ctx.device, &table, view, held);
         let (volumes_changed, replaced) =
             state.update_volumes(ctx.device, ctx.queue, resources, view.from);
@@ -324,29 +399,26 @@ impl Node for IndirectLightPass {
         if let Some(mut grid) = state.grid {
             let moved = grid.follow(view);
             state.grid = Some(grid);
-            state.plan(
-                &grid,
-                (scene_changed, volumes_changed, light_changed, moved),
-            );
+            // The volumes may have changed while the scene was prepared.
+            let volumes = volumes_changed || state.fresh == Fresh::Measuring(0);
+            state.plan(&grid, (scene_changed, volumes, light_changed, moved));
             let state = &mut *state;
             let frame = state.schedule.next_frame(&grid, &state.volumes);
+            let probes = grid.probes() + state.volumes.probes();
+            let elsewhere = laid != state.grid || volumes_changed;
+            state
+                .fresh
+                .next_frame(frame.update_count, probes, elsewhere);
             let sources = LightSources {
                 light: &light,
                 sky,
                 sky_sampler,
+                exposure: resources.reflection_probes.exposure,
+                dark: state.fresh != Fresh::Done,
             };
             state.measure(ctx, &frame, replaced.as_ref(), &sources);
         } else {
-            // A scene without surfaces has no probes, so what was left to measure of the
-            // scene before is not measured any more (issue #791), and the picture passes
-            // from nothing.
-            state.schedule.stop();
-            state.transition.stop();
-            state.arrivals.forget();
-            state.before = None;
-            if scene_changed {
-                state.probes.switch_off(ctx.queue);
-            }
+            state.measure_nothing(ctx.queue, scene_changed);
         }
 
         resources.outputs.borrow_mut().probes = Some(state.probes.resources().clone());

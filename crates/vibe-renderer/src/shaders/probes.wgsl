@@ -176,6 +176,10 @@ fn light_in_cage(
     both: bool,
 ) -> ProbeLight {
     let nothing = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+    let dark = ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), 1.0);
+    if probe_grids.dark == 2u {
+        return dark;
+    }
     // Depths are least certain right at a surface, so the point is moved away from it.
     let biased = position + (normal * 0.2 + to_viewer * 0.8) * 0.225 * cage.spacing;
     let end = vec3<f32>(cage.count - 1);
@@ -232,10 +236,15 @@ fn light_in_cage(
         weights += weight;
     }
     if weights <= 0.0 {
+        if probe_grids.dark != 0u {
+            return dark;
+        }
         return nothing;
     }
-    let first_light = first_sum / weights;
-    let second_light = select(first_light, second_sum / weights, both);
+    // The probes keep their light without the exposure of the camera.
+    let exposed = PROBE_LIGHT_UNIT * probe_grids.exposure;
+    let first_light = first_sum / weights * exposed;
+    let second_light = select(first_light, second_sum / weights * exposed, both);
     let trust = select(1.0, clamp(border * 2.0, 0.0, 1.0), cage.wraps);
     return ProbeLight(first_light, second_light, trust);
 }

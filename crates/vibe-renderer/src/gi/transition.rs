@@ -43,7 +43,11 @@ pub(crate) struct ProbeGrids {
     pub weight: f32,
     /// Index of the copy's first state: the capacity of the buffers.
     pub old_states: u32,
-    pub _padding: [u32; 2],
+    /// The factor of the exposure of the camera, without which the probes keep their light.
+    pub exposure: f32,
+    /// 1 while a covered place without a probe of use is dark rather than lit by the sky, and 2
+    /// while every place is.
+    pub dark: u32,
 }
 
 impl ProbeGrids {
@@ -51,7 +55,16 @@ impl ProbeGrids {
     pub fn none() -> Self {
         Self {
             weight: 1.0,
+            exposure: 1.0,
             ..Zeroable::zeroed()
+        }
+    }
+
+    /// No probes, and no light where they are asked for.
+    pub fn dark() -> Self {
+        Self {
+            dark: 2,
+            ..Self::none()
         }
     }
 }
