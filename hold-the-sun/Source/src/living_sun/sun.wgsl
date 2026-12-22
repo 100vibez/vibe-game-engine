@@ -15,7 +15,8 @@ struct Sun {
     life: f32,
     // The width of a pixel at a distance of 1.
     pixel: f32,
-    unused: f32,
+    // Brightness of the glow and the tongues beside the ball, as `luminance`.
+    glow: f32,
 }
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
@@ -190,7 +191,7 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         if sun.life > 0.02 && away < 1.95 {
             light += fire(0.70) * tongues(side, ray, away, width) * sun.life * 2.6;
         }
-        colour += light * sun.luminance;
+        colour += light * sun.glow;
     }
     if cover > 0.0 {
         let inside = sqrt(max(1.0 - away * away, 0.0));

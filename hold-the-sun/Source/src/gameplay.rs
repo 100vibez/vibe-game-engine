@@ -21,7 +21,9 @@ struct WalkableShadowCaster {}
 vibe_engine::component!(WalkableShadowCaster);
 
 /// Luminance of the open sun in the picture, in cd/m².
-const SUN_LUMINANCE: f32 = 62_000.0;
+const SUN_LUMINANCE: f32 = 2_500.0;
+/// The same for its glow and its tongues, which local exposure would flatten if they were as strong.
+const SUN_GLOW: f32 = 120.0;
 
 /// Black sky and a single local emitter, shared by Play and the offline checks.
 pub fn rendering(sun: &LivingSun) -> RenderConfig {
@@ -333,9 +335,9 @@ impl Play {
         world
             .get_mut::<Material>(self.scene.names["Living sun"])
             .expect("solar emission")
-            .emissive_intensity = 0.02 * SUN_LUMINANCE * optics.brightness;
+            .emissive_intensity = 0.02 * SUN_GLOW * optics.brightness;
         let ev100 = active_exposure(world);
-        let look = SunLook::of(&optics, centre, SUN_LUMINANCE, ev100, self.time);
+        let look = SunLook::of(&optics, centre, [SUN_LUMINANCE, SUN_GLOW], ev100, self.time);
         world.resource::<LivingSun>().set(look);
         world
             .get_mut::<Transform>(self.scene.names["Lid hinge"])

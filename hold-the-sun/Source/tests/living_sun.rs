@@ -12,6 +12,7 @@ const LOOK: SunLook = SunLook {
     centre: Vec3::ZERO,
     radius: 0.025,
     luminance: 1000.0,
+    glow: 1000.0,
     ev100: 9.0,
     life: 1.0,
     time: 5.0,
@@ -100,12 +101,12 @@ fn the_sun_is_warm_moves_with_its_time_and_hides_behind_things() {
 #[test]
 fn the_picture_and_the_lamp_follow_one_curve() {
     let mut bowl = Bowl::new(Vec3::ZERO);
-    let ember = SunLook::of(&bowl.sun(), Vec3::ZERO, 1000.0, 9.0, 0.0);
+    let ember = SunLook::of(&bowl.sun(), Vec3::ZERO, [1000.0; 2], 9.0, 0.0);
     assert_eq!(ember.radius, 0.000_25);
     assert_eq!(ember.life, 0.0);
     bowl.toggle();
     bowl.animate(10.0);
-    let open = SunLook::of(&bowl.sun(), Vec3::ZERO, 1000.0, 9.0, 0.0);
+    let open = SunLook::of(&bowl.sun(), Vec3::ZERO, [1000.0; 2], 9.0, 0.0);
     assert_eq!(open.radius, 0.025);
     assert_eq!(open.life, 1.0);
     assert!(open.luminance > ember.luminance);

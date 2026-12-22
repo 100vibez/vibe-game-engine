@@ -23,6 +23,10 @@ pub struct SunLook {
     pub radius: f32,
     /// Luminance of the hot surface in cd/m², as the picture shows it.
     pub luminance: f32,
+    /// Luminance that the glow and the tongues beside the ball are measured by, in cd/m². The same
+    /// as `luminance` for a picture without local exposure, which would flatten a strong glow into
+    /// a disc.
+    pub glow: f32,
     /// EV100 of the camera, as in its `CameraExposure`: the picture is exposed before the pass.
     pub ev100: f32,
     /// 0 for the quiet ember, 1 for the open sun.
@@ -36,15 +40,16 @@ const EMBER_TO_SUN: (f32, f32) = (0.016, 0.05);
 
 impl SunLook {
     /// The look of the sun at a point of the game's one curve, which also sets the lamp.
-    /// `luminance` is that of the open sun, whose brightness on the curve is 1.
+    /// `luminance` and `glow` are those of the open sun, whose brightness on the curve is 1.
     #[must_use]
-    pub fn of(sun: &Sun, centre: Vec3, luminance: f32, ev100: f32, time: f32) -> Self {
+    pub fn of(sun: &Sun, centre: Vec3, [luminance, glow]: [f32; 2], ev100: f32, time: f32) -> Self {
         let (ember, open) = EMBER_TO_SUN;
         let grown = ((sun.diameter - ember) / (open - ember)).clamp(0.0, 1.0);
         Self {
             centre,
             radius: sun.diameter * 0.5,
             luminance: luminance * sun.brightness,
+            glow: glow * sun.brightness,
             ev100,
             life: grown * grown * (3.0 - 2.0 * grown),
             time,
@@ -74,6 +79,7 @@ impl Default for LivingSun {
             centre: Vec3::ZERO,
             radius: 0.0,
             luminance: 0.0,
+            glow: 0.0,
             ev100: 0.0,
             life: 0.0,
             time: 0.0,
@@ -163,7 +169,7 @@ fn numbers(look: &SunLook, resources: &PassResources) -> Vec<u8> {
             look.luminance / (1.2 * look.ev100.exp2()),
             look.life,
             pixel,
-            0.0,
+            look.glow / (1.2 * look.ev100.exp2()),
         ])
         .flat_map(f32::to_le_bytes)
         .collect()
