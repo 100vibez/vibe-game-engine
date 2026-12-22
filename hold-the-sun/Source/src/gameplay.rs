@@ -119,9 +119,9 @@ impl Scene {
             .iter(world)
             .next()?;
         Some(Self {
-            banks,
             names,
             receiver,
+            banks,
             caster,
             wake,
             pedestal,
