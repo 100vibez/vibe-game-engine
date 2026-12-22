@@ -46,7 +46,7 @@ impl Bridge {
         let warm = Material {
             base_color: Vec3::new(0.13, 0.07, 0.035).extend(1.0),
             emissive: Vec3::new(1.0, 0.34, 0.11),
-            emissive_intensity: 0.14,
+            emissive_intensity: 0.19,
             ..Default::default()
         };
         let end = path.0.iter().map(|p| p.y).fold(f32::MIN, f32::max);

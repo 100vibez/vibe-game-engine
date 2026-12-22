@@ -28,7 +28,7 @@ pub fn rendering() -> RenderConfig {
             intensity: 0.024,
             ..Default::default()
         }),
-        tonemapping: Tonemapping::AgX,
+        tonemapping: Tonemapping::ACES,
         local_exposure: vibe_engine::renderer::LocalExposure::BilateralGrid(
             vibe_engine::renderer::LocalExposureSettings {
                 highlights_from: -0.8,
@@ -305,7 +305,7 @@ impl Play {
             .get_mut::<PointLight>(self.scene.names["Sunlight"])
             .expect("lamp");
         lamp.intensity =
-            3.5 + 5200.0 * optics.brightness * (optics.diameter / 0.05).powi(2) * aperture;
+            3.5 + 7000.0 * optics.brightness * (optics.diameter / 0.05).powi(2) * aperture;
         lamp.range = 6.0 + 109.0 * aperture;
         lamp.cast_shadows = aperture > 0.01;
         let mut sun = world
