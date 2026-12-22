@@ -1,7 +1,8 @@
 //! Transfer the prepared raster frame to its graph consumers.
 
 use std::sync::Arc;
-use vibe_renderer::pass::{PassResources, TargetViews};
+use vibe_renderer::pass::{FrameSettings, PassResources, TargetViews};
+use vibe_renderer::{DebugVisualization, QualityTier, RenderConfig, SunShadows};
 
 pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources) {
     target.target_size = source.target_size;
@@ -10,6 +11,7 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target.surface_format = source.surface_format;
     target.objects.clone_from(&source.objects);
     target.ray_snapshot.clone_from(&source.ray_snapshot);
+    target.ray_lamp = source.ray_lamp;
     target.sprites.clone_from(&source.sprites);
     target.world_text.clone_from(&source.world_text);
     target.camera_lists = Arc::clone(&source.camera_lists);
@@ -46,4 +48,37 @@ pub(super) fn sync_graph_frame_resources(target: &mut PassResources, source: &Pa
     target.prev_view_proj = source.prev_view_proj;
     target.jitter_offset = source.jitter_offset;
     target.taa_frame_index = source.taa_frame_index;
+}
+
+/// What the passes draw with: the configuration, the debug view that the environment asks
+/// for, the way to smooth edges that the game starts with, and the shadow cascades.
+pub(super) fn frame_settings(config: &RenderConfig) -> FrameSettings {
+    let mut config = config.clone();
+    if let Ok(mode) = std::env::var("VIBE_DEBUG_MODE") {
+        config.debug.mode = match mode.to_ascii_lowercase().as_str() {
+            "shadow_cascades" => Some(DebugVisualization::ShadowCascades),
+            "shadow_atlas" => Some(DebugVisualization::ShadowAtlas),
+            "hiz" => Some(DebugVisualization::HiZ),
+            "depth" => Some(DebugVisualization::Depth),
+            "overdraw" => Some(DebugVisualization::Overdraw),
+            _ => config.debug.mode,
+        };
+    }
+    if let Ok(mip) = std::env::var("VIBE_DEBUG_HIZ_MIP") {
+        if let Ok(mip) = mip.parse::<u32>() {
+            config.debug.hiz_mip = mip;
+        }
+    }
+    if config.ray_shadows.is_some() && config.lamp_shadows == vibe_renderer::LampShadows::None {
+        config.lamp_shadows = vibe_renderer::LampShadows::of(QualityTier::High);
+    }
+    let cascades = match config.sun_shadows {
+        SunShadows::Cascades(cascades) => cascades,
+        SunShadows::None => QualityTier::default().csm_config(),
+    };
+    FrameSettings {
+        anti_aliasing: config.anti_aliasing(),
+        cascades,
+        config,
+    }
 }

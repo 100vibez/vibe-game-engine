@@ -62,6 +62,19 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `req_demo_005_no_frame_of_a_change_takes_longer_than_a_thirtieth_of_a_second` | `demo/game/tests/frame_limit.rs` | `cargo test --release -p vibe-demo --test frame_limit -- --ignored --nocapture` | #1234 |
 | `tile_collider_cost` | `crates/vibe-engine/src/tile_colliders/tests/cost.rs` | `cargo test -p vibe-engine --features physics-2d --lib tile_collider_cost -- --ignored --nocapture` | #884 |
 
+### Sized-lamp ray shadow comparisons
+
+- **Why:** the quality comparison writes images and per-frame errors against many-sample references; the timing comparison measures 60 Hz frame costs and depends on the GPU and its clocks.
+- **Needs:** a checked ray-query device, GPU timing support for the paced test, a quiet machine for timing, and `VIBE_RAY_SHADOW_EVIDENCE` naming a directory on disk for quality images. The real-bowl test also needs `VIBE_RAY_BOWL_MODEL` naming the external shadow GLB.
+- **Decision:** #1260, REQ-RND-027, PR2.
+- **Revisit:** when the sampling, filtering or ray shadow pass changes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `measure_req_rnd_027_sized_lamp_filter_quality` | `crates/vibe-engine/src/render/state/shadow_tests/compare.rs` | `cargo test -p vibe-engine --lib measure_req_rnd_027_sized_lamp_filter_quality -- --ignored --nocapture --test-threads 1` | #1260 |
+| `measure_req_rnd_027_sized_lamp_paced` | `crates/vibe-engine/src/render/state/shadow_tests/timing.rs` | `cargo test -p vibe-engine --lib measure_req_rnd_027_sized_lamp_paced -- --ignored --nocapture --test-threads 1` | #1260 |
+| `measure_req_rnd_027_real_bowl_shadow` | `crates/vibe-engine/src/render/state/shadow_tests/cup.rs` | `cargo test -p vibe-engine --lib measure_req_rnd_027_real_bowl_shadow -- --ignored --nocapture --test-threads 1` | #1260 |
+
 ### `measure-gpu`: measurements of the time of sprites on the GPU
 
 - **Why:** they print CPU and GPU times of the sprite passes for the notes of the sprite work. They set no limit.

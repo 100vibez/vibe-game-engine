@@ -21,8 +21,8 @@ use vibe_renderer::{
     pass::{FrameSettings, PassResources},
     texture_utils::DefaultTextures,
     DebugVisualization, ForwardPlusBuilder, FrameFeatures, FrameTargets, HdrRenderTarget,
-    LampShadows, PipelineBuilder, QualityTier, RenderConfig, RenderContext, RenderWorldData,
-    Smoothing, SunShadows, MAX_CASCADES,
+    LampShadows, PipelineBuilder, RenderConfig, RenderContext, RenderWorldData, Smoothing,
+    SunShadows, MAX_CASCADES,
 };
 
 pub(super) mod counts;
@@ -36,7 +36,7 @@ mod sprites;
 mod targets;
 mod world_text;
 
-use self::graph_resources::sync_graph_frame_resources;
+use self::graph_resources::{frame_settings, sync_graph_frame_resources};
 use self::targets::Targets;
 use super::camera_view::view_size;
 
@@ -154,8 +154,7 @@ impl RenderState {
 
         let mut features = FrameFeatures::default();
         let graph_pipeline = build_graph_pipeline(
-            &context.device,
-            &context.queue,
+            &context,
             &pipeline_config,
             width,
             height,
@@ -236,8 +235,7 @@ impl RenderState {
         ));
 
         match build_graph_pipeline(
-            &self.context.device,
-            &self.context.queue,
+            &self.context,
             &self.pipeline_config,
             width,
             height,
@@ -308,8 +306,7 @@ impl RenderState {
         self.settings = settings;
 
         match build_graph_pipeline(
-            &self.context.device,
-            &self.context.queue,
+            &self.context,
             &self.pipeline_config,
             surface_width,
             surface_height,
@@ -400,6 +397,17 @@ impl RenderState {
             );
         }
 
+        if self.settings.config.ray_shadows.is_some() {
+            pass_resources.ray_lamp = vibe_renderer::rays::RayLamp::first(
+                &lighting.lamps,
+                &scene_data.lights.lamp_entities,
+            );
+        }
+        // Radius affects only the exact visibility pass. The ordinary and probe lighting
+        // buffers retain their previous unused word, including the probe light-version hash.
+        for lamp in &mut lighting.lamps {
+            lamp.direction[3] = 0.0;
+        }
         pass_resources.set_camera_position(scene_data.camera.position);
         pass_resources.set_camera_matrices(
             scene_data.camera.view,
@@ -565,8 +573,7 @@ impl RenderState {
 }
 
 fn build_graph_pipeline(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
+    context: &RenderContext,
     config: &RenderConfig,
     width: u32,
     height: u32,
@@ -580,9 +587,12 @@ fn build_graph_pipeline(
         surface_format,
     };
 
-    let config = frame_settings(config).config;
+    let mut config = frame_settings(config).config;
+    if !ray_snapshot::RasterRays::wants(context, &config) {
+        config.ray_shadows = None;
+    }
     let pipeline = builder
-        .build(device, queue, &config, &world, features)
+        .build(&context.device, &context.queue, &config, &world, features)
         .map_err(|err| err.to_string())?;
 
     Ok(GraphPipelineState {
@@ -592,38 +602,8 @@ fn build_graph_pipeline(
     })
 }
 
-/// What the passes draw with: the configuration, the debug view that the environment asks
-/// for, the way to smooth edges that the game starts with, and the shadow cascades.
-fn frame_settings(config: &RenderConfig) -> FrameSettings {
-    let mut config = config.clone();
-    if let Ok(mode) = std::env::var("VIBE_DEBUG_MODE") {
-        config.debug.mode = match mode.to_ascii_lowercase().as_str() {
-            "shadow_cascades" => Some(DebugVisualization::ShadowCascades),
-            "shadow_atlas" => Some(DebugVisualization::ShadowAtlas),
-            "hiz" => Some(DebugVisualization::HiZ),
-            "depth" => Some(DebugVisualization::Depth),
-            "overdraw" => Some(DebugVisualization::Overdraw),
-            _ => config.debug.mode,
-        };
-    }
-    if let Ok(mip) = std::env::var("VIBE_DEBUG_HIZ_MIP") {
-        if let Ok(mip) = mip.parse::<u32>() {
-            config.debug.hiz_mip = mip;
-        }
-    }
-    if config.ray_shadows.is_some() && config.lamp_shadows == vibe_renderer::LampShadows::None {
-        config.lamp_shadows = vibe_renderer::LampShadows::of(QualityTier::High);
-    }
-    let cascades = match config.sun_shadows {
-        SunShadows::Cascades(cascades) => cascades,
-        SunShadows::None => QualityTier::default().csm_config(),
-    };
-    FrameSettings {
-        anti_aliasing: config.anti_aliasing(),
-        cascades,
-        config,
-    }
-}
-
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod shadow_tests;

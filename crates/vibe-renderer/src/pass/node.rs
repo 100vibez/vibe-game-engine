@@ -112,6 +112,8 @@ pub struct PassResources {
     pub objects: Option<Arc<RwLock<ObjectTable>>>,
     /// Ray geometry captured from the same material rows and transforms, when enabled.
     pub ray_snapshot: Option<crate::rays::RasterRaySnapshot>,
+    /// One eligible lamp, in the same index order as the lighting buffers.
+    pub ray_lamp: Option<crate::rays::RayLamp>,
     /// The sprites, from the first one on.
     pub sprites: Option<SpriteFrame>,
     /// The texts in the world, from the first one on.
@@ -184,6 +186,7 @@ impl Default for PassResources {
             surface_format: TextureFormat::Bgra8UnormSrgb,
             objects: None,
             ray_snapshot: None,
+            ray_lamp: None,
             sprites: None,
             world_text: None,
             camera_lists: Arc::default(),

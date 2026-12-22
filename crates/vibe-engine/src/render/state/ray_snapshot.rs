@@ -33,6 +33,7 @@ pub(super) struct RasterRays {
 impl RasterRays {
     pub fn wants(context: &RenderContext, config: &RenderConfig) -> bool {
         config.ray_shadows.is_some()
+            && config.surface == vibe_renderer::Surface::Deferred
             && context
                 .ray_device()
                 .is_some_and(|device| device.backend() == RayBackend::Hardware)
@@ -44,7 +45,9 @@ impl RasterRays {
             return;
         }
         if !Self::wants(context, config) {
-            let reason = if context.ray_device().is_some() {
+            let reason = if config.surface != vibe_renderer::Surface::Deferred {
+                "sized ray shadows require deferred lighting"
+            } else if context.ray_device().is_some() {
                 // The device selector already logged the particular missing capability.
                 "the selected backend uses compute rather than ray queries"
             } else {

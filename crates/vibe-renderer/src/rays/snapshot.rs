@@ -22,6 +22,21 @@ impl RasterRaySnapshot {
         Self { scene, transforms }
     }
 
+    /// Whether history can still describe the same geometry, including all rigid transforms.
+    #[must_use]
+    pub fn same_geometry(&self, previous: &Self) -> bool {
+        Arc::ptr_eq(&self.scene, &previous.scene) && self.transforms == previous.transforms
+    }
+
+    /// Previous transforms in the same instance order, when topology has not changed.
+    pub(super) fn previous_transforms<'a>(
+        &'a self,
+        previous: &'a Self,
+    ) -> Option<(&'a [Mat4], &'a [Mat4])> {
+        Arc::ptr_eq(&self.scene, &previous.scene)
+            .then_some((&self.transforms, &previous.transforms))
+    }
+
     /// Record any changes in the raster instance list before using the scene in this encoder.
     pub fn prepare(
         &self,

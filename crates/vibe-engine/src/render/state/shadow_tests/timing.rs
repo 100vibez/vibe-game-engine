@@ -1,0 +1,134 @@
+//! Continuous paced frames with the graph's GPU timestamp queries (no wait between passes).
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use vibe_renderer::rays::{RayPreference, RayShadowDenoiser};
+use vibe_renderer::timing::FrameTimes;
+
+use super::{area, lid, Harness};
+
+const PERIOD: Duration = Duration::from_nanos(16_666_667);
+const WARM: u64 = 30;
+const SAMPLES: u64 = 120;
+
+fn now_ms() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock")
+        .as_millis()
+}
+
+fn block_marker(phase: &str, name: &str) {
+    let load = std::fs::read_to_string("/proc/loadavg").unwrap_or_else(|_| "unavailable".into());
+    println!("BLOCK,{phase},{name},{},{}", now_ms(), load.trim());
+}
+
+fn report(times: &FrameTimes, name: &str, frames: &BTreeMap<u64, (u128, f64)>) {
+    let (stamp, elapsed) = frames[&times.frame];
+    let gpu = |name| {
+        times
+            .passes
+            .iter()
+            .find(|pass| pass.name == name)
+            .and_then(|pass| pass.gpu)
+            .expect("GPU timestamp")
+            .as_secs_f64()
+            * 1000.0
+    };
+    let ray = gpu("ray_lamp_shadows");
+    let motion = gpu("motion_vectors");
+    let all: f64 = times
+        .passes
+        .iter()
+        .map(|pass| pass.gpu.expect("GPU timestamp").as_secs_f64() * 1000.0)
+        .sum();
+    println!(
+        "TIMING,{name},{},{stamp},{elapsed:.4},{ray:.4},{motion:.4},{all:.4}",
+        times.frame
+    );
+}
+
+fn measure(h: &mut Harness, name: &str, step: impl Fn(&mut Harness, u32)) {
+    h.warm();
+    h.state.set_measuring(true);
+    let first = h.state.frame_index();
+    let mut frames = BTreeMap::new();
+    let mut reported = None;
+    let mut samples = 0;
+    block_marker("start", name);
+    for i in 0..WARM + SAMPLES + 8 {
+        let begin = Instant::now();
+        let stamp = now_ms();
+        step(h, i as u32);
+        let frame = h.state.frame_index();
+        h.draw();
+        h.state
+            .context
+            .device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("continuous frame completed");
+        frames.insert(frame, (stamp, begin.elapsed().as_secs_f64() * 1000.0));
+        if let Some(times) = h
+            .state
+            .frame_times()
+            .filter(|times| reported != Some(times.frame))
+        {
+            reported = Some(times.frame);
+            if (first + WARM..first + WARM + SAMPLES).contains(&times.frame) {
+                report(times, name, &frames);
+                samples += 1;
+            }
+        }
+        std::thread::sleep(PERIOD.saturating_sub(begin.elapsed()));
+    }
+    block_marker("end", name);
+    assert_eq!(samples, SAMPLES, "missing timestamp samples in {name}");
+}
+
+fn requested(name: &str) -> bool {
+    std::env::var("VIBE_RAY_SHADOW_BLOCK").map_or(true, |block| block == name)
+}
+
+fn paced_area(size: (u32, u32), filter: RayShadowDenoiser, motion: area::Motion) {
+    let name = format!("{}x{}-{filter:?}-{motion:?}", size.0, size.1);
+    if !requested(&name) {
+        return;
+    }
+    let Some(mut h) = Harness::new(size, RayPreference::Hardware, filter) else {
+        panic!("timing needs ray hardware");
+    };
+    let area = area::Area::new(&mut h, 10.0);
+    area.pose(&mut h, motion, 0);
+    measure(&mut h, &name, |h, frame| {
+        area.pose(h, motion, frame);
+    });
+}
+
+fn paced_lid(size: (u32, u32), filter: RayShadowDenoiser) {
+    let name = format!("{}x{}-{filter:?}-LidWalk", size.0, size.1);
+    if !requested(&name) {
+        return;
+    }
+    let Some(mut h) = Harness::new(size, RayPreference::Hardware, filter) else {
+        panic!("timing needs ray hardware");
+    };
+    let (lamp, lid_entity) = lid::stage(&mut h, 3.0);
+    lid::carry(&mut h, lamp, lid_entity, 0);
+    measure(&mut h, &name, |h, frame| {
+        lid::carry(h, lamp, lid_entity, frame);
+    });
+}
+
+#[test]
+#[ignore = "measures the paced 1080p and 1440p frame budget"]
+fn measure_req_rnd_027_sized_lamp_paced() {
+    for size in [(1920, 1080), (2560, 1440)] {
+        paced_area(size, RayShadowDenoiser::Adaptive, area::Motion::Still);
+        for filter in [RayShadowDenoiser::Adaptive, RayShadowDenoiser::AdaptiveFour] {
+            for motion in [area::Motion::Sway, area::Motion::Turn, area::Motion::Walk] {
+                paced_area(size, filter, motion);
+            }
+            paced_lid(size, filter);
+        }
+    }
+}

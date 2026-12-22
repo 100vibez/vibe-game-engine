@@ -174,6 +174,8 @@ pub struct PointLight {
     /// The renderer caps the range at 1,000,000 m. A nonpositive range
     /// contributes no light.
     pub range: f32,
+    /// Apparent emitting sphere radius in metres for optional ray shadows. Zero is a point.
+    pub radius: f32,
     /// Requests shadows. Off by default. Set
     /// [`RenderConfig::lamp_shadows`](crate::RenderConfig::lamp_shadows) to
     /// `LampShadows::SharedMaps`.
@@ -193,6 +195,7 @@ impl PointLight {
             color,
             intensity: 1.0,
             range,
+            radius: 0.0,
             cast_shadows: false,
         }
     }
@@ -214,6 +217,13 @@ impl PointLight {
     #[must_use]
     pub fn with_intensity(mut self, intensity: f32) -> Self {
         self.intensity = intensity;
+        self
+    }
+
+    /// Sets the emitting radius in metres (used by sized-lamp ray shadows).
+    #[must_use]
+    pub fn with_radius(mut self, radius: f32) -> Self {
+        self.radius = radius;
         self
     }
 
@@ -249,6 +259,7 @@ impl Default for PointLight {
             color: Vec3::ONE,
             intensity: 1.0,
             range: 10.0,
+            radius: 0.0,
             cast_shadows: false,
         }
     }
@@ -281,6 +292,8 @@ pub struct SpotLight {
     /// The renderer caps the range at 1,000,000 m. A nonpositive range
     /// contributes no light.
     pub range: f32,
+    /// Apparent emitting sphere radius in metres for optional ray shadows. Zero is a point.
+    pub radius: f32,
     /// Half-angle of the cone at full intensity, in radians. Defaults to π/8.
     pub inner_angle: f32,
     /// Half-angle where the light reaches zero, in radians. Defaults to π/6.
@@ -321,6 +334,7 @@ impl SpotLight {
             range,
             inner_angle: angle * 0.8,
             outer_angle: angle,
+            radius: 0.0,
             cast_shadows: false,
         }
     }
@@ -346,6 +360,13 @@ impl SpotLight {
         self
     }
 
+    /// Sets the emitting radius in metres (used by sized-lamp ray shadows).
+    #[must_use]
+    pub fn with_radius(mut self, radius: f32) -> Self {
+        self.radius = radius;
+        self
+    }
+
     /// Sets whether this light requests [shadows](Self::cast_shadows).
     #[must_use]
     pub fn with_shadows(mut self, cast_shadows: bool) -> Self {
@@ -363,6 +384,7 @@ impl Default for SpotLight {
             range: 10.0,
             inner_angle: std::f32::consts::PI / 8.0, // ~22.5 degrees
             outer_angle: std::f32::consts::PI / 6.0, // 30 degrees
+            radius: 0.0,
             cast_shadows: false,
         }
     }

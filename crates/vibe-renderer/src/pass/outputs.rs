@@ -23,6 +23,8 @@ pub struct PassOutputs {
     pub lamp_shadow_maps: Option<Arc<TextureView>>,
     /// How [`Self::lamp_shadow_maps`] are read. Made by the shadows of lamps.
     pub lamp_shadows: Option<Arc<Buffer>>,
+    /// Visibility of one sized lamp at each deferred receiver, including fallback weight.
+    pub ray_shadows: Option<Arc<Buffer>>,
     /// The probes with the indirect light. Made by the pass of indirect light.
     pub probes: Option<ProbeResources>,
     /// The light of the probes at each pixel, for the deferred lighting of a scene with
