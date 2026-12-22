@@ -9,6 +9,7 @@ use vibe_engine::prelude::*;
 pub(super) struct Bridge {
     shapes: Vec<(Path, bool)>,
     entities: Vec<Entity>,
+    outline: super::outline::Outline,
 }
 
 impl Bridge {
@@ -17,6 +18,7 @@ impl Bridge {
             world.despawn(e);
         }
         self.shapes.clear();
+        self.outline.clear(world);
     }
     pub(super) fn sync(
         &mut self,
@@ -24,54 +26,29 @@ impl Bridge {
         plane: Receiver,
         shadow: &Shadow,
         preview: Option<&Path>,
+        landing: f32,
+        dt: f32,
     ) {
         let mut next: Vec<_> = shadow.surfaces().map(|p| (p.clone(), true)).collect();
         if let Some(p) = preview.filter(|p| !next.iter().any(|(s, _)| s == *p)) {
             next.push((p.clone(), false));
         }
+        let closed = preview.is_none();
         if next == self.shapes {
+            self.outline.animate(world, closed, dt);
             return;
         }
         self.clear(world);
         for (path, firm) in &next {
             if *firm {
-                self.rim(world, plane, path);
                 self.entities.push(spawn_support(world, plane, path));
             }
+            self.outline.build(world, plane, path, landing);
             self.draw(world, plane, path, *firm);
         }
         self.shapes = next;
+        self.outline.animate(world, closed, dt);
     }
-    fn rim(&mut self, world: &mut World, plane: Receiver, path: &Path) {
-        let warm = Material {
-            base_color: Vec3::new(0.13, 0.07, 0.035).extend(1.0),
-            emissive: Vec3::new(1.0, 0.34, 0.11),
-            emissive_intensity: 0.19,
-            ..Default::default()
-        };
-        let end = path.0.iter().map(|p| p.y).fold(f32::MIN, f32::max);
-        for (&a, &b) in path.0.iter().zip(path.0.iter().cycle().skip(1)) {
-            let from = plane.world(a);
-            let to = plane.world(b);
-            let delta = to - from;
-            if delta.length_squared() < 1e-8 {
-                continue;
-            }
-            let short_end =
-                end < plane.max.y - 0.3 && (a.y - end).abs() < 0.01 && (b.y - end).abs() < 0.01;
-            let width = if short_end { 0.055 } else { 0.023 };
-            let t = Transform::from_position(from.lerp(to, 0.5) + Vec3::Y * 0.006)
-                .with_rotation(Quat::from_rotation_arc(Vec3::Z, delta.normalize()))
-                .with_scale(Vec3::new(width, 0.012, delta.length()));
-            let mut material = warm.clone();
-            if short_end {
-                material.emissive_intensity = 3.0;
-            }
-            self.entities
-                .push(world.spawn((t, GlobalTransform::from(t), Mesh::cube(), material)));
-        }
-    }
-
     fn draw(&mut self, world: &mut World, plane: Receiver, path: &Path, firm: bool) {
         let (lo, hi) = path
             .0

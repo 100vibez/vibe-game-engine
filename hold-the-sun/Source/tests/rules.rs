@@ -112,24 +112,18 @@ fn req_demo_021_real_post_reaches_four_metres_then_six() {
 }
 
 #[test]
-fn req_demo_021_settle_freeze_reopen_and_release_only_after_stepping_off() {
-    let mut shadow = Shadow::default();
-    let at = light(1.75);
-    let path = footprint(1.75);
-    shadow.update(true, at, Some(&path), None, 0.0);
-    shadow.update(true, at, Some(&path), None, 0.15);
-    shadow.update(true, at + Vec3::X * 0.003, Some(&path), None, 0.15);
-    assert_eq!(shadow.surfaces().count(), 0);
-    shadow.update(true, at + Vec3::X * 0.003, Some(&path), None, 0.26);
-    shadow.update(true, at + Vec3::X * 0.028, Some(&path), None, 0.01);
-    assert_eq!(shadow.surfaces().next(), Some(&path));
-    let feet = Vec2::new(0.0, 3.0);
-    shadow.update(false, light(-3.0), None, Some(feet), 86400.0);
-    assert_eq!(shadow.surfaces().next(), Some(&path));
-    shadow.update(true, at + Vec3::X * 0.035, Some(&path), Some(feet), 0.01);
-    let patch = shadow.surfaces().next().expect("support underfoot");
-    assert!(patch.contains(feet));
-    assert!(!patch.contains(feet + Vec2::Y));
-    shadow.update(true, light(-3.0), None, Some(feet + Vec2::Y), 0.01);
-    assert_eq!(shadow.surfaces().count(), 0);
+fn req_demo_021_only_the_pedestal_settles_and_closing_captures_the_current_projection() {
+    let mut s = Shadow::default();
+    let long = footprint(1.6);
+    let short = footprint(1.0);
+    s.update(true, true, light(1.6), Some(&long), 0.26);
+    assert_eq!(s.surfaces().next(), Some(&long));
+    s.update(true, false, light(1.0), Some(&short), 10.0);
+    assert_eq!(s.surfaces().count(), 0);
+    s.update(false, false, light(1.6), Some(&long), 0.001);
+    assert_eq!(s.surfaces().next(), Some(&short));
+    s.update(false, false, light(2.0), None, 86400.0);
+    assert_eq!(s.surfaces().next(), Some(&short));
+    s.update(true, false, light(2.0), Some(&long), 0.001);
+    assert_eq!(s.surfaces().count(), 0);
 }

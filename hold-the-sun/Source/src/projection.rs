@@ -50,13 +50,6 @@ impl Path {
             .zip(self.0.iter().cycle().skip(1))
             .all(|(&a, &b)| (b - a).perp_dot(p - a) >= -1e-6)
     }
-    pub(crate) fn foothold(&self, feet: Vec2) -> Self {
-        let mut points = self.0.clone();
-        for n in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
-            points = cut(&points, n, feet.dot(n) + 0.34);
-        }
-        Self(points)
-    }
 }
 
 fn cut(points: &[Vec2], n: Vec2, limit: f32) -> Vec<Vec2> {
