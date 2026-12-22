@@ -157,13 +157,21 @@ fn projection(field_of_view: f32, range: f32, lamp: &LampUniform, resolution: u3
         return directx::perspective(field_of_view, 1.0, NEAR_PLANE, range.max(NEAR_PLANE * 2.0));
     }
     let far = lamp.position[3].max(NEAR_PLANE * 2.0);
-    let near = sized_near_plane(radius, far, field_of_view, resolution);
+    let coordinate = Vec3::from_slice(&lamp.position).abs().max_element();
+    let near = sized_near_plane(radius, far, field_of_view, resolution, coordinate);
     directx::perspective(field_of_view, 1.0, near, far)
 }
 
-fn sized_near_plane(radius: f32, far: f32, field_of_view: f32, resolution: u32) -> f32 {
-    // Clip a bulb whose radius equals the emitting sphere, with a small rounding margin.
-    let source = (radius * 1.001).min(NEAR_PLANE);
+fn sized_near_plane(
+    radius: f32,
+    far: f32,
+    field_of_view: f32,
+    resolution: u32,
+    coordinate: f32,
+) -> f32 {
+    // Clip a matching bulb, including the rounding of transformed vertices and clip depth.
+    let world_margin = 4.0 * (coordinate.next_up() - coordinate);
+    let source = (radius + (radius * 0.001).max(world_margin)).min(NEAR_PLANE);
     // For forward-Z Depth32Float the last depth step is 2^-24. Bound its world-space
     // size at the far plane by half a texel of that plane: far * tan(fov/2) / resolution.
     let precision = f64::from(far) * f64::from(f32::EPSILON) * 0.5 * f64::from(resolution)
@@ -230,7 +238,7 @@ mod tests {
         for resolution in [512, 1024, 2048] {
             for fov in [FRAC_PI_2, 0.7, 0.02] {
                 let fov = fov + FIELD_OF_VIEW_MARGIN;
-                let near = sized_near_plane(0.00025, far, fov, resolution);
+                let near = sized_near_plane(0.00025, far, fov, resolution, 0.0);
                 let (n, f) = (f64::from(near), f64::from(far));
                 let last_step = f - f * n / (n + (f - n) * step);
                 let half_texel = f * (f64::from(fov) * 0.5).tan() / f64::from(resolution);
@@ -267,14 +275,31 @@ mod tests {
                 resolution,
             );
             for (matrix, fov) in [(maps[3], FRAC_PI_2), (maps[6], 1.2)] {
-                let near = sized_near_plane(0.00025, 6.0, fov + FIELD_OF_VIEW_MARGIN, resolution);
+                let near =
+                    sized_near_plane(0.00025, 6.0, fov + FIELD_OF_VIEW_MARGIN, resolution, 0.0);
                 assert!(matrix.project_point3(Vec3::NEG_Y * 0.00025).z < 0.0);
                 assert!(matrix.project_point3(Vec3::NEG_Y * near * 1.01).z > 0.0);
                 assert!(matrix.project_point3(Vec3::NEG_Y * near * 0.99).z < 0.0);
             }
         }
-        let near = sized_near_plane(0.025, 115.0, FRAC_PI_2 + FIELD_OF_VIEW_MARGIN, 1024);
+        let near = sized_near_plane(0.025, 115.0, FRAC_PI_2 + FIELD_OF_VIEW_MARGIN, 1024, 0.0);
         assert!((near - 0.025_025).abs() < 1e-6);
+    }
+
+    #[test]
+    fn req_rnd_091_world_position_rounding_margin() {
+        let coordinate = 1000.0_f32;
+        let radius = 0.025;
+        let fov = FRAC_PI_2 + FIELD_OF_VIEW_MARGIN;
+        let near = sized_near_plane(radius, 6.0, fov, 1024, coordinate);
+        assert_eq!(near, radius + 4.0 * (coordinate.next_up() - coordinate));
+        let lamp = LampUniform::from_point(
+            &PointLight::new(Vec3::ONE, 6.0).with_radius(radius),
+            Vec3::new(0.0, 0.5, -coordinate),
+        );
+        let actual = projection(FRAC_PI_2, 6.0, &lamp, 1024);
+        let expected = directx::perspective(fov, 1.0, near, 6.0);
+        assert_eq!(actual, expected);
     }
 
     #[test]

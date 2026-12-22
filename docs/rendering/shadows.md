@@ -47,12 +47,12 @@ Each map is 512 pixels wide on `Low`, 1024 on `Medium` and `High`, and 2048 on `
 
 Every map draws the whole scene again, so point light shadows are expensive. A lamp with zero emitting radius keeps its five-centimetre near plane. For a sized lamp, the near distance is the greater of two values (REQ-RND-091).
 
-- The emitting radius plus a 0.1% margin, capped at five centimetres. This clips a bulb that fits the emitting sphere up to that size.
+- The emitting radius plus a margin, capped at five centimetres. The margin is the greater of 0.1% of the radius and four single-precision steps at the lamp’s largest absolute world coordinate. This clips a matching bulb up to the cap, accounting for rounding of its transformed vertices and clip depths.
 - The depth precision bound, `range * 2^-24 * resolution / tan(half map field of view)`. With the forward-Z 32-bit floating-point depth map, the farthest depth step is at most half a texel wide at the far plane. The near plane is kept below the far plane.
 
 For example, at 115 m with a 1024-pixel point map, one texel at the far plane is about 23.4 cm wide. With a 5 cm near plane the far depth step is about 1.6 cm, and with a fixed 1 mm near plane it would be about 78 cm. The precision bound brings the near distance to about 6.7 mm for a very small source at that range. A 0.25 mm radius ember with a 6 m range instead uses a near distance of about 0.35 mm.
 
-A point map clips at the axial depth of each cube face, so blockers between the emitting radius and about √3 times the near distance towards a cube corner can still be missed. A bulb larger than the cap can shadow its own lamp; use its per-lamp exclusion when appropriate.
+A point map clips at the axial depth of each cube face, so blockers between the emitting radius and about √3 times the near distance towards a cube corner can still be missed. A bulb larger than the cap can shadow its own lamp. Use its per-lamp exclusion when appropriate.
 
 ## Sized-lamp ray shadows
 

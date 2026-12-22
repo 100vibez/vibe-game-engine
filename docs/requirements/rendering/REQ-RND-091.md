@@ -20,8 +20,8 @@ A small ember in a holder can be only millimetres from opaque geometry. A fixed 
 ## Acceptance criteria
 
 1. A point or spot lamp of radius 0.25 mm, range 6 m, with 1024-pixel maps casts shadows from blockers 1, 3, 10 and 30 mm from its centre. A 0.75 mm aperture 30 mm away projects light onto a receiver, with the surrounding material in shadow.
-2. A coarse or fine opaque spherical bulb centred on a point or spot lamp of radius 20 mm, with that same radius, leaves the floor's picture equal to that with no bulb. A lamp of zero radius retains its former projection bit for bit; a bulb of radius 30 mm keeps the same floor picture.
-3. For sized lamps, the near plane is at least the minimum of 5 cm and the emitting radius plus a 0.1% margin, subject to a valid projection. With forward-Z 32-bit floating-point depth, the far-plane depth step is bounded by half the width of one texel at the far plane for supported map sizes and fields of view. A lamp of range 115 m still casts a distant shadow, and an unoccluded floor lit at a grazing angle does not shadow itself.
+2. A coarse or fine opaque spherical bulb centred on a point or spot lamp of radius 20 mm, with that same radius, leaves the floor's picture equal to that with no bulb. Also check a matching 25 mm bulb at (1000, 0.5, -1000) m, including the shadow map face pointing sideways at the receiver. A lamp of zero radius retains its former projection bit for bit. A bulb of radius 30 mm keeps the same floor picture.
+3. For sized lamps, the near plane is at least the minimum of 5 cm and the emitting radius plus the greater of 0.1% of the radius and four single-precision steps of the largest absolute world coordinate of the lamp, subject to a valid projection. With forward-Z 32-bit floating-point depth, the far-plane depth step is bounded by half the width of one texel at the far plane for supported map sizes and fields of view. A lamp of range 115 m still casts a distant shadow, and an unoccluded floor lit at a grazing angle does not shadow itself.
 4. Per-lamp shadow exclusions continue to work and layer assignment continues to select the same lights.
 
 ## Verification

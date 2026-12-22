@@ -7,6 +7,7 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::{
     AmbientLight, LampShadows, Mesh, PointLight, PrimitiveType, RenderConfig, SpotLight,
 };
+use vibe_engine::scene::SceneBuilderExt;
 
 const LAMP: Vec3 = Vec3::new(0.0, 0.5, 0.0);
 
@@ -123,30 +124,63 @@ fn req_rnd_091_bulb_does_not_shadow_the_floor() {
     for spot in [false, true] {
         for (radius, bulb_radius) in [(0.02, 0.02), (0.0, 0.03)] {
             let mut renderer = require_gpu!(scene.renderer(&configuration()));
-            add_lamp(&mut renderer, spot, radius, LAMP, 6.0, 3.5);
-            let bare = scene.shoot_with(&mut renderer, &format!("bulb_{spot}_{radius}_bare"), 1);
-            assert!(bare.luma(Vec3::ZERO) > 0.2);
-            for tessellation in [6, 48] {
-                let bulb = renderer.world_mut().spawn((
-                    Transform::from_position(LAMP).with_scale(Vec3::splat(2.0 * bulb_radius)),
-                    Mesh::primitive(PrimitiveType::Sphere {
-                        subdivisions: tessellation,
-                    }),
-                    matte(0.5, 0.5, 0.5),
-                ));
-                let with_bulb = scene.shoot_with(
-                    &mut renderer,
-                    &format!("bulb_{spot}_{radius}_{tessellation}"),
-                    1,
-                );
-                assert!(
-                    bare.image == with_bulb.image,
-                    "spot {spot}, radius {radius}, tessellation {tessellation}: {} changed pixels",
-                    bare.changed_pixels(&with_bulb)
-                );
-                renderer.world_mut().despawn(bulb);
-            }
+            check_bulb(&scene, &mut renderer, LAMP, spot, radius, bulb_radius);
         }
+    }
+}
+
+#[test]
+fn req_rnd_091_bulb_does_not_shadow_the_floor_far_from_origin() {
+    let origin = Vec3::new(1000.0, 0.0, -1000.0);
+    // Look at the floor beyond the edge of the downward cube face, where the
+    // shadow projection subtracts world coordinates of large magnitude.
+    let target = origin + Vec3::X * 0.65;
+    let mut scene = TestScene::new(target + Vec3::new(0.0, 0.23, 0.12), target);
+    scene
+        .doc
+        .spawn_plane()
+        .position_vec(origin)
+        .scale(60.0, 1.0, 60.0)
+        .material(matte(0.5, 0.5, 0.5))
+        .build();
+    for spot in [false, true] {
+        let mut renderer = require_gpu!(scene.renderer(&configuration()));
+        check_bulb(&scene, &mut renderer, origin + LAMP, spot, 0.025, 0.025);
+    }
+}
+
+fn check_bulb(
+    scene: &TestScene,
+    renderer: &mut HeadlessRenderer,
+    place: Vec3,
+    spot: bool,
+    radius: f32,
+    bulb_radius: f32,
+) {
+    let lamp = add_lamp(renderer, spot, radius, place, 6.0, 3.5);
+    if spot {
+        renderer
+            .world_mut()
+            .get_mut::<SpotLight>(lamp)
+            .expect("spot")
+            .direction = (scene.target - place).normalize();
+    }
+    let name = format!("bulb_{spot}_{radius}_{}", place.x);
+    let bare = scene.shoot_with(renderer, &format!("{name}_bare"), 1);
+    assert!(bare.luma(scene.target) > 0.2);
+    for tessellation in [6, 48] {
+        let bulb = renderer.world_mut().spawn((
+            Transform::from_position(place).with_scale(Vec3::splat(2.0 * bulb_radius)),
+            Mesh::primitive(PrimitiveType::Sphere {
+                subdivisions: tessellation,
+            }),
+            matte(0.5, 0.5, 0.5),
+        ));
+        let with_bulb = scene.shoot_with(renderer, &format!("{name}_{tessellation}"), 1);
+        assert!(bare.image == with_bulb.image,
+            "spot {spot}, radius {radius}, position {place}, tessellation {tessellation}: {} changed pixels",
+            bare.changed_pixels(&with_bulb));
+        renderer.world_mut().despawn(bulb);
     }
 }
 
