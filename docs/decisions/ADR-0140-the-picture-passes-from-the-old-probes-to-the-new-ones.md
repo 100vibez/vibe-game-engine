@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): accepted with #1177 |
+| Status | Accepted with #1140. [Amendment for repeated changes](#amendment-of-2026-12-20-repeated-changes-follow-the-edits): accepted with #1177. [Amendment for the exposure and another scene](#amendment-of-2026-12-22-the-exposure-and-another-scene): proposed with #1259 |
 | Date | 2026-12-20 |
 | Serves | REQ-RND-080, REQ-RND-071. Issue #950, found in #920. Amends ADR-0138 |
 
@@ -453,6 +453,42 @@ After the last arrival:
   - rest, which is false while the probes are following.
 - **The measurements above, run again with the implementation:** gradual, alternating, 655 edits and replaced geometry. The results are reported against the settled references.
 - **`scripts/same_pictures.sh`** before and after the change, and the cost of the passes.
+
+## Amendment of 2026-12-22: the exposure and another scene
+
+| Field | Value |
+|---|---|
+| Status | Proposed with #1259. Merging its pull request accepts it |
+| Serves | REQ-RND-080 and REQ-RND-071, whose criteria do not change. Issue #1259 |
+
+### Why
+
+This record did not mention the exposure of the camera (ADR-0040). The probes kept their light multiplied by it, so what they had measured was wrong as soon as it changed, and the copy stayed wrong for 118 frames. The levels of the demo have EV100 7.2 (the Archive) and 13 (the Courtyard and the Tower), a factor of 55.7. Measured on `develop` at 2523200d, on an RTX 2080 SUPER (Vulkan), at 640 × 360 and 60 frames a second, as the mean brightness of the picture against the settled one, and the mean difference from it:
+
+| Change of level | First frame, before | After 30 frames, before | First frame, now | After 30 frames, now |
+|---|---|---|---|---|
+| Archive to Courtyard | 8.65 times, 775 % | 335 % | 0.71 times, 31 % | 1 % |
+| Archive to Tower | 3.20 times, 239 % | 105 % | 1.28 times, 29 % | 1 % |
+| Courtyard to Archive | 1.86 times, 120 % | 18 % | 0.82 times, 46 % | 5 % |
+
+The right exposure alone is not enough: the light of the sunlit Courtyard then makes the Archive 25.6 times too bright in its first frame, and 4.7 times after 30 frames.
+
+### Decision
+
+1. **The probes keep their light without the exposure.** The rays divide by the factor of the exposure of their frame, and whoever reads the probes multiplies by that of its own. The copy, the probes that are not measured again yet and the history that a probe averages are then right at every exposure. A stored value of 1 stands for 16 cd/m², so that the 16-bit floats reach a million cd/m². The factor is a power of two, so it rounds nothing in the range that scenes use.
+2. **Another scene takes no light from the one before.** When a change of scene is handed over (REQ-SCENE-045), the probes forget everything and no copy is made. The renderer learns of it from a number that the engine counts up at each handover.
+3. **No frame waits.** The scene of the rays is prepared in the background, as after any change, and nothing is measured until it is there. Prepared in the frame, it took 36 to 247 ms (a build with optimisation level 1).
+4. **A place without a probe is dark, not lit by the sky, until every probe has been measured once.** This holds only after point 2, and only inside of the grid. Lit by the sky, as such places are otherwise, the closed Archive was 29 times too bright in its first frame.
+
+A change of the exposure alone still counts as a change of the light: the probes go on from what they knew, counted as few measurements. In the room of REQ-RND-080 the light moved by at most 3.9 % after it.
+
+### What it leaves
+
+The bounced light of another scene is missing for the first frames and then settles, within 5 % of the settled picture after 75 to 92 frames. Content that arrives after the handover, and settling before a level is shown, are left to a second change for #1259.
+
+### How the implementation is checked
+
+`probe_exposure.rs` in `crates/vibe-engine/tests/render_features`: a change of the exposure alone, and one together with a new scene of the rays, in both directions, against the same change of the scene at one exposure; and a dark room that takes the place of a bright one under a bright sky, which shows neither. A unit test in `open_worlds/staging.rs` checks that a change of scene is counted and an added scene is not.
 
 ## References
 

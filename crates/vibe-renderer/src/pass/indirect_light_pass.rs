@@ -249,6 +249,19 @@ impl State {
             self.before = Some((*frame, self.volumes.uniform()));
         }
     }
+
+    /// A scene without surfaces has no probes, so what was left to measure of the scene before
+    /// is not measured any more (issue #791), and the picture passes from nothing.
+    fn measure_nothing(&mut self, queue: &wgpu::Queue, scene_changed: bool) {
+        self.schedule.stop();
+        self.transition.stop();
+        self.arrivals.forget();
+        self.before = None;
+        if scene_changed {
+            self.fresh = Fresh::Done;
+            self.probes.switch_off(queue);
+        }
+    }
 }
 
 /// What changed in a frame: the scene of the rays, the volumes, the light, and the place of
@@ -389,17 +402,7 @@ impl Node for IndirectLightPass {
             };
             state.measure(ctx, &frame, replaced.as_ref(), &sources);
         } else {
-            // A scene without surfaces has no probes, so what was left to measure of the
-            // scene before is not measured any more (issue #791), and the picture passes
-            // from nothing.
-            state.schedule.stop();
-            state.transition.stop();
-            state.arrivals.forget();
-            state.before = None;
-            if scene_changed {
-                state.fresh = Fresh::Done;
-                state.probes.switch_off(ctx.queue);
-            }
+            state.measure_nothing(ctx.queue, scene_changed);
         }
 
         resources.outputs.borrow_mut().probes = Some(state.probes.resources().clone());

@@ -175,3 +175,37 @@ fn replaced_handles(world: &World, request: SceneRequest) -> HashSet<SceneHandle
     let scenes = world.get_resource::<Scenes>();
     scenes.map_or_else(HashSet::new, |scenes| scenes.replaced_by(request).collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::SceneSource;
+    use crate::Game;
+
+    /// Asks for an empty scene, and updates until it is loaded.
+    fn load(app: &mut vibe_core::App, ask: fn(&mut Scenes, SceneSource) -> SceneRequest) {
+        let scene = crate::scene::SceneDocument::new("Level");
+        let mut scenes = app.world_mut().resource_mut::<Scenes>();
+        let request = ask(&mut scenes, SceneSource::Document(scene));
+        for _ in 0..1000 {
+            app.update();
+            let scenes = app.world().resource::<Scenes>();
+            if scenes.state(request).is_loaded() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        panic!("the scene is loaded");
+    }
+
+    // ADR-0140: the renderer forgets the bounced light when a scene takes the place of another,
+    // and not when one is added.
+    #[test]
+    fn a_change_of_scene_is_counted_and_an_added_scene_is_not() {
+        let mut app = Game::new().into_app();
+        load(&mut app, Scenes::load_in_background);
+        assert_eq!(SceneHandovers::of(app.world()), 0);
+        load(&mut app, Scenes::change_to_in_background);
+        assert_eq!(SceneHandovers::of(app.world()), 1);
+    }
+}
