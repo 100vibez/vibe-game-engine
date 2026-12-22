@@ -45,7 +45,10 @@ struct ProbeGrids {
     // multiplied. The probes keep their light without it, so that what they measured stays
     // right when the exposure changes (ADR-0140).
     exposure: f32,
-    _padding: u32,
+    // 1 while the probes of another scene were forgotten and not all of this one have been
+    // measured: a place of the grid without a probe of use is then dark. Lit by the sky, a
+    // closed room would flash (ADR-0140).
+    dark: u32,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).

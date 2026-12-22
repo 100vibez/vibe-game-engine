@@ -232,7 +232,8 @@ fn light_in_cage(
         weights += weight;
     }
     if weights <= 0.0 {
-        return nothing;
+        let dark = cage.wraps && probe_grids.dark != 0u;
+        return ProbeLight(vec3<f32>(0.0), vec3<f32>(0.0), select(0.0, 1.0, dark));
     }
     // The probes keep their light without the exposure of the camera.
     let exposed = PROBE_LIGHT_UNIT * probe_grids.exposure;

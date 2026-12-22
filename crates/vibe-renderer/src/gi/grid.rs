@@ -201,6 +201,11 @@ impl Schedule {
         self.left = 0;
     }
 
+    /// Whether each of `probes` has been measured since the scene changed last.
+    pub(crate) fn measured_each(&self, probes: u32) -> bool {
+        self.measured >= probes
+    }
+
     /// Whether nothing has to be measured.
     #[must_use]
     pub fn rests(&self) -> bool {

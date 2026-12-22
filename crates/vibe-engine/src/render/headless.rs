@@ -17,6 +17,7 @@ use vibe_scene::SceneDocument;
 use super::capture::{read_hdr_texture, read_texture};
 use super::scene_renderer::SceneRenderer;
 use super::TextureSettings;
+use crate::open_worlds::SceneHandovers;
 
 /// Fixed time step, so that offscreen renders are reproducible.
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
@@ -193,6 +194,13 @@ impl HeadlessRenderer {
     /// is not held. Without probes it does nothing.
     pub fn hold_probe_scenes(&mut self, on: bool) {
         self.frames.state.features.hold_probe_scenes(on);
+    }
+
+    /// Tells the renderer that its world holds another scene from now on, as a change of
+    /// scene does when it is handed over (REQ-SCENE-045): what the probes of indirect light
+    /// measured before is not shown any more.
+    pub fn hand_over_scene(&mut self) {
+        SceneHandovers::count(self.world_mut());
     }
 
     fn draw(&mut self, frames: u32) -> Result<(), String> {

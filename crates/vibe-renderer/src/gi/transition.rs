@@ -45,7 +45,8 @@ pub(crate) struct ProbeGrids {
     pub old_states: u32,
     /// The factor of the exposure of the camera, without which the probes keep their light.
     pub exposure: f32,
-    pub _padding: u32,
+    /// 1 while a place without a probe of use is dark, rather than lit by the sky.
+    pub dark: u32,
 }
 
 impl ProbeGrids {

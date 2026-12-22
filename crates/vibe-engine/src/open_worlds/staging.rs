@@ -15,6 +15,25 @@ use crate::frame_trace::{self, TraceEvent};
 use crate::scene::{EntityIdMap, InScene, SceneError, SceneHandle, SceneSpawner};
 use crate::scenes::{SceneRequest, Scenes};
 
+/// How often a change of scene was handed over in this world. The renderer forgets the bounced
+/// light of the scene before when it goes up (ADR-0140).
+#[derive(Debug, Default)]
+pub(crate) struct SceneHandovers(u64);
+vibe_core::resource!(SceneHandovers);
+
+impl SceneHandovers {
+    /// The number for `world`.
+    pub fn of(world: &World) -> u64 {
+        world.get_resource::<Self>().map_or(0, |count| count.0)
+    }
+
+    /// Counts one more.
+    pub fn count(world: &mut World) {
+        let next = Self(Self::of(world) + 1);
+        world.insert_resource(next);
+    }
+}
+
 /// An entity of a change of scene that is not handed over yet. It is inactive, and its id is
 /// not in the `EntityIdMap` of the world. A game that runs systems while a change loads
 /// leaves such entities alone (`Without<Staged>`). The engine adds and removes it.

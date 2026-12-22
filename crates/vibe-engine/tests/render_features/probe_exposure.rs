@@ -4,7 +4,9 @@
 use vibe_engine::ecs::With;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Camera, CameraExposure};
+use vibe_engine::renderer::{
+    AmbientLight, Camera, CameraExposure, IndirectLight, RenderConfig, SpotLight,
+};
 
 use crate::common::*;
 use crate::probe_material::{cube, record, region, room, settle, with_probes, Run, GREY};
@@ -22,8 +24,7 @@ fn exposed_room(ev100: f32) -> TestScene {
     let mut scene = room(GREY, None);
     let lamp = scene.doc.entities.iter_mut().find(|e| e.name == "Lamp");
     let lamp = lamp.expect("the room has its lamp");
-    let light = vibe_engine::renderer::SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 10.0, 0.6)
-        .with_intensity(40.0 * EXPOSED);
+    let light = SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 10.0, 0.6).with_intensity(40.0 * EXPOSED);
     let data = vibe_engine::scene::ComponentData::from_value(&light).expect("a light is data");
     lamp.components.insert("SpotLight".to_string(), data);
     scene.exposed(ev100);
@@ -93,4 +94,51 @@ fn the_bounced_light_follows_a_change_of_the_exposure_alone_at_once() {
     );
     assert!(seen[0] < FEW_PER_CENT, "{} off in the first frame", seen[0]);
     assert!(farthest < 2.0 * FEW_PER_CENT, "{farthest} off");
+}
+
+/// A renderer of the room under a bright sky, whose light does not get into it.
+fn under_a_sky(scene: &TestScene) -> Option<HeadlessRenderer> {
+    let mut config = RenderConfig::default();
+    config.indirect_light = IndirectLight::Probes;
+    config.debug.uniform_sky = Some(1.0);
+    let mut renderer = scene.renderer(&config)?;
+    renderer.world_mut().insert_resource(AmbientLight {
+        color: Vec3::ZERO,
+        intensity: 0.0,
+    });
+    Some(renderer)
+}
+
+fn dim_the_lamp(renderer: &mut HeadlessRenderer) {
+    let world = renderer.world_mut();
+    let mut lamps = world.query::<&mut SpotLight>();
+    for mut lamp in lamps.iter_mut(world) {
+        lamp.intensity *= 0.02;
+    }
+}
+
+// ADR-0140: another scene takes the place of a bright one, a dark room in the same place. No
+// frame shows the light of the scene before, or the sky that the room keeps out, and the light
+// of the room is there soon.
+#[test]
+fn another_scene_shows_neither_the_light_of_the_scene_before_nor_the_sky() {
+    let scene = room(GREY, None);
+    let mut renderer = require_gpu!(under_a_sky(&scene));
+    let change = |renderer: &mut HeadlessRenderer| {
+        dim_the_lamp(renderer);
+        cube(renderer, Vec3::new(2.0, 0.4, -2.0));
+        renderer.hand_over_scene();
+    };
+    let run = record(&scene, &mut renderer, change, |_, _| {});
+    let parts: Vec<f32> = run.frames.iter().map(|v| v / run.after).collect();
+    let highest = parts.iter().copied().fold(0.0, f32::max);
+    println!(
+        "before {} times it, highest {highest}, {parts:.2?}",
+        run.before / run.after
+    );
+    assert!(run.before > 20.0 * run.after, "the scene before is bright");
+    assert!(highest < 1.1, "a frame shows {highest} times the light");
+    // From here on the probes average, as after any beginning anew.
+    let later = parts[29..].iter().copied().fold(f32::MAX, f32::min);
+    assert!(later > 0.8, "{later} of the light after 30 frames");
 }

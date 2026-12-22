@@ -40,6 +40,21 @@ struct State {
     transition: Transition,
     /// Scenes of the rays that arrive one soon after another (ADR-0140).
     arrivals: Arrivals,
+    /// How often the scene of the frame took the place of another, in the last frame.
+    handovers: u64,
+    /// What is still missing after the probes of another scene were forgotten.
+    fresh: Fresh,
+}
+
+/// How far the probes are after those of another scene were forgotten (ADR-0140).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fresh {
+    /// The rays have no scene yet: nothing is measured.
+    NoScene,
+    /// Not each probe has been measured.
+    Measuring,
+    /// Nothing is missing.
+    Done,
 }
 
 /// Keeps the probes up to date with the light and the scene.
@@ -74,6 +89,8 @@ impl IndirectLightPass {
                 before: None,
                 transition: Transition::default(),
                 arrivals: Arrivals::default(),
+                handovers: 0,
+                fresh: Fresh::Done,
             }),
         }
     }
@@ -171,9 +188,33 @@ impl State {
 }
 
 impl State {
+    /// Forgets the probes when another scene took the place of the one that they measured
+    /// (ADR-0140). Nothing is measured until the rays have the new scene, which is prepared in
+    /// the background, so that no frame waits for it.
+    fn follow_handovers(&mut self, handovers: u64, encoder: &mut wgpu::CommandEncoder) {
+        if std::mem::replace(&mut self.handovers, handovers) == handovers || !self.built {
+            return;
+        }
+        self.probes.forget(encoder);
+        self.schedule.stop();
+        self.transition.stop();
+        self.arrivals.forget();
+        self.before = None;
+        // One that is being prepared may be of the scene before.
+        self.coming = None;
+        self.outdated = true;
+        self.fresh = Fresh::NoScene;
+    }
+
     /// Tells the schedule what changed in this frame: the scene of the rays, the volumes,
     /// the light, or the place of the grid.
     fn plan(&mut self, grid: &ProbeGrid, changes: Changes) {
+        if self.fresh == Fresh::NoScene {
+            if !changes.0 {
+                return;
+            }
+            self.fresh = Fresh::Measuring;
+        }
         let probes = (grid.probes(), self.volumes.probes());
         let transition = self.transition.copy().is_some();
         let planned = (&mut self.schedule, &mut self.arrivals);
@@ -203,7 +244,10 @@ impl State {
         let encoding = (ctx.queue, &mut *ctx.encoder);
         self.probes
             .measure(ctx.bind_groups, encoding, (frame, transition), sources);
-        self.before = Some((*frame, self.volumes.uniform()));
+        // Probes that were forgotten and not measured are nothing to pass from.
+        if self.fresh != Fresh::NoScene {
+            self.before = Some((*frame, self.volumes.uniform()));
+        }
     }
 }
 
@@ -314,6 +358,8 @@ impl Node for IndirectLightPass {
         let table = resources.object_table()?;
         let mut state = self.state.lock().expect("probes lock poisoned");
 
+        let handovers = resources.reflection_probes.handovers;
+        state.follow_handovers(handovers, ctx.encoder);
         let view = view_line(resources, &table);
         let held = self.hold.load(Ordering::Relaxed);
         let scene_changed = state.update_scene(ctx.device, &table, view, held);
@@ -329,12 +375,17 @@ impl Node for IndirectLightPass {
                 (scene_changed, volumes_changed, light_changed, moved),
             );
             let state = &mut *state;
+            let probes = grid.probes() + state.volumes.probes();
+            if state.fresh == Fresh::Measuring && state.schedule.measured_each(probes) {
+                state.fresh = Fresh::Done;
+            }
             let frame = state.schedule.next_frame(&grid, &state.volumes);
             let sources = LightSources {
                 light: &light,
                 sky,
                 sky_sampler,
-                exposure: resources.exposure,
+                exposure: resources.reflection_probes.exposure,
+                dark: state.fresh != Fresh::Done,
             };
             state.measure(ctx, &frame, replaced.as_ref(), &sources);
         } else {
@@ -346,6 +397,7 @@ impl Node for IndirectLightPass {
             state.arrivals.forget();
             state.before = None;
             if scene_changed {
+                state.fresh = Fresh::Done;
                 state.probes.switch_off(ctx.queue);
             }
         }

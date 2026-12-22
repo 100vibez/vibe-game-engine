@@ -118,8 +118,6 @@ pub struct PassResources {
     pub camera_lists: Arc<CameraLists>,
     /// Another number whenever a light or the sky changes.
     pub light_version: u64,
-    /// The factor of the exposure of the camera, by which all light was multiplied.
-    pub exposure: f32,
     /// The reflection probes of the scene (ADR-0095).
     pub reflection_probes: ProbeScene,
     /// The volumes of light probes of the scene (ADR-0119).
@@ -187,7 +185,6 @@ impl Default for PassResources {
             world_text: None,
             camera_lists: Arc::default(),
             light_version: 0,
-            exposure: 1.0,
             reflection_probes: ProbeScene::default(),
             probe_volumes: Arc::new([]),
             camera_view: glam::Mat4::IDENTITY,

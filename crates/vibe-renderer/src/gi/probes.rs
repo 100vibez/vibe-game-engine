@@ -31,6 +31,9 @@ pub struct LightSources<'a> {
     pub sky_sampler: &'a Sampler,
     /// The factor of the exposure of the camera, by which the light was multiplied.
     pub exposure: f32,
+    /// Whether a place of the grid without a probe of use is dark, rather than lit by the
+    /// sky.
+    pub dark: bool,
 }
 
 /// Measures the light at the probes of a grid and of its volumes.
@@ -198,6 +201,11 @@ impl Probes {
         self.resources.set_old_volumes(queue, &copy.volumes);
     }
 
+    /// Forgets what the probes measured: none is of use until it is measured again.
+    pub(crate) fn forget(&self, encoder: &mut CommandEncoder) {
+        encoder.clear_buffer(&self.resources.states, 0, None);
+    }
+
     /// Switches the probes off for surfaces.
     pub fn disable(&self, queue: &Queue) {
         let empty: ProbeGridUniform = bytemuck::Zeroable::zeroed();
@@ -234,6 +242,7 @@ impl Probes {
     ) {
         let mut grids = transition.grids(frame, self.resources.capacity);
         grids.exposure = sources.exposure;
+        grids.dark = u32::from(sources.dark);
         self.resources.passing = grids.weight < 1.0;
         self.write_grids(queue, &grids);
         let Some((boxes, triangles)) = &self.scene else {
