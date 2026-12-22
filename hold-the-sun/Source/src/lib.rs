@@ -2,4 +2,5 @@
 pub mod bowl;
 pub mod shadow;
 
+pub mod gameplay;
 pub mod projection;

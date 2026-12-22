@@ -1,0 +1,79 @@
+//! Short rays through the temporary lid pattern. A point disappears as its ray clears stone.
+use crate::{bowl::Bowl, projection::Receiver, shadow::Shadow};
+use vibe_engine::prelude::*;
+
+pub(super) struct Stars {
+    surfaces: Vec<Mat4>,
+    dots: Vec<(Vec3, Entity)>,
+}
+impl Stars {
+    pub(super) fn new(world: &mut World) -> Self {
+        let surfaces = world
+            .query_filtered::<&Transform, (With<Collider>, With<Mesh>)>()
+            .iter(world)
+            .map(|t| t.to_matrix().inverse())
+            .collect();
+        let material = Material {
+            emissive: Vec3::new(1.0, 0.48, 0.12),
+            emissive_intensity: 7.0,
+            ..Default::default()
+        };
+        let mut dots = Vec::new();
+        for i in 0..66 {
+            let angle = i as f32 * 2.399_963;
+            let y = ((i % 11) as f32 - 6.0) / 8.0;
+            let r = (1.0 - y * y).sqrt();
+            let dir = Vec3::new(angle.cos() * r, y, angle.sin() * r);
+            let t = Transform::from_xyz(0.0, -100.0, 0.0).with_scale(Vec3::splat(0.017));
+            let e = world.spawn((t, GlobalTransform::from(t), Mesh::cube(), material.clone()));
+            dots.push((dir, e));
+        }
+        Self { surfaces, dots }
+    }
+    pub(super) fn draw(&self, world: &mut World, bowl: &Bowl, plane: Receiver, shadow: &Shadow) {
+        let at = bowl.position();
+        for &(dir, e) in &self.dots {
+            let mut distance = 5.0_f32;
+            if bowl.aperture() < 0.5 {
+                for inv in &self.surfaces {
+                    if let Some(t) = box_hit(inv.transform_point3(at), inv.transform_vector3(dir)) {
+                        distance = distance.min(t);
+                    }
+                }
+                let t = (plane.origin.y - at.y) / dir.y;
+                if t > 0.0
+                    && t < distance
+                    && shadow
+                        .surfaces()
+                        .any(|p| p.contains(plane.local(at + dir * t)))
+                {
+                    distance = t;
+                }
+            }
+            let mut dot = world.get_mut::<Transform>(e).expect("star dot");
+            dot.position = if distance < 5.0 {
+                at + dir * (distance - 0.017)
+            } else {
+                Vec3::Y * -100.0
+            };
+        }
+    }
+}
+
+fn box_hit(at: Vec3, dir: Vec3) -> Option<f32> {
+    let mut enter = 0.0_f32;
+    let mut exit = 5.0_f32;
+    for axis in 0..3 {
+        if dir[axis].abs() < 1e-7 {
+            if at[axis].abs() > 0.5 {
+                return None;
+            }
+        } else {
+            let a = (-0.5 - at[axis]) / dir[axis];
+            let b = (0.5 - at[axis]) / dir[axis];
+            enter = enter.max(a.min(b));
+            exit = exit.min(a.max(b));
+        }
+    }
+    (enter > 0.07 && enter <= exit).then_some(enter)
+}

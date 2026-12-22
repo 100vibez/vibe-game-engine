@@ -19,7 +19,7 @@ A small world-space light lets the player discover a relation between distance a
 
 ## Acceptance criteria
 
-1. The closed bowl contains a 1 mm ember. Opening the lid grows the sun continuously to 5 cm in diameter. Closing reverses that travel.
+1. The closed bowl contains a 0.5 mm diameter ember. Opening the lid grows the sun continuously to 5 cm in diameter. Size, brightness and the position between the two light sockets interpolate along the measured lid-angle curve. Closing reverses that travel.
 2. On level ground both the pedestal and carried sun put its centre 1.5 m above the floor. Stepping back or deliberately changing reach moves the light horizontally. Looking around at rest leaves it still. On walking, it eases in front of the body in the new facing direction. Pickup and changes of reach do not snap the bowl.
 3. A placed bowl stays on its pedestal while the player moves. A fall returns both player and bowl to the last pedestal.
 

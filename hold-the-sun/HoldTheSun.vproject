@@ -1,0 +1,30 @@
+schema_version = 1
+
+[project]
+id = "207df982-b743-40dd-a7f5-b249c16827ee"
+name = "Hold the Sun"
+version = "0.1.0"
+authors = []
+
+[engine]
+min_version = "0.1.0"
+
+[paths]
+content_roots = ["Content"]
+config_root = "Config"
+source_root = "Source"
+plugins_root = "Plugins"
+
+[startup]
+default_scene = "Scenes/FirstMinute.vscene"
+
+[targets]
+
+# The program of the game, which the editor starts for Play (ADR-0033): `cargo run -p hold-the-sun`.
+[game]
+package = "hold-the-sun"
+
+[editor]
+recent_files = []
+
+[editor.settings]

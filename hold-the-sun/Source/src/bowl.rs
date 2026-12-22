@@ -4,6 +4,24 @@ use glam::Vec3;
 /// Height above the player's feet or the base of a pedestal.
 pub const LIGHT_HEIGHT: f32 = 1.5;
 
+/// Optical measurements of the pierced lid: angle (degrees), radius (mm),
+/// relative surface brightness and fraction of the travel between the light sockets.
+const SUN_CURVE: [(f32, f32, f32, f32); 6] = [
+    (0.0, 0.25, 0.50, 0.0),
+    (8.0, 0.5, 0.50, 0.0),
+    (20.0, 3.0, 0.60, 0.08),
+    (40.0, 13.0, 0.85, 0.50),
+    (60.0, 25.0, 1.0, 1.0),
+    (110.0, 25.0, 1.0, 1.0),
+];
+
+/// Visible diameter in metres, relative radiance and vertical socket interpolation.
+pub struct Sun {
+    pub diameter: f32,
+    pub brightness: f32,
+    pub height: f32,
+}
+
 /// The pierced bowl starts closed, resting at the waking place.
 #[derive(Clone, Debug)]
 pub struct Bowl {
@@ -94,9 +112,20 @@ impl Bowl {
         self.aperture = (self.aperture + if self.open { travel } else { -travel }).clamp(0.0, 1.0);
     }
 
-    /// Diameter of the sun from a 1 mm ember to the open 5 cm sphere.
-    pub fn diameter(&self) -> f32 {
-        0.001 + 0.049 * self.aperture
+    /// Sample the measured sizes and brightness at the current hinge angle.
+    pub fn sun(&self) -> Sun {
+        let angle = self.aperture * 110.0;
+        let upper = SUN_CURVE
+            .partition_point(|row| row.0 < angle)
+            .clamp(1, SUN_CURVE.len() - 1);
+        let (a, r, v, h) = SUN_CURVE[upper - 1];
+        let (b, s, w, k) = SUN_CURVE[upper];
+        let t = (angle - a) / (b - a);
+        Sun {
+            diameter: (r + (s - r) * t) * 0.002,
+            brightness: v + (w - v) * t,
+            height: h + (k - h) * t,
+        }
     }
 
     /// Fraction of full lid travel for visuals and light output.

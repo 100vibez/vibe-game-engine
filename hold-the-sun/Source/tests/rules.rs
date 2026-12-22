@@ -37,15 +37,27 @@ fn plane() -> Receiver {
 fn req_demo_020_lid_grows_and_shrinks_one_sun() {
     let mut bowl = Bowl::new(Vec3::ZERO);
     assert!(!bowl.is_open());
-    assert_eq!(bowl.diameter(), 0.001);
+    assert_eq!(bowl.sun().diameter, 0.0005);
     bowl.toggle();
-    bowl.animate(0.125);
-    assert!((bowl.diameter() - 0.0255).abs() < 0.0001);
-    bowl.animate(1.0);
-    assert!((bowl.diameter() - 0.05).abs() < 0.0001);
+    let mut previous = 0.0;
+    for (degrees, diameter, brightness, height) in [
+        (8.0, 0.001, 0.50, 0.0),
+        (20.0, 0.006, 0.60, 0.08),
+        (30.0, 0.016, 0.725, 0.29),
+        (40.0, 0.026, 0.85, 0.50),
+        (60.0, 0.05, 1.0, 1.0),
+        (110.0, 0.05, 1.0, 1.0),
+    ] {
+        bowl.animate((degrees - previous) / 440.0);
+        let sun = bowl.sun();
+        assert!((sun.diameter - diameter).abs() < 0.00001);
+        assert!((sun.brightness - brightness).abs() < 0.00001);
+        assert!((sun.height - height).abs() < 0.00001);
+        previous = degrees;
+    }
     bowl.toggle();
     bowl.animate(0.25);
-    assert_eq!(bowl.diameter(), 0.001);
+    assert_eq!(bowl.sun().diameter, 0.0005);
 }
 
 #[test]
