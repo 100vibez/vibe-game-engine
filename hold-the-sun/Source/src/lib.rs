@@ -1,0 +1,3 @@
+//! Gameplay rules for Hold the Sun. All distances are in metres.
+pub mod bowl;
+pub mod shadow;
