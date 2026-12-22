@@ -12,6 +12,14 @@ use std::sync::Arc;
 use wgpu::Device;
 
 impl RayScene {
+    #[cfg(test)]
+    pub(in crate::rays) fn same_cached_tlas(&self, other: &Self) -> bool {
+        match (&self.backend, &other.backend) {
+            (BackendScene::Hardware(a), BackendScene::Hardware(b)) => a.same_tlas(b),
+            _ => false,
+        }
+    }
+
     pub(in crate::rays) fn from_cache(
         device: &Device,
         pipelines: Arc<RayPipelines>,

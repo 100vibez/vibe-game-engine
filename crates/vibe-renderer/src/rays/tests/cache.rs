@@ -100,6 +100,10 @@ fn req_rnd_027_cache_admits_a_mesh_after_completion_and_reuses_coverage() {
     let mut edited = cache
         .update(&device, &input, Some(&scene.scene))
         .expect("material row update");
+    assert!(
+        scene.scene.same_cached_tlas(&edited.scene),
+        "cutoff edit with unchanged opacity flag must keep TLAS"
+    );
     assert!(!hit(&device, &mut edited, &[input[0].transform], 0.0));
     let after = cache.stats();
     assert_eq!(after.blas_builds, before.blas_builds);

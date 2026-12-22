@@ -11,8 +11,13 @@ use vibe_renderer::{
     Material, Mesh,
 };
 
-use super::super::timing::{block_marker, now_ms};
+use super::super::{
+    context,
+    timing::{block_marker, now_ms},
+};
 use super::{Carried, Harness};
+use crate::asset_loading::{ModelImages, Named};
+use crate::asset_uses::{AssetUses, StoresMut};
 
 const PERIOD: Duration = Duration::from_nanos(16_666_667);
 const WARM: u32 = 30;
@@ -27,16 +32,18 @@ struct Sample {
 
 struct Measurements {
     name: &'static str,
+    ray_enabled: bool,
     pending: BTreeMap<u64, Sample>,
     count: usize,
 }
 
 impl Measurements {
-    fn new(h: &mut Harness, name: &'static str) -> Self {
+    fn new(h: &mut Harness, name: &'static str, ray_enabled: bool) -> Self {
         h.state.set_measuring(true);
         block_marker("start", name);
         Self {
             name,
+            ray_enabled,
             pending: BTreeMap::new(),
             count: 0,
         }
@@ -49,7 +56,7 @@ impl Measurements {
         let frame = h.state.frame_index();
         h.draw();
         let cpu = begin.elapsed().as_secs_f64() * 1000.0;
-        assert!(
+        assert_eq!(
             h.state
                 .graph_pipeline
                 .frame_resources
@@ -59,7 +66,8 @@ impl Measurements {
                 .borrow()
                 .ray_shadows
                 .is_some(),
-            "ray shadows stayed active"
+            self.ray_enabled,
+            "ray shadow activation matches the block"
         );
         h.state
             .context
@@ -92,27 +100,43 @@ impl Measurements {
                 .passes
                 .iter()
                 .find(|pass| pass.name == name)
-                .and_then(|pass| pass.gpu)
-                .expect("GPU timestamp")
-                .as_secs_f64()
-                * 1000.0
+                .map(|pass| {
+                    let ms = pass.gpu.expect("GPU timestamp").as_secs_f64() * 1000.0;
+                    assert!(
+                        ms.is_finite() && ms > 0.0,
+                        "invalid GPU timestamp for {name}"
+                    );
+                    ms
+                })
         };
-        let ray = gpu("ray_lamp_shadows");
-        let motion = gpu("motion_vectors");
+        let (ray, motion) = if self.ray_enabled {
+            let ray = gpu("ray_lamp_shadows");
+            let motion = gpu("motion_vectors");
+            assert!(
+                ray.is_some() && motion.is_some(),
+                "required ray and motion timestamps"
+            );
+            (ray, motion)
+        } else {
+            (None, None)
+        };
         let all: f64 = times
             .passes
             .iter()
             .map(|pass| pass.gpu.expect("GPU timestamp").as_secs_f64() * 1000.0)
             .sum();
-        assert!(
-            [ray, motion, all]
-                .iter()
-                .all(|ms| ms.is_finite() && *ms > 0.0),
-            "invalid GPU timer"
-        );
+        assert!(all.is_finite() && all > 0.0, "invalid graph GPU time");
+        let format = |ms: Option<f64>| ms.map_or_else(|| "NA".into(), |ms| format!("{ms:.6}"));
         println!(
-            "CACHEFRAME,{},{},{},{:.6},{:.6},{:.6},{:.6},{:.6}",
-            self.name, times.frame, sample.stamp, sample.cpu, sample.elapsed, ray, motion, all
+            "CACHEFRAME,{},{},{},{:.6},{:.6},{},{},{:.6}",
+            self.name,
+            times.frame,
+            sample.stamp,
+            sample.cpu,
+            sample.elapsed,
+            format(ray),
+            format(motion),
+            all
         );
         self.count += 1;
     }
@@ -130,7 +154,15 @@ impl Measurements {
     }
 }
 
-fn harness() -> Harness {
+fn harness(ray_enabled: bool) -> Harness {
+    if !ray_enabled {
+        let size = (1920, 1080);
+        let config = vibe_renderer::RenderConfig {
+            lamp_shadows: vibe_renderer::LampShadows::of(vibe_renderer::QualityTier::High),
+            ..Default::default()
+        };
+        return Harness::with_context(size, context(size, None).expect("ordinary device"), config);
+    }
     Harness::new(
         (1920, 1080),
         RayPreference::Hardware,
@@ -139,12 +171,17 @@ fn harness() -> Harness {
     .expect("timing needs ray hardware")
 }
 
-fn known(churn: bool) {
-    let mut h = harness();
+fn known(churn: bool, ray_enabled: bool) {
+    let mut h = harness(ray_enabled);
     let mut carried = Carried::new(&mut h);
     let before = h.state.rays.stats();
-    let name = if churn { "known-churn" } else { "known-static" };
-    let mut timing = Measurements::new(&mut h, name);
+    let name = match (churn, ray_enabled) {
+        (true, true) => "known-churn",
+        (false, true) => "known-static",
+        (true, false) => "known-churn-off",
+        (false, false) => "known-static-off",
+    };
+    let mut timing = Measurements::new(&mut h, name, ray_enabled);
     for i in 0..WARM + SAMPLES {
         timing.frame(
             &mut h,
@@ -178,6 +215,9 @@ impl Arrival {
         h.world
             .resource_mut::<Assets<Model>>()
             .insert_with_id(handle.id(), model(index));
+        h.world
+            .resource_mut::<AssetUses>()
+            .begin(Named::Model(handle.id()));
         let entity = h.world.spawn((
             Transform::from_position(Vec3::new(1000.0, 0.0, -3.0)),
             Mesh::asset(&name),
@@ -248,26 +288,59 @@ fn model(index: usize) -> Model {
 }
 
 fn retire(h: &mut Harness, active: &mut Vec<Arrival>) {
+    let before = active.len();
     active.retain(|arrival| {
         if !arrival.admitted {
             return true;
         }
         assert!(h.world.despawn(arrival.entity));
-        assert!(h
-            .world
-            .resource_mut::<Assets<Model>>()
-            .remove(&arrival.handle)
-            .is_some());
+        h.world
+            .resource_mut::<AssetUses>()
+            .end(Named::Model(arrival.handle.id()), Duration::ZERO);
         false
     });
+    let ended = before - active.len();
+    if ended != 0 {
+        remove_unused(h, ended);
+    }
+}
+
+/// The asset-removal system's actual counter and discard path, with a zero removal wait.
+/// The test world has no other streamed asset types.
+fn remove_unused(h: &mut Harness, ended: usize) {
+    let mut uses = h.world.remove_resource::<AssetUses>().expect("asset uses");
+    let mut models = h
+        .world
+        .remove_resource::<Assets<Model>>()
+        .expect("model store");
+    let mut stores = StoresMut {
+        models: &mut models,
+        images: &mut Assets::default(),
+        skies: &mut Assets::default(),
+        fonts: &mut Assets::default(),
+        sounds: &mut Assets::default(),
+        streams: &mut Assets::default(),
+        sheets: &mut Assets::default(),
+        tiles: &mut Assets::default(),
+        surfaces: &mut Assets::default(),
+        descriptions: &mut Assets::default(),
+        model_images: &mut ModelImages::default(),
+    };
+    assert_eq!(
+        uses.remove_unused(Duration::ZERO, Duration::ZERO, &mut stores),
+        ended
+    );
+    h.world.insert_resource(models);
+    h.world.insert_resource(uses);
 }
 
 fn stream() {
-    let mut h = harness();
+    let mut h = harness(true);
     let mut carried = Carried::new(&mut h);
+    h.world.insert_resource(AssetUses::default());
     h.state
         .take_copies_within(crate::asset_queue::AssetBudget::default().0);
-    let mut timing = Measurements::new(&mut h, "new-mesh-stream");
+    let mut timing = Measurements::new(&mut h, "new-mesh-stream", true);
     for frame in 0..WARM {
         timing.frame(
             &mut h,
@@ -277,8 +350,7 @@ fn stream() {
             false,
         );
     }
-    let before = h.state.rays.stats();
-    let mut peak = before;
+    let mut stats = StreamStats::new(&h);
     let mut active = Vec::new();
     let mut frames = 0;
     for index in 0..STREAM + 60 {
@@ -300,29 +372,74 @@ fn stream() {
         for arrival in &mut active {
             arrival.observe(&h, h.state.frame_index() - 1);
         }
-        track_peak(&mut peak, h.state.rays.stats());
+        stats.observe(&h);
     }
     assert!(
         active.iter().all(|arrival| arrival.admitted),
         "all new meshes admitted before timeout"
     );
     retire(&mut h, &mut active);
-    let after = h.state.rays.stats();
-    assert_eq!(after.blas_builds - before.blas_builds, STREAM as u64);
-    println!("CACHESTATS,new-mesh-stream,{before:?},{after:?},peak={peak:?}");
+    stats.report(&h);
     timing.finish(&mut h, frames);
     h.draw();
     h.draw();
-    let released = h.state.rays.stats();
-    assert_eq!(released.meshes, before.meshes, "streamed meshes released");
-    println!("CACHESTATS,new-mesh-stream-released,{released:?}");
+    stats.released(&h);
 }
 
-fn track_peak(peak: &mut RayCacheStats, sample: RayCacheStats) {
-    peak.meshes = peak.meshes.max(sample.meshes);
-    peak.triangles = peak.triangles.max(sample.triangles);
-    peak.coverage_planes = peak.coverage_planes.max(sample.coverage_planes);
-    peak.storage_bytes = peak.storage_bytes.max(sample.storage_bytes);
+struct StreamStats {
+    before: RayCacheStats,
+    peak: RayCacheStats,
+    raster_before: usize,
+    raster_peak: usize,
+}
+
+impl StreamStats {
+    fn new(h: &Harness) -> Self {
+        let before = h.state.rays.stats();
+        let raster_before = h.state.models.len();
+        Self {
+            before,
+            peak: before,
+            raster_before,
+            raster_peak: raster_before,
+        }
+    }
+
+    fn observe(&mut self, h: &Harness) {
+        let sample = h.state.rays.stats();
+        let peak = &mut self.peak;
+        peak.meshes = peak.meshes.max(sample.meshes);
+        peak.triangles = peak.triangles.max(sample.triangles);
+        peak.coverage_planes = peak.coverage_planes.max(sample.coverage_planes);
+        peak.storage_bytes = peak.storage_bytes.max(sample.storage_bytes);
+        peak.blas_builds = peak.blas_builds.max(sample.blas_builds);
+        peak.geometry_copy_bytes = peak.geometry_copy_bytes.max(sample.geometry_copy_bytes);
+        peak.coverage_packs = peak.coverage_packs.max(sample.coverage_packs);
+        self.raster_peak = self.raster_peak.max(h.state.models.len());
+    }
+
+    fn report(&self, h: &Harness) {
+        let after = h.state.rays.stats();
+        assert_eq!(after.blas_builds - self.before.blas_builds, STREAM as u64);
+        println!(
+            "CACHESTATS,new-mesh-stream,{:?},{after:?},peak={:?}",
+            self.before, self.peak
+        );
+    }
+
+    fn released(&self, h: &Harness) {
+        let released = h.state.rays.stats();
+        assert_eq!(
+            released.meshes, self.before.meshes,
+            "streamed meshes released"
+        );
+        let raster_released = h.state.models.len();
+        assert_eq!(
+            raster_released, self.raster_before,
+            "streamed raster models released"
+        );
+        println!("CACHESTATS,new-mesh-stream-released,{released:?},raster_models_before={},peak={},released={raster_released}", self.raster_before, self.raster_peak);
+    }
 }
 
 #[test]
@@ -330,12 +447,47 @@ fn track_peak(peak: &mut RayCacheStats, sample: RayCacheStats) {
 fn measure_req_rnd_027_ray_cache_churn() {
     let block = std::env::var("VIBE_RAY_CACHE_BLOCK").unwrap_or_default();
     if block.is_empty() || block == "static" {
-        known(false);
+        known(false, true);
     }
     if block.is_empty() || block == "churn" {
-        known(true);
+        known(true, true);
+    }
+    if block.is_empty() || block == "static-off" {
+        known(false, false);
+    }
+    if block.is_empty() || block == "churn-off" {
+        known(true, false);
     }
     if block.is_empty() || block == "stream" {
         stream();
     }
+}
+
+#[test]
+fn req_rnd_027_releases_ray_mesh_alongside_raster_asset() {
+    let Some(mut h) = Harness::new(
+        (96, 96),
+        RayPreference::Hardware,
+        RayShadowDenoiser::AdaptiveFour,
+    ) else {
+        return;
+    };
+    super::super::stage(&mut h);
+    h.world.insert_resource(AssetNames::default());
+    h.world.insert_resource(Assets::<Model>::default());
+    h.world.insert_resource(AssetUses::default());
+    h.warm();
+    let before = h.state.rays.stats();
+    let raster_before = h.state.models.len();
+    let mut arrival = Arrival::spawn(&mut h, 0);
+    h.warm();
+    arrival.observe(&h, h.state.frame_index() - 1);
+    assert!(arrival.admitted);
+    assert_eq!(h.state.models.len(), raster_before + 1);
+    assert_eq!(h.state.rays.stats().meshes, before.meshes + 1);
+    retire(&mut h, &mut vec![arrival]);
+    h.draw();
+    h.draw();
+    assert_eq!(h.state.models.len(), raster_before);
+    assert_eq!(h.state.rays.stats().meshes, before.meshes);
 }

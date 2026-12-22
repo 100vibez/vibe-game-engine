@@ -197,6 +197,11 @@ impl HardwareScene {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub fn same_tlas(&self, other: &Self) -> bool {
+        self.tlas == other.tlas
+    }
+
     pub fn binding(&self) -> wgpu::BindingResource<'_> {
         wgpu::BindingResource::AccelerationStructure(&self.tlas)
     }
