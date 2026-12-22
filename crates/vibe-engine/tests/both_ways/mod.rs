@@ -4,7 +4,8 @@
 // Each test program uses a part of this.
 #![allow(dead_code)]
 
-use std::collections::BTreeMap;
+use std::any::{type_name, TypeId};
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -29,7 +30,33 @@ use vibe_engine::ui::Menu;
 use vibe_engine::{Parallax, SpriteAnimation, TileLayer};
 
 /// Writes the component of one registered name as text; `None` when the entity has none.
-pub type Writer = fn(&World, Entity) -> Option<Value>;
+pub type Write = fn(&World, Entity) -> Option<Value>;
+
+/// The writer of one registered name, with the type that it reads from the world. A writer of
+/// another type than the one registered under its name would find nothing in either world, and
+/// the comparison would pass while it compares nothing: [`writer_problems`] finds that.
+#[derive(Clone, Copy, Debug)]
+pub struct Writer {
+    pub type_id: TypeId,
+    pub type_name: &'static str,
+    pub write: Write,
+}
+
+impl Writer {
+    /// The writer of a component of type `T` that is written by `write`.
+    pub fn of<T: Component>(write: Write) -> Self {
+        Self {
+            type_id: TypeId::of::<T>(),
+            type_name: type_name::<T>(),
+            write,
+        }
+    }
+
+    /// The writer of a type that is written as text by `serde`.
+    pub fn text<T: Component + Serialize>() -> Self {
+        Self::of::<T>(text::<T>)
+    }
+}
 
 /// The writer of a type that is written as text by `serde`.
 pub fn text<T: Component + Serialize>(world: &World, entity: Entity) -> Option<Value> {
@@ -41,40 +68,40 @@ pub fn text<T: Component + Serialize>(world: &World, entity: Entity) -> Option<V
 /// every component of `component_registry` that is not a setting of a scene.
 pub fn engine_writers() -> Vec<(&'static str, Writer)> {
     vec![
-        ("AlwaysLoaded", text::<AlwaysLoaded>),
-        ("AudioListener", text::<AudioListener>),
-        ("AudioSource", text::<AudioSource>),
-        ("Camera", text::<Camera>),
-        ("CameraExposure", text::<CameraExposure>),
-        ("CharacterController", text::<CharacterController>),
-        ("Collider", text::<Collider>),
-        ("DirectionalLight", text::<DirectionalLight>),
-        ("InLayer", text::<InLayer>),
-        ("Material", text::<Material>),
-        ("Menu", text::<Menu>),
-        ("Mesh", text::<Mesh>),
-        ("Parallax", text::<Parallax>),
-        ("PixelArtView", text::<PixelArtView>),
-        ("PointLight", text::<PointLight>),
-        ("ProbeVolume", text::<ProbeVolume>),
-        ("ReflectionProbe", text::<ReflectionProbe>),
-        ("RigidBody", text::<RigidBodyType>),
-        ("Skybox", text::<Skybox>),
-        ("SpotLight", text::<SpotLight>),
-        ("Sprite", text::<Sprite>),
-        ("SpriteAnimation", text::<SpriteAnimation>),
-        ("Surface", text::<Surface>),
-        ("TextInWorld", text::<TextInWorld>),
-        ("TextOnScreen", text::<TextOnScreen>),
-        ("TileLayer", text::<TileLayer>),
+        ("AlwaysLoaded", Writer::text::<AlwaysLoaded>()),
+        ("AudioListener", Writer::text::<AudioListener>()),
+        ("AudioSource", Writer::text::<AudioSource>()),
+        ("Camera", Writer::text::<Camera>()),
+        ("CameraExposure", Writer::text::<CameraExposure>()),
+        ("CharacterController", Writer::text::<CharacterController>()),
+        ("Collider", Writer::text::<Collider>()),
+        ("DirectionalLight", Writer::text::<DirectionalLight>()),
+        ("InLayer", Writer::text::<InLayer>()),
+        ("Material", Writer::text::<Material>()),
+        ("Menu", Writer::text::<Menu>()),
+        ("Mesh", Writer::text::<Mesh>()),
+        ("Parallax", Writer::text::<Parallax>()),
+        ("PixelArtView", Writer::text::<PixelArtView>()),
+        ("PointLight", Writer::text::<PointLight>()),
+        ("ProbeVolume", Writer::text::<ProbeVolume>()),
+        ("ReflectionProbe", Writer::text::<ReflectionProbe>()),
+        ("RigidBody", Writer::text::<RigidBodyType>()),
+        ("Skybox", Writer::text::<Skybox>()),
+        ("SpotLight", Writer::text::<SpotLight>()),
+        ("Sprite", Writer::text::<Sprite>()),
+        ("SpriteAnimation", Writer::text::<SpriteAnimation>()),
+        ("Surface", Writer::text::<Surface>()),
+        ("TextInWorld", Writer::text::<TextInWorld>()),
+        ("TextOnScreen", Writer::text::<TextOnScreen>()),
+        ("TileLayer", Writer::text::<TileLayer>()),
         // REQ-SCENE-043.
-        ("Ccd", text::<Ccd>),
-        ("CollisionGroups", text::<CollisionGroups>),
-        ("Damping", text::<Damping>),
-        ("ExternalForce", text::<ExternalForce>),
-        ("GravityScale", text::<GravityScale>),
-        ("LockedAxes", text::<LockedAxes>),
-        ("Velocity", text::<Velocity>),
+        ("Ccd", Writer::text::<Ccd>()),
+        ("CollisionGroups", Writer::text::<CollisionGroups>()),
+        ("Damping", Writer::text::<Damping>()),
+        ("ExternalForce", Writer::text::<ExternalForce>()),
+        ("GravityScale", Writer::text::<GravityScale>()),
+        ("LockedAxes", Writer::text::<LockedAxes>()),
+        ("Velocity", Writer::text::<Velocity>()),
     ]
 }
 
@@ -119,8 +146,8 @@ fn seen_entity(world: &World, entity: Entity, writers: &[(&str, Writer)]) -> See
     let children = world.get::<Children>(entity);
     let children = children.map_or(Vec::new(), |all| all.iter().copied().collect());
     let child_ids = world.get::<ChildrenIds>(entity);
-    let written = writers.iter().filter_map(|(name, write)| {
-        let text = write(world, entity)?;
+    let written = writers.iter().filter_map(|(name, writer)| {
+        let text = (writer.write)(world, entity)?;
         Some(((*name).to_owned(), text))
     });
     Seen {
@@ -143,8 +170,37 @@ fn seen_entity(world: &World, entity: Entity, writers: &[(&str, Writer)]) -> See
     }
 }
 
+/// The names that more than one writer has. Of two writers of one name, the comparison would
+/// keep only what the last one wrote.
+pub fn twice_written<'a>(writers: &[(&'a str, Writer)]) -> Vec<&'a str> {
+    let mut names = BTreeSet::new();
+    let all = writers.iter().map(|(name, _)| *name);
+    all.filter(|name| !names.insert(*name)).collect()
+}
+
+/// What is wrong with the writers for a registry: a name written twice, a name that is no
+/// component of the registry, or a writer of another type than the one registered.
+pub fn writer_problems(registry: &ComponentRegistry, writers: &[(&str, Writer)]) -> Vec<String> {
+    let twice = twice_written(writers).into_iter();
+    let mut problems: Vec<String> = twice.map(|name| format!("'{name}' twice")).collect();
+    for (name, writer) in writers {
+        match registry.type_id_of(name) {
+            _ if registry.is_setting(name) => problems.push(format!("'{name}' is a setting")),
+            None => problems.push(format!("'{name}' is not registered")),
+            Some(registered) if registered != writer.type_id => {
+                let read = writer.type_name;
+                problems.push(format!("'{name}' is written from {read}, another type"));
+            }
+            Some(_) => {}
+        }
+    }
+    problems
+}
+
 /// What a world has of the entities of one spawn, in the order of the scene.
 pub fn seen(world: &World, handle: SceneHandle, writers: &[(&str, Writer)]) -> Vec<Seen> {
+    let twice = twice_written(writers);
+    assert!(twice.is_empty(), "more than one writer for {twice:?}");
     let entities = SceneSpawner::entities(world, handle).expect("the scene is spawned");
     let seen = entities.into_iter();
     seen.map(|entity| seen_entity(world, entity, writers))
@@ -247,13 +303,16 @@ pub fn both_ways(
 
 /// Spawns a scene both ways and fails when the two worlds differ, by criteria 2 to 4 of
 /// REQ-SCENE-028. Every registered component name that the scene uses has to have a writer,
-/// so that no component is left out of the comparison.
+/// so that no component is left out of the comparison, and each writer has to read the type
+/// registered under its name.
 pub fn assert_same(
     scene: &SceneDocument,
     sources: &dyn Fn() -> SceneSources,
     registry: &ComponentRegistry,
     writers: &[(&str, Writer)],
 ) -> BothWays {
+    let problems = writer_problems(registry, writers);
+    assert!(problems.is_empty(), "the writers: {problems:?}");
     let whole = scene.without_instances(&sources()).expect("instances");
     let used = whole
         .entities

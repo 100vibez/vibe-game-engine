@@ -221,7 +221,8 @@ fn req_scene_028_every_scene_file_of_the_repository_is_the_same_both_ways() {
 }
 
 /// The comparison of the scene files has a writer for every component of the engine, not only
-/// for those that the scene files have now, and no writer for a name the engine does not know.
+/// for those that the scene files have now, each of the type registered under its name, and
+/// none for a name the engine does not know or for a name twice.
 #[test]
 fn req_scene_028_the_comparison_writes_every_component_of_the_engine() {
     let registry = component_registry();
@@ -232,14 +233,50 @@ fn req_scene_028_the_comparison_writes_every_component_of_the_engine() {
         .filter(|name| !registry.is_setting(name) && !written.contains(name))
         .collect();
     unwritten.sort_unstable();
-    let unknown: Vec<&str> = written
-        .iter()
-        .copied()
-        .filter(|name| !registry.is_registered(name) || registry.is_setting(name))
-        .collect();
 
     assert!(unwritten.is_empty(), "no writer for {unwritten:?}");
-    assert!(unknown.is_empty(), "writers of unknown names {unknown:?}");
+    assert_eq!(writer_problems(&registry, &writers), Vec::<String>::new());
+}
+
+/// The check of the writers: a writer of another type than the one registered under its name,
+/// which would compare nothing, and a second writer of one name, which would hide the first.
+#[test]
+fn req_scene_028_the_comparison_refuses_a_wrong_type_and_a_name_twice() {
+    let registry = component_registry();
+    let mut wrong = engine_writers();
+    let menu = wrong.iter_mut().find(|(name, _)| *name == "Menu");
+    menu.expect("a writer of menus").1 = Writer::text::<vibe_engine::renderer::Sprite>();
+    let mut twice = engine_writers();
+    twice.push(("Menu", Writer::text::<vibe_engine::ui::Menu>()));
+
+    let problems = writer_problems(&registry, &wrong);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("'Menu' is written from "),
+        "{problems:?}"
+    );
+    assert!(
+        problems[0].ends_with("Sprite, another type"),
+        "{problems:?}"
+    );
+    assert_eq!(writer_problems(&registry, &twice), ["'Menu' twice"]);
+    let scene = SceneDocument::load(end_scene()).expect("the scene file is read");
+    for writers in [wrong, twice] {
+        let compared = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            assert_same(&scene, &SceneSources::files, &registry, &writers);
+        }));
+        assert!(
+            compared.is_err(),
+            "the comparison passed with wrong writers"
+        );
+    }
+}
+
+/// The scene file of the end of the demo, which has a menu.
+fn end_scene() -> std::path::PathBuf {
+    let files = repository_scenes().into_iter();
+    let mut end = files.filter(|path| path.ends_with("demo/project/Content/Scenes/End.vscene"));
+    end.next().expect("the scene file of the end of the demo")
 }
 
 /// The comparison itself: one changed value in a built scene makes it fail.

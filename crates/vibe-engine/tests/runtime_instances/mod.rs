@@ -54,8 +54,8 @@ fn yard_registry() -> ComponentRegistry {
 
 fn yard_writers() -> Vec<(&'static str, Writer)> {
     let mut writers = writers();
-    writers.push(("Note", crate::both_ways::text::<Note>));
-    writers.push(("Target", target));
+    writers.push(("Note", Writer::text::<Note>()));
+    writers.push(("Target", Writer::of::<Target>(target)));
     writers
 }
 
