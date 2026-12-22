@@ -99,3 +99,54 @@ fn the_two_hints_disappear_independently_on_first_use() {
     w.press(KeyCode::E);
     assert_eq!(hint(&mut w), "");
 }
+
+#[test]
+fn hints_scale_with_picture_height_and_display_density() {
+    use vibe_engine::render::{DisplayScale, ScreenSize};
+    use vibe_engine::renderer::TextOnScreen;
+    let mut w = Walk::new();
+    for (height, scale) in [(720, 1.0), (1440, 1.0), (1440, 2.0)] {
+        w.app.insert_resource(ScreenSize {
+            width: height * 16 / 9,
+            height,
+        });
+        w.app.insert_resource(DisplayScale(scale));
+        w.wait(1);
+        let world = w.app.world_mut();
+        let size = world
+            .query::<&TextOnScreen>()
+            .iter(world)
+            .next()
+            .expect("hints")
+            .look
+            .size;
+        assert!((size * scale - 0.022 * height as f32).abs() < 0.001);
+    }
+}
+
+#[test]
+fn the_lamp_excludes_the_bowl_until_its_lid_is_nearly_seated_in_either_direction() {
+    let mut w = Walk::new();
+    for _ in 0..2 {
+        w.press(KeyCode::F);
+        for _ in 0..20 {
+            let world = w.app.world_mut();
+            let mut entities = world.query::<(Entity, &Name, &Transform)>();
+            let hinge = entities
+                .iter(world)
+                .find(|(_, n, _)| n.as_str() == "Lid hinge")
+                .expect("hinge")
+                .2;
+            let travel = hinge.rotation.angle_between(Quat::IDENTITY) / 110_f32.to_radians();
+            for (root, _, _) in entities.iter(world).filter(|(_, n, _)| {
+                matches!(n.as_str(), "Bowl" | "Chasm pedestal" | "Waking pedestal")
+            }) {
+                assert_eq!(
+                    world.get::<ExcludeFromLampShadow>(root).is_some(),
+                    travel > 0.125
+                );
+            }
+            w.wait(1);
+        }
+    }
+}

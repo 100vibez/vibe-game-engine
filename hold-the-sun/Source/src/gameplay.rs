@@ -15,6 +15,7 @@ mod banks;
 mod bridge;
 mod hinge;
 mod hints;
+mod lamp;
 mod outline;
 mod stars;
 
@@ -136,6 +137,7 @@ pub struct Play {
     bowl: Bowl,
     hinge: hinge::Hinge,
     hints: hints::Hints,
+    lamp_shadows: lamp::BowlShadows,
     shadow: Shadow,
     bridge: bridge::Bridge,
     stars: stars::Stars,
@@ -171,6 +173,7 @@ impl Play {
         hinge.aim(scene.wake, position, post);
         Self {
             hints: hints::Hints::spawn(world),
+            lamp_shadows: lamp::BowlShadows::from_scene(world, scene.names["Sunlight"]),
             hinge,
             bowl: Bowl::new(scene.wake),
             scene,
@@ -363,9 +366,10 @@ impl Play {
             dt,
         );
     }
-    fn draw_bowl(&self, world: &mut World) {
+    fn draw_bowl(&mut self, world: &mut World) {
         let at = self.bowl.position();
         let aperture = self.bowl.aperture();
+        self.lamp_shadows.update(world, aperture);
         let optics = self.bowl.sun();
         let lift = optics.height * 0.085;
         let mut bowl = world
@@ -382,8 +386,9 @@ impl Play {
             .expect("lamp");
         lamp.intensity =
             3.5 + 7000.0 * optics.brightness * (optics.diameter / 0.05).powi(2) * aperture;
+        lamp.intensity = lamp::output(aperture, 3.5, lamp.intensity);
         lamp.range = 6.0 + 109.0 * aperture;
-        lamp.cast_shadows = aperture > 0.01;
+        lamp.cast_shadows = true;
         let mut sun = world
             .get_mut::<Transform>(self.scene.names["Living sun"])
             .expect("sun");
