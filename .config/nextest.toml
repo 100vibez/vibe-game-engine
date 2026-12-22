@@ -8,10 +8,14 @@ fail-fast = false
 [profile.pr]
 fail-fast = false
 slow-timeout = { period = "15s", terminate-after = 2 }
-# Without the tests of the editor that need a graphics driver, which the job does not have.
-# A new one fails in its pull request, and joins this list.
+# Every test program runs, except what this filter names. `Full tests` runs all of it.
+# - Too slow without optimisation (times in CONTRIBUTING.md, section 7.7):
+#   vibe-audio::impacts and vibe-demo::playthrough.
+# - The tests of the editor that need a graphics driver, which the job does not have.
+#   A new one fails in its pull request, and joins this list.
 default-filter = '''
-not (package(=vibe-editor) & binary(=editor) & (
+not (binary_id(=vibe-audio::impacts) | binary_id(=vibe-demo::playthrough))
+and not (package(=vibe-editor) & binary(=editor) & (
     test(/_the_snapshot$/)
   | test(/^(viewport|viewport_renderer|viewport_tools::overlays|model_thumbnails)::/)
   | test(=new_scene::req_editor_097_a_new_scene_is_lit_by_a_clear_day)
