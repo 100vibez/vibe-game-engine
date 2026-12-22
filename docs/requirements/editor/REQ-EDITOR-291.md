@@ -52,7 +52,7 @@ REQ-EDITOR-256 shows the frames in place on macOS, where the editor's `show` of 
 
 Each test says in its output whether it ran the shared path or the fallback only.
 
-**Physical tests, pending.** Linux runs on the RTX 2080 Super. Windows runs on a Windows machine with a DirectX 12 GPU, which no run has used yet. macOS (criterion 9) runs on the M5. The timing comparison is that of REQ-CORE-029, taken in the editor's session as ADR-0137 took it.
+**Physical tests.** Linux shared-path tests ran on the RTX 2080 Super, including actual Cargo Play, resize, refusal and descriptor counts after three Plays. See [ADR-0169](../../decisions/ADR-0169-frames-as-shared-vulkan-memory-on-linux.md) for all timing runs. The synchronisation validation run is pending. Windows runs on a Windows machine with a DirectX 12 GPU, which no run has used yet. macOS (criterion 9) runs on the M5. The timing comparison is that of REQ-CORE-029, taken in the editor's session as ADR-0137 took it.
 
 ## Notes
 

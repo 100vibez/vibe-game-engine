@@ -100,4 +100,4 @@ The same runs without the fetched content, at a load of 5.5 to 11.9, gave the sa
 - Five crates that `Cargo.lock` has already become dependencies of `vibe-engine` on macOS; no new package. An upgrade of `wgpu` that moves `wgpu-hal` to other versions of them moves these too, at the same time: `texture_from_raw` takes their types.
 - About 780 lines of macOS code in `vibe-engine`, with 23 places of `unsafe` (blocks, the two `unsafe impl` of `Surface` and the declaration of two functions), against 47 with the declarations of option 2; CONTRIBUTING.md 3.2 lists the folder.
 - The editor holds five surfaces of the game's size, and the game five; at 1790 × 1048 that is 7.5 MB each, as the four buffers of the file store and its texture were.
-- Windows and Linux keep frames through a file until step 4.
+- Step 4 adds [REQ-CORE-029](../requirements/core/REQ-CORE-029.md) on Linux and [REQ-CORE-030](../requirements/core/REQ-CORE-030.md) on Windows.
