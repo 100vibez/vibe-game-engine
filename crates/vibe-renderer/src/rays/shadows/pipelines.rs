@@ -150,7 +150,13 @@ impl Pipelines {
                 BindingResource::TextureView(motion),
             ],
         );
-        dispatch(ctx, &self.trace, &[scene.bind_group(), &trace], size);
+        dispatch(
+            ctx,
+            [Some(4), None],
+            &self.trace,
+            &[scene.bind_group(), &trace],
+            size,
+        );
     }
 
     fn filter(&self, ctx: &mut NodeContext<'_>, target: &Targets, size: (u32, u32)) {
@@ -173,8 +179,8 @@ impl Pipelines {
                 target.raw.as_entire_binding(),
             ],
         );
-        dispatch(ctx, &self.spatial[0], &[&horizontal], size);
-        dispatch(ctx, &self.spatial[1], &[&vertical], size);
+        dispatch(ctx, [None, None], &self.spatial[0], &[&horizontal], size);
+        dispatch(ctx, [None, None], &self.spatial[1], &[&vertical], size);
     }
 
     fn resolve(
@@ -199,7 +205,7 @@ impl Pipelines {
                 BindingResource::TextureView(motion),
             ],
         );
-        dispatch(ctx, &self.resolve, &[&resolve], size);
+        dispatch(ctx, [None, Some(5)], &self.resolve, &[&resolve], size);
     }
 }
 
@@ -227,11 +233,27 @@ fn inputs(
 
 fn dispatch(
     ctx: &mut NodeContext<'_>,
+    timestamps: [Option<u32>; 2],
     pipeline: &ComputePipeline,
     groups: &[&BindGroup],
     size: (u32, u32),
 ) {
-    let mut pass = ctx.encoder.begin_compute_pass(&Default::default());
+    let [begin, end] = timestamps;
+    let query = (begin.is_some() || end.is_some())
+        .then(|| crate::timing::benchmark_query(false))
+        .flatten();
+    let mut pass = ctx
+        .encoder
+        .begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: None,
+            timestamp_writes: query
+                .as_ref()
+                .map(|query_set| wgpu::ComputePassTimestampWrites {
+                    query_set,
+                    beginning_of_pass_write_index: begin,
+                    end_of_pass_write_index: end,
+                }),
+        });
     pass.set_pipeline(pipeline);
     for (index, group) in groups.iter().enumerate() {
         pass.set_bind_group(index as u32, *group, &[]);
