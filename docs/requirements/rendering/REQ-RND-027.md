@@ -31,11 +31,11 @@ Choice:
 5. A setting forces either back end. Forcing ray queries on a device without them is an error that names the reason.
 6. Only one module names the types of `wgpu` for ray tracing, and it holds the only `unsafe` for them.
 
-Time, at 1920×1080 in Sponza on an Apple M5, with ray queries:
+Time, at 1920×1080 in Sponza with ray queries (RTX 2080 Super limits proposed in ADR-0170):
 
-7. One ray in a random direction from each pixel takes at most 4 ms.
-8. The structures of the scene are built in at most 0.2 s.
-9. Moving objects costs at most 1 ms in a frame.
+7. One ray in a random direction from each pixel takes at most 4 ms on the Apple M5 and, proposed, at most 3.5 ms on the RTX 2080 Super.
+8. The structures of the scene are built in at most 0.2 s on the M5 and, proposed, at most 0.1 s on the RTX 2080 Super.
+9. Moving the 115 objects of the measured scene costs at most 1 ms in a frame on the M5 and, proposed, at most 0.5 ms on the RTX 2080 Super.
 
 Base level:
 
@@ -43,7 +43,7 @@ Base level:
 
 ## Verification
 
-Nothing is built. Measured with the study programs on an Apple M5:
+Measured with the study programs on an Apple M5 before building the engine interface:
 
 | Criterion | Measured |
 |---|---|
@@ -54,8 +54,8 @@ Nothing is built. Measured with the study programs on an Apple M5:
 | 8 | 0.11 to 0.17 s |
 | 9 | 0.5 ms for the list of 115 objects |
 
-The other criteria get tests with the code. Criteria 7 to 9 get limits for the RTX 2080 Super when issue #184 has measured it.
+The other criteria get tests with the code. The RTX proposals use the [measurements for issue #184](https://github.com/100vibez/vibe-game-engine/blob/develop/devlog/measurements/2026-12-rtx-2080-super-rays/README.md): 3.09 ms, 49–54 ms and 0.25 ms for rebuilding the instance list. The standalone foundation in ADR-0170 has synthetic verification; the full Sponza, raster integration, M5 and base probe measurements follow in later PRs.
 
 ## Notes
 
-Skinned meshes are left out: `wgpu` 30 cannot update a structure, so each would be built again in every frame.
+Skinned meshes are left out: `wgpu` 31 does not yet support incremental acceleration structure updates in this interface, so each would be built again in every frame.

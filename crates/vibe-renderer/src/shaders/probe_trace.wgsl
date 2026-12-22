@@ -3,28 +3,6 @@
 // the end.
 
 const PI: f32 = 3.14159265359;
-const FAR: f32 = 1e20;
-// Levels of the tree that are waiting. The tree is not deeper.
-const STACK_SIZE: u32 = 32u;
-
-struct Node {
-    min: vec3<f32>,
-    first: u32,
-    max: vec3<f32>,
-    count: u32,
-}
-
-struct Triangle {
-    corner: vec3<f32>,
-    albedo: u32,
-    edge1: vec3<f32>,
-    _padding: u32,
-    edge2: vec3<f32>,
-    _padding2: u32,
-    emissive: vec3<f32>,
-    _padding3: u32,
-}
-
 struct DirectionalLight {
     direction: vec4<f32>,
     color: vec4<f32>,
@@ -78,75 +56,15 @@ struct Hit {
     is_back: bool,
 }
 
-/// Distance to a box, or FAR if the ray misses it.
-fn box_distance(node: Node, origin: vec3<f32>, inverse: vec3<f32>, limit: f32) -> f32 {
-    let a = (node.min - origin) * inverse;
-    let b = (node.max - origin) * inverse;
-    let enter = min(a, b);
-    let leave = max(a, b);
-    let near = max(max(enter.x, enter.y), max(enter.z, 0.0));
-    let far = min(min(leave.x, leave.y), min(leave.z, limit));
-    return select(FAR, near, near <= far);
+// The probe proxy keeps its existing policy: every triangle is accepted, with the old
+// exclusive far end. The exact ray backend uses its own material/mask policy.
+fn bvh_accept(_triangle: u32, _barycentrics: vec2f, _mask: u32) -> bool {
+    return true;
 }
 
-/// What a ray hits first. With `any_hit`, it stops at the first triangle that it finds.
-///
-/// A triangle at distance 0 counts, as in the ray tracing of GPUs, where a ray finds what lies
-/// between its smallest and its largest distance, both included: a probe that lies on a face
-/// sees it (ADR-0107).
 fn trace(origin: vec3<f32>, direction: vec3<f32>, limit: f32, any_hit: bool) -> Hit {
-    var hit = Hit(limit, 0u, false);
-    var found = false;
-    let inverse = 1.0 / select(direction, vec3<f32>(1e-12), abs(direction) < vec3<f32>(1e-12));
-    var stack: array<u32, STACK_SIZE>;
-    var waiting = 0u;
-    var index = 0u;
-    loop {
-        let node = nodes[index];
-        if node.count > 0u {
-            for (var i = node.first; i < node.first + node.count; i = i + 1u) {
-                // Möller and Trumbore 1997
-                let t = triangles[i];
-                let p = cross(direction, t.edge2);
-                let det = dot(t.edge1, p);
-                let s = origin - t.corner;
-                let u = dot(s, p) / det;
-                let q = cross(s, t.edge1);
-                let v = dot(direction, q) / det;
-                let distance = dot(t.edge2, q) / det;
-                if abs(det) > 1e-12 && u >= 0.0 && v >= 0.0 && u + v <= 1.0
-                    && distance >= 0.0 && distance < hit.distance {
-                    hit = Hit(distance, i, det < 0.0);
-                    found = true;
-                    if any_hit {
-                        return hit;
-                    }
-                }
-            }
-        } else {
-            // The closer box first, so that the other one is often not needed.
-            let a = box_distance(nodes[node.first], origin, inverse, hit.distance);
-            let b = box_distance(nodes[node.first + 1u], origin, inverse, hit.distance);
-            let closer = select(node.first + 1u, node.first, a <= b);
-            if max(a, b) < FAR && waiting < STACK_SIZE {
-                stack[waiting] = select(node.first, node.first + 1u, a <= b);
-                waiting += 1u;
-            }
-            if min(a, b) < FAR {
-                index = closer;
-                continue;
-            }
-        }
-        if waiting == 0u {
-            break;
-        }
-        waiting -= 1u;
-        index = stack[waiting];
-    }
-    if !found {
-        hit.distance = FAR;
-    }
-    return hit;
+    let hit = walk_bvh(origin, direction, 0.0, limit, 0xffu, any_hit, false);
+    return Hit(hit.distance, hit.triangle, hit.is_back);
 }
 
 /// Numbers that look random (PCG, Jarzynski and Olano 2020).

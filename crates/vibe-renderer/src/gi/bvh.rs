@@ -20,10 +20,12 @@ pub struct TraceTriangle {
     pub albedo: u32,
     /// From the corner to the second one.
     pub edge1: [f32; 3],
-    pub _padding: u32,
+    /// Instance in the exact ray scene (zero for probe proxies).
+    pub instance: u32,
     /// From the corner to the third one.
     pub edge2: [f32; 3],
-    pub _padding2: u32,
+    /// Original triangle within that instance (zero for probe proxies).
+    pub primitive: u32,
     /// Light that the surface sends out.
     pub emissive: [f32; 3],
     pub _padding3: u32,
@@ -38,9 +40,9 @@ impl TraceTriangle {
             corner: a.to_array(),
             albedo: r | g << 8 | b8 << 16,
             edge1: (b - a).to_array(),
-            _padding: 0,
+            instance: 0,
             edge2: (c - a).to_array(),
-            _padding2: 0,
+            primitive: 0,
             emissive: emissive.to_array(),
             _padding3: 0,
         }

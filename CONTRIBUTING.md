@@ -56,7 +56,9 @@ The crates are listed in `AGENTS.md`, section "Crate Structure".
   ([ADR-0137](docs/decisions/ADR-0137-frames-as-iosurfaces-on-macos.md)), and shared Vulkan
   frames on Linux in `crates/vibe-engine/src/editor_channel/vulkan_frames/`: Vulkan image
   allocation and ownership barriers through `ash` and descriptor transport through `libc`
-  ([ADR-0169](docs/decisions/ADR-0169-frames-as-shared-vulkan-memory-on-linux.md))
+  ([ADR-0169](docs/decisions/ADR-0169-frames-as-shared-vulkan-memory-on-linux.md)), and the
+  experimental ray-query feature opt-in in `crates/vibe-renderer/src/rays/hardware.rs`
+  ([ADR-0170](docs/decisions/ADR-0170-renderer-ray-queries-and-scene.md))
 - No tool enforces this; review does
 - Unsafe usage must include:
 

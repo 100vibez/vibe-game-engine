@@ -49,6 +49,7 @@ mod pipeline;
 mod pipeline_builder;
 mod pipeline_config;
 mod pixel_art;
+pub mod rays;
 pub mod reflection_probes;
 mod render_choices;
 mod slots;

@@ -18,12 +18,11 @@ fn map_vertex(
     model: mat4x4<f32>,
     mapping: vec4<f32>,
 ) -> MappedVertex {
-    var mapped = MappedVertex(uv, tangent);
     if mapping.z > 0.5 {
-        mapped = box_vertex(position, normal, model);
+        let mapped = box_vertex(position, normal, model);
+        return MappedVertex(mapped.uv * mapping.xy, mapped.tangent);
     }
-    mapped.uv *= mapping.xy;
-    return mapped;
+    return MappedVertex(uv * mapping.xy, tangent);
 }
 
 // Box mapping: the position in metres along the two axes of the object that lie nearest to

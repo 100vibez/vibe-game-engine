@@ -297,6 +297,14 @@ impl RenderContext {
     ///
     /// When the adapter cannot give such a device.
     pub async fn request_device(adapter: &Adapter) -> Result<(Device, Queue), RenderError> {
+        Ok(adapter
+            .request_device(&Self::device_descriptor(adapter))
+            .await?)
+    }
+
+    /// The device features and limits of ordinary raster rendering. Rays may add their
+    /// optional feature and limits to this descriptor.
+    pub(crate) fn device_descriptor(adapter: &Adapter) -> wgpu::DeviceDescriptor<'static> {
         // The PBR pipeline uses 7 bind groups:
         // - Group 0: Camera
         // - Group 1: Lighting
@@ -310,23 +318,20 @@ impl RenderContext {
             ..wgpu::Limits::default()
         };
 
-        let device_and_queue = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("Vibe Render Device"),
-                // Compressed textures are used where the GPU can read them, GPU timers where
-                // it has them (REQ-RND-014), and unclipped depth for what throws a shadow
-                // from far away (REQ-RND-018).
-                required_features: adapter.features()
-                    & (wgpu::Features::TEXTURE_COMPRESSION_BC
-                        | wgpu::Features::DEPTH_CLIP_CONTROL
-                        | crate::timing::GPU_TIMER_FEATURES),
-                required_limits,
-                memory_hints: Default::default(),
-                trace: Default::default(),
-                experimental_features: Default::default(),
-                default_queue: Default::default(),
-            })
-            .await?;
-        Ok(device_and_queue)
+        wgpu::DeviceDescriptor {
+            label: Some("Vibe Render Device"),
+            // Compressed textures are used where the GPU can read them, GPU timers where
+            // it has them (REQ-RND-014), and unclipped depth for what throws a shadow
+            // from far away (REQ-RND-018).
+            required_features: adapter.features()
+                & (wgpu::Features::TEXTURE_COMPRESSION_BC
+                    | wgpu::Features::DEPTH_CLIP_CONTROL
+                    | crate::timing::GPU_TIMER_FEATURES),
+            required_limits,
+            memory_hints: Default::default(),
+            trace: Default::default(),
+            experimental_features: Default::default(),
+            default_queue: Default::default(),
+        }
     }
 }

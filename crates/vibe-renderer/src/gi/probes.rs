@@ -286,6 +286,7 @@ fn storage(device: &Device, label: &str, count: u32, size: u64) -> Buffer {
 /// The shader that measures the light at the probes.
 fn trace_source() -> String {
     [
+        shader_file!("rays/bvh.wgsl"),
         shader_file!("probe_trace.wgsl"),
         shader_file!("probes_volumes.wgsl"),
         shader_file!("probes.wgsl"),
