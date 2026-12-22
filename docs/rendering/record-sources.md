@@ -10,430 +10,501 @@ published.
 Each source has one key, used by every page that cites it. Where a source was read for several pages,
 "Read" joins what was read for each of them.
 
-## Read
+Each source has a heading named by its key. Keys from a to l are on this page, keys from m to z on [Sources M to Z](record-sources-m-z.md). Documents that could not be read are on [Sources Not Read](record-unread.md).
 
-| Key | Authors | Year | Title | Venue | Read | Pages |
-|---|---|---|---|---|---|---|
-| <a id="aaltonen2023"></a>aaltonen2023 | S. Aaltonen | 2023 | (title names an engine) | SIGGRAPH 2023 Advances in Real-Time Rendering course | partial: first half of the notes: mobile GPU constraints, GPU-driven limits, API design, resource handles | [architecture](record-architecture.md) |
-| <a id="aaltonen2024"></a>aaltonen2024 | S. Aaltonen | 2024 | (title names an engine) | SIGGRAPH 2024, Moving Mobile Graphics course | partial: slides 1-14 with notes | [surfaces](record-surfaces.md), [surface-light](record-surface-light.md) |
-| <a id="acton2012"></a>acton2012 | M. Acton (speaker), M. Day, A. Hastings | 2012 | [CSM Scrolling: An acceleration technique for the rendering of cascaded shadow maps](https://advances.realtimerendering.com/s2012/insomniac/Acton-CSM_Scrolling%28Siggraph2012%29.pdf) | SIGGRAPH 2012 Advances in Real-Time Rendering | partial: slide text, caching and lateral/depth scrolling | [shadows](record-shadows.md) |
-| <a id="advances-course-pages"></a>advances-course-pages | course organisers (no author named) | 2021-2026 | [Advances in Real-Time Rendering in Games, course index pages 2021 to 2026](https://advances.realtimerendering.com/s2026/index.html) | SIGGRAPH courses | partial: talk lists and abstracts, used to establish which talks exist and checked for bloom, exposure, tone mapping, HDR and glare (index pages of the years 2021 to 2026, same address pattern `s20XX/index.html`) | [sky](record-sky.md), [post](record-post.md) |
-| <a id="aizenshtein2022"></a>aizenshtein2022 | Aizenshtein, Smal, McGuire | 2022 | [Wavelet Transparency](https://arxiv.org/pdf/2201.00094) | arXiv 2201.00094 | partial: abstract, §1, §2.3.3, §3, §4, §5; §2 derivations skimmed | [transparency](record-transparency.md) |
-| <a id="aldridge2023"></a>aldridge2023 | G. Aldridge | 2023 | [Screen Space Shadows](https://www.bendstudio.com/assets/cms/downloads/screen_space_shadows.zip) | Sony Bend Studio, SIGGRAPH 2023 (Sony Creators Conference); presentation `Screen Space Shadows.pptx` in the archive | full (text of all 45 slides from the slide XML; images and notes pages not seen) | [shadows](record-shadows.md) |
-| <a id="amd2022"></a>amd2022 | AMD | 2022 | [Render Pipeline Shaders (RPS) SDK](https://gpuopen.com/rps/) | GPUOpen product page | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="amd2025"></a>amd2025 | AMD | 2025 | [FidelityFX Hybrid Reflections (sample pages, FidelityFX SDK 1.1.4)](https://gpuopen.com/fidelityfx-hybrid-reflections/) (also [gpuopen.com](https://gpuopen.com/manuals/fidelityfx_sdk/samples/hybrid-reflections/)) | GPUOpen, FidelityFX SDK documentation | full (both pages; short, no timings) | [reflections](record-reflections.md) |
-| <a id="amd2025-brixelizer"></a>amd2025-brixelizer | AMD | 2025 | [FidelityFX Brixelizer 1.0 and FidelityFX Brixelizer GI 1.0.1 (docs in FidelityFX SDK v1.1.4, MIT)](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/v1.1.4/docs/techniques) | GitHub, FidelityFX SDK v1.1.4 (release 2025-05-08) | partial: requirements, "The Technique", GI algorithm overview; LICENSE.txt opening | [architecture](record-architecture.md) |
-| <a id="amd2025-spd"></a>amd2025-spd | AMD GPUOpen | 2025 (SPD versions to 2.1, June 2023; SDK 1.1.4, May 2025) | [FidelityFX Single Pass Downsampler (SPD), product page](https://gpuopen.com/fidelityfx-spd/) | GPUOpen | full | [post](record-post.md) |
-| <a id="amd2025a"></a>amd2025a | AMD GPUOpen | 2025 (page lists 1.0 of May 2020 and the current 1.1.4 of May 2025) | [FidelityFX Contrast Adaptive Sharpening (CAS), product page](https://gpuopen.com/fidelityfx-cas/) | GPUOpen | partial: through the fetch tool's text conversion; the linked .pptx was not read | [post](record-post.md) |
-| <a id="amd2026"></a>amd2026 | AMD | undated; read 2026-12-22 | [FidelityFX Super Resolution 2.2 (FSR 2.2.1), README](https://raw.githubusercontent.com/GPUOpen-Effects/FidelityFX-FSR2/master/README.md) | GPUOpen-Effects/FidelityFX-FSR2 on GitHub | partial: sections "Temporal Antialiasing", "Camera jitter", "Mipmap biasing", "Reactive mask", and the descriptions of "Reconstruct & dilate", "Depth clip", "Create locks", "Reproject & accumulate", "RCAS" | [post](record-post.md) |
-| <a id="amd2026b"></a>amd2026b | AMD | 2026 | [FSR SDK 2.4.0 "Redstone": readme.md, docs/license.md, whats-new/index.md, techniques/super-resolution-ml.md (FSR Upscaling 4.1.2)](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK) | GitHub, release v2.4.0 (2026-10-28) | partial: readme in full; licence header, MIT section and file list; what's new in full; FSR 4 doc: introduction, requirements, scaling modes, performance, memory, inputs, limitations, version history | [architecture](record-architecture.md) |
-| <a id="amd2026s"></a>amd2026s | AMD | no date shown; read 2026-12-22 | [FidelityFX Single Pass Downsampler 2.2](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/single-pass-downsampler/) | GPUOpen manual | full | [surfaces](record-surfaces.md) |
-| <a id="amd2026t"></a>amd2026t | AMD | no date shown; read 2026-12-22 | [FidelityFX Super Resolution 3.1.4 (FSR3) – Upscaler](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-upscaler/) | GPUOpen manual | full (in two parts) | [surfaces](record-surfaces.md) |
-| <a id="andersson2020"></a>andersson2020 | Andersson, Nilsson, Akenine-Möller, Oskarsson, Åström, Fairchild | 2020 | [FLIP: A Difference Evaluator for Alternating Images](https://research.nvidia.com/sites/default/files/node/3260/FLIP_Paper.pdf) | PACMCGIT 3(2) | partial: abstract, start of sec. 1 | [architecture](record-architecture.md) |
-| <a id="apers2024"></a>apers2024 | D. Apers | 2024 | (title names an engine) | SIGGRAPH 2024 Advances in Real-Time Rendering in Games | full (speaker notes of all slides; graphs not readable) | [indirect](record-indirect.md) |
-| <a id="apple2022"></a>apple2022 | Apple | 2022 | [Transform your geometry with Metal mesh shaders](https://developer.apple.com/videos/play/wwdc2022/10162/) | WWDC22 session 10162 | partial: transcript via page extraction | [architecture](record-architecture.md) |
-| <a id="apple2026"></a>apple2026 | Apple | undated; read 2026-12-22 | [Metal documentation: "Displaying HDR content in a Metal layer", "Performing your own tone mapping", "Determining support for EDR values", "Using color spaces to display HDR content"](https://developer.apple.com/documentation/metal/displaying-hdr-content-in-a-metal-layer) | Apple Developer documentation | full (all four pages) | [display](record-display.md) |
-| <a id="apple2026a"></a>apple2026a | Apple | 2026 | [MetalFX documentation: MetalFX, MTLFXTemporalScaler, MTLFXFrameInterpolator, MTLFXTemporalDenoisedScaler, MTLFXTemporalDenoisedScalerBase](https://developer.apple.com/documentation/metalfx) | Apple Developer documentation (JSON behind developer.apple.com/documentation/metalfx), retrieved 2026-12-22 | partial: overview text, availability metadata, member lists | [architecture](record-architecture.md) |
-| <a id="apple2026b"></a>apple2026b | Apple | 2026 | [Metal Feature Set Tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) | Apple Developer, dated 2026-10-23 (PDF created 2026-11-12) | partial: GPU family table, feature availability rows, footnotes 6-7 | [architecture](record-architecture.md) |
-| <a id="apple2026s"></a>apple2026s | Apple | no date shown; read 2026-12-22 | [Tailor your apps for Apple GPUs and tile-based deferred rendering](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering) | Apple Developer documentation | full (text, via the documentation JSON) | [surfaces](record-surfaces.md) |
-| <a id="apple2026t"></a>apple2026t | Apple | no date shown; read 2026-12-22 | [Rendering a scene with deferred lighting in Swift](https://developer.apple.com/documentation/metal/rendering-a-scene-with-deferred-lighting-in-swift) | Apple Developer sample documentation | partial: overview, concepts, frame stages | [surfaces](record-surfaces.md), [surface-light](record-surface-light.md) |
-| <a id="applend"></a>applend | Apple | n.d. (publication date not shown on the page) | [Explore GPU advancements in M3 and A17 Pro](https://developer.apple.com/videos/play/tech-talks/111375/) | Apple Developer Tech Talk 111375 | partial: transcript passages on ray tracing, mesh shading and occupancy, through the fetch tool | [architecture](record-architecture.md) |
-| <a id="asf2026"></a>asf2026 | Academy Software Foundation, OpenPBR project | 2026 | [OpenPBR Surface specification v1.1.2 (dated 2026-10-28), with the releases list](https://academysoftwarefoundation.github.io/OpenPBR/) (also [api.github.com](https://api.github.com/repos/AcademySoftwareFoundation/OpenPBR/releases)) | Specification; GitHub releases | partial: specification (introduction, parameter tables, emission section); the releases list in full (tags, dates) | [shading](record-shading.md), [lights](record-lights.md) |
-| <a id="aswf2025"></a>aswf2025 | Academy Software Foundation | 2024–2025 | [aces-aswf/aces GitHub releases (v2.0.0+2024.09.05, v2.0.0+2025.04.04) and aces-aswf/aces-output README](https://github.com/aces-aswf/aces/releases) (also [github.com](https://github.com/aces-aswf/aces-output)) | GitHub | full (release entries and README) | [display](record-display.md) |
-| <a id="aswf2026a"></a>aswf2026a | Academy Software Foundation | undated; read 2026-12-22 | [ACES documentation, "Rendering overview" (Output Transforms technical details)](https://docs.acescentral.com/system-components/output-transforms/technical-details/rendering-overview/) | docs.acescentral.com | full | [display](record-display.md) |
-| <a id="aswf2026b"></a>aswf2026b | Academy Software Foundation | undated; read 2026-12-22 | [ACES documentation, "Tone mapping" (Output Transforms technical details)](https://docs.acescentral.com/system-components/output-transforms/technical-details/tone-mapping/) | docs.acescentral.com | full as served (the "Linear scaling" section ends mid-sentence on the page) | [display](record-display.md) |
-| <a id="barrebrisebois2019"></a>barrebrisebois2019 | C. Barré-Brisebois, H. Halén, G. Wihlidal, A. Lauritzen, J. Bekkers, T. Stachowiak, J. Andersson | 2019 | [Hybrid Rendering for Real-Time Ray Tracing (Ray Tracing Gems, ch. 25)](https://www.realtimerendering.com/raytracinggems/unofficial_RayTracingGems_v1.9.pdf) | Ray Tracing Gems, Apress (open access) | partial: §25.1, §25.2.2, §25.2.3, §25.3 text, §25.4 | [reflections](record-reflections.md) |
-| <a id="barrett2008"></a>barrett2008 | S. Barrett | 2008 | [Sparse Virtual Textures (author's page for the GDC 2008 talk)](http://silverspaceship.com/src/svt/) | Author's page | partial: the page only | [architecture](record-architecture.md) |
-| <a id="bavoil2008"></a>bavoil2008 | L. Bavoil, M. Sainz | 2008 | [Image-Space Horizon-Based Ambient Occlusion](https://developer.download.nvidia.com/presentations/2008/SIGGRAPH/HBAO_SIG08b.pdf) | SIGGRAPH 2008 talk | full (text of all slides) | [reflections](record-reflections.md) |
-| <a id="beaufort2026"></a>beaufort2026 | F. Beaufort | 2026 | [What's New in WebGPU (Chrome 134) (2025-02-26, with the index of all posts up to Chrome 157-160) and What's New in WebGPU (Chrome 157-160) (2026-12-15)](https://developer.chrome.com/blog/new-in-webgpu-134) (also [developer.chrome.com](https://developer.chrome.com/blog/new-in-webgpu-157-160)) | Chrome for Developers | partial: via page extraction: subgroups section, 64-bit atomic section, index titles | [architecture](record-architecture.md) |
-| <a id="beaufortnd"></a>beaufortnd | F. Beaufort | n.d. (date not shown on page) | [What's New in WebGPU (Chrome 131)](https://developer.chrome.com/blog/new-in-webgpu-131) | Chrome for Developers | partial: multi-draw indirect section via page extraction | [architecture](record-architecture.md) |
-| <a id="binomial2026"></a>binomial2026 | Binomial LLC | 2026 | [basis_universal v2.5, README](https://github.com/BinomialLLC/basis_universal) | GitHub BinomialLLC/basis_universal | partial: format list, "Supported HDR GPU Texture Formats", HDR modes 3 to 5, command examples | [sky](record-sky.md) |
-| <a id="bitterli2020"></a>bitterli2020 | B. Bitterli, C. Wyman, M. Pharr, P. Shirley, A. Lefohn, W. Jarosz | 2020 | [Spatiotemporal reservoir resampling for real-time ray tracing with dynamic direct lighting](https://research.nvidia.com/sites/default/files/pubs/2020-07_Spatiotemporal-reservoir-resampling/ReSTIR.pdf) (also [benedikt-bitterli.me](https://benedikt-bitterli.me/restir/bitterli20restir.pdf)) | ACM TOG 39(4), SIGGRAPH 2020 | partial: abstract, Fig. 1, §1, §5, §6 results, the GPU used | [surface-light](record-surface-light.md), [lights](record-lights.md), [shadows](record-shadows.md), [architecture](record-architecture.md) |
-| <a id="bjorge2015"></a>bjorge2015 | M. Bjørge | 2015 | [Bandwidth-efficient rendering (speaker notes; title from the search listing, the notes have no title page)](https://community.arm.com/cfs-file/__key/communityserver-blogs-components-weblogfiles/00-00-00-20-66/siggraph2015_2D00_mmg_2D00_marius_2D00_notes.pdf) | SIGGRAPH 2015 | partial: notes pp. 1-2 and 20-36 | [post](record-post.md) |
-| <a id="bjorke2004"></a>bjorke2004 | K. Bjorke | 2004 | [Image-Based Lighting (GPU Gems, ch. 19)](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-19-image-based-lighting) | GPU Gems, Addison-Wesley | full | [reflections](record-reflections.md) |
-| <a id="bodonyi2023"></a>bodonyi2023 | A. Bodonyi, R. Kunkli | 2023 | [Efficient tile-based rendering of lens flare ghosts](https://dea.lib.unideb.hu/bitstreams/c19c9b84-b49f-4429-9ff3-5a4bd39e53ee/download) | Computers & Graphics 115, 472-483 (open access) | partial: abstract, §1, §5 with Table 2, Fig. 1 caption | [post](record-post.md) |
-| <a id="boisse2022"></a>boisse2022 | G. Boissé, S. Meunier, H. de Dinechin, P. Oliver, J. Bartels, A. Veselov, K. Eto, T. Harada | 2022 (arXiv 2023) | [GI-1.0: A Fast Scalable Two-Level Radiance Caching Scheme for Real-Time Global Illumination](https://arxiv.org/abs/2310.19855) | AMD technical report; arXiv 2310.19855 | full (references excluded) | [indirect](record-indirect.md), [architecture](record-architecture.md) |
-| <a id="bolduc2023"></a>bolduc2023 | C. Bolduc, J. Giroux, M. Hébert, C. Demers, J.-F. Lalonde | 2023 | [Beyond the Pixel: a Photometrically Calibrated HDR Dataset for Luminance and Color Prediction](https://openaccess.thecvf.com/content/ICCV2023/papers/Bolduc_Beyond_the_Pixel_a_Photometrically_Calibrated_HDR_Dataset_for_Luminance_ICCV_2023_paper.pdf) | ICCV 2023 | partial: abstract, sections 1 to 4.2 | [sky](record-sky.md) |
-| <a id="boksansky2021"></a>boksansky2021 | Boksansky, Marrs (NVIDIA) | 2021 | [The Reference Path Tracer](https://developer.download.nvidia.com/ray-tracing-gems/rtg2-chapter14-preprint.pdf) | Ray Tracing Gems II, ch. 14, Apress (preprint) | partial: abstract, 14.1, 14.2, 14.3 to 14.3.3, 14.3.5, 14.4 | [architecture](record-architecture.md) |
-| <a id="brull2024"></a>brull2024 | F. Brüll, R. Kern, T. Grosch | 2024 | [Ray Traced Stochastic Depth Map for Ambient Occlusion](https://diglib.eg.org/bitstream/handle/10.2312/sr20241160/15_sr20241160.pdf) | EGSR 2024 (Symposium on Rendering track) | partial: abstract, §1, §3 intro and Listing 1, §4 with Table 1, Figs. 9-10 | [reflections](record-reflections.md) |
-| <a id="bruneton2008"></a>bruneton2008 | E. Bruneton, F. Neyret | 2008 | [Precomputed Atmospheric Scattering](https://web.archive.org/web/2012id_/http://hal.inria.fr/docs/00/28/87/58/PDF/article.pdf) | EGSR 2008, Computer Graphics Forum 27(4):1079-1086 (HAL author manuscript inria-00288758 v1) | full | [sky](record-sky.md) |
-| <a id="bruneton2017"></a>bruneton2017 | E. Bruneton | 2017 | [Precomputed Atmospheric Scattering: a New Implementation (documented source code)](https://ebruneton.github.io/precomputed_atmospheric_scattering/) | documented source code | partial: index page; functions.glsl.html sections on transmittance, scattering and irradiance texture parameterisations | [sky](record-sky.md) |
-| <a id="burley2012"></a>burley2012 | B. Burley | 2012 | [Physically Based Shading at Disney](https://media.disneyanimation.com/uploads/production/publication_asset/48/asset/s2012_pbs_disney_brdf_notes_v3.pdf) | SIGGRAPH 2012 course notes | partial: §1, §5.3 diffuse, §5.4 specular D, roughness mapping | [shading](record-shading.md) |
-| <a id="burns2013"></a>burns2013 | C. A. Burns, W. A. Hunt | 2013 | [The Visibility Buffer: A Cache-Friendly Approach to Deferred Shading](https://jcgt.org/published/0002/02/04/paper.pdf) | JCGT 2(2) | partial: pp. 55-65: abstract, §1-4 (incl. the transparency statements), start of §5; conclusion | [transparency](record-transparency.md), [architecture](record-architecture.md) |
-| <a id="cao2024"></a>cao2024 | S. Cao | 2024 | Seamless Rendering on Mobile: The Magic of Adaptive LOD Pipeline | SIGGRAPH 2024 Advances in Real-Time Rendering in Games (the URL names a product, left out) | full (speaker notes of all 36 slides; tables inside slide images not readable) | [architecture](record-architecture.md) |
-| <a id="chajdas2024"></a>chajdas2024 | M. G. Chajdas, S. Hargreaves | 2024 | [GPU Work Graphs: Welcome to the Future of GPU Programming](https://gpuopen.com/download/GDC2024_GPU_Work_Graphs.pdf) | GDC 2024 | partial: slide text; mesh nodes, compute rasterization, pitfalls, Vulkan slides and footnotes | [architecture](record-architecture.md) |
-| <a id="chen2007"></a>chen2007 | J. Chen, S. Paris, F. Durand | 2007 | [Real-time Edge-Aware Image Processing with the Bilateral Grid](https://groups.csail.mit.edu/graphics/bilagrid/bilagrid_web.pdf) | ACM SIGGRAPH 2007 (ACM TOG 26(3)) | partial: §2-3 incl. §3.4, §5.3, §7 | [post](record-post.md) |
-| <a id="chlumsky2015"></a>chlumsky2015 | Chlumský | 2015 | [Shape Decomposition for Multi-channel Distance Fields](https://github.com/Chlumsky/msdfgen/files/3050967/thesis.pdf) | Master's thesis, CTU Prague | partial: abstract, ch. 5, ch. 6 | [2d-text](record-2d-text.md) |
-| <a id="chow2022"></a>chow2022 | E. Chow | 2022 (repository created 2022-08-02) | [Eary's Version of AgX, repository README](https://github.com/EaryChow/AgX) | GitHub | partial: README up to the view-transform list | [display](record-display.md) |
-| <a id="christensen2022"></a>christensen2022 | A. Christensen | 2022 | [Physically Based Bloom](https://learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom) | LearnOpenGL guest article | full | [post](record-post.md) |
-| <a id="cigolle2014"></a>cigolle2014 | Cigolle, Donow, Evangelakos, Mara, McGuire, Meyer | 2014 | [A Survey of Efficient Representations for Independent Unit Vectors](https://jcgt.org/published/0003/02/01/paper.pdf) | JCGT 3(2) | partial: abstract, §1, §2 incl. oct, §4.1, Tables 1-2, §5 | [surfaces](record-surfaces.md), [indirect](record-indirect.md) |
-| <a id="cocco2024"></a>cocco2024 | G. Cocco, C. Zanni, X. Chermain | 2024 | [Anisotropic Specular Image-Based Lighting Based on BRDF Major Axis Sampling](https://xavierchermain.github.io/publications/aniso-ibl) | Pacific Graphics 2024, Computer Graphics Forum 43(7) (author PDF linked from the project page) | partial: abstract, Figure 1, sections 1-2, 4.3, implementation paragraph, limitations, section 7 | [sky](record-sky.md) |
-| <a id="coomans2026"></a>coomans2026 | A. Coomans, G. Nazzaro, E. A. Dominici, C. Döring, F. Verhoeven, K. Vardis, M. Steinberger | 2026 | [Real-time Rendering with a Neural Irradiance Volume](https://arxiv.org/abs/2602.12949) | arXiv 2602.12949 | partial: abstract, Fig. 1, §4.4-4.5, Table 1, §5.1-5.2 | [indirect](record-indirect.md) |
-| <a id="craig2026"></a>craig2026 | Craig (Sony Interactive Entertainment) | 2026 | [Upgrading PSSR on PlayStation 5 Pro](https://advances.realtimerendering.com/s2026/content/siggraph2026_advances_dcraig_v1_0_publish.pdf) | SIGGRAPH 2026 Advances in Real-Time Rendering in Games (PDF with speaker notes) | full (all speaker-note text) | [surfaces](record-surfaces.md), [architecture](record-architecture.md) |
-| <a id="dasilva2026"></a>dasilva2026 | da Silva | 2026 | [GPU-Driven Rendering in the Quest 2 and 3](https://vulkan.org/user/pages/09.events/vulkanised-2026/1415-Lucas-Silva-DevshGraphicsProgramming.pptx.pdf) | Vulkanised 2026 | partial: slides 1-44, incl. slide 41 as image; bonus slides not read | [surfaces](record-surfaces.md) |
-| <a id="dastjerdi2023"></a>dastjerdi2023 | M. R. Karimi Dastjerdi, J. Eisenmann, Y. Hold-Geoffroy, J.-F. Lalonde | 2023 | [EverLight: Indoor-Outdoor Editable HDR Lighting Estimation](https://openaccess.thecvf.com/content/ICCV2023/papers/Dastjerdi_EverLight_Indoor-Outdoor_Editable_HDR_Lighting_Estimation_ICCV_2023_paper.pdf) | ICCV 2023 | partial: abstract, sections 1, 4.1, 4.2 | [sky](record-sky.md) |
-| <a id="datta2023"></a>datta2023 | S. Datta, N. Goli, J. Zhang | 2023 | [Adaptive Dynamic Global Illumination](https://arxiv.org/pdf/2301.05125) | HPG 2022 poster; arXiv 2301.05125 | partial: abstract, Fig. 1, §1, §2, §5 setup, Table 4, §6, §7 | [indirect](record-indirect.md) |
-| <a id="dawn2026"></a>dawn2026 | Dawn | no date shown; main branch read 2026-12-22 | [Pixel Local Storage (PLS)](https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/pixel_local_storage.md) | Dawn feature documentation | full (raw text) | [surfaces](record-surfaces.md) |
-| <a id="debevec1997"></a>debevec1997 | P. E. Debevec, J. Malik | 1997 | [Recovering High Dynamic Range Radiance Maps from Photographs](https://www.pauldebevec.com/Research/HDR/debevec-siggraph97.pdf) | SIGGRAPH 1997 | partial: abstract, sections 1, 2.2.1, 2.5, 2.6 | [sky](record-sky.md) |
-| <a id="debevec1998"></a>debevec1998 | P. Debevec | 1998 | [Rendering Synthetic Objects into Real Scenes: Bridging Traditional and Image-based Graphics with Global Illumination and High Dynamic Range Photography](https://www.pauldebevec.com/Research/IBL/debevec-siggraph98.pdf) | SIGGRAPH 1998 | partial: sections 1 to 6, start of 7 | [sky](record-sky.md) |
-| <a id="dedinechin2022"></a>dedinechin2022 | H. de Dinechin, L. Belcour | 2022 | [Rendering Layered Materials with Diffuse Interfaces](https://arxiv.org/pdf/2203.11835) | I3D 2022 | partial: abstract, §1-2, real-time prototype, conclusion | [shading](record-shading.md) |
-| <a id="deering1988"></a>deering1988 | Deering, Winner, Schediwy, Duffy, Hunt | 1988 | [The Triangle Processor and Normal Vector Shader: A VLSI System for High Performance Graphics](https://faculty.digipen.edu/~gherron/references/References/DeferredShading/p21-deering.pdf) | SIGGRAPH 1988, Computer Graphics 22(4) | partial: abstract, §1, §7.4, §9; scanned OCR | [surfaces](record-surfaces.md) |
-| <a id="deon2024"></a>deon2024 | E. d'Eon, A. Weidlich | 2024 | [VMF Diffuse: A Unified Rough Diffuse BRDF](https://d1qx31qr3h6wln.cloudfront.net/publications/vMF_diffuse_BRDF-2.pdf) | EGSR 2024 / CGF 43(4) | partial: abstract, §1, §7 | [shading](record-shading.md) |
-| <a id="derousiers2011"></a>derousiers2011 | de Rousiers, Bousseau, Subr, Holzschuch, Ramamoorthi | 2011 | [Real-Time Rough Refraction](https://www-sop.inria.fr/reves/Basilic/2011/DBSHR11/RoughRefr_I3D_Final.pdf) | i3D 2011 | partial: abstract, §1, §5, §6 | [transparency](record-transparency.md) |
-| <a id="deslauriers2026"></a>deslauriers2026 | DesLauriers | 2026 | [Windfoil: Closed-Form Coverage for Real-Time and Differentiable Vector Graphics](https://arxiv.org/pdf/2610.02468) | arXiv 2610.02468 (preprint) | partial: abstract, §1-2, §5, §6 | [2d-text](record-2d-text.md) |
-| <a id="dimitrov2007"></a>dimitrov2007 | R. Dimitrov | 2007 | [Cascaded Shadow Maps](https://developer.download.nvidia.com/SDK/10.5/opengl/src/cascaded_shadow_maps/doc/cascaded_shadow_maps.pdf) | NVIDIA whitepaper, August 2007 | full | [shadows](record-shadows.md) |
-| <a id="donnelly2024"></a>donnelly2024 | W. Donnelly, A. Wolfe, J. Bütepage, J. Valdés | 2024 | [FAST: Filter-Adapted Spatio-Temporal Sampling for Real-Time Rendering](https://media.contentapi.ea.com/content/dam/ea/seed/presentations/seed-id3-2024-spatio-temporal-sampling-paper.pdf) | PACMCGIT 7(1), i3D 2024, doi 10.1145/3651283 | partial: abstract, start of §1, §6-8 | [post](record-post.md) |
-| <a id="drobot2017"></a>drobot2017 | M. Drobot | 2017 | [Rendering of COD:IW](https://www.activision.com/cdn/research/2017_DD_Rendering_of_COD_IW.pdf) | Digital Dragons 2017 (per the file name), slides with notes | full (text of all 128 slides; images not readable) | [reflections](record-reflections.md) |
-| <a id="drobot2025"></a>drobot2025 | Drobot, Brendel, Jordan | 2025 | [Adaptive Voxel-Based Order Independent Transparency](https://advances.realtimerendering.com/s2025/content/AVBOIT_SIG2025_MDROBOT-final.pdf) | Advances in Real-Time Rendering in Games, SIGGRAPH 2025 | partial: slide text of the whole deck; figures not seen | [transparency](record-transparency.md) |
-| <a id="dupuy2023"></a>dupuy2023 | J. Dupuy, A. Benyoub | 2023 | [Sampling Visible GGX Normals with Spherical Caps](https://arxiv.org/pdf/2306.05044) | HPG 2023 | partial: abstract, Fig. 1 | [shading](record-shading.md) |
-| <a id="durand2002"></a>durand2002 | F. Durand, J. Dorsey | 2002 | [Fast Bilateral Filtering for the Display of High-Dynamic-Range Images](https://people.csail.mit.edu/fredo/PUBLI/Siggraph2002/DurandBilateral.pdf) | ACM SIGGRAPH 2002 (ACM TOG 21(3)) | partial: abstract, Fig. 1, §5.2, §6, Fig. 14 | [post](record-post.md) |
-| <a id="dybisz2021"></a>dybisz2021 | B. Dybisz, M. Witanowski | 2021 | [Shadows Optimizations in Cyberpunk 2077](https://history.siggraph.org/wp-content/uploads/2022/06/2021-Talks-Dybisz_Shadows-Optimizations-in-Cyberpunk-2077.pdf) | SIGGRAPH 2021 Talks | full | [shadows](record-shadows.md) |
-| <a id="enderton2010"></a>enderton2010 | Enderton, Sintorn, Shirley, Luebke | 2010 | [Stochastic Transparency](https://www.cse.chalmers.se/~d00sint/StochasticTransparency_I3D2010.pdf) | i3D 2010 | partial: abstract, §1, §3 overview, §5 Table 1, §6 | [transparency](record-transparency.md) |
-| <a id="etienne2023"></a>etienne2023 | S. Etienne | 2023 | [Large-Scale Terrain Rendering in Call of Duty](https://advances.realtimerendering.com/s2023/Etienne%28ATVI%29-Large%20Scale%20Terrain%20Rendering%20with%20notes%20%28Advances%202023%29.pdf) | SIGGRAPH 2023 Advances course | partial: virtual texture sections, slides 16-30 with notes | [architecture](record-architecture.md) |
-| <a id="fdezaguera2019"></a>fdezaguera2019 | C. J. Fdez-Agüera | 2019 | [A Multiple-Scattering Microfacet Model for Real-Time Image-based Lighting](https://jcgt.org/published/0008/01/03/paper.pdf) | JCGT 8(1) | partial: abstract, §1-4, Listings 1-2 | [shading](record-shading.md), [sky](record-sky.md) |
-| <a id="fernando2005"></a>fernando2005 | R. Fernando | 2005 | [Percentage-Closer Soft Shadows](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf) | SIGGRAPH 2005 sketch, NVIDIA | full | [shadows](record-shadows.md) |
-| <a id="freeman2025"></a>freeman2025 | Freeman, Sannikov, Margel | 2025 | [Holographic Radiance Cascades for 2D Global Illumination](https://arxiv.org/pdf/2505.02041) | arXiv 2505.02041 | partial: abstract, §1, §4.3, §5, §6 | [2d-text](record-2d-text.md) |
-| <a id="freeman2026"></a>freeman2026 | D. Freeman, A. Sannikov, J. Pitt-Francis | 2026 | [Split Radiance Cascades: Real-Time Global Illumination via Sparse Radiance Probes](https://arxiv.org/abs/2607.20384) | arXiv 2607.20384 | full | [indirect](record-indirect.md) |
-| <a id="gandeaga2022"></a>gandeaga2022 | Gandeaga, Iliash, Careaga, Aksoy | 2022 | [DynaPix: Normal Map Pixelization for Dynamic Lighting](https://yaksoy.github.io/papers/SIG22b-DynaPix.pdf) | SIGGRAPH 2022 Posters | partial: first page and method | [2d-text](record-2d-text.md) |
-| <a id="garcia2022"></a>garcia2022 | I. García, C. Sáenz, B. Hernández, R. García, J. L. Torres | 2022 | [Luminance calibration of a full sky HDR imaging system using sky scanner measurements](https://academica-e.unavarra.es/handle/2454/43345) | Solar Energy 239, 147-169 | partial: abstract, sections 1, 3.2, 9 | [sky](record-sky.md) |
-| <a id="gaule2024"></a>gaule2024 | A. Gaule | 2024 | (title names an engine) | Vulkanised 2024 (2024-02-05/07) | full | [architecture](record-architecture.md) |
-| <a id="gpuweb2024"></a>gpuweb2024 | gpuweb | 2024 | [Sized Binding Arrays, proposals/sized-binding-arrays.md](https://github.com/gpuweb/gpuweb/tree/main/proposals) | GitHub gpuweb proposals (Draft, 2024-10-25) | partial: header, motivation, API changes | [architecture](record-architecture.md) |
-| <a id="gpuweb2026a"></a>gpuweb2026a | gpuweb | 2026 | [Bindless, proposals/bindless.md (main, last commit 2026-12-17)](https://github.com/gpuweb/gpuweb/blob/main/proposals/bindless.md) | GitHub gpuweb proposals | partial: Motivation, Investigation, Proposal API and WGSL sections, Alternatives | [architecture](record-architecture.md) |
-| <a id="gpuweb2026b"></a>gpuweb2026b | gpuweb | 2026 | [proposals/README.md (index) and proposals/subgroups.md](https://github.com/gpuweb/gpuweb/tree/main/proposals) | GitHub gpuweb proposals | partial: README in full; subgroups.md header and requirements | [architecture](record-architecture.md) |
-| <a id="gpuweb2026c"></a>gpuweb2026c | gpuweb | 2026 | [64 Bit atomics (storage buffers), proposals/atomic-64-min-max.md](https://github.com/gpuweb/gpuweb/tree/main/proposals) | GitHub gpuweb proposals (marked merged 2026-10-30) | full | [architecture](record-architecture.md) |
-| <a id="gpuweb2026d"></a>gpuweb2026d | gpuweb | 2026 | [Transient Attachments, proposals/transient-attachments.md](https://github.com/gpuweb/gpuweb/tree/main/proposals) | GitHub gpuweb proposals | partial: motivation, API, validation | [architecture](record-architecture.md) |
-| <a id="gpuweb2026e"></a>gpuweb2026e | gpuweb | 2026 | [gpuweb issues #3015 "Mesh shader support", #2315 "Add multi draw indirect feature", #1354 "DrawIndirectCount", #535 "Ray Tracing extension", #11053, #11055, #455 "Investigation: Sparse Resources", multi-queue issues #478, #1065, #1066, #1073](https://github.com/gpuweb/gpuweb/issues) | GitHub issues | partial: titles, labels, milestones, bodies, last comments | [architecture](record-architecture.md) |
-| <a id="gpuweb2026f"></a>gpuweb2026f | gpuweb | 2026 | [Tracking issue for spatial and temporal scalers, interpolators, and denoisers (#11088, opened 2026-11-04)](https://github.com/gpuweb/gpuweb/issues/11088) | GitHub issue | full (issue body) | [architecture](record-architecture.md) |
-| <a id="gpuweb2026g"></a>gpuweb2026g | W3C GPU for the Web | 2026 | [WebGPU specification source spec/index.bs, main at commit 865201d6 (2026-12-21)](https://github.com/gpuweb/gpuweb/blob/main/spec/index.bs) | GitHub gpuweb | partial: `GPUFeatureName` enum; feature index entry "atomic-vec2u-min-max" | [architecture](record-architecture.md) |
-| <a id="gpuweb2026h"></a>gpuweb2026h | gpuweb | 2026 | [gpuweb issues #535, #11053, #11055 and draft PRs #11054, #11056 (proposals/acceleration_structure.md, proposals/ray_query.md), state of 2026-12-21](https://github.com/gpuweb/gpuweb/issues/535) | GitHub issues and PRs | partial: issue bodies; last six comments on #535; ray_query.md through the SPIR-V and Metal mapping tables | [architecture](record-architecture.md) |
-| <a id="green2007"></a>green2007 | Green | 2007 | [Improved Alpha-Tested Magnification for Vector Textures and Special Effects](https://steamcdn-a.akamaihd.net/apps/valve/2007/SIGGRAPH2007_AlphaTestedMagnification.pdf) | SIGGRAPH 2007 course | full | [2d-text](record-2d-text.md) |
-| <a id="greene1993"></a>greene1993 | Greene, Kass, Miller | 1993 | [Hierarchical Z-Buffer Visibility](https://www.cs.princeton.edu/courses/archive/spring01/cs598b/papers/greene93.pdf) | SIGGRAPH 1993 | partial: abstract, §1, Z-pyramid and temporal coherence sections | [surfaces](record-surfaces.md) |
-| <a id="haar2015"></a>haar2015 | U. Haar, S. Aaltonen | 2015 | [GPU-Driven Rendering Pipelines](https://advances.realtimerendering.com/s2015/aaltonenhaar_siggraph2015_combined_final_footer_220dpi.pdf) | SIGGRAPH 2015 Advances in Real-Time Rendering course | full | [surfaces](record-surfaces.md), [architecture](record-architecture.md) |
-| <a id="hable2010"></a>hable2010 | J. Hable | 2010 | [Filmic Tonemapping Operators](http://filmicworlds.com/blog/filmic-tonemapping-operators/) | blog post, 5 May 2010 | full | [display](record-display.md) |
-| <a id="hable2024"></a>hable2024 | J. Hable | 2024 | [Variable Rate Shading with Visibility Buffer Rendering](https://advances.realtimerendering.com/s2024/content/Hable/Advances_SIGGRAPH_2024_VisibilityVRS-SIGGRAPH_Advances_2024.pptx) | SIGGRAPH 2024 Advances course | partial: slide text and notes of slides 1-72, 92-110, 118-156 | [architecture](record-architecture.md) |
-| <a id="halen2021"></a>halen2021 | H. Halen, A. Brinck, K. Hayward, X. Bei | 2021 | [Global Illumination Based on Surfels](https://www.advances.realtimerendering.com/s2021/SIGGRAPH%20Advances%202021%20-%20Surfel%20GI.pdf) | SIGGRAPH 2021 Advances in Real-Time Rendering in Games | full (speaker-note text; graph values not readable) | [indirect](record-indirect.md) |
-| <a id="harada2012"></a>harada2012 | Harada, McKee, Yang | 2012 | [Forward+: Bringing Deferred Lighting to the Next Level](https://takahiroharada.files.wordpress.com/2015/04/forward_plus.pdf) | Eurographics 2012 short paper | partial: abstract, §1-§4.1 | [surfaces](record-surfaces.md), [surface-light](record-surface-light.md) |
-| <a id="heitz2014"></a>heitz2014 | E. Heitz | 2014 | [Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs](https://jcgt.org/published/0003/02/03/paper.pdf) | JCGT 3(2) | partial: abstract, §6 forms of G2, Eqs. 98-101 | [shading](record-shading.md) |
-| <a id="heitz2018"></a>heitz2018 | E. Heitz, S. Hill, M. McGuire | 2018 | [Combining Analytic Direct Illumination and Stochastic Shadows](https://research.nvidia.com/sites/default/files/pubs/2018-05_Combining-Analytic-Direct/I3D2018_combining.pdf) | I3D 2018 | partial: abstract, §1, results and Table 1, conclusion | [lights](record-lights.md) |
-| <a id="herveau2023"></a>herveau2023 | K. Herveau, M. Piochowiak, C. Dachsbacher | 2023 | [Minimal Convolutional Neural Networks for Temporal Anti Aliasing](https://cg.ivd.kit.edu/publications/2023/neuraltaa/2023_neuraltaa.pdf) | High-Performance Graphics 2023, doi 10.2312/hpg.20231134 | partial: abstract, §1, §6, Tables 1-2 | [post](record-post.md) |
-| <a id="hill2016"></a>hill2016 | S. Hill, E. Heitz | 2016 | [Real-Time Area Lighting: a Journey from Research to Production](https://www.advances.realtimerendering.com/s2016/s2016_ltc_rnd.pdf) | SIGGRAPH 2016 Advances in Real-Time Rendering (slides with notes) | partial: theory, implementation issues, summary slides | [lights](record-lights.md) |
-| <a id="hillaire2015"></a>hillaire2015 | S. Hillaire | 2015 | (title names an engine) | SIGGRAPH 2015 Advances in Real-Time Rendering in Games | full (text and speaker notes of all slides, extracted from the .pptx; images and videos not seen) | [air-fog](record-air-fog.md) |
-| <a id="hillaire2016"></a>hillaire2016 | S. Hillaire | 2016 | (title names an engine) | SIGGRAPH 2016 course Physically Based Shading in Theory and Practice, course notes | partial: sections 3.4, 3.5 incl. Table 3, 4.4, start of 5 | [sky](record-sky.md) |
-| <a id="hillaire2020"></a>hillaire2020 | S. Hillaire | 2020 | [A Scalable and Production Ready Sky and Atmosphere Rendering Technique](https://sebh.github.io/publications/egsr2020.pdf) | EGSR 2020, Computer Graphics Forum 39(4) | full | [sky](record-sky.md), [air-fog](record-air-fog.md) |
-| <a id="hoffman2019"></a>hoffman2019 | N. Hoffman | 2019 | [Fresnel Equations Considered Harmful](https://diglib7.eg.org/bitstream/handle/10.2312/mam20191305/007-011.pdf) | EG Workshop on Material Appearance Modeling 2019 | partial: abstract, §1-2 | [shading](record-shading.md) |
-| <a id="hoffman2023"></a>hoffman2023 | N. Hoffman | 2023 | [Generalization of Adobe's Fresnel Model](https://renderwonk.com/publications/wp-generalization-adobe/gen-adobe.pdf) | White paper, Rev. 1.1, 9 March 2023 | full | [shading](record-shading.md) |
-| <a id="ikkala2024"></a>ikkala2024 | J. Ikkala, T. Lauttia, P. Jääskeläinen, M. Mäkitalo | 2024 | [k-DOP Clipping: Robust Ghosting Mitigation in Temporal Antialiasing](https://trepo.tuni.fi/handle/10024/211898) | SIGGRAPH Asia 2024 Technical Communications, doi 10.1145/3681758.3697996 | full | [post](record-post.md) |
-| <a id="intel2018"></a>intel2018 | Intel (no author named on the page) | 2018 (updated 9/4/2018) | [Conservative Morphological Anti-Aliasing 2.0](https://www.intel.com/content/www/us/en/developer/articles/technical/conservative-morphological-anti-aliasing-20.html) | Intel developer article | partial: through the fetch tool in two queries; a direct download was refused | [display](record-display.md) |
-| <a id="intel2026-cmaa2"></a>intel2026-cmaa2 | Intel (GameTechDev) | undated; read 2026-12-22 | [CMAA2 repository README](https://raw.githubusercontent.com/GameTechDev/CMAA2/master/README.md) | GitHub | full | [display](record-display.md) |
-| <a id="intel2026-xess-sdk"></a>intel2026-xess-sdk | Intel | 2026 | [XeSS 3 SDK: README.md, LICENSE.txt, doc/xess_sr_developer_guide_english.md](https://github.com/intel/xess) | GitHub intel/xess, release v3.0.2 (2026-07-24) | partial: README in full; licence "Use and Redistribution"; SR guide table of contents, Requirements, Responsive Pixel Mask | [architecture](record-architecture.md) |
-| <a id="intel2026s"></a>intel2026s | Intel | no date shown; read 2026-12-22 | [Intel XeSS Super Resolution (XeSS-SR) Developer Guide 2.0](https://raw.githubusercontent.com/intel/xess/main/doc/xess_sr_developer_guide_english.md) | SDK documentation | partial: Inputs and Outputs, Motion Vectors, Depth | [surfaces](record-surfaces.md) |
-| <a id="itu2025"></a>itu2025 | ITU-R | 2025 (02/2025) | [Recommendation BT.2100-3, Image parameter values for high dynamic range television for use in production and international programme exchange](https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2100-3-202502-I!!PDF-E.pdf) | ITU-R Recommendation | partial: reference viewing environment, Table 4, Table 10 | [display](record-display.md) |
-| <a id="iwanicki2024"></a>iwanicki2024 | M. Iwanicki | 2024 | [Neural Light Grid: Modernizing Irradiance Volumes with Machine Learning](https://advances.realtimerendering.com/s2024/content/Iwanicki/Advances_SIGGRAPH_2024_Neural_LightGrid.pdf) | SIGGRAPH 2024 Advances in Real-Time Rendering in Games | partial: notes from the shipped-system description to the end | [indirect](record-indirect.md) |
-| <a id="jendersie2023"></a>jendersie2023 | J. Jendersie, E. d'Eon | 2023 | [An Approximate Mie Scattering Function for Fog and Cloud Rendering](https://research.nvidia.com/labs/rtr/approximate-mie/publications/approximate-mie.pdf) | SIGGRAPH 2023 Talks | full | [sky](record-sky.md), [air-fog](record-air-fog.md) |
-| <a id="jimenez2012"></a>jimenez2012 | J. Jimenez, J. I. Echevarria, T. Sousa, D. Gutierrez | 2012 | [SMAA: Enhanced Subpixel Morphological Antialiasing](https://www.iryoku.com/smaa/downloads/SMAA-Enhanced-Subpixel-Morphological-Antialiasing.pdf) | Eurographics 2012, Computer Graphics Forum 31(2) | partial: abstract, §1, §5, §6 | [display](record-display.md) |
-| <a id="jimenez2014"></a>jimenez2014 | J. Jimenez | 2014 | Next Generation Post Processing in Call of Duty: Advanced Warfare | SIGGRAPH 2014 course Advances in Real-Time Rendering in Games; the author's post | partial: the author's post and his replies; the slides (a .pptx of 407.8 MB) were not read | [reflections](record-reflections.md), [post](record-post.md) |
-| <a id="jimenez2016"></a>jimenez2016 | J. Jimenez | 2016 | [Filmic SMAA: Sharp Morphological and Temporal Antialiasing](https://advances.realtimerendering.com/s2016/Filmic%20SMAA%20v7.pptx) | SIGGRAPH 2016 course Advances in Real-Time Rendering in Games | partial: text of all 143 slides; speaker notes and images not read | [post](record-post.md) |
-| <a id="jimenez2019"></a>jimenez2019 | J. Jimenez, X.-C. Wu, A. Pesce, A. Jarabo | 2019 | [Practical Real-Time Strategies for Accurate Indirect Occlusion](https://www.activision.com/cdn/research/Practical_Real_Time_Strategies_for_Accurate_Indirect_Occlusion_NEW%20VERSION_COLOR.pdf) | Activision Technical Memo ATVI-TR-19-01 (PDF dated 2019-2020; technique presented at the SIGGRAPH 2016 Physically Based Shading course) | full (all sections, Appendices A-C, Algorithm 1; image tables partly unreadable) | [reflections](record-reflections.md) |
-| <a id="jimenez2023"></a>jimenez2023 | J. Jimenez, M. Petersen (with credited developers) | 2023 | [The Rendering of The Callisto Protocol](https://advances.realtimerendering.com/s2023/SIGGRAPH2023-Advances-The-Rendering-of-The-Callisto-Protocol-JimenezPetersen.pdf) | SIGGRAPH 2023 Advances in Real-Time Rendering | partial: goals, slides 149-160 lighting consistency and light culling, slides 209-266 ray-traced shadows | [shadows](record-shadows.md) |
-| <a id="jin2026"></a>jin2026 | H. Jin, F. Su, Z. Lin, C. Hu, J. Ren, Y. Yuan, Y. Zhang, Z. Wang, Y. Chen, K. Cai, G. Wang, S. Li | 2026 | [Occlusion-Point Reuse for Ray-Traced Ambient Occlusion and Shadow](https://arxiv.org/pdf/2607.23122) | arXiv 2607.23122v1 (marked for ACM TOG) | partial: abstract, §1, §5, §6.1 with Tables 1-2, §7 | [reflections](record-reflections.md) |
-| <a id="jms552024"></a>jms552024 | JMS55 | 2024 | (title names an engine) | Author's blog, 2024-11-14 | partial: via page extraction: rasterization, culling, material, LOD, results sections | [architecture](record-architecture.md) |
-| <a id="kapoulkine2021"></a>kapoulkine2021 | Kapoulkine, Eichenherz | 2021 | (title names an engine) | GitHub discussion, Jan-Mar 2021 | full | [surfaces](record-surfaces.md) |
-| <a id="kapoulkine2023"></a>kapoulkine2023 | A. Kapoulkine | 2023 | [Meshlet size tradeoffs](https://zeux.io/2023/01/16/meshlet-size-tradeoffs/) | Author's blog, 2023-01-16 | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="kapoulkine2025"></a>kapoulkine2025 | A. Kapoulkine | 2025 | [Billions of triangles in minutes](https://zeux.io/2025/09/30/billions-of-triangles-in-minutes/) | Author's blog, 2025-09-30 | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="kapoulkine2026"></a>kapoulkine2026 | A. Kapoulkine | 2026 | [Billions of triangles redux](https://zeux.io/2026/09/30/billions-of-triangles-redux/) | Author's blog, 2026-09-30 | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="karis2013-course-notes"></a>karis2013-course-notes | B. Karis | 2013 | (title names an engine) | SIGGRAPH 2013 course "Physically Based Shading in Theory and Practice", notes | partial: introduction and "Image-Based Lighting" (split sum, pre-filtered environment map, environment BRDF), pp. 1-8 | [sky](record-sky.md), [reflections](record-reflections.md) |
-| <a id="karis2013-tone-mapping"></a>karis2013-tone-mapping | B. Karis | 2013 | [Tone mapping](https://graphicrants.blogspot.com/2013/12/tone-mapping.html) | Graphic Rants blog, 15 Dec 2013 | full | [post](record-post.md) |
-| <a id="karis2014"></a>karis2014 | B. Karis | 2014 | [High Quality Temporal Supersampling](https://advances.realtimerendering.com/s2014/epic/TemporalAA.pptx) | SIGGRAPH 2014 course Advances in Real-Time Rendering in Games | partial: all slide text and speaker notes; images and videos not viewed | [post](record-post.md) |
-| <a id="karis2021"></a>karis2021 | B. Karis, R. Stubbe, G. Wihlidal | 2021 | (title names an engine) | SIGGRAPH 2021 Advances course | partial: text of 155 slides searched; sections on visibility buffer, cluster DAG and LOD selection, persistent threads, two-pass occlusion, software raster, material shading, performance, streaming pages, compression results | [architecture](record-architecture.md) |
-| <a id="khronos2024a"></a>khronos2024a | Khronos | 2024 | [VK_AMDX_shader_enqueue reference page](https://docs.vulkan.org/refpages/latest/refpages/source/VK_AMDX_shader_enqueue.html) | Vulkan documentation (revision 2, 2024-07-17) | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="khronos2024b"></a>khronos2024b | Khronos | 2024 | [VK_EXT_descriptor_heap proposal and reference page](https://docs.vulkan.org/features/latest/features/proposals/VK_EXT_descriptor_heap.html) (also [docs.vulkan.org](https://docs.vulkan.org/refpages/latest/refpages/source/VK_EXT_descriptor_heap.html)) | Vulkan documentation (last modified 2024-06-12) | partial: via page extraction; proposal first 100,000 characters | [architecture](record-architecture.md) |
-| <a id="khronos2025a"></a>khronos2025a | Khronos Group (pull request authors not stated) | 2025 (opened 2025-03-19) | [Draft KHR_materials_diffuse_roughness README, glTF PR #2481 (file at commit b102d2d)](https://github.com/KhronosGroup/glTF/pull/2481) | GitHub pull request | partial: Status, model choice, IBL guidance | [shading](record-shading.md) |
-| <a id="khronos2025b"></a>khronos2025b | Khronos Group (pull request authors not stated) | 2025 (opened 2025-09-12, updated 2026-12-11) | [Draft EXT_lights_area README, glTF PR #2525 (commit e77b27a)](https://github.com/KhronosGroup/glTF/pull/2525) | GitHub pull request | partial: overview, types, units section | [lights](record-lights.md) |
-| <a id="khronos2026"></a>khronos2026 | Khronos Group | not stated on the page (read 2026-12-22) | [Khronos PBR Neutral Tone Mapper, README in KhronosGroup/ToneMapping](https://github.com/KhronosGroup/ToneMapping/blob/main/PBR_Neutral/README.md) | GitHub | full | [display](record-display.md) |
-| <a id="khronos2026a"></a>khronos2026a | Khronos Group | 2026 (main branch, read in December 2026) | [glTF 2.0 Khronos extension READMEs: KHR_materials_anisotropy, _specular, _ior, _retroreflection, _sheen, _clearcoat, _dispersion, _diffuse_transmission, _iridescence, _emissive_strength, _transmission, _volume; KHR_lights_punctual](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos) | GitHub, KhronosGroup/glTF | partial: KHR_materials_retroreflection in full; the other READMEs: Status, Overview, the BRDF and layering sections of sheen and clearcoat, and the properties, range, attenuation and spot sections of KHR_lights_punctual | [shading](record-shading.md), [lights](record-lights.md) |
-| <a id="khronos2026b"></a>khronos2026b | Khronos Group (pull request authors not stated) | 2026 (state read in December 2026; opened 2025-2026) | [glTF pull requests #2481, #2518, #2520, #2521, #2525, #2534, #2538, #2579, #2754](https://github.com/KhronosGroup/glTF/pulls) | GitHub API, KhronosGroup/glTF | partial: PR descriptions only: title, state, dates, body | [shading](record-shading.md) |
-| <a id="khronos2026s"></a>khronos2026s | Khronos | no date shown; main branch read 2026-12-22 | [VK_EXT_shader_tile_image (proposal)](https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/main/proposals/VK_EXT_shader_tile_image.adoc) | Vulkan-Docs proposals | partial: intro, Problem Statement, start of Solution Space | [surfaces](record-surfaces.md) |
-| <a id="khronos2026t"></a>khronos2026t | Khronos | no date shown; main branch read 2026-12-22 | [VK_KHR_dynamic_rendering_local_read (proposal)](https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/main/proposals/VK_KHR_dynamic_rendering_local_read.adoc) | Vulkan-Docs proposals | partial: Problem Statement, Solution Space, Features, Self-Dependencies | [surfaces](record-surfaces.md) |
-| <a id="kneiphof2024"></a>kneiphof2024 | T. Kneiphof, R. Klein | 2024 | [Real-Time Rendering of Glints in the Presence of Area Lights](https://arxiv.org/pdf/2408.13611) | Pacific Graphics 2024 (CGF 43(7)) | partial: abstract, §1, evaluation and Table 1 | [lights](record-lights.md) |
-| <a id="kozlowski2023"></a>kozlowski2023 | Kozlowski (NVIDIA), De Francesco (CD Projekt RED) | 2023 | [Cyberpunk 2077 – Ray Tracing: Overdrive, ReSTIR Integration](https://intro-to-restir.cwyman.org/presentations/2023ReSTIR_Course_Cyberpunk_2077_Integration.pdf) | SIGGRAPH 2023 course "A Gentle Introduction to ReSTIR" | full (27 slides; text only, no speaker notes) | [architecture](record-architecture.md) |
-| <a id="kt2022"></a>kt2022 | A. KT, E. Heitz, J. Dupuy, P. J. Narayanan | 2022 | [Bringing Linearly Transformed Cosines to Anisotropic GGX](https://arxiv.org/pdf/2203.11904) | I3D 2022 (PACMCGIT 5(1)) | partial: abstract, §1-2, discretisation and timing, Fig. 13 table, conclusion | [shading](record-shading.md), [lights](record-lights.md) |
-| <a id="kubisch2018"></a>kubisch2018 | C. Kubisch | 2018 | [Introduction to Turing Mesh Shaders](https://developer.nvidia.com/blog/introduction-turing-mesh-shaders) | NVIDIA Technical Blog, 2018-09-17 | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="kulla2017"></a>kulla2017 | C. Kulla, A. Conty | 2017 | [Revisiting Physically Based Shading at Imageworks](https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_slides_v2.pdf) | SIGGRAPH 2017 PBS course | partial: slides and speaker notes "Microfacet Energy Compensation" | [shading](record-shading.md) |
-| <a id="kuth2024"></a>kuth2024 | B. Kuth, M. Oberberger, C. Faber, D. Baumeister, M. Chajdas, Q. Meyer | 2024 | [Real-Time Procedural Generation with GPU Work Graphs](https://gpuopen.com/download/Real-Time_Procedural_Generation_with_GPU_Work_Graphs-GPUOpen_preprint.pdf) | PACMCGIT 7(3) (HPG 2024) | partial: abstract, sec. 1-3, selected results | [architecture](record-architecture.md) |
-| <a id="kutz2025"></a>kutz2025 | P. Kutz, S. Hill | 2025 | [EON: Advancing Rough Diffuse Reflection with Energy Preservation and Clipped LTC Sampling](https://blog.selfshadow.com/publications/s2025-shading-course/eon/s2025_pbs_eon_slides.pdf) | SIGGRAPH 2025 PBS course slides | partial: model slides, CLTC slides, conclusion and future-work slides | [shading](record-shading.md) |
-| <a id="lagarde2012"></a>lagarde2012 | S. Lagarde, A. Zanuttini | 2012 | [Local Image-based Lighting with Parallax-corrected Cubemaps](https://seblagarde.files.wordpress.com/2012/08/parallax_corrected_cubemap-siggraph2012.pdf) | SIGGRAPH 2012 talk, slides with notes | full (all 55 slides and notes) | [reflections](record-reflections.md) |
-| <a id="lagarde2014"></a>lagarde2014 | S. Lagarde, C. de Rousiers | 2014 | (title names an engine) | SIGGRAPH 2014 course "Physically Based Shading in Theory and Practice", notes | partial: contents; §4.3 light units incl. Tables 7-8 and the EV and K definitions; §4.7 introduction; §4.9 all subsections; §4.10.1-4.10.3; §5.1 exposure (pp. 82-87) incl. Listing 28 | [lights](record-lights.md), [reflections](record-reflections.md), [post](record-post.md) |
-| <a id="lagarde2016"></a>lagarde2016 | S. Lagarde, S. Lachambre, C. Jover | 2016 | An Artist-Friendly Workflow for Panoramic HDRI | SIGGRAPH 2016 course Physically Based Shading in Theory and Practice, course notes (the URL names an engine, left out) | partial: section 4.4 opening, 5.8.2 to 5.8.4, 6.2, 6.3 | [sky](record-sky.md) |
-| <a id="lalish2026"></a>lalish2026 | E. Lalish | undated; read 2026-12-22 | [Tone Mapping (PBR Neutral explanation), model-viewer documentation](https://modelviewer.dev/examples/tone-mapping) | modelviewer.dev | full | [display](record-display.md) |
-| <a id="lazarov2013"></a>lazarov2013 | D. Lazarov | 2013 | [Getting More Physical in Call of Duty: Black Ops II](https://blog.selfshadow.com/publications/s2013-shading-course/lazarov/s2013_pbs_black_ops_2_notes.pdf) | SIGGRAPH 2013 course "Physically Based Shading in Theory and Practice", notes | partial: introduction; environment map normalisation, filtering, environment BRDF; improved normalisation and filtering | [reflections](record-reflections.md) |
-| <a id="leblanc2025"></a>leblanc2025 | L. Leblanc, M. Conte (Ubisoft) | 2025 | [Ray Tracing the World of Assassin's Creed Shadows](https://advances.realtimerendering.com/s2025/content/Advances%202025%20-%20Raytracing%20the%20world%20of%20Assassin's%20Creed%20Shadows.pdf) | SIGGRAPH 2025 Advances in Real-Time Rendering in Games, slides with notes | partial: slides 1-45, 64-78, 82-87, 96-101 (light leaks), 111-123, 129-136, with notes: probe volumes, sun shadow in the probe update, BVH and material slides, performance, conclusion | [shadows](record-shadows.md), [indirect](record-indirect.md), [reflections](record-reflections.md), [architecture](record-architecture.md) |
-| <a id="lempiainen2025"></a>lempiainen2025 | J. Lempiäinen | 2025 | (title names an engine) | SIGGRAPH 2025 Advances in Real-Time Rendering in Games (notes PDF) | full (all slides with notes; the tables on pp. 54-58 are images) | [surface-light](record-surface-light.md), [lights](record-lights.md), [shadows](record-shadows.md), [architecture](record-architecture.md) |
-| <a id="lengyel2017"></a>lengyel2017 | Lengyel | 2017 | [GPU-Centered Font Rendering Directly from Glyph Outlines](https://jcgt.org/published/0006/02/02/paper.pdf) | JCGT 6(2) | partial: abstract, §1, §3-4 outline, §5 and Table 2 | [2d-text](record-2d-text.md) |
-| <a id="lengyel2026"></a>lengyel2026 | Lengyel | 2026 | (title names a commercial text library) | Author's blog, 17 March 2026 | full | [2d-text](record-2d-text.md) |
-| <a id="levien2024"></a>levien2024 | Levien, Uguray | 2024 | [GPU-friendly Stroke Expansion](https://arxiv.org/pdf/2405.00127) | arXiv 2405.00127v2 | partial: abstract, §1, §9, Fig. 20 | [2d-text](record-2d-text.md) |
-| <a id="liang2025"></a>liang2025 | R. Liang, K. He, Z. Gojcic, I. Gilitschenski, S. Fidler, N. Vijaykumar, Z. Wang | 2025 | [LuxDiT: Lighting Estimation with Video Diffusion Transformer](https://proceedings.neurips.cc/paper_files/paper/2025/file/07b02efbb28aeb2d339d2b7c80f0adb3-Paper-Conference.pdf) | NeurIPS 2025 | partial: abstract, section 1, HDR representation, Tables 2 and 3, datasets | [sky](record-sky.md) |
-| <a id="lin2022"></a>lin2022 | Lin, Kettunen, Bitterli, Pantaleoni, Yuksel, Wyman | 2022 | [Generalized Resampled Importance Sampling: Foundations of ReSTIR](https://d1qx31qr3h6wln.cloudfront.net/publications/sig22_GRIS.pdf) | ACM TOG 41(4) (SIGGRAPH) | partial: fig. 1 caption, abstract, timing note in appendix | [architecture](record-architecture.md) |
-| <a id="lin2026"></a>lin2026 | Lin, Kettunen, Wyman | 2026 | [ReSTIR PT Enhanced: Algorithmic Advances for Faster and More Robust ReSTIR Path Tracing](https://research.nvidia.com/labs/rtr/publication/lin2026restirptenhanced/lin2026restirptenhanced.pdf) | PACMCGIT 9(1), Article 13 (May 2026) | partial: abstract, sec. 1, sec. 6, sec. 7 to 7.1 with table 1 | [architecture](record-architecture.md) |
-| <a id="linebender2026a"></a>linebender2026a | Linebender | 2026 | [Vello README.md (main branch, fetched 2026-12-22)](https://raw.githubusercontent.com/linebender/vello/main/README.md) | GitHub repository | full | [2d-text](record-2d-text.md) |
-| <a id="linebender2026b"></a>linebender2026b | Linebender | 2026 | [Vello ARCHITECTURE.md (last commit 2026-09-14)](https://raw.githubusercontent.com/linebender/vello/main/ARCHITECTURE.md) | GitHub repository | full | [2d-text](record-2d-text.md) |
-| <a id="lottes2009"></a>lottes2009 | T. Lottes | 2009 (cover dated February 2009; version 1.0 dated 25/01/11) | [FXAA (whitepaper)](https://developer.download.nvidia.com/assets/gamedev/files/sdk/11/FXAA_WhitePaper.pdf) | NVIDIA | full | [display](record-display.md) |
-| <a id="lottes2016"></a>lottes2016 | T. Lottes | 2016 | [Advanced Techniques and Optimization of HDR VDR Color Pipelines](https://gpuopen.com/wp-content/uploads/2016/03/GdcVdrLottes.pdf) | GDC 2016 (AMD) | full (106 slides) | [display](record-display.md) |
-| <a id="luksch2020"></a>luksch2020 | C. Luksch, L. Prost, M. Wimmer | 2020 | [Real-time Approximation of Photometric Polygonal Lights](https://www.cg.tuwien.ac.at/research/publications/2020/luksch_2020/luksch_2020-Paper.pdf) | PACMCGIT 3(1) | partial: abstract, §1, performance and Table 1 | [lights](record-lights.md) |
-| <a id="majercik2019"></a>majercik2019 | Z. Majercik, J.-P. Guertin, D. Nowrouzezahrai, M. McGuire | 2019 | [Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields](https://jcgt.org/published/0008/02/01/paper.pdf) | JCGT 8(2) | full | [indirect](record-indirect.md) |
-| <a id="majercik2021"></a>majercik2021 | Z. Majercik, A. Marrs, J. Spjut, M. McGuire | 2021 | [Scaling Probe-Based Real-Time Dynamic Global Illumination for Production](https://jcgt.org/published/0010/02/01/paper.pdf) | JCGT 10(2) | full | [indirect](record-indirect.md) |
-| <a id="majercik2022"></a>majercik2022 | Z. Majercik, T. Müller, A. Keller, D. Nowrouzezahrai, M. McGuire | 2022 | [Dynamic Diffuse Global Illumination Resampling](https://arxiv.org/abs/2108.05263) | Computer Graphics Forum 41, pp. 158-171 | partial: abstract, Fig. 1, §1-2, Tables 1-2, §5-6 | [indirect](record-indirect.md) |
-| <a id="manson2016"></a>manson2016 | J. Manson, P.-P. Sloan | 2016 | [Fast Filtering of Reflection Probes](https://www.ppsloan.org/publications/ggx_filtering.pdf) (also [www.activision.com](https://www.activision.com/cdn/research/paper_egsr.pdf)) | EGSR 2016, Computer Graphics Forum 35(4) | partial: abstract, Fig. 1, §1 incl. §1.1, §2-4 openings, §5 heading, §7 with Tables 1-3, §7.2 | [sky](record-sky.md), [reflections](record-reflections.md) |
-| <a id="mantiuk2024"></a>mantiuk2024 | Mantiuk, Hanji, Ashraf, Asano, Chapiro | 2024 | [ColorVideoVDP: A visual difference predictor for image, video and display distortions](https://arxiv.org/pdf/2401.11485) | SIGGRAPH 2024 (ACM TOG) | partial: abstract, start of sec. 1 | [architecture](record-architecture.md) |
-| <a id="mcallister2023"></a>mcallister2023 | K. McAllister | 2023 | [Inside Bend: Screen Space Shadows](https://www.bendstudio.com/blog/inside-bend-screen-space-shadows/) | Bend Studio blog | full | [shadows](record-shadows.md) |
-| <a id="mcguire2013"></a>mcguire2013 | McGuire, Bavoil | 2013 | [Weighted Blended Order-Independent Transparency](https://jcgt.org/published/0002/02/09/paper.pdf) | JCGT 2(2) | full (code listings skimmed) | [transparency](record-transparency.md) |
-| <a id="mcguire2014"></a>mcguire2014 | M. McGuire, M. Mara | 2014 | [Efficient GPU Screen-Space Ray Tracing](https://jcgt.org/published/0003/04/04/paper.pdf) | JCGT 3(4) | partial: abstract, §1-§1.2, §4, performance paragraph | [reflections](record-reflections.md) |
-| <a id="mcguire2016"></a>mcguire2016 | McGuire, Mara | 2016 | [A Phenomenological Scattering Model for Order-Independent Transparency](https://casual-effects.com/research/McGuire2016Transparency/McGuire2016Transparency.pdf) | i3D 2016 | partial: abstract, §1-3, §6, §7 | [transparency](record-transparency.md) |
-| <a id="mdn2026"></a>mdn2026 | MDN | 2026 (last changed 2026-07-10) | [browser-compat-data, `api/GPUCanvasContext.json`](https://github.com/mdn/browser-compat-data/blob/main/api/GPUCanvasContext.json) | GitHub | partial: the `configure` and `configure.toneMapping` entries, in full | [display](record-display.md) |
-| <a id="mertens2007"></a>mertens2007 | T. Mertens, J. Kautz, F. Van Reeth | 2007 | [Exposure Fusion](https://www.jankautz.com/publications/exposure_fusion.pdf) | Pacific Graphics 2007 | partial: abstract, §1-3 | [post](record-post.md) |
-| <a id="microsoft2018a"></a>microsoft2018a | Microsoft | 2018 | [Cascaded Shadow Maps](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/cascaded-shadow-maps) | Windows documentation (page metadata date 2018-05-31) | partial: frustum partitions, fit to scene/cascade, cascade selection, blending, filtering | [shadows](record-shadows.md) |
-| <a id="microsoft2018b"></a>microsoft2018b | Microsoft | 2018 | [Common Techniques to Improve Shadow Depth Maps](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps) | Windows documentation (page metadata date 2018-05-31) | partial: intro, "Moving the Light in Texel-Sized Increments", fitting | [shadows](record-shadows.md) |
-| <a id="microsoft2026"></a>microsoft2026 | Microsoft | 2026 (updated 2026-12-07) | [Use DirectX with Advanced Color on high/standard dynamic range displays](https://learn.microsoft.com/en-us/windows/win32/direct3darticles/high-dynamic-range) | Microsoft Learn | full | [display](record-display.md) |
-| <a id="microsoftnd"></a>microsoftnd | Microsoft | undated; read 2026-12-22 | [BC6H Format](https://learn.microsoft.com/en-us/windows/win32/direct3d11/bc6h-format) | Win32 documentation, Direct3D 11 | partial: "About BC6H", "BC6H Implementation" | [sky](record-sky.md) |
-| <a id="mirbauer2024"></a>mirbauer2024 | M. Mirbauer, T. Rittig, T. Iser, J. Křivánek, E. Šikudová | 2024 | [SkyGAN: Realistic Cloud Imagery for Image-based Lighting](https://cgg.mff.cuni.cz/wp-content/uploads/2024/01/SkyGAN_CGF_2025_600dpi.pdf) | Computer Graphics Forum 43(1) | partial: sections 1 to 6 up to "Consistency"; supplement not read | [sky](record-sky.md) |
-| <a id="mittring2007"></a>mittring2007 | M. Mittring | 2007 | (title names an engine) | SIGGRAPH 2007 course "Advanced Real-Time Rendering in 3D Graphics and Games", ch. 8, notes | partial: §8.5.4.3 and surrounding pages | [reflections](record-reflections.md) |
-| <a id="mueller2026"></a>mueller2026 | A. Mueller | 2026 | (title names an engine) | SIGGRAPH 2026 Advances in Real-Time Rendering in Games | full (speaker-notes text; the slide images and the performance tables in them not read) | [air-fog](record-air-fog.md) |
-| <a id="muller2021"></a>muller2021 | Müller, Rousselle, Novák, Keller | 2021 | [Real-time Neural Radiance Caching for Path Tracing](https://arxiv.org/pdf/2106.12372) | ACM TOG 40(4) (SIGGRAPH) | partial: abstract, fig. 1, sec. 3.5, sec. 5 | [architecture](record-architecture.md) |
-| <a id="munstermann2018"></a>munstermann2018 | Münstermann, Krumpen, Klein, Peters | 2018 | [Moment-Based Order-Independent Transparency](https://momentsingraphics.de/Media/I3D2018/Muenstermann2018-MBOIT.pdf) | PACMCGIT 1(1) / i3D 2018 | partial: abstract, §1-2, §7 with Tables 1-2 | [transparency](record-transparency.md) |
-| <a id="narkowicz2016"></a>narkowicz2016 | K. Narkowicz | 2016 | [ACES Filmic Tone Mapping Curve](https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/) | blog post, 6 January 2016 | full (including the update note and the author's comments) | [display](record-display.md) |
-| <a id="narkowicz2025"></a>narkowicz2025 | K. Narkowicz, T. Costa | 2025 | (title names an engine) | SIGGRAPH 2025 Advances in Real-Time Rendering in Games (slides with notes) | partial: motivation; techniques; ReSTIR discussion; visible light list; light sampling incl. area-light guiding; directional lights; screen traces; alpha masking; shadow-map fallback; ray tracing representation; light grid and culling; performance; practice; summary; future work | [surfaces](record-surfaces.md), [surface-light](record-surface-light.md), [lights](record-lights.md), [shadows](record-shadows.md), [architecture](record-architecture.md) |
-| <a id="nehab2007"></a>nehab2007 | Nehab, Sander, Lawrence, Tatarchuk, Isidoro | 2007 | [Accelerating Real-Time Shading with Reverse Reprojection Caching](https://gfx.cs.princeton.edu/pubs/Nehab_2007_ARS/NehEtAl07.pdf) | Graphics Hardware 2007 | partial: abstract, §1, §3.1, §3.2 | [surfaces](record-surfaces.md) |
-| <a id="nikolov2025"></a>nikolov2025 | Nikolov | 2025 | [Light the Sprite: Pixel Art Dynamic Light Map Generation](https://diglib.eg.org/server/api/core/bitstreams/4f797ab2-5c54-4fb1-86e1-5e1ed4a66023/content) | Eurographics 2025 short paper | partial: abstract, §1, method, results, conclusion | [2d-text](record-2d-text.md) |
-| <a id="nvidia2025"></a>nvidia2025 | NVIDIA | 2025 | [vk_lod_clusters sample README](https://github.com/nvpro-samples/vk_lod_clusters) | GitHub nvpro-samples (2025-2026) | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="nvidia2026a"></a>nvidia2026a | NVIDIA | 2026 | [SHaRC README and SHaRC Integration Guide](https://github.com/NVIDIA-RTX/SHARC) | GitHub NVIDIA-RTX/SHARC (last push 2026-08-02) | partial: README in full; Integration.md: steps, shader compiler requirements, passes, resource table; License.md opening | [architecture](record-architecture.md) |
-| <a id="nvidia2026b"></a>nvidia2026b | NVIDIA | 2026 | [NVIDIA Real-Time Denoisers (NRD) v4.18.1, README and LICENSE.txt](https://github.com/NVIDIA-RTX/NRD) | GitHub NVIDIA-RTX/NRD (last push 2026-12-21) | partial: Overview, Quick start; licence opening | [architecture](record-architecture.md) |
-| <a id="nvidia2026c"></a>nvidia2026c | NVIDIA | 2026 | [DLSS-RR Integration Guide, SWE-DLSS-001-PGRF](https://github.com/NVIDIA/DLSS/blob/main/doc/DLSS-RR%20Integration%20Guide.pdf) | GitHub NVIDIA/DLSS, August 2026 | partial: system requirements, sec. 2.2 tables 1-4, sec. 3.1, sec. 3.4 guide buffer list | [architecture](record-architecture.md) |
-| <a id="nvidia2026d"></a>nvidia2026d | NVIDIA | 2026 (March) | [NVIDIA DLSS Super Resolution (version 310.6.0) Programming Guide](https://github.com/NVIDIA/DLSS/blob/main/doc/DLSS_Programming_Guide_Release.pdf) | SDK documentation, GitHub NVIDIA/DLSS, March 2026 | partial: §2 (2.1 and 2.2, the requirements list), input formats, execution-time and memory tables, §3.6-3.6.4, §3.7.1, §3.12, §3.15 | [surfaces](record-surfaces.md), [architecture](record-architecture.md) |
-| <a id="nvidia2026e"></a>nvidia2026e | NVIDIA | 2026 | [DLSS Frame Generation SDK, Version 310.7.0](https://github.com/NVIDIA/DLSS/blob/main/doc/DLSS-FG%20Programming%20Guide.pdf) | GitHub NVIDIA/DLSS, June 2026 | partial: introduction, system requirements, overview, performance table | [architecture](record-architecture.md) |
-| <a id="nvidia2026f"></a>nvidia2026f | NVIDIA | 2026 | [NVIDIA RTX SDKs LICENSE (LICENSE.txt in NVIDIA/DLSS)](https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt) | GitHub NVIDIA/DLSS (repository pushed 2026-10-16) | partial: preamble and sec. 1 | [architecture](record-architecture.md) |
-| <a id="nvidia2026t"></a>nvidia2026t | NVIDIA Developer (author "Nathan", DevTech) | no date shown; read 2026-12-22 | [Depth Precision Visualized](https://developer.nvidia.com/content/depth-precision-visualized) | NVIDIA Developer blog | full | [surfaces](record-surfaces.md) |
-| <a id="oberberger2024"></a>oberberger2024 | M. Oberberger, B. Kuth, Q. Meyer | 2024 | [Mesh shaders: optimization and best practices](https://gpuopen.com/learn/mesh_shaders/mesh_shaders-optimization_and_best_practices/) | AMD GPUOpen, 2024-01-16 | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="odonnell2017"></a>odonnell2017 | Y. O'Donnell | 2017 | (title names an engine) | GDC 2017 | partial: SlideShare slide transcript via page extraction | [architecture](record-architecture.md) |
-| <a id="olejnik2026"></a>olejnik2026 | Olejnik (Activision Infinity Ward) | 2026 | [Variable Rate Ray Tracing in Call of Duty: Modern Warfare 4](https://advances.realtimerendering.com/s2026/content/SIGGRAPH2026%20-%20Micha%C5%82%20Olejnik%20-%20Variable%20Rate%20Ray%20Tracing%20in%20COD%20MW4.pdf) | SIGGRAPH 2026 Advances (PDF with speaker notes) | partial: introduction and history, four VRRT pillars, denoising basics; later slides skimmed by keyword | [architecture](record-architecture.md) |
-| <a id="olsson2011"></a>olsson2011 | Olsson, Assarsson | 2011 | [Tiled Shading](https://www.cse.chalmers.se/~uffe/tiled_shading_preprint.pdf) | Journal of Graphics, GPU, and Game Tools (preprint) | partial: abstract, §1, §1.1 | [surface-light](record-surface-light.md) |
-| <a id="olsson2012"></a>olsson2012 | O. Olsson, M. Billeter, U. Assarsson | 2012 | [Clustered Deferred and Forward Shading](https://www.cse.chalmers.se/~uffe/clustered_shading_preprint.pdf) | HPG 2012 | partial: abstract, Fig. 1, §1-§3.3, §4-§4.2, §5 excerpts, §6 | [surfaces](record-surfaces.md), [surface-light](record-surface-light.md) |
-| <a id="olsson2014"></a>olsson2014 | O. Olsson, E. Sintorn, V. Kämpe, M. Billeter, U. Assarsson | 2014 | [Efficient Virtual Shadow Maps for Many Lights](https://www.cse.chalmers.se/~uffe/ClusteredWithShadows.pdf) | i3D 2014 | partial: abstract, §1, §2, §4.2, §6 results, Fig. 1, 9 | [shadows](record-shadows.md) |
-| <a id="opencolorio2024"></a>opencolorio2024 | OpenColorIO | 2024 | [OCIO 2.4 Release](https://opencolorio.readthedocs.io/en/latest/releases/ocio_2_4.html) | OpenColorIO documentation | partial: release date and ACES 2 sections | [display](record-display.md) |
-| <a id="ou2020"></a>ou2020 | Y. Ou, P. Ambalathankandy, M. Ikebe, S. Takamaeda, M. Motomura, T. Asai | 2020 | [Real-time Tone Mapping: A State of the Art Report](https://arxiv.org/html/2003.03074v1) | arXiv 2003.03074 | partial: §3.3, §4.2-4.3, §5.1 | [post](record-post.md) |
-| <a id="ouyang2021"></a>ouyang2021 | Ouyang, Liu, Kettunen, Pharr, Pantaleoni | 2021 | [ReSTIR GI: Path Resampling for Real-Time Path Tracing](https://d1qx31qr3h6wln.cloudfront.net/publications/ReSTIR%20GI.pdf) | Computer Graphics Forum 40(8) (HPG) | partial: fig. 1, abstract, sec. 1 | [architecture](record-architecture.md) |
-| <a id="paris2011"></a>paris2011 | S. Paris, S. W. Hasinoff, J. Kautz | 2011 | [Local Laplacian Filters: Edge-aware Image Processing with a Laplacian Pyramid](https://people.csail.mit.edu/hasinoff/pubs/ParisEtAl11-lapfilters.pdf) | ACM SIGGRAPH 2011 | partial: abstract, §1, complexity discussion, §5.1 | [post](record-post.md) |
-| <a id="patel2024"></a>patel2024 | A. Patel, T. Riddell | 2024 | [D3D12 Work Graphs](https://devblogs.microsoft.com/directx/d3d12-work-graphs/) | DirectX Developer Blog, 2024-03-11 | partial: via page extraction | [architecture](record-architecture.md) |
-| <a id="patry2021"></a>patry2021 | J. Patry | 2021 | [Real-Time Samurai Cinema: Lighting, Atmosphere, and Tonemapping in Ghost of Tsushima](https://advances.realtimerendering.com/s2021/jpatry_advances2021/index.html) | SIGGRAPH 2021 course Advances in Real-Time Rendering in Games | partial: tone mapping, exposure, dynamic-range and local-tone-mapping slides of the HTML version; the 66 MB PDF was not opened | [post](record-post.md) |
-| <a id="pestaluky2025"></a>pestaluky2025 | A. Pestaluky | 2025 | [An Adjustable Tonemapping Curve for Variable / Extended Dynamic Range](https://allenwp.com/blog/2025/05/29/allenwp-tonemapping-curve/) | blog post, 29 May 2025 | full | [display](record-display.md) |
-| <a id="peters2015"></a>peters2015 | C. Peters, R. Klein | 2015 | [Moment Shadow Mapping](https://momentsingraphics.de/Media/I3D2015/MomentShadowMapping.pdf) | i3D 2015 | partial: abstract, §1-2, §3.2, §4.1, §4.3, §5, figures 1, 6, 7 | [shadows](record-shadows.md) |
-| <a id="peters2021"></a>peters2021 | C. Peters | 2021 | [BRDF Importance Sampling for Polygonal Lights](https://cg.ivd.kit.edu/publications/2021/polygonal_lights/peters2021-brdf_importance_sampling_for_polygonal_lights-paper.pdf) | ACM TOG 40(4) | partial: abstract, Fig. 1, §1 | [lights](record-lights.md) |
-| <a id="portsmouth2025a"></a>portsmouth2025a | J. Portsmouth, P. Kutz, S. Hill | 2025 | [OpenPBR: Novel Features and Implementation Details](https://blog.selfshadow.com/publications/s2025-shading-course/openpbr/s2025_pbs_openpbr_notes_v1.3.pdf) | SIGGRAPH 2025 PBS course notes v1.3 (same text as arXiv:2512.23696v2, 14 Jan 2026) | partial: §1, §2.1 layering, §2.2 microfacet, §3.1.1, §3.2, §5.1, §6, §8 | [shading](record-shading.md) |
-| <a id="portsmouth2025b"></a>portsmouth2025b | J. Portsmouth, P. Kutz, S. Hill | 2025 | [EON: A Practical Energy-Preserving Rough Diffuse BRDF](https://arxiv.org/pdf/2410.18026v3) | JCGT 14(1) 116-139 | partial: §1, §2.1, §3 with Listing 1, §4 timings and Table 1, §5 | [shading](record-shading.md) |
-| <a id="portsmouth2026"></a>portsmouth2026 | J. Portsmouth, M. Raab, L. Belcour, F. Liu | 2026 | [The Minimal Retroreflective Microfacet Model](https://jcgt.org/published/0015/01/04/paper.pdf) | JCGT 15(1) | partial: abstract, §1, §4, §6 | [shading](record-shading.md) |
-| <a id="quilez"></a>quilez | I. Quílez | not stated on the page (this repository's code cites it as 2010) | [Better fog](https://iquilezles.org/articles/fog/) | iquilezles.org article | full (the closed-form integral itself is an image; the shader line was read) | [air-fog](record-air-fog.md) |
-| <a id="ramamoorthi2001"></a>ramamoorthi2001 | R. Ramamoorthi, P. Hanrahan | 2001 | [An Efficient Representation for Irradiance Environment Maps](https://graphics.stanford.edu/papers/envmap/envmap.pdf) | SIGGRAPH 2001 | partial: abstract, introduction, sections on the 9-coefficient result, prefiltering cost and error bounds | [sky](record-sky.md) |
-| <a id="reinhard2002"></a>reinhard2002 | E. Reinhard, M. Stark, P. Shirley, J. Ferwerda | 2002 | [Photographic Tone Reproduction for Digital Images](https://www-old.cs.utah.edu/docs/techreports/2002/pdf/UUCS-02-001.pdf) | University of Utah technical report UUCS-02-01, 14 January 2002 | partial: abstract, §1-3 with equations 1-4 | [display](record-display.md) |
-| <a id="ritschel2009"></a>ritschel2009 | T. Ritschel, M. Ihrke, J. R. Frisvad, J. Coppens, K. Myszkowski, H.-P. Seidel | 2009 | [Temporal Glare: Real-Time Dynamic Simulation of the Scattering in the Human Eye](http://people.compute.dtu.dk/jerf/papers/TemporalGlare.pdf) | Eurographics 2009, Computer Graphics Forum 28(2) | partial: §1-2, §4-5, Fig. 10, §6.2 Table 2 | [post](record-post.md) |
-| <a id="roughton2024a"></a>roughton2024a | T. Roughton, P.-P. Sloan, A. Silvennoinen, M. Iwanicki, P. Shirley | 2024 | [ZH3: Quadratic Zonal Harmonics](https://www.activision.com/cdn/research/ZH3-Publication.pdf) | i3D 2024, PACMCGIT 7(1), Article 11 | partial: abstract, §1, start of §2, §3 incl. §3.4 (hallucinating the coefficient), §4 | [sky](record-sky.md), [indirect](record-indirect.md) |
-| <a id="roughton2024b"></a>roughton2024b | T. Roughton (paper co-authors P.-P. Sloan, A. Silvennoinen, P. Shirley) | 2024 | [Hemispherical Lighting Insights from the Call of Duty Production Lessons](https://advances.realtimerendering.com/s2024/content/Roughton/SIGGRAPH%20Advances%202024%20-%20Hemispheres%20Presentation%20Notes.pdf) | SIGGRAPH 2024 Advances in Real-Time Rendering in Games, presentation notes | partial: introduction, SH background and encoding, hemisphere occlusion, "SH occlusion and AO", "cone multiplies", conclusions | [sky](record-sky.md), [reflections](record-reflections.md) |
-| <a id="rsn8887"></a>rsn8887 | rsn8887 | not stated | [Sharp-Bilinear Shaders for Retroarch (README)](https://raw.githubusercontent.com/rsn8887/Sharp-Bilinear-Shaders/master/README.md) | GitHub repository | full | [2d-text](record-2d-text.md) |
-| <a id="saito1990"></a>saito1990 | Saito, Takahashi | 1990 | [Comprehensible Rendering of 3-D Shapes](https://www.cs.princeton.edu/courses/archive/fall00/cs597b/papers/saito90.pdf) | SIGGRAPH 1990, Computer Graphics 24(4) | partial: abstract, §1, §2 | [surfaces](record-surfaces.md) |
-| <a id="sakmary2025"></a>sakmary2025 | M. Sakmary | 2025 | [Virtual Shadow Maps](https://dcgi.fel.cvut.cz/wp-content/wpallimport-dist/theses/pdf/theses-2025-sakmamat-thesis.pdf) | Master's thesis, Czech Technical University in Prague, May 2025 (supervisor J. Bittner) | partial: ch. 2, §3.1, ch. 4 results and Tables 4.2-4.3, ch. 5 | [shadows](record-shadows.md) |
-| <a id="salvi2016"></a>salvi2016 | M. Salvi | 2016 | [An Excursion in Temporal Supersampling](https://developer.download.nvidia.com/gameworks/events/GDC2016/msalvi_temporal_supersampling.pdf) | GDC 2016 (22 March 2016), NVIDIA | partial: speaker notes of all slides; slides 1-2 viewed | [post](record-post.md) |
-| <a id="sannikov2023"></a>sannikov2023 | A. Sannikov | 2023 (draft; first commit 2023-08-20, last 2025-04-27) | [Radiance Cascades: A Novel Approach to Calculating Global Illumination \[WIP\]](https://github.com/Raikiri/RadianceCascadesPaper) (also [raw.githubusercontent.com](https://raw.githubusercontent.com/Raikiri/RadianceCascadesPaper/main/out_latexmk2/RadianceCascades.pdf)) | Preprint in the JCGT template, never submitted; GitHub | partial: abstract, §1 introduction, related work, §2.5, §3, memory incl. 3D, §4-5 (implementations, limitations), conclusions | [indirect](record-indirect.md), [2d-text](record-2d-text.md) |
-| <a id="sassone2021"></a>sassone2021 | Sassone | 2021 | [Pixel Art Filtering](https://jorenjoestar.github.io/post/pixel_art_filtering/) | Blog post, 2021-04-12 | partial: problem, intuition, filters up to the smoothstep one | [2d-text](record-2d-text.md) |
-| <a id="schied2017"></a>schied2017 | Schied, Kaplanyan, Wyman, Patney, Chaitanya, Burgess, Liu, Dachsbacher, Lefohn, Salvi | 2017 | [Spatiotemporal Variance-Guided Filtering: Real-Time Reconstruction for Path-Traced Global Illumination](https://research.nvidia.com/sites/default/files/pubs/2017-07_Spatiotemporal-Variance-Guided-Filtering%3A//svgf_preprint.pdf) | HPG 2017 | partial: abstract, fig. 1, sec. 1, hardware line | [architecture](record-architecture.md) |
-| <a id="schneegans2024"></a>schneegans2024 | S. Schneegans, T. Meyran, I. Ginkel, G. Zachmann, A. Gerndt | 2024 | [Physically Based Real-Time Rendering of Atmospheres using Mie Theory](https://elib.dlr.de/204028/1/v43i2_15_15010.pdf) | Eurographics 2024, Computer Graphics Forum 43(2), e15010 | partial: sections 1, 2-2.2, 3, 3.1, 4 opening and performance paragraph, Figure 13 caption, 5 | [sky](record-sky.md) |
-| <a id="schneider2022"></a>schneider2022 | A. Schneider | 2022 | (title names an engine) | SIGGRAPH 2022 Advances in Real-Time Rendering in Games | partial: slide text only; no speaker notes in this PDF | [sky](record-sky.md) |
-| <a id="schneider2023"></a>schneider2023 | A. Schneider | 2023 | (title names an engine) | SIGGRAPH 2023 Advances in Real-Time Rendering in Games | partial: slide text only | [sky](record-sky.md) |
-| <a id="sforza2022"></a>sforza2022 | D. Sforza, F. Pellacini | 2022 | [Enforcing Energy Preservation in Microfacet Models](https://diglib.eg.org/bitstream/handle/10.2312/stag20221258/081-088.pdf) | STAG 2022 | partial: abstract, §1-2 | [shading](record-shading.md) |
-| <a id="sobek2018"></a>sobek2018 | M. Sobek | 2018 | [Real-Time Reflections in Mafia III and Beyond](https://media.gdcvault.com/gdc2018/presentations/Sobek_Martin_Real-time_Reflections_in_MafiaIII.pdf) | GDC 2018, slides | full (text of all slides) | [reflections](record-reflections.md) |
-| <a id="sobotka2022"></a>sobotka2022 | T. Sobotka | 2022–2025 (repositories created 2022-02-16 and 2023-01-08) | [AgX, AgX-S2O3 and SB2383-Configuration-Generation, repository READMEs](https://github.com/sobotka/AgX) (also [github.com](https://github.com/sobotka/AgX-S2O3), [github.com](https://github.com/sobotka/SB2383-Configuration-Generation)) | GitHub | full (READMEs) | [display](record-display.md) |
-| <a id="sony2023"></a>sony2023 | Sony Interactive Entertainment | 2023 | [`bend_sss_gpu.h`, `bend_sss_cpu.h` (Apache 2.0)](https://www.bendstudio.com/assets/cms/downloads/code_final_candidate.zip) | source code release | partial: header comments, `DispatchParameters`, defaults, dispatch builder | [shadows](record-shadows.md) |
-| <a id="sousa2011"></a>sousa2011 | T. Sousa, N. Schulz, N. Kasyan | 2011 | (title names an engine) | SIGGRAPH 2011 Advances in Real-Time Rendering in Games, .ppt | partial: text of the "Real Time Local Reflections" slides; no notes, no images | [reflections](record-reflections.md) |
-| <a id="sousa2016"></a>sousa2016 | Sousa, Geffroy | 2016 | (title names an engine) | SIGGRAPH 2016, Advances in Real-Time Rendering | partial: slides 1-9, as images | [surface-light](record-surface-light.md) |
-| <a id="sousa2025"></a>sousa2025 | T. Sousa | 2025 | (title names an engine) | SIGGRAPH 2025 Advances in Real-Time Rendering in Games | partial: slides 1-32 with notes (overview, light and probe grid, radiance cache, performance slide 31), results, references | [indirect](record-indirect.md), [architecture](record-architecture.md) |
-| <a id="spencer1995"></a>spencer1995 | G. Spencer, P. Shirley, K. Zimmerman, D. P. Greenberg | 1995 | [Physically-Based Glare Effects for Digital Images](http://luthuli.cs.uiuc.edu/~daf/courses/rendering/papers3/spencer95.pdf) | SIGGRAPH 95 (Computer Graphics 29, 325-334) | partial: abstract, §1-3 | [post](record-post.md) |
-| <a id="stachowiak2015"></a>stachowiak2015 | T. Stachowiak (with Y. Uludag on the title slide) | 2015 | [Stochastic Screen-Space Reflections](https://advances.realtimerendering.com/s2015/Stochastic%20Screen-Space%20Reflections.pptx) | SIGGRAPH 2015 Advances in Real-Time Rendering in Games, .pptx | full (text and notes of all 92 slides; images and videos not seen) | [reflections](record-reflections.md) |
-| <a id="stachowiak2023-raymarch"></a>stachowiak2023-raymarch | T. Stachowiak | 2023 | [Depth buffer raymarching for contact shadows, SSGI, SSR, etc.](https://gist.github.com/h3r2tic/9c8356bdaefbe80b1a22ae0aaee192db) | GitHub gist `raymarch.hlsl`, created 2023-04-28 | full | [shadows](record-shadows.md) |
-| <a id="stachowiak2023-tony-mc-mapface"></a>stachowiak2023-tony-mc-mapface | T. Stachowiak | 2023 | [Tony McMapface, repository README and shader](https://github.com/h3r2tic/tony-mc-mapface) | GitHub | full (README and `shader/tony_mc_mapface.hlsl`) | [display](record-display.md) |
-| <a id="story2016"></a>story2016 | J. Story | 2016 | [Advanced Geometrically Correct Shadows for Modern Game Engines](https://developer.download.nvidia.com/gameworks/events/GDC2016/jstory_hfts.pdf) | NVIDIA, GDC 2016 | partial: agenda, frustum tracing overview, hybrid section, performance slides | [shadows](record-shadows.md) |
-| <a id="stumpfel2004"></a>stumpfel2004 | J. Stumpfel, C. Tchou, A. Jones, T. Hawkins, A. Wenger, P. Debevec | 2004 | [Direct HDR Capture of the Sun and Sky](https://vgl.ict.usc.edu/Data/SkyProbes/skycapture_afrigraph2004.pdf) | Afrigraph 2004 | full | [sky](record-sky.md) |
-| <a id="strugar2021"></a>strugar2021 | F. Strugar, S. McCalla (Intel) | 2021 | [XeGTAO repository README](https://github.com/GameTechDev/XeGTAO) | GitHub (archived 2024) | full (README) | [reflections](record-reflections.md) |
-| <a id="tarigan2026"></a>tarigan2026 | J. T. Tarigan | 2026 | [Bloom Post-Processing Methods on a Mobile Tile-Based GPU: A Comparative Performance and Thermal Study](https://etasr.com/index.php/ETASR/article/download/19101/6940) | Engineering, Technology & Applied Science Research 16(4), 37793-37799 | partial: abstract, §I-III | [post](record-post.md) |
-| <a id="tatarchuk2025"></a>tatarchuk2025 | Tatarchuk (Activision) | 2025 | [Advances in Real-Time Rendering in Games: a 20th Year Retrospective, and a Look Ahead](https://advances.realtimerendering.com/s2025/content/Advances_s2025_Tatarchuk_partI.pdf) | SIGGRAPH 2025 | partial: look-ahead section and AI paragraph | [architecture](record-architecture.md) |
-| <a id="therrien2023"></a>therrien2023 | O. Therrien, Y. Levesque, G. Gilet | 2023 | [Screen Space Indirect Lighting with Visibility Bitmask](https://arxiv.org/pdf/2301.11376) | The Visual Computer (DOI 10.1007/s00371-022-02703-y); author version arXiv 2301.11376v2 | full | [shadows](record-shadows.md), [reflections](record-reflections.md) |
-| <a id="tokuyoshi2016"></a>tokuyoshi2016 | Tokuyoshi, Harada | 2016 | [Stochastic Light Culling](https://jcgt.org/published/0005/01/02/paper.pdf) | JCGT 5(1) | partial: abstract, Fig. 1, §1 | [surface-light](record-surface-light.md) |
-| <a id="tokuyoshi2024-bounded-vndf"></a>tokuyoshi2024-bounded-vndf | Y. Tokuyoshi, K. Eto | 2024 | [Bounded VNDF Sampling for the Smith-GGX BRDF](https://gpuopen.com/download/publications/Bounded_VNDF_Sampling_for_the_Smith-GGX_BRDF.pdf) | PACMCGIT 7(1) | partial: abstract, §1-2, §6 discussion paragraphs incl. overhead | [shading](record-shading.md) |
-| <a id="tokuyoshi2024-light-sampling"></a>tokuyoshi2024-light-sampling | Tokuyoshi, Ikeda, Kulkarni, Harada (AMD) | 2024 | [Hierarchical Light Sampling with Accurate Spherical Gaussian Lighting](https://gpuopen.com/download/publications/Hierarchical_Light_Sampling_with_Accurate_Spherical_Gaussian_Lighting.pdf) | SIGGRAPH Asia 2024 Conference Papers | partial: abstract, sec. 1, sec. 6 with tables 2-4, start of sec. 7 | [architecture](record-architecture.md) |
-| <a id="tsopouridis2024"></a>tsopouridis2024 | Tsopouridis, Vasilakis, Fudos | 2024 | [Deep and Fast Approximate Order Independent Transparency](https://diglib.eg.org/server/api/core/bitstreams/0cd6b68b-06cf-4fd4-9c4e-3ad5db4a733f/content) | Computer Graphics Forum 43(6) | partial: abstract, §1, §5 with Tables 2-3, limitations | [transparency](record-transparency.md) |
-| <a id="turquin2019"></a>turquin2019 | E. Turquin | 2019 | [Practical multiple scattering compensation for microfacet models](https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf) | ILM white paper | full | [shading](record-shading.md) |
-| <a id="valenca2023"></a>valenca2023 | L. Valença, I. Maquignaz, H. Moazen, R. Madan, Y. Hold-Geoffroy, J.-F. Lalonde | 2023 | [LM-GAN: A Photorealistic All-Weather Parametric Sky Model](https://arxiv.org/pdf/2302.00087) | arXiv 2302.00087 | partial: sections 1 to 4.2, 5 | [sky](record-sky.md) |
-| <a id="vanacoleyen2025"></a>vanacoleyen2025 | N. Van Acoleyen | 2025 | [Camera Lens Design & Optimisation for Flare Rendering](https://repository.tudelft.nl/file/File_1425d2c4-4fe3-4309-afad-5d63db5d42cc) | MSc thesis, TU Delft | partial: ch. 3, §4.1, reference list | [post](record-post.md) |
-| <a id="vevoda2022"></a>vevoda2022 | P. Vévoda, T. Bashford-Rogers, M. Kolářová, A. Wilkie | 2022 | [A Wide Spectral Range Sky Radiance Model](https://cgg.mff.cuni.cz/wp-content/uploads/2022/09/vevoda_2022_infrared_sky.pdf) | Pacific Graphics 2022, Computer Graphics Forum 41(7) | partial: abstract, sections 1, 2.2, 3.1, 5, 5.1, 5.2, 6 | [sky](record-sky.md) |
-| <a id="walter2007"></a>walter2007 | B. Walter, S. R. Marschner, H. Li, K. E. Torrance | 2007 | [Microfacet Models for Refraction through Rough Surfaces](https://www.graphics.cornell.edu/~bjw/microfacetbsdf.pdf) | EGSR 2007 | partial: abstract, §1, §5.2 distributions incl. GGX | [shading](record-shading.md) |
-| <a id="wardnd"></a>wardnd | G. Ward | undated (cites October 2003) | [High Dynamic Range Image Encodings](http://www.anyhere.com/gward/hdrenc/hdr_encodings.html) | Author's web article, Anyhere Software | partial: introduction, sections on RGBE, LogLuv and OpenEXR, Table 1 | [sky](record-sky.md) |
-| <a id="webgpu-cr-2026"></a>webgpu-cr-2026 | W3C GPU for the Web Working Group | 2026 | [WebGPU, Candidate Recommendation Draft, 16 November 2026](https://www.w3.org/TR/webgpu/) | W3C Candidate Recommendation Draft | partial: first 100,000 characters incl. the `GPUFeatureName` list; §3.6.1 and §3.7, §21.4 `GPUCanvasConfiguration`, §25.14, §25.18-25.20, §26.1.1 plain colour formats, `maxTextureDimension3D` | [indirect](record-indirect.md), [post](record-post.md), [display](record-display.md) |
-| <a id="webgpu-ed-2026"></a>webgpu-ed-2026 | W3C GPU for the Web Working Group | 2026 | [WebGPU, Editor's Draft, 21 December 2026](https://gpuweb.github.io/gpuweb/) | W3C Editor's Draft | partial: §3.6 `GPUFeatureName` list and feature dependencies, §3.6.2 limits, §6.3 texture usages incl. TRANSIENT_ATTACHMENT, §17.1.1.1, blend factors and `GPUColorTargetState`, storage texture access, `sampleCount` and `GPUMultisampleState` validation, `viewFormats` compatibility, §25 optional features (feature index, §25.10-25.25), §26.1.1 format table; searches; for sky: §25.4 "texture-compression-bc" and the BC and ASTC entries of `GPUTextureFormat` | [surfaces](record-surfaces.md), [surface-light](record-surface-light.md), [shading](record-shading.md), [lights](record-lights.md), [shadows](record-shadows.md), [sky](record-sky.md), [transparency](record-transparency.md), [2d-text](record-2d-text.md), [post](record-post.md), [display](record-display.md) |
-| <a id="weidlich2025"></a>weidlich2025 | A. Weidlich | 2025 | [Bridging the Gap between Offline and Real Time with Neural Materials](https://blog.selfshadow.com/publications/s2025-shading-course/weidlich/s2025_pbs_weidlich_notes_v1.1.pdf) | SIGGRAPH 2025 PBS course notes v1.1 | partial: §1-4 | [shading](record-shading.md) |
-| <a id="wgpu-changelog-2026"></a>wgpu-changelog-2026 | gfx-rs (wgpu project) | 2026 | [wgpu CHANGELOG.md, trunk (latest release v31.0.1 of 2026-12-04)](https://github.com/gfx-rs/wgpu/blob/trunk/CHANGELOG.md) (also [raw.githubusercontent.com](https://raw.githubusercontent.com/gfx-rs/wgpu/trunk/CHANGELOG.md)) | GitHub gfx-rs/wgpu | partial: v31.0.0 "Added", v31 major changes and new features in full; v22.0.0 to v31.0.1 entries found by keyword: ray queries, ray tracing and acceleration structures (v29.0.0 Metal acceleration structures; v30), mesh shaders, subgroups, binding arrays, atomics incl. 64-bit, f16, float32-filterable, cooperative matrix, MSAA sample counts, storage textures, surface colour spaces and HDR (v30.0.0 to v31.0.1); fetched again 2026-12-22 for the ray-query entries | [surfaces](record-surfaces.md), [shading](record-shading.md), [lights](record-lights.md), [sky](record-sky.md), [indirect](record-indirect.md), [post](record-post.md), [display](record-display.md), [architecture](record-architecture.md) |
-| <a id="wgpu-crate-sources-2026"></a>wgpu-crate-sources-2026 | gfx-rs | 2026 | wgpu-types 31.0.1 `src/features.rs` and `src/texture.rs`; wgpu-hal 31.0.1 `src/metal/device.rs` and `src/metal/adapter.rs` (read from the local cargo registry) | crates wgpu-types and wgpu-hal 31.0.1, read from the local cargo registry | partial: doc comments of the features named; the mapping of memoryless textures | [surfaces](record-surfaces.md), [surface-light](record-surface-light.md) |
-| <a id="wgpu-features-docs-2026"></a>wgpu-features-docs-2026 | gfx-rs (wgpu project) | 2026 | [wgpu 31.0.1 API documentation, `Features` (`wgpu::Features`, re-exported from `wgpu_types::Features`)](https://docs.rs/wgpu/latest/wgpu/struct.Features.html) (also [docs.rs](https://docs.rs/wgpu-types/31.0.1/wgpu_types/struct.Features.html)) | docs.rs | partial: first 100,000 characters; the entries on ray query, mesh shaders, atomics, subgroups, binding arrays, indirect count, sparse textures, depth clip and the other features named on the pages; a search for interlock and raster order | [shadows](record-shadows.md), [indirect](record-indirect.md), [transparency](record-transparency.md), [2d-text](record-2d-text.md), [architecture](record-architecture.md) |
-| <a id="wgpu-hal-adapters-2026"></a>wgpu-hal-adapters-2026 | gfx-rs | 2026 | [wgpu-hal/src/{metal,dx12,vulkan}/adapter.rs at tag v31.0.1](https://github.com/gfx-rs/wgpu/tree/v31.0.1/wgpu-hal/src) | GitHub gfx-rs/wgpu | partial: feature-exposure code | [architecture](record-architecture.md) |
-| <a id="wgpu-issues-2026"></a>wgpu-issues-2026 | gfx-rs | 2026 | [wgpu issues and PRs #3637 "Bindless Tracking Issue", #8619 "Bindless features should be experimental and unsafe", #9853 "Upstream Bindless Implementation" (draft PR), #8844 "Unsafe multi-queue design RFC"](https://github.com/gfx-rs/wgpu/issues/3637) (also [github.com](https://github.com/gfx-rs/wgpu/issues/8619), [github.com](https://github.com/gfx-rs/wgpu/pull/9853), [github.com](https://github.com/gfx-rs/wgpu/issues/8844)) | GitHub gfx-rs/wgpu | partial: bodies and last comments | [architecture](record-architecture.md) |
-| <a id="wgpu-ray-tracing-docs-2026"></a>wgpu-ray-tracing-docs-2026 | gfx-rs | 2026 | [Experimental Ray Tracing (documentation/extensions/ray_tracing)](https://wgpu.rs/doc/src/wgpu/documentation/extensions/ray_tracing.rs.html) | wgpu docs | full (the whole page, through the fetch tool) | [architecture](record-architecture.md) |
-| <a id="wgpu-surface-source-2026"></a>wgpu-surface-source-2026 | gfx-rs | 2026 | [wgpu source at tag v31.0.1: `wgpu/src/backend/webgpu.rs` lines 4490-4645 and `wgpu-hal/src/metal/surface.rs` lines 230-330](https://github.com/gfx-rs/wgpu/tree/v31.0.1) | GitHub | partial: those lines | [display](record-display.md) |
-| <a id="wgpu-trunk-sources-2026"></a>wgpu-trunk-sources-2026 | gfx-rs | 2026 | [wgpu source at trunk commit 33b2d00cee3e (2026-12-21): wgpu-hal metal, dx12, vulkan adapter.rs; naga/src/back/msl/writer.rs and ray.rs](https://github.com/gfx-rs/wgpu) | GitHub gfx-rs/wgpu | partial: wgpu-hal `metal/adapter.rs` lines 1500-1515 and 1705-1708, `dx12/adapter.rs` lines 716-722, `vulkan/adapter.rs` lines 22-30 and 170-185; naga `back/msl/writer.rs` lines 360-375 and `back/msl/ray.rs` line 20 | [architecture](record-architecture.md) |
-| <a id="wgpu-types-features-rs-2026"></a>wgpu-types-features-rs-2026 | gfx-rs (wgpu project) | 2026 | [wgpu-types/src/features.rs, at tag v31.0.1 and on trunk](https://github.com/gfx-rs/wgpu/blob/v31.0.1/wgpu-types/src/features.rs) (also [github.com](https://github.com/gfx-rs/wgpu/blob/trunk/wgpu-types/src/features.rs)) | GitHub gfx-rs/wgpu | partial: lines 450-1120 at v31.0.1; on trunk (2026-12-22) the `EXPERIMENTAL_RAY_QUERY` documentation, lines 794-799; on trunk (commit of 2026-12-21) the `TEXTURE_COMPRESSION_BC`, `TEXTURE_COMPRESSION_BC_SLICED_3D` and `TEXTURE_COMPRESSION_ASTC_HDR` entries | [sky](record-sky.md), [architecture](record-architecture.md) |
-| <a id="wgpu-unreleased-2026"></a>wgpu-unreleased-2026 | gfx-rs | 2026 | [wgpu changelog.d unreleased fragments queue-families.md, hal-open-queue-family.md, vulkan-descriptor-indexing-core.md (trunk, 2026-12-22)](https://github.com/gfx-rs/wgpu/tree/trunk/changelog.d) | GitHub gfx-rs/wgpu | full (those three files) | [architecture](record-architecture.md) |
-| <a id="whatwg2026"></a>whatwg2026 | WHATWG | read 2026-12-22 | [HTML Living Standard, canvas section 4.12.5.4 "Color spaces and color space conversion"](https://html.spec.whatwg.org/multipage/canvas.html) | HTML Living Standard | partial: that section | [display](record-display.md) |
-| <a id="wihlidal2018"></a>wihlidal2018 | G. Wihlidal | 2018 | (title names an engine) | SEED / Electronic Arts speaker notes (PDF dated 2018-12-01) | partial: render command and render graph sections | [architecture](record-architecture.md) |
-| <a id="wijetunga2024"></a>wijetunga2024 | D. Wijetunga (AMD) | 2024 | [Global Illumination with AMD FidelityFX Brixelizer, plus AMD FidelityFX SDK updates](https://gpuopen.com/download/GDC2024_GI_with_AMD_FidelityFX_Brixelizer.pdf) | GDC 2024 | partial: slides 2-20, 54-56, system disclaimer | [indirect](record-indirect.md) |
-| <a id="williams1978"></a>williams1978 | L. Williams | 1978 | [Casting Curved Shadows on Curved Surfaces](https://cseweb.ucsd.edu/~ravir/274/15/papers/p270-williams.pdf) | SIGGRAPH 1978 | partial: pp. 270-271 | [shadows](record-shadows.md) |
-| <a id="wolfe2022"></a>wolfe2022 | A. Wolfe, N. Morrical, T. Akenine-Möller, R. Ramamoorthi | 2022 | [Spatiotemporal Blue Noise Masks](https://cseweb.ucsd.edu/~ravir/stbn.pdf) | EGSR 2022 (DL-only track) | partial: abstract, section 1, Figure 1, Figure 4, section 5.3 | [air-fog](record-air-fog.md) |
-| <a id="wright2022"></a>wright2022 | D. Wright, K. Narkowicz, P. Kelly | 2022 | (title names an engine) | SIGGRAPH 2022 Advances in Real-Time Rendering in Games | partial: overview, software ray tracing, tracing performance, final gather introduction, performance and scalability | [indirect](record-indirect.md) |
-| <a id="wronski2014"></a>wronski2014 | B. Wronski | 2014 | [Volumetric Fog: Unified compute shader based solution to atmospheric scattering](https://bartwronski.com/wp-content/uploads/2014/08/bwronski_volumetric_fog_siggraph2014.pdf) | SIGGRAPH 2014 Advances in Real-Time Rendering in Games | full (slide notes text; 67 pages) | [air-fog](record-air-fog.md) |
-| <a id="wronski2022"></a>wronski2022 | B. Wronski | 2022 | [Exposure Fusion – local tonemapping for real-time rendering](https://bartwronski.com/2022/02/28/exposure-fusion-local-tonemapping-for-real-time-rendering/) | blog post, 28 Feb 2022 | full | [post](record-post.md) |
-| <a id="wyman2017"></a>wyman2017 | Wyman, McGuire | 2017 | [Hashed Alpha Testing](https://casual-effects.com/research/Wyman2017Hashed/Wyman2017Hashed.pdf) | i3D 2017 | partial: abstract, §1, comparison to stochastic transparency, performance | [transparency](record-transparency.md) |
-| <a id="wyman2023"></a>wyman2023 | Wyman, Kettunen, Lin, Bitterli, Yuksel, Jarosz, Kozlowski, De Francesco | 2023 | [A Gentle Introduction to ReSTIR: Path Reuse in Real-Time](https://intro-to-restir.cwyman.org/presentations/2023ReSTIR_Course_Notes.pdf) | SIGGRAPH 2023 course notes (revision of 2024-03-04) | partial: front matter and abstract, 6.1-6.2, 6.6, 7.2-7.2.1, ch. 8-9 | [architecture](record-architecture.md) |
-| <a id="yang2010"></a>yang2010 | Yang, Hensley, Grün, Thibieroz | 2010 | [Real-Time Concurrent Linked List Construction on the GPU](https://diglib.eg.org/server/api/core/bitstreams/e3ac9d3e-4f8b-4717-8d1c-a400f20e700d/content) | EGSR 2010 / CGF 29(4) | partial: abstract, §1-3 | [transparency](record-transparency.md) |
-| <a id="yang2020"></a>yang2020 | L. Yang, S. Liu, M. Salvi | 2020 | [A Survey of Temporal Antialiasing Techniques](http://behindthepixels.io/assets/files/TemporalAA.pdf) | Computer Graphics Forum 39(2), Eurographics 2020 STAR | partial: abstract; §1-1.1; §3 (incl. §3.2), §4, §6 (incl. §6.4), §7, §8, §9 in full; §2 and §5 in part | [surfaces](record-surfaces.md), [post](record-post.md), [display](record-display.md), [architecture](record-architecture.md) |
-| <a id="yasutomi2025"></a>yasutomi2025 | K. Yasutomi, K. Suzuki, H. Uchimura | 2025 | [Driving Toward Reality: Physically Based Tone Mapping and Perceptual Fidelity in Gran Turismo 7](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides.pdf) | SIGGRAPH 2025 course "Physically Based Shading in Theory and Practice", slides (`s2025_pbs_pdi_slides.pdf`) | full (243 slides with speaker notes, as extracted text) | [display](record-display.md) |
-| <a id="yasutomi2025-v1-1"></a>yasutomi2025-v1-1 | K. Yasutomi, K. Suzuki, H. Uchimura | 2025 | [Driving Toward Reality: Physically Based Tone Mapping and Perceptual Fidelity in Gran Turismo 7 (slides, version 1.1)](https://blog.selfshadow.com/publications/s2025-shading-course/pdi/s2025_pbs_pdi_slides_v1.1.pdf) | SIGGRAPH 2025 course "Physically Based Shading in Theory and Practice", slides v1.1 (`s2025_pbs_pdi_slides_v1.1.pdf`) | partial: slides 1-17 and "Luminance in the Real World" | [lights](record-lights.md) |
-| <a id="yuksel2019"></a>yuksel2019 | Yuksel | 2019 | [Stochastic Lightcuts](http://www.cemyuksel.com/research/stochasticlightcuts/stochasticlightcuts.pdf) | High-Performance Graphics 2019 (short paper) | partial: fig. 1, abstract, sec. 1-3.1 | [architecture](record-architecture.md) |
-| <a id="zeltner2022"></a>zeltner2022 | T. Zeltner, B. Burley, M. J.-Y. Chiang | 2022 | [Practical Multiple-Scattering Sheen Using Linearly Transformed Cosines](https://tizianzeltner.com/projects/Zeltner2022Practical/sheen.pdf) | SIGGRAPH 2022 Talks | full | [shading](record-shading.md) |
-| <a id="zeltner2024"></a>zeltner2024 | T. Zeltner, F. Rousselle, A. Weidlich, P. Clarberg, J. Novák, B. Bitterli, A. Evans, T. Davidovič, S. Kallweit, A. Lefohn | 2024 | [Real-Time Neural Appearance Models](https://arxiv.org/pdf/2305.02678) | ACM TOG 43(3) | partial: abstract, §1, §8 setup and §8.1 | [shading](record-shading.md) |
-| <a id="zhang2007"></a>zhang2007 | F. Zhang, H. Sun, O. Nyman | 2007 | [Parallel-Split Shadow Maps on Programmable GPUs](https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-10-parallel-split-shadow-maps-programmable-gpus) | GPU Gems 3, ch. 10 | partial: §10.1, §10.2.1, §10.4-10.6 | [shadows](record-shadows.md) |
-| <a id="zhang2025"></a>zhang2025 | S. Zhang, D. Lin, C. Wyman, C. Yuksel | 2025 | [Many-Light Rendering Using ReSTIR-Sampled Shadow Maps](https://graphics.cs.utah.edu/research/projects/restir-shadow-maps/restir-shadow-maps-eg2025.pdf) | Computer Graphics Forum 44(2), Eurographics 2025 | partial: abstract, §1-2.1, §3.3, §4 incl. Fig. 1, 5-7, §6 | [shadows](record-shadows.md) |
+## Read, a to l
 
-## Could not read
+### aaltonen2023
+S. Aaltonen (2023). (title names an engine). SIGGRAPH 2023 Advances in Real-Time Rendering course. Read: partial: first half of the notes: mobile GPU constraints, GPU-driven limits, API design, resource handles. Cited on: [architecture](record-architecture.md).
 
-No statement in the record rests on these. Documents the maintainer supplies are read and cited in a
-later change.
+### aaltonen2024
+S. Aaltonen (2024). (title names an engine). SIGGRAPH 2024, Moving Mobile Graphics course. Read: partial: slides 1-14 with notes. Cited on: [surfaces](record-surfaces.md), [surface-light](record-surface-light.md).
 
-"?" marks what the research did not find out.
+### acton2012
+M. Acton (speaker), M. Day, A. Hastings (2012). [CSM Scrolling: An acceleration technique for the rendering of cascaded shadow maps](https://advances.realtimerendering.com/s2012/insomniac/Acton-CSM_Scrolling%28Siggraph2012%29.pdf). SIGGRAPH 2012 Advances in Real-Time Rendering. Read: partial: slide text, caching and lateral/depth scrolling. Cited on: [shadows](record-shadows.md).
 
-### Tried and failed
+### advances-course-pages
+course organisers (no author named) (2021-2026). [Advances in Real-Time Rendering in Games, course index pages 2021 to 2026](https://advances.realtimerendering.com/s2026/index.html). SIGGRAPH courses. Read: partial: talk lists and abstracts, used to establish which talks exist and checked for bloom, exposure, tone mapping, HDR and glare (index pages of the years 2021 to 2026, same address pattern `s20XX/index.html`). Cited on: [sky](record-sky.md), [post](record-post.md).
 
-These documents were looked for and could not be downloaded or read. The maintainer has been asked
-to supply them.
+### aizenshtein2022
+Aizenshtein, Smal, McGuire (2022). [Wavelet Transparency](https://arxiv.org/pdf/2201.00094). arXiv 2201.00094. Read: partial: abstract, §1, §2.3.3, §3, §4, §5; §2 derivations skimmed. Cited on: [transparency](record-transparency.md).
 
-| # | Title | Authors | Year | Venue | Address tried | What failed | Needed for |
-|---|---|---|---|---|---|---|---|
-| 1 | (title names an engine) | G. Wihlidal | 2024 | GDC 2024 | (URL names an engine) | Slide download via the engine vendor's blog post: HTTP 403. GDC Vault recording needs a subscription | Visibility buffer and GPU-driven rendering (materials) |
-| 2 | Adventures with Deferred Texturing in Horizon Forbidden West | M. McLaren | 2022 | GDC 2022 | https://www.guerrilla-games.com/read/adventures-with-deferred-texturing-in-horizon-forbidden-west | HTTP 504 (twice) | Visibility buffer and deferred texturing |
-| 3 | Triangle Visibility Buffer 2.0 | D. Erler, W. Engel | 2024 | I3D 2024 | web search | Only a video reference found (cited on slide 12 of [Hable 2024](#hable2024)); no paper or slides located | Visibility buffer and deferred texturing |
-| 4 | ? (Render Pipeline Shaders talk) | Z. Chen (AMD) | 2024 | GDC 2024 | web search | Slides not located (only a search-result mention) | Render graphs / frame graphs |
-| 5 | (title names an engine) | Y. O'Donnell | 2017 | GDC 2017 | https://www.gdcvault.com/play/1024612 | No PDF on GDC Vault; page shows a login limit. Only the SlideShare transcript was read ([O'Donnell 2017](#odonnell2017)) | Render graphs / frame graphs |
-| 6 | Neural Supersampling for Real-time Rendering | Xiao, Nouri, Chapman, Fix, Lanman, Kaplanyan | 2020 | ACM TOG 39(4), SIGGRAPH 2020 | https://dl.acm.org/doi/pdf/10.1145/3386569.3392376 | HTML page instead of the PDF (checked again 2026-12-22) | Temporal upscaling (origin of neural upsampling) |
-| 7 | Speeding up Path Tracing via ORCA (Online Radiance Cache Acceleration) | Greenberg (EA SEED) | 2026 | SIGGRAPH 2026 Advances | https://advances.realtimerendering.com/s2026/content/ORCA%20Siggraph%20r3.4_%20Advances.pptx | Only a 436 MB PPTX exists, no PDF; the PPTX was not read. Abstract seen only on the course page | Ray-traced and hybrid lighting (radiance cache) |
-| 8 | Real-Time Polygonal-Light Shading with Linearly Transformed Cosines | E. Heitz, J. Dupuy, S. Hill, D. Neubelt | 2016 | ACM TOG 35(4), SIGGRAPH 2016; DOI 10.1145/2897824.2925895 | https://dl.acm.org/doi/pdf/10.1145/2897824.2925895 ; https://eheitz.github.io/ | ACM returned an HTML page, not the PDF; author site "Site not found". Only the Advances 2016 slides were read | Area lights and light units |
-| 9 | Novel aspects of the Adobe Standard Material | P. Kutz, M. Hašan, P. Edmondson | 2021 | ? | web search | No PDF found; known only through Hoffman 2023 and OpenPBR notes | Specular BRDF (origin of the F82-tint form) |
-| 10 | PBR Diffuse Lighting for GGX+Smith Microsurfaces | E. Hammon Jr. | 2017 | GDC 2017 | https://gdcvault.com/play/1024478/ | Only the session page found; slides not reachable without an account | Diffuse models |
-| 11 | (title names an engine) | S. Hillaire, C. de Rousiers | 2023 | SIGGRAPH 2023 Advances in Real-Time Rendering | https://www.advances.realtimerendering.com/s2023/index.html | Course page lists no file link for the talk | Material models (layered slab material system) |
-| 12 | Applying temporal antialiasing and upscaling using MetalFX (sample article) | Apple | 2022 | Apple developer documentation, WWDC22 | https://developer.apple.com/documentation/metalfx/applying-temporal-antialiasing-and-upscaling-using-metalfx | Documentation JSON returned only the header and configuration section; no motion-vector requirements readable | Motion vectors |
-| 13 | Variance Shadow Maps | W. Donnelly, A. Lauritzen | 2006 | i3D 2006 | https://www.punkuser.net/vsm/vsm_paper.pdf | DNS: host could not be resolved | Sun shadows |
-| 14 | Rendering Antialiased Shadows with Depth Maps | W. Reeves, D. Salesin, R. Cook | 1987 | SIGGRAPH 1987 | https://graphics.pixar.com/library/ShadowMaps/paper.pdf | HTML page, not the PDF | Sun shadows (origin of PCF) |
-| 15 | Shadow Mapping: GPU-based Tips and Techniques | J. Isidoro | 2006 | GDC 2006 | https://developer.amd.com/wordpress/media/2012/10/Isidoro-ShadowMapping.pdf | HTML page, not the PDF | Sun shadows (receiver plane depth bias, cited in this engine's `sun_cascades.wgsl`) |
-| 16 | Sample Distribution Shadow Maps | A. Lauritzen, M. Salvi, A. Lefohn | 2010 / 2011 | SIGGRAPH 2010 course / i3D 2011 | https://www.intel.com/content/dam/develop/external/us/en/documents/sampledistributionshadowmaps-siggraph2010-notes-183072.pdf | HTTP 403 | Sun shadows (cited in ADR-0117) |
-| 17 | Parallel-split shadow maps for large-scale virtual environments | F. Zhang, H. Sun, L. Xu, L. K. Lun | 2006 | VRCIA 2006 | web search (none found open) | No open copy found; only the 2007 GPU Gems chapter was read | Sun shadows (origin of the practical split) |
-| 18 | Shadow Techniques from Final Fantasy XVI | S. Fatnassi | 2023 | ? | web search | No copy found | Shadows (projecting caster bounds to limit dynamic shadow work, cited by a 2023 talk) |
-| 19 | Screen space point sampled shadows | Kapralos, Hogue, Cowan, Khattak | 2015 | ? | web search | Named by a search summary; not found or read | Screen-space contact shadows (first publication) |
-| 20 | The Fog Is Lifting: Volumetric Rendering in Enshrouded (title from the file name) | J. Krause (per the file name) | 2025 | Graphics Programming Conference 2025 | https://static.graphicsprogrammingconference.com/public/2025/slides/the-fog-is-lifting/Krause-the-fog-is-lifting-volumetric-rendering-enshrouded.pdf | curl returned an empty file; WebFetch returned HTTP 404 | Aerial perspective and volumetric fog |
-| 21 | ? (REAC 2024 talk by the studio of a 2023 game, referenced in the speaker notes of [Mueller 2026](#mueller2026)) | ? | 2024 | REAC 2024 | ? (title and URL unknown) | Not located | Volumetric fog (mipping OIT moments to froxel resolution) |
-| 22 | Radiance Caching with On-Surface Caches for Real-Time Global Illumination | W. Tatzgern, A. Weinrauch, P. Stadlbauer, J. H. Mueller, M. Winter, M. Steinberger | 2024 | PACMCGIT 7(3); DOI 10.1145/3675382 | https://dl.acm.org/doi/pdf/10.1145/3675382 | HTML page, not the PDF (blocked). Only the HPG slides were read | Alternatives and successors to the probe grid |
-| 23 | The Evolution of Real-Time Global Illumination in ... (a mobile game; surfels plus 3D radiance cascades) | T. Ruan (Infold Games) | 2026 | GDC 2026 | https://gdcvault.com/play/1035619/The-Evolution-of-Real-Time | Only the search-result description reached; no slides found; GDC Vault may need an account | Alternatives and successors to the probe grid |
-| 24 | Hi-Z Screen-Space Cone-Traced Reflections | Y. Uludag | 2014 | GPU Pro 5, pp. 149-192 (CRC Press) | https://www.oreilly.com/library/view/gpu-pro-5/9781482208641/chapter-39.html (found by search) | No open copy; the O'Reilly preview needs a subscription | Screen-space reflections (origin of Hi-Z SSR and the cone-mip resolve this engine cites) |
-| 25 | Practical Realtime Strategies for Accurate Indirect Occlusion (course slides) | J. Jimenez, X. Wu, A. Pesce, A. Jarabo | 2016 | SIGGRAPH 2016 course | https://iryoku.com/downloads/Practical-Realtime-Strategies-for-Accurate-Indirect-Occlusion.pdf | Downloaded PDF damaged ("Invalid XRef entry", no trailer); no text. The Activision memo version was read instead | Ambient and specular occlusion (the version this engine cites) |
-| 26 | ? (master's thesis on Vello CPU / sparse strips) | Laurenz Stampfl | 2025 | ETH Zürich master's thesis | https://ethz.ch/content/dam/ethz/special-interest/infk/inst-pls/plf-dam/documents/StudentProjects/MasterTheses/2025-Laurenz-Thesis.pdf | HTML page instead of the PDF | Text and glyph rendering / 2D vector rendering |
-| 27 | Colored Stochastic Shadow Maps | McGuire, Enderton | 2011 | i3D 2011 | https://casual-effects.com/research/McGuire2011ColoredShadows/McGuire2011ColoredShadows.pdf | HTML page, not the PDF | Transparency |
-| 28 | `FXAA3_11.h` (FXAA 3.11 source with its tuning comments) | NVIDIA | ? | source file | https://raw.githubusercontent.com/NVIDIAGameWorks/GraphicsSamples/master/samples/es3-kepler/FXAA/FXAA3_11.h ; https://raw.githubusercontent.com/NVIDIAGameWorks/D3DSamples/master/samples/FXAA/src/FXAA3_11.h ; .../GraphicsSamples/master/samples/es3-kepler/FXAA/assets/shaders/FXAA3_11.h | 404; empty response; hung (stopped) | Spatial anti-aliasing (this engine's "3.11" claim) |
-| 29 | Next Generation Post Processing in Call of Duty: Advanced Warfare (slides) | J. Jimenez | 2014 | SIGGRAPH 2014 Advances | https://www.iryoku.com/downloads/Next-Generation-Post-Processing-in-Call-of-Duty-Advanced-Warfare-v18.pptx ; course copy `s2014/sledgehammer/…-v17.pptx` | Only .pptx offered (407.8 MB, 426 MB), no PDF; the .pptx was not read | Bloom |
-| 30 | Real-time ray transfer for lens flare rendering using sparse polynomials | A. Bodonyi, I. Csoba, R. Kunkli | 2024 | The Visual Computer; DOI 10.1007/s00371-024-03625-7 | https://link.springer.com/article/10.1007/s00371-024-03625-7 | Redirected to a Springer login; the PDF URL returned a "Client Challenge" HTML page | Bloom (lens flare) |
-| 31 | Bloom (shader pass documentation) | luma.gl | ? | luma.gl documentation | https://luma.gl/docs/api-reference/shadertools/shader-passes/bloom ; https://luma.gl/next/docs/api-reference/shadertools/shader-passes/bloom | Both HTTP 404 (a search snippet's FFT bloom sizes at 1080p are not used) | Bloom |
-| 32 | Minimal AgX Implementation | B. Wrensch | 2023 or 2024 (not verified) | Blog post on an engine developer's website | (URL names an engine) | DNS lookup failed (ENOTFOUND) | Tone mapping and display output (source of this engine's AgX polynomial) |
-| 33 | Beyond HDR (Japanese) | K. Suzuki, H. Uchimura, K. Yasutomi, Y. Hirota, C. Sugai | 2026 | CEDEC 2026 | https://s3.amazonaws.com/gran-turismo.com/pdi_publications/CEDEC_2026_Beyond_HDR_PUBLIC.pdf | S3 "AccessDenied" | Tone mapping and display output |
-| 34 | Real Pixels | G. Ward | 1991 | Graphics Gems II, pp. 80-83 | web search | no open copy found | HDR sky pictures (origin of RGBE) |
-| 35 | Efficient Environment Map Rendering Based on Decomposition | Y.-T. Wu | 2024 | Computer Graphics Forum; DOI 10.1111/cgf.15264 | https://kevincosner.github.io/publications/Wu2024EEM/paper.pdf ; https://diglib.eg.org/bitstream/handle/10.1111/cgf15264/06_cgf15264.pdf | 404; HTML page instead of the PDF; item page 403 | HDR sky pictures (splitting a sky into lights) |
-| 36 | SkyGAN (conference version) | M. Mirbauer et al. | 2022 | EGSR 2022 | https://diglib.eg.org/bitstream/handle/10.2312/sr20221151/013-022.pdf | HTML page instead of the PDF; the 2024 journal version was read | HDR sky pictures |
+### aldridge2023
+G. Aldridge (2023). [Screen Space Shadows](https://www.bendstudio.com/assets/cms/downloads/screen_space_shadows.zip). Sony Bend Studio, SIGGRAPH 2023 (Sony Creators Conference); presentation `Screen Space Shadows.pptx` in the archive. Read: full (text of all 45 slides from the slide XML; images and notes pages not seen). Cited on: [shadows](record-shadows.md).
 
-### Other limits
+### amd2022
+AMD (2022). [Render Pipeline Shaders (RPS) SDK](https://gpuopen.com/rps/). GPUOpen product page. Read: partial: via page extraction. Cited on: [architecture](record-architecture.md).
 
-1. Console platform documentation (Sony PlayStation 5 / 5 Pro, Microsoft Xbox Series SDK documents) is under
-   developer NDA; console figures come from studio talks only.
-2. Speaker notes and slide images of [Aldridge 2023](#aldridge2023) and of the .pptx versions of [Narkowicz and Costa 2025](#narkowicz2025) and [Lempiäinen 2025](#lempiainen2025) were not seen; slide
-   text was read from the PDF or slide XML.
-3. Values only in images: performance bars in [Story 2016](#story2016) and output resolutions in [Lempiäinen 2025](#lempiainen2025);
-   graphs in the decks of [Apers 2024](#apers2024), [Halen et al. 2021](#halen2021), Tatzgern et al. 2024 (the HPG slides) and [Wijetunga 2024](#wijetunga2024); the timing table of Ray Tracing Gems ch. 25,
-   Fig. 25-31, [Barré-Brisebois et al. 2019](#barrebrisebois2019).
-4. First publication of screen-space contact shadows is unknown; the earliest dated statement read is Days Gone,
-   2019, via [Aldridge 2023](#aldridge2023).
-5. Four web searches found no 2022-2026 paper on local reflection probes, screen-space ray marching or bitmask
-   specular occlusion beyond the 2023 bitmask paper ([Therrien et al. 2023](#therrien2023)): a gap, not a document.
+### amd2025
+AMD (2025). [FidelityFX Hybrid Reflections (sample pages, FidelityFX SDK 1.1.4)](https://gpuopen.com/fidelityfx-hybrid-reflections/) (also [gpuopen.com](https://gpuopen.com/manuals/fidelityfx_sdk/samples/hybrid-reflections/)). GPUOpen, FidelityFX SDK documentation. Read: full (both pages; short, no timings). Cited on: [reflections](record-reflections.md).
 
-### Named by other sources, not opened
+### amd2025-brixelizer
+AMD (2025). [FidelityFX Brixelizer 1.0 and FidelityFX Brixelizer GI 1.0.1 (docs in FidelityFX SDK v1.1.4, MIT)](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/v1.1.4/docs/techniques). GitHub, FidelityFX SDK v1.1.4 (release 2025-05-08). Read: partial: requirements, "The Technique", GI algorithm overview; LICENSE.txt opening. Cited on: [architecture](record-architecture.md).
 
-The sources read name these documents; the research did not open them. Documents of this kind that
-were read for another page are in the table above and not repeated here.
+### amd2025-spd
+AMD GPUOpen (2025 (SPD versions to 2.1, June 2023; SDK 1.1.4, May 2025)). [FidelityFX Single Pass Downsampler (SPD), product page](https://gpuopen.com/fidelityfx-spd/). GPUOpen. Read: full. Cited on: [post](record-post.md).
 
-| Title | Authors | Year | Venue | Named in (record area) |
-|---|---|---|---|---|
-| Sparse Virtual Textures (talk: video, 118 JPEG slides, text slides in a demo archive at http://silverspaceship.com/src/svt/) | S. Barrett | 2008 | GDC 2008 | architecture (only the author's page, [Barrett 2008](#barrett2008), was read) |
-| Rearchitecting Spatiotemporal Resampling for Production | Wyman, Panteleev | 2021 | HPG 2021 | architecture (cited by [Wyman et al. 2023](#wyman2023), [Lin et al. 2026](#lin2026), [Narkowicz and Costa 2025](#narkowicz2025)) |
-| Importance Sampling of Many Lights with Adaptive Tree Splitting | Conty Estevez, Kulla | 2018 | ? | architecture (cited by [Bitterli et al. 2020](#bitterli2020), [Tokuyoshi et al. 2024](#tokuyoshi2024-light-sampling)) |
-| Radiance Caching for Real-Time Global Illumination | D. Wright | 2021 | SIGGRAPH 2021 Advances | architecture (as "Wright 2021, screen-space radiance caching", cited by [Sousa 2025](#sousa2025)); indirect light (predecessor of [Wright et al. 2022](#wright2022), cited in [Sousa 2025](#sousa2025)) |
-| Your guide to Metal ray tracing | Apple | 2023 | WWDC | architecture (listed alongside [Apple n.d.](#applend)) |
-| Maximize your Metal ray tracing performance | Apple | 2022 | WWDC | architecture (listed alongside [Apple n.d.](#applend)) |
-| ? | Schlick | 1994 | CGF 13(3) | shading and lights |
-| ? | Trowbridge, Reitz | 1975 | ? | shading and lights |
-| ? | Oren, Nayar | 1994 | ? | shading and lights |
-| ? | Fujii | 2013 | ? | shading and lights |
-| ? | Kelemen, Szirmay-Kalos | 2001 | ? | shading and lights |
-| Multiple-scattering microfacet BSDFs with the Smith model | Heitz, Hanika, d'Eon, Dachsbacher | 2016 | ACM TOG 35(4) | shading and lights |
-| Real-Time Line- and Disk-Light Shading with LTC | Heitz, Hill | 2017 | ? | shading and lights |
-| Efficient Rendering of Layered Materials using an Atomic Decomposition with Statistical Operators | Belcour | 2018 | ? | shading and lights |
-| Production Friendly Microfacet Sheen BRDF | Conty, Kulla | 2017 | ? | shading and lights |
-| Material advances in … (game title not recorded by the research) | Chan | 2018 | ? | shading and lights |
-| Enterprise PBR Shading Model specification | ? | ? | ? | shading and lights |
-| ? (octahedral normal vectors) | Meyer et al. | 2010 | ? | surfaces |
-| ? (reverse reprojection) | Scherzer, Jeschke, Wimmer | 2007 | ? | surfaces |
-| Practical Clustered Shading | Persson | 2013 | ? | surfaces |
-| ? (96-bit G-buffer) | Tatarchuk et al. | 2013 | ? | surfaces |
-| ? (thesis) | Meyer | 2012 | ? | surfaces |
-| Implementing Virtual Shadow Maps [SRH24] | M. Sakmary et al. | 2024-2025 | ? | shadows (cited in the 2025 thesis as a published version; not located) |
-| Resolution Matched Virtual Shadow Maps | M. Sakmary | 2024-2025 | ? | shadows (cited in the 2025 thesis as a published version; not located) |
-| ? (the repo's fog origin) | Wenzel | 2006 | ? | sky and air |
-| ? (the repo's filtered importance sampling origin) | Křivánek, Colbert | 2008 | ? | sky and air |
-| ? (spectral precomputed atmospheres) | Elek | 2009 | ? | sky and air |
-| ? (spectral precomputed atmospheres) | Elek, Kmoch | 2010 | ? | sky and air |
-| ? (SIGGRAPH course slides) | Hillaire | 2020 | SIGGRAPH 2020 course | sky and air |
-| ? (Prague sky model paper; only its summary inside [Vévoda et al. 2022](#vevoda2022) was read) | ? | 2021 | ? | sky and air |
-| ? (surfel-based radiance cascades) | Coppen | 2025 | ? | indirect light (cited in [Freeman et al. 2026](#freeman2026)) |
-| ? (3D radiance cascades shadertoy) | Mathis | 2024 | Shadertoy | indirect light (cited in [Freeman et al. 2026](#freeman2026)) |
-| Real-Time Global Illumination using Precomputed Light Field Probes | M. McGuire, M. Mara, D. Nowrouzezahrai, D. Luebke | 2017 | i3D 2017 | indirect light (origin of DDGI's visibility) |
-| On fast Construction of SAH-based Bounding Volume Hierarchies | I. Wald | 2007 | IEEE Symposium on Interactive Ray Tracing | indirect light (cited by this engine's BVH code) |
-| Reflections and Volumetrics of … (game title not recorded by the research) | M. Valient | 2014 | SIGGRAPH Advances | reflections and occlusion (known only through [Stachowiak 2015](#stachowiak2015), slides 12-16) |
-| AMD FidelityFX Reflections Denoiser documentation | AMD | 2020-2025 | GPUOpen | reflections and occlusion (not attempted: denoisers were researched for the architecture page) |
-| Sort-Independent Alpha Blending | Meshkin | 2007 | GDC 2007 | transparency, sprites and text |
-| Compositing Digital Images | Porter, Duff | 1984 | SIGGRAPH 1984 | transparency, sprites and text |
-| Adaptive Transparency | Salvi, Montgomery, Lefohn | 2011 | HPG 2011 | transparency, sprites and text |
-| Multi-Layer Alpha Blending | Salvi, Vaidyanathan | 2014 | i3D 2014 | transparency, sprites and text |
-| Moment Transparency | Sharpe | 2018 | HPG 2018 | transparency, sprites and text |
-| Exploring and Expanding the Continuum of OIT Algorithms | Wyman | 2016 | HPG 2016 | transparency, sprites and text |
-| A Survey of Multifragment Rendering | Vasilakis et al. | 2020 | Eurographics 2020 STAR | transparency, sprites and text |
-| Practical Order Independent Transparency | Köhler | 2016 | ? | transparency, sprites and text |
-| Improved Moment Shadow Maps for Translucent Occluders, Soft Shadows and Single Scattering | Peters, Münstermann, Wetzstein, Klein | 2017 | JCGT 6(1) | transparency, sprites and text |
-| Multi-fragment effects on the GPU using the k-buffer | Bavoil et al. | 2007 | i3D 2007 | transparency, sprites and text |
-| Resolution Independent Curve Rendering Using Programmable Graphics Hardware | Loop, Blinn | 2005 | SIGGRAPH 2005 | transparency, sprites and text |
-| Adaptively Sampled Distance Fields | Frisken et al. | 2000 | SIGGRAPH 2000 | transparency, sprites and text |
-| Improved Corners with Multi-Channel Signed Distance Fields | Chlumský, Sloup, Šimeček | 2018 | CGF | transparency, sprites and text |
-| ? (blog posts on manual texture filtering for pixelated games) | Santos | 2014 | blog | transparency, sprites and text |
-| Shiny Pixels and Beyond: Real-Time Raytracing at SEED | SEED | 2018 | GDC 2018 | transparency, sprites and text (only on SlideShare, in a deck format that could not be read there) |
-| Handling Translucency with Real-Time Ray Tracing | ? | 2021 | Ray Tracing Gems II | transparency, sprites and text (not attempted; would be the primary source for ray-traced transparency) |
-| Amortized Supersampling | Yang, Nehab, Sander et al. | 2009 | ACM TOG 28(5) | post-processing and display (origin of exponential accumulation and per-pixel count) |
-| Morphological Antialiasing | Reshetov | 2009 | HPG 2009 | post-processing and display |
-| FidelityFX Super Resolution 2.0 | Riley, Arcila | 2022 | GDC 2022 | post-processing and display |
-| Adaptive Temporal Antialiasing | Marrs et al. | 2018 | HPG 2018 | post-processing and display |
-| SMPTE ST 2084 | SMPTE | ? | standard (paywalled) | post-processing and display (not attempted; BT.2100-3 Table 4 was used for the PQ constants) |
-| Practical HDR and Wide Color Techniques in Gran Turismo SPORT | Uchimura, Suzuki | 2018 | SIGGRAPH Asia 2018 course | post-processing and display |
-| ? (ACES fit) | Hill | 2016 | ? | post-processing and display |
-| ? (NVIDIA HDR talk) | Hart | 2018 | GDC 2018 | post-processing and display (the URL found carries an expiring token) |
+### amd2025a
+AMD GPUOpen (2025 (page lists 1.0 of May 2020 and the current 1.1.4 of May 2025)). [FidelityFX Contrast Adaptive Sharpening (CAS), product page](https://gpuopen.com/fidelityfx-cas/). GPUOpen. Read: partial: through the fetch tool's text conversion; the linked .pptx was not read. Cited on: [post](record-post.md).
+
+### amd2026
+AMD (undated; read 2026-12-22). [FidelityFX Super Resolution 2.2 (FSR 2.2.1), README](https://raw.githubusercontent.com/GPUOpen-Effects/FidelityFX-FSR2/master/README.md). GPUOpen-Effects/FidelityFX-FSR2 on GitHub. Read: partial: sections "Temporal Antialiasing", "Camera jitter", "Mipmap biasing", "Reactive mask", and the descriptions of "Reconstruct & dilate", "Depth clip", "Create locks", "Reproject & accumulate", "RCAS". Cited on: [post](record-post.md).
+
+### amd2026b
+AMD (2026). [FSR SDK 2.4.0 "Redstone": readme.md, docs/license.md, whats-new/index.md, techniques/super-resolution-ml.md (FSR Upscaling 4.1.2)](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK). GitHub, release v2.4.0 (2026-10-28). Read: partial: readme in full; licence header, MIT section and file list; what's new in full; FSR 4 doc: introduction, requirements, scaling modes, performance, memory, inputs, limitations, version history. Cited on: [architecture](record-architecture.md).
+
+### amd2026s
+AMD (no date shown; read 2026-12-22). [FidelityFX Single Pass Downsampler 2.2](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/single-pass-downsampler/). GPUOpen manual. Read: full. Cited on: [surfaces](record-surfaces.md).
+
+### amd2026t
+AMD (no date shown; read 2026-12-22). [FidelityFX Super Resolution 3.1.4 (FSR3) – Upscaler](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-upscaler/). GPUOpen manual. Read: full (in two parts). Cited on: [surfaces](record-surfaces.md).
+
+### andersson2020
+Andersson, Nilsson, Akenine-Möller, Oskarsson, Åström, Fairchild (2020). [FLIP: A Difference Evaluator for Alternating Images](https://research.nvidia.com/sites/default/files/node/3260/FLIP_Paper.pdf). PACMCGIT 3(2). Read: partial: abstract, start of sec. 1. Cited on: [architecture](record-architecture.md).
+
+### apers2024
+D. Apers (2024). (title names an engine). SIGGRAPH 2024 Advances in Real-Time Rendering in Games. Read: full (speaker notes of all slides; graphs not readable). Cited on: [indirect](record-indirect.md).
+
+### apple2022
+Apple (2022). [Transform your geometry with Metal mesh shaders](https://developer.apple.com/videos/play/wwdc2022/10162/). WWDC22 session 10162. Read: partial: transcript via page extraction. Cited on: [architecture](record-architecture.md).
+
+### apple2026
+Apple (undated; read 2026-12-22). [Metal documentation: "Displaying HDR content in a Metal layer", "Performing your own tone mapping", "Determining support for EDR values", "Using color spaces to display HDR content"](https://developer.apple.com/documentation/metal/displaying-hdr-content-in-a-metal-layer). Apple Developer documentation. Read: full (all four pages). Cited on: [display](record-display.md).
+
+### apple2026a
+Apple (2026). [MetalFX documentation: MetalFX, MTLFXTemporalScaler, MTLFXFrameInterpolator, MTLFXTemporalDenoisedScaler, MTLFXTemporalDenoisedScalerBase](https://developer.apple.com/documentation/metalfx). Apple Developer documentation (JSON behind developer.apple.com/documentation/metalfx), retrieved 2026-12-22. Read: partial: overview text, availability metadata, member lists. Cited on: [architecture](record-architecture.md).
+
+### apple2026b
+Apple (2026). [Metal Feature Set Tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf). Apple Developer, dated 2026-10-23 (PDF created 2026-11-12). Read: partial: GPU family table, feature availability rows, footnotes 6-7. Cited on: [architecture](record-architecture.md).
+
+### apple2026s
+Apple (no date shown; read 2026-12-22). [Tailor your apps for Apple GPUs and tile-based deferred rendering](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering). Apple Developer documentation. Read: full (text, via the documentation JSON). Cited on: [surfaces](record-surfaces.md).
+
+### apple2026t
+Apple (no date shown; read 2026-12-22). [Rendering a scene with deferred lighting in Swift](https://developer.apple.com/documentation/metal/rendering-a-scene-with-deferred-lighting-in-swift). Apple Developer sample documentation. Read: partial: overview, concepts, frame stages. Cited on: [surfaces](record-surfaces.md), [surface-light](record-surface-light.md).
+
+### applend
+Apple (n.d. (publication date not shown on the page)). [Explore GPU advancements in M3 and A17 Pro](https://developer.apple.com/videos/play/tech-talks/111375/). Apple Developer Tech Talk 111375. Read: partial: transcript passages on ray tracing, mesh shading and occupancy, through the fetch tool. Cited on: [architecture](record-architecture.md).
+
+### asf2026
+Academy Software Foundation, OpenPBR project (2026). [OpenPBR Surface specification v1.1.2 (dated 2026-10-28), with the releases list](https://academysoftwarefoundation.github.io/OpenPBR/) (also [api.github.com](https://api.github.com/repos/AcademySoftwareFoundation/OpenPBR/releases)). Specification; GitHub releases. Read: partial: specification (introduction, parameter tables, emission section); the releases list in full (tags, dates). Cited on: [shading](record-shading.md), [lights](record-lights.md).
+
+### aswf2025
+Academy Software Foundation (2024–2025). [aces-aswf/aces GitHub releases (v2.0.0+2024.09.05, v2.0.0+2025.04.04) and aces-aswf/aces-output README](https://github.com/aces-aswf/aces/releases) (also [github.com](https://github.com/aces-aswf/aces-output)). GitHub. Read: full (release entries and README). Cited on: [display](record-display.md).
+
+### aswf2026a
+Academy Software Foundation (undated; read 2026-12-22). [ACES documentation, "Rendering overview" (Output Transforms technical details)](https://docs.acescentral.com/system-components/output-transforms/technical-details/rendering-overview/). docs.acescentral.com. Read: full. Cited on: [display](record-display.md).
+
+### aswf2026b
+Academy Software Foundation (undated; read 2026-12-22). [ACES documentation, "Tone mapping" (Output Transforms technical details)](https://docs.acescentral.com/system-components/output-transforms/technical-details/tone-mapping/). docs.acescentral.com. Read: full as served (the "Linear scaling" section ends mid-sentence on the page). Cited on: [display](record-display.md).
+
+### barrebrisebois2019
+C. Barré-Brisebois, H. Halén, G. Wihlidal, A. Lauritzen, J. Bekkers, T. Stachowiak, J. Andersson (2019). [Hybrid Rendering for Real-Time Ray Tracing (Ray Tracing Gems, ch. 25)](https://www.realtimerendering.com/raytracinggems/unofficial_RayTracingGems_v1.9.pdf). Ray Tracing Gems, Apress (open access). Read: partial: §25.1, §25.2.2, §25.2.3, §25.3 text, §25.4. Cited on: [reflections](record-reflections.md).
+
+### barrett2008
+S. Barrett (2008). [Sparse Virtual Textures (author's page for the GDC 2008 talk)](http://silverspaceship.com/src/svt/). Author's page. Read: partial: the page only. Cited on: [architecture](record-architecture.md).
+
+### bavoil2008
+L. Bavoil, M. Sainz (2008). [Image-Space Horizon-Based Ambient Occlusion](https://developer.download.nvidia.com/presentations/2008/SIGGRAPH/HBAO_SIG08b.pdf). SIGGRAPH 2008 talk. Read: full (text of all slides). Cited on: [reflections](record-reflections.md).
+
+### beaufort2026
+F. Beaufort (2026). [What's New in WebGPU (Chrome 134) (2025-02-26, with the index of all posts up to Chrome 157-160) and What's New in WebGPU (Chrome 157-160) (2026-12-15)](https://developer.chrome.com/blog/new-in-webgpu-134) (also [developer.chrome.com](https://developer.chrome.com/blog/new-in-webgpu-157-160)). Chrome for Developers. Read: partial: via page extraction: subgroups section, 64-bit atomic section, index titles. Cited on: [architecture](record-architecture.md).
+
+### beaufortnd
+F. Beaufort (n.d. (date not shown on page)). [What's New in WebGPU (Chrome 131)](https://developer.chrome.com/blog/new-in-webgpu-131). Chrome for Developers. Read: partial: multi-draw indirect section via page extraction. Cited on: [architecture](record-architecture.md).
+
+### binomial2026
+Binomial LLC (2026). [basis_universal v2.5, README](https://github.com/BinomialLLC/basis_universal). GitHub BinomialLLC/basis_universal. Read: partial: format list, "Supported HDR GPU Texture Formats", HDR modes 3 to 5, command examples. Cited on: [sky](record-sky.md).
+
+### bitterli2020
+B. Bitterli, C. Wyman, M. Pharr, P. Shirley, A. Lefohn, W. Jarosz (2020). [Spatiotemporal reservoir resampling for real-time ray tracing with dynamic direct lighting](https://research.nvidia.com/sites/default/files/pubs/2020-07_Spatiotemporal-reservoir-resampling/ReSTIR.pdf) (also [benedikt-bitterli.me](https://benedikt-bitterli.me/restir/bitterli20restir.pdf)). ACM TOG 39(4), SIGGRAPH 2020. Read: partial: abstract, Fig. 1, §1, §5, §6 results, the GPU used. Cited on: [surface-light](record-surface-light.md), [lights](record-lights.md), [shadows](record-shadows.md), [architecture](record-architecture.md).
+
+### bjorge2015
+M. Bjørge (2015). [Bandwidth-efficient rendering (speaker notes; title from the search listing, the notes have no title page)](https://community.arm.com/cfs-file/__key/communityserver-blogs-components-weblogfiles/00-00-00-20-66/siggraph2015_2D00_mmg_2D00_marius_2D00_notes.pdf). SIGGRAPH 2015. Read: partial: notes pp. 1-2 and 20-36. Cited on: [post](record-post.md).
+
+### bjorke2004
+K. Bjorke (2004). [Image-Based Lighting (GPU Gems, ch. 19)](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-19-image-based-lighting). GPU Gems, Addison-Wesley. Read: full. Cited on: [reflections](record-reflections.md).
+
+### bodonyi2023
+A. Bodonyi, R. Kunkli (2023). [Efficient tile-based rendering of lens flare ghosts](https://dea.lib.unideb.hu/bitstreams/c19c9b84-b49f-4429-9ff3-5a4bd39e53ee/download). Computers & Graphics 115, 472-483 (open access). Read: partial: abstract, §1, §5 with Table 2, Fig. 1 caption. Cited on: [post](record-post.md).
+
+### boisse2022
+G. Boissé, S. Meunier, H. de Dinechin, P. Oliver, J. Bartels, A. Veselov, K. Eto, T. Harada (2022 (arXiv 2023)). [GI-1.0: A Fast Scalable Two-Level Radiance Caching Scheme for Real-Time Global Illumination](https://arxiv.org/abs/2310.19855). AMD technical report; arXiv 2310.19855. Read: full (references excluded). Cited on: [indirect](record-indirect.md), [architecture](record-architecture.md).
+
+### boksansky2021
+Boksansky, Marrs (NVIDIA) (2021). [The Reference Path Tracer](https://developer.download.nvidia.com/ray-tracing-gems/rtg2-chapter14-preprint.pdf). Ray Tracing Gems II, ch. 14, Apress (preprint). Read: partial: abstract, 14.1, 14.2, 14.3 to 14.3.3, 14.3.5, 14.4. Cited on: [architecture](record-architecture.md).
+
+### bolduc2023
+C. Bolduc, J. Giroux, M. Hébert, C. Demers, J.-F. Lalonde (2023). [Beyond the Pixel: a Photometrically Calibrated HDR Dataset for Luminance and Color Prediction](https://openaccess.thecvf.com/content/ICCV2023/papers/Bolduc_Beyond_the_Pixel_a_Photometrically_Calibrated_HDR_Dataset_for_Luminance_ICCV_2023_paper.pdf). ICCV 2023. Read: partial: abstract, sections 1 to 4.2. Cited on: [sky](record-sky.md).
+
+### brull2024
+F. Brüll, R. Kern, T. Grosch (2024). [Ray Traced Stochastic Depth Map for Ambient Occlusion](https://diglib.eg.org/bitstream/handle/10.2312/sr20241160/15_sr20241160.pdf). EGSR 2024 (Symposium on Rendering track). Read: partial: abstract, §1, §3 intro and Listing 1, §4 with Table 1, Figs. 9-10. Cited on: [reflections](record-reflections.md).
+
+### bruneton2008
+E. Bruneton, F. Neyret (2008). [Precomputed Atmospheric Scattering](https://web.archive.org/web/2012id_/http://hal.inria.fr/docs/00/28/87/58/PDF/article.pdf). EGSR 2008, Computer Graphics Forum 27(4):1079-1086 (HAL author manuscript inria-00288758 v1). Read: full. Cited on: [sky](record-sky.md).
+
+### bruneton2017
+E. Bruneton (2017). [Precomputed Atmospheric Scattering: a New Implementation (documented source code)](https://ebruneton.github.io/precomputed_atmospheric_scattering/). documented source code. Read: partial: index page; functions.glsl.html sections on transmittance, scattering and irradiance texture parameterisations. Cited on: [sky](record-sky.md).
+
+### burley2012
+B. Burley (2012). [Physically Based Shading at Disney](https://media.disneyanimation.com/uploads/production/publication_asset/48/asset/s2012_pbs_disney_brdf_notes_v3.pdf). SIGGRAPH 2012 course notes. Read: partial: §1, §5.3 diffuse, §5.4 specular D, roughness mapping. Cited on: [shading](record-shading.md).
+
+### burns2013
+C. A. Burns, W. A. Hunt (2013). [The Visibility Buffer: A Cache-Friendly Approach to Deferred Shading](https://jcgt.org/published/0002/02/04/paper.pdf). JCGT 2(2). Read: partial: pp. 55-65: abstract, §1-4 (incl. the transparency statements), start of §5; conclusion. Cited on: [transparency](record-transparency.md), [architecture](record-architecture.md).
+
+### cao2024
+S. Cao (2024). Seamless Rendering on Mobile: The Magic of Adaptive LOD Pipeline. SIGGRAPH 2024 Advances in Real-Time Rendering in Games (the URL names a product, left out). Read: full (speaker notes of all 36 slides; tables inside slide images not readable). Cited on: [architecture](record-architecture.md).
+
+### chajdas2024
+M. G. Chajdas, S. Hargreaves (2024). [GPU Work Graphs: Welcome to the Future of GPU Programming](https://gpuopen.com/download/GDC2024_GPU_Work_Graphs.pdf). GDC 2024. Read: partial: slide text; mesh nodes, compute rasterization, pitfalls, Vulkan slides and footnotes. Cited on: [architecture](record-architecture.md).
+
+### chen2007
+J. Chen, S. Paris, F. Durand (2007). [Real-time Edge-Aware Image Processing with the Bilateral Grid](https://groups.csail.mit.edu/graphics/bilagrid/bilagrid_web.pdf). ACM SIGGRAPH 2007 (ACM TOG 26(3)). Read: partial: §2-3 incl. §3.4, §5.3, §7. Cited on: [post](record-post.md).
+
+### chlumsky2015
+Chlumský (2015). [Shape Decomposition for Multi-channel Distance Fields](https://github.com/Chlumsky/msdfgen/files/3050967/thesis.pdf). Master's thesis, CTU Prague. Read: partial: abstract, ch. 5, ch. 6. Cited on: [2d-text](record-2d-text.md).
+
+### chow2022
+E. Chow (2022 (repository created 2022-08-02)). [Eary's Version of AgX, repository README](https://github.com/EaryChow/AgX). GitHub. Read: partial: README up to the view-transform list. Cited on: [display](record-display.md).
+
+### christensen2022
+A. Christensen (2022). [Physically Based Bloom](https://learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom). LearnOpenGL guest article. Read: full. Cited on: [post](record-post.md).
+
+### cigolle2014
+Cigolle, Donow, Evangelakos, Mara, McGuire, Meyer (2014). [A Survey of Efficient Representations for Independent Unit Vectors](https://jcgt.org/published/0003/02/01/paper.pdf). JCGT 3(2). Read: partial: abstract, §1, §2 incl. oct, §4.1, Tables 1-2, §5. Cited on: [surfaces](record-surfaces.md), [indirect](record-indirect.md).
+
+### cocco2024
+G. Cocco, C. Zanni, X. Chermain (2024). [Anisotropic Specular Image-Based Lighting Based on BRDF Major Axis Sampling](https://xavierchermain.github.io/publications/aniso-ibl). Pacific Graphics 2024, Computer Graphics Forum 43(7) (author PDF linked from the project page). Read: partial: abstract, Figure 1, sections 1-2, 4.3, implementation paragraph, limitations, section 7. Cited on: [sky](record-sky.md).
+
+### coomans2026
+A. Coomans, G. Nazzaro, E. A. Dominici, C. Döring, F. Verhoeven, K. Vardis, M. Steinberger (2026). [Real-time Rendering with a Neural Irradiance Volume](https://arxiv.org/abs/2602.12949). arXiv 2602.12949. Read: partial: abstract, Fig. 1, §4.4-4.5, Table 1, §5.1-5.2. Cited on: [indirect](record-indirect.md).
+
+### craig2026
+Craig (Sony Interactive Entertainment) (2026). [Upgrading PSSR on PlayStation 5 Pro](https://advances.realtimerendering.com/s2026/content/siggraph2026_advances_dcraig_v1_0_publish.pdf). SIGGRAPH 2026 Advances in Real-Time Rendering in Games (PDF with speaker notes). Read: full (all speaker-note text). Cited on: [surfaces](record-surfaces.md), [architecture](record-architecture.md).
+
+### dasilva2026
+da Silva (2026). [GPU-Driven Rendering in the Quest 2 and 3](https://vulkan.org/user/pages/09.events/vulkanised-2026/1415-Lucas-Silva-DevshGraphicsProgramming.pptx.pdf). Vulkanised 2026. Read: partial: slides 1-44, incl. slide 41 as image; bonus slides not read. Cited on: [surfaces](record-surfaces.md).
+
+### dastjerdi2023
+M. R. Karimi Dastjerdi, J. Eisenmann, Y. Hold-Geoffroy, J.-F. Lalonde (2023). [EverLight: Indoor-Outdoor Editable HDR Lighting Estimation](https://openaccess.thecvf.com/content/ICCV2023/papers/Dastjerdi_EverLight_Indoor-Outdoor_Editable_HDR_Lighting_Estimation_ICCV_2023_paper.pdf). ICCV 2023. Read: partial: abstract, sections 1, 4.1, 4.2. Cited on: [sky](record-sky.md).
+
+### datta2023
+S. Datta, N. Goli, J. Zhang (2023). [Adaptive Dynamic Global Illumination](https://arxiv.org/pdf/2301.05125). HPG 2022 poster; arXiv 2301.05125. Read: partial: abstract, Fig. 1, §1, §2, §5 setup, Table 4, §6, §7. Cited on: [indirect](record-indirect.md).
+
+### dawn2026
+Dawn (no date shown; main branch read 2026-12-22). [Pixel Local Storage (PLS)](https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/pixel_local_storage.md). Dawn feature documentation. Read: full (raw text). Cited on: [surfaces](record-surfaces.md).
+
+### debevec1997
+P. E. Debevec, J. Malik (1997). [Recovering High Dynamic Range Radiance Maps from Photographs](https://www.pauldebevec.com/Research/HDR/debevec-siggraph97.pdf). SIGGRAPH 1997. Read: partial: abstract, sections 1, 2.2.1, 2.5, 2.6. Cited on: [sky](record-sky.md).
+
+### debevec1998
+P. Debevec (1998). [Rendering Synthetic Objects into Real Scenes: Bridging Traditional and Image-based Graphics with Global Illumination and High Dynamic Range Photography](https://www.pauldebevec.com/Research/IBL/debevec-siggraph98.pdf). SIGGRAPH 1998. Read: partial: sections 1 to 6, start of 7. Cited on: [sky](record-sky.md).
+
+### dedinechin2022
+H. de Dinechin, L. Belcour (2022). [Rendering Layered Materials with Diffuse Interfaces](https://arxiv.org/pdf/2203.11835). I3D 2022. Read: partial: abstract, §1-2, real-time prototype, conclusion. Cited on: [shading](record-shading.md).
+
+### deering1988
+Deering, Winner, Schediwy, Duffy, Hunt (1988). [The Triangle Processor and Normal Vector Shader: A VLSI System for High Performance Graphics](https://faculty.digipen.edu/~gherron/references/References/DeferredShading/p21-deering.pdf). SIGGRAPH 1988, Computer Graphics 22(4). Read: partial: abstract, §1, §7.4, §9; scanned OCR. Cited on: [surfaces](record-surfaces.md).
+
+### deon2024
+E. d'Eon, A. Weidlich (2024). [VMF Diffuse: A Unified Rough Diffuse BRDF](https://d1qx31qr3h6wln.cloudfront.net/publications/vMF_diffuse_BRDF-2.pdf). EGSR 2024 / CGF 43(4). Read: partial: abstract, §1, §7. Cited on: [shading](record-shading.md).
+
+### derousiers2011
+de Rousiers, Bousseau, Subr, Holzschuch, Ramamoorthi (2011). [Real-Time Rough Refraction](https://www-sop.inria.fr/reves/Basilic/2011/DBSHR11/RoughRefr_I3D_Final.pdf). i3D 2011. Read: partial: abstract, §1, §5, §6. Cited on: [transparency](record-transparency.md).
+
+### deslauriers2026
+DesLauriers (2026). [Windfoil: Closed-Form Coverage for Real-Time and Differentiable Vector Graphics](https://arxiv.org/pdf/2610.02468). arXiv 2610.02468 (preprint). Read: partial: abstract, §1-2, §5, §6. Cited on: [2d-text](record-2d-text.md).
+
+### dimitrov2007
+R. Dimitrov (2007). [Cascaded Shadow Maps](https://developer.download.nvidia.com/SDK/10.5/opengl/src/cascaded_shadow_maps/doc/cascaded_shadow_maps.pdf). NVIDIA whitepaper, August 2007. Read: full. Cited on: [shadows](record-shadows.md).
+
+### donnelly2024
+W. Donnelly, A. Wolfe, J. Bütepage, J. Valdés (2024). [FAST: Filter-Adapted Spatio-Temporal Sampling for Real-Time Rendering](https://media.contentapi.ea.com/content/dam/ea/seed/presentations/seed-id3-2024-spatio-temporal-sampling-paper.pdf). PACMCGIT 7(1), i3D 2024, doi 10.1145/3651283. Read: partial: abstract, start of §1, §6-8. Cited on: [post](record-post.md).
+
+### drobot2017
+M. Drobot (2017). [Rendering of COD:IW](https://www.activision.com/cdn/research/2017_DD_Rendering_of_COD_IW.pdf). Digital Dragons 2017 (per the file name), slides with notes. Read: full (text of all 128 slides; images not readable). Cited on: [reflections](record-reflections.md).
+
+### drobot2025
+Drobot, Brendel, Jordan (2025). [Adaptive Voxel-Based Order Independent Transparency](https://advances.realtimerendering.com/s2025/content/AVBOIT_SIG2025_MDROBOT-final.pdf). Advances in Real-Time Rendering in Games, SIGGRAPH 2025. Read: partial: slide text of the whole deck; figures not seen. Cited on: [transparency](record-transparency.md).
+
+### dupuy2023
+J. Dupuy, A. Benyoub (2023). [Sampling Visible GGX Normals with Spherical Caps](https://arxiv.org/pdf/2306.05044). HPG 2023. Read: partial: abstract, Fig. 1. Cited on: [shading](record-shading.md).
+
+### durand2002
+F. Durand, J. Dorsey (2002). [Fast Bilateral Filtering for the Display of High-Dynamic-Range Images](https://people.csail.mit.edu/fredo/PUBLI/Siggraph2002/DurandBilateral.pdf). ACM SIGGRAPH 2002 (ACM TOG 21(3)). Read: partial: abstract, Fig. 1, §5.2, §6, Fig. 14. Cited on: [post](record-post.md).
+
+### dybisz2021
+B. Dybisz, M. Witanowski (2021). [Shadows Optimizations in Cyberpunk 2077](https://history.siggraph.org/wp-content/uploads/2022/06/2021-Talks-Dybisz_Shadows-Optimizations-in-Cyberpunk-2077.pdf). SIGGRAPH 2021 Talks. Read: full. Cited on: [shadows](record-shadows.md).
+
+### enderton2010
+Enderton, Sintorn, Shirley, Luebke (2010). [Stochastic Transparency](https://www.cse.chalmers.se/~d00sint/StochasticTransparency_I3D2010.pdf). i3D 2010. Read: partial: abstract, §1, §3 overview, §5 Table 1, §6. Cited on: [transparency](record-transparency.md).
+
+### etienne2023
+S. Etienne (2023). [Large-Scale Terrain Rendering in Call of Duty](https://advances.realtimerendering.com/s2023/Etienne%28ATVI%29-Large%20Scale%20Terrain%20Rendering%20with%20notes%20%28Advances%202023%29.pdf). SIGGRAPH 2023 Advances course. Read: partial: virtual texture sections, slides 16-30 with notes. Cited on: [architecture](record-architecture.md).
+
+### fdezaguera2019
+C. J. Fdez-Agüera (2019). [A Multiple-Scattering Microfacet Model for Real-Time Image-based Lighting](https://jcgt.org/published/0008/01/03/paper.pdf). JCGT 8(1). Read: partial: abstract, §1-4, Listings 1-2. Cited on: [shading](record-shading.md), [sky](record-sky.md).
+
+### fernando2005
+R. Fernando (2005). [Percentage-Closer Soft Shadows](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf). SIGGRAPH 2005 sketch, NVIDIA. Read: full. Cited on: [shadows](record-shadows.md).
+
+### freeman2025
+Freeman, Sannikov, Margel (2025). [Holographic Radiance Cascades for 2D Global Illumination](https://arxiv.org/pdf/2505.02041). arXiv 2505.02041. Read: partial: abstract, §1, §4.3, §5, §6. Cited on: [2d-text](record-2d-text.md).
+
+### freeman2026
+D. Freeman, A. Sannikov, J. Pitt-Francis (2026). [Split Radiance Cascades: Real-Time Global Illumination via Sparse Radiance Probes](https://arxiv.org/abs/2607.20384). arXiv 2607.20384. Read: full. Cited on: [indirect](record-indirect.md).
+
+### gandeaga2022
+Gandeaga, Iliash, Careaga, Aksoy (2022). [DynaPix: Normal Map Pixelization for Dynamic Lighting](https://yaksoy.github.io/papers/SIG22b-DynaPix.pdf). SIGGRAPH 2022 Posters. Read: partial: first page and method. Cited on: [2d-text](record-2d-text.md).
+
+### garcia2022
+I. García, C. Sáenz, B. Hernández, R. García, J. L. Torres (2022). [Luminance calibration of a full sky HDR imaging system using sky scanner measurements](https://academica-e.unavarra.es/handle/2454/43345). Solar Energy 239, 147-169. Read: partial: abstract, sections 1, 3.2, 9. Cited on: [sky](record-sky.md).
+
+### gaule2024
+A. Gaule (2024). (title names an engine). Vulkanised 2024 (2024-02-05/07). Read: full. Cited on: [architecture](record-architecture.md).
+
+### gpuweb2024
+gpuweb (2024). [Sized Binding Arrays, proposals/sized-binding-arrays.md](https://github.com/gpuweb/gpuweb/tree/main/proposals). GitHub gpuweb proposals (Draft, 2024-10-25). Read: partial: header, motivation, API changes. Cited on: [architecture](record-architecture.md).
+
+### gpuweb2026a
+gpuweb (2026). [Bindless, proposals/bindless.md (main, last commit 2026-12-17)](https://github.com/gpuweb/gpuweb/blob/main/proposals/bindless.md). GitHub gpuweb proposals. Read: partial: Motivation, Investigation, Proposal API and WGSL sections, Alternatives. Cited on: [architecture](record-architecture.md).
+
+### gpuweb2026b
+gpuweb (2026). [proposals/README.md (index) and proposals/subgroups.md](https://github.com/gpuweb/gpuweb/tree/main/proposals). GitHub gpuweb proposals. Read: partial: README in full; subgroups.md header and requirements. Cited on: [architecture](record-architecture.md).
+
+### gpuweb2026c
+gpuweb (2026). [64 Bit atomics (storage buffers), proposals/atomic-64-min-max.md](https://github.com/gpuweb/gpuweb/tree/main/proposals). GitHub gpuweb proposals (marked merged 2026-10-30). Read: full. Cited on: [architecture](record-architecture.md).
+
+### gpuweb2026d
+gpuweb (2026). [Transient Attachments, proposals/transient-attachments.md](https://github.com/gpuweb/gpuweb/tree/main/proposals). GitHub gpuweb proposals. Read: partial: motivation, API, validation. Cited on: [architecture](record-architecture.md).
+
+### gpuweb2026e
+gpuweb (2026). [gpuweb issues #3015 "Mesh shader support", #2315 "Add multi draw indirect feature", #1354 "DrawIndirectCount", #535 "Ray Tracing extension", #11053, #11055, #455 "Investigation: Sparse Resources", multi-queue issues #478, #1065, #1066, #1073](https://github.com/gpuweb/gpuweb/issues). GitHub issues. Read: partial: titles, labels, milestones, bodies, last comments. Cited on: [architecture](record-architecture.md).
+
+### gpuweb2026f
+gpuweb (2026). [Tracking issue for spatial and temporal scalers, interpolators, and denoisers (#11088, opened 2026-11-04)](https://github.com/gpuweb/gpuweb/issues/11088). GitHub issue. Read: full (issue body). Cited on: [architecture](record-architecture.md).
+
+### gpuweb2026g
+W3C GPU for the Web (2026). [WebGPU specification source spec/index.bs, main at commit 865201d6 (2026-12-21)](https://github.com/gpuweb/gpuweb/blob/main/spec/index.bs). GitHub gpuweb. Read: partial: `GPUFeatureName` enum; feature index entry "atomic-vec2u-min-max". Cited on: [architecture](record-architecture.md).
+
+### gpuweb2026h
+gpuweb (2026). [gpuweb issues #535, #11053, #11055 and draft PRs #11054, #11056 (proposals/acceleration_structure.md, proposals/ray_query.md), state of 2026-12-21](https://github.com/gpuweb/gpuweb/issues/535). GitHub issues and PRs. Read: partial: issue bodies; last six comments on #535; ray_query.md through the SPIR-V and Metal mapping tables. Cited on: [architecture](record-architecture.md).
+
+### green2007
+Green (2007). [Improved Alpha-Tested Magnification for Vector Textures and Special Effects](https://steamcdn-a.akamaihd.net/apps/valve/2007/SIGGRAPH2007_AlphaTestedMagnification.pdf). SIGGRAPH 2007 course. Read: full. Cited on: [2d-text](record-2d-text.md).
+
+### greene1993
+Greene, Kass, Miller (1993). [Hierarchical Z-Buffer Visibility](https://www.cs.princeton.edu/courses/archive/spring01/cs598b/papers/greene93.pdf). SIGGRAPH 1993. Read: partial: abstract, §1, Z-pyramid and temporal coherence sections. Cited on: [surfaces](record-surfaces.md).
+
+### haar2015
+U. Haar, S. Aaltonen (2015). [GPU-Driven Rendering Pipelines](https://advances.realtimerendering.com/s2015/aaltonenhaar_siggraph2015_combined_final_footer_220dpi.pdf). SIGGRAPH 2015 Advances in Real-Time Rendering course. Read: full. Cited on: [surfaces](record-surfaces.md), [architecture](record-architecture.md).
+
+### hable2010
+J. Hable (2010). [Filmic Tonemapping Operators](http://filmicworlds.com/blog/filmic-tonemapping-operators/). blog post, 5 May 2010. Read: full. Cited on: [display](record-display.md).
+
+### hable2024
+J. Hable (2024). [Variable Rate Shading with Visibility Buffer Rendering](https://advances.realtimerendering.com/s2024/content/Hable/Advances_SIGGRAPH_2024_VisibilityVRS-SIGGRAPH_Advances_2024.pptx). SIGGRAPH 2024 Advances course. Read: partial: slide text and notes of slides 1-72, 92-110, 118-156. Cited on: [architecture](record-architecture.md).
+
+### halen2021
+H. Halen, A. Brinck, K. Hayward, X. Bei (2021). [Global Illumination Based on Surfels](https://www.advances.realtimerendering.com/s2021/SIGGRAPH%20Advances%202021%20-%20Surfel%20GI.pdf). SIGGRAPH 2021 Advances in Real-Time Rendering in Games. Read: full (speaker-note text; graph values not readable). Cited on: [indirect](record-indirect.md).
+
+### harada2012
+Harada, McKee, Yang (2012). [Forward+: Bringing Deferred Lighting to the Next Level](https://takahiroharada.files.wordpress.com/2015/04/forward_plus.pdf). Eurographics 2012 short paper. Read: partial: abstract, §1-§4.1. Cited on: [surfaces](record-surfaces.md), [surface-light](record-surface-light.md).
+
+### heitz2014
+E. Heitz (2014). [Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs](https://jcgt.org/published/0003/02/03/paper.pdf). JCGT 3(2). Read: partial: abstract, §6 forms of G2, Eqs. 98-101. Cited on: [shading](record-shading.md).
+
+### heitz2018
+E. Heitz, S. Hill, M. McGuire (2018). [Combining Analytic Direct Illumination and Stochastic Shadows](https://research.nvidia.com/sites/default/files/pubs/2018-05_Combining-Analytic-Direct/I3D2018_combining.pdf). I3D 2018. Read: partial: abstract, §1, results and Table 1, conclusion. Cited on: [lights](record-lights.md).
+
+### herveau2023
+K. Herveau, M. Piochowiak, C. Dachsbacher (2023). [Minimal Convolutional Neural Networks for Temporal Anti Aliasing](https://cg.ivd.kit.edu/publications/2023/neuraltaa/2023_neuraltaa.pdf). High-Performance Graphics 2023, doi 10.2312/hpg.20231134. Read: partial: abstract, §1, §6, Tables 1-2. Cited on: [post](record-post.md).
+
+### hill2016
+S. Hill, E. Heitz (2016). [Real-Time Area Lighting: a Journey from Research to Production](https://www.advances.realtimerendering.com/s2016/s2016_ltc_rnd.pdf). SIGGRAPH 2016 Advances in Real-Time Rendering (slides with notes). Read: partial: theory, implementation issues, summary slides. Cited on: [lights](record-lights.md).
+
+### hillaire2015
+S. Hillaire (2015). (title names an engine). SIGGRAPH 2015 Advances in Real-Time Rendering in Games. Read: full (text and speaker notes of all slides, extracted from the .pptx; images and videos not seen). Cited on: [air-fog](record-air-fog.md).
+
+### hillaire2016
+S. Hillaire (2016). (title names an engine). SIGGRAPH 2016 course Physically Based Shading in Theory and Practice, course notes. Read: partial: sections 3.4, 3.5 incl. Table 3, 4.4, start of 5. Cited on: [sky](record-sky.md).
+
+### hillaire2020
+S. Hillaire (2020). [A Scalable and Production Ready Sky and Atmosphere Rendering Technique](https://sebh.github.io/publications/egsr2020.pdf). EGSR 2020, Computer Graphics Forum 39(4). Read: full. Cited on: [sky](record-sky.md), [air-fog](record-air-fog.md).
+
+### hoffman2019
+N. Hoffman (2019). [Fresnel Equations Considered Harmful](https://diglib7.eg.org/bitstream/handle/10.2312/mam20191305/007-011.pdf). EG Workshop on Material Appearance Modeling 2019. Read: partial: abstract, §1-2. Cited on: [shading](record-shading.md).
+
+### hoffman2023
+N. Hoffman (2023). [Generalization of Adobe's Fresnel Model](https://renderwonk.com/publications/wp-generalization-adobe/gen-adobe.pdf). White paper, Rev. 1.1, 9 March 2023. Read: full. Cited on: [shading](record-shading.md).
+
+### ikkala2024
+J. Ikkala, T. Lauttia, P. Jääskeläinen, M. Mäkitalo (2024). [k-DOP Clipping: Robust Ghosting Mitigation in Temporal Antialiasing](https://trepo.tuni.fi/handle/10024/211898). SIGGRAPH Asia 2024 Technical Communications, doi 10.1145/3681758.3697996. Read: full. Cited on: [post](record-post.md).
+
+### intel2018
+Intel (no author named on the page) (2018 (updated 9/4/2018)). [Conservative Morphological Anti-Aliasing 2.0](https://www.intel.com/content/www/us/en/developer/articles/technical/conservative-morphological-anti-aliasing-20.html). Intel developer article. Read: partial: through the fetch tool in two queries; a direct download was refused. Cited on: [display](record-display.md).
+
+### intel2026-cmaa2
+Intel (GameTechDev) (undated; read 2026-12-22). [CMAA2 repository README](https://raw.githubusercontent.com/GameTechDev/CMAA2/master/README.md). GitHub. Read: full. Cited on: [display](record-display.md).
+
+### intel2026-xess-sdk
+Intel (2026). [XeSS 3 SDK: README.md, LICENSE.txt, doc/xess_sr_developer_guide_english.md](https://github.com/intel/xess). GitHub intel/xess, release v3.0.2 (2026-07-24). Read: partial: README in full; licence "Use and Redistribution"; SR guide table of contents, Requirements, Responsive Pixel Mask. Cited on: [architecture](record-architecture.md).
+
+### intel2026s
+Intel (no date shown; read 2026-12-22). [Intel XeSS Super Resolution (XeSS-SR) Developer Guide 2.0](https://raw.githubusercontent.com/intel/xess/main/doc/xess_sr_developer_guide_english.md). SDK documentation. Read: partial: Inputs and Outputs, Motion Vectors, Depth. Cited on: [surfaces](record-surfaces.md).
+
+### itu2025
+ITU-R (2025 (02/2025)). [Recommendation BT.2100-3, Image parameter values for high dynamic range television for use in production and international programme exchange](https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2100-3-202502-I!!PDF-E.pdf). ITU-R Recommendation. Read: partial: reference viewing environment, Table 4, Table 10. Cited on: [display](record-display.md).
+
+### iwanicki2024
+M. Iwanicki (2024). [Neural Light Grid: Modernizing Irradiance Volumes with Machine Learning](https://advances.realtimerendering.com/s2024/content/Iwanicki/Advances_SIGGRAPH_2024_Neural_LightGrid.pdf). SIGGRAPH 2024 Advances in Real-Time Rendering in Games. Read: partial: notes from the shipped-system description to the end. Cited on: [indirect](record-indirect.md).
+
+### jendersie2023
+J. Jendersie, E. d'Eon (2023). [An Approximate Mie Scattering Function for Fog and Cloud Rendering](https://research.nvidia.com/labs/rtr/approximate-mie/publications/approximate-mie.pdf). SIGGRAPH 2023 Talks. Read: full. Cited on: [sky](record-sky.md), [air-fog](record-air-fog.md).
+
+### jimenez2012
+J. Jimenez, J. I. Echevarria, T. Sousa, D. Gutierrez (2012). [SMAA: Enhanced Subpixel Morphological Antialiasing](https://www.iryoku.com/smaa/downloads/SMAA-Enhanced-Subpixel-Morphological-Antialiasing.pdf). Eurographics 2012, Computer Graphics Forum 31(2). Read: partial: abstract, §1, §5, §6. Cited on: [display](record-display.md).
+
+### jimenez2014
+J. Jimenez (2014). Next Generation Post Processing in Call of Duty: Advanced Warfare. SIGGRAPH 2014 course Advances in Real-Time Rendering in Games; the author's post. Read: partial: the author's post and his replies; the slides (a .pptx of 407.8 MB) were not read. Cited on: [reflections](record-reflections.md), [post](record-post.md).
+
+### jimenez2016
+J. Jimenez (2016). [Filmic SMAA: Sharp Morphological and Temporal Antialiasing](https://advances.realtimerendering.com/s2016/Filmic%20SMAA%20v7.pptx). SIGGRAPH 2016 course Advances in Real-Time Rendering in Games. Read: partial: text of all 143 slides; speaker notes and images not read. Cited on: [post](record-post.md).
+
+### jimenez2019
+J. Jimenez, X.-C. Wu, A. Pesce, A. Jarabo (2019). [Practical Real-Time Strategies for Accurate Indirect Occlusion](https://www.activision.com/cdn/research/Practical_Real_Time_Strategies_for_Accurate_Indirect_Occlusion_NEW%20VERSION_COLOR.pdf). Activision Technical Memo ATVI-TR-19-01 (PDF dated 2019-2020; technique presented at the SIGGRAPH 2016 Physically Based Shading course). Read: full (all sections, Appendices A-C, Algorithm 1; image tables partly unreadable). Cited on: [reflections](record-reflections.md).
+
+### jimenez2023
+J. Jimenez, M. Petersen (with credited developers) (2023). [The Rendering of The Callisto Protocol](https://advances.realtimerendering.com/s2023/SIGGRAPH2023-Advances-The-Rendering-of-The-Callisto-Protocol-JimenezPetersen.pdf). SIGGRAPH 2023 Advances in Real-Time Rendering. Read: partial: goals, slides 149-160 lighting consistency and light culling, slides 209-266 ray-traced shadows. Cited on: [shadows](record-shadows.md).
+
+### jin2026
+H. Jin, F. Su, Z. Lin, C. Hu, J. Ren, Y. Yuan, Y. Zhang, Z. Wang, Y. Chen, K. Cai, G. Wang, S. Li (2026). [Occlusion-Point Reuse for Ray-Traced Ambient Occlusion and Shadow](https://arxiv.org/pdf/2607.23122). arXiv 2607.23122v1 (marked for ACM TOG). Read: partial: abstract, §1, §5, §6.1 with Tables 1-2, §7. Cited on: [reflections](record-reflections.md).
+
+### jms552024
+JMS55 (2024). (title names an engine). Author's blog, 2024-11-14. Read: partial: via page extraction: rasterization, culling, material, LOD, results sections. Cited on: [architecture](record-architecture.md).
+
+### kapoulkine2021
+Kapoulkine, Eichenherz (2021). (title names an engine). GitHub discussion, Jan-Mar 2021. Read: full. Cited on: [surfaces](record-surfaces.md).
+
+### kapoulkine2023
+A. Kapoulkine (2023). [Meshlet size tradeoffs](https://zeux.io/2023/01/16/meshlet-size-tradeoffs/). Author's blog, 2023-01-16. Read: partial: via page extraction. Cited on: [architecture](record-architecture.md).
+
+### kapoulkine2025
+A. Kapoulkine (2025). [Billions of triangles in minutes](https://zeux.io/2025/09/30/billions-of-triangles-in-minutes/). Author's blog, 2025-09-30. Read: partial: via page extraction. Cited on: [architecture](record-architecture.md).
+
+### kapoulkine2026
+A. Kapoulkine (2026). [Billions of triangles redux](https://zeux.io/2026/09/30/billions-of-triangles-redux/). Author's blog, 2026-09-30. Read: partial: via page extraction. Cited on: [architecture](record-architecture.md).
+
+### karis2013-course-notes
+B. Karis (2013). (title names an engine). SIGGRAPH 2013 course "Physically Based Shading in Theory and Practice", notes. Read: partial: introduction and "Image-Based Lighting" (split sum, pre-filtered environment map, environment BRDF), pp. 1-8. Cited on: [sky](record-sky.md), [reflections](record-reflections.md).
+
+### karis2013-tone-mapping
+B. Karis (2013). [Tone mapping](https://graphicrants.blogspot.com/2013/12/tone-mapping.html). Graphic Rants blog, 15 Dec 2013. Read: full. Cited on: [post](record-post.md).
+
+### karis2014
+B. Karis (2014). [High Quality Temporal Supersampling](https://advances.realtimerendering.com/s2014/epic/TemporalAA.pptx). SIGGRAPH 2014 course Advances in Real-Time Rendering in Games. Read: partial: all slide text and speaker notes; images and videos not viewed. Cited on: [post](record-post.md).
+
+### karis2021
+B. Karis, R. Stubbe, G. Wihlidal (2021). (title names an engine). SIGGRAPH 2021 Advances course. Read: partial: text of 155 slides searched; sections on visibility buffer, cluster DAG and LOD selection, persistent threads, two-pass occlusion, software raster, material shading, performance, streaming pages, compression results. Cited on: [architecture](record-architecture.md).
+
+### khronos2024a
+Khronos (2024). [VK_AMDX_shader_enqueue reference page](https://docs.vulkan.org/refpages/latest/refpages/source/VK_AMDX_shader_enqueue.html). Vulkan documentation (revision 2, 2024-07-17). Read: partial: via page extraction. Cited on: [architecture](record-architecture.md).
+
+### khronos2024b
+Khronos (2024). [VK_EXT_descriptor_heap proposal and reference page](https://docs.vulkan.org/features/latest/features/proposals/VK_EXT_descriptor_heap.html) (also [docs.vulkan.org](https://docs.vulkan.org/refpages/latest/refpages/source/VK_EXT_descriptor_heap.html)). Vulkan documentation (last modified 2024-06-12). Read: partial: via page extraction; proposal first 100,000 characters. Cited on: [architecture](record-architecture.md).
+
+### khronos2025a
+Khronos Group (pull request authors not stated) (2025 (opened 2025-03-19)). [Draft KHR_materials_diffuse_roughness README, glTF PR #2481 (file at commit b102d2d)](https://github.com/KhronosGroup/glTF/pull/2481). GitHub pull request. Read: partial: Status, model choice, IBL guidance. Cited on: [shading](record-shading.md).
+
+### khronos2025b
+Khronos Group (pull request authors not stated) (2025 (opened 2025-09-12, updated 2026-12-11)). [Draft EXT_lights_area README, glTF PR #2525 (commit e77b27a)](https://github.com/KhronosGroup/glTF/pull/2525). GitHub pull request. Read: partial: overview, types, units section. Cited on: [lights](record-lights.md).
+
+### khronos2026
+Khronos Group (not stated on the page (read 2026-12-22)). [Khronos PBR Neutral Tone Mapper, README in KhronosGroup/ToneMapping](https://github.com/KhronosGroup/ToneMapping/blob/main/PBR_Neutral/README.md). GitHub. Read: full. Cited on: [display](record-display.md).
+
+### khronos2026a
+Khronos Group (2026 (main branch, read in December 2026)). [glTF 2.0 Khronos extension READMEs: KHR_materials_anisotropy, _specular, _ior, _retroreflection, _sheen, _clearcoat, _dispersion, _diffuse_transmission, _iridescence, _emissive_strength, _transmission, _volume; KHR_lights_punctual](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos). GitHub, KhronosGroup/glTF. Read: partial: KHR_materials_retroreflection in full; the other READMEs: Status, Overview, the BRDF and layering sections of sheen and clearcoat, and the properties, range, attenuation and spot sections of KHR_lights_punctual. Cited on: [shading](record-shading.md), [lights](record-lights.md).
+
+### khronos2026b
+Khronos Group (pull request authors not stated) (2026 (state read in December 2026; opened 2025-2026)). [glTF pull requests #2481, #2518, #2520, #2521, #2525, #2534, #2538, #2579, #2754](https://github.com/KhronosGroup/glTF/pulls). GitHub API, KhronosGroup/glTF. Read: partial: PR descriptions only: title, state, dates, body. Cited on: [shading](record-shading.md).
+
+### khronos2026s
+Khronos (no date shown; main branch read 2026-12-22). [VK_EXT_shader_tile_image (proposal)](https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/main/proposals/VK_EXT_shader_tile_image.adoc). Vulkan-Docs proposals. Read: partial: intro, Problem Statement, start of Solution Space. Cited on: [surfaces](record-surfaces.md).
+
+### khronos2026t
+Khronos (no date shown; main branch read 2026-12-22). [VK_KHR_dynamic_rendering_local_read (proposal)](https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/main/proposals/VK_KHR_dynamic_rendering_local_read.adoc). Vulkan-Docs proposals. Read: partial: Problem Statement, Solution Space, Features, Self-Dependencies. Cited on: [surfaces](record-surfaces.md).
+
+### kneiphof2024
+T. Kneiphof, R. Klein (2024). [Real-Time Rendering of Glints in the Presence of Area Lights](https://arxiv.org/pdf/2408.13611). Pacific Graphics 2024 (CGF 43(7)). Read: partial: abstract, §1, evaluation and Table 1. Cited on: [lights](record-lights.md).
+
+### kozlowski2023
+Kozlowski (NVIDIA), De Francesco (CD Projekt RED) (2023). [Cyberpunk 2077 – Ray Tracing: Overdrive, ReSTIR Integration](https://intro-to-restir.cwyman.org/presentations/2023ReSTIR_Course_Cyberpunk_2077_Integration.pdf). SIGGRAPH 2023 course "A Gentle Introduction to ReSTIR". Read: full (27 slides; text only, no speaker notes). Cited on: [architecture](record-architecture.md).
+
+### kt2022
+A. KT, E. Heitz, J. Dupuy, P. J. Narayanan (2022). [Bringing Linearly Transformed Cosines to Anisotropic GGX](https://arxiv.org/pdf/2203.11904). I3D 2022 (PACMCGIT 5(1)). Read: partial: abstract, §1-2, discretisation and timing, Fig. 13 table, conclusion. Cited on: [shading](record-shading.md), [lights](record-lights.md).
+
+### kubisch2018
+C. Kubisch (2018). [Introduction to Turing Mesh Shaders](https://developer.nvidia.com/blog/introduction-turing-mesh-shaders). NVIDIA Technical Blog, 2018-09-17. Read: partial: via page extraction. Cited on: [architecture](record-architecture.md).
+
+### kulla2017
+C. Kulla, A. Conty (2017). [Revisiting Physically Based Shading at Imageworks](https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_slides_v2.pdf). SIGGRAPH 2017 PBS course. Read: partial: slides and speaker notes "Microfacet Energy Compensation". Cited on: [shading](record-shading.md).
+
+### kuth2024
+B. Kuth, M. Oberberger, C. Faber, D. Baumeister, M. Chajdas, Q. Meyer (2024). [Real-Time Procedural Generation with GPU Work Graphs](https://gpuopen.com/download/Real-Time_Procedural_Generation_with_GPU_Work_Graphs-GPUOpen_preprint.pdf). PACMCGIT 7(3) (HPG 2024). Read: partial: abstract, sec. 1-3, selected results. Cited on: [architecture](record-architecture.md).
+
+### kutz2025
+P. Kutz, S. Hill (2025). [EON: Advancing Rough Diffuse Reflection with Energy Preservation and Clipped LTC Sampling](https://blog.selfshadow.com/publications/s2025-shading-course/eon/s2025_pbs_eon_slides.pdf). SIGGRAPH 2025 PBS course slides. Read: partial: model slides, CLTC slides, conclusion and future-work slides. Cited on: [shading](record-shading.md).
+
+### lagarde2012
+S. Lagarde, A. Zanuttini (2012). [Local Image-based Lighting with Parallax-corrected Cubemaps](https://seblagarde.files.wordpress.com/2012/08/parallax_corrected_cubemap-siggraph2012.pdf). SIGGRAPH 2012 talk, slides with notes. Read: full (all 55 slides and notes). Cited on: [reflections](record-reflections.md).
+
+### lagarde2014
+S. Lagarde, C. de Rousiers (2014). (title names an engine). SIGGRAPH 2014 course "Physically Based Shading in Theory and Practice", notes. Read: partial: contents; §4.3 light units incl. Tables 7-8 and the EV and K definitions; §4.7 introduction; §4.9 all subsections; §4.10.1-4.10.3; §5.1 exposure (pp. 82-87) incl. Listing 28. Cited on: [lights](record-lights.md), [reflections](record-reflections.md), [post](record-post.md).
+
+### lagarde2016
+S. Lagarde, S. Lachambre, C. Jover (2016). An Artist-Friendly Workflow for Panoramic HDRI. SIGGRAPH 2016 course Physically Based Shading in Theory and Practice, course notes (the URL names an engine, left out). Read: partial: section 4.4 opening, 5.8.2 to 5.8.4, 6.2, 6.3. Cited on: [sky](record-sky.md).
+
+### lalish2026
+E. Lalish (undated; read 2026-12-22). [Tone Mapping (PBR Neutral explanation), model-viewer documentation](https://modelviewer.dev/examples/tone-mapping). modelviewer.dev. Read: full. Cited on: [display](record-display.md).
+
+### lazarov2013
+D. Lazarov (2013). [Getting More Physical in Call of Duty: Black Ops II](https://blog.selfshadow.com/publications/s2013-shading-course/lazarov/s2013_pbs_black_ops_2_notes.pdf). SIGGRAPH 2013 course "Physically Based Shading in Theory and Practice", notes. Read: partial: introduction; environment map normalisation, filtering, environment BRDF; improved normalisation and filtering. Cited on: [reflections](record-reflections.md).
+
+### leblanc2025
+L. Leblanc, M. Conte (Ubisoft) (2025). [Ray Tracing the World of Assassin's Creed Shadows](https://advances.realtimerendering.com/s2025/content/Advances%202025%20-%20Raytracing%20the%20world%20of%20Assassin's%20Creed%20Shadows.pdf). SIGGRAPH 2025 Advances in Real-Time Rendering in Games, slides with notes. Read: partial: slides 1-45, 64-78, 82-87, 96-101 (light leaks), 111-123, 129-136, with notes: probe volumes, sun shadow in the probe update, BVH and material slides, performance, conclusion. Cited on: [shadows](record-shadows.md), [indirect](record-indirect.md), [reflections](record-reflections.md), [architecture](record-architecture.md).
+
+### lempiainen2025
+J. Lempiäinen (2025). (title names an engine). SIGGRAPH 2025 Advances in Real-Time Rendering in Games (notes PDF). Read: full (all slides with notes; the tables on pp. 54-58 are images). Cited on: [surface-light](record-surface-light.md), [lights](record-lights.md), [shadows](record-shadows.md), [architecture](record-architecture.md).
+
+### lengyel2017
+Lengyel (2017). [GPU-Centered Font Rendering Directly from Glyph Outlines](https://jcgt.org/published/0006/02/02/paper.pdf). JCGT 6(2). Read: partial: abstract, §1, §3-4 outline, §5 and Table 2. Cited on: [2d-text](record-2d-text.md).
+
+### lengyel2026
+Lengyel (2026). (title names a commercial text library). Author's blog, 17 March 2026. Read: full. Cited on: [2d-text](record-2d-text.md).
+
+### levien2024
+Levien, Uguray (2024). [GPU-friendly Stroke Expansion](https://arxiv.org/pdf/2405.00127). arXiv 2405.00127v2. Read: partial: abstract, §1, §9, Fig. 20. Cited on: [2d-text](record-2d-text.md).
+
+### liang2025
+R. Liang, K. He, Z. Gojcic, I. Gilitschenski, S. Fidler, N. Vijaykumar, Z. Wang (2025). [LuxDiT: Lighting Estimation with Video Diffusion Transformer](https://proceedings.neurips.cc/paper_files/paper/2025/file/07b02efbb28aeb2d339d2b7c80f0adb3-Paper-Conference.pdf). NeurIPS 2025. Read: partial: abstract, section 1, HDR representation, Tables 2 and 3, datasets. Cited on: [sky](record-sky.md).
+
+### lin2022
+Lin, Kettunen, Bitterli, Pantaleoni, Yuksel, Wyman (2022). [Generalized Resampled Importance Sampling: Foundations of ReSTIR](https://d1qx31qr3h6wln.cloudfront.net/publications/sig22_GRIS.pdf). ACM TOG 41(4) (SIGGRAPH). Read: partial: fig. 1 caption, abstract, timing note in appendix. Cited on: [architecture](record-architecture.md).
+
+### lin2026
+Lin, Kettunen, Wyman (2026). [ReSTIR PT Enhanced: Algorithmic Advances for Faster and More Robust ReSTIR Path Tracing](https://research.nvidia.com/labs/rtr/publication/lin2026restirptenhanced/lin2026restirptenhanced.pdf). PACMCGIT 9(1), Article 13 (May 2026). Read: partial: abstract, sec. 1, sec. 6, sec. 7 to 7.1 with table 1. Cited on: [architecture](record-architecture.md).
+
+### linebender2026a
+Linebender (2026). [Vello README.md (main branch, fetched 2026-12-22)](https://raw.githubusercontent.com/linebender/vello/main/README.md). GitHub repository. Read: full. Cited on: [2d-text](record-2d-text.md).
+
+### linebender2026b
+Linebender (2026). [Vello ARCHITECTURE.md (last commit 2026-09-14)](https://raw.githubusercontent.com/linebender/vello/main/ARCHITECTURE.md). GitHub repository. Read: full. Cited on: [2d-text](record-2d-text.md).
+
+### lottes2009
+T. Lottes (2009 (cover dated February 2009; version 1.0 dated 25/01/11)). [FXAA (whitepaper)](https://developer.download.nvidia.com/assets/gamedev/files/sdk/11/FXAA_WhitePaper.pdf). NVIDIA. Read: full. Cited on: [display](record-display.md).
+
+### lottes2016
+T. Lottes (2016). [Advanced Techniques and Optimization of HDR VDR Color Pipelines](https://gpuopen.com/wp-content/uploads/2016/03/GdcVdrLottes.pdf). GDC 2016 (AMD). Read: full (106 slides). Cited on: [display](record-display.md).
+
+### luksch2020
+C. Luksch, L. Prost, M. Wimmer (2020). [Real-time Approximation of Photometric Polygonal Lights](https://www.cg.tuwien.ac.at/research/publications/2020/luksch_2020/luksch_2020-Paper.pdf). PACMCGIT 3(1). Read: partial: abstract, §1, performance and Table 1. Cited on: [lights](record-lights.md).

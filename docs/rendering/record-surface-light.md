@@ -78,7 +78,7 @@ compared (`devlog/roadmap/rendering-backlog.md:223`).
   fluctuation" [Aaltonen 2024](record-sources.md#aaltonen2024). An Apple sample does both phases
   in one pass, while Macs with immediate-mode GPUs need "at least two render passes"
   [Apple 2026t](record-sources.md#apple2026t). A 2016 hybrid lit opaque objects forward and wrote
-  a thin G-buffer for later passes [Sousa and Geffroy 2016](record-sources.md#sousa2016).
+  a thin G-buffer for later passes [Sousa and Geffroy 2016](record-sources-m-z.md#sousa2016).
 - **Gap to 2027–2030.** The surface goes through memory every frame, which tile memory could avoid
   where the API allows it (inference).
 - **Directions.** Those of the [G-buffer](record-surfaces.md#g-buffer) and of the
@@ -123,12 +123,12 @@ Each triangle that passes the depth test is shaded again (`docs/rendering/design
 
 ### Research
 
-- **Technique and its age.** Tiled forward shading [Olsson and Assarsson 2011](record-sources.md#olsson2011);
+- **Technique and its age.** Tiled forward shading [Olsson and Assarsson 2011](record-sources-m-z.md#olsson2011);
   Forward+, light lists per tile in compute after a pre-pass [Harada et al. 2012](record-sources.md#harada2012);
-  clustered forward [Olsson et al. 2012](record-sources.md#olsson2012).
+  clustered forward [Olsson et al. 2012](record-sources-m-z.md#olsson2012).
 - **State of the art.** A 2024 mobile renderer left forward for deferred over quad overdraw and
   pre-pass cost [Aaltonen 2024](record-sources.md#aaltonen2024); a 2016 design lit forward from
-  clusters and wrote a thin G-buffer [Sousa and Geffroy 2016](record-sources.md#sousa2016).
+  clusters and wrote a thin G-buffer [Sousa and Geffroy 2016](record-sources-m-z.md#sousa2016).
 - **Gap to 2027–2030.** Forward was slower in Sponza on both machines
   (`docs/decisions/ADR-0006-light-and-frame.md:50-53`;
   `devlog/measurements/2026-12-rtx-2080-super/README.md:9`); it is the alternative.
@@ -191,23 +191,23 @@ is a thousand unshadowed lamps.
 ### Research
 
 - **Technique and its age.** Tiled shading buckets lights into screen tiles
-  [Olsson and Assarsson 2011](record-sources.md#olsson2011). Clusters split depth exponentially "such
+  [Olsson and Assarsson 2011](record-sources-m-z.md#olsson2011). Clusters split depth exponentially "such
   that the clusters become as cubical as possible"; about 2,400 lights took 17 ms against 26 ms
   tiled on a GTX 480, and "the crossover point ... is at most around 2k lights"
-  [Olsson et al. 2012](record-sources.md#olsson2012). A 2016 design clustered on the CPU, "1 job per
-  depth slice", logarithmic, "16 x 8 x 24" [Sousa and Geffroy 2016](record-sources.md#sousa2016).
+  [Olsson et al. 2012](record-sources-m-z.md#olsson2012). A 2016 design clustered on the CPU, "1 job per
+  depth slice", logarithmic, "16 x 8 x 24" [Sousa and Geffroy 2016](record-sources-m-z.md#sousa2016).
   Both are cited in `light_clusters.rs:4-5`; the engine follows the 2016 design closely (inference).
 - **State of the art.**
   - A GPU froxel grid in two passes, skipping hidden cells with the pyramid, went "from over 0.6ms
-    to under 0.2ms" [Narkowicz and Costa 2025](record-sources.md#narkowicz2025).
+    to under 0.2ms" [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025).
   - Tiled lists scale "only linearly with light count per tile". A 2025 method picks lights per
     tile by reservoir sampling in pixel shaders: 0.51 ms for one sample per pixel on an Adreno 830
     at 2256×1080 with the sun, 0.02 ms for its big-tile sampling with 500 lights; TAA denoising is
     open [Lempiäinen 2025](record-sources.md#lempiainen2025).
   - With ray tracing, 941 shadowed area lights on screen took 5.51 ms at 1080p on a console
-    [Narkowicz and Costa 2025](record-sources.md#narkowicz2025). Resampling for "millions of
+    [Narkowicz and Costa 2025](record-sources-m-z.md#narkowicz2025). Resampling for "millions of
     dynamic light sources" is from [Bitterli et al. 2020](record-sources.md#bitterli2020).
-    Stochastic light ranges make the cost "sublinear" [Tokuyoshi and Harada 2016](record-sources.md#tokuyoshi2016).
+    Stochastic light ranges make the cost "sublinear" [Tokuyoshi and Harada 2016](record-sources-m-z.md#tokuyoshi2016).
 - **Gap to 2027–2030.** 2025 work counts shadowed and area lights at a fixed cost per pixel; the
   engine targets unshadowed lamps and rebuilds the grid on the CPU (inference).
 - **Directions.**
@@ -220,7 +220,7 @@ is a thousand unshadowed lamps.
      [Lempiäinen 2025](record-sources.md#lempiainen2025). Needs a deferred shadow pass and a
      denoiser. Risks: noise, ghosting.
   4. Ray-traced stochastic direct light. Ray queries are native only in wgpu and absent from
-     WebGPU [wgpu crates 2026](record-sources.md#wgpu-crate-sources-2026), [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
+     WebGPU [wgpu crates 2026](record-sources-m-z.md#wgpu-crate-sources-2026), [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026).
      Risk: no web path, high fixed cost.
 
   The maintainer decides.

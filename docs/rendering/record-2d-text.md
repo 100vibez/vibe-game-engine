@@ -136,19 +136,19 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
   No paper was found as their origin; they are practice. The repository states no origin.
 - **State of the art.**
   - *Batching.* No 2022-2026 primary source was found. Bindless textures (`TEXTURE_BINDING_ARRAY`)
-    are native only in wgpu and absent from WebGPU ([wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026),
-    [WebGPU ED 2026](record-sources.md#webgpu-ed-2026); see
+    are native only in wgpu and absent from WebGPU ([wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026),
+    [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026); see
     [the API table](record-architecture.md#api-features-in-wgpu-and-webgpu)), so a path for the web
     batches with atlases, arrays or a fixed set of textures, as the limit of eight does (inference).
-  - *Pixel-art scaling.* Sharp bilinear ([rsn8887](record-sources.md#rsn8887)) scales by a whole
+  - *Pixel-art scaling.* Sharp bilinear ([rsn8887](record-sources-m-z.md#rsn8887)) scales by a whole
     factor with the nearest pixel, then linearly to the screen: "zero pixel wobble" for "a slight
-    reduction in sharpness". Texel-edge filters ([Sassone 2021](record-sources.md#sassone2021)) take
+    reduction in sharpness". Texel-edge filters ([Sassone 2021](record-sources-m-z.md#sassone2021)) take
     the nearest texel inside a texel and blend only at its edges, often with `fwidth`, for sprites
     that move, turn or scale by fractions.
   - *2D lighting.* DynaPix ([Gandeaga 2022](record-sources.md#gandeaga2022)) estimates normals for
-    pixel art with a network; "Light the Sprite" ([Nikolov 2025](record-sources.md#nikolov2025))
+    pixel art with a network; "Light the Sprite" ([Nikolov 2025](record-sources-m-z.md#nikolov2025))
     makes light maps from a sprite and a light vector in 0.0167 s per 128×128 sprite. Radiance
-    cascades ([Sannikov 2023](record-sources.md#sannikov2023)) store near intervals at high spatial
+    cascades ([Sannikov 2023](record-sources-m-z.md#sannikov2023)) store near intervals at high spatial
     and low angular resolution and far ones the other way; in 2D all cascades cost about twice
     cascade 0 (§2.5), and the proof of concept takes "about 30ms" whatever the scene (§3).
     Holographic radiance cascades ([Freeman 2025](record-sources.md#freeman2025)) fix its shadow
@@ -162,12 +162,12 @@ sorting 0.48, rows 0.28, runs 0.90, sending 0.94 (`docs/decisions/ADR-0102-many-
 - **Directions.**
   1. *Sharp bilinear for a fixed view that does not fit a whole factor, and texel-edge filtering in
      the sprite shader.* No new API feature. Risk: texel-edge filtering needs a linear sampler with
-     premultiplied alpha ([Sassone 2021](record-sources.md#sassone2021)).
+     premultiplied alpha ([Sassone 2021](record-sources-m-z.md#sassone2021)).
   2. *Normal-mapped 2D lights in the sprite pass, as ADR-0078 decides.* A loop over a light list, as
      in the 3D lighting (inference). Assets need normal maps, painted or generated.
   3. *2D global light with radiance cascades or the holographic form.* A compute pass over an image
      of emitters and occluders; compute and read-write storage textures are core WebGPU
-     ([WebGPU ED 2026](record-sources.md#webgpu-ed-2026)). Risks: artefacts with very small lights
+     ([WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026)). Risks: artefacts with very small lights
      ([Freeman 2025](record-sources.md#freeman2025) §5), tuning, a fixed cost in an empty scene.
   4. *Batching.* Keep eight textures per call for WebGPU, add a binding-array path on native
      backends, and move sorting to the GPU if the CPU cost becomes the limit (inference).

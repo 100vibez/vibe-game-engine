@@ -194,12 +194,12 @@ Pass times do not add up to the cost of the frame
 
 ### Research
 
-- **Technique and its age.** Shadow maps date from 1978 [Williams 1978](record-sources.md#williams1978).
+- **Technique and its age.** Shadow maps date from 1978 [Williams 1978](record-sources-m-z.md#williams1978).
   Cascades with one map per depth slice in a texture array, and the practical split
   `z_i = λ n (f/n)^(i/N) + (1−λ)(n + (i/N)(f−n))`, are in [Dimitrov 2007](record-sources.md#dimitrov2007);
-  [Zhang 2007](record-sources.md#zhang2007) credits the split to a 2006 paper, not read. Texel
-  snapping and a padded fit ("fit to scene") are in [Microsoft 2018b](record-sources.md#microsoft2018b)
-  and [Microsoft 2018a](record-sources.md#microsoft2018a); the engine's square is a padded fit
+  [Zhang 2007](record-sources-m-z.md#zhang2007) credits the split to a 2006 paper, not read. Texel
+  snapping and a padded fit ("fit to scene") are in [Microsoft 2018b](record-sources-m-z.md#microsoft2018b)
+  and [Microsoft 2018a](record-sources-m-z.md#microsoft2018a); the engine's square is a padded fit
   (inference). PCF is credited to a 1987 paper [Fernando 2005](record-sources.md#fernando2005); that
   paper and Isidoro 2006 (cited in the code) were not read. Copying a map of still casters before
   drawing moving ones is in [Acton 2012](record-sources.md#acton2012), with scrolling, which the
@@ -214,16 +214,16 @@ Pass times do not add up to the cost of the frame
   - Virtual (paged) maps. A 2025 thesis builds sun clipmaps with page tables, one shared physical
     texture and wrap-around addressing. Cached, its whole system (sun and lamps) costs 0.88 to
     2.81 ms on an RTX 4070 Ti SUPER, and caching gains a factor of five to ten in complex scenes
-    [Sakmary 2025](record-sources.md#sakmary2025).
+    [Sakmary 2025](record-sources-m-z.md#sakmary2025).
   - Soft shadows. PCSS adds a blocker search and a penumbra estimate
     [Fernando 2005](record-sources.md#fernando2005). A 2016 hybrid blends frustum-traced hard
     shadows with PCSS by blocker distance, in the first cascade only
-    [Story 2016](record-sources.md#story2016).
+    [Story 2016](record-sources-m-z.md#story2016).
   - Prefiltered maps. Moment maps allow blurring and cost 1.46 ms against 1.73 ms for PCF on a
-    GTX 780, with leaks over very short ranges [Peters 2015](record-sources.md#peters2015). No
+    GTX 780, with leaks over very short ranges [Peters 2015](record-sources-m-z.md#peters2015). No
     2022–2026 source read moves a shipped sun from PCF to moments (inference).
   - Ray tracing. A 2025 talk keeps shadow maps for the sun, because a far, sharp sun is costly in a
-    BVH [Narkowicz 2025](record-sources.md#narkowicz2025). Another traces the sun for probes and
+    BVH [Narkowicz 2025](record-sources-m-z.md#narkowicz2025). Another traces the sun for probes and
     ray hits only in high modes on PC [Leblanc 2025](record-sources.md#leblanc2025).
 - **Gap to 2027–2030.** The engine's maps reach 50 m with a default light and 500 m in the Ultra
   tier; the 2021 talk covers 256 km² (inference). Its caching is per cascade and draws the map
@@ -235,16 +235,16 @@ Pass times do not add up to the cost of the frame
      add a coarse far map updated over several frames [Leblanc 2025](record-sources.md#leblanc2025),
      add PCSS [Fernando 2005](record-sources.md#fernando2005). Needs only WebGPU core. Risk: the
      cost of PCSS grows with the light's size (inference).
-  2. *Virtual clipmap with pages in a shared pool* [Sakmary 2025](record-sources.md#sakmary2025).
+  2. *Virtual clipmap with pages in a shared pool* [Sakmary 2025](record-sources-m-z.md#sakmary2025).
      Needs compute, indirect draws and page tables in software, as wgpu has no sparse textures and
-     no `MULTI_DRAW_INDIRECT_COUNT` on Metal [wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026). Risk:
+     no `MULTI_DRAW_INDIRECT_COUNT` on Metal [wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026). Risk:
      complexity, and spikes of page drawing when the camera or the sun moves fast.
   3. *Ray-traced sun near the camera, maps further out*, as in the 2016 hybrid
-     [Story 2016](record-sources.md#story2016). Needs `EXPERIMENTAL_RAY_QUERY`, whose docs name
-     Vulkan [wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026) (the [architecture page](record-architecture.md)
-     covers Metal), and a denoiser. WebGPU has no ray queries [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
-     Risk: BVH cost for animated content [Narkowicz 2025](record-sources.md#narkowicz2025).
-  4. *Moment maps for wide soft filtering* [Peters 2015](record-sources.md#peters2015). Needs a
+     [Story 2016](record-sources-m-z.md#story2016). Needs `EXPERIMENTAL_RAY_QUERY`, whose docs name
+     Vulkan [wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026) (the [architecture page](record-architecture.md)
+     covers Metal), and a denoiser. WebGPU has no ray queries [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026).
+     Risk: BVH cost for animated content [Narkowicz 2025](record-sources-m-z.md#narkowicz2025).
+  4. *Moment maps for wide soft filtering* [Peters 2015](record-sources-m-z.md#peters2015). Needs a
      colour target instead of depth, and a blur pass. Risk: light leaks over short ranges.
 
   The maintainer decides.
@@ -330,9 +330,9 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
 ### Research
 
 - **Technique and its age.** A light that casts in all directions "must be sectored into multiple
-  views", already in [Williams 1978](record-sources.md#williams1978); six cube faces follow from
+  views", already in [Williams 1978](record-sources-m-z.md#williams1978); six cube faces follow from
   that. Virtual cube maps for many lights, with a resolution per light from its footprint on the
-  screen, are in [Olsson 2014](record-sources.md#olsson2014): 256 lights in 23 ms on a GeForce
+  screen, are in [Olsson 2014](record-sources-m-z.md#olsson2014): 256 lights in 23 ms on a GeForce
   Titan at 1920×1080, whole frames.
 - **State of the art.**
   - Cached atlases with an update budget. A 2025 phone-to-PC talk keeps spot and point maps in one
@@ -343,15 +343,15 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
     [Dybisz 2021](record-sources.md#dybisz2021).
   - Virtual pages for lamps share the sun's pool in the 2025 thesis. In one scene on an RTX 4070 Ti
     SUPER, marking lamp pages takes 0.76 ms and drawing them 0.74 ms of 2.61 ms
-    [Sakmary 2025](record-sources.md#sakmary2025).
+    [Sakmary 2025](record-sources-m-z.md#sakmary2025).
   - Choosing lights. ReSTIR ranks the lights, gives the top N full 1024² maps and the rest 32×32
     imperfect maps: 16.8 ms, against 87.6 and 119 ms for maps for all lights, on an RTX 4090
-    [Zhang 2025](record-sources.md#zhang2025). Reservoir light sampling is from
+    [Zhang 2025](record-sources-m-z.md#zhang2025). Reservoir light sampling is from
     [Bitterli 2020](record-sources.md#bitterli2020).
   - Ray tracing. A 2023 talk traces up to 45 shadowed lights in one scene, with static shadows from
     offline data and a variable rate per 2×2 quad [Jimenez 2023](record-sources.md#jimenez2023). A 2025
     talk shades 941 shadowed area lights at 1080p in 5.51 ms on a PlayStation 5, with one sample per
-    pixel and one denoiser [Narkowicz 2025](record-sources.md#narkowicz2025).
+    pixel and one denoiser [Narkowicz 2025](record-sources-m-z.md#narkowicz2025).
 - **Gap to 2027–2030.** The sources reach tens to hundreds of shadowed lights; the engine stops at 4
   point lights (inference). Still lamps cost a full redraw in every frame, where the sources cache
   them, and one resolution serves every lamp (inference).
@@ -361,13 +361,13 @@ Medium and High, and 2048 on Ultra (`pipeline_config.rs:98-104`); it holds for e
      WebGPU core. Risk: the borders of octahedral tiles; moving shadows lag when updates are spread
      (inference).
   2. *Virtual pages shared with the sun* (sun direction 2)
-     [Sakmary 2025](record-sources.md#sakmary2025). Risk: page cost grows with the number of
-     lights, and the pool can overflow [Narkowicz 2025](record-sources.md#narkowicz2025).
-  3. *Stochastic choice without ray tracing* [Zhang 2025](record-sources.md#zhang2025). Needs
+     [Sakmary 2025](record-sources-m-z.md#sakmary2025). Risk: page cost grows with the number of
+     lights, and the pool can overflow [Narkowicz 2025](record-sources-m-z.md#narkowicz2025).
+  3. *Stochastic choice without ray tracing* [Zhang 2025](record-sources-m-z.md#zhang2025). Needs
      compute and a denoiser or TAA that tolerates noise. Risk: noise and lag.
-  4. *Ray-traced lamp shadows* [Narkowicz 2025](record-sources.md#narkowicz2025),
+  4. *Ray-traced lamp shadows* [Narkowicz 2025](record-sources-m-z.md#narkowicz2025),
      [Jimenez 2023](record-sources.md#jimenez2023). Needs ray queries and acceleration structures
-     for animated meshes. Risk: no WebGPU path [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
+     for animated meshes. Risk: no WebGPU path [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026).
 
   The maintainer decides.
 
@@ -450,7 +450,7 @@ refuses them in a frame without 3D objects (`docs/requirements/rendering/REQ-RND
 
 - **Technique and its age.** The first publication was not found. The earliest dated statement
   read: a 2023 talk says that a console game of 2019 was the first to use it for sun light
-  [Aldridge 2023](record-sources.md#aldridge2023), [McAllister 2023](record-sources.md#mcallister2023).
+  [Aldridge 2023](record-sources.md#aldridge2023), [McAllister 2023](record-sources-m-z.md#mcallister2023).
   The talk describes it as working "like SSAO", from a depth texture, as a complement to shadow maps.
 - **State of the art.**
   - Wave-aligned screen-space shadows (2023, Apache 2.0). Rays march in 2D towards the light's
@@ -458,22 +458,22 @@ refuses them in a frame without 3D objects (`docs/requirements/rendering/REQ-RND
     and depth is read with an edge-aware bilinear filter. A 60-sample shadow over the full screen
     costs 0.19 ms at 1440p on a PlayStation 5 [Aldridge 2023](record-sources.md#aldridge2023). The
     released code sets the thickness as a share of non-linear depth (default 0.005)
-    [Sony 2023](record-sources.md#sony2023).
+    [Sony 2023](record-sources-m-z.md#sony2023).
   - Robust marching. Occlusion counts only where the ray is below both point-sampled and bilinear
     depth, against false shadows from stacks of small objects and at edges
-    [Stachowiak 2023](record-sources.md#stachowiak2023-raymarch).
+    [Stachowiak 2023](record-sources-m-z.md#stachowiak2023-raymarch).
   - Screen traces as the first part of ray-traced shadows. A short, pixel-accurate hierarchical
     trace with a low thickness, then a world ray from where it stopped; 0.47 ms at 1080p on a
-    PlayStation 5 [Narkowicz 2025](record-sources.md#narkowicz2025).
+    PlayStation 5 [Narkowicz 2025](record-sources-m-z.md#narkowicz2025).
   - Thickness. A 2023 indirect-light paper replaces infinite thickness with a constant and notes
-    that a thickness per sample would improve it [Therrien 2023](record-sources.md#therrien2023). No
+    that a thickness per sample would improve it [Therrien 2023](record-sources-m-z.md#therrien2023). No
     shadow source read estimates thickness per pixel (inference).
 - **Gap to 2027–2030.** The sources use edge-aware or point-plus-bilinear depth and can give contact
   detail to important lamps too; the engine reads the nearest texel and shadows the sun only
   (inference). Its cost is unknown, where the 2023 talk reports a fraction of a millisecond.
 - **Directions.**
-  1. *Fix the current march*: point and bilinear depth [Stachowiak 2023](record-sources.md#stachowiak2023-raymarch),
-     fading of the last samples [Sony 2023](record-sources.md#sony2023), jitter resolved by TAA
+  1. *Fix the current march*: point and bilinear depth [Stachowiak 2023](record-sources-m-z.md#stachowiak2023-raymarch),
+     fading of the last samples [Sony 2023](record-sources-m-z.md#sony2023), jitter resolved by TAA
      (inference), the pyramid for longer rays, and selected lamps. Needs only WebGPU core. Risk:
      cost per light and per lit pixel.
   2. *A compute pass per light that writes a mask*, wave-aligned
@@ -481,8 +481,8 @@ refuses them in a frame without 3D objects (`docs/requirements/rendering/REQ-RND
      texture. The code was tuned for 64-wide waves, so group sizes need checking on Apple GPUs
      (inference). Risk: tuning the thickness for orthographic cameras.
   3. *Screen trace plus ray query*, only together with ray-traced shadows
-     [Narkowicz 2025](record-sources.md#narkowicz2025). Needs ray queries
-     [wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026). Risk: none in WebGPU
-     [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
+     [Narkowicz 2025](record-sources-m-z.md#narkowicz2025). Needs ray queries
+     [wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026). Risk: none in WebGPU
+     [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026).
 
   The maintainer decides.

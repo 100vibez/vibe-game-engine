@@ -96,9 +96,9 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
 - **Technique and its age.** Amortised supersampling: jitter, reprojection and rectification of the
   history. From the sources the shader names (`shaders/temporal.wgsl:7-9`): Halton(2,3), the
   `1/(1+L)` weight, front-most motion and a YCoCg clip [Karis 2014](record-sources.md#karis2014);
-  variance clipping, "We typically use gamma = 1" [Salvi 2016](record-sources.md#salvi2016); the
+  variance clipping, "We typically use gamma = 1" [Salvi 2016](record-sources-m-z.md#salvi2016); the
   5-tap Catmull-Rom history [Jimenez 2016](record-sources.md#jimenez2016). The survey notes that
-  "avoiding ghosting and flickering are often contradicting goals" [Yang 2020](record-sources.md#yang2020).
+  "avoiding ghosting and flickering are often contradicting goals" [Yang 2020](record-sources-m-z.md#yang2020).
 - **State of the art.** In a grass scene, k-DOP clipping with 32 axes and variance lowered ghosting
   from 0.0538 to 0.0336 (FLIP) at 0.665 against 0.452 ms on a GTX 1080 Ti, with more shimmer and no new input
   [Ikkala 2024](record-sources.md#ikkala2024). A small convolutional resolve "performs remarkably
@@ -111,18 +111,18 @@ code and not read for this work" (`docs/decisions/ADR-0006-light-and-frame.md:59
   [Donnelly 2024](record-sources.md#donnelly2024).
 - **Gap to 2027–2030.** The engine has the 2014–2016 core but no disocclusion test, reactive mask,
   anti-flicker term or sharpening (inference). The survey measured 0.14 ms at 1920×1080 on an RTX
-  2080 Ti [Yang 2020](record-sources.md#yang2020) against the engine's 0.51 ms on an RTX 2080 Super;
+  2080 Ti [Yang 2020](record-sources-m-z.md#yang2020) against the engine's 0.51 ms on an RTX 2080 Super;
   the GPUs differ, so this only suggests headroom (inference). `rgba32float` is filterable in WebGPU
-  only with the optional `"float32-filterable"` [WebGPU ED 2026](record-sources.md#webgpu-ed-2026). Upscaling:
+  only with the optional `"float32-filterable"` [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026). Upscaling:
   see the [architecture page](record-architecture.md#temporal-upscaling-and-frame-generation).
 - **Directions.**
   1. Harden the resolve: depth test, reactive mask from transparent passes, anti-flicker, optional
      sharpening. No new API feature; every change trades ghosting against flicker, so a flicker
      measure comes first.
   2. k-DOP clipping: +60 to +200 µs on a GTX 1080 Ti [Ikkala 2024](record-sources.md#ikkala2024).
-  3. A neural resolve: WebGPU has no cooperative-matrix feature [WebGPU ED 2026](record-sources.md#webgpu-ed-2026),
+  3. A neural resolve: WebGPU has no cooperative-matrix feature [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026),
      wgpu native added cooperative-matrix operations in v29.0.0 and v30.0.0
-     [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026);
+     [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026);
      cost on the engine's GPUs and training data are open.
   4. Shape the inputs (dilated motion, masks, jitter) so that an upscaler can use them (inference).
 
@@ -193,15 +193,15 @@ The histogram meters light after albedo, so a white wall and a black wall become
   names (`shaders/exposure.wgsl:5`). Its section 5.1.1 names the flaw: a scene "fully 10% grey or
   fully 90% grey" gives the same colour.
 - **State of the art.** A shipped game meters mainly illuminance and uses luminance only above a
-  threshold, as described in [Patry 2021](record-sources.md#patry2021). The Advances courses of
+  threshold, as described in [Patry 2021](record-sources-m-z.md#patry2021). The Advances courses of
   2022–2026 list no talk on exposure or tone mapping [Advances course pages](record-sources.md#advances-course-pages).
   Subgroups could reduce the atomics: wgpu `Features::SUBGROUP` since v0.20.0
-  [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026), optional `"subgroups"` in WebGPU
-  [WebGPU CR 2026](record-sources.md#webgpu-cr-2026); no source read measured the gain.
+  [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026), optional `"subgroups"` in WebGPU
+  [WebGPU CR 2026](record-sources-m-z.md#webgpu-cr-2026); no source read measured the gain.
 - **Gap to 2027–2030.** Metering that does not darken scenes of bright albedo is missing (inference).
 - **Directions.**
   1. Meter illuminance, light divided by the G-buffer albedo, with luminance above a threshold
-     [Patry 2021](record-sources.md#patry2021); forward frames have no albedo, and transparent and
+     [Patry 2021](record-sources-m-z.md#patry2021); forward frames have no albedo, and transparent and
      emissive surfaces need a rule (inference).
   2. Keep luminance and add centre or subject weighting; no source was read on weighting.
   3. A subgroup reduction in the count, behind a feature check, measured on the M5 first.
@@ -258,14 +258,14 @@ Halos: "a large bright region is a little brighter along its edges than in its m
 - **Technique and its age.** Compress only the base of log luminance and keep the detail
   [Durand 2002](record-sources.md#durand2002); the bilateral grid as its GPU form
   [Chen 2007](record-sources.md#chen2007). The code names both and Patry 2021 (`local_exposure.rs:5-11`).
-- **State of the art.** A shipped game, as described in [Patry 2021](record-sources.md#patry2021),
+- **State of the art.** A shipped game, as described in [Patry 2021](record-sources-m-z.md#patry2021),
   uses a 64 × 32 × 64 grid at about 250 µs on PS4 at 1080p and blends 40 % bilateral with 60 % of a
   wide Gaussian of radius 13, upsampled with a bicubic B-spline, against ringing and halos. Exposure
   fusion blends three synthetic exposures in pyramids at ¼ × ¼ resolution, estimated "under 1ms on
   even previous generation consoles", with tuning per scene and flicker in motion
-  [Wronski 2022](record-sources.md#wronski2022), after [Mertens 2007](record-sources.md#mertens2007).
-  Halos are "one of the major drawbacks" of local operators [Ou 2020](record-sources.md#ou2020);
-  local Laplacian filters avoid them at 4 s per megapixel on 8 cores [Paris 2011](record-sources.md#paris2011).
+  [Wronski 2022](record-sources-m-z.md#wronski2022), after [Mertens 2007](record-sources-m-z.md#mertens2007).
+  Halos are "one of the major drawbacks" of local operators [Ou 2020](record-sources-m-z.md#ou2020);
+  local Laplacian filters avoid them at 4 s per megapixel on 8 cores [Paris 2011](record-sources-m-z.md#paris2011).
 - **Gap to 2027–2030.** The engine follows the 2021 design with 15 % instead of 60 % wide share and a
   smaller wide blur, the trade-off behind its halos (inference). No 2022–2026 course talk on local
   exposure was found [Advances course pages](record-sources.md#advances-course-pages).
@@ -324,7 +324,7 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
 ### Research
 
 - **Technique and its age.** A glare point-spread function "redistributes energy … but does not emit
-  or absorb energy" [Spencer 1995](record-sources.md#spencer1995). The pyramid without a threshold,
+  or absorb energy" [Spencer 1995](record-sources-m-z.md#spencer1995). The pyramid without a threshold,
   with an inverse-luma first downsample and a 3 × 3 tent up, is from
   [Jimenez 2014](record-sources.md#jimenez2014), named at `bloom.rs:5-6`; the `1/(1+luma)` weight is
   from [Karis 2013](record-sources.md#karis2013-tone-mapping).
@@ -333,19 +333,19 @@ The comment at `shaders/bloom.wgsl:117-120` weights the centre 0.25; the code us
   [Christensen 2022](record-sources.md#christensen2022); the Advances courses of 2022–2026 have no
   bloom talk [Advances course pages](record-sources.md#advances-course-pages). On a tile-based mobile GPU, frames took
   10.29 ms with a mip-based bloom and 21.59 ms with a compute bloom
-  [Tarigan 2026](record-sources.md#tarigan2026); a dual filter used 7 % of the bandwidth of a plain
+  [Tarigan 2026](record-sources-m-z.md#tarigan2026); a dual filter used 7 % of the bandwidth of a plain
   blur [Bjørge 2015](record-sources.md#bjorge2015). One compute pass makes "up to 12 MIP levels"
   [AMD 2025, SPD](record-sources.md#amd2025-spd). FFT glare with an aperture-derived kernel
-  [Ritschel 2009](record-sources.md#ritschel2009) has no 2022–2026 timings read. Lens-flare ghosts
+  [Ritschel 2009](record-sources-m-z.md#ritschel2009) has no 2022–2026 timings read. Lens-flare ghosts
   cost 0.72 to 22.30 ms for one light on an RTX 3060 at 1920×1080
   [Bodonyi 2023](record-sources.md#bodonyi2023); a 2025 thesis lists this line
-  [Van Acoleyen 2025](record-sources.md#vanacoleyen2025).
+  [Van Acoleyen 2025](record-sources-m-z.md#vanacoleyen2025).
 - **Gap to 2027–2030.** The energy-conserving pyramid is there; a shaped spread function, glare and
   lens flare are not (inference). The tent radius is one texel per level, where the 2022 tutorial
   uses texture coordinates (inference from comparing the two).
 - **Directions.**
   1. Keep the pyramid, fix the comment, measure on the M5; a single-pass downsample needs write-only
-     `rgba16float` storage, core in WebGPU [WebGPU CR 2026](record-sources.md#webgpu-cr-2026), but a compute
+     `rgba16float` storage, core in WebGPU [WebGPU CR 2026](record-sources-m-z.md#webgpu-cr-2026), but a compute
      bloom was slower on a tile-based GPU.
   2. Weight the levels as a sum of Gaussians toward a measured spread function; energy stays if the
      weights sum to 1; no diffraction spikes.

@@ -77,6 +77,8 @@
   - [Tone Mapping and the Display](rendering/record-display.md)
   - [The Architecture as a Whole](rendering/record-architecture.md)
   - [Sources](rendering/record-sources.md)
+  - [Sources M to Z](rendering/record-sources-m-z.md)
+  - [Sources Not Read](rendering/record-unread.md)
 
 ---
 

@@ -72,14 +72,14 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
   `RenderConfig::default()` sets ACES.
 - The uniform says modes "0-4", but AgX is 5; `gamma` is never read (`shaders/tonemapping.wgsl:16-29`).
 - The shader says the ACES fit "Provides excellent color preservation" (`shaders/tonemapping.wgsl:123-124`);
-  its author writes that it "over saturates brights" [Narkowicz 2016](record-sources.md#narkowicz2016).
+  its author writes that it "over saturates brights" [Narkowicz 2016](record-sources-m-z.md#narkowicz2016).
 
 ### Research
 
-- **Technique and its age.** `L/(1+L)` and its extended form [Reinhard 2002](record-sources.md#reinhard2002);
+- **Technique and its age.** `L/(1+L)` and its extended form [Reinhard 2002](record-sources-m-z.md#reinhard2002);
   the Hable curve with the engine's constants [Hable 2010](record-sources.md#hable2010); the ACES
   fit, a luminance-only per-channel fit with "max fit error of 0.0138"
-  [Narkowicz 2016](record-sources.md#narkowicz2016); AgX [Sobotka 2022](record-sources.md#sobotka2022).
+  [Narkowicz 2016](record-sources-m-z.md#narkowicz2016); AgX [Sobotka 2022](record-sources-m-z.md#sobotka2022).
   The engine's AgX range spans 16.5 stops, as stated for a widely used AgX variant
   [Chow 2022](record-sources.md#chow2022) (inference: same line). The source the code names for the
   AgX polynomial could not be read.
@@ -87,13 +87,13 @@ table 0.33 / 0.31 ms (`devlog/measurements/2026-12-rtx-2080-super/README.md:169`
   space with chroma and gamut compression, its curve set by the peak luminance
   [ASWF 2025](record-sources.md#aswf2025), [ASWF 2026a](record-sources.md#aswf2026a),
   [ASWF 2026b](record-sources.md#aswf2026b); OCIO 2.4 has it as a "Preview Release"
-  [OpenColorIO 2024](record-sources.md#opencolorio2024). Khronos PBR Neutral keeps base colours, less an
+  [OpenColorIO 2024](record-sources-m-z.md#opencolorio2024). Khronos PBR Neutral keeps base colours, less an
   offset of 0.04, for 0.08 ≤ R,G,B ≤ 0.8 without hue shift and "only supports output to sRGB"
   [Khronos 2026](record-sources.md#khronos2026), [Lalish 2026](record-sources.md#lalish2026). A 48³
-  LUT is "intentionally boring" [Stachowiak 2023](record-sources.md#stachowiak2023-tony-mc-mapface). Curves take the
+  LUT is "intentionally boring" [Stachowiak 2023](record-sources-m-z.md#stachowiak2023-tony-mc-mapface). Curves take the
   display peak as a parameter [Lottes 2016](record-sources.md#lottes2016), one for SDR, HDR and EDR
-  without changing dark-to-mid values [Pestaluky 2025](record-sources.md#pestaluky2025). A shipped
-  game, as described in [Yasutomi 2025](record-sources.md#yasutomi2025), maps the colour volume in a
+  without changing dark-to-mid values [Pestaluky 2025](record-sources-m-z.md#pestaluky2025). A shipped
+  game, as described in [Yasutomi 2025](record-sources-m-z.md#yasutomi2025), maps the colour volume in a
   uniform colour space for peaks from 357 to 5,436 nits and bakes it into a 32-entry LUT indexed by
   `pow(x, 4)`; with correct exposure the curves compared show "few noticeable differences"; ACES 1.3
   puts mid-grey at 10 nits and ACES 2.0 at 10–15, against 18 for other operators.
@@ -166,15 +166,15 @@ No measurement was found.
   measured at 1920×1080 on a GTX 1070, was 36.75, 36.86 and 36.67 dB against 35.28 without
   [Intel 2018](record-sources.md#intel2018). SMAA adds
   diagonal patterns and temporal modes [Jimenez 2012](record-sources.md#jimenez2012). Inside TAA, a
-  morphological pass can treat pixels with little history [Yang 2020](record-sources.md#yang2020).
-  WebGPU allows MSAA counts of 1 or 4 [WebGPU ED 2026](record-sources.md#webgpu-ed-2026).
+  morphological pass can treat pixels with little history [Yang 2020](record-sources-m-z.md#yang2020).
+  WebGPU allows MSAA counts of 1 or 4 [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026).
 - **Gap to 2027–2030.** A cheap spatial mode stays useful for 2D, fixed views and weak GPUs
   (inference); the engine's lacks the edge search of its named source.
 - **Directions.**
   1. Match the source: edge-end search, perceptual input through a non-sRGB view or an encode in
      the tone map, a measured cost; core WebGPU suffices.
   2. CMAA2: higher PSNR at similar cost; storage writes to `bgra8unorm` need an optional WebGPU
-     feature [WebGPU ED 2026](record-sources.md#webgpu-ed-2026), and Intel has discontinued it
+     feature [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026), and Intel has discontinued it
      [Intel 2026](record-sources.md#intel2026-cmaa2).
   3. SMAA 1x as a quality option, about 2–3× the cost of FXAA [Intel 2018](record-sources.md#intel2018).
   4. MSAA ×4 plus a morphological pass for forward content.
@@ -216,7 +216,7 @@ output.
 ### Known limits
 
 If a platform offered no `Bgra8UnormSrgb` and listed `Rgba16Float` first, `Auto` would give linear
-scRGB [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026) while the tone map encodes sRGB for a format
+scRGB [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026) while the tone map encodes sRGB for a format
 without the suffix (`pass/tonemap_pass.rs:99-103`): too bright (inference; not seen on a device).
 
 ### Research
@@ -228,13 +228,13 @@ without the suffix (`pass/tonemap_pass.rs:99-103`): too bright (inference; not s
 - **State of the art.**
   - Windows: FP16 scRGB, (1,1,1) = 80 nits, "the only option that works for all types of Advanced
     Color displays", or 10-bit HDR10; SDR content is scaled by `SdrWhiteLevelInNits / 80`, and
-    display changes are handled at run time [Microsoft 2026](record-sources.md#microsoft2026).
+    display changes are handled at run time [Microsoft 2026](record-sources-m-z.md#microsoft2026).
   - Apple: `RGBA16Float` in extended linear sRGB, 1.0 = SDR white, with a headroom
     (`maximumExtendedDynamicRangeColorComponentValue`) read every frame; PQ with `bgr10a2Unorm`
     [Apple 2026](record-sources.md#apple2026).
   - wgpu 30.0.0 (2026-07-01) added `SurfaceConfiguration::color_space`, colour spaces per format and
     `Surface::display_hdr_info`; `Auto` stays "never a wide-gamut or HDR color space"
-    [wgpu changelog 2026](record-sources.md#wgpu-changelog-2026). By backend, from the same entry:
+    [wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026). By backend, from the same entry:
 
     | Colour space | Vulkan | DX12 | Metal | WebGPU | GLES |
     |---|---|---|---|---|---|
@@ -246,11 +246,11 @@ without the suffix (`pass/tonemap_pass.rs:99-103`): too bright (inference; not s
 
     ¹ "Vulkan support for extended color spaces depends on the driver/platform."
   - Web: the canvas has `colorSpace` and `toneMapping` and accepts `rgba16float`
-    [WebGPU CR 2026](record-sources.md#webgpu-cr-2026); mode "extended" shows values above 1 up to the display's
-    headroom [WHATWG 2026](record-sources.md#whatwg2026). Browser data lists `toneMapping` in full
-    for Chrome 144, not for Firefox or Safari [MDN 2026](record-sources.md#mdn2026). There is no PQ
+    [WebGPU CR 2026](record-sources-m-z.md#webgpu-cr-2026); mode "extended" shows values above 1 up to the display's
+    headroom [WHATWG 2026](record-sources-m-z.md#whatwg2026). Browser data lists `toneMapping` in full
+    for Chrome 144, not for Firefox or Safari [MDN 2026](record-sources-m-z.md#mdn2026). There is no PQ
     canvas; wgpu 31.0.1 maps `ExtendedSrgb` to an extended fp16 canvas and reports scRGB and PQ as
-    not representable [wgpu source 2026](record-sources.md#wgpu-surface-source-2026).
+    not representable [wgpu source 2026](record-sources-m-z.md#wgpu-surface-source-2026).
 - **Gap to 2027–2030.** System guidance, ACES 2.0 and the 2025 game talk treat SDR as one case of a
   display transform with the peak as a parameter, and wgpu offers HDR surfaces since 30.0.0; the
   engine is SDR only (inference).

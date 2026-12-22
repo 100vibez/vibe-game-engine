@@ -138,11 +138,11 @@ has no air and no sun disc (`crates/vibe-engine/src/render/state/sky.rs:164-178`
   No successor was found in 2022-2026 venues, and the Advances programmes of 2022-2026 hold no
   sky-atmosphere talk ([Advances course pages](record-sources.md#advances-course-pages)). Mie theory gives the medium's phase
   functions and coefficients at unchanged run-time cost, so far on the 2008 model
-  ([Schneegans 2024](record-sources.md#schneegans2024)). A wide-spectrum fitted sky takes 550 MB at
-  ground level, an offline reference (inference) ([Vévoda 2022](record-sources.md#vevoda2022)).
+  ([Schneegans 2024](record-sources-m-z.md#schneegans2024)). A wide-spectrum fitted sky takes 550 MB at
+  ground level, an offline reference (inference) ([Vévoda 2022](record-sources-m-z.md#vevoda2022)).
   Clouds blended with the atmosphere's colour cost about 2 to 4 ms per frame in a production cloud
-  system ([Schneider 2022](record-sources.md#schneider2022),
-  [Schneider 2023](record-sources.md#schneider2023)). Table updates spread over 19 frames cost
+  system ([Schneider 2022](record-sources-m-z.md#schneider2022),
+  [Schneider 2023](record-sources-m-z.md#schneider2023)). Table updates spread over 19 frames cost
   0.22 ms per frame against 3.50 ms in one, with "a little bit of latency"
   ([Hillaire 2016](record-sources.md#hillaire2016)).
 - **Gap to 2027–2030.** A moving sun costs about 8.5 ms more per frame on the M5 (`ADR-0074:81`)
@@ -158,7 +158,7 @@ has no air and no sun disc (`crates/vibe-engine/src/render/state/sky.rs:164-178`
   2. Cached tables, updates spread over frames ([Hillaire 2016](record-sources.md#hillaire2016)).
      Risk: the sky lags the sun, the reason [Hillaire 2020](record-sources.md#hillaire2020) gives
      against it.
-  3. A medium from Mie theory, made offline ([Schneegans 2024](record-sources.md#schneegans2024),
+  3. A medium from Mie theory, made offline ([Schneegans 2024](record-sources-m-z.md#schneegans2024),
      [Jendersie 2023](record-sources.md#jendersie2023)). Risk: the isotropic assumption after the
      second order may fail for strongly forward media.
   4. Any altitude, parameterised by camera height. Risk: the REQ-RND-054 tests assume 10 m.
@@ -230,9 +230,9 @@ finder can miss a dim second disc below half the peak (`ADR-0144:113-114`).
   absolute only against a calibration luminaire, stored in Radiance's shared-exponent format
   ([Debevec 1997](record-sources.md#debevec1997), sections 2.2.1, 2.5); such maps light synthetic
   objects ([Debevec 1998](record-sources.md#debevec1998)). RGBE comes from Radiance, begun in 1985:
-  about 1 % steps over 76 orders of magnitude ([Ward n.d.](record-sources.md#wardnd)). The sun is
+  about 1 % steps over 76 orders of magnitude ([Ward n.d.](record-sources-m-z.md#wardnd)). The sun is
   17 stops above the sky; pixels above a threshold became a 0.53° directional light at their
-  weighted centroid with their total energy ([Stumpfel 2004](record-sources.md#stumpfel2004),
+  weighted centroid with their total energy ([Stumpfel 2004](record-sources-m-z.md#stumpfel2004),
   sections 1, 5), the rule ADR-0144 uses for the direction (inference). REQ-RND-049 is the lux-meter
   calibration of [Lagarde 2016](record-sources.md#lagarde2016) (eq. 5-7), with the sun clipped
   (inference).
@@ -245,18 +245,18 @@ finder can miss a dim second disc below half the peak (`ADR-0144:113-114`).
   ([Lagarde 2016](record-sources.md#lagarde2016), sections 5.8.3-6.3). Several bright sources are
   cut out as connected components, one light each
   ([Dastjerdi 2023](record-sources.md#dastjerdi2023), section 4.2). Learned skies are 128² to 256²
-  ([Valença 2023](record-sources.md#valenca2023), section 3.3;
-  [Mirbauer 2024](record-sources.md#mirbauer2024), section 6); trained on clipped captures they need
+  ([Valença 2023](record-sources-m-z.md#valenca2023), section 3.3;
+  [Mirbauer 2024](record-sources-m-z.md#mirbauer2024), section 6); trained on clipped captures they need
   an added sun (Mirbauer, section 6); a sun estimated from photos is off by 23.7° on average
   ([Liang 2025](record-sources.md#liang2025), Table 2). BC6H holds 4×4 half-float RGB texels in 16
-  bytes, cubes included ([Microsoft n.d.](record-sources.md#microsoftnd)); an 8-bit-per-pixel ASTC
+  bytes, cubes included ([Microsoft n.d.](record-sources-m-z.md#microsoftnd)); an 8-bit-per-pixel ASTC
   HDR subset transcodes to it losing "a fraction of a dB PSNR"
   ([Binomial 2026](record-sources.md#binomial2026)).
 - **Gap to 2027–2030.** A picture in cd/m² keeps at most 65504 of a sun of about 1.6·10⁹, and the
   picture's sun casts no shadow unless a light is added by hand; the practice above derives that
   light from the picture (inference). The picture and cube are Rgba16Float, eight times BC6H
   (inference). Learned skies are not needed: they reach 256² against 12k × 24k captures
-  ([Valença 2023](record-sources.md#valenca2023), section 5) (inference).
+  ([Valença 2023](record-sources-m-z.md#valenca2023), section 5) (inference).
 - **Directions.** (1) On load, before the clamp, turn the texels above the limit into a shadowed
   directional light: direction from ADR-0144, illuminance from their energy or eq. 10 of
   [Lagarde 2016](record-sources.md#lagarde2016); prerequisites a rule for `Ambiguous` and the f32
@@ -264,8 +264,8 @@ finder can miss a dim second disc below half the peak (`ADR-0144:113-114`).
   peak fits in half floats and apply the calibration as a shader multiplier (Lagarde 2016, section
   5.8.3). (3) BC6H for picture and cube: `texture-compression-bc` is optional (desktop, Apple9), the
   web's ASTC formats are LDR only and ASTC HDR is native-only in wgpu
-  ([WebGPU ED 2026](record-sources.md#webgpu-ed-2026),
-  [wgpu features.rs 2026](record-sources.md#wgpu-types-features-rs-2026)); needs an offline encoder
+  ([WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026),
+  [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026)); needs an offline encoder
   and an Rgba16Float fallback; risk: cubes are filtered at run time today (inference). (4) One light
   per bright component instead of `Ambiguous` ([Dastjerdi 2023](record-sources.md#dastjerdi2023));
   risk the cost of more shadowed lights (inference). The maintainer decides.
@@ -320,29 +320,29 @@ Occlusion maps and SSAO dim this light; shadow maps do not (`docs/rendering/ibl.
   ([Karis 2013](record-sources.md#karis2013-course-notes)). The repo also cites Křivánek and Colbert 2008
   (`shaders/cube_filter.wgsl:5-8`), not read for this record.
 - **State of the art.** A two-pass filter with precomputed sample tables filters a 128² cube in 0.16
-  to 0.73 ms on a GTX 980 ([Manson 2016](record-sources.md#manson2016)); no 2022-2026 replacement was
+  to 0.73 ms on a GTX 980 ([Manson 2016](record-sources-m-z.md#manson2016)); no 2022-2026 replacement was
   found. Nine SH coefficients hold irradiance with average error under 3 %, at most 9 %
-  ([Ramamoorthi 2001](record-sources.md#ramamoorthi2001)); ZH3 has over 17 % less error than linear
-  SH ([Roughton 2024a](record-sources.md#roughton2024a)). Cone occlusion from AO applied to the SH
+  ([Ramamoorthi 2001](record-sources-m-z.md#ramamoorthi2001)); ZH3 has over 17 % less error than linear
+  SH ([Roughton 2024a](record-sources-m-z.md#roughton2024a)). Cone occlusion from AO applied to the SH
   stops sky light leaking behind normal-mapped surfaces in a shipped game, as described in
-  [Roughton 2024b](record-sources.md#roughton2024b). Multiple-scattering energy comes back from the
+  [Roughton 2024b](record-sources-m-z.md#roughton2024b). Multiple-scattering energy comes back from the
   same BRDF table at little cost ([Fdez-Agüera 2019](record-sources.md#fdezaguera2019)); anisotropic
   IBL costs about 50 % more ([Cocco 2024](record-sources.md#cocco2024)).
 - **Gap to 2027–2030.** Sky light that follows a moving sun within a few frames; no
   multiple-scattering compensation; no sky occlusion beyond SSAO and occlusion maps (inference).
 - **Directions.**
   1. A cheap light update apart from the sky redraw: the filter of
-     [Manson 2016](record-sources.md#manson2016) or work spread over frames, with SH irradiance from
-     a GPU reduction ([Ramamoorthi 2001](record-sources.md#ramamoorthi2001)). Risk: 9 % worst case
+     [Manson 2016](record-sources-m-z.md#manson2016) or work spread over frames, with SH irradiance from
+     a GPU reduction ([Ramamoorthi 2001](record-sources-m-z.md#ramamoorthi2001)). Risk: 9 % worst case
      under a strong sun.
   2. Multiple-scattering compensation ([Fdez-Agüera 2019](record-sources.md#fdezaguera2019)). Risk:
      rough metals change; the two GPU tests above need new references on purpose.
-  3. Sky occlusion: cones from SSAO ([Roughton 2024b](record-sources.md#roughton2024b)), and
+  3. Sky occlusion: cones from SSAO ([Roughton 2024b](record-sources-m-z.md#roughton2024b)), and
      ray-queried visibility on native back ends. Ray queries are experimental and native-only in
      wgpu; the changelog records Metal support from v29.0.0, the feature's documentation lists
-     Vulkan only ([wgpu changelog 2026](record-sources.md#wgpu-changelog-2026),
-     [wgpu features.rs 2026](record-sources.md#wgpu-types-features-rs-2026)); WebGPU lists no ray-tracing feature
-     ([WebGPU ED 2026](record-sources.md#webgpu-ed-2026)). Not tested on the M5.
+     Vulkan only ([wgpu changelog 2026](record-sources-m-z.md#wgpu-changelog-2026),
+     [wgpu features.rs 2026](record-sources-m-z.md#wgpu-types-features-rs-2026)); WebGPU lists no ray-tracing feature
+     ([WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026)). Not tested on the M5.
 
   The maintainer decides.
 

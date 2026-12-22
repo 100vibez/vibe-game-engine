@@ -110,24 +110,24 @@ determined.
 ### Research
 
 - **Technique and its age.** Objects sorted back to front and composited with OVER, from Porter and
-  Duff (1984) as cited in [McGuire 2013](record-sources.md#mcguire2013) §1 (the 1984 paper was not
+  Duff (1984) as cited in [McGuire 2013](record-sources-m-z.md#mcguire2013) §1 (the 1984 paper was not
   read; the repository names no origin). Sorting primitives without splitting them "is itself not
   correct in all cases" (§3.4). ADR-0154's three draws match
-  [McGuire 2016](record-sources.md#mcguire2016), footnote 1: sorted coloured transmission needs
+  [McGuire 2016](record-sources-m-z.md#mcguire2016), footnote 1: sorted coloured transmission needs
   "modulate then add", and one pass works only "for monochrome transmission or on hardware with
   programmable blending".
 - **State of the art.**
   - *Blended OIT, one geometry pass.* Weighted blended OIT
-    ([McGuire 2013](record-sources.md#mcguire2013)) needs "3 to 5 additional scalars", saturates
+    ([McGuire 2013](record-sources-m-z.md#mcguire2013)) needs "3 to 5 additional scalars", saturates
     after "about 20 layers close to the camera" in 16-bit float, and is "not translation-invariant
     along the depth axis" (§2, §3.4, §3.4.1). The phenomenological model
-    ([McGuire 2016](record-sources.md#mcguire2016)) adds RGB transmission, diffusion and a
+    ([McGuire 2016](record-sources-m-z.md#mcguire2016)) adds RGB transmission, diffusion and a
     refraction offset at 112 bits per pixel, against 256 for a 4-layer k-buffer (§3, §7.1). DFAOIT
-    ([Tsopouridis 2024](record-sources.md#tsopouridis2024)) predicts the colour with a small network
+    ([Tsopouridis 2024](record-sources-m-z.md#tsopouridis2024)) predicts the colour with a small network
     in shaders: 1.7 ms against 1.6 ms for weighted blending on an RTX 2080 Super at 1920×1080, depth
     complexity 24 (Table 2).
   - *Transmittance functions, two passes.* Moment-based OIT
-    ([Münstermann 2018](record-sources.md#munstermann2018)) is "completely order-independent" but
+    ([Münstermann 2018](record-sources-m-z.md#munstermann2018)) is "completely order-independent" but
     blurs intersections. On a GTX 1080 Ti at 1920×1080 it adds 1.6 / 3.1 ms with 6 moments, against
     0.10 / 0.16 ms for weighted blending and 2.8 / 5.3 ms for 4-layer multi-layer blending (Table
     1). Wavelet transparency ([Aizenshtein 2022](record-sources.md#aizenshtein2022)) is
@@ -141,10 +141,10 @@ determined.
     took ~530 to ~754 MB and more than 2.5× the time.
   - *Older lines.* Stochastic transparency needs "64 samples" as a minimum
     ([Enderton 2010](record-sources.md#enderton2010) §6); hashed alpha adds "0.1 to 0.3 ms per
-    frame" on a GTX 1080 ([Wyman 2017](record-sources.md#wyman2017) §7); per-pixel linked lists are
-    exact but need a node buffer sized in advance ([Yang 2010](record-sources.md#yang2010) §3).
+    frame" on a GTX 1080 ([Wyman 2017](record-sources-m-z.md#wyman2017) §7); per-pixel linked lists are
+    exact but need a node buffer sized in advance ([Yang 2010](record-sources-m-z.md#yang2010) §3).
     k-buffers need raster-ordered views, which neither wgpu nor WebGPU has
-    ([wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026), [WebGPU ED 2026](record-sources.md#webgpu-ed-2026); inference
+    ([wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026), [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026); inference
     from the absence). A visibility buffer still draws transparency "separately"
     ([Burns 2013](record-sources.md#burns2013) §1). Rough refraction
     ([de Rousiers 2011](record-sources.md#derousiers2011)) runs at ~140 Hz at 512×512 on a GTX 260
@@ -153,7 +153,7 @@ determined.
   transmission at about 1.05× ([Drobot 2025](record-sources.md#drobot2025)), where the engine pays
   three draws. Shadows from transparent casters, which moment OIT (§6), the phenomenological model
   (§7.1) and the voxel method treat as the same problem. Approximate refraction and frosting, as in
-  [McGuire 2016](record-sources.md#mcguire2016) §3; path-traced glass stays out of budget at 15 or
+  [McGuire 2016](record-sources-m-z.md#mcguire2016) §3; path-traced glass stays out of budget at 15 or
   more rays per pixel for a wine bottle ([Aizenshtein 2022](record-sources.md#aizenshtein2022)
   §1.1). Transparent motion weighted by transmittance, for TAA
   ([Drobot 2025](record-sources.md#drobot2025)). No source read settles whether ray-traced
@@ -161,19 +161,19 @@ determined.
 - **Directions.**
   1. *Keep sorting; draw coloured glass once with dual-source blending* (`src·1 + dst·src1`), the
      option ADR-0154 set aside. Needs `"dual-source-blending"` in WebGPU and `DUAL_SOURCE_BLENDING`
-     in wgpu ([wgpu docs.rs 2026](record-sources.md#wgpu-features-docs-2026), [WebGPU ED 2026](record-sources.md#webgpu-ed-2026);
+     in wgpu ([wgpu docs.rs 2026](record-sources-m-z.md#wgpu-features-docs-2026), [WebGPU ED 2026](record-sources-m-z.md#webgpu-ed-2026);
      see [the API table](record-architecture.md#api-features-in-wgpu-and-webgpu)). It "doesn't
      support multiple render targets", a conflict for a pass that also writes motion (inference). It
      fixes cost, not order (inference).
   2. *Weighted blended OIT for particles and effects; glass stays sorted.* Two colour targets with a
      blend each, core WebGPU; 0.10 to 0.46 ms above. Risk: weights tuned to the depth range
-     ([McGuire 2013](record-sources.md#mcguire2013) §3.4.1).
+     ([McGuire 2013](record-sources-m-z.md#mcguire2013) §3.4.1).
   3. *Two-pass transmittance OIT: moments, wavelets or a froxel volume.* The voxel method's 32-bit
      texture atomics are native only in wgpu, so WebGPU would emulate them with a storage buffer
      (inference). It gives a place for coloured shadows, refraction offsets and transparent motion.
      Risks: two geometry passes, blurred intersections, depth-slice precision.
   4. *Exact per-pixel lists as a reference mode.* Storage-buffer atomics only; memory is unbounded
-     ([Yang 2010](record-sources.md#yang2010) §3). Ray-traced refraction would need ray queries;
+     ([Yang 2010](record-sources-m-z.md#yang2010) §3). Ray-traced refraction would need ray queries;
      their state per backend is in
      [the API table](record-architecture.md#api-features-in-wgpu-and-webgpu).
 
