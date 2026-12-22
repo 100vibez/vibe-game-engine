@@ -73,12 +73,10 @@ impl RenderContext {
         // SAFETY: The surface must not outlive the window. In our case, the RenderContext
         // is designed to be stored in the ECS World and will be dropped when the window closes.
         let surface = unsafe {
-            instance.create_surface_unsafe(
-                wgpu::SurfaceTargetUnsafe::from_display_and_window(window, window)
-                    .map_err(|_| RenderError::CreateSurfaceError)?,
-            )
-        }
-        .map_err(|_| RenderError::CreateSurfaceError)?;
+            instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::from_display_and_window(
+                window, window,
+            )?)
+        }?;
 
         // Request an adapter with high performance preference
         let adapter = instance
@@ -88,8 +86,7 @@ impl RenderContext {
                 force_fallback_adapter: false,
                 apply_limit_buckets: false,
             })
-            .await
-            .map_err(|_| RenderError::RequestAdapterError)?;
+            .await?;
 
         let (device, queue) = Self::request_device(&adapter).await?;
 
@@ -148,8 +145,7 @@ impl RenderContext {
                 force_fallback_adapter: false,
                 apply_limit_buckets: false,
             })
-            .await
-            .map_err(|_| RenderError::RequestAdapterError)?;
+            .await?;
         let (device, queue) = Self::request_device(&adapter).await?;
         let gpu = (instance, adapter, device, queue);
         Ok(Self::on_device(

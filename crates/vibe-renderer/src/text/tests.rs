@@ -22,7 +22,7 @@ fn gpu() -> Option<Gpu> {
     let context = match pollster::block_on(RenderContext::new_headless(SIZE, SIZE)) {
         Ok(context) => context,
         Err(error) => {
-            let is_missing = matches!(error, RenderError::RequestAdapterError);
+            let is_missing = matches!(error, RenderError::RequestAdapterError(_));
             let is_required = std::env::var_os("VIBE_REQUIRE_GPU").is_some();
             assert!(is_missing && !is_required, "no GPU for the test: {error}");
             eprintln!("skipped: {error}");

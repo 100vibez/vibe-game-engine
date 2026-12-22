@@ -17,6 +17,8 @@ use crate::editor_channel::{frame_view, PlayInEditor, FRAME_FORMAT};
 use super::extraction::{extract_scene_data, ExtractedSceneData};
 use super::state::RenderState;
 
+mod startup;
+pub(crate) use startup::GraphicsFailure;
 mod surface_watch;
 use surface_watch::{Action, SurfaceWatch};
 
@@ -29,7 +31,8 @@ const HIDDEN_FRAME: std::time::Duration = std::time::Duration::from_millis(10);
 /// draws into the window, or, for a game that the editor plays in its Viewport, into the
 /// frames that it hands to the editor (REQ-CORE-019).
 pub fn setup_renderer(app: &mut crate::core::App) {
-    let mut render_initialized = false;
+    let mut startup = startup::Startup::default();
+    app.insert_resource(startup::GraphicsFailure::default());
     let mut surface_watch = SurfaceWatch::default();
     if let Some(request) = RenderCaptureRequest::from_env() {
         app.insert_resource(request);
@@ -37,8 +40,7 @@ pub fn setup_renderer(app: &mut crate::core::App) {
 
     app.add_system_in(Phase::Draw, move |world: &mut World| {
         // Initialize renderer on first frame
-        if !render_initialized {
-            render_initialized = start_renderer(world);
+        if !startup.ready(world, start_renderer) {
             return;
         }
         resize_if_asked(world);
@@ -47,8 +49,8 @@ pub fn setup_renderer(app: &mut crate::core::App) {
 }
 
 /// Makes the renderer, for the window or for the editor's frames, once there is one of them.
-/// Returns whether it was made.
-fn start_renderer(world: &mut World) -> bool {
+/// A missing target leaves startup pending until another frame.
+fn start_renderer(world: &mut World) -> Result<bool, String> {
     let config = world
         .get_resource::<RenderConfigResource>()
         .cloned()
@@ -57,46 +59,41 @@ fn start_renderer(world: &mut World) -> bool {
         .get_resource::<TextureSettings>()
         .cloned()
         .unwrap_or_default();
-    let made = if let Some(window_handle) = world.get_resource::<WindowHandle>() {
-        let vsync = world
-            .get_resource::<vibe_core::WindowConfig>()
-            .is_none_or(|window| window.vsync);
-        RenderState::new(window_handle.window(), config.0, &textures).map(|mut state| {
-            state.context.set_vsync(vsync);
-            state
-        })
-    } else if let Some(size) = world
+    let mut context = if let Some(window) = world.get_resource::<WindowHandle>() {
+        let size = window.window().inner_size();
+        if size.width == 0 || size.height == 0 {
+            return Ok(false);
+        }
+        let context = pollster::block_on(vibe_renderer::RenderContext::new(window.window()));
+        match context {
+            Err(vibe_renderer::RenderError::WindowHandle(wgpu::rwh::HandleError::Unavailable)) => {
+                return Ok(false);
+            }
+            result => result.map_err(|error| error.to_string())?,
+        }
+    } else if let Some((w, h)) = world
         .get_resource::<PlayInEditor>()
         .and_then(PlayInEditor::size)
     {
-        state_without_window(size, config.0, &textures)
+        if w == 0 || h == 0 {
+            return Ok(false);
+        }
+        let mut ctx = pollster::block_on(vibe_renderer::RenderContext::new_headless(w, h))
+            .map_err(|error| error.to_string())?;
+        ctx.surface_config.format = FRAME_FORMAT;
+        ctx
     } else {
-        return false;
+        return Ok(false);
     };
-    match made {
-        Ok(state) => {
-            world.insert_resource(state);
-            log::info!("RenderGraph-based renderer initialized");
-            true
-        }
-        Err(e) => {
-            log::error!("Failed to initialize renderer: {}", e);
-            false
-        }
+    if context.surface.is_some() {
+        let vsync = world
+            .get_resource::<vibe_core::WindowConfig>()
+            .is_none_or(|w| w.vsync);
+        context.set_vsync(vsync);
     }
-}
-
-/// A render state without a window, that draws pictures of the size `size` in the format of
-/// the editor's frames.
-fn state_without_window(
-    (width, height): (u32, u32),
-    config: vibe_renderer::RenderConfig,
-    textures: &TextureSettings,
-) -> Result<RenderState, String> {
-    let context = pollster::block_on(vibe_renderer::RenderContext::new_headless(width, height));
-    let mut context = context.map_err(|e| format!("Failed to create render context: {e}"))?;
-    context.surface_config.format = FRAME_FORMAT;
-    RenderState::from_context(context, config, textures)
+    world.insert_resource(RenderState::from_context(context, config.0, &textures)?);
+    log::info!("RenderGraph-based renderer initialized");
+    Ok(true)
 }
 
 /// Follows a new size of the window, or of the editor's Viewport.
