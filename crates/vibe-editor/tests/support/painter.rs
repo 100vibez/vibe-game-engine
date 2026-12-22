@@ -69,6 +69,7 @@ impl PainterRenderer {
         );
         let mut target = ViewportTarget::new(gpu, &mut self.painter).expect("the renderer");
         target.render(&mut self.painter, shell);
+        target.frame_submitted(&mut self.painter);
         let [width, height] = target.size();
         RgbaImage::from_raw(width, height, target.read_rgba()).expect("a picture of the size")
     }

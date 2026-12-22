@@ -36,6 +36,8 @@ pub struct ViewportTarget {
     adapter: String,
     /// The texture of the newest frame of a game in the Viewport, as egui shows it.
     game: Option<GameFrame>,
+    /// A frame of the interface may still contain shapes naming these textures.
+    retired_game: Vec<GameFrame>,
     /// The GPU, as the channel to a game names it, for frames that the game shares with it.
     frame_gpu: FrameGpu,
 }
@@ -104,6 +106,7 @@ impl ViewportTarget {
             texture_id,
             adapter,
             game: None,
+            retired_game: Vec::new(),
             frame_gpu,
         })
     }
@@ -125,10 +128,10 @@ impl ViewportTarget {
             self.show_game(painter, shell);
             return false;
         }
-        // The last game image can own shared GPU memory, including an IOSurface.
-        // Previous paint submissions keep it alive until the GPU no longer reads it.
+        // The interface may already have laid out the game's last picture before Stop.
+        // Keep its texture and binding until those shapes have been submitted to the GPU.
         if let Some(game) = self.game.take() {
-            painter.free_texture(game.id);
+            self.retired_game.push(game);
             shell.viewport.game_texture = None;
         }
         self.follow_size(painter, shell.viewport.size_px);
@@ -157,6 +160,14 @@ impl ViewportTarget {
         // probes of bounced light, are drawn until they are done (REQ-EDITOR-095). The
         // markers are drawn again when what hides them is known.
         first || news || markers || !self.scene.is_settled()
+    }
+
+    /// Releases the retired game pictures after submission of the interface frame that may
+    /// still name their texture IDs. Submitted GPU work holds any resources it still reads.
+    pub fn frame_submitted(&mut self, painter: &mut EguiPainter) {
+        for game in self.retired_game.drain(..) {
+            painter.free_texture(game.id);
+        }
     }
 
     /// Shows the next frame of the game in the Viewport, when one waits: the game draws

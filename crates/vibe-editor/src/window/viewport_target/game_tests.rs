@@ -28,21 +28,38 @@ fn req_editor_291_viewport_target_drops_game_texture_and_binding_when_play_ends(
     shell.viewport.size_px = [64, 64];
     let id = register_game_frame(&device, &mut painter, &mut target, &mut shell);
     assert!(painter.contains_texture(id));
+    // Layout already named this ID before Play ended.
+    let shapes = last_game_shapes(id);
     target.render(&mut painter, &mut shell);
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("GPU finishes");
     assert!(
-        target.game.is_none(),
+        shell.viewport.game_texture.is_none(),
+        "the pane no longer names the game texture"
+    );
+    assert!(target.game.is_none(), "no current game frame");
+    assert_eq!(
+        target.retired_game.len(),
+        1,
+        "retain the texture through submission"
+    );
+    assert!(
+        painter.contains_texture(id),
+        "the binding is live until egui submission"
+    );
+    submit_shapes(&target, &mut painter, &shapes);
+    target.frame_submitted(&mut painter);
+    assert!(
+        target.retired_game.is_empty(),
         "the window released its last game texture"
     );
     assert!(
         !painter.contains_texture(id),
         "the painter released the binding"
     );
-    assert!(
-        shell.viewport.game_texture.is_none(),
-        "the pane no longer names the game texture"
+    let pixel = target.read_rgba();
+    assert_eq!(
+        &pixel[..4],
+        &[255, 0, 0, 255],
+        "the last laid-out game shape was painted"
     );
     eprintln!("ViewportTarget texture and binding lifetime exercised");
 }
@@ -64,10 +81,21 @@ fn register_game_frame(
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: COLOR_FORMAT,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[SHOWN_FORMAT],
         texture_binding_view_dimension: None,
     });
+    let pixels = [255, 0, 0, 255].repeat(64 * 64);
+    target.queue.write_texture(
+        texture.as_image_copy(),
+        &pixels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(256),
+            rows_per_image: None,
+        },
+        texture.size(),
+    );
     let view = texture.create_view(&wgpu::TextureViewDescriptor {
         format: Some(SHOWN_FORMAT),
         ..Default::default()
@@ -77,4 +105,55 @@ fn register_game_frame(
     shell.viewport.game_texture = Some(id);
     drop(view);
     id
+}
+
+fn last_game_shapes(id: egui::TextureId) -> [egui::ClippedPrimitive; 1] {
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(64.0, 64.0));
+    let mut mesh = egui::Mesh::with_texture(id);
+    mesh.add_rect_with_uv(
+        rect,
+        egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+        egui::Color32::WHITE,
+    );
+    [egui::ClippedPrimitive {
+        clip_rect: rect,
+        primitive: egui::epaint::Primitive::Mesh(mesh),
+    }]
+}
+
+fn submit_shapes(
+    target: &ViewportTarget,
+    painter: &mut EguiPainter,
+    shapes: &[egui::ClippedPrimitive],
+) {
+    let screen = crate::window::Screen {
+        size_in_pixels: [64, 64],
+        pixels_per_point: 1.0,
+    };
+    painter.prepare(&target.device, &target.queue, shapes, &screen);
+    let mut encoder = target.device.create_command_encoder(&Default::default());
+    let output = target
+        .textures
+        .color
+        .create_view(&wgpu::TextureViewDescriptor {
+            format: Some(SHOWN_FORMAT),
+            usage: Some(wgpu::TextureUsages::RENDER_ATTACHMENT),
+            ..Default::default()
+        });
+    {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &output,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        painter.paint(&mut pass, shapes, &screen);
+    }
+    target.queue.submit([encoder.finish()]);
 }

@@ -290,6 +290,7 @@ impl Gpu {
         for id in output.textures_delta.free.drain() {
             self.painter.free_texture(id);
         }
+        self.viewport.frame_submitted(&mut self.painter);
         if has_news {
             return Some(Duration::ZERO);
         }

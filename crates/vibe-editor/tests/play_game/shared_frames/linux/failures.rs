@@ -223,6 +223,8 @@ fn req_editor_291_viewport_target_releases_last_game_after_stop_and_crash() {
         }
         wait_until(&mut shell.session, |s, _| !s.game_running());
         target.render(&mut painter, &mut shell);
+        queue.submit([]);
+        target.frame_submitted(&mut painter);
         device
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("GPU finished");

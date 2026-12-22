@@ -40,7 +40,9 @@ impl Viewport {
 
     /// Draws the active scene. Returns whether the interface has to be drawn again.
     pub fn draw(&mut self, shell: &mut EditorShell) -> bool {
-        self.target.render(&mut self.painter, shell)
+        let news = self.target.render(&mut self.painter, shell);
+        self.target.frame_submitted(&mut self.painter);
+        news
     }
 
     /// Draws the active scene and returns the picture.
