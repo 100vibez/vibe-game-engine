@@ -407,12 +407,18 @@ fn req_demo_018_whole_game_fails_without_an_exit() {
     assert!(stop.position > 700, "{}", stop.reason);
 }
 
-/// Criterion 3: an exit that leads to another scene stops the run at the arrival.
+/// Criterion 3: an exit of the Courtyard that leads to another scene stops the run when the
+/// change is asked for.
 #[test]
 fn req_demo_018_whole_game_fails_at_a_wrong_destination() {
-    let room = changed_scene("Room.vscene", |_| {});
-    let stop = swapped("Archive.vscene", room).expect_err("the run stops");
-    assert_eq!(stop.expected, Some(("Archive", Milestone::Arrived)));
+    let bytes = changed_scene("Courtyard.vscene", |scene| {
+        let exit = scene.entities.iter_mut().find(|entity| entity.name == "Exit");
+        let exit = exit.expect("the exit").get_component_mut("LevelExit");
+        exit.expect("a level exit").0["scene"] = "Scenes/Room.vscene".into();
+    });
+    let stop = swapped("Courtyard.vscene", bytes).expect_err("the run stops");
+    let archive = ("Courtyard", Milestone::Left("Archive".into()));
+    assert_eq!(stop.expected, Some(archive));
     assert!(stop.reason.contains("Room"), "{}", stop.reason);
 }
 

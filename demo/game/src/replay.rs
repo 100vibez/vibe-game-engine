@@ -111,12 +111,14 @@ impl Trace {
     }
 }
 
-/// The name of the scene shown: `Menu` for the title.
-fn scene_of(mode: Mode, document: Option<&SceneDocument>) -> String {
+/// The name of the scene shown: `Menu` for the title, else the level that the demo changed
+/// to, named by its file as a build names it too, or else the name in the scene.
+fn scene_of(mode: Mode, changes: &crate::SceneChanges, document: Option<&SceneDocument>) -> String {
     if mode == Mode::Title {
         return TITLE.to_owned();
     }
-    document.map_or_else(String::new, |scene| scene.name.clone())
+    let level = changes.level().map(|level| level.name.clone());
+    level.unwrap_or_else(|| document.map_or_else(String::new, |scene| scene.name.clone()))
 }
 
 /// What the scenes of the run do: arrivals, presses, the last switch, changes and failures.
@@ -166,7 +168,7 @@ pub(crate) fn trace_scenes(
         }
         Mode::Title | Mode::Playing | Mode::Ending if was != Mode::Paused => {
             trace.since = step;
-            trace.scene = scene_of(now, document.get());
+            trace.scene = scene_of(now, &changes, document.get());
             trace.reach(step, Milestone::Arrived);
         }
         _ => {}
@@ -333,19 +335,67 @@ fn end_replay(
     end.ask();
 }
 
-/// The recording that the arguments name with `--replay <file>`, and the other arguments.
+/// What the arguments of the program ask of a replay.
+#[derive(Debug, Default, PartialEq)]
+pub struct ReplayArguments {
+    /// The recording that `--replay <file>` names.
+    pub recording: Option<std::path::PathBuf>,
+    /// `--no-window`: the replay runs the game without a window, drawing nothing.
+    pub no_window: bool,
+    /// The other arguments, in order.
+    pub rest: Vec<std::ffi::OsString>,
+}
+
+/// Takes `--replay <file>` and `--no-window` out of the arguments of the program.
 #[must_use]
-pub fn replay_argument(
-    arguments: impl Iterator<Item = std::ffi::OsString>,
-) -> (Option<std::path::PathBuf>, Vec<std::ffi::OsString>) {
-    let (mut replay, mut rest) = (None, Vec::new());
+pub fn replay_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> ReplayArguments {
+    let mut found = ReplayArguments::default();
     let mut arguments = arguments.peekable();
     while let Some(argument) = arguments.next() {
         if argument == "--replay" {
-            replay = arguments.next().map(std::path::PathBuf::from);
+            found.recording = arguments.next().map(std::path::PathBuf::from);
+        } else if argument == "--no-window" {
+            found.no_window = true;
         } else {
-            rest.push(argument);
+            found.rest.push(argument);
         }
     }
-    (replay, rest)
+    found
+}
+
+/// The longest that a replay without a window may take before it counts as failed.
+const NO_WINDOW_LIMIT: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Runs a game without a window until it asks to end: the frames of a replay, as fast as the
+/// machine runs them, waiting a little in each frame that waits for a load.
+pub fn run_without_window(game: Game) {
+    let mut app = game.into_app();
+    let start = std::time::Instant::now();
+    while !app.world().resource::<EndRequest>().is_asked() {
+        if start.elapsed() > NO_WINDOW_LIMIT {
+            println!("replay failed: it did not end within {NO_WINDOW_LIMIT:?}");
+            return;
+        }
+        if *app.world().resource::<Mode>() == Mode::Loading {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        app.update();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn req_demo_018_the_replay_is_asked_for_by_its_arguments() {
+        let arguments = ["--replay", "a.json", "project", "--no-window"].map(Into::into);
+        let found = replay_arguments(arguments.into_iter());
+        assert_eq!(found.recording, Some("a.json".into()));
+        assert!(found.no_window);
+        assert_eq!(found.rest, ["project"]);
+        let plain = replay_arguments(["project"].map(Into::into).into_iter());
+        assert_eq!(plain.recording, None);
+        assert!(!plain.no_window);
+    }
 }
