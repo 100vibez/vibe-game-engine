@@ -77,3 +77,15 @@ They only know about objects that are on screen, and only apply to that one dire
 ## Debug views
 
 Use the [debug views](post-processing.md#debug-views) to inspect cascade boundaries and shadow maps. Compare [shadow limits](https://github.com/100vibez/vibe-game-engine/blob/develop/docs/rendering/feature-matrix.md#shadows) for sun and lamp lights.
+
+## Leave an object out of one lamp’s shadow map
+
+Add `ExcludeFromLampShadow` to the root of the object in the Inspector and choose a point or spot light in its **lamp** field. For example, put the component on the bowl and on the pedestal and choose the ember. Both still receive the ember’s light and cast shadows from other lamps and the directional sun. The ember itself can be a child of the bowl.
+
+Each mark names one lamp and covers all model pieces of the entity and its current descendants. Nested marks add up. Moving the bowl under a hand carries its exclusion with it. An empty field has no effect. In a scene the field holds the lamp’s scene UUID:
+
+```json
+"ExcludeFromLampShadow": { "lamp": "08db91bb-f428-473f-811e-da9cadb24df9" }
+```
+
+In game code, insert `ExcludeFromLampShadow { lamp: Some(reference) }` on the root, using an `EntityRef` for the lamp. Remove the component to restore casting on the next frame, for example when the lid closes. The sized-lamp ray shadow currently ignores these exclusions.

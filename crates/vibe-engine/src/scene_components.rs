@@ -54,6 +54,7 @@ pub use physics_2d::register_physics_2d;
 #[must_use]
 pub fn component_registry() -> ComponentRegistry {
     let mut registry = ComponentRegistry::with_builtins();
+    crate::render::ExcludeFromLampShadow::register(&mut registry);
     registry.register::<RigidBodyType>("RigidBody");
     registry.register_with_defaults::<Collider>("Collider");
     registry.describe(impacts(

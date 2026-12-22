@@ -126,8 +126,13 @@ impl Node for LocalShadowPass {
             });
             let light = light.write(ctx.queue, matrix);
             let frustum = Frustum::from_view_proj(matrix);
+            let excluded = resources
+                .local_shadow_exclusions
+                .get(layer)
+                .and_then(Option::as_ref);
             let list = table.list(ctx.queue, None, |object| {
                 object.kind != SurfaceKind::Transparent
+                    && !excluded.is_some_and(|set| set.contains(&object.entity))
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             });
 
