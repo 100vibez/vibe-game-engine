@@ -140,16 +140,16 @@ jobs:
             python3 scripts/code_standards.py
           fi
 
-  # The basics: the tests of every library and of the editor's interface, and the tests that
-  # read the repository's scenes and content (demo/project/, assets/). No graphics driver is
-  # installed, so the tests that draw skip themselves. `full-tests.yml` runs every test on
-  # develop every two hours. CONTRIBUTING.md 7.1 has the same command.
+  # Every test program, except the few that the `pr` profile names in .config/nextest.toml, so
+  # that a new one runs without being listed. No graphics driver is installed, so the tests
+  # that draw skip themselves. `full-tests.yml` runs every test, with a driver, on develop
+  # every two hours. CONTRIBUTING.md 7.1 has the same command.
   test:
     name: Tests (nextest)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
