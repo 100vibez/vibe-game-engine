@@ -52,8 +52,11 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
 
 /// Whether a surface reflects or sends out other light than before. Objects that appear
 /// or disappear are found by their place.
-pub(super) fn surfaces_differ(before: &[TraceObject], after: &[TraceObject]) -> bool {
-    let mut pairs = before.iter().zip(after);
+pub(super) fn surfaces_differ<'a>(
+    before: impl Iterator<Item = &'a TraceObject>,
+    after: impl Iterator<Item = &'a TraceObject>,
+) -> bool {
+    let mut pairs = before.zip(after);
     pairs.any(|(a, b)| a.albedo != b.albedo || a.emissive != b.emissive)
 }
 

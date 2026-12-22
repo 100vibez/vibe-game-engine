@@ -35,4 +35,6 @@ Before the change, criterion 1 fails on an Apple M5: 3.1 % of the pixels differ 
 
 ## Notes
 
+A still object may be up to 2 cm from its place in the scene of the rays, if it moved there from that place ([amendment of ADR-0138](../../decisions/ADR-0138-probes-begin-anew-when-the-scene-changes.md#amendment-of-2026-12-22-an-object-that-hardly-moves-stays)).
+
 The pictures are not equal to the byte: while a probe measures anew, the rays that hit a surface take the light that bounced from the probes around it, which still hold what they measured before. That part fades as the probe goes on measuring; at rest it is at most one step of 8 bits in the test, with single pixels up to 4 when the content arrives after 23 frames.
