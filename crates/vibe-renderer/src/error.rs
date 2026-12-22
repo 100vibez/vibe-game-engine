@@ -13,6 +13,10 @@ pub enum RenderError {
     #[error("Failed to request graphics device: {0}")]
     RequestDeviceError(#[from] wgpu::RequestDeviceError),
 
+    /// Ray backend selection failed.
+    #[error(transparent)]
+    Ray(#[from] crate::rays::RayError),
+
     /// Surface error occurred.
     #[error("Surface error: {0}")]
     SurfaceError(#[from] SurfaceError),

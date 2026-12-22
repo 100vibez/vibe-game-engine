@@ -64,6 +64,8 @@ pub(super) struct RayPipelines {
     pub backend: RayBackend,
     pub layout: BindGroupLayout,
     pub batch: Batch,
+    #[cfg(not(target_arch = "wasm32"))]
+    alpha_pack: std::sync::OnceLock<super::raster_materials::AlphaPacker>,
 }
 
 impl RayPipelines {
@@ -74,7 +76,14 @@ impl RayPipelines {
             backend,
             layout,
             batch,
+            #[cfg(not(target_arch = "wasm32"))]
+            alpha_pack: std::sync::OnceLock::new(),
         }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn alpha_pack(&self, device: &Device) -> &super::raster_materials::AlphaPacker {
+        self.alpha_pack
+            .get_or_init(|| super::raster_materials::AlphaPacker::new(device))
     }
 }
 

@@ -11,7 +11,10 @@ use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{DrawObject, SurfaceKind};
 use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr};
 
-use super::RenderState;
+use super::{
+    ray_snapshot::{RasterPiece, RasterRays},
+    RenderState,
+};
 use crate::asset_loading::{Named, Stores};
 use crate::render::asset_paths::TextureIds;
 use crate::render::extraction::RenderableEntity;
@@ -90,19 +93,26 @@ struct NewTable {
     rows: Vec<ModelUniformPbr>,
     objects: Vec<DrawObject>,
     traced: Vec<TraceObject>,
+    rays: Vec<RasterPiece>,
 }
 
 impl NewTable {
     /// The numbers of rows, objects and traced objects.
-    fn size(&self) -> [usize; 3] {
-        [self.rows.len(), self.objects.len(), self.traced.len()]
+    fn size(&self) -> [usize; 4] {
+        [
+            self.rows.len(),
+            self.objects.len(),
+            self.traced.len(),
+            self.rays.len(),
+        ]
     }
 
     /// Takes away what was added since the table had this size.
-    fn shrink_to(&mut self, [rows, objects, traced]: [usize; 3]) {
+    fn shrink_to(&mut self, [rows, objects, traced, rays]: [usize; 4]) {
         self.rows.truncate(rows);
         self.objects.truncate(objects);
         self.traced.truncate(traced);
+        self.rays.truncate(rays);
     }
 }
 
@@ -138,7 +148,9 @@ impl RenderState {
                 .iter()
                 .zip(entities)
                 .all(|(known, entity)| known.is_same(entity));
-        !same || self.copies.waits.is_over(stores)
+        !same
+            || self.copies.waits.is_over(stores)
+            || self.rays.attempted != RasterRays::wants(&self.context, &self.settings.config)
     }
 
     fn replace_objects(&mut self, entities: &[RenderableEntity], stores: Stores<'_>) {
@@ -172,6 +184,8 @@ impl RenderState {
         }
         self.known.entities = known;
         self.note_left_out(left_out);
+        self.rays
+            .replace(&self.context, &self.settings.config, &new.rays, &new.rows);
         let mut table = self.objects.write().expect("object table lock poisoned");
         table.replace(&self.context.device, new.rows, new.objects, new.traced);
     }
@@ -267,6 +281,19 @@ impl RenderState {
                 emissive: self.average_emission(piece.material, piece.textures[3]),
             });
         }
+        if piece.kind != SurfaceKind::Transparent
+            && RasterRays::wants(&self.context, &self.settings.config)
+        {
+            let coverage = piece.textures[0]
+                .filter(|_| piece.material.base_color_texture.is_some())
+                .and_then(|id| self.textures.raster_coverage(id));
+            new.rays.push(RasterPiece {
+                row,
+                mesh: piece.mesh.clone(),
+                material: piece.material.clone(),
+                coverage,
+            });
+        }
         let chunks = piece.mesh.chunks.iter();
         new.objects.extend(chunks.map(|chunk| DrawObject {
             entity: piece.entity,
@@ -358,6 +385,8 @@ mod freeing;
 mod left_out;
 #[cfg(test)]
 mod memory_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod ray_tests;
 #[cfg(test)]
 mod reload_tests;
 #[cfg(test)]

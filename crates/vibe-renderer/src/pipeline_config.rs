@@ -189,6 +189,9 @@ pub struct RenderConfig {
     pub sun_shadows: SunShadows,
     /// The shadows of point and spot lights.
     pub lamp_shadows: LampShadows,
+    /// Optional ray queries for a sized lamp. The backend is selected at device creation.
+    /// If this setting is absent, use only the ordinary lamp shadow technique.
+    pub ray_shadows: Option<crate::rays::RayPreference>,
     /// Light that arrives from around a place.
     pub indirect_light: IndirectLight,
     /// How solid objects are drawn and lit.
@@ -234,6 +237,7 @@ impl Default for RenderConfig {
         Self {
             sun_shadows: SunShadows::None,
             lamp_shadows: LampShadows::None,
+            ray_shadows: None,
             indirect_light: IndirectLight::SkyOnly,
             surface: Surface::Deferred,
             background: [0; 3],

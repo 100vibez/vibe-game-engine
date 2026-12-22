@@ -93,7 +93,11 @@ fn state_without_window(
     config: vibe_renderer::RenderConfig,
     textures: &TextureSettings,
 ) -> Result<RenderState, String> {
-    let context = pollster::block_on(vibe_renderer::RenderContext::new_headless(width, height));
+    let context = pollster::block_on(vibe_renderer::RenderContext::new_headless_with_rays(
+        width,
+        height,
+        config.ray_shadows,
+    ));
     let mut context = context.map_err(|e| format!("Failed to create render context: {e}"))?;
     context.surface_config.format = FRAME_FORMAT;
     RenderState::from_context(context, config, textures)

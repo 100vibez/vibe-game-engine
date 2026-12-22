@@ -52,8 +52,12 @@ impl HeadlessRenderer {
         width: u32,
         height: u32,
     ) -> Result<Self, String> {
-        let context = pollster::block_on(RenderContext::new_headless(width, height))
-            .map_err(|err| err.to_string())?;
+        let context = pollster::block_on(RenderContext::new_headless_with_rays(
+            width,
+            height,
+            config.ray_shadows,
+        ))
+        .map_err(|err| err.to_string())?;
         let target = create_target(&context);
         let mut frames = SceneRenderer::with_world(context, config, textures, World::new())?;
         crate::game::spawn_scene_document(&mut frames.world, scene)

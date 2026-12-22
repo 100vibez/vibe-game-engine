@@ -206,8 +206,13 @@ fn req_rnd_027_raster_buffers_and_movers_share_ray_pipeline() {
         Mat4::from_translation(Vec3::Z * 2.0),
     )];
     let standalone = RayScene::new(&device, &meshes, &materials, &initial).expect("standalone");
-    let mut scene =
-        RayScene::from_raster(&device, &raster, &materials, &initial).expect("raster snapshot");
+    let mut scene = RayScene::from_raster(
+        &device,
+        &raster,
+        &[RasterRayMaterial::new(&material, None)],
+        &initial,
+    )
+    .expect("raster snapshot");
     assert!(
         std::ptr::eq(scene.layout(), standalone.layout()),
         "one pipeline layout per checked device"
@@ -248,7 +253,7 @@ fn req_rnd_027_raster_collapsed_surfaces_keep_other_occluders() {
     let mesh = MeshData::cube();
     let raster = [crate::GpuMesh::from_mesh_data(device.device(), &mesh)];
     let material = Material::default();
-    let materials = [RayMaterial::new(&material, None)];
+    let materials = [RasterRayMaterial::new(&material, None)];
     let mut transforms = flat_transforms();
     transforms.push(Mat4::from_translation(Vec3::new(16., 0., 2.)));
     transforms.push(Mat4::from_scale_rotation_translation(
@@ -349,8 +354,8 @@ fn req_rnd_027_raster_cutoffs_match_comparison_outside_unit_interval() {
     let transparent_cutoff = Material::default().with_alpha_cutoff(1.5);
     let negative_cutoff = Material::default().with_alpha_cutoff(-0.2);
     let materials = [
-        RayMaterial::new(&transparent_cutoff, None),
-        RayMaterial::new(&negative_cutoff, None),
+        RasterRayMaterial::new(&transparent_cutoff, None),
+        RasterRayMaterial::new(&negative_cutoff, None),
     ];
     let instances = [
         RayInstance::new(0, 0, Mat4::from_translation(Vec3::Z * 2.)),
@@ -364,4 +369,78 @@ fn req_rnd_027_raster_cutoffs_match_comparison_outside_unit_interval() {
         hits[0].instance, 1,
         "positive cutoff beyond alpha must reject the first surface"
     );
+}
+
+fn alpha_texture(device: &RayDevice) -> wgpu::TextureView {
+    use crate::work::{CountedDevice, CountedQueue};
+    let size = wgpu::Extent3d {
+        width: 3,
+        height: 2,
+        depth_or_array_layers: 1,
+    };
+    let texture = device.device().make_texture(&wgpu::TextureDescriptor {
+        label: Some("Raster cutout texture"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2),
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let rgba = [0u8, 255, 0, 255, 0, 255].map(|a| [255, 255, 255, a]);
+    device.queue().upload_texture(
+        texture.as_image_copy(),
+        bytemuck::cast_slice(&rgba),
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(12),
+            rows_per_image: Some(2),
+        },
+        size,
+    );
+    texture.create_view(&Default::default())
+}
+
+#[test]
+fn req_rnd_027_raster_cutout_reads_the_bound_texture_view() {
+    let Some(device) = device(RayPreference::Hardware) else {
+        return;
+    };
+    let view = alpha_texture(&device);
+    let coverage = RasterCoverage {
+        view: &view,
+        size: [3, 2],
+        filter: wgpu::FilterMode::Nearest,
+        edges: wgpu::AddressMode::Repeat,
+    };
+    let material = Material::default().with_alpha_cutoff(0.5);
+    let materials = [RasterRayMaterial::new(&material, Some(coverage)); 2];
+    let raster = [crate::GpuMesh::from_mesh_data(device.device(), &quad())];
+    let instances = [
+        RayInstance::new(0, 0, Mat4::from_translation(Vec3::Z * 2.0)),
+        RayInstance::new(0, 1, Mat4::from_translation(Vec3::new(3.0, 0.0, 2.0))),
+    ];
+    let scene =
+        RayScene::from_raster(&device, &raster, &materials, &instances).expect("GPU packed alpha");
+    let rays = [0.0, 3.0]
+        .into_iter()
+        .flat_map(|shift| {
+            [-0.5, 0.5].into_iter().flat_map(move |y| {
+                [-0.67, 0.0, 0.67]
+                    .map(move |x| Ray::new(Vec3::new(shift + x, y, 0.0), Vec3::Z, 0.0, 4.0))
+            })
+        })
+        .collect::<Vec<_>>();
+    for query in [Query::Nearest, Query::Any] {
+        let hits = read(&device, &scene, &rays, query);
+        assert_eq!(
+            hits.iter().map(|h| h.found()).collect::<Vec<_>>(),
+            [false, true, false, true, false, true].repeat(2)
+        );
+        for (index, hit) in hits.iter().enumerate().filter(|(_, h)| h.found()) {
+            assert_eq!(hit.instance, (index / 6) as u32);
+        }
+    }
 }

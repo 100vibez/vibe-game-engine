@@ -45,15 +45,32 @@ impl SceneBuffers {
         geometry: Geometry,
         sources: &[RayMaterial<'_>],
         instances: &[RayInstance],
-        raster: bool,
     ) -> Result<Self, RayError> {
-        let instance_buffer = geometry.instances(device, instances, sources.len(), raster)?;
+        let instance_buffer = geometry.instances(device, instances, sources.len(), false)?;
         let materials = materials::buffer(device, sources)?;
         Ok(Self {
             geometry,
             instance_buffer,
             materials,
             #[cfg(not(target_arch = "wasm32"))]
+            masked: sources.iter().map(|m| m.masked()).collect(),
+        })
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn new_raster(
+        device: &Device,
+        encoder: &mut CommandEncoder,
+        pipelines: &RayPipelines,
+        geometry: Geometry,
+        sources: &[super::RasterRayMaterial<'_>],
+        instances: &[RayInstance],
+    ) -> Result<Self, RayError> {
+        let instance_buffer = geometry.instances(device, instances, sources.len(), true)?;
+        let materials = super::raster_materials::buffer(device, encoder, pipelines, sources)?;
+        Ok(Self {
+            geometry,
+            instance_buffer,
+            materials,
             masked: sources.iter().map(|m| m.masked()).collect(),
         })
     }
@@ -119,7 +136,7 @@ impl RayScene {
         let backend = pipelines.backend;
         let usage = mesh_usage(backend)?;
         let geometry = Geometry::new(device, meshes, usage)?;
-        let buffers = SceneBuffers::new(device, geometry, sources, instances, false)?;
+        let buffers = SceneBuffers::new(device, geometry, sources, instances)?;
         let backend = match backend {
             RayBackend::Software => {
                 BackendScene::Software(SoftwareScene::new(device, meshes, instances)?)
@@ -150,7 +167,7 @@ impl RayScene {
     pub fn from_raster(
         device: &RayDevice,
         meshes: &[crate::GpuMesh],
-        materials: &[RayMaterial<'_>],
+        materials: &[super::RasterRayMaterial<'_>],
         instances: &[RayInstance],
     ) -> Result<Self, RayError> {
         if device.backend() != RayBackend::Hardware {
@@ -163,7 +180,15 @@ impl RayScene {
         let geometry = Geometry::from_raster(gpu, &mut encoder, meshes)?;
         let mut raster = super::raster_transforms::RasterTransforms::new(meshes);
         let (metadata, hardware) = raster.prepare(instances)?;
-        let buffers = SceneBuffers::new(gpu, geometry, materials, &metadata, true)?;
+        let pipelines = device.pipelines();
+        let buffers = SceneBuffers::new_raster(
+            gpu,
+            &mut encoder,
+            &pipelines,
+            geometry,
+            materials,
+            &metadata,
+        )?;
         let backend = BackendScene::Hardware(super::hardware::HardwareScene::new(
             gpu,
             &mut encoder,
@@ -172,7 +197,7 @@ impl RayScene {
             &hardware,
             &buffers.masked,
         )?);
-        let mut scene = Self::from_buffers(gpu, buffers, instances, backend, device.pipelines());
+        let mut scene = Self::from_buffers(gpu, buffers, instances, backend, pipelines);
         scene.raster = Some(raster);
         let submission = device
             .queue
@@ -226,6 +251,9 @@ impl RayScene {
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let BackendScene::Hardware(hardware) = &mut self.backend {
+            if unchanged_transforms(&self.instances, transforms) {
+                return Ok(());
+            }
             let mut instances = self.instances.clone();
             for (instance, transform) in instances.iter_mut().zip(transforms) {
                 instance.transform = *transform;
@@ -343,6 +371,17 @@ impl RayScene {
         pass.dispatch_workgroups(groups, 1, 1);
         Ok(())
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn unchanged_transforms(instances: &[RayInstance], transforms: &[Mat4]) -> bool {
+    instances
+        .iter()
+        .zip(transforms)
+        .all(|(instance, transform)| {
+            instance.transform.to_cols_array().map(f32::to_bits)
+                == transform.to_cols_array().map(f32::to_bits)
+        })
 }
 
 fn mesh_usage(backend: RayBackend) -> Result<BufferUsages, RayError> {
