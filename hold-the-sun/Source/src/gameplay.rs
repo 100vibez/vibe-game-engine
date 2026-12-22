@@ -27,11 +27,8 @@ const SUN_LUMINANCE: f32 = 62_000.0;
 pub fn rendering(sun: &LivingSun) -> RenderConfig {
     let mut config = RenderConfig {
         exposure: Exposure::Fixed,
-        bloom: vibe_engine::renderer::Bloom::Glow(vibe_engine::renderer::BloomSettings {
-            threshold: 2200.0,
-            intensity: 0.024,
-            ..Default::default()
-        }),
+        // The sun draws its own glow. Bloom of the brightly lit bowl would lie on the dark as a patch.
+        bloom: vibe_engine::renderer::Bloom::None,
         tonemapping: Tonemapping::ACES,
         local_exposure: vibe_engine::renderer::LocalExposure::BilateralGrid(
             vibe_engine::renderer::LocalExposureSettings {
