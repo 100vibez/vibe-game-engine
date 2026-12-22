@@ -12,6 +12,8 @@ mod copies;
 mod display_scale;
 mod editor_lens;
 mod extraction;
+mod lamp_shadow;
+pub use lamp_shadow::ExcludeFromLampShadow;
 #[cfg(feature = "encoder-block-compression")]
 mod gpu_encoder;
 mod headless;

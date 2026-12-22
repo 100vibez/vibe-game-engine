@@ -92,7 +92,6 @@ impl SceneRenderer {
         let read = move |path: &str| SceneDocument::load(folder.file_of(path));
         world.insert_resource(SceneSources::new(read));
         world.insert_resource(root);
-        world.insert_resource(crate::component_registry());
         Self::with_world(context, config, textures, world)
     }
 
@@ -101,8 +100,11 @@ impl SceneRenderer {
         context: RenderContext,
         config: RenderConfig,
         textures: &TextureSettings,
-        world: World,
+        mut world: World,
     ) -> Result<Self, String> {
+        if !world.contains_resource::<vibe_scene::ComponentRegistry>() {
+            world.insert_resource(crate::component_registry());
+        }
         let mut state = RenderState::from_context(context, config, textures)?;
         // A picture never misses an asset: each frame waits for the copies that it asks for.
         state.wait_for_copies();
