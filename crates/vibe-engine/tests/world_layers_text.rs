@@ -7,7 +7,7 @@
 mod both_ways;
 mod town_pack;
 
-use both_ways::{by_id, engine_writers, text};
+use both_ways::{by_id, engine_writers};
 use serde_json::json;
 use town_pack::harbour::{
     clone_of, harbour, in_layer, is_no_such_layer, layer, pack, parent_of, see, turn_off, turn_on,
@@ -19,14 +19,14 @@ use town_pack::{
 };
 use vibe_engine::core::App;
 use vibe_engine::prelude::*;
-use vibe_engine::scene::{InLayer, SceneSources};
+use vibe_engine::scene::SceneSources;
 
 /// REQ-SCENE-037, criterion 12: with every cell loaded and every layer on, the running
 /// world has the entities and the components of the text scene that is spawned whole.
 #[test]
 fn req_scene_037_with_every_cell_and_every_layer_the_world_is_the_text_scene() {
-    let mut writers = engine_writers();
-    writers.push(("InLayer", text::<InLayer>));
+    // The writers of the engine have the layers of the entities (`InLayer`).
+    let writers = engine_writers();
     let mut whole = World::new();
     whole.insert_resource(sources(vec![]));
     let spawned = SceneSpawner::spawn_with(&mut whole, &harbour(), &registry());

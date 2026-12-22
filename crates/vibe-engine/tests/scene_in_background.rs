@@ -10,7 +10,7 @@ mod town_pack;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use both_ways::{engine_writers, seen, text, Seen};
+use both_ways::{engine_writers, seen, Seen, Writer};
 use town_pack::camp::{after_units, game, load, state, until_settled, CAMP, UNITS};
 use town_pack::yard::{until_more, AT_ONCE};
 use town_pack::{named, names, Door, Lock};
@@ -160,8 +160,8 @@ fn req_scene_044_no_entity_appears_between_two_systems_of_a_frame() {
 /// What a world has of the entities of a spawn, by their ids.
 fn by_id(app: &App, spawn: SceneHandle) -> BTreeMap<Uuid, Seen> {
     let mut writers = engine_writers();
-    writers.push(("Door", text::<Door>));
-    writers.push(("Lock", text::<Lock>));
+    writers.push(("Door", Writer::text::<Door>()));
+    writers.push(("Lock", Writer::text::<Lock>()));
     let all = seen(app.world(), spawn, &writers).into_iter();
     all.map(|entity| (entity.id, entity)).collect()
 }
