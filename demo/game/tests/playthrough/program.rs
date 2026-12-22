@@ -293,8 +293,8 @@ fn copy_project(from: &Path, to: &Path) {
 }
 
 /// The program of a build, given the project of the fixture whose Courtyard leads to the
-/// Room, fails: its route differs where the Courtyard is left, its outcome says that it did
-/// not end on the title, and its exit code says it failed.
+/// Room, fails: its route differs where the Courtyard is left, its outcome says that the load
+/// that the recording waits for is another, and its exit code says it failed.
 #[test]
 #[ignore = "needs VIBE_DEMO_BUILD, a build of the demo made by the editor"]
 fn req_demo_018_built_program_fails_at_a_wrong_destination() {
@@ -311,10 +311,11 @@ fn req_demo_018_built_program_fails_at_a_wrong_destination() {
         "{}",
         printed.outcome
     );
+    // The recording waits for the load of the Archive; the program loads the Room.
+    let outcome = &printed.outcome;
     assert!(
-        printed.outcome.contains("not on the title"),
-        "{}",
-        printed.outcome
+        outcome.contains("load failed") && outcome.contains("Room"),
+        "{outcome}"
     );
     assert!(!passed, "the exit code says it failed");
 }
