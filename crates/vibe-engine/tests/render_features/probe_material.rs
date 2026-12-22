@@ -97,7 +97,7 @@ pub(crate) fn with_probes(scene: &TestScene) -> Option<HeadlessRenderer> {
 }
 
 /// A still cube of 0.8 m, matte grey.
-fn cube(renderer: &mut HeadlessRenderer, place: Vec3) -> Entity {
+pub(crate) fn cube(renderer: &mut HeadlessRenderer, place: Vec3) -> Entity {
     let transform = Transform {
         position: place,
         scale: Vec3::splat(0.8),
@@ -139,7 +139,7 @@ pub(crate) fn edit_from(
 }
 
 /// The mean linear luminance, before exposure, of the 9 × 9 pixels of the region.
-fn region(scene: &TestScene, renderer: &mut HeadlessRenderer) -> f32 {
+pub(crate) fn region(scene: &TestScene, renderer: &mut HeadlessRenderer) -> f32 {
     let image = renderer.render_hdr(1).expect("a frame should render");
     let (width, height) = image.dimensions();
     let (x, y) = scene.pixel(REGION, width, height);

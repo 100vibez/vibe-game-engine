@@ -159,3 +159,22 @@ fn req_rnd_080_probes_that_follow_arrivals_do_not_rest() {
     assert!(!rests(&schedule, true, false, &arrivals));
     assert!(!rests(&schedule, false, true, &arrivals));
 }
+
+// ADR-0140: places without a probe of use stay dark until each probe was measured often enough
+// to be moved out of the walls, counted anew when the probes get other places.
+#[test]
+fn the_probes_of_another_scene_are_fresh_until_each_can_be_of_use() {
+    let frames = |moved_in: Option<u32>| {
+        let mut fresh = Fresh::Measuring(0);
+        let mut frame = 0;
+        while fresh != Fresh::Done {
+            fresh.next_frame(1024, 2048, moved_in == Some(frame));
+            frame += 1;
+            assert!(frame < 100, "the wait ends");
+        }
+        frame
+    };
+    // Two frames for each of the six rounds; the frame after them is the first that is done.
+    assert_eq!(frames(None), 13);
+    assert_eq!(frames(Some(5)), 18);
+}

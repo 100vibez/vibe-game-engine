@@ -8,10 +8,10 @@ use super::RayError;
 #[cfg(not(target_arch = "wasm32"))]
 use {
     super::{
-        geometry::Geometry, readback, scene::RayScene, Coverage, Query, Ray, RayBackend,
-        RayInstance, RayMaterial,
+        geometry::Geometry, pipeline::RayPipelines, readback, scene::RayScene, Coverage, Query,
+        Ray, RayBackend, RayInstance, RayMaterial,
     },
-    crate::{Material, MeshData, RenderContext, Vertex},
+    crate::{GpuMesh, Material, MeshData, RenderContext, Vertex},
     glam::{Mat4, Vec3},
     wgpu::{
         AccelerationStructureFlags, AccelerationStructureGeometryFlags,
@@ -21,6 +21,23 @@ use {
         CreateTlasDescriptor, Tlas, TlasInstance,
     },
 };
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn raster_mesh_usage(device: &Device) -> wgpu::BufferUsages {
+    if device
+        .features()
+        .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
+    {
+        wgpu::BufferUsages::BLAS_INPUT | wgpu::BufferUsages::COPY_SRC
+    } else {
+        wgpu::BufferUsages::empty()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn raster_mesh_usage(_device: &Device) -> wgpu::BufferUsages {
+    wgpu::BufferUsages::empty()
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn descriptor(adapter: &Adapter) -> Result<DeviceDescriptor<'static>, RayError> {
@@ -44,8 +61,8 @@ pub(super) fn descriptor(adapter: &Adapter) -> Result<DeviceDescriptor<'static>,
             "adapter lacks the required acceleration structure limits".into(),
         ));
     }
-    // SAFETY: ADR-0170 proposes the experimental query feature, which the maintainer accepts
-    // with the merge. Build and query calibrated structures via the validated wgpu API only,
+    // SAFETY: Accepted ADR-0170 permits the experimental query feature. Build and query
+    // calibrated structures via the validated wgpu API only,
     // and check its actual results before use.
     // On failure the feature is not used by any renderer consumer. No raw handles or unsafe
     // TLAS builds are used; any upstream driver/API bug found is reported.
@@ -104,6 +121,7 @@ impl HardwareScene {
         device: &Device,
         encoder: &mut CommandEncoder,
         geometry: &Geometry,
+        raster: Option<&[GpuMesh]>,
         instances: &[RayInstance],
         masked: &[bool],
     ) -> Result<Self, RayError> {
@@ -117,7 +135,10 @@ impl HardwareScene {
             .iter()
             .zip(&sizes)
             .zip(&geometry.meshes)
-            .map(|((blas, size), mesh)| build_entry(blas, size, mesh, geometry))
+            .enumerate()
+            .map(|(i, ((blas, size), mesh))| {
+                build_entry(blas, size, mesh, geometry, raster.map(|r| &r[i]))
+            })
             .collect::<Vec<_>>();
         let tlas = tlas(device, &blas, instances, masked)?;
         // Both levels in ONE invocation: the Metal backend in wgpu 31 has no acceleration
@@ -202,16 +223,31 @@ fn build_entry<'a>(
     size: &'a BlasTriangleGeometrySizeDescriptor,
     mesh: &super::geometry::MeshRange,
     geometry: &'a Geometry,
+    raster: Option<&'a GpuMesh>,
 ) -> BlasBuildEntry<'a> {
+    let (vertices, indices, first_vertex, first_index) = match raster {
+        Some(mesh) => (
+            mesh.vertex_buffer.as_ref(),
+            mesh.index_buffer.as_ref(),
+            0,
+            0,
+        ),
+        None => (
+            &geometry.vertices,
+            &geometry.indices,
+            mesh.first_vertex,
+            mesh.first_index,
+        ),
+    };
     BlasBuildEntry {
         blas,
         geometry: BlasGeometries::TriangleGeometries(vec![BlasTriangleGeometry {
             size,
-            vertex_buffer: &geometry.vertices,
-            first_vertex: mesh.first_vertex,
+            vertex_buffer: vertices,
+            first_vertex,
             vertex_stride: size_of::<Vertex>() as u64,
-            index_buffer: Some(&geometry.indices),
-            first_index: Some(mesh.first_index),
+            index_buffer: Some(indices),
+            first_index: Some(first_index),
             transform_buffer: None,
             transform_buffer_offset: None,
         }]),
@@ -297,7 +333,7 @@ pub(super) fn probe(device: &Device, queue: &Queue) -> Result<(), RayError> {
     let mut scene = RayScene::build(
         device,
         &mut encoder,
-        RayBackend::Hardware,
+        std::sync::Arc::new(RayPipelines::new(device, RayBackend::Hardware)),
         &[probe_mesh()],
         &materials,
         &instances,

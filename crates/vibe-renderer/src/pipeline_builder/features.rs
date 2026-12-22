@@ -9,6 +9,7 @@ use super::local::LocalContrast;
 use super::post::{
     AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
 };
+use super::ray_shadows::RayLampShadows;
 use super::scene::{
     Cascades, Probes, ReflectionProbes, ScreenSpaceContactShadows, ScreenSpaceOcclusion,
     ScreenSpaceReflections, SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight,
@@ -50,6 +51,7 @@ pub struct FrameFeatures {
     background: Option<Background>,
     surface_depth: Option<SurfaceDepth>,
     from_depth: Option<FromDepth>,
+    ray_shadows: Option<RayLampShadows>,
     occlusion: Option<ScreenSpaceOcclusion>,
     game_occlusion: Option<GameFeature>,
     contact_shadows: Option<ScreenSpaceContactShadows>,
@@ -217,13 +219,7 @@ impl FrameFeatures {
             SunShadows::None => None,
         };
         set(&mut self.sun_shadows, sun);
-        set(
-            &mut self.lamp_shadows,
-            match config.lamp_shadows {
-                LampShadows::SharedMaps { resolution } => Some(resolution),
-                LampShadows::None => None,
-            },
-        );
+        self.update_lamp_shadows(config, deferred);
         let probes = config.indirect_light == IndirectLight::Probes;
         set(&mut self.indirect_light, probes.then_some(()));
         let background = deferred.is_none().then_some(config.background);
@@ -256,6 +252,22 @@ impl FrameFeatures {
         self.update_air(config);
     }
 
+    fn update_lamp_shadows(&mut self, config: &RenderConfig, deferred: Option<bool>) {
+        set(
+            &mut self.lamp_shadows,
+            match config.lamp_shadows {
+                LampShadows::SharedMaps { resolution } => Some(resolution),
+                LampShadows::None => None,
+            },
+        );
+        let ray_shadows =
+            deferred == Some(true) && config.ray_shadows.is_some() && self.lamp_shadows.is_some();
+        set(
+            &mut self.ray_shadows,
+            ray_shadows.then_some(config.ray_shadow_denoiser),
+        );
+    }
+
     /// The lighting of solid surfaces, and the pass before it that reads the probes of a scene
     /// with volumes for deferred lighting (ADR-0119). Returns the shader of the other surfaces.
     fn update_surface_light(
@@ -268,6 +280,7 @@ impl FrameFeatures {
         set(&mut self.volume_light, screen.then_some(()));
         let solid = SurfaceShader {
             volume_light: screen,
+            ray_shadows: self.ray_shadows.is_some(),
             ..shader
         };
         let settings = deferred.map(|deferred| SurfaceSettings {
@@ -316,6 +329,7 @@ impl FrameFeatures {
             chosen(&mut self.background),
             chosen(&mut self.surface_depth),
             chosen(&mut self.from_depth),
+            chosen(&mut self.ray_shadows),
             chosen(&mut self.occlusion),
             chosen(&mut self.game_occlusion),
             chosen(&mut self.contact_shadows),
@@ -421,6 +435,7 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
     SurfaceShader {
         sun_shadows,
         lamp_shadows: matches!(config.lamp_shadows, LampShadows::SharedMaps { .. }),
+        ray_shadows: false,
         // Contact shadows follow the sun.
         contact_shadows: sun_shadows
             && matches!(config.contact_shadows, ContactShadows::ScreenSpace(_)),
@@ -435,54 +450,4 @@ fn surface_shader(config: &RenderConfig) -> SurfaceShader {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use super::*;
-
-    #[test]
-    fn a_feature_that_stays_chosen_is_kept_and_one_that_is_not_is_dropped() {
-        let mut config = RenderConfig::default();
-        let mut adapting = crate::AutoExposure::default();
-        config.exposure = Exposure::Adapting(adapting);
-        config.indirect_light = IndirectLight::Probes;
-        let mut features = FrameFeatures::default();
-        features.update(&config);
-        let probes = Arc::clone(&features.indirect_light.as_ref().expect("chosen").node());
-
-        adapting.speed_to_dark = 2.0;
-        config.exposure = Exposure::Adapting(adapting);
-        config.bloom = Bloom::Glow(crate::BloomSettings::default());
-        features.update(&config);
-        let kept = features
-            .indirect_light
-            .as_ref()
-            .expect("still chosen")
-            .node();
-        assert!(Arc::ptr_eq(&probes, &kept));
-        let exposure = features.exposure.as_ref().expect("still chosen");
-        assert_eq!(exposure.settings().speed_to_dark, 2.0);
-
-        config.indirect_light = IndirectLight::SkyOnly;
-        features.update(&config);
-        assert!(features.indirect_light.is_none());
-    }
-
-    // ADR-0140: a missing pass of probes is not taken for rest.
-    #[test]
-    fn without_a_pass_of_probes_nothing_is_said_to_rest() {
-        let mut config = RenderConfig::default();
-        config.indirect_light = IndirectLight::SkyOnly;
-        let mut features = FrameFeatures::default();
-        features.update(&config);
-        features.hold_probe_scenes(true);
-        assert_eq!(features.probes_rest(), None);
-
-        config.indirect_light = IndirectLight::Probes;
-        features.update(&config);
-        features.hold_probe_scenes(true);
-        // Chosen, but its pass is made in the first frame.
-        assert_eq!(features.probes_rest(), None);
-        assert!(!features.measures_light());
-    }
-}
+mod tests;

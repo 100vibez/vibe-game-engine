@@ -39,8 +39,8 @@ impl<'a> RayMaterial<'a> {
 }
 
 /// Each record has nine words; alpha planes follow the records in the same buffer.
-const WORDS: usize = 9;
-const NO_COVERAGE: u32 = u32::MAX;
+pub(super) const WORDS: usize = 9;
+pub(super) const NO_COVERAGE: u32 = u32::MAX;
 
 type Planes<'a> = HashMap<([u32; 2], &'a [u8]), u32>;
 
@@ -76,16 +76,7 @@ fn record<'a>(
     ray: RayMaterial<'a>,
 ) -> Result<[u32; WORDS], RayError> {
     let material = ray.material;
-    let cutoff = material.alpha_cutoff.unwrap_or(0.0);
-    if !cutoff.is_finite()
-        || !(0.0..=1.0).contains(&cutoff)
-        || !material.base_color.w.is_finite()
-        || !material.uv_scale.is_finite()
-    {
-        return Err(RayError::Scene(
-            "invalid material coverage parameters".into(),
-        ));
-    }
+    validate_parameters(material)?;
     if ray.masked() && material.base_color_texture.is_some() && ray.coverage.is_none() {
         return Err(RayError::Scene(
             "textured cut-out has no alpha coverage".into(),
@@ -95,18 +86,32 @@ fn record<'a>(
         Some(coverage) => (
             plane(result, planes, coverage)?,
             coverage.size,
-            flags(coverage)?,
+            sampling_flags(coverage.filter, coverage.edges)?,
         ),
         None => (NO_COVERAGE, [0; 2], 0),
     };
+    Ok(header(material, offset, size, flags))
+}
+
+pub(super) fn validate_parameters(material: &Material) -> Result<(), RayError> {
+    let cutoff = material.alpha_cutoff.unwrap_or(0.0);
+    if !cutoff.is_finite() || !material.base_color.w.is_finite() || !material.uv_scale.is_finite() {
+        return Err(RayError::Scene(
+            "invalid material coverage parameters".into(),
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn header(material: &Material, offset: u32, size: [u32; 2], flags: u32) -> [u32; WORDS] {
     let mapping = match material.texture_mapping {
         TextureMapping::Mesh => 0.0_f32,
         TextureMapping::Box => 1.0,
         TextureMapping::Ground => 2.0,
     };
-    Ok([
+    [
         material.base_color.w.to_bits(),
-        cutoff.to_bits(),
+        material.alpha_cutoff.unwrap_or(0.0).to_bits(),
         offset,
         size[0],
         size[1],
@@ -114,11 +119,11 @@ fn record<'a>(
         material.uv_scale.x.to_bits(),
         material.uv_scale.y.to_bits(),
         mapping.to_bits(),
-    ])
+    ]
 }
 
-fn flags(coverage: Coverage<'_>) -> Result<u32, RayError> {
-    let edges = match coverage.edges {
+pub(super) fn sampling_flags(filter: FilterMode, address: AddressMode) -> Result<u32, RayError> {
+    let edges = match address {
         AddressMode::Repeat => 0,
         AddressMode::ClampToEdge => 1,
         AddressMode::MirrorRepeat => 2,
@@ -128,12 +133,7 @@ fn flags(coverage: Coverage<'_>) -> Result<u32, RayError> {
             ))
         }
     };
-    Ok(edges
-        | if coverage.filter == FilterMode::Linear {
-            4
-        } else {
-            0
-        })
+    Ok(edges | if filter == FilterMode::Linear { 4 } else { 0 })
 }
 
 fn plane<'a>(

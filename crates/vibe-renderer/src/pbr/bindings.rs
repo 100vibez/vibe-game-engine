@@ -361,6 +361,7 @@ pub(crate) struct FrameEffects<'a> {
     /// The shadows of lamps: their maps, the matrices (`LocalShadowUniform`) and a
     /// comparison sampler.
     pub lamp_shadows: Option<(&'a TextureView, &'a Buffer, &'a Sampler)>,
+    pub ray_shadows: Option<&'a Buffer>,
     /// The probes of indirect light, and the sampler of their pictures.
     pub probes: Option<(&'a ProbeResources, &'a Sampler)>,
     /// Whether the shader reads the volumes of the probes (ADR-0119).
@@ -392,6 +393,9 @@ pub(crate) fn fog_bind_group(
             (3, matrices.as_entire_binding()),
             (9, Sampler(sampler)),
         ]);
+    }
+    if let Some(visibility) = effects.ray_shadows {
+        resources.push((17, visibility.as_entire_binding()));
     }
     if let Some(light) = effects.volume_light {
         resources.push((16, light.as_entire_binding()));

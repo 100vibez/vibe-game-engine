@@ -5,7 +5,7 @@ use glam::Quat;
 use std::f32::consts::FRAC_PI_2;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Parent;
-use vibe_renderer::CameraUniformPbr;
+use vibe_renderer::{CameraUniformPbr, DirectionalLight, PointLight, SpotLight};
 
 fn at(position: Vec3) -> Transform {
     Transform {

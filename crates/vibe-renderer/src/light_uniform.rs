@@ -45,7 +45,7 @@ impl DirectionalLightUniform {
 pub struct LampUniform {
     /// Place (xyz) and range (w).
     pub position: [f32; 4],
-    /// Direction of the cone (xyz).
+    /// Direction of the cone (xyz) and emitting radius in metres (w).
     pub direction: [f32; 4],
     /// Colour times intensity (rgb), and the number of the first shadow map plus one (w), or
     /// 0 for none.
@@ -61,7 +61,7 @@ impl LampUniform {
     pub fn from_point(light: &PointLight, position: Vec3) -> Self {
         Self {
             position: position.extend(light.range.min(MAX_RANGE)).to_array(),
-            direction: [0.0, -1.0, 0.0, 0.0],
+            direction: [0.0, -1.0, 0.0, lamp_radius(light.radius)],
             color: (light.color * light.intensity).extend(0.0).to_array(),
             // No angle has such a cosine, so all are inside.
             cone: [-1.0, -2.0, 1.0, 0.0],
@@ -74,7 +74,11 @@ impl LampUniform {
         let (inner, outer) = (light.inner_angle.cos(), light.outer_angle.cos());
         Self {
             position: position.extend(light.range.min(MAX_RANGE)).to_array(),
-            direction: light.direction.normalize_or_zero().extend(0.0).to_array(),
+            direction: light
+                .direction
+                .normalize_or_zero()
+                .extend(lamp_radius(light.radius))
+                .to_array(),
             color: (light.color * light.intensity).extend(0.0).to_array(),
             cone: [inner, outer, 0.0, 0.0],
         }
@@ -98,6 +102,14 @@ impl LampUniform {
             let radius = range / (2.0 * outer);
             (place + direction * radius, radius)
         }
+    }
+}
+
+fn lamp_radius(radius: f32) -> f32 {
+    if radius.is_finite() {
+        radius.max(0.0)
+    } else {
+        0.0
     }
 }
 

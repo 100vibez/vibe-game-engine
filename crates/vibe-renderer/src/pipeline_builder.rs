@@ -42,6 +42,7 @@ mod frame;
 mod local;
 mod node;
 mod post;
+mod ray_shadows;
 mod scene;
 mod sprites;
 mod text;
@@ -108,6 +109,8 @@ pub struct FrameTargets {
     pub lamp_shadow_maps: Option<TextureHandle>,
     /// How the shadow maps of lamps are read.
     pub lamp_shadows: Option<BufferHandle>,
+    /// Visibility of the sized lamp, made by ray queries and filtering.
+    pub ray_shadows: Option<TextureHandle>,
     /// The probes with the indirect light: their textures and their buffers.
     pub probes: Option<TextureHandle>,
     /// The cubes of the reflection probes, with their boxes.

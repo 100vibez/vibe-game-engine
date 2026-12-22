@@ -4,6 +4,7 @@ use super::*;
 use std::f32::consts::FRAC_PI_2;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Parent;
+use vibe_renderer::{AmbientLight, DirectionalLight, PointLight, SpotLight};
 
 fn turned(rotation: Quat) -> Transform {
     Transform {

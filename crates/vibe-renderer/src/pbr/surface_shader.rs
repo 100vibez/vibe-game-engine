@@ -27,6 +27,8 @@ pub struct SurfaceShader {
     pub sun_shadows: bool,
     /// Shadow maps that point and spot lights share.
     pub lamp_shadows: bool,
+    /// Sized-lamp visibility from rays; deferred only, with ordinary maps for fallback.
+    pub ray_shadows: bool,
     /// Rays through the depth pyramid towards the sun.
     pub contact_shadows: bool,
     /// Ambient occlusion measured on the picture.
@@ -86,6 +88,13 @@ impl SurfaceShader {
                 shader_file!("surface/occlusion_none.wgsl")
             },
         ];
+        if self.lamp_shadows {
+            parts.push(if self.ray_shadows {
+                shader_file!("surface/lamps_ray.wgsl")
+            } else {
+                shader_file!("surface/lamps_map_only.wgsl")
+            });
+        }
         parts.extend(self.optional_parts());
         if entry == SurfaceEntry::Forward {
             parts.extend([
@@ -188,6 +197,9 @@ impl SurfaceShader {
             entries.push(entry(3, UNIFORM));
             entries.push(entry(9, COMPARISON));
         }
+        if self.lamp_shadows && self.ray_shadows {
+            entries.push(entry(17, STORAGE));
+        }
         let read_probes = self.probes && !self.volume_light;
         if read_probes {
             entries.push(entry(4, UNIFORM));
@@ -275,6 +287,7 @@ mod tests {
         (0..512_u16).map(|bits| SurfaceShader {
             sun_shadows: bits & 1 != 0,
             lamp_shadows: bits & 2 != 0,
+            ray_shadows: false,
             contact_shadows: bits & 4 != 0,
             occlusion: bits & 8 != 0,
             probes: bits & 16 != 0,
@@ -287,14 +300,25 @@ mod tests {
 
     /// Every choice with every entry.
     fn cases() -> impl Iterator<Item = (SurfaceShader, SurfaceEntry)> {
-        every_key().flat_map(|key| ENTRIES.map(|entry| (key, entry)))
+        every_key()
+            .flat_map(|key| ENTRIES.map(|entry| (key, entry)))
+            .chain(every_key().filter(|key| key.lamp_shadows).map(|key| {
+                (
+                    SurfaceShader {
+                        ray_shadows: true,
+                        ..key
+                    },
+                    SurfaceEntry::Deferred,
+                )
+            }))
     }
 
     /// A binding that only the file of one version declares, and whether it is chosen.
     type Owner = (&'static str, fn(SurfaceShader) -> bool);
-    const OWNERS: [Owner; 7] = [
+    const OWNERS: [Owner; 8] = [
         ("sun_shadow_maps", |key| key.sun_shadows),
         ("local_shadow_maps", |key| key.lamp_shadows),
+        ("lamp_visibility", |key| key.ray_shadows && key.lamp_shadows),
         ("contact_shadow", |key| key.contact_shadows),
         ("screen_occlusion", |key| key.occlusion),
         ("probe_grids", |key| key.probes && !key.volume_light),
@@ -361,7 +385,17 @@ mod tests {
             let source = key.source(entry);
             let reads: Vec<&str> = source.split(" lamps[").skip(1).collect();
             assert_eq!(reads.len(), 1, "{key:?} {entry:?}");
-            assert!(reads[0].starts_with("lamp_lists["), "{key:?} {entry:?}");
+            // The same immutable list entry is also the identity used to select the ray mask.
+            assert!(reads[0].starts_with("lamp_index]"), "{key:?} {entry:?}");
+            assert_eq!(
+                source.matches("let lamp_index =").count(),
+                1,
+                "{key:?} {entry:?}"
+            );
+            assert!(
+                source.contains("let lamp_index = lamp_lists[list.x + i];"),
+                "{key:?} {entry:?}"
+            );
         }
     }
 

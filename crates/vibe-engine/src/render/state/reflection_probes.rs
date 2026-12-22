@@ -18,6 +18,7 @@ impl RenderState {
         ProbeScene {
             places: Arc::from(data.reflection_probes.as_slice()),
             exposure: data.exposure,
+            handovers: data.handovers,
         }
     }
 

@@ -13,7 +13,7 @@ use vibe_core::ecs::World;
 use crate::frame_trace::TraceEvent;
 use crate::game::{read_scene, spawn_document, InitialSceneError, SceneSource};
 use crate::open_worlds::{drop_from_background, in_background, load_in_background};
-use crate::open_worlds::{load_text_in_background, TextRead};
+use crate::open_worlds::{load_text_in_background, SceneHandovers, TextRead};
 use crate::packed_scenes::{spawn_runtime_scene, PackedScenes};
 use crate::scene::{ComponentRegistry, SceneSources};
 use crate::scene::{RuntimeScene, SceneDocument, SceneError, SceneHandle, SceneSpawner};
@@ -342,10 +342,12 @@ impl Scenes {
         alone: bool,
     ) {
         let loaded = self.read(world, from).and_then(|scene| {
-            if alone {
-                return self.replace(world, scene);
+            if !alone {
+                return scene.spawn(world);
             }
-            scene.spawn(world)
+            let replaced = self.replace(world, scene)?;
+            SceneHandovers::count(world);
+            Ok(replaced)
         });
         let state = match loaded {
             Ok(handle) => SceneState::Loaded(handle),

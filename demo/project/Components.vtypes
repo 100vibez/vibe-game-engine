@@ -171,6 +171,17 @@
       }
     },
     {
+      "name": "ExcludeFromLampShadow",
+      "default": {
+        "lamp": null
+      },
+      "fields": {
+        "lamp": {
+          "kind": "entity"
+        }
+      }
+    },
+    {
       "name": "ExternalForce",
       "default": {
         "force": [
@@ -396,6 +407,7 @@
           1.0
         ],
         "intensity": 1.0,
+        "radius": 0.0,
         "range": 10.0
       },
       "fields": {
@@ -405,6 +417,7 @@
       },
       "units": {
         "intensity": "cd",
+        "radius": "m",
         "range": "m"
       }
     },
@@ -516,6 +529,7 @@
         "inner_angle": 0.39269909262657166,
         "intensity": 1.0,
         "outer_angle": 0.5235987901687622,
+        "radius": 0.0,
         "range": 10.0
       },
       "fields": {
@@ -530,6 +544,7 @@
         "inner_angle": "rad",
         "intensity": "cd",
         "outer_angle": "rad",
+        "radius": "m",
         "range": "m"
       }
     },
