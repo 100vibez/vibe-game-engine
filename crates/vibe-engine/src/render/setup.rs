@@ -26,7 +26,7 @@ use surface_watch::{Action, SurfaceWatch};
 /// Seconds after which any exposure has adapted.
 const ADAPTED: f32 = 1000.0;
 /// The time that a frame may use for copies while nobody sees the scene.
-const UNSEEN_COPIES: std::time::Duration = std::time::Duration::from_millis(16);
+const UNSEEN_COPIES: std::time::Duration = std::time::Duration::from_millis(8);
 /// Time of a frame while the window is hidden.
 const HIDDEN_FRAME: std::time::Duration = std::time::Duration::from_millis(10);
 

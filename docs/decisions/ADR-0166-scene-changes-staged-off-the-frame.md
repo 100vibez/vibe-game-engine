@@ -101,7 +101,7 @@ picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
    cannot draw does not hold a change for ever. An asset that failed is not waited for.
 3. **The light is measured once, when the copies are there.** The probes would otherwise
    measure the scene as it arrives and begin anew (ADR-0140). While nobody sees the scene, a
-   frame measures up to 12288 probes in place of 1024, and takes copies for up to 16 ms: only
+   frame measures up to 12288 probes in place of 1024, and takes copies for up to 8 ms: only
    the menus have to answer, so such a frame may take up to about 30 ms. 15 rounds are enough: in
    the demo's levels the picture changes little after them. Probes that rest, and a scene
    without probes, end the wait at once. The exposure adapts at once in these frames.
@@ -117,13 +117,15 @@ picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
 6. **Without a renderer** a change is loaded at its handover, as before.
 
 A change takes longer by what the player saw settle before. In the demo, from the request to
-the first picture, on a computer with Linux and a test build at 640 by 360 and 60 frames per
-second: Courtyard 0.11 s before and 1.05 s after, Tower 0.08 s and 0.44 s, Archive 0.11 s and
-1.68 s. The first picture then differs from the settled one by 0.8, 1.3 and 3.8 %.
+the first picture, on a computer with Linux and a release build at 640 by 360 and 60 frames per
+second: Courtyard 0.10 s before and 0.52 s after, Tower 0.08 s and 0.22 s, Archive 0.10 s and
+0.55 s. The parts in the Courtyard: 0.14 s of copies, 0.16 s until the rays have the scene and
+the first rounds are measured, 0.09 s for the other rounds. The first picture then differs from
+the settled one by 1.6, 1.4 and 4.6 %.
 
 Not taken: to cover the change with a picture of the game's own, which each game would have to
 time by itself; and to ask for the copies while the scene is staged, which would shorten the
-wait by the time of the copies (0.02 to 0.3 s here) and make the renderer read entities that
+wait by the time of the copies (0.01 to 0.14 s here) and make the renderer read entities that
 are off.
 
 ## Requirement changes this record asks for at G3
