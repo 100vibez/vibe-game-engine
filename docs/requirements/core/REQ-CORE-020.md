@@ -44,4 +44,4 @@ Unit tests in `crates/vibe-engine/src/editor_channel/surface_tests.rs` (macOS, w
 
 ## Notes
 
-The editor's side is REQ-EDITOR-256. Windows and Linux keep frames through a file until step 4 of ADR-0076.
+The editor's side is REQ-EDITOR-256. Step 4 of ADR-0076 adds [REQ-CORE-029](REQ-CORE-029.md) on Linux and [REQ-CORE-030](REQ-CORE-030.md) on Windows.

@@ -56,10 +56,14 @@ mod rereads;
 mod sight;
 #[cfg(target_os = "macos")]
 mod surface_frames;
+#[cfg(target_os = "linux")]
+mod vulkan_frames;
 
 pub use file_frames::FileFrameReceiver;
 pub(crate) use file_frames::FileFrameSender;
-pub use frames::{FrameGpu, FrameReceiver, FrameSet, FrameStore, StoreKind, FRAME_FORMAT};
+pub use frames::{
+    FrameGpu, FrameReceiver, FrameSet, FrameStore, StoreKind, VulkanGpuId, FRAME_FORMAT,
+};
 pub(crate) use in_editor::PlayInEditor;
 pub use link::{GameListener, Link, Received};
 pub(crate) use play::run_app;
@@ -93,8 +97,9 @@ pub const EDITOR_CHANNEL: &str = "VIBE_EDITOR_CHANNEL";
 /// version 5 cannot read; version 7 added [`ToGame::AssetChanged`] (step 5); version 8 added
 /// [`ToGame::Watch`], [`ToGame::AskPlaces`], [`ToEditor::Places`] and the [`FrameView`] of each
 /// [`ToEditor::Frame`] (ADR-0130), which a game of version 7 would not send. Version 9
-/// adds [`ToGame::Camera`] and tags each frame with the camera request (ADR-0151).
-pub const CHANNEL_VERSION: u32 = 9;
+/// adds [`ToGame::Camera`] and tags each frame with the camera request (ADR-0151). Version 10
+/// adds shared Vulkan memory (ADR-0169).
+pub const CHANNEL_VERSION: u32 = 10;
 
 /// The camera for drawing in the Viewport, independent of the game's world (ADR-0151).
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -264,3 +269,5 @@ mod sight_tests;
 mod surface_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, target_os = "linux"))]
+mod vulkan_tests;

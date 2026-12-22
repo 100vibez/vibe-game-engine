@@ -5,7 +5,7 @@
 | ID | REQ-CORE-029 |
 | Area | Core |
 | Priority | High |
-| Status | Accepted |
+| Status | Implemented |
 | Source | Issue #861; ADR-0076, step 4, [maintainer acceptance, 21 December 2026](https://github.com/100vibez/vibe-game-engine/issues/861#issuecomment-7897066130) |
 | Crates | `vibe-engine` |
 
@@ -62,7 +62,7 @@ ADR-0076 decided that on Linux the frames are textures of Vulkan memory that bot
 
 ## Verification
 
-The tests are planned in `crates/vibe-engine/src/editor_channel/`, beside `surface_tests.rs`, and run only on Linux. A second process of the test program is the game, as in `req_core_020_frames_that_a_game_process_draws_arrive_in_the_editors_textures`. Each test that needs memory shared between processes says in its output whether it ran the shared path or the fallback only. It does not pass silently.
+The tests are in `crates/vibe-engine/src/editor_channel/vulkan_tests.rs` and its modules, beside `surface_tests.rs`, and in `vulkan_frames/`. They run only on Linux. A second process of the test program is the game, as in `req_core_020_frames_that_a_game_process_draws_arrive_in_the_editors_textures`. Each test that needs memory shared between processes says in its output whether it ran the shared path or the fallback only. It does not pass silently.
 
 | Criterion | Test |
 |---|---|
@@ -77,7 +77,7 @@ The tests are planned in `crates/vibe-engine/src/editor_channel/`, beside `surfa
 | 8, game alive | A failure of the transfer is injected while the game lives. While the frames then come through a file, the open descriptors of both processes are counted. The game's are compared with its count before the failed set, and the editor's with its count before Play. |
 | 9 | The existing tests of REQ-CORE-019 and REQ-CORE-020 |
 
-**Physical tests, pending.** The shared path needs a GPU whose Vulkan driver exports and imports memory. It is run on the RTX 2080 Super under Linux. On CI, the test output says whether the software driver ran the shared path or the fallback.
+**Physical tests.** The shared path needs a GPU whose Vulkan driver exports and imports memory. It is run on the RTX 2080 Super under Linux. The separate-process pixel and slot reuse tests ran the shared path on the RTX 2080 Super, as did the editor session and actual Cargo Play checks. On CI, the test output says whether the software driver ran the shared path or the fallback. The shared-memory tests passed with core and synchronisation validation enabled and zero validation messages in both processes. The extended renderer tests emitted shader-layout validation errors, reproduced on the existing file-only path; see ADR-0169. The mixed-driver case ran with an RTX editor and a separate llvmpipe game, comparing every pixel of ten file frames. The OpenGL fallback case was not run because OpenGL device creation failed.
 
 **Timing.** The tests are run with the method of ADR-0137 at 1790 × 1048 on the RTX machine. The shared store and frames through a file alternate, three runs each, and the editor takes a frame 60 and 120 times a second and uncapped. Measured for each run:
 
@@ -85,7 +85,7 @@ The tests are planned in `crates/vibe-engine/src/editor_channel/`, beside `surfa
 - the editor's `show` of a frame, as median and p95;
 - the game's frame as the editor shows them, as mean and p95.
 
-The runs through a file are the baseline. Neither store has numbers on this machine yet. The results, and the load of the machine, go into the decision record of step 4.
+The runs through a file are the baseline. The results, including the repeated blocks and reversed uncapped order, and the load of the machine are in [ADR-0169](../../decisions/ADR-0169-frames-as-shared-vulkan-memory-on-linux.md).
 
 ## Notes
 
@@ -99,10 +99,10 @@ Left to G3, in a decision record of step 4 that adds to ADR-0103 and ADR-0137:
 - **The channel.** Its messages and their version.
 - **The `unsafe` code**, and how much of it there is.
 
-Today a `Refused` of a set that is no longer the last is ignored (`crates/vibe-engine/src/editor_channel/in_editor.rs`, lines 155–159). Criterion 7 changes that for the shared sets of this requirement only. Doing the same on macOS would be an amendment of REQ-CORE-020, criterion 7, and is not asked here.
+At G2, a `Refused` of a set that was no longer the last was ignored (`crates/vibe-engine/src/editor_channel/in_editor.rs`). ADR-0169 implements criterion 7 for Vulkan sets, including older ones. Doing the same on macOS would be an amendment of REQ-CORE-020, criterion 7, and is not asked here.
 
 Issue #1008 also adds to the channel: a camera of the editor's for the game's frames. The two do not fix a version number for each other: each pull request takes the next number when it is merged. Criterion 5 keeps whatever view a frame carries paired with it, so it holds for #1008's camera too.
 
 The crates that the code needs, `ash` among them, are in `Cargo.lock` through `wgpu-hal`. Making them dependencies of `vibe-engine` is an issue of its own, as #903 was for macOS.
 
-Before implementation, update the Notes of REQ-CORE-020 ("Windows and Linux keep frames through a file until step 4") and the last consequence of ADR-0137 to point to this requirement and REQ-CORE-030.
+The Notes of REQ-CORE-020 and the last consequence of ADR-0137 link to this requirement and REQ-CORE-030.

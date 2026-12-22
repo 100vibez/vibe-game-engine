@@ -7,8 +7,7 @@ use std::process::Command;
 
 use vibe_core::WindowReport;
 use vibe_engine::editor_channel::{
-    FrameGpu, FrameReceiver, FrameSet, FrameStore, FrameView, GameListener, Link, Received,
-    ToEditor, ToGame,
+    FrameGpu, FrameReceiver, FrameStore, FrameView, GameListener, Link, Received, ToEditor, ToGame,
 };
 use vibe_engine::renderer::RenderChoices;
 use vibe_engine::EDITOR_CHANNEL;
@@ -17,6 +16,8 @@ use vibe_scene::{SceneDocument, SceneEdit};
 use super::content_watch::ContentWatch;
 use super::game_sight::GameSight;
 use super::{EditorSession, NoticeLevel};
+
+mod frames;
 
 /// The editor's end of a game in the Viewport.
 pub(super) struct ViewportGame {
@@ -27,6 +28,10 @@ pub(super) struct ViewportGame {
     greeted: bool,
     /// The frames of the set that the game made last.
     receiver: Option<Box<dyn FrameReceiver>>,
+    /// A replaced Vulkan receiver may still be displayed or have pending GPU reads.
+    retired: Vec<Box<dyn FrameReceiver>>,
+    displayed_set: Option<u32>,
+    vulkan_play: bool,
     /// Pending frames in display order, with their set, slot and view.
     waiting: VecDeque<(u32, u32, FrameView)>,
     /// How many frames were shown.
@@ -65,6 +70,9 @@ impl ViewportGame {
             link: None,
             greeted: false,
             receiver: None,
+            retired: Vec::new(),
+            displayed_set: None,
+            vulkan_play: false,
             waiting: VecDeque::new(),
             shown: 0,
             has_input: true,
@@ -115,22 +123,19 @@ impl ViewportGame {
         notices
     }
 
-    /// Returns to the game the frames that the editor no longer reads.
-    fn return_frames(&mut self) {
-        let Some(receiver) = self.receiver.as_mut() else {
-            return;
-        };
-        let set = receiver.set().set;
-        for slot in receiver.returned() {
-            self.send(&ToGame::Taken { set, slot });
-        }
-    }
-
     /// The next message of the game, if one came.
     fn next_message(&mut self) -> Option<ToEditor> {
         match self.link.as_ref()?.try_receive() {
             Received::Message(message) => Some(message),
-            Received::Nothing | Received::Closed => None,
+            Received::Nothing => None,
+            Received::Closed => {
+                self.waiting.clear();
+                self.listener.close_shared();
+                for receiver in self.receiver.iter_mut().chain(&mut self.retired) {
+                    receiver.stop_accepting();
+                }
+                None
+            }
         }
     }
 
@@ -167,41 +172,22 @@ impl ViewportGame {
                 set, slot, view, ..
             } => {
                 // Shown in turn, one on each frame of the editor (ADR-0103, "The pacing").
-                self.waiting.push_back((set, slot, view));
+                if !self.vulkan_play
+                    || self
+                        .receiver
+                        .as_ref()
+                        .is_some_and(|receiver| receiver.set().set == set)
+                {
+                    self.waiting.push_back((set, slot, view));
+                } else {
+                    self.send(&ToGame::Taken { set, slot });
+                }
             }
             ToEditor::Places(places) => self.sight.places_came(places),
             ToEditor::Cursor { held } => self.holds_pointer = held,
             ToEditor::Hello { .. } => {}
         }
         Ok(())
-    }
-
-    /// Opens a new set of frames of the game in place of the set before, whose frames the game
-    /// gets back. Frames that are not in a file and cannot be opened are refused: the game
-    /// makes its next ones in a file.
-    fn open_frames(&mut self, frames: &FrameSet) -> Result<(), String> {
-        for (set, slot, _) in std::mem::take(&mut self.waiting) {
-            self.send(&ToGame::Taken { set, slot });
-        }
-        if let Some(mut before) = self.receiver.take() {
-            let set = before.set().set;
-            for slot in before.close() {
-                self.send(&ToGame::Taken { set, slot });
-            }
-        }
-        match self.listener.open_receiver(frames) {
-            Ok(receiver) => {
-                log::info!("The game's frames come {}", store_name(&frames.store));
-                self.receiver = Some(receiver);
-                Ok(())
-            }
-            Err(error) if !matches!(frames.store, FrameStore::File { .. }) => {
-                log::warn!("The game's frames will come through a file: {error}");
-                self.send(&ToGame::Refused { set: frames.set });
-                Ok(())
-            }
-            Err(error) => Err(format!("Cannot show the game: {error}")),
-        }
     }
 
     /// Sends an edit of the scene to the game, or keeps it until the game has said hello.
@@ -274,45 +260,6 @@ impl ViewportGame {
         if !to_game {
             self.send(&ToGame::Input(WindowReport::PointerLeft));
         }
-    }
-
-    /// Shows and returns the oldest waiting frame, forwarding the result of `show`.
-    fn show<T>(
-        &mut self,
-        show: impl FnOnce(&mut dyn FrameReceiver, u32) -> Result<T, String>,
-    ) -> Option<Result<T, String>> {
-        let (set, slot, view) = self.waiting.pop_front()?;
-        let Some(receiver) = self.receiver.as_mut() else {
-            // Taken also when the frames could not be opened, which was told once, so that
-            // the game goes on.
-            self.send(&ToGame::Taken { set, slot });
-            return None;
-        };
-        let shown = show(receiver.as_mut(), slot);
-        let returned = receiver.returned();
-        let in_file = matches!(receiver.set().store, FrameStore::File { .. });
-        match &shown {
-            Ok(_) if !returned.contains(&slot) => self.send(&ToGame::Shown { set, slot }),
-            Ok(_) => {}
-            Err(_) => {
-                self.send(&ToGame::Taken { set, slot });
-                if !in_file {
-                    // The frames that cannot be shown are refused, as when they cannot be opened.
-                    self.send(&ToGame::Refused { set });
-                    self.receiver = None;
-                }
-            }
-        }
-        for slot in returned {
-            self.send(&ToGame::Taken { set, slot });
-        }
-        if shown.is_ok() {
-            self.shown += 1;
-            let frames = self.receiver.as_ref().map(|receiver| receiver.set());
-            let size = frames.map_or([0, 0], |frames| [frames.width, frames.height]);
-            self.sight.frame_shown(view, size);
-        }
-        Some(shown)
     }
 }
 
@@ -413,9 +360,8 @@ impl EditorSession {
         }
     }
 
-    /// Sets the GPU that shows the frames of a game in the Viewport. On macOS with Metal the
-    /// game then draws into textures that it shares with this GPU (ADR-0137); without it, or
-    /// elsewhere, its frames come through a file.
+    /// Sets the GPU that shows the game in the Viewport. With compatible Metal or Vulkan,
+    /// Play can share its GPU textures (ADR-0137, ADR-0169); otherwise it uses a file.
     pub fn set_game_gpu(&mut self, gpu: FrameGpu) {
         self.game_gpu = Some(gpu);
         // A game that has not said hello yet is offered them too.
@@ -463,9 +409,13 @@ impl EditorSession {
 
     /// Takes the connection and the messages of the game in the Viewport.
     pub(super) fn update_viewport_game(&mut self) {
+        let pid = self.game_process_id();
         let Some(game) = self.viewport_game.as_mut() else {
             return;
         };
+        if let Some(pid) = pid {
+            game.listener.expect_process(pid);
+        }
         for (level, message) in game.update() {
             self.notify(level, message);
         }
@@ -494,5 +444,6 @@ fn store_name(store: &FrameStore) -> &'static str {
     match store {
         FrameStore::File { .. } => "through a file",
         FrameStore::Surface { .. } => "as IOSurfaces shared with the editor",
+        FrameStore::Vulkan { .. } => "as Vulkan memory shared with the editor",
     }
 }

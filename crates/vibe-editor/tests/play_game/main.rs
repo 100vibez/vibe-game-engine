@@ -35,7 +35,7 @@ mod no_game;
 mod opening_build;
 mod progress;
 mod restart;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod shared_frames;
 mod stop;
 mod types_record;

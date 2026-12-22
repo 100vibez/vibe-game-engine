@@ -81,6 +81,7 @@ fn middle_pixel(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Text
     [bytes[0], bytes[1], bytes[2], bytes[3]]
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn req_editor_256_the_viewport_shows_the_frames_of_an_engine_game_in_place() {
     let dir = TempDir::new().expect("temp dir");
@@ -110,3 +111,6 @@ fn req_editor_256_the_viewport_shows_the_frames_of_an_engine_game_in_place() {
     session.stop();
     wait_until(&mut session, |s, _| !s.game_running());
 }
+
+#[cfg(target_os = "linux")]
+mod linux;
