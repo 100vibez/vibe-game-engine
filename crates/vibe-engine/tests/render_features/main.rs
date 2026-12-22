@@ -48,6 +48,7 @@ mod probe_grid;
 mod probe_history;
 mod probe_material;
 mod probe_material_volumes;
+mod probe_small_moves;
 mod probe_volumes;
 mod read_once;
 mod reference;
