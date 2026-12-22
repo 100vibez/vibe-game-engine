@@ -412,7 +412,10 @@ fn req_demo_018_whole_game_fails_without_an_exit() {
 #[test]
 fn req_demo_018_whole_game_fails_at_a_wrong_destination() {
     let bytes = changed_scene("Courtyard.vscene", |scene| {
-        let exit = scene.entities.iter_mut().find(|entity| entity.name == "Exit");
+        let exit = scene
+            .entities
+            .iter_mut()
+            .find(|entity| entity.name == "Exit");
         let exit = exit.expect("the exit").get_component_mut("LevelExit");
         exit.expect("a level exit").0["scene"] = "Scenes/Room.vscene".into();
     });
