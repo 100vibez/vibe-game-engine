@@ -16,6 +16,7 @@ members = [
     "crates/vibe-editor",
     "crates/integration-tests",
     "demo/game",
+    "spikes/shadow-bridge",
     "examples/physics-demo",
     "examples/simple-scene",
     "examples/game-from-scene",
