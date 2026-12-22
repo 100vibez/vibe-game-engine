@@ -10,26 +10,35 @@
 //!     cargo test -p vibe-demo --test playthrough -- --ignored --nocapture built_program
 //! ```
 //!
+//! Both fail at once, by design, when `VIBE_DEMO_BUILD` is not set: an ignored test that is
+//! asked for runs on a build or says that it has none, and never passes without one.
+//!
 //! They run the program of the build with a copy of the recording outside the build, read the
 //! checkpoints and the pages of the credits that it prints, and compare them with the route
 //! of [`super::route`] and with the run of the same recording in this process. One runs the
 //! demo of the build; the other runs the project with the change of
 //! `tests/fixtures/wrong_destination.json`, which must fail. Each prints the commit that the
 //! program was built from, the build folder and the digests of the program and the recording.
+//! A build of a tree with changes (`-dirty`, from `build.rs`) or of another commit than the
+//! one checked out, or a checkout with changes, fails the run that should pass: its evidence
+//! must come from a recorded commit. A program that does not end within its own limit of a
+//! replay and a margin is stopped, and the test fails.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use super::common::gate::Gated;
-use super::common::Run;
+use super::common::{Act, Run};
 use super::route::{check_pages, expected};
 use super::whole_game::{play, recording, Reads};
-use vibe_demo::replay::{replaying_within, ReplayOutcome};
+use vibe_demo::replay::{replaying_within, ReplayOutcome, REPLAY_LIMIT};
 use vibe_demo::{game, project_folder, Mode, PROJECT_FOLDER};
 use vibe_engine::assets::project::Project;
 use vibe_engine::assets::AssetReader;
 use vibe_engine::core::EndRequest;
+use vibe_engine::input::{InputPlayer, KeyCode};
 use vibe_engine::scene::SceneDocument;
 
 /// A replay whose read never completes ends as failed at its limit of time, with the loading
@@ -70,6 +79,36 @@ fn req_demo_018_a_replay_ends_failed_at_its_limit_of_time() {
         outcome.line
     );
     assert_eq!(*run.app.world().resource::<Mode>(), Mode::Loading);
+}
+
+/// Started without a recording, the game is the player's: no replay, nothing played or
+/// traced aloud, the title waits for input as long as it is shown, and Start and the keys
+/// play the Courtyard. The program runs this same game when `--replay` is not given.
+#[test]
+fn req_demo_018_without_a_recording_the_game_waits_for_the_player() {
+    let plain = vibe_demo::replay::replay_arguments(std::iter::empty()).expect("a game");
+    assert_eq!(plain.recording, None);
+    let mut run = Run::title();
+    run.frames(600);
+    let world = run.app.world();
+    assert_eq!(*world.resource::<Mode>(), Mode::Title, "the title waits");
+    assert!(!world.contains_resource::<ReplayOutcome>(), "no replay");
+    assert!(
+        !world.resource::<InputPlayer>().is_playing(),
+        "nothing is played"
+    );
+    assert!(!world.resource::<EndRequest>().is_asked());
+    run.act(Act::Tap(KeyCode::Enter));
+    run.loads = true;
+    run.frames(60);
+    assert_eq!(*run.app.world().resource::<Mode>(), Mode::Playing);
+    assert_eq!(run.scene(), "Courtyard");
+    let before = run.position("Player");
+    run.act(Act::Hold(KeyCode::W, 60));
+    assert!(
+        run.position("Player").distance(before) > 1.0,
+        "the keys move the player"
+    );
 }
 
 /// What the program printed: the commit it was built from, its checkpoints without their
@@ -185,41 +224,70 @@ fn digest(file: &Path) -> String {
     "unknown".to_owned()
 }
 
+/// The longest that the program of a build may run: its own limit of a replay, and a margin.
+/// A program that hangs within a frame, where its own limit cannot end it, is stopped here.
+const PROGRAM_LIMIT: Duration = Duration::from_secs(REPLAY_LIMIT.as_secs() + 60);
+
+/// Runs a command to its end, its output read as it goes, and stops it after `limit`.
+fn run_within(command: &mut Command, limit: Duration) -> (Option<i32>, String) {
+    command.stdout(Stdio::piped());
+    let mut child = command.spawn().expect("the program of the build starts");
+    let mut stdout = child.stdout.take().expect("the output of the program");
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stdout.read_to_string(&mut text);
+        text
+    });
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("the program is waited for") {
+            break status;
+        }
+        if start.elapsed() > limit {
+            let _ = child.kill();
+            let _ = child.wait();
+            let text = reader.join().unwrap_or_default();
+            panic!("the program did not end within {limit:?}; it printed:\n{text}");
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let text = reader.join().expect("the output is read");
+    (status.code(), text)
+}
+
 /// Runs the program of the build with `--replay` and `--no-window`, on `project` if given,
-/// with a copy of the recording outside the build; prints what the run was.
-fn run_program(build: &Path, work: &Path, project: Option<&Path>) -> (bool, Printed) {
+/// with a copy of the recording outside the build; prints what the run was, and gives its
+/// exit code and what it printed.
+fn run_program(build: &Path, work: &Path, project: Option<&Path>) -> (Option<i32>, Printed) {
     let input = work.join("whole_game.json");
     std::fs::copy(super::whole_game::FILE, &input).expect("the recording is copied");
     let program = build.join(format!("vibe-demo{}", std::env::consts::EXE_SUFFIX));
     let mut command = Command::new(&program);
     command.current_dir(build).args(project);
     command.arg("--replay").arg(&input).arg("--no-window");
-    let output = command.output().expect("the program of the build runs");
-    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let (code, text) = run_within(&mut command, PROGRAM_LIMIT);
     std::fs::write(work.join("output.txt"), &text).expect("the output is kept");
     let printed = read_printed(&text);
     println!("build folder: {}", build.display());
     println!("program: {} sha256 {}", program.display(), digest(&program));
     println!("recording: {} sha256 {}", input.display(), digest(&input));
     println!("built from: {}", printed.revision);
-    println!(
-        "platform: {}-{}",
-        std::env::consts::OS,
-        std::env::consts::ARCH
-    );
-    println!("exit: {:?}; {}", output.status.code(), printed.outcome);
-    (output.status.success(), printed)
+    let platform = (std::env::consts::OS, std::env::consts::ARCH);
+    println!("platform: {}-{}", platform.0, platform.1);
+    println!("exit: {code:?}; {}", printed.outcome);
+    (code, printed)
 }
 
 /// The program of a build plays the recording as the run in CI does: the same digest of the
 /// recording, the route of the list, the same steps as this process, every entry of the
-/// credits, and an exit that says it passed. The build is of the commit checked out here.
+/// credits, and an exit code of 0. The build is of the commit checked out here, without
+/// changes.
 #[test]
 #[ignore = "needs VIBE_DEMO_BUILD, a build of the demo made by the editor"]
 fn req_demo_018_built_program_plays_as_in_ci() {
     let build = build_folder();
     let work = work_folder("built-program");
-    let (passed, printed) = run_program(&build, &work, None);
+    let (code, printed) = run_program(&build, &work, None);
     let head = git(&["rev-parse", "HEAD"]);
     let changed = git(&["status", "--porcelain", "--untracked-files=no"]);
     println!(
@@ -230,7 +298,16 @@ fn req_demo_018_built_program_plays_as_in_ci() {
             " with changes"
         }
     );
+    let tree = printed.revision.strip_suffix("-dirty");
+    assert!(
+        tree.is_none(),
+        "the build is of {tree:?} with changes: commit them and build again"
+    );
     assert_eq!(printed.revision, head, "the build is of another commit");
+    assert!(
+        changed.is_empty(),
+        "the checkout has changes: commit them and build again"
+    );
     let kept = std::fs::read(super::whole_game::FILE).expect("the recording");
     assert_eq!(std::fs::read(work.join("whole_game.json")).ok(), Some(kept));
     compare_route(&printed.route, &expected_route()).unwrap_or_else(|error| panic!("{error}"));
@@ -245,7 +322,7 @@ fn req_demo_018_built_program_plays_as_in_ci() {
     let frames = recording().frame_count();
     let outcome = format!("replay passed: {frames} steps, {count} checkpoints, ended in Title");
     assert_eq!(printed.outcome, outcome);
-    assert!(passed, "the exit code says it passed");
+    assert_eq!(code, Some(0), "the exit code says it passed");
 }
 
 /// The demo project with the change of the fixture, in a folder of its own: the scenes,
@@ -294,14 +371,14 @@ fn copy_project(from: &Path, to: &Path) {
 
 /// The program of a build, given the project of the fixture whose Courtyard leads to the
 /// Room, fails: its route differs where the Courtyard is left, its outcome says that the load
-/// that the recording waits for is another, and its exit code says it failed.
+/// that the recording waits for is another, and its exit code is 1.
 #[test]
 #[ignore = "needs VIBE_DEMO_BUILD, a build of the demo made by the editor"]
 fn req_demo_018_built_program_fails_at_a_wrong_destination() {
     let build = build_folder();
     let work = work_folder("built-program-wrong-destination");
     let project = project_with_fixture(&work);
-    let (passed, printed) = run_program(&build, &work, Some(&project));
+    let (code, printed) = run_program(&build, &work, Some(&project));
     let error = compare_route(&printed.route, &expected_route()).expect_err("another route");
     println!("route: {error}");
     let left = "expected Courtyard Left(\"Archive\"), the program reached Courtyard Left(\"Room\")";
@@ -317,5 +394,5 @@ fn req_demo_018_built_program_fails_at_a_wrong_destination() {
         outcome.contains("load failed") && outcome.contains("Room"),
         "{outcome}"
     );
-    assert!(!passed, "the exit code says it failed");
+    assert_eq!(code, Some(1), "the exit code says it failed");
 }
