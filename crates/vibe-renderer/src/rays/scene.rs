@@ -1,15 +1,19 @@
 //! A coherent GPU ray scene and the shared query entry points.
 
+use std::sync::Arc;
+
 use glam::Mat4;
 use wgpu::{
-    BindGroup, BindGroupLayout, BindGroupLayoutEntry, BindingResource, BindingType, Buffer,
-    BufferBinding, BufferBindingType, BufferUsages, CommandEncoder, ComputePipeline, Device,
-    ShaderStages,
+    BindGroup, BindGroupLayout, BindingResource, Buffer, BufferBinding, BufferUsages,
+    CommandEncoder, Device,
 };
 
 use super::{
-    geometry::Geometry, materials, software::SoftwareScene, Hit, Query, Ray, RayBackend, RayDevice,
-    RayError, RayInstance, RayMaterial,
+    geometry::Geometry,
+    materials,
+    pipeline::{shader_source, RayPipelines},
+    software::SoftwareScene,
+    Hit, Query, Ray, RayBackend, RayDevice, RayError, RayInstance, RayMaterial,
 };
 use crate::{work::CountedDevice, MeshData};
 
@@ -19,17 +23,40 @@ use crate::{work::CountedDevice, MeshData};
 pub struct RayScene {
     backend: BackendScene,
     #[cfg(not(target_arch = "wasm32"))]
-    geometry: Geometry,
+    buffers: SceneBuffers,
+    #[cfg(not(target_arch = "wasm32"))]
+    raster: Option<super::raster_transforms::RasterTransforms>,
     instances: Vec<RayInstance>,
-    #[cfg(not(target_arch = "wasm32"))]
+    pipelines: Arc<RayPipelines>,
+    group: BindGroup,
+}
+
+struct SceneBuffers {
+    geometry: Geometry,
     instance_buffer: Buffer,
-    #[cfg(not(target_arch = "wasm32"))]
     materials: Buffer,
     #[cfg(not(target_arch = "wasm32"))]
     masked: Vec<bool>,
-    layout: BindGroupLayout,
-    group: BindGroup,
-    batch: Batch,
+}
+
+impl SceneBuffers {
+    fn new(
+        device: &Device,
+        geometry: Geometry,
+        sources: &[RayMaterial<'_>],
+        instances: &[RayInstance],
+        raster: bool,
+    ) -> Result<Self, RayError> {
+        let instance_buffer = geometry.instances(device, instances, sources.len(), raster)?;
+        let materials = materials::buffer(device, sources)?;
+        Ok(Self {
+            geometry,
+            instance_buffer,
+            materials,
+            #[cfg(not(target_arch = "wasm32"))]
+            masked: sources.iter().map(|m| m.masked()).collect(),
+        })
+    }
 }
 
 enum BackendScene {
@@ -62,7 +89,7 @@ impl RayScene {
         let scene = Self::build(
             &device.device,
             &mut encoder,
-            device.backend(),
+            device.pipelines(),
             meshes,
             materials,
             instances,
@@ -84,55 +111,102 @@ impl RayScene {
     pub(super) fn build(
         device: &Device,
         encoder: &mut CommandEncoder,
-        backend: RayBackend,
+        pipelines: Arc<RayPipelines>,
         meshes: &[MeshData],
         sources: &[RayMaterial<'_>],
         instances: &[RayInstance],
     ) -> Result<Self, RayError> {
+        let backend = pipelines.backend;
         let usage = mesh_usage(backend)?;
         let geometry = Geometry::new(device, meshes, usage)?;
-        let instance_buffer = geometry.instances(device, instances, sources.len())?;
-        let materials = materials::buffer(device, sources)?;
-        #[cfg(not(target_arch = "wasm32"))]
-        let masked = sources.iter().map(|m| m.masked()).collect::<Vec<_>>();
+        let buffers = SceneBuffers::new(device, geometry, sources, instances, false)?;
         let backend = match backend {
             RayBackend::Software => {
                 BackendScene::Software(SoftwareScene::new(device, meshes, instances)?)
             }
             #[cfg(not(target_arch = "wasm32"))]
             RayBackend::Hardware => BackendScene::Hardware(super::hardware::HardwareScene::new(
-                device, encoder, &geometry, instances, &masked,
+                device,
+                encoder,
+                &buffers.geometry,
+                None,
+                instances,
+                &buffers.masked,
             )?),
             #[cfg(target_arch = "wasm32")]
             RayBackend::Hardware => unreachable!("rejected above"),
         };
         #[cfg(target_arch = "wasm32")]
         let _ = encoder;
-        let layout = layout(device, backend.kind());
+        Ok(Self::from_buffers(
+            device, buffers, instances, backend, pipelines,
+        ))
+    }
+
+    /// Build the hardware scene from raster mesh buffers. The triangles have the same indices
+    /// as the raster's chunk-sorted mesh. The device must have passed ray selection before the
+    /// meshes were created, so the vertex and index buffers support acceleration structures.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn from_raster(
+        device: &RayDevice,
+        meshes: &[crate::GpuMesh],
+        materials: &[RayMaterial<'_>],
+        instances: &[RayInstance],
+    ) -> Result<Self, RayError> {
+        if device.backend() != RayBackend::Hardware {
+            return Err(RayError::Hardware(
+                "exact raster scene requires ray queries".into(),
+            ));
+        }
+        let gpu = device.device();
+        let mut encoder = gpu.create_command_encoder(&Default::default());
+        let geometry = Geometry::from_raster(gpu, &mut encoder, meshes)?;
+        let mut raster = super::raster_transforms::RasterTransforms::new(meshes);
+        let (metadata, hardware) = raster.prepare(instances)?;
+        let buffers = SceneBuffers::new(gpu, geometry, materials, &metadata, true)?;
+        let backend = BackendScene::Hardware(super::hardware::HardwareScene::new(
+            gpu,
+            &mut encoder,
+            &buffers.geometry,
+            Some(meshes),
+            &hardware,
+            &buffers.masked,
+        )?);
+        let mut scene = Self::from_buffers(gpu, buffers, instances, backend, device.pipelines());
+        scene.raster = Some(raster);
+        let submission = device
+            .queue
+            .submit([encoder.finish()])
+            .ok_or_else(|| RayError::Hardware("raster build submission failed".into()))?;
+        super::hardware::finish_build(gpu, submission)?;
+        Ok(scene)
+    }
+
+    fn from_buffers(
+        device: &Device,
+        buffers: SceneBuffers,
+        instances: &[RayInstance],
+        backend: BackendScene,
+        pipelines: Arc<RayPipelines>,
+    ) -> Self {
         let group = bind(
             device,
-            &layout,
-            &geometry,
-            &instance_buffer,
-            &materials,
+            &pipelines.layout,
+            &buffers.geometry,
+            &buffers.instance_buffer,
+            &buffers.materials,
             &backend,
         );
-        let batch = Batch::new(device, &layout, backend.kind());
-        Ok(Self {
+        Self {
             backend,
             #[cfg(not(target_arch = "wasm32"))]
-            geometry,
+            buffers,
+            #[cfg(not(target_arch = "wasm32"))]
+            raster: None,
             instances: instances.to_vec(),
-            #[cfg(not(target_arch = "wasm32"))]
-            instance_buffer,
-            #[cfg(not(target_arch = "wasm32"))]
-            materials,
-            #[cfg(not(target_arch = "wasm32"))]
-            masked,
-            layout,
+            pipelines,
             group,
-            batch,
-        })
+        }
     }
 
     /// Replace the rigid transforms before recording a consumer's rays in this encoder.
@@ -156,18 +230,30 @@ impl RayScene {
             for (instance, transform) in instances.iter_mut().zip(transforms) {
                 instance.transform = *transform;
             }
-            let buffer = self
-                .geometry
-                .instances(device, &instances, self.masked.len())?;
-            hardware.moved(device, encoder, &instances, &self.masked)?;
+            let prepared = self
+                .raster
+                .as_mut()
+                .map(|raster| raster.prepare(&instances))
+                .transpose()?;
+            let (metadata, hardware_instances) = prepared.as_ref().map_or(
+                (instances.as_slice(), instances.as_slice()),
+                |(metadata, hardware)| (metadata.as_slice(), hardware.as_slice()),
+            );
+            let buffer = self.buffers.geometry.instances(
+                device,
+                metadata,
+                self.buffers.masked.len(),
+                self.raster.is_some(),
+            )?;
+            hardware.moved(device, encoder, hardware_instances, &self.buffers.masked)?;
             self.instances = instances;
-            self.instance_buffer = buffer;
+            self.buffers.instance_buffer = buffer;
             self.group = bind(
                 device,
-                &self.layout,
-                &self.geometry,
-                &self.instance_buffer,
-                &self.materials,
+                &self.pipelines.layout,
+                &self.buffers.geometry,
+                &self.buffers.instance_buffer,
+                &self.buffers.materials,
                 &self.backend,
             );
             return Ok(());
@@ -196,7 +282,7 @@ impl RayScene {
     /// The layout of this scene, for compute pipelines which cast rays inline.
     #[must_use]
     pub fn layout(&self) -> &BindGroupLayout {
-        &self.layout
+        &self.pipelines.layout
     }
 
     /// The current scene snapshot's bindings. Clone to retain the group if recording another
@@ -238,7 +324,7 @@ impl RayScene {
         }
         let group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Ray batch buffers"),
-            layout: &self.batch.layout,
+            layout: &self.pipelines.batch.layout,
             entries: &[
                 entry(0, buffer_binding(rays, sizes[0])),
                 entry(1, buffer_binding(hits, sizes[1])),
@@ -249,8 +335,8 @@ impl RayScene {
             timestamp_writes: None,
         });
         pass.set_pipeline(match query {
-            Query::Nearest => &self.batch.nearest,
-            Query::Any => &self.batch.any,
+            Query::Nearest => &self.pipelines.batch.nearest,
+            Query::Any => &self.pipelines.batch.any,
         });
         pass.set_bind_group(0, &self.group, &[]);
         pass.set_bind_group(1, &group, &[]);
@@ -283,39 +369,6 @@ fn entry(binding: u32, resource: BindingResource<'_>) -> wgpu::BindGroupEntry<'_
     wgpu::BindGroupEntry { binding, resource }
 }
 
-fn storage_entry(binding: u32, read_only: bool) -> BindGroupLayoutEntry {
-    BindGroupLayoutEntry {
-        binding,
-        visibility: ShaderStages::COMPUTE,
-        ty: BindingType::Buffer {
-            ty: BufferBindingType::Storage { read_only },
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    }
-}
-
-fn layout(device: &Device, backend: RayBackend) -> BindGroupLayout {
-    let mut entries: Vec<_> = (0..4).map(|i| storage_entry(i, true)).collect();
-    match backend {
-        RayBackend::Software => entries.extend([storage_entry(4, true), storage_entry(5, true)]),
-        #[cfg(not(target_arch = "wasm32"))]
-        RayBackend::Hardware => entries.push(BindGroupLayoutEntry {
-            binding: 4,
-            visibility: ShaderStages::COMPUTE,
-            ty: super::hardware::HardwareScene::layout(),
-            count: None,
-        }),
-        #[cfg(target_arch = "wasm32")]
-        RayBackend::Hardware => unreachable!("hardware was rejected"),
-    }
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Ray scene layout"),
-        entries: &entries,
-    })
-}
-
 fn bind(
     device: &Device,
     layout: &BindGroupLayout,
@@ -343,62 +396,4 @@ fn bind(
         layout,
         entries: &entries,
     })
-}
-
-fn shader_source(backend: RayBackend, group: u32) -> String {
-    let mapping = shader_file!("texture_mapping.wgsl");
-    let common = shader_file!("rays/common.wgsl");
-    let source = match backend {
-        RayBackend::Software => format!(
-            "{mapping}\n{common}\n{}\n{}",
-            shader_file!("rays/bvh.wgsl"),
-            shader_file!("rays/software.wgsl")
-        ),
-        #[cfg(not(target_arch = "wasm32"))]
-        RayBackend::Hardware => super::hardware::shader_source(&mapping, &common),
-        #[cfg(target_arch = "wasm32")]
-        RayBackend::Hardware => unreachable!("hardware was rejected"),
-    };
-    source.replace("RAY_SCENE_GROUP", &group.to_string())
-}
-
-struct Batch {
-    layout: BindGroupLayout,
-    nearest: ComputePipeline,
-    any: ComputePipeline,
-}
-
-impl Batch {
-    fn new(device: &Device, scene: &BindGroupLayout, backend: RayBackend) -> Self {
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Ray batch layout"),
-            entries: &[storage_entry(0, true), storage_entry(1, false)],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Ray batch pipeline layout"),
-            bind_group_layouts: &[Some(scene), Some(&layout)],
-            immediate_size: 0,
-        });
-        let source = format!(
-            "{}\n{}",
-            shader_source(backend, 0),
-            shader_file!("rays/batch.wgsl")
-        );
-        let module = crate::shader::create_shader_module(device, &source, "Ray batch");
-        let create = |name| {
-            device.make_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(name),
-                layout: Some(&pipeline_layout),
-                module: &module,
-                entry_point: Some(name),
-                compilation_options: Default::default(),
-                cache: None,
-            })
-        };
-        Self {
-            nearest: create("nearest_batch"),
-            any: create("any_batch"),
-            layout,
-        }
-    }
 }

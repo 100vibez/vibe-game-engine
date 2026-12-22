@@ -77,11 +77,7 @@ fn record<'a>(
 ) -> Result<[u32; WORDS], RayError> {
     let material = ray.material;
     let cutoff = material.alpha_cutoff.unwrap_or(0.0);
-    if !cutoff.is_finite()
-        || !(0.0..=1.0).contains(&cutoff)
-        || !material.base_color.w.is_finite()
-        || !material.uv_scale.is_finite()
-    {
+    if !cutoff.is_finite() || !material.base_color.w.is_finite() || !material.uv_scale.is_finite() {
         return Err(RayError::Scene(
             "invalid material coverage parameters".into(),
         ));

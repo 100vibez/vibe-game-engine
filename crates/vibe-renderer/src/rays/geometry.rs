@@ -83,13 +83,55 @@ impl Geometry {
         })
     }
 
+    /// Reuse raster buffers for BLAS input. Pack shader-readable metadata in two storage
+    /// buffers using GPU copies, preserving the raster's chunk-sorted triangle indices.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn from_raster(
+        device: &Device,
+        encoder: &mut wgpu::CommandEncoder,
+        meshes: &[crate::GpuMesh],
+    ) -> Result<Self, RayError> {
+        let ranges = raster_ranges(meshes, super::hardware::raster_mesh_usage(device))?;
+        let vertex_bytes =
+            ranges.iter().map(|m| u64::from(m.vertices)).sum::<u64>() * size_of::<Vertex>() as u64;
+        let index_bytes = ranges.iter().map(|m| u64::from(m.indices)).sum::<u64>() * 4;
+        let vertices = raster_storage(
+            device,
+            "Raster ray vertices",
+            vertex_bytes.max(size_of::<Vertex>() as u64),
+        )?;
+        let indices = raster_storage(device, "Raster ray indices", index_bytes.max(4))?;
+        for (mesh, range) in meshes.iter().zip(&ranges) {
+            encoder.copy_buffer_to_buffer(
+                &mesh.vertex_buffer,
+                0,
+                &vertices,
+                u64::from(range.first_vertex) * size_of::<Vertex>() as u64,
+                u64::from(range.vertices) * size_of::<Vertex>() as u64,
+            );
+            encoder.copy_buffer_to_buffer(
+                &mesh.index_buffer,
+                0,
+                &indices,
+                u64::from(range.first_index) * 4,
+                u64::from(range.indices) * 4,
+            );
+        }
+        Ok(Self {
+            vertices,
+            indices,
+            meshes: ranges,
+        })
+    }
+
     pub fn instances(
         &self,
         device: &Device,
         instances: &[RayInstance],
         materials: usize,
+        raster: bool,
     ) -> Result<Buffer, RayError> {
-        validate_instances(instances, self.meshes.len(), materials)?;
+        validate_instances(instances, self.meshes.len(), materials, raster)?;
         let data = instances
             .iter()
             .map(|instance| {
@@ -105,6 +147,58 @@ impl Geometry {
             .collect::<Vec<_>>();
         storage(device, "Ray instances", &data, BufferUsages::empty())
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn raster_storage(device: &Device, label: &str, size: u64) -> Result<Buffer, RayError> {
+    check_size(device, label, size)?;
+    Ok(device.make_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size,
+        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    }))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn raster_ranges(
+    meshes: &[crate::GpuMesh],
+    required: BufferUsages,
+) -> Result<Vec<MeshRange>, RayError> {
+    let mut first_vertex = 0u32;
+    let mut first_index = 0u32;
+    let mut ranges = Vec::with_capacity(meshes.len());
+    for mesh in meshes {
+        let vertex_bytes = mesh.vertex_buffer.size();
+        let vertices = u32::try_from(vertex_bytes / size_of::<Vertex>() as u64)
+            .map_err(|_| RayError::Limit("raster vertex count".into()))?;
+        let indices = mesh.num_indices;
+        if vertices == 0
+            || vertex_bytes % size_of::<Vertex>() as u64 != 0
+            || indices == 0
+            || indices % 3 != 0
+            || u64::from(indices) * 4 > mesh.index_buffer.size()
+            || !mesh.vertex_buffer.usage().contains(required)
+            || !mesh.index_buffer.usage().contains(required)
+        {
+            return Err(RayError::Scene(
+                "raster mesh lacks valid ray geometry".into(),
+            ));
+        }
+        ranges.push(MeshRange {
+            first_vertex,
+            vertices,
+            first_index,
+            indices,
+        });
+        first_vertex = first_vertex
+            .checked_add(vertices)
+            .ok_or_else(|| RayError::Limit("raster vertex count".into()))?;
+        first_index = first_index
+            .checked_add(indices)
+            .ok_or_else(|| RayError::Limit("raster index count".into()))?;
+    }
+    Ok(ranges)
 }
 
 fn ranges(meshes: &[MeshData]) -> Result<Vec<MeshRange>, RayError> {
@@ -155,6 +249,7 @@ fn validate_instances(
     instances: &[RayInstance],
     meshes: usize,
     materials: usize,
+    raster: bool,
 ) -> Result<(), RayError> {
     if instances.len() >= 1 << 24 || materials > u32::MAX as usize {
         return Err(RayError::Limit("instance or material count".into()));
@@ -168,8 +263,7 @@ fn validate_instances(
         let m = i.transform;
         let determinant = m.determinant();
         if !m.is_finite()
-            || !determinant.is_finite()
-            || determinant == 0.0
+            || (!raster && (!determinant.is_finite() || determinant == 0.0))
             || m.row(3) != glam::Vec4::W
         {
             return Err(RayError::Scene(
