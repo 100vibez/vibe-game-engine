@@ -81,12 +81,10 @@ fn in_slab(vertices: &[Vec3], height: f32) -> Vec<Vec3> {
         .copied()
         .filter(|v| (0.0..=height).contains(&v.z))
         .collect();
-    for (i, &a) in vertices.iter().enumerate() {
-        for &b in &vertices[..i] {
-            for z in [0.0, height] {
-                if (a.z - z) * (b.z - z) < 0.0 {
-                    points.push(a.lerp(b, (z - a.z) / (b.z - a.z)).with_z(z));
-                }
+    for (a, b) in pairs(vertices) {
+        for z in [0.0, height] {
+            if (a.z - z) * (b.z - z) < 0.0 {
+                points.push(a.lerp(b, (z - a.z) / (b.z - a.z)).with_z(z));
             }
         }
     }
@@ -119,14 +117,13 @@ pub fn project(part: &Part<'_>, light: Vec3, plane: Receiver) -> Option<Path> {
     let (a, b) = (plane.min, plane.max);
     let mut points = vec![a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
     // The lines through pairs supporting the hull bound the projected silhouette.
-    for (i, &a) in rays.iter().enumerate() {
-        for &b in &rays[..i] {
-            if let Some((n, limit)) = support(a.cross(b), &rays) {
-                points = cut(&points, n, limit);
-                if points.len() < 3 {
-                    return None;
-                }
-            }
+    for (a, b) in pairs(&rays) {
+        let Some((n, limit)) = support(a.cross(b), &rays) else {
+            continue;
+        };
+        points = cut(&points, n, limit);
+        if points.len() < 3 {
+            return None;
         }
     }
     let area: f32 = points
@@ -154,4 +151,11 @@ fn support(line: Vec3, rays: &[Vec3]) -> Option<(Vec2, f32)> {
     } else {
         None
     }
+}
+
+fn pairs(vertices: &[Vec3]) -> impl Iterator<Item = (Vec3, Vec3)> + '_ {
+    vertices
+        .iter()
+        .enumerate()
+        .flat_map(|(i, &a)| vertices[..i].iter().map(move |&b| (a, b)))
 }
