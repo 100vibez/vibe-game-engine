@@ -359,3 +359,5 @@ fn req_rnd_027_sized_lamp_recovers_a_previously_nonfinite_occluder() {
     assert!(recovered.iter().all(|value| value.is_finite()));
     assert!(recovered[center] < 0.01);
 }
+
+mod exclusion;

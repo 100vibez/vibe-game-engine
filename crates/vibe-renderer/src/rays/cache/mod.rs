@@ -44,6 +44,8 @@ pub struct CachedRasterPiece<'a> {
     pub material: &'a Material,
     pub coverage: Option<CachedRasterCoverage<'a>>,
     pub transform: Mat4,
+    /// Initial visibility bits of the instance in the new topology.
+    pub mask: u8,
 }
 
 /// Observations of persistent cached allocations and work since construction. Driver BLAS
