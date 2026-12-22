@@ -34,6 +34,7 @@ pub use layers::LayerState;
 use layers::{Layer, LayersOfText};
 use parts::Part;
 use reading::{ReadId, Reader, What};
+pub(crate) use staging::SceneHandovers;
 pub use staging::Staged;
 pub(crate) use text::TextRead;
 

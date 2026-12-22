@@ -14,7 +14,7 @@ use vibe_core::ecs::World;
 
 use super::parts::Part;
 use super::reading::{ReadId, ReadScene, What};
-use super::staging::{Advance, Staging};
+use super::staging::{Advance, SceneHandovers, Staging};
 use super::text::TextRead;
 use super::Worlds;
 use crate::frame_trace::{self, TraceEvent};
@@ -289,6 +289,7 @@ impl Worlds {
             return;
         }
         scene.alone = false;
+        SceneHandovers::count(world);
         Self::scene_is_loaded(world, request, &scene, spawn);
         frame_trace::note(world, TraceEvent::HandedOver(request));
     }

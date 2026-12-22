@@ -21,6 +21,7 @@ use vibe_renderer::{
 use super::asset_paths::{self, TextureIds};
 use super::overlay::ExtractedOverlay;
 use crate::asset_loading::Named;
+use crate::open_worlds::SceneHandovers;
 
 mod active_camera;
 mod between_steps;
@@ -430,6 +431,8 @@ pub(crate) struct ExtractedSceneData {
     /// The factor for all light of the scene, from the exposure of the active camera: the
     /// light is multiplied by it where it is made (ADR-0040).
     pub exposure: f32,
+    /// How often one scene took the place of another in the world.
+    pub handovers: u64,
 }
 
 /// Extracts the scene from the game world before applying the editor lens.
@@ -474,6 +477,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     ExtractedSceneData {
         hold_exposure: false,
         exposure,
+        handovers: SceneHandovers::of(world),
         camera,
         lighting,
         lights,
