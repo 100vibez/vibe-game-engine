@@ -461,6 +461,7 @@ impl RenderState {
         }
         pass_resources.objects = Some(Arc::clone(&self.objects));
         pass_resources.light_version = light_version(&lighting, self.sky.version);
+        pass_resources.exposure = lighting.uniform.exposure;
         pass_resources.reflection_probes = self.reflection_probes(scene_data);
         self.probe_volumes(scene_data, &mut pass_resources.probe_volumes);
         pass_resources.sprites = self.sprites(scene_data, stores);
@@ -592,6 +593,7 @@ fn sync_graph_frame_resources(target: &mut PassResources, source: &PassResources
     target.world_text.clone_from(&source.world_text);
     target.camera_lists = Arc::clone(&source.camera_lists);
     target.light_version = source.light_version;
+    target.exposure = source.exposure;
     target
         .reflection_probes
         .clone_from(&source.reflection_probes);

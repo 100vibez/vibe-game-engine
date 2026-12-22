@@ -29,6 +29,8 @@ pub struct LightSources<'a> {
     /// Cube map.
     pub sky: &'a TextureView,
     pub sky_sampler: &'a Sampler,
+    /// The factor of the exposure of the camera, by which the light was multiplied.
+    pub exposure: f32,
 }
 
 /// Measures the light at the probes of a grid and of its volumes.
@@ -230,7 +232,8 @@ impl Probes {
         (frame, transition): (&ProbeGridUniform, &Transition),
         sources: &LightSources<'_>,
     ) {
-        let grids = transition.grids(frame, self.resources.capacity);
+        let mut grids = transition.grids(frame, self.resources.capacity);
+        grids.exposure = sources.exposure;
         self.resources.passing = grids.weight < 1.0;
         self.write_grids(queue, &grids);
         let Some((boxes, triangles)) = &self.scene else {

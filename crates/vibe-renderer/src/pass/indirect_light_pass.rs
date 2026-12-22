@@ -334,6 +334,7 @@ impl Node for IndirectLightPass {
                 light: &light,
                 sky,
                 sky_sampler,
+                exposure: resources.exposure,
             };
             state.measure(ctx, &frame, replaced.as_ref(), &sources);
         } else {

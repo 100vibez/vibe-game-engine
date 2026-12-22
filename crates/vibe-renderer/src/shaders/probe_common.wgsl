@@ -41,7 +41,11 @@ struct ProbeGrids {
     weight: f32,
     // Index of the copy's first state in `probe_states`.
     old_states: u32,
-    _padding: vec2<u32>,
+    // The factor of the exposure of the camera, by which the light of this frame was
+    // multiplied. The probes keep their light without it, so that what they measured stays
+    // right when the exposure changes (ADR-0140).
+    exposure: f32,
+    _padding: u32,
 }
 
 // A box in which probes lie closer together than in the grid (ADR-0119).
@@ -90,6 +94,9 @@ const MAX_PROBE_VOLUMES: u32 = 8u;
 // Index of the first probe of the volumes in the buffers: after all probes that a grid can
 // have (`MAX_PROBES`, `gi/grid.rs`).
 const VOLUME_PROBES_FROM: u32 = 4096u;
+// The luminance that a stored value of 1 stands for, in cd/m². With it, the 16-bit floats
+// reach a million cd/m², far above a white wall in the sun (30,000).
+const PROBE_LIGHT_UNIT: f32 = 16.0;
 // How often a probe counts as measured after the light changed. It goes on from what it
 // knew, but follows the new light quickly.
 const SAMPLES_AFTER_CHANGE: f32 = 4.0;
