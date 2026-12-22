@@ -1,5 +1,6 @@
 //! What the demo is doing: showing the title, playing a level, paused, loading the next
-//! scene, or showing why a scene did not load (REQ-DEMO-004, REQ-DEMO-005).
+//! scene, showing why a scene did not load (REQ-DEMO-004, REQ-DEMO-005), or showing the End
+//! (REQ-DEMO-017).
 //!
 //! The gameplay systems of the demo run only while it plays ([`Mode::plays`]), and the
 //! physics is held still in every other mode (`hold_still`). A pause therefore keeps the
@@ -27,6 +28,8 @@ pub enum Mode {
     Loading,
     /// A change of scene failed; its reason is shown with Retry, Main menu and Quit.
     Failed,
+    /// The End: thanks and credits, with the way back to the title (REQ-DEMO-017).
+    Ending,
 }
 vibe_engine::resource!(Mode);
 

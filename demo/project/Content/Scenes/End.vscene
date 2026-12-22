@@ -1,0 +1,207 @@
+{
+  "format_version": 3,
+  "id": "28ae1e7b-a80c-46f5-b40f-da4efd96e0c3",
+  "name": "End",
+  "entities": [
+    {
+      "id": "61055d6b-d2f5-4ca8-b049-804948a11378",
+      "name": "Lighting",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "enabled": true
+    },
+    {
+      "id": "2a58d5d7-1d13-40a9-8b7f-dd490f2ec112",
+      "name": "Sun",
+      "parent": "61055d6b-d2f5-4ca8-b049-804948a11378",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "DirectionalLight": {
+          "cast_shadows": false,
+          "color": [
+            1.0,
+            0.8,
+            0.6
+          ],
+          "direction": [
+            0.54813,
+            -0.40674,
+            -0.73084
+          ],
+          "intensity": 40000.0
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "1af72eef-9a99-44dd-91dd-2a41a2200402",
+      "name": "Sky",
+      "parent": "61055d6b-d2f5-4ca8-b049-804948a11378",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Skybox": {
+          "illuminance": 14000.0,
+          "intensity": 1.0,
+          "picture": "Content/Fetched/Sky/qwantani_late_afternoon_puresky_2k.hdr",
+          "rotation": 179.17
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "0e251d4d-0ed0-4c79-b29c-57f7906572ce",
+      "name": "View",
+      "transform": {
+        "position": [
+          0.0,
+          1.7,
+          0.0
+        ],
+        "rotation": [
+          0.08716,
+          0.0,
+          0.0,
+          0.99619
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Camera": {
+          "is_active": true,
+          "projection": {
+            "Perspective": {
+              "far": 500.0,
+              "fov": 70.0,
+              "near": 0.1
+            }
+          }
+        },
+        "CameraExposure": {
+          "ev100": 13.0
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "677a80c6-d1f8-4856-a8f1-f93bd15cace5",
+      "name": "Ending",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": {
+        "Credits": {},
+        "Menu": {
+          "items": [
+            {
+              "Label": {
+                "text": "Thank you for playing"
+              }
+            },
+            {
+              "Label": {
+                "text": "Credits"
+              }
+            },
+            {
+              "Button": {
+                "label": "Next",
+                "name": "credits_next"
+              }
+            },
+            {
+              "Button": {
+                "label": "Previous",
+                "name": "credits_previous"
+              }
+            },
+            {
+              "Button": {
+                "label": "Main menu",
+                "name": "main_menu"
+              }
+            }
+          ],
+          "look": {
+            "button": [
+              960.0,
+              48.0
+            ],
+            "gap": 10.0,
+            "label_size": 18.0,
+            "padding": 20.0
+          }
+        }
+      },
+      "enabled": true
+    }
+  ]
+}

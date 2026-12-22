@@ -1,6 +1,6 @@
 //! REQ-DEMO-011 c4. Input only, through the same path as Courtyard.
 mod common;
-use common::{look_down, look_up, Act, Run};
+use common::{Act, Run};
 use vibe_demo::EndRequested;
 use vibe_engine::ecs::EventReader;
 use vibe_engine::input::InputRecording;
@@ -9,45 +9,7 @@ use vibe_engine::prelude::*;
 const FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/recordings/tower.json");
 
 fn acts() -> Vec<Act> {
-    use Act::{Hold, Tap, Wait, WalkAndJump};
-    use KeyCode::{A, D, E, S, W};
-    let jump = |walk, frames| WalkAndJump {
-        walk,
-        frames,
-        at: 0,
-    };
-    vec![
-        Wait(30),
-        look_down(36.87),
-        Tap(E),
-        Wait(15),
-        Hold(A, 30),
-        Wait(18),
-        Tap(E),
-        Hold(D, 54),
-        Tap(E),
-        Wait(12),
-        Hold(S, 6),
-        look_up(26.87),
-        Wait(16),
-        Hold(A, 54),
-        Wait(16),
-        Tap(E),
-        Wait(45),
-        look_up(10.),
-        Hold(A, 22),
-        jump(W, 30),
-        Wait(32),
-        jump(D, 22),
-        Wait(35),
-        jump(W, 35),
-        Wait(35),
-        Hold(W, 115),
-        Wait(1800),
-        Hold(W, 51),
-        Wait(10),
-        Tap(E),
-    ]
+    common::acts::tower()
 }
 
 #[derive(Default)]
@@ -60,7 +22,7 @@ fn count(mut events: EventReader<EndRequested>, mut seen: ResMut<Requests>) {
 
 fn start() -> Run {
     let mut run = Run::from_scene(common::tower());
-    // The summit asks for the End, which the project does not have yet: no load to wait for.
+    // The recording ends with the request for the End: no load of it to wait for.
     run.loads = false;
     run.app.insert_resource(Requests::default());
     run.app.add_system_in(Phase::Derive, count);

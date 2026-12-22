@@ -8,6 +8,8 @@
 
 #![allow(dead_code)] // Each test file uses a part of it.
 
+pub mod acts;
+pub mod ending;
 pub mod gate;
 pub mod menu;
 

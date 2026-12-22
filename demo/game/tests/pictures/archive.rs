@@ -253,12 +253,15 @@ fn brightness(view: &View, camera: &Camera, at: Vec3, image: &Picture) -> f32 {
     total / (9.0 * 5.0 * 3.0)
 }
 
-pub(super) fn check_views() {
+pub(super) fn check_views() -> Vec<String> {
+    let mut drawn = Vec::new();
     for view in &VIEWS {
         for (name, image) in names(view).iter().zip(pair(view)) {
             check(name, &image);
+            drawn.push(name.clone());
         }
     }
+    drawn
 }
 
 /// Like the other levels, replace only an explicitly selected reference.
