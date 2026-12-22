@@ -217,3 +217,53 @@ fn rapid_steps_keep_only_six_contacts_alive() {
     }
     assert_eq!(peak, 6);
 }
+
+#[test]
+fn the_hand_and_lamp_ease_aside_together_to_reveal_the_great_bowl() {
+    fn anchors(w: &mut Walk) -> (Vec3, Vec3) {
+        let world = w.app.world_mut();
+        let mut poses = world.query::<(&Name, &Transform)>();
+        let mut at = |name| {
+            poses
+                .iter(world)
+                .find(|(n, _)| n.as_str() == name)
+                .expect("scene anchor")
+                .1
+                .position
+        };
+        (at("Bowl"), at("Sunlight"))
+    }
+    let mut origin = Vec3::ZERO;
+    super::walkthrough(|w, view| {
+        if view == "07-overlook-closed" {
+            origin = anchors(w).0;
+        }
+        if view != "08-overlook-open" {
+            return;
+        }
+        let (mut last, lamp) = anchors(w);
+        let offset = lamp - last;
+        for _ in 27..125 {
+            w.wait(1);
+            let (now, lamp) = anchors(w);
+            assert!(now.distance(last) < 0.0025);
+            assert!((lamp - now).distance(offset) < 0.00001);
+            last = now;
+        }
+        let motion = last - origin;
+        assert!((motion.y + 0.15).abs() < 0.001);
+        assert!(motion.z > 0.099 && (motion.with_y(0.0).length() - 0.10).abs() < 0.001);
+        let feet = w.feet();
+        w.look(0.0);
+        let turned = anchors(w).0;
+        assert!((turned - w.feet()).distance(last - feet) < 0.0001);
+        w.press(KeyCode::F);
+        for _ in 0..125 {
+            w.wait(1);
+            let now = anchors(w).0;
+            assert!(now.distance(last) < 0.0025);
+            last = now;
+        }
+        assert!(last.distance(origin) < 0.001);
+    });
+}

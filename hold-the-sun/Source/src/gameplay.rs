@@ -21,6 +21,7 @@ mod lamp;
 mod outline;
 mod overlook;
 mod stars;
+mod water;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(crate = "vibe_engine::advanced::serde")]
@@ -150,6 +151,7 @@ pub struct Play {
     bridge: bridge::Bridge,
     great_bowl: overlook::GreatBowl,
     stars: stars::Stars,
+    water: water::Drift,
     yaw: f32,
     pitch: f32,
     falls: u32,
@@ -188,10 +190,8 @@ impl Play {
             hints: hints::Hints::spawn(world),
             lamp_shadows: lamp::BowlShadows::from_scene(world, scene.names["Sunlight"]),
             hinge,
-            great_bowl: overlook::GreatBowl::new(
-                world,
-                scene.names.get("Great bowl interior").copied(),
-            ),
+            great_bowl: overlook::GreatBowl::new(world, &scene.names),
+            water: water::Drift::new(world, scene.names["Still water"]),
             bowl: Bowl::new(scene.wake),
             scene,
             player,
@@ -233,7 +233,10 @@ impl Play {
     }
     /// World position of the bowl.
     pub fn light(&self) -> Vec3 {
-        self.bowl.position()
+        if self.bowl.resting() {
+            return self.bowl.position();
+        }
+        self.bowl.position() + self.great_bowl.hand_offset()
     }
     /// Solid surface under a world-space point.
     pub fn supports(&self, p: Vec3) -> bool {
@@ -249,16 +252,22 @@ impl Play {
             self.recover(world);
             return;
         }
+        self.water.advance(world, dt);
         self.controls(world, feet, dt);
         self.time += dt;
         self.bowl.animate(dt);
-        self.cast(world, dt);
-        self.draw_bowl(world);
-        self.stars
-            .draw(world, &self.bowl, self.scene.receiver, &self.shadow);
         let here = feet.distance(self.scene.overlook) < 1.4;
         self.great_bowl
             .advance(world, here, self.bowl.is_open(), dt);
+        self.cast(world, dt);
+        self.draw_bowl(world);
+        self.stars.draw(
+            world,
+            self.light(),
+            self.bowl.aperture(),
+            self.scene.receiver,
+            &self.shadow,
+        );
         if here && self.bowl.is_open() {
             self.revealed = true;
         }
@@ -367,7 +376,7 @@ impl Play {
         self.falls += 1;
     }
     fn cast(&mut self, world: &mut World, dt: f32) {
-        let lamp = self.bowl.position();
+        let lamp = self.light();
         let plane = self.scene.receiver;
         let t = world.get::<Transform>(self.scene.caster).expect("post");
         let preview = project(
@@ -399,7 +408,7 @@ impl Play {
         );
     }
     fn draw_bowl(&mut self, world: &mut World) {
-        let at = self.bowl.position();
+        let at = self.light();
         let aperture = self.bowl.aperture();
         self.lamp_shadows.update(world, aperture);
         let optics = self.bowl.sun();
