@@ -85,16 +85,16 @@ fn surface(n: vec3<f32>, facing: f32, width: f32) -> f32 {
     let fray = vec3<f32>(noise(p * 21.0), noise(p * 21.0 + 7.0), noise(p * 21.0 + 13.0)) - 0.5;
     let q = p + flow * 0.22 + fray * 0.045;
     let speed = mix(0.35, 1.0, sun.life);
-    let coarse = cells(q * 8.5, sun.time * 0.55 * speed);
-    let fine = cells(q * 23.0 + 5.0, sun.time * speed);
+    let coarse = cells(q * 12.5, sun.time * 0.55 * speed);
+    let fine = cells(q * 34.0 + 5.0, sun.time * speed);
     // Where a cell is narrower than some pixels, its mean is shown.
-    let far_coarse = smoothstep(0.05, 0.14, width);
-    let far_fine = smoothstep(0.02, 0.06, width);
+    let far_coarse = smoothstep(0.035, 0.10, width);
+    let far_fine = smoothstep(0.015, 0.045, width);
     let large = mix(smoothstep(-0.10, 0.60, coarse.x) * (0.35 + 0.85 * coarse.y), 0.45, far_coarse);
     let small = mix(smoothstep(-0.12, 0.62, fine.x) * (0.30 + 0.90 * fine.y), 0.45, far_fine);
-    let patches = noise(p * 2.3 + 3.0 + sun.time * 0.05);
-    let grain = 0.20 + 0.52 * large + 0.66 * small + 0.75 * (patches - 0.5);
-    let limb = 0.62 + 0.40 * pow(facing, 0.8) + 0.55 * pow(facing, 10.0) + 0.95 * pow(facing, 60.0);
+    let patches = noise(p * 3.6 + 3.0 + sun.time * 0.05);
+    let grain = 0.22 + 0.46 * large + 0.60 * small + 0.55 * (patches - 0.5);
+    let limb = 0.62 + 0.40 * pow(facing, 0.8) + 0.35 * pow(facing, 14.0) + 1.05 * pow(facing, 60.0);
     return grain * limb;
 }
 
@@ -103,7 +103,7 @@ fn surface(n: vec3<f32>, facing: f32, width: f32) -> f32 {
 // tongue has a direction, a size and a life of its own. Those far from the edge, seen from the
 // camera, are not drawn, so that three or four show at a time. `side` is the direction from
 // the middle to the pixel across the view, `away` its distance.
-fn tongues(side: vec3<f32>, view: vec3<f32>, away: f32) -> f32 {
+fn tongues(side: vec3<f32>, view: vec3<f32>, away: f32, width: f32) -> f32 {
     var sum = 0.0;
     for (var i = 0; i < 20; i++) {
         let k = f32(i);
@@ -146,7 +146,8 @@ fn tongues(side: vec3<f32>, view: vec3<f32>, away: f32) -> f32 {
             let lean = (g.z - 0.5 + 0.25 * (l - 1.0)) * 1.6 * high;
             let loop_at = vec2<f32>((across - lean + drift.x) / (wide * part), (high + drift.y) / (tall * part));
             let off = abs(length(loop_at) - 1.0) * min(wide, tall) * part;
-            let thin = 0.0042 - 0.0006 * l;
+            // Never thinner than the pixels can show.
+            let thin = max(0.0050 - 0.0006 * l, 0.65 * width);
             light += (exp(-off * off / (thin * thin)) + 0.14 * exp(-off / 0.014)) * (1.0 - 0.25 * l);
         }
         let height = high / tall;
@@ -183,11 +184,11 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     if cover < 1.0 && is_seen(sun.camera + ray * along, pixel) {
         let high = max(away - 1.0, 0.0);
         let side = nearest / max(length(nearest), 1e-9);
-        let glow = 0.34 * exp(-high * 24.0) + 0.09 * exp(-high * 7.0);
-        let fade = 1.0 - smoothstep(1.25, 1.6, away);
+        let glow = 0.42 * exp(-high * 20.0) + 0.17 * exp(-high * 5.0);
+        let fade = 1.0 - smoothstep(1.3, 2.0, away);
         var light = fire(0.55) * glow * fade;
         if sun.life > 0.02 && away < 1.95 {
-            light += fire(0.70) * tongues(side, ray, away) * sun.life * 1.9;
+            light += fire(0.70) * tongues(side, ray, away, width) * sun.life * 2.6;
         }
         colour += light * sun.luminance;
     }
