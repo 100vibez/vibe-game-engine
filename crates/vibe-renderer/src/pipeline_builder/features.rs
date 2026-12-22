@@ -5,13 +5,14 @@ use super::background::Background;
 use super::compute::FromDepth;
 use super::debug::DebugViews;
 use super::frame::Version;
+use super::indirect_light::Probes;
 use super::local::LocalContrast;
 use super::post::{
     AdaptingExposure, FastSmoothing, Glow, SmoothingAndScale, ToDisplay, ToneCurve, ToneSettings,
 };
 use super::ray_shadows::RayLampShadows;
 use super::scene::{
-    Cascades, Probes, ReflectionProbes, ScreenSpaceContactShadows, ScreenSpaceOcclusion,
+    Cascades, ReflectionProbes, ScreenSpaceContactShadows, ScreenSpaceOcclusion,
     ScreenSpaceReflections, SharedLampMaps, SortedBlended, SurfaceDepth, SurfaceLight,
     SurfaceSettings,
 };
@@ -120,7 +121,7 @@ impl FrameFeatures {
     }
 
     /// Says whether nobody sees the pictures from now on, because a scene is prepared behind
-    /// another picture. The probes then measure four times as many in a frame, which costs
+    /// another picture. The probes then measure many more in a frame, which costs
     /// the GPU more and is over sooner. Without probes it does nothing.
     pub fn draw_unseen(&self, on: bool) {
         if let Some(probes) = &self.indirect_light {

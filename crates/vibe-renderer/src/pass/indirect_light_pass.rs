@@ -61,8 +61,9 @@ enum Fresh {
 /// times, and forgets each time what it measured (`MAX_MOVES`, `probe_update.wgsl`).
 const ROUNDS_TO_USE: u32 = 6;
 
-/// How often a frame that nobody sees measures: with 1024 probes each time.
-const UNSEEN_TURNS: u32 = 4;
+/// How often a frame that nobody sees measures, with 1024 probes each time: such a frame may
+/// take up to about 30 ms, as only the menus have to answer (issue #1259).
+const UNSEEN_TURNS: u32 = 12;
 
 impl Fresh {
     /// Goes on by a frame that measures `measured` of `probes`. `moved` is whether the grid or

@@ -83,6 +83,49 @@ handed over once, complete, with its first playable picture holding every essent
 `Scenes::load_in_background` gains decision 1 but not 2 to 4: a scene loaded beside others
 still appears unit by unit, as REQ-SCENE-044 has it.
 
+## Amendment of 2026-12-22: the scene is shown when its picture is ready (issue #1259)
+
+After the handover the renderer still had to copy the meshes and textures of the scene to the
+GPU and to measure its indirect light. The player saw both: objects appeared, and the light
+settled over seconds. In the demo the first picture of a level differed from its settled
+picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
+
+1. **The handover stays as it is; what follows it is hidden.** In frame N (decision 4) the
+   renderer keeps the picture. From frame N + 1 it draws the new scene as always, covers it with
+   the kept picture, and draws the menus over that. No pass is left out, so no pipeline or copy
+   is new in the first frame that is seen. The kept picture is one texture of the size of the
+   window. It is freed with the first picture of the new scene, and a resize stretches it.
+2. **Two limits.** The scene waits at most 10 s for the copies of its assets, since a missing
+   one is seen to appear, and then at most 2 s for its light. When the first limit ends the
+   wait, the log names what is missing. Both run on the clock of the computer, so a window that
+   cannot draw does not hold a change for ever. An asset that failed is not waited for.
+3. **The light is measured once, when the copies are there.** The probes would otherwise
+   measure the scene as it arrives and begin anew (ADR-0140). While nobody sees the scene, a
+   frame measures up to 12288 probes in place of 1024, and takes copies for up to 16 ms: only
+   the menus have to answer, so such a frame may take up to about 30 ms. 15 rounds are enough: in
+   the demo's levels the picture changes little after them. Probes that rest, and a scene
+   without probes, end the wait at once. The exposure adapts at once in these frames.
+4. **Nothing happens in a scene that nobody sees.** The clock of the world is held
+   (`vibe_core::hold_time`), so no fixed step runs and `Time::delta` is zero. After the menus
+   took their input the rest of it is taken from the game. The sounds of the scene wait
+   (`SoundWaits`), and its menus and texts are left out by their mark `Staged`, which now stays
+   until the scene is shown. Systems of `Update` do run, so that a level can set itself up.
+5. **The request is `Loading` until then**, so a game that waits for `Loaded` starts with the
+   first picture. A recording of input declares the change as a load until the request is
+   loaded, and the frames of a load are no steps of it, so it plays the same as before.
+   `FrameTrace` has the handover as before, and the new event `Shown`.
+6. **Without a renderer** a change is loaded at its handover, as before.
+
+A change takes longer by what the player saw settle before. In the demo, from the request to
+the first picture, on a computer with Linux and a test build at 640 by 360 and 60 frames per
+second: Courtyard 0.11 s before and 1.05 s after, Tower 0.08 s and 0.44 s, Archive 0.11 s and
+1.68 s. The first picture then differs from the settled one by 0.8, 1.3 and 3.8 %.
+
+Not taken: to cover the change with a picture of the game's own, which each game would have to
+time by itself; and to ask for the copies while the scene is staged, which would shorten the
+wait by the time of the copies (0.02 to 0.3 s here) and make the renderer read entities that
+are off.
+
 ## Requirement changes this record asks for at G3
 
 - REQ-SCENE-045 criterion 3: the units of a change are in the world inactive and marked
@@ -123,5 +166,7 @@ still appears unit by unit, as REQ-SCENE-044 has it.
 - The reader thread is one: a slow read delays the next one. Cells of open worlds share it.
 - Every asset of the scene is essential: a slow far asset delays the handover. A level that
   wants parts to stream puts them in cells of an open world.
+- A change that is drawn takes longer, by the copies and the light of its scene (amendment
+  of 2026-12-22).
 - The handover takes one frame more than a handover without activation.
 - Restart and the title share ids with the level they replace, which was refused before.

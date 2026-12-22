@@ -197,7 +197,9 @@ impl Scenes {
     /// handed over in one step: if an id of it is live in a scene that stays, the request
     /// fails and nothing is removed; otherwise every scene asked for before this request is
     /// removed, loaded or still on its way, and the new scene is turned on. An asset that
-    /// failed does not hold the change.
+    /// failed does not hold the change. In a game that draws, the picture of the old scene
+    /// stays and no time passes until the new one has its copies on the GPU and its light, for
+    /// 12 s at most; the request is [`SceneState::Loaded`] in its first picture.
     pub fn change_to_in_background(&mut self, scene: SceneSource) -> SceneRequest {
         self.ask(Ask::ChangeInBackground(scene))
     }

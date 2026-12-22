@@ -25,6 +25,8 @@ use surface_watch::{Action, SurfaceWatch};
 
 /// Seconds after which any exposure has adapted.
 const ADAPTED: f32 = 1000.0;
+/// The time that a frame may use for copies while nobody sees the scene.
+const UNSEEN_COPIES: std::time::Duration = std::time::Duration::from_millis(16);
 /// Time of a frame while the window is hidden.
 const HIDDEN_FRAME: std::time::Duration = std::time::Duration::from_millis(10);
 
@@ -188,15 +190,10 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
         scene_data: extract_scene_data(world, size),
         delta_time: frame_length(world, picture),
         capture_request: world.get_resource::<RenderCaptureRequest>().cloned(),
-        copy_budget: copy_budget(world),
+        copy_budget: copy_budget(world, picture),
         picture,
     };
-    let camera = &work.scene_data.camera;
-    let matrices = (
-        camera.view.to_cols_array(),
-        camera.projection.to_cols_array(),
-    );
-    crate::frame_trace::note_camera(world, matrices.0, matrices.1);
+    note_camera(world, &work.scene_data);
     // The render state leaves the world while it draws, so that it can read the stores of
     // the assets.
     let outcome = world.resource_scope(|world, mut render_state: Mut<RenderState>| {
@@ -211,6 +208,13 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     if outcome.captured == Some(true) {
         note_captured(world);
     }
+}
+
+/// Notes the view of the camera of this frame in the trace.
+fn note_camera(world: &mut World, scene: &ExtractedSceneData) {
+    let (view, projection) = (&scene.camera.view, &scene.camera.projection);
+    let matrices = (view.to_cols_array(), projection.to_cols_array());
+    crate::frame_trace::note_camera(world, matrices.0, matrices.1);
 }
 
 struct DrawOutcome {
@@ -254,13 +258,7 @@ fn draw(
     }
     let output = match work.handed {
         Some(texture) => Target::Frame(texture),
-        None => {
-            let window = work.window.as_ref();
-            let started = std::time::Instant::now();
-            let acquired = acquire_texture(render_state, window, surface_watch);
-            crate::frame_trace::note_acquire_wait(world, started.elapsed());
-            Target::Surface(acquired?)
-        }
+        None => window_target(world, render_state, work.window.as_ref(), surface_watch)?,
     };
     let view = output
         .texture()
@@ -270,8 +268,7 @@ fn draw(
     render_state.take_copies_within(work.copy_budget);
     render_state.use_picture(work.picture);
     let drawn = render_state.render_graph_frame(&view, &work.scene_data, stores, work.delta_time);
-    let succeeded = drawn.is_ok();
-    if let Err(err) = drawn {
+    if let Err(err) = &drawn {
         log::warn!("Render graph execution error: {}", err);
     }
     note_copies(world, render_state.pending_copies());
@@ -289,9 +286,22 @@ fn draw(
     crate::frame_trace::note_present(world, true);
     render_state.next_frame();
     Some(DrawOutcome {
-        drawn: succeeded,
+        drawn: drawn.is_ok(),
         captured,
     })
+}
+
+/// The texture of the window for this frame, if it has one. Notes how long the frame waited.
+fn window_target(
+    world: &mut World,
+    render_state: &mut RenderState,
+    window: Option<&WindowHandle>,
+    surface_watch: &mut SurfaceWatch,
+) -> Option<Target> {
+    let started = std::time::Instant::now();
+    let acquired = acquire_texture(render_state, window, surface_watch);
+    crate::frame_trace::note_acquire_wait(world, started.elapsed());
+    acquired.map(Target::Surface)
 }
 
 /// Notes that the picture of the request was written.
@@ -336,7 +346,10 @@ fn hand_over(world: &mut World, slot: u32) {
 /// Writes the picture of the frame to the file of the request. Returns whether it is written.
 /// The time that this frame may use to take the copies of assets that threads have made:
 /// what the loading system left of the budget (REQ-ASSET-009).
-fn copy_budget(world: &World) -> std::time::Duration {
+fn copy_budget(world: &World, picture: PictureUse) -> std::time::Duration {
+    if picture == PictureUse::Covered {
+        return UNSEEN_COPIES;
+    }
     let budget = world.get_resource::<AssetBudget>().copied();
     let spent = world.get_resource::<AssetQueue>().map(AssetQueue::spent);
     let budget = budget.unwrap_or_default().0;
