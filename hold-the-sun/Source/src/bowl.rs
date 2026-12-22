@@ -11,6 +11,9 @@ pub struct Bowl {
     position: Vec3,
     offset: Vec3,
     checkpoint: Vec3,
+    reach: f32,
+    last_feet: Vec3,
+    facing: Vec3,
     open: bool,
     aperture: f32,
 }
@@ -22,6 +25,9 @@ impl Bowl {
             on_pedestal: true,
             position: checkpoint + Vec3::Y * LIGHT_HEIGHT,
             checkpoint,
+            reach: 0.6,
+            last_feet: checkpoint,
+            facing: Vec3::NEG_Z,
             offset: Vec3::ZERO,
             open: false,
             aperture: 0.0,
@@ -32,7 +38,9 @@ impl Bowl {
     pub fn take(&mut self, feet: Vec3) {
         self.on_pedestal = false;
         self.offset = (self.position - feet).with_y(0.0);
-        self.follow(feet);
+        self.last_feet = feet;
+        self.facing = self.offset.try_normalize().unwrap_or(Vec3::NEG_Z);
+        self.reach = self.offset.length().clamp(0.35, 1.0);
     }
 
     /// Rest on a pedestal and remember where a fall returns the player.
@@ -42,18 +50,30 @@ impl Bowl {
         self.on_pedestal = true;
     }
 
-    /// Translation of the body carries the bowl. Camera rotation never enters this calculation.
-    pub fn follow(&mut self, feet: Vec3) {
-        if !self.on_pedestal {
-            self.position = feet + self.offset + Vec3::Y * LIGHT_HEIGHT;
+    /// Walking updates the desired bearing. A head turn at rest leaves the last bearing alone.
+    /// Offset changes, including an overlong pickup, converge at a bounded speed.
+    pub fn follow(&mut self, feet: Vec3, forward: Vec3, seconds: f32) {
+        if self.on_pedestal {
+            return;
         }
+        let seconds = seconds.max(0.0);
+        if (feet - self.last_feet).with_y(0.0).length_squared() > 1e-10 {
+            let target = forward.with_y(0.0).try_normalize().unwrap_or(self.facing);
+            let angle = self.facing.cross(target).y.atan2(self.facing.dot(target));
+            self.facing = glam::Quat::from_rotation_y(angle.clamp(-4.0 * seconds, 4.0 * seconds))
+                * self.facing;
+        }
+        let radius = self.offset.length();
+        self.offset =
+            self.facing * (radius + (self.reach - radius).clamp(-1.6 * seconds, 1.6 * seconds));
+        self.position = feet + self.offset + Vec3::Y * LIGHT_HEIGHT;
+        self.last_feet = feet;
     }
 
-    /// A deliberate reach changes the horizontal offset, leaving the height fixed.
-    pub fn reach(&mut self, displacement: Vec3, feet: Vec3) {
+    /// Change the desired horizontal reach. The next updates ease toward it.
+    pub fn reach(&mut self, metres: f32) {
         if !self.on_pedestal {
-            self.offset = (self.offset + displacement.with_y(0.0)).clamp_length_max(1.0);
-            self.follow(feet);
+            self.reach = (self.reach + metres).clamp(0.35, 1.0);
         }
     }
 
@@ -74,9 +94,9 @@ impl Bowl {
         self.aperture = (self.aperture + if self.open { travel } else { -travel }).clamp(0.0, 1.0);
     }
 
-    /// Diameter of the sun from a 4 mm ember to the open 5 cm sphere.
+    /// Diameter of the sun from a 1 mm ember to the open 5 cm sphere.
     pub fn diameter(&self) -> f32 {
-        0.004 + 0.046 * self.aperture
+        0.001 + 0.049 * self.aperture
     }
 
     /// Fraction of full lid travel for visuals and light output.
