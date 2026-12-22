@@ -1,9 +1,8 @@
 //! Writes the revision of the source that the program is built from into the program, as
 //! `VIBE_DEMO_REVISION`: the commit of `HEAD`, with `-dirty` after it when the files that make
 //! the program or the project that a build packs differ from that commit (the tests and
-//! benchmarks of the crates do not count), or `unknown`
-//! without git. A replay prints it, so that a run of a build names the source that it ran
-//! (REQ-DEMO-018, criterion 5).
+//! benchmarks of the crates do not count), or `unknown` without git. A replay prints it, so
+//! that a run of a build names the source that it ran (REQ-DEMO-018, criterion 5).
 //!
 //! The script runs again when the commit changes or any of those files does, so the mark is
 //! that of the files that the program was built from.
