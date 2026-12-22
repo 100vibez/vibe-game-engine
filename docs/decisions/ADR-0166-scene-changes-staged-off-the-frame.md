@@ -103,7 +103,8 @@ picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
 3. **The light is measured once, when the copies are there.** The probes would otherwise
    measure the scene as it arrives and begin anew (ADR-0140). While nobody sees the scene, a
    frame measures up to 12288 probes in place of 1024, and takes copies for up to 8 ms: only
-   the menus have to answer, so such a frame may take up to about 30 ms. 15 rounds are enough: in
+   the menus have to answer, so such a frame may take longer, up to about 50 ms in single
+   frames on an Apple M5. 15 rounds are enough: in
    the demo's levels the picture changes little after them. Probes that rest, and a scene
    without probes, end the wait at once. The exposure adapts at once in these frames.
 4. **Nothing happens in a scene that nobody sees.** The clock of the world is held
