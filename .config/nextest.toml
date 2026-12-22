@@ -24,5 +24,17 @@ not (package(=vibe-editor) & binary(=editor) & (
   | test(=play_game::shared_frames::linux::req_editor_291_failed_show_falls_back_and_keeps_receiving_after_resize)
   | test(=play_game::shared_frames::linux::failures::req_editor_291_unopened_shared_set_is_refused_and_file_shown)
   | test(=play_game::shared_frames::linux::failures::req_editor_291_descriptors_close_after_stop_crash_and_refusal)
+  | test(=play_game::shared_frames::linux::failures::req_editor_291_viewport_target_releases_last_game_after_stop_and_crash)
+  | test(=play_game::shared_frames::linux::transfer::req_editor_291_game_ended_during_set_transfer_or_before_frames)
+  | test(=play_game::shared_frames::linux::transfer::req_editor_291_failed_transfer_keeps_game_alive_and_closes_descriptors)
 ))
 '''
+
+# These tests report whether shared GPU frames, the fallback or no suitable device ran.
+[[profile.default.overrides]]
+filter = 'test(/req_core_029_|req_editor_291_/)'
+success-output = "final"
+
+[[profile.pr.overrides]]
+filter = 'test(/req_core_029_|req_editor_291_/)'
+success-output = "final"

@@ -129,6 +129,7 @@ impl ViewportGame {
             Received::Message(message) => Some(message),
             Received::Nothing => None,
             Received::Closed => {
+                self.waiting.clear();
                 self.listener.close_shared();
                 for receiver in self.receiver.iter_mut().chain(&mut self.retired) {
                     receiver.stop_accepting();
@@ -359,9 +360,8 @@ impl EditorSession {
         }
     }
 
-    /// Sets the GPU that shows the frames of a game in the Viewport. On macOS with Metal the
-    /// game then draws into textures that it shares with this GPU (ADR-0137); without it, or
-    /// elsewhere, its frames come through a file.
+    /// Sets the GPU that shows the game in the Viewport. With compatible Metal or Vulkan,
+    /// Play can share its GPU textures (ADR-0137, ADR-0169); otherwise it uses a file.
     pub fn set_game_gpu(&mut self, gpu: FrameGpu) {
         self.game_gpu = Some(gpu);
         // A game that has not said hello yet is offered them too.

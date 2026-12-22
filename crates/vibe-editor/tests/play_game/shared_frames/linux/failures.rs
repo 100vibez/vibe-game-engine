@@ -181,3 +181,54 @@ fn end_play(session: &mut EditorSession, gpu: (&wgpu::Device, &wgpu::Queue), end
     }
     session.stop();
 }
+
+#[test]
+fn req_editor_291_viewport_target_releases_last_game_after_stop_and_crash() {
+    use vibe_editor::shell::EditorShell;
+    use vibe_editor::window::{EguiPainter, PainterOptions, ViewportTarget};
+    let dir = TempDir::new().expect("temp dir");
+    let gpu = crate::support::viewport::gpu();
+    let device = gpu.2.clone();
+    let queue = gpu.3.clone();
+    let mut painter = EguiPainter::new(
+        &device,
+        wgpu::TextureFormat::Rgba8Unorm,
+        PainterOptions::default(),
+    );
+    let mut target = ViewportTarget::new(gpu, &mut painter).expect("viewport");
+    let mut shell = EditorShell::new(session_playing_with(
+        &dir,
+        Some("shared_frames::program_engine_game"),
+    ));
+    shell.viewport.size_px = [96, 64];
+    shell.session.set_build_in_background(false);
+    target.render(&mut painter, &mut shell);
+    for crash in [false, true] {
+        assert!(shell.session.play());
+        wait_until(&mut shell.session, |s, _| s.game_in_viewport());
+        shell.session.set_game_view([96, 64], 1.0);
+        let start = Instant::now();
+        while shell.viewport.game_texture.is_none() {
+            assert!(start.elapsed() < PATIENCE, "game picture");
+            shell.session.update_game();
+            target.render(&mut painter, &mut shell);
+            queue.submit([]);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_path(&shell.session);
+        if crash {
+            end_play(&mut shell.session, (&device, &queue), 1);
+        } else {
+            shell.session.stop();
+        }
+        wait_until(&mut shell.session, |s, _| !s.game_running());
+        target.render(&mut painter, &mut shell);
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("GPU finished");
+        assert!(
+            shell.viewport.game_texture.is_none(),
+            "ViewportTarget releases game frame on end"
+        );
+    }
+}

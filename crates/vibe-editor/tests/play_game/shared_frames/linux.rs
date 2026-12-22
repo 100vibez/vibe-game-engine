@@ -100,3 +100,4 @@ fn req_editor_291_failed_show_falls_back_and_keeps_receiving_after_resize() {
 mod cargo_play;
 
 mod failures;
+mod transfer;

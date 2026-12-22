@@ -187,7 +187,10 @@ impl PlayInEditor {
             self.views.clear();
         }
         let slot = self.free_slot().ok_or("no slot is free")?;
-        self.sender.prepare(device, queue, slot)?;
+        if let Err(error) = self.sender.prepare(device, queue, slot) {
+            self.remake |= self.sender.failed(&error);
+            return Err(error);
+        }
         let texture = self.sender.target(slot).ok_or("no frames were made")?;
         Ok((slot, texture))
     }
@@ -200,7 +203,10 @@ impl PlayInEditor {
         slot: u32,
         view: FrameView,
     ) -> Result<(), String> {
-        self.sender.submit(device, queue, slot)?;
+        if let Err(error) = self.sender.submit(device, queue, slot) {
+            self.remake |= self.sender.failed(&error);
+            return Err(error);
+        }
         self.submitted.push(slot);
         self.views.retain(|(earlier, _)| *earlier != slot);
         self.views.push((slot, view));
@@ -393,3 +399,6 @@ mod tests {
         assert!(play.remake);
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod vulkan_pacing;

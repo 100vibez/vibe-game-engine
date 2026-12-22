@@ -131,6 +131,11 @@ impl EguiPainter {
             .update(device, queue, &self.pipeline, id, delta);
     }
 
+    #[cfg(test)]
+    pub(super) fn contains_texture(&self, id: TextureId) -> bool {
+        self.textures.bind_group(id).is_some()
+    }
+
     /// Removes a texture. Call it for every entry of `TexturesDelta::free` after the frame
     /// that may still use it is submitted.
     pub fn free_texture(&mut self, id: TextureId) {

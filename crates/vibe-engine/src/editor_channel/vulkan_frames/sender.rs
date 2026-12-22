@@ -131,7 +131,8 @@ impl VulkanSender {
                 .try_into()
                 .map_err(|_| "wrong number of allocations")?,
         };
-        socket::send(&self.path, &record, &fds).map_err(|error| error.to_string())?;
+        socket::send(&self.path, &record, &fds)
+            .map_err(|error| format!("cannot send Vulkan frame descriptors: {error}"))?;
         Ok(textures)
     }
 }

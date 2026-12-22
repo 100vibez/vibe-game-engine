@@ -125,6 +125,12 @@ impl ViewportTarget {
             self.show_game(painter, shell);
             return false;
         }
+        // The last game image can own shared GPU memory, including an IOSurface.
+        // Previous paint submissions keep it alive until the GPU no longer reads it.
+        if let Some(game) = self.game.take() {
+            painter.free_texture(game.id);
+            shell.viewport.game_texture = None;
+        }
         self.follow_size(painter, shell.viewport.size_px);
         let first = shell.viewport.texture.replace(self.texture_id).is_none();
 
@@ -445,3 +451,6 @@ fn backend_name(backend: wgpu::Backend) -> &'static str {
         _ => "no backend",
     }
 }
+
+#[cfg(test)]
+mod game_tests;

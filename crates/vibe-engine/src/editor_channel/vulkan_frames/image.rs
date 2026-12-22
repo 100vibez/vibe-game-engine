@@ -311,6 +311,7 @@ fn wgpu_texture(
     };
     // SAFETY: HAL image matches desc, owns its dedicated allocation, and was created on device.
     // Import happens only on receipt of Frame after the producer completed its release in the
-    // RESOURCE layout. New producer images are undefined and must be cleared on first use.
+    // RESOURCE layout. New producer images start undefined; wgpu initializes them on use,
+    // and render/setup.rs hands over a slot only after successful drawing.
     unsafe { device.create_texture_from_hal::<Vulkan>(raw, &desc, state, imported) }
 }

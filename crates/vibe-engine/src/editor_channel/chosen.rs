@@ -1,6 +1,5 @@
-//! The game's choice of how its frames go to the editor (ADR-0137): as IOSurfaces when the
-//! editor offers them and the game can make them on the editor's GPU, and through a file
-//! otherwise, and from the time the editor could not open them.
+//! The game's choice of frame store (ADR-0137, ADR-0169): shared GPU textures when offered
+//! and compatible, with frames through a file when shared textures cannot be used.
 
 use std::time::Duration;
 
@@ -42,7 +41,7 @@ impl Active {
 
 /// Makes each set of frames with the best sender that the editor accepts.
 pub(crate) struct ChosenSender {
-    /// The key of the channel, which the messages of IOSurfaces carry.
+    /// The channel key carried by shared-resource transfers.
     #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
     key: String,
     /// The editor's GPU and service for IOSurfaces, when it offered them and they were not
@@ -205,6 +204,16 @@ impl FrameSender for ChosenSender {
         }
         #[cfg(not(target_os = "linux"))]
         let _ = (set, slot);
+    }
+
+    fn failed(&mut self, error: &str) -> bool {
+        #[cfg(target_os = "linux")]
+        if matches!(self.active, Active::Vulkan(_)) {
+            self.disable_vulkan(error);
+            return true;
+        }
+        let _ = error;
+        false
     }
 
     fn refused_vulkan(&mut self, set: u32) -> bool {

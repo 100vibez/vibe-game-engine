@@ -1,7 +1,7 @@
 //! The frames that a game hands to the editor: the interface of both ends, which each way of
 //! passing frames has (ADR-0076, decision 1). Frames go through a file everywhere
-//! ([`super::FileFrameSender`], ADR-0103), and as IOSurfaces on macOS (ADR-0137); the editor
-//! says which kinds it can open ([`StoreKind`]), and the game picks one.
+//! ([`super::FileFrameSender`], ADR-0103), as IOSurfaces on macOS (ADR-0137), or as shared
+//! Vulkan memory on Linux (ADR-0169). The editor offers the kinds it can open ([`StoreKind`]).
 
 use std::path::PathBuf;
 
@@ -119,6 +119,11 @@ pub(crate) trait FrameSender: Send + Sync {
 
     /// Tracks a slot returned by the editor, including of a retired set.
     fn taken(&mut self, _: u32, _: u32) {}
+
+    /// Latches fallback on an error of an active Vulkan set and reports whether it did so.
+    fn failed(&mut self, _: &str) -> bool {
+        false
+    }
 
     /// Returns true if this refusal names a Vulkan set, including one already replaced.
     fn refused_vulkan(&mut self, _: u32) -> bool {
@@ -241,8 +246,8 @@ impl FrameGpu {
 
 impl GameListener {
     /// The kinds of frames that the editor can show on `gpu`, for [`super::ToGame::Stores`]:
-    /// frames through a file always, and on macOS IOSurfaces of `gpu` when its backend is
-    /// Metal. For those the listener registers a Mach service, the first time.
+    /// frames through a file always, plus a shared store when the GPU supports it. The
+    /// listener registers the Mach service or private Unix socket on the first offer.
     pub fn stores(&mut self, gpu: Option<FrameGpu>) -> Vec<StoreKind> {
         let mut kinds = Vec::new();
         #[cfg(target_os = "macos")]

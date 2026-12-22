@@ -43,6 +43,9 @@ impl ViewportGame {
 
     pub(super) fn open_frames(&mut self, frames: &FrameSet) -> Result<(), String> {
         self.vulkan_play |= matches!(frames.store, FrameStore::Vulkan { .. });
+        if matches!(frames.store, FrameStore::File { .. }) {
+            self.listener.close_shared();
+        }
         self.replace_receiver();
         match self.listener.open_receiver(frames) {
             Ok(receiver) => {
@@ -51,6 +54,9 @@ impl ViewportGame {
                 Ok(())
             }
             Err(error) if !matches!(frames.store, FrameStore::File { .. }) => {
+                if matches!(frames.store, FrameStore::Vulkan { .. }) {
+                    self.listener.close_shared();
+                }
                 log::warn!("The game's frames will come through a file: {error}");
                 self.send(&ToGame::Refused { set: frames.set });
                 Ok(())
@@ -112,6 +118,7 @@ impl ViewportGame {
         if !in_file {
             self.send(&ToGame::Refused { set });
             if vulkan {
+                self.listener.close_shared();
                 self.replace_receiver();
             } else {
                 self.receiver = None;

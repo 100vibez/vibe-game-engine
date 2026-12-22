@@ -1,7 +1,7 @@
 //! A replacement may happen with both unannounced GPU work and editor-owned slots.
 
 use super::*;
-use crate::editor_channel::vulkan_tests::{clear, compare_pixels, gpu};
+use crate::editor_channel::vulkan_tests::{clear, colour, compare_pixels, gpu};
 use crate::editor_channel::{FrameGpu, GameListener, StoreKind};
 
 fn draw(sender: &mut VulkanSender, device: &wgpu::Device, queue: &wgpu::Queue, slot: u32) {
@@ -10,7 +10,7 @@ fn draw(sender: &mut VulkanSender, device: &wgpu::Device, queue: &wgpu::Queue, s
         device,
         queue,
         &sender.target(slot).expect("slot"),
-        wgpu::Color::RED,
+        colour(slot).1,
     );
     sender.submit(device, queue, slot).expect("submit");
 }
@@ -72,7 +72,7 @@ fn verify_retirement(
     );
     assert_eq!(sender.retired[0].handed, vec![0, 1, 2]);
     reader.stop_accepting();
-    compare_pixels(device, queue, &old, [255, 0, 0, 255]);
+    compare_pixels(device, queue, &old, colour(1).0);
     sender.returned(1, 2);
     sender.reap(device).expect("reap old submissions");
     assert_eq!(sender.retired[0].handed, vec![0, 1]);

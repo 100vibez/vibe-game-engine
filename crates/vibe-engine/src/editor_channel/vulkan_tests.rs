@@ -13,15 +13,27 @@ pub(super) fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
     Some((context.device, context.queue))
 }
 
-fn colour(number: u32) -> ([u8; 4], wgpu::Color) {
-    let [r, g, b] = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1], [0, 0, 0]][number as usize % 5];
+pub(super) fn colour(number: u32) -> ([u8; 4], wgpu::Color) {
+    let palette = [
+        [1, 0, 0, 1],
+        [0, 1, 0, 1],
+        [0, 0, 1, 1],
+        [1, 1, 1, 1],
+        [0, 0, 0, 1],
+        [0, 1, 1, 1],
+        [1, 0, 1, 1],
+        [1, 1, 0, 1],
+        [0, 0, 0, 0],
+        [1, 0, 0, 0],
+    ];
+    let [r, g, b, a] = palette[number as usize % palette.len()];
     (
-        [r * 255, g * 255, b * 255, 255],
+        [r * 255, g * 255, b * 255, a * 255],
         wgpu::Color {
             r: r.into(),
             g: g.into(),
             b: b.into(),
-            a: 1.0,
+            a: a.into(),
         },
     )
 }

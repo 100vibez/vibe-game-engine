@@ -190,25 +190,54 @@ fn render_frame(world: &mut World, surface_watch: &mut SurfaceWatch) {
     crate::frame_trace::note_camera(world, matrices.0, matrices.1);
     // The render state leaves the world while it draws, so that it can read the stores of
     // the assets.
-    let captured = world.resource_scope(|world, mut render_state: Mut<RenderState>| {
+    let outcome = world.resource_scope(|world, mut render_state: Mut<RenderState>| {
         draw(world, &mut render_state, work, surface_watch)
     });
-    if let Some(slot) = slot {
+    let Some(outcome) = outcome else {
+        return;
+    };
+    if let Some(slot) = outcome.frame_to_hand_over(slot) {
         hand_over(world, slot);
     }
-    if captured == Some(true) {
+    if outcome.captured == Some(true) {
         note_captured(world);
     }
 }
 
-/// Draws the frame of `work` with `render_state`, and shows it in the window. Returns whether
-/// the picture of a request was written, if one was asked for in this frame.
+struct DrawOutcome {
+    drawn: bool,
+    captured: Option<bool>,
+}
+
+impl DrawOutcome {
+    fn frame_to_hand_over(&self, slot: Option<u32>) -> Option<u32> {
+        slot.filter(|_| self.drawn)
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn req_core_029_failed_draw_does_not_hand_over_undefined_frame() {
+    let failed = DrawOutcome {
+        drawn: false,
+        captured: None,
+    };
+    assert_eq!(failed.frame_to_hand_over(Some(3)), None);
+    let drawn = DrawOutcome {
+        drawn: true,
+        captured: None,
+    };
+    assert_eq!(drawn.frame_to_hand_over(Some(3)), Some(3));
+}
+
+/// Draws the frame of `work` and shows it in the window. Only successful draws may be handed
+/// to the editor, since a new frame target otherwise may still have undefined contents.
 fn draw(
     world: &mut World,
     render_state: &mut RenderState,
     work: FrameWork,
     surface_watch: &mut SurfaceWatch,
-) -> Option<bool> {
+) -> Option<DrawOutcome> {
     if let Some(config) = work.pipeline_config {
         if render_state.update_pipeline_config(config.0) {
             render_state.rebuild_pipeline();
@@ -231,6 +260,7 @@ fn draw(
     let stores = Stores::of(world);
     render_state.take_copies_within(work.copy_budget);
     let drawn = render_state.render_graph_frame(&view, &work.scene_data, stores, work.delta_time);
+    let succeeded = drawn.is_ok();
     if let Err(err) = drawn {
         log::warn!("Render graph execution error: {}", err);
     }
@@ -247,7 +277,10 @@ fn draw(
     output.present(&render_state.context.queue);
     crate::frame_trace::note_present(world, true);
     render_state.next_frame();
-    captured
+    Some(DrawOutcome {
+        drawn: succeeded,
+        captured,
+    })
 }
 
 /// Notes that the picture of the request was written.
