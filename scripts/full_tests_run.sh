@@ -22,7 +22,10 @@ timeout --signal=INT --kill-after=30 "$left" "$@" 2>&1 | tee -a "$log"
 status=${PIPESTATUS[0]}
 
 # 124: stopped by the interrupt. 137: it did not end on that, and was killed.
-if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
-  echo "FULL-TESTS CUT OFF $name" | tee -a "$log"
-fi
+case $status in
+  0) result=PASSED ;;
+  124 | 137) result="CUT OFF" ;;
+  *) result=FAILED ;;
+esac
+echo "FULL-TESTS $result $name" | tee -a "$log"
 exit "$status"
