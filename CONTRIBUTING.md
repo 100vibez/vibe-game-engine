@@ -276,9 +276,15 @@ Policy:
 - Flaky tests are unacceptable
 
 The basic tests for pull requests selected by CI (sections 7.7 and 10.1) run with this command.
+It is the command of `.github/workflows/ci.yml`; change both together.
 
 ```bash
-cargo nextest run --all-features --profile pr --lib --test editor
+cargo nextest run --all-features --profile pr --lib --test editor \
+  --test runtime_spawn --test repository_scenes --test surface_assets \
+  --test vsound_assets --test screen_text_scene --test ui_scene --test world_text_scene \
+  --test voice_limit --test vsound --test fonts \
+  --test archive --test ending --test fetched_content --test fixed_view --test levels \
+  --test pictures --test pieces --test routes --test start --test tower_route
 ```
 
 ---
@@ -454,11 +460,13 @@ A pull request waits a few minutes, not for every test.
 
 | When | What |
 |---|---|
-| Pull requests selected for Rust checks (section 10.1) | The tests inside the libraries and those of the editor's interface, without a graphics driver: tests that draw skip themselves |
+| Pull requests selected for Rust checks (section 10.1) | The tests inside the libraries, those of the editor's interface, and the test programs that read the repository's scenes and content (`demo/project/`, `assets/`), without a graphics driver: tests that draw skip themselves. The command is in section 7.1 |
 | Each merge to `develop` | The same, the documentation tests and the renderer counts |
 | Every two hours, if `develop` has a new commit | Every test, on Mesa's software Vulkan driver: the workflow `Full tests` |
 
 - **Run the tests of what you change before you push**, on a machine with a graphics card. For the renderer that is `cargo test -p vibe-engine --test render_features`. The pull request does not draw a picture.
+- **A change to a scene or content file** (`*.vscene` and the other files under `demo/project/` or `assets/`) runs the tests that read that content: run the command of section 7.1 before you push. The pull request runs them too: these folders select the Rust checks.
+- Two test programs that read content are left out of pull requests because they are slow: `vibe-audio --test impacts` (one test takes about 27 s on CI) and `vibe-demo --test playthrough` (about 70 s of tests, and one of them is timed by the clock). `Full tests` runs them.
 - A test of a pull request that takes 30 seconds is stopped and fails (`.config/nextest.toml`).
 - When `Full tests` fails, it opens the issue "Full tests: tests fail on develop", or comments on it. That issue comes before other work.
 - To run every test on a branch, start the workflow by hand: `gh workflow run full-tests.yml --ref <branch>`.
@@ -520,7 +528,8 @@ The measurement builds into `target/llvm-cov-target`, about 5 GB, apart from the
 | Pull request or push to `develop` or `main` that changes `vibe-text`, the fonts of its tests or the build settings | [Text on every system](.github/workflows/text-platforms.yml): the test of REQ-TEXT-001 criterion 2 on Linux, macOS and Windows |
 
 A pull request that changes only handbook prose under `devlog/` skips the Rust
-jobs in CI. Changes under `tools/` trigger them, including the site builder.
+jobs in CI. Changes under `tools/` trigger them, including the site builder, and so do
+changes to the scenes and content under `demo/project/` and `assets/`.
 [Documentation candidates](.github/workflows/docs-preview.yml) runs separately
 on pull requests and pushes to `develop`, including documentation-only changes.
 
