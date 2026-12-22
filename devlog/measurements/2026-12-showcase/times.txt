@@ -1,0 +1,264 @@
+light_before_dark, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 131 of 255, 0.000554 of the pixels
+  clock 7.760
+  gpu, sum of the passes 6.506
+    ssr 1.511
+    opaque 1.362
+    volume_light 0.820
+    taa 0.795
+    ssao 0.623
+    gbuffer 0.486
+    hiz_generate 0.362
+    local exposure 0.158
+    bloom 0.135
+    motion_vectors 0.105
+    tonemap 0.100
+    air_volume 0.029
+    skybox 0.010
+    reflection_probes 0.001
+    transparent 0.001
+    local_shadows 0.001
+    shadows 0.001
+    indirect_light 0.001
+light_before_lit, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 120 of 255, 0.001341 of the pixels
+  clock 9.840
+  gpu, sum of the passes 7.711
+    opaque 2.193
+    ssr 1.527
+    taa 0.842
+    volume_light 0.792
+    ssao 0.620
+    gbuffer 0.488
+    hiz_generate 0.361
+    local_shadows 0.339
+    local exposure 0.156
+    bloom 0.135
+    motion_vectors 0.106
+    tonemap 0.100
+    air_volume 0.029
+    skybox 0.010
+    shadows 0.001
+    reflection_probes 0.001
+    indirect_light 0.001
+    transparent 0.001
+light_after_dark, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 39 of 255, 0.000748 of the pixels
+  clock 7.609
+  gpu, sum of the passes 6.523
+    ssr 1.499
+    opaque 1.362
+    volume_light 0.825
+    taa 0.801
+    ssao 0.623
+    gbuffer 0.496
+    hiz_generate 0.363
+    local exposure 0.158
+    bloom 0.136
+    motion_vectors 0.105
+    tonemap 0.101
+    air_volume 0.030
+    skybox 0.010
+    transparent 0.001
+    reflection_probes 0.001
+    indirect_light 0.001
+    local_shadows 0.001
+    shadows 0.001
+light_after_lit, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 70 of 255, 0.001380 of the pixels
+  clock 9.839
+  gpu, sum of the passes 7.717
+    opaque 2.182
+    ssr 1.513
+    taa 0.850
+    volume_light 0.797
+    ssao 0.621
+    gbuffer 0.496
+    hiz_generate 0.362
+    local_shadows 0.350
+    local exposure 0.158
+    bloom 0.135
+    motion_vectors 0.106
+    tonemap 0.100
+    air_volume 0.030
+    skybox 0.011
+    shadows 0.002
+    reflection_probes 0.001
+    transparent 0.001
+    indirect_light 0.001
+sun_before_dark, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 185 of 255, 0.000479 of the pixels
+  clock 7.846
+  gpu, sum of the passes 6.492
+    ssr 1.426
+    opaque 1.393
+    volume_light 0.858
+    taa 0.803
+    ssao 0.618
+    gbuffer 0.467
+    hiz_generate 0.364
+    local exposure 0.160
+    bloom 0.136
+    motion_vectors 0.103
+    tonemap 0.101
+    air_volume 0.030
+    transparent 0.010
+    skybox 0.010
+    reflection_probes 0.001
+    shadows 0.001
+    local_shadows 0.001
+    indirect_light 0.001
+sun_before_lit, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 112 of 255, 0.001288 of the pixels
+  clock 9.664
+  gpu, sum of the passes 7.651
+    opaque 2.248
+    ssr 1.425
+    volume_light 0.830
+    taa 0.793
+    ssao 0.616
+    gbuffer 0.471
+    hiz_generate 0.365
+    local_shadows 0.346
+    local exposure 0.159
+    bloom 0.136
+    motion_vectors 0.103
+    tonemap 0.102
+    air_volume 0.030
+    transparent 0.010
+    skybox 0.010
+    shadows 0.001
+    indirect_light 0.001
+    reflection_probes 0.001
+sun_after_dark, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 78 of 255, 0.000504 of the pixels
+  clock 7.738
+  gpu, sum of the passes 6.465
+    ssr 1.431
+    opaque 1.395
+    volume_light 0.831
+    taa 0.790
+    ssao 0.618
+    gbuffer 0.477
+    hiz_generate 0.365
+    local exposure 0.160
+    bloom 0.136
+    motion_vectors 0.104
+    tonemap 0.101
+    air_volume 0.030
+    transparent 0.010
+    skybox 0.010
+    reflection_probes 0.001
+    indirect_light 0.001
+    local_shadows 0.001
+    shadows 0.001
+sun_after_lit, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 77 of 255, 0.001011 of the pixels
+  clock 9.670
+  gpu, sum of the passes 7.660
+    opaque 2.251
+    ssr 1.428
+    volume_light 0.825
+    taa 0.800
+    ssao 0.614
+    gbuffer 0.471
+    hiz_generate 0.364
+    local_shadows 0.352
+    local exposure 0.159
+    bloom 0.136
+    motion_vectors 0.104
+    tonemap 0.101
+    air_volume 0.030
+    skybox 0.010
+    transparent 0.010
+    shadows 0.002
+    indirect_light 0.001
+    reflection_probes 0.001
+hall_before_dark, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 10 of 255, 0.000050 of the pixels
+  clock 7.424
+  gpu, sum of the passes 6.316
+    opaque 1.366
+    ssr 1.349
+    taa 0.807
+    volume_light 0.795
+    ssao 0.622
+    gbuffer 0.446
+    hiz_generate 0.365
+    local exposure 0.158
+    bloom 0.137
+    motion_vectors 0.105
+    tonemap 0.100
+    air_volume 0.030
+    skybox 0.010
+    reflection_probes 0.001
+    indirect_light 0.001
+    transparent 0.001
+    local_shadows 0.001
+    shadows 0.001
+hall_before_lit, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 61 of 255, 0.000319 of the pixels
+  clock 9.760
+  gpu, sum of the passes 7.651
+    opaque 2.343
+    ssr 1.350
+    taa 0.855
+    volume_light 0.779
+    ssao 0.622
+    gbuffer 0.449
+    hiz_generate 0.363
+    local_shadows 0.345
+    local exposure 0.158
+    bloom 0.137
+    motion_vectors 0.106
+    tonemap 0.102
+    air_volume 0.030
+    skybox 0.010
+    shadows 0.002
+    reflection_probes 0.001
+    transparent 0.001
+    indirect_light 0.001
+hall_after_dark, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 39 of 255, 0.000472 of the pixels
+  clock 7.350
+  gpu, sum of the passes 6.331
+    opaque 1.366
+    ssr 1.360
+    taa 0.810
+    volume_light 0.790
+    ssao 0.623
+    gbuffer 0.449
+    hiz_generate 0.365
+    local exposure 0.158
+    bloom 0.137
+    motion_vectors 0.104
+    tonemap 0.101
+    air_volume 0.030
+    skybox 0.010
+    transparent 0.001
+    shadows 0.001
+    indirect_light 0.001
+    local_shadows 0.001
+    reflection_probes 0.001
+hall_after_lit, NVIDIA GeForce RTX 2080 SUPER, vulkan, NVIDIA 615.78.08, 2560 x 1440
+  between frames: at most 39 of 255, 0.000617 of the pixels
+  clock 9.519
+  gpu, sum of the passes 7.637
+    opaque 2.347
+    ssr 1.348
+    taa 0.805
+    volume_light 0.781
+    ssao 0.624
+    gbuffer 0.450
+    hiz_generate 0.365
+    local_shadows 0.356
+    local exposure 0.160
+    bloom 0.137
+    motion_vectors 0.106
+    tonemap 0.102
+    air_volume 0.030
+    skybox 0.010
+    shadows 0.001
+    reflection_probes 0.001
+    indirect_light 0.001
+    transparent 0.001

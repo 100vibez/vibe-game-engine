@@ -120,6 +120,8 @@ The column of 2026-12-11 is the median of five runs, measured for #455 as REQ-RN
 
 The same scenes on an NVIDIA GeForce RTX 2080 Super, with the pictures of the comparison above, are in [the measurement of 2026-12-04](../measurements/2026-12-rtx-2080-super/README.md).
 
+The demo's Archive and a sunlit copy of it, the showcase scene, are timed on the same GPU in [the measurement of 2026-12-22](../measurements/2026-12-showcase/README.md) (#1256).
+
 The first run after a rest of two minutes or more is 5% to 11% faster than the runs that follow it. Whether heat or a limit on power is the cause is not known (REQ-RND-031, notes).
 
 Frames after the first make no buffer, texture, bind group or pipeline until the size of the picture or a setting changes, also when the camera or objects move (REQ-RND-035, tests in `crates/vibe-engine/tests/frame_counts.rs`).
