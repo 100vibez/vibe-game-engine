@@ -110,9 +110,11 @@ pub(super) async fn check(_device: &Device, _queue: &Queue) -> Result<(), RayErr
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone)]
 pub(super) struct HardwareScene {
     blas: Vec<Blas>,
     tlas: Tlas,
+    built: bool,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -144,7 +146,39 @@ impl HardwareScene {
         // Both levels in ONE invocation: the Metal backend in wgpu 31 has no acceleration
         // structure barrier between separate submissions (gfx-rs/wgpu#9215).
         encoder.build_acceleration_structures(&entries, [&tlas]);
-        Ok(Self { blas, tlas })
+        Ok(Self {
+            blas,
+            tlas,
+            built: true,
+        })
+    }
+
+    /// The cache only admits BLASes whose build submission completed. The first TLAS
+    /// is recorded in the same encoder as its first rays.
+    pub fn cached(
+        device: &Device,
+        meshes: &[CachedBlas],
+        instances: &[RayInstance],
+        masked: &[bool],
+    ) -> Result<Self, RayError> {
+        let blas: Vec<_> = meshes.iter().map(|mesh| mesh.0.clone()).collect();
+        let tlas = tlas(device, &blas, instances, masked)?;
+        Ok(Self {
+            blas,
+            tlas,
+            built: false,
+        })
+    }
+
+    pub fn same_meshes(&self, meshes: &[CachedBlas]) -> bool {
+        self.blas.len() == meshes.len() && self.blas.iter().zip(meshes).all(|(a, b)| a == &b.0)
+    }
+
+    pub fn build_pending(&mut self, encoder: &mut CommandEncoder) {
+        if !self.built {
+            encoder.build_acceleration_structures([], [&self.tlas]);
+            self.built = true;
+        }
     }
 
     pub fn moved(
@@ -159,6 +193,7 @@ impl HardwareScene {
         let tlas = tlas(device, &self.blas, instances, masked)?;
         encoder.build_acceleration_structures([], [&tlas]);
         self.tlas = tlas;
+        self.built = true;
         Ok(())
     }
 
@@ -174,6 +209,33 @@ impl HardwareScene {
 
     pub fn mesh_usage() -> wgpu::BufferUsages {
         wgpu::BufferUsages::BLAS_INPUT
+    }
+}
+
+/// A mesh acceleration structure owned by the raster cache. It never has per-instance data.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone)]
+pub(super) struct CachedBlas(Blas);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl CachedBlas {
+    pub fn build(
+        device: &Device,
+        encoder: &mut CommandEncoder,
+        mesh: &GpuMesh,
+        range: &super::geometry::MeshRange,
+    ) -> Result<Self, RayError> {
+        let size = geometry_size(range);
+        let blas = make_blas(device, std::slice::from_ref(&size))?
+            .pop()
+            .expect("one mesh BLAS");
+        let entry = triangle_entry(
+            &blas,
+            &size,
+            (&mesh.vertex_buffer, &mesh.index_buffer, 0, 0),
+        );
+        encoder.build_acceleration_structures([&entry], []);
+        Ok(Self(blas))
     }
 }
 
@@ -239,6 +301,15 @@ fn build_entry<'a>(
             mesh.first_index,
         ),
     };
+    triangle_entry(blas, size, (vertices, indices, first_vertex, first_index))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn triangle_entry<'a>(
+    blas: &'a Blas,
+    size: &'a BlasTriangleGeometrySizeDescriptor,
+    (vertices, indices, first_vertex, first_index): (&'a wgpu::Buffer, &'a wgpu::Buffer, u32, u32),
+) -> BlasBuildEntry<'a> {
     BlasBuildEntry {
         blas,
         geometry: BlasGeometries::TriangleGeometries(vec![BlasTriangleGeometry {

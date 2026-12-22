@@ -17,6 +17,9 @@ use super::{
 };
 use crate::{work::CountedDevice, MeshData};
 
+#[cfg(not(target_arch = "wasm32"))]
+mod cached;
+
 /// The buffers of a scene and its chosen backend. The hit identities belong to this scene's
 /// instance list. Lighting shaders can use [`Self::shader_source`] and [`Self::bind_group`]
 /// directly, or dispatch a batch through [`Self::encode`].
@@ -252,6 +255,7 @@ impl RayScene {
         #[cfg(not(target_arch = "wasm32"))]
         if let BackendScene::Hardware(hardware) = &mut self.backend {
             if unchanged_transforms(&self.instances, transforms) {
+                hardware.build_pending(encoder);
                 return Ok(());
             }
             let mut instances = self.instances.clone();

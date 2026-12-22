@@ -198,6 +198,9 @@ fn req_rnd_027_moving_lamp_range_keeps_history() {
         let area = Area::new(&mut h, 10.0);
         area.pose(&mut h, Motion::Sway, 0);
         h.warm();
+        while h.state.frame_index() < 16 {
+            h.draw();
+        }
         Some(
             (1..=8)
                 .map(|frame| {

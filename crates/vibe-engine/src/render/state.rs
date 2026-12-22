@@ -469,7 +469,7 @@ impl RenderState {
             // objects), one for each layer that the other lights can get, and a side of a
             // reflection probe.
             let lists = 3 + 2 * MAX_CASCADES + MAX_LOCAL_SHADOW_LAYERS;
-            pass_resources.ray_snapshot = self.rays.frame(&table);
+            pass_resources.ray_snapshot = self.rays.frame(&self.context, &table);
             table.begin_frame(&self.context.device, lists);
             pass_resources.camera_lists = Arc::new(table.camera_lists(
                 &self.context.queue,

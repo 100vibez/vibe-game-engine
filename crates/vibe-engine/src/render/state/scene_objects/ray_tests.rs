@@ -117,7 +117,18 @@ fn read_hits(
 fn frame(state: &mut RenderState, world: &mut World, rays: &[Ray]) -> Vec<Hit> {
     compute_global_transforms(world);
     let data = extract_scene_data(world, (64, 64));
-    let resources = state.prepare_resources(&data, Stores::of(world), 1.0 / 60.0);
+    let mut resources = state.prepare_resources(&data, Stores::of(world), 1.0 / 60.0);
+    // Initial asset admission is asynchronous in a running frame. Readback tests may wait
+    // for the pending cache submission, then capture the next snapshot.
+    if state.rays.pending() {
+        state
+            .context
+            .device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("mesh build completed");
+        resources = state.prepare_resources(&data, Stores::of(world), 1.0 / 60.0);
+    }
+    assert!(!state.rays.pending());
     read(
         state,
         resources
@@ -200,10 +211,11 @@ fn req_rnd_027_emissive_changes_keep_ray_topology() {
     let snapshot = |state: &RenderState| {
         state
             .rays
-            .frame(&state.objects.read().expect("object table"))
+            .snapshot(&state.objects.read().expect("object table"))
             .expect("ray topology")
     };
     let before = snapshot(&state);
+    let initial_stats = state.rays.stats();
     for i in 1..=4 {
         world
             .get_mut::<Material>(cube)
@@ -221,4 +233,31 @@ fn req_rnd_027_emissive_changes_keep_ray_topology() {
     drop(material);
     assert!(!frame(&mut state, &mut world, &rays)[0].found());
     assert!(!snapshot(&state).same_geometry(&before));
+    let stats = state.rays.stats();
+    assert_eq!(stats.blas_builds, initial_stats.blas_builds);
+    assert_eq!(stats.geometry_copy_bytes, initial_stats.geometry_copy_bytes);
+}
+
+#[test]
+fn req_rnd_027_new_raster_piece_is_visible_before_ray_admission() {
+    let Some(mut state) = state() else {
+        return;
+    };
+    let mut world = World::new();
+    let entity = world.spawn((
+        Transform::from_xyz(0., 0., 2.),
+        Mesh::cube(),
+        Material::default(),
+    ));
+    compute_global_transforms(&mut world);
+    let data = extract_scene_data(&mut world, (64, 64));
+    state.bring_objects_up_to_date(&data.entities, Stores::of(&world));
+    let snapshot = {
+        let table = state.objects.read().expect("raster table");
+        assert!(table.objects().iter().any(|object| object.entity == entity));
+        state.rays.snapshot(&table).expect("pending ray scene")
+    };
+    let rays = [Ray::new(Vec3::new(0.12, 0.13, 0.), Vec3::Z, 0., 5.)];
+    assert!(!read(&state, &snapshot, &rays)[0].found());
+    assert!(frame(&mut state, &mut world, &rays)[0].found());
 }

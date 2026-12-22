@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use glam::{DMat3, DVec3, Mat3, Mat4, Vec4};
 
-use super::{RayError, RayInstance};
+use super::{RasterInstanceKey, RayError, RayInstance};
 use crate::GpuMesh;
 
 // Rank is measured relative to the largest column of the linear transform, not its volume.
@@ -13,17 +13,42 @@ const RELATIVE_RANK: f64 = 1e-6;
 // Maximum displacement of a vertex in world units (metres), below the shadow origin bias.
 const COLLAPSED_THICKNESS: f64 = 0.0001;
 
+#[derive(Clone)]
 pub(super) struct RasterTransforms {
     radii: Vec<f32>,
     reported: HashSet<usize>,
+    keys: Vec<RasterInstanceKey>,
 }
 
 impl RasterTransforms {
     pub fn new(meshes: &[GpuMesh]) -> Self {
+        Self::from_radii(meshes.iter().map(GpuMesh::radius).collect())
+    }
+
+    pub fn from_radii(radii: Vec<f32>) -> Self {
         Self {
-            radii: meshes.iter().map(GpuMesh::radius).collect(),
+            radii,
             reported: HashSet::new(),
+            keys: Vec::new(),
         }
+    }
+
+    pub fn for_cache(radii: Vec<f32>, keys: &[RasterInstanceKey], previous: Option<&Self>) -> Self {
+        let mut result = Self::from_radii(radii);
+        if let Some(previous) = previous {
+            let warned: HashSet<_> = previous
+                .reported
+                .iter()
+                .filter_map(|&index| previous.keys.get(index))
+                .collect();
+            result.reported.extend(
+                keys.iter()
+                    .enumerate()
+                    .filter_map(|(index, key)| warned.contains(key).then_some(index)),
+            );
+        }
+        result.keys = keys.to_vec();
+        result
     }
 
     /// Return the original transforms for shader metadata, and the invertible TLAS transforms.
@@ -174,6 +199,7 @@ mod tests {
         let mut raster = RasterTransforms {
             radii: vec![1.0],
             reported: HashSet::new(),
+            keys: Vec::new(),
         };
         let mut matrix = Mat4::IDENTITY;
         matrix.x_axis.x = f32::NAN;

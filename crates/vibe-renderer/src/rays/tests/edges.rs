@@ -371,7 +371,7 @@ fn req_rnd_027_raster_cutoffs_match_comparison_outside_unit_interval() {
     );
 }
 
-fn alpha_texture(device: &RayDevice) -> wgpu::TextureView {
+pub(super) fn alpha_texture(device: &RayDevice) -> wgpu::TextureView {
     use crate::work::{CountedDevice, CountedQueue};
     let size = wgpu::Extent3d {
         width: 3,
