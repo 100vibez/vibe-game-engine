@@ -27,10 +27,19 @@ fn req_editor_291_viewport_target_drops_game_texture_and_binding_when_play_ends(
     ));
     shell.viewport.size_px = [64, 64];
     let id = register_game_frame(&device, &mut painter, &mut target, &mut shell);
+    verify_retirement(&mut target, &mut painter, &mut shell, id);
+}
+
+fn verify_retirement(
+    target: &mut ViewportTarget,
+    painter: &mut EguiPainter,
+    shell: &mut EditorShell,
+    id: egui::TextureId,
+) {
     assert!(painter.contains_texture(id));
     // Layout already named this ID before Play ended.
     let shapes = last_game_shapes(id);
-    target.render(&mut painter, &mut shell);
+    target.render(painter, shell);
     assert!(
         shell.viewport.game_texture.is_none(),
         "the pane no longer names the game texture"
@@ -45,8 +54,8 @@ fn req_editor_291_viewport_target_drops_game_texture_and_binding_when_play_ends(
         painter.contains_texture(id),
         "the binding is live until egui submission"
     );
-    submit_shapes(&target, &mut painter, &shapes);
-    target.frame_submitted(&mut painter);
+    submit_shapes(target, painter, &shapes);
+    target.frame_submitted(painter);
     assert!(
         target.retired_game.is_empty(),
         "the window released its last game texture"
