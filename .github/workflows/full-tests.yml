@@ -51,13 +51,28 @@ jobs:
           echo "new=$new" >> "$GITHUB_OUTPUT"
           echo "A commit that was not tested yet: $new"
 
+  # Every test, in two parts at the same time, each on its own runner: the tests that draw keep
+  # the cores of a runner busy, so one runner needs too long (#1252). nextest puts each test
+  # into exactly one part.
   test:
-    name: Every test
+    name: Every test (part ${{ matrix.part }})
     needs: changes
     if: ${{ needs.changes.outputs.new == 'true' }}
+    strategy:
+      # A failed test in one part does not stop the other.
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    env:
+      LOG: part-${{ matrix.part }}.log
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # A job at its limit is cancelled and reports nothing. The tests are stopped 5 minutes
+      # before it, which leaves the time to pass the log on.
+      - name: Set the time at which the tests are stopped
+        run: echo "FULL_TESTS_END=$(($(date +%s) + 55 * 60))" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - name: Install system dependencies
@@ -81,35 +96,65 @@ jobs:
       - name: cargo nextest run
         env:
           VIBE_REQUIRE_GPU: "1"
-        run: |
-          set -o pipefail
-          cargo nextest run --all-features 2>&1 | tee full-tests.log
+        run: >-
+          scripts/full_tests_run.sh "every test" "$LOG"
+          cargo nextest run --all-features --partition hash:${{ matrix.part }}/2
 
       # The editor's window test (REQ-EDITOR-005) is reported as ignored without a display.
-      # It gets a virtual one here, so that no other test sees a display.
+      # It gets a virtual one here, so that no other test sees a display. One part runs it.
       - name: Editor window test on a virtual display
+        if: ${{ matrix.part == 2 }}
         env:
           VIBE_REQUIRE_GPU: "1"
         # The same build as the step before: selecting the package would build again.
-        run: |
-          set -o pipefail
-          xvfb-run -a cargo nextest run --all-features -E 'package(vibe-editor) & binary(=window)' 2>&1 | tee -a full-tests.log
+        run: >-
+          scripts/full_tests_run.sh "editor window test" "$LOG"
+          xvfb-run -a cargo nextest run --all-features -E 'package(vibe-editor) & binary(=window)'
 
-      # Nobody waits for this run, so a failure is written where it is seen.
-      - name: Report failed tests in an issue
-        if: ${{ failure() && github.ref == 'refs/heads/develop' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: scripts/full_tests_failure.sh full-tests.log
+      # For the job that writes the issue.
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-tests-log-${{ matrix.part }}
+          path: ${{ env.LOG }}
+          if-no-files-found: ignore
+          overwrite: true
 
       - name: Upload the pictures of failed snapshot tests
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: snapshot-failures
+          name: snapshot-failures-${{ matrix.part }}
           path: |
             crates/**/tests/snapshots/**/*.new.png
             crates/**/tests/snapshots/**/*.diff.png
           if-no-files-found: ignore
+
+  # Nobody waits for this run, so a failure is written where it is seen, and so is a part that
+  # was cut off or ended without a log. One job for both parts, so that a run gives one issue.
+  report:
+    name: Report in an issue
+    needs: [changes, test]
+    if: >-
+      ${{ always() && needs.changes.outputs.new == 'true' && needs.test.result != 'success'
+      && github.ref == 'refs/heads/develop' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # A part without a log is reported too, so a missing one does not stop the job.
+      - name: Download the logs of the parts
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: full-tests-log-*
+          merge-multiple: true
+
+      - name: Write the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/full_tests_failure.sh part-1.log part-2.log
