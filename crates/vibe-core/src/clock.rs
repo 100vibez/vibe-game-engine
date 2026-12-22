@@ -131,7 +131,7 @@ pub fn hold_time(world: &mut World, on: bool) {
     }
     if on {
         if let Some(mut time) = world.get_resource_mut::<Time>() {
-            time.set_delta(Duration::ZERO);
+            time.take_frame_back();
         }
     }
 }

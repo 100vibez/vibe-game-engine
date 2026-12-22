@@ -121,10 +121,17 @@ fn req_scene_045_the_kept_picture_covers_the_new_scene_until_it_is_shown() {
     };
     let before = stage.draw(PictureUse::Shown);
     assert!(is_red(&before));
-    assert!(!stage.state.keeps_picture());
+    assert!(stage.state.kept_texture().is_none());
 
     let kept = stage.draw(PictureUse::Kept);
     assert!(kept == before, "keeping a picture changes nothing in it");
+    let texture = stage.state.kept_texture();
+    stage.draw(PictureUse::Kept);
+    assert_eq!(
+        stage.state.kept_texture(),
+        texture,
+        "one texture for all frames"
+    );
     stage.glow(GREEN);
     for _ in 0..2 {
         let covered = stage.draw(PictureUse::Covered);
@@ -132,7 +139,7 @@ fn req_scene_045_the_kept_picture_covers_the_new_scene_until_it_is_shown() {
     }
 
     assert!(!is_red(&stage.draw(PictureUse::Shown)));
-    assert!(!stage.state.keeps_picture(), "the memory is free again");
+    assert!(stage.state.kept_texture().is_none(), "the memory is free");
 }
 
 #[test]
@@ -213,8 +220,7 @@ fn req_scene_045_a_second_change_while_one_is_held_keeps_the_first_picture() {
     assert_eq!(PictureUse::next(&mut world), PictureUse::Kept);
     assert_eq!(PictureUse::next(&mut world), PictureUse::Shown);
     let request = crate::Scenes::default().load(crate::SceneSource::Embedded("{}"));
-    let held = HeldScene::of(&mut world, request);
-    world.insert_resource(held);
+    world.insert_resource(HeldScene::new(request));
     world.insert_resource(PictureWanted);
     assert_eq!(PictureUse::next(&mut world), PictureUse::Covered);
     world.remove_resource::<HeldScene>();

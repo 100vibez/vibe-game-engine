@@ -293,7 +293,7 @@ impl Worlds {
         SceneHandovers::count(world);
         Self::scene_is_loaded(world, request, &scene, spawn);
         frame_trace::note(world, TraceEvent::HandedOver(request));
-        holding::begin(world, request, spawn);
+        holding::begin(world, request);
     }
 }
 

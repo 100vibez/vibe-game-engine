@@ -90,8 +90,9 @@ GPU and to measure its indirect light. The player saw both: objects appeared, an
 settled over seconds. In the demo the first picture of a level differed from its settled
 picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
 
-1. **The handover stays as it is; what follows it is hidden.** In frame N (decision 4) the
-   renderer keeps the picture. From frame N + 1 it draws the new scene as always, covers it with
+1. **The handover stays as it is; what follows it is hidden.** From the frame in which
+   the last unit is put until frame N (decision 4) the renderer keeps the picture of each frame,
+   so a frame that the window does not take leaves the one before it. From frame N + 1 it draws the new scene as always, covers it with
    the kept picture, and draws the menus over that. No pass is left out, so no pipeline or copy
    is new in the first frame that is seen. The kept picture is one texture of the size of the
    window. It is freed with the first picture of the new scene, and a resize stretches it.
@@ -109,10 +110,15 @@ picture by 31 to 46 % of its brightness, summed over 576 blocks of the picture.
    (`vibe_core::hold_time`), so no fixed step runs and `Time::delta` is zero. After the menus
    took their input the rest of it is taken from the game. The sounds of the scene wait
    (`SoundWaits`), and its menus and texts are left out by their mark `Staged`, which now stays
-   until the scene is shown. Systems of `Update` do run, so that a level can set itself up.
+   until the scene is shown. Systems of `Update` do run, with a delta of zero, so that a level
+   can set itself up. What they spawn is seen and heard at once, unless they give it the mark
+   `Staged` of the request. A game that makes the camera of a scene itself makes it as soon as
+   `Scenes::has_taken_over` is true, so that the scene is prepared for that view.
 5. **The request is `Loading` until then**, so a game that waits for `Loaded` starts with the
-   first picture. A recording of input declares the change as a load until the request is
-   loaded, and the frames of a load are no steps of it, so it plays the same as before.
+   first picture. The old scenes are gone from the handover on: a change that is removed after
+   it leaves no scene. A recording whose game declares the change as a load until the request is
+   loaded, as the demo does, plays the same as before: the frames of a load are no steps of it.
+   In a recording without declared loads the length of a change is not fixed, as before.
    `FrameTrace` has the handover as before, and the new event `Shown`.
 6. **Without a renderer** a change is loaded at its handover, as before.
 

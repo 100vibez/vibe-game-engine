@@ -1,7 +1,7 @@
 //! The picture of a scene that stays while the next scene is prepared behind it (ADR-0166,
 //! amendment of 2026-12-22).
 //!
-//! The last frame of the scene before is drawn into a texture and copied from there. While the
+//! The last frames of the scene before are drawn into a texture and copied from there. While the
 //! next scene is prepared it is drawn as always, so that its copies are made and its light is
 //! measured, and the kept picture covers it before the menus are drawn and the frame is shown.
 
@@ -46,11 +46,13 @@ impl PictureUse {
 pub(super) struct KeptPicture {
     usage: PictureUse,
     picture: Option<(wgpu::TextureView, TextureBlitter)>,
+    /// The size of the picture.
+    size: (u32, u32),
 }
 
 impl KeptPicture {
     /// Copies the picture onto `output`, at the size that it has. Without one the output is
-    /// black: the window had no picture when the change was handed over.
+    /// black: the window took no picture since the last unit of the change was put.
     fn show(&self, (device, queue): (&wgpu::Device, &wgpu::Queue), output: &wgpu::TextureView) {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Kept Picture"),
@@ -74,10 +76,11 @@ impl RenderState {
         }
     }
 
-    /// Whether a picture is kept.
+    /// The texture of the kept picture.
     #[cfg(test)]
-    pub(super) fn keeps_picture(&self) -> bool {
-        self.kept_picture.picture.is_some()
+    pub(super) fn kept_texture(&self) -> Option<wgpu::TextureView> {
+        let picture = self.kept_picture.picture.as_ref();
+        picture.map(|(view, _)| view.clone())
     }
 
     /// Draws a frame of the game.
@@ -98,6 +101,12 @@ impl RenderState {
             return output.clone();
         }
         let (width, height) = self.dimensions();
+        if let Some((view, _)) = &self.kept_picture.picture {
+            if self.kept_picture.size == (width, height) {
+                return view.clone();
+            }
+        }
+        self.kept_picture.size = (width, height);
         let (device, format) = (&self.context.device, self.context.surface_format());
         let picture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Kept Picture"),

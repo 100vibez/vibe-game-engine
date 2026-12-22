@@ -168,8 +168,12 @@ fn build(items: &mut [Item], (first, depth): (usize, usize), levels: usize) -> V
     let inside_left = nodes.len();
     nodes.extend(&left[1..]);
     let (rights, lefts) = nodes[inside_right..].split_at_mut(inside_left - inside_right);
-    rights.iter_mut().for_each(|node| shift(node, inside_right));
-    lefts.iter_mut().for_each(|node| shift(node, inside_left));
+    for node in rights {
+        shift(node, inside_right);
+    }
+    for node in lefts {
+        shift(node, inside_left);
+    }
     shift(&mut nodes[1], inside_left);
     shift(&mut nodes[2], inside_right);
     nodes

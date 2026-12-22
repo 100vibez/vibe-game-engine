@@ -120,7 +120,10 @@ fn req_scene_045_a_change_is_loading_and_no_time_passes_until_its_picture_is_rea
         steps,
         "none in its first picture"
     );
-    assert_eq!(app.world().resource::<Time>().elapsed(), elapsed);
+    let time = app.world().resource::<Time>();
+    assert_eq!(time.elapsed(), elapsed);
+    let frames = u32::try_from(elapsed.as_nanos() / FRAME.as_nanos()).expect("few frames");
+    assert_eq!(elapsed, FRAME * frames);
     app.update();
     assert_eq!(app.world().resource::<Time>().delta(), FRAME);
     assert!(app.world().resource::<Steps>().0 > steps);
@@ -342,9 +345,17 @@ fn req_scene_045_the_sounds_of_the_new_scene_wait() {
     let two = scenes.change_to_in_background(SceneSource::Document(scene));
     until_held(&mut app, two);
     assert_eq!(waiting(&mut app), 1);
+    assert!(app.world().resource::<Scenes>().has_taken_over(two));
+
+    // A system of the game sets the scene up, and marks what it makes for it.
+    let bell = AudioSource::new("bell.ogg");
+    let bell = app.world_mut().spawn((bell, Staged(two)));
+    app.update();
+    assert_eq!(waiting(&mut app), 2);
     say(&mut app, &[], None);
     app.update();
     assert_eq!(waiting(&mut app), 0);
+    assert!(app.world().get::<Staged>(bell).is_none());
 }
 
 fn waiting(app: &mut App) -> usize {

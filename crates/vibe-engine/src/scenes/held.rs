@@ -5,6 +5,17 @@
 use super::{SceneRequest, SceneState, Scenes};
 
 impl Scenes {
+    /// Whether the scene of a request is in the world and the scenes that it replaces are
+    /// gone. After a change in the background that is some frames before the request is
+    /// [`SceneState::Loaded`], while the picture of the scene before is still shown. A game
+    /// that makes the camera of a scene itself makes it as soon as this is true, so that the
+    /// scene is prepared for the view that the player will see. A change that is removed after
+    /// this leaves no scene.
+    #[must_use]
+    pub fn has_taken_over(&self, request: SceneRequest) -> bool {
+        self.in_world(request).is_loaded()
+    }
+
     /// Sets the change whose picture is not shown yet.
     pub(crate) fn hold(&mut self, request: Option<SceneRequest>) {
         self.held = request;

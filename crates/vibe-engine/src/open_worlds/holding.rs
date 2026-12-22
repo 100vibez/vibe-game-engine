@@ -9,13 +9,12 @@
 use std::time::{Duration, Instant};
 
 use vibe_audio::{AudioSource, RainSound, SoundWaits, WindSound};
-use vibe_core::ecs::{Entity, OptionalRes, ResMut, World};
+use vibe_core::ecs::{Entity, OptionalRes, ResMut, With, Without, World};
 use vibe_core::hold_time;
 use vibe_input::{Keyboard, Mouse, Touches};
 
 use super::{SceneHandovers, Staged};
 use crate::frame_trace::{self, TraceEvent};
-use crate::scene::{SceneHandle, SceneSpawner};
 use crate::scenes::{SceneRequest, Scenes};
 
 /// How long a change waits at most for the copies of its assets. What is missing then pops in
@@ -32,8 +31,9 @@ const ROUNDS: u32 = 15;
 pub(crate) struct KeepsPictures;
 vibe_core::resource!(KeepsPictures);
 
-/// The picture of this frame is the last one of a scene that a change replaces, so the
-/// renderer keeps it.
+/// The picture of this frame may be the last one of a scene that a change replaces, so the
+/// renderer keeps it. The wish is there in each frame from the last unit of the change on, so
+/// that a frame that the window does not take leaves the picture before it.
 pub(crate) struct PictureWanted;
 vibe_core::resource!(PictureWanted);
 
@@ -50,7 +50,6 @@ pub(crate) struct Missing {
 /// The change whose scene is in the world and is not shown yet.
 pub(crate) struct HeldScene {
     request: SceneRequest,
-    spawn: SceneHandle,
     since: Instant,
     /// When the last copy was there.
     copied: Option<Instant>,
@@ -62,24 +61,15 @@ pub(crate) struct HeldScene {
 vibe_core::resource!(HeldScene);
 
 impl HeldScene {
-    /// The change of `request`, whose entities are of `spawn`, from now on.
-    fn new(request: SceneRequest, spawn: SceneHandle) -> Self {
+    /// The change of `request`, held from now on.
+    pub fn new(request: SceneRequest) -> Self {
         Self {
             request,
-            spawn,
             since: Instant::now(),
             copied: None,
             was_incomplete: false,
             missing: None,
         }
-    }
-
-    /// A held change of no entities, for tests of what a held change does.
-    #[cfg(test)]
-    pub fn of(world: &mut World, request: SceneRequest) -> Self {
-        let empty = crate::scene::SceneDocument::new("Empty");
-        let spawn = SceneSpawner::spawn(world, &empty).expect("an empty scene");
-        Self::new(request, spawn)
     }
 
     /// Notes what the renderer still needs, after it drew the scene.
@@ -124,28 +114,38 @@ pub(super) fn want_picture(world: &mut World) {
 
 /// A change was handed over: it is held until its picture is ready, or shown at once without
 /// a renderer.
-pub(super) fn begin(world: &mut World, request: SceneRequest, spawn: SceneHandle) {
+pub(super) fn begin(world: &mut World, request: SceneRequest) {
     world.remove_resource::<PictureWanted>();
     if !world.contains_resource::<KeepsPictures>() {
-        show(world, request, spawn);
+        show(world, request);
         return;
     }
     if let Some(mut scenes) = world.get_resource_mut::<Scenes>() {
         scenes.hold(Some(request));
     }
-    for entity in SceneSpawner::entities(world, spawn).unwrap_or_default() {
-        if makes_sound(world, entity) {
-            world.insert(entity, SoundWaits);
-        }
-    }
     hold_time(world, true);
-    world.insert_resource(HeldScene::new(request, spawn));
+    world.insert_resource(HeldScene::new(request));
 }
 
-fn makes_sound(world: &World, entity: Entity) -> bool {
-    world.get::<AudioSource>(entity).is_some()
-        || world.get::<RainSound>(entity).is_some()
-        || world.get::<WindSound>(entity).is_some()
+/// Lets the sounds of a scene that nobody sees yet wait, also one that a system gave an entity
+/// of it in this frame. Runs in every frame before the systems of sound.
+pub(crate) fn quieten(world: &mut World) {
+    if !world.contains_resource::<HeldScene>() {
+        return;
+    }
+    let mut query = world.query_filtered::<(
+        Entity,
+        Option<&AudioSource>,
+        Option<&RainSound>,
+        Option<&WindSound>,
+    ), (With<Staged>, Without<SoundWaits>)>();
+    let sounds = query
+        .iter(world)
+        .filter(|(_, source, rain, wind)| source.is_some() || rain.is_some() || wind.is_some());
+    let sounds: Vec<Entity> = sounds.map(|(entity, ..)| entity).collect();
+    for entity in sounds {
+        world.insert(entity, SoundWaits);
+    }
 }
 
 /// Takes the input of a frame whose scene nobody sees, after the menus used theirs: the player
@@ -173,7 +173,7 @@ fn go_on_at(world: &mut World, now: Instant) {
     let Some(mut held) = world.get_resource_mut::<HeldScene>() else {
         return;
     };
-    let (request, spawn) = (held.request, held.spawn);
+    let request = held.request;
     let was_copied = held.copied.is_some();
     let mut ready = held.is_ready(now);
     if held.copied.is_some() && !was_copied && held.was_incomplete {
@@ -193,18 +193,28 @@ fn go_on_at(world: &mut World, now: Instant) {
         scenes.hold(None);
     }
     hold_time(world, false);
-    if !gone {
-        show(world, request, spawn);
+    if gone {
+        unmark(world, request);
+    } else {
+        show(world, request);
     }
 }
 
-/// The picture of this frame is the first of the change: the marks go.
-fn show(world: &mut World, request: SceneRequest, spawn: SceneHandle) {
-    for entity in SceneSpawner::entities(world, spawn).unwrap_or_default() {
+/// The picture of this frame is the first of the change.
+fn show(world: &mut World, request: SceneRequest) {
+    unmark(world, request);
+    frame_trace::note(world, TraceEvent::Shown(request));
+}
+
+/// Takes the marks of the change from its entities, and from those that the game marked.
+fn unmark(world: &mut World, request: SceneRequest) {
+    let mut query = world.query::<(Entity, &Staged)>();
+    let marked = query.iter(world).filter(|(_, staged)| staged.0 == request);
+    let marked: Vec<Entity> = marked.map(|(entity, _)| entity).collect();
+    for entity in marked {
         world.remove::<Staged>(entity);
         world.remove::<SoundWaits>(entity);
     }
-    frame_trace::note(world, TraceEvent::Shown(request));
 }
 
 #[cfg(test)]

@@ -75,6 +75,12 @@ impl Time {
     }
 
     /// Sets the time that systems read as the time of the frame, for the fixed step.
+    /// Takes the length of this frame back: it passed no time.
+    pub(crate) fn take_frame_back(&mut self) {
+        self.elapsed = self.elapsed.saturating_sub(self.delta);
+        self.delta = Duration::ZERO;
+    }
+
     pub(crate) fn set_delta(&mut self, delta: Duration) {
         self.delta = delta;
     }

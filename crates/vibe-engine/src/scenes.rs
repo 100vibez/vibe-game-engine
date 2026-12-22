@@ -125,8 +125,8 @@ enum Ask {
 ///
 /// [`Scenes::change_to_in_background`] is a change that loads in that way. The scenes
 /// that are loaded stay whole while the new scene is read and its units appear. In the
-/// frame in which its last unit appears, every scene that was asked for before the change
-/// is removed, and the request is [`SceneState::Loaded`]. So no frame has the new scene
+/// frame in which it takes over, every scene that was asked for before the change is
+/// removed. The request is [`SceneState::Loaded`] with its first picture. So no frame has the new scene
 /// whole next to an old one, and none has neither. A scene that is asked for after the
 /// change stays. A change that fails removes nothing.
 ///
@@ -199,7 +199,10 @@ impl Scenes {
     /// removed, loaded or still on its way, and the new scene is turned on. An asset that
     /// failed does not hold the change. In a game that draws, the picture of the old scene
     /// stays and no time passes until the new one has its copies on the GPU and its light, for
-    /// 12 s at most; the request is [`SceneState::Loaded`] in its first picture.
+    /// 12 s at most; the request is [`SceneState::Loaded`] in its first picture. The systems
+    /// of `Update` run meanwhile, with a time of zero, so that a level can set itself up: what
+    /// they spawn is seen and heard unless they give it the mark [`crate::Staged`] of the
+    /// request, or wait for `Loaded`. See [`Scenes::has_taken_over`].
     pub fn change_to_in_background(&mut self, scene: SceneSource) -> SceneRequest {
         self.ask(Ask::ChangeInBackground(scene))
     }
@@ -228,7 +231,7 @@ impl Scenes {
         self.initial
     }
 
-    /// The requests whose scenes are in the world, in the order in which they were made.
+    /// The requests that are [`SceneState::Loaded`], in the order in which they were made.
     #[must_use]
     pub fn loaded(&self) -> Vec<SceneRequest> {
         let mut loaded = self.all_in_world();

@@ -3,7 +3,8 @@ mod common;
 #[path = "../src/synth/weather/spectrum.rs"]
 mod spectrum;
 use vibe_audio::{
-    AudioOutput, AudioOutputKind, AudioPlugin, AudioSettings, AudioVolumes, RainSound, WindSound,
+    AudioOutput, AudioOutputKind, AudioPlugin, AudioSettings, AudioVolumes, RainSound, SoundWaits,
+    WindSound,
 };
 use vibe_core::App;
 
@@ -325,4 +326,22 @@ fn req_core_028_weather_suspends_and_continues_at_the_same_sample() {
     reference.world_mut().spawn((rain(2200.), wind(12.)));
     reference.update();
     assert_eq!(heard, render(&mut reference, 5632));
+}
+
+#[test]
+fn req_scene_045_rain_and_wind_that_wait_are_not_heard() {
+    let mut app = game(8);
+    let world = app.world_mut();
+    let both = [
+        world.spawn((rain(200.), SoundWaits)),
+        world.spawn((wind(12.), SoundWaits)),
+    ];
+    app.update();
+    assert_eq!(voices(&app), 0);
+    for entity in both {
+        app.world_mut().remove::<SoundWaits>(entity);
+    }
+    app.update();
+    assert!(voices(&app) > 0);
+    assert!(render(&mut app, 48_000).iter().flatten().any(|v| *v != 0.));
 }

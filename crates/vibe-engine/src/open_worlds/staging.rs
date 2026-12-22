@@ -111,6 +111,9 @@ impl Staging {
         request: SceneRequest,
         spawn: SceneHandle,
     ) -> Advance {
+        if self.step != Step::Putting {
+            super::holding::want_picture(world);
+        }
         match self.step {
             Step::Putting => Advance::Wait,
             Step::LastUnitPut => {
@@ -144,7 +147,6 @@ impl Staging {
             world.set_active(*root, true);
         }
         self.step = Step::TurningOn;
-        super::holding::want_picture(world);
         frame_trace::note(world, TraceEvent::AssetsReady(request));
         Advance::Wait
     }
