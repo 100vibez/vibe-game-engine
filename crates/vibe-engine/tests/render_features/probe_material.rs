@@ -415,39 +415,40 @@ fn added_while_the_colour_is_held(red: &TestScene, grey: &Material) -> Run {
     run
 }
 
-// REQ-RND-080, criterion 6. The changes follow each other in one run: each has to leave the
-// probes at rest, which the next one needs. The control, which does not, is the last.
+/// Whether the probes rest after each of the next 30 frames.
+fn resting(renderer: &mut HeadlessRenderer) -> Vec<bool> {
+    let frame = |_| {
+        renderer.run(1).expect("a frame should render");
+        rests(renderer)
+    };
+    (0..30).map(frame).collect()
+}
+
+// REQ-RND-080, criterion 6. One run: before each later change the floor gets its first
+// material back, so that each changes one value. The control, which ends the rest, is last.
 #[test]
 fn req_rnd_080_roughness_and_metalness_leave_the_probes_at_rest() {
     let grey = room(GREY, None);
+    let first = matte(GREY.x, GREY.y, GREY.z);
+    let (mut rough, mut metal) = (first.clone(), first.clone());
+    rough.roughness = 0.2;
+    metal.metallic = 1.0;
     let changes = [
-        (
-            "roughness",
-            Material {
-                roughness: 0.2,
-                ..matte(GREY.x, GREY.y, GREY.z)
-            },
-        ),
-        (
-            "metalness",
-            Material {
-                metallic: 1.0,
-                ..matte(GREY.x, GREY.y, GREY.z)
-            },
-        ),
+        ("roughness", rough),
+        ("metalness", metal),
         ("colour, the control", matte(RED.x, RED.y, RED.z)),
     ];
     let mut renderer = require_gpu!(with_probes(&grey));
     settle(&mut renderer);
-    for (label, material) in changes {
-        assert!(rests(&renderer), "{label}: the probes rest before it");
-        edit(&grey, &mut renderer, "Floor", &material);
-        let resting: Vec<bool> = (0..30)
-            .map(|_| {
-                renderer.run(1).expect("a frame should render");
-                rests(&renderer)
-            })
-            .collect();
+    let mut now = grey.doc.clone();
+    for (index, (label, material)) in changes.iter().enumerate() {
+        if index > 0 {
+            now = edit_from(&now, &mut renderer, "Floor", &first);
+            let back = resting(&mut renderer);
+            assert!(back.iter().all(|rest| *rest), "before {label}: {back:?}");
+        }
+        now = edit_from(&now, &mut renderer, "Floor", material);
+        let resting = resting(&mut renderer);
         let all = resting.iter().all(|rest| *rest);
         println!("{label}: at rest in every frame after it: {all}");
         assert_eq!(all, !label.starts_with("colour"), "{label}: {resting:?}");
