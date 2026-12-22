@@ -76,6 +76,10 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("CharacterController", Writer::text::<CharacterController>()),
         ("Collider", Writer::text::<Collider>()),
         ("DirectionalLight", Writer::text::<DirectionalLight>()),
+        (
+            "ExcludeFromLampShadow",
+            Writer::text::<vibe_engine::prelude::ExcludeFromLampShadow>(),
+        ),
         ("InLayer", Writer::text::<InLayer>()),
         ("Material", Writer::text::<Material>()),
         ("Menu", Writer::text::<Menu>()),
