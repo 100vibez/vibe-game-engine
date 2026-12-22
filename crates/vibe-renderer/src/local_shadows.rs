@@ -64,12 +64,32 @@ impl LocalShadowUniform {
 /// Layers go first to the lights nearest to the camera: to its position in perspective, and
 /// to the line of its view for an orthographic camera, whose view is `parallel`. How far back
 /// such a camera stands then changes nothing (REQ-RND-058).
+/// Uses the standard 1024-pixel map resolution.
 pub fn assign_local_shadows(
     lamps: &mut [LampUniform],
     point_lights: &[(Vec3, PointLight)],
     spot_lights: &[(Vec3, SpotLight)],
     camera_position: Vec3,
     parallel: Option<Vec3>,
+) -> Vec<Mat4> {
+    assign_local_shadows_at_resolution(
+        lamps,
+        point_lights,
+        spot_lights,
+        camera_position,
+        parallel,
+        1024,
+    )
+}
+
+/// Assigns the layers using the actual map resolution to preserve depth precision for sized lamps.
+pub fn assign_local_shadows_at_resolution(
+    lamps: &mut [LampUniform],
+    point_lights: &[(Vec3, PointLight)],
+    spot_lights: &[(Vec3, SpotLight)],
+    camera_position: Vec3,
+    parallel: Option<Vec3>,
+    resolution: u32,
 ) -> Vec<Mat4> {
     enum Caster {
         Point(usize),
@@ -101,12 +121,16 @@ pub fn assign_local_shadows(
         let free = MAX_LOCAL_SHADOW_LAYERS - matrices.len();
         match caster {
             Caster::Point(index) if free >= POINT_LIGHT_LAYERS => {
-                lamps[index].color[3] = first_layer;
-                matrices.extend(point_light_matrices(position, point_lights[index].1.range));
+                let lamp = &mut lamps[index];
+                lamp.color[3] = first_layer;
+                let light = &point_lights[index].1;
+                matrices.extend(point_light_matrices(position, light, lamp, resolution));
             }
             Caster::Spot(index) if free >= 1 => {
-                lamps[point_lights.len() + index].color[3] = first_layer;
-                matrices.push(spot_light_matrix(position, &spot_lights[index].1));
+                let lamp = &mut lamps[point_lights.len() + index];
+                lamp.color[3] = first_layer;
+                let light = &spot_lights[index].1;
+                matrices.push(spot_light_matrix(position, light, lamp, resolution));
             }
             _ => log::debug!("No shadow map layers left for a light at {position}"),
         }
@@ -126,21 +150,43 @@ pub(crate) fn layers_to_keep(used: usize) -> usize {
     }
 }
 
-fn projection(field_of_view: f32, range: f32) -> Mat4 {
-    directx::perspective(
-        field_of_view + FIELD_OF_VIEW_MARGIN,
-        1.0,
-        NEAR_PLANE,
-        range.max(NEAR_PLANE * 2.0),
-    )
+fn projection(field_of_view: f32, range: f32, lamp: &LampUniform, resolution: u32) -> Mat4 {
+    let field_of_view = field_of_view + FIELD_OF_VIEW_MARGIN;
+    let radius = lamp.direction[3];
+    if radius == 0.0 {
+        return directx::perspective(field_of_view, 1.0, NEAR_PLANE, range.max(NEAR_PLANE * 2.0));
+    }
+    let far = lamp.position[3].max(NEAR_PLANE * 2.0);
+    let near = sized_near_plane(radius, far, field_of_view, resolution);
+    directx::perspective(field_of_view, 1.0, near, far)
 }
 
-fn point_light_matrices(position: Vec3, range: f32) -> [Mat4; POINT_LIGHT_LAYERS] {
-    let projection = projection(FRAC_PI_2, range);
+fn sized_near_plane(radius: f32, far: f32, field_of_view: f32, resolution: u32) -> f32 {
+    // Clip a bulb whose radius equals the emitting sphere, with a small rounding margin.
+    let source = (radius * 1.001).min(NEAR_PLANE);
+    // For forward-Z Depth32Float the last depth step is 2^-24. Bound its world-space
+    // size at the far plane by half a texel of that plane: far * tan(fov/2) / resolution.
+    let precision = f64::from(far) * f64::from(f32::EPSILON) * 0.5 * f64::from(resolution)
+        / (f64::from(field_of_view) * 0.5).tan();
+    source.max(precision as f32).min(far * 0.5)
+}
+
+fn point_light_matrices(
+    position: Vec3,
+    light: &PointLight,
+    lamp: &LampUniform,
+    resolution: u32,
+) -> [Mat4; POINT_LIGHT_LAYERS] {
+    let projection = projection(FRAC_PI_2, light.range, lamp, resolution);
     FACES.map(|(direction, up)| projection * look_to_mat4(position, direction, up))
 }
 
-fn spot_light_matrix(position: Vec3, light: &SpotLight) -> Mat4 {
+fn spot_light_matrix(
+    position: Vec3,
+    light: &SpotLight,
+    lamp: &LampUniform,
+    resolution: u32,
+) -> Mat4 {
     let direction = light.direction.normalize_or(Vec3::NEG_Y);
     let up = if direction.y.abs() > 0.99 {
         Vec3::Z
@@ -148,7 +194,7 @@ fn spot_light_matrix(position: Vec3, light: &SpotLight) -> Mat4 {
         Vec3::Y
     };
     let field_of_view = (light.outer_angle * 2.0).clamp(0.02, 3.0);
-    projection(field_of_view, light.range) * look_to_mat4(position, direction, up)
+    projection(field_of_view, light.range, lamp, resolution) * look_to_mat4(position, direction, up)
 }
 
 #[cfg(test)]
@@ -162,8 +208,80 @@ mod tests {
     }
 
     #[test]
+    fn req_rnd_091_unsized_projection_is_bit_identical() {
+        let lamp = LampUniform::from_point(&PointLight::new(Vec3::ONE, 115.0), Vec3::ZERO);
+        for fov in [FRAC_PI_2, 0.02, 0.7, 3.0] {
+            for range in [0.01_f32, 6.0, 115.0, 1_000_000.0] {
+                let old =
+                    directx::perspective(fov + FIELD_OF_VIEW_MARGIN, 1.0, 0.05, range.max(0.1));
+                let new = projection(fov, range, &lamp, 2048);
+                assert_eq!(
+                    old.to_cols_array().map(f32::to_bits),
+                    new.to_cols_array().map(f32::to_bits)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn req_rnd_091_depth_precision_at_the_far_plane() {
+        let far = 115.0_f32;
+        let step = f64::from(f32::EPSILON) * 0.5;
+        for resolution in [512, 1024, 2048] {
+            for fov in [FRAC_PI_2, 0.7, 0.02] {
+                let fov = fov + FIELD_OF_VIEW_MARGIN;
+                let near = sized_near_plane(0.00025, far, fov, resolution);
+                let (n, f) = (f64::from(near), f64::from(far));
+                let last_step = f - f * n / (n + (f - n) * step);
+                let half_texel = f * (f64::from(fov) * 0.5).tan() / f64::from(resolution);
+                assert!(
+                    last_step <= half_texel,
+                    "{resolution}, {fov}: {last_step} > {half_texel}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn req_rnd_091_source_radius_and_map_resolution_set_the_near_plane() {
+        let points = [(
+            Vec3::ZERO,
+            PointLight::new(Vec3::ONE, 6.0)
+                .with_shadows(true)
+                .with_radius(0.00025),
+        )];
+        let spots = [(
+            Vec3::ZERO,
+            SpotLight::new(Vec3::NEG_Y, Vec3::ONE, 6.0, 0.6)
+                .with_shadows(true)
+                .with_radius(0.00025),
+        )];
+        for resolution in [512, 1024, 2048] {
+            let mut lamps = lamps(&points, &spots);
+            let maps = assign_local_shadows_at_resolution(
+                &mut lamps,
+                &points,
+                &spots,
+                Vec3::ZERO,
+                None,
+                resolution,
+            );
+            for (matrix, fov) in [(maps[3], FRAC_PI_2), (maps[6], 1.2)] {
+                let near = sized_near_plane(0.00025, 6.0, fov + FIELD_OF_VIEW_MARGIN, resolution);
+                assert!(matrix.project_point3(Vec3::NEG_Y * 0.00025).z < 0.0);
+                assert!(matrix.project_point3(Vec3::NEG_Y * near * 1.01).z > 0.0);
+                assert!(matrix.project_point3(Vec3::NEG_Y * near * 0.99).z < 0.0);
+            }
+        }
+        let near = sized_near_plane(0.025, 115.0, FRAC_PI_2 + FIELD_OF_VIEW_MARGIN, 1024);
+        assert!((near - 0.025_025).abs() < 1e-6);
+    }
+
+    #[test]
     fn point_light_layers_cover_every_direction() {
-        let matrices = point_light_matrices(Vec3::ONE, 10.0);
+        let light = PointLight::new(Vec3::ONE, 10.0);
+        let lamp = LampUniform::from_point(&light, Vec3::ONE);
+        let matrices = point_light_matrices(Vec3::ONE, &light, &lamp, 1024);
         for (matrix, (direction, _)) in matrices.iter().zip(FACES) {
             let ndc = matrix.project_point3(Vec3::ONE + direction * 5.0);
             assert!(

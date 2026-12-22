@@ -174,7 +174,7 @@ pub struct PointLight {
     /// The renderer caps the range at 1,000,000 m. A nonpositive range
     /// contributes no light.
     pub range: f32,
-    /// Apparent emitting sphere radius in metres for optional ray shadows. Zero is a point.
+    /// Apparent emitting sphere radius in metres for shadow maps and ray shadows. Zero is a point.
     pub radius: f32,
     /// Requests shadows. Off by default. Set
     /// [`RenderConfig::lamp_shadows`](crate::RenderConfig::lamp_shadows) to
@@ -220,7 +220,7 @@ impl PointLight {
         self
     }
 
-    /// Sets the emitting radius in metres (used by sized-lamp ray shadows).
+    /// Sets the emitting radius in metres (used by shadow maps and ray shadows).
     #[must_use]
     pub fn with_radius(mut self, radius: f32) -> Self {
         self.radius = radius;
@@ -292,7 +292,7 @@ pub struct SpotLight {
     /// The renderer caps the range at 1,000,000 m. A nonpositive range
     /// contributes no light.
     pub range: f32,
-    /// Apparent emitting sphere radius in metres for optional ray shadows. Zero is a point.
+    /// Apparent emitting sphere radius in metres for shadow maps and ray shadows. Zero is a point.
     pub radius: f32,
     /// Half-angle of the cone at full intensity, in radians. Defaults to π/8.
     pub inner_angle: f32,
@@ -360,7 +360,7 @@ impl SpotLight {
         self
     }
 
-    /// Sets the emitting radius in metres (used by sized-lamp ray shadows).
+    /// Sets the emitting radius in metres (used by shadow maps and ray shadows).
     #[must_use]
     pub fn with_radius(mut self, radius: f32) -> Self {
         self.radius = radius;
