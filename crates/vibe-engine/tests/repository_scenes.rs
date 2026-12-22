@@ -50,10 +50,10 @@ fn scene_files(dir: &Path, found: &mut Vec<PathBuf>) {
             .to_lowercase();
         if path.is_dir() {
             // The scenes of these games name components of the game, which the engine does not
-            // know. `demo/game/tests/start.rs` and `examples/sprite-game/tests/play.rs` spawn
-            // them with the registry of the game.
+            // know. Their own project tests spawn these scenes with the game registry.
             let root = workspace_root();
-            let of_a_game = ["demo", "examples/sprite-game"].map(|game| root.join(game));
+            let of_a_game =
+                ["demo", "examples/sprite-game", "hold-the-sun"].map(|game| root.join(game));
             if name != "target" && !name.starts_with('.') && !of_a_game.contains(&path) {
                 scene_files(&path, found);
             }

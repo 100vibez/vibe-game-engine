@@ -55,6 +55,9 @@ pub fn game(project: Project) -> Game {
         .project(project)
         .render_pipeline_config(rendering(&sun))
         .register_component::<WalkableShadowCaster>("WalkableShadowCaster")
+        .describe_component(
+            vibe_engine::scene::ComponentType::of::<WalkableShadowCaster>("WalkableShadowCaster"),
+        )
         .plugin(FirstMinute(sun))
 }
 
