@@ -184,3 +184,33 @@ The corrected 20 blocks each left out 30 warm-up frames and retained 120 paced s
 | 2560x1440-AdaptiveFour-LidWalk | 120 | 9.315/10.951 | 14.518/16.568 | 3.58 / 3.45 | 6 |
 
 The carried-lid quality measurement at 3/8 m gave C1 median residual flicker .0674/.0647 and C4 .0491/.0458. The 25 renderer and nine engine focused tests passed on M5 with Metal API and shader validation enabled; the validation output contained only the enablement messages. These are measurements of the small synthetic fixtures. Full-scene cost remains outstanding.
+
+
+### Live raster ray cache
+
+The cache revision under #1260 retains mesh acceleration structures, geometry copies and packed coverage between object-list changes. At head `c9458700` on RTX 2080 Super, the 28 renderer and 15 engine focused tests passed with synchronization validation enabled. The 1,000-mesh renderer test changed the source vertices of each new mesh and reclaimed each dead source. It retained one live cached mesh, 292 bytes of persistent arenas at the maximum, and zero cached meshes after releasing the last source. The growth control preserved geometry and packed alpha coverage while the arenas grew.
+
+The 768 × 768 carried-lid comparison keeps the same 60 known distant cubes in both scenes. In the churn run every frame despawns those 60 entities and spawns 60 successors of the same mesh at the same positions. They are outside the receivers and lamp range. Both runs carry the lamp and lid for 60 frames. Mean residual flicker against the reference of each frame is .048077 without churn and .047995 with churn. The entire cache remained at two meshes, 992 triangles and 69,636 bytes of persistent arenas. No BLAS builds, geometry copies or coverage packing occurred during either measured sequence. Despawning the occluder itself removed its shadow from the next rendered frame. The actual engine publication test verified that a pending mesh is already in the raster table before entering the ray scene.
+
+#### First paced cache blocks
+
+The first RTX timing used 1920 × 1080, C4, 60 Hz. Each static/churn block left out 30 warm-up frames and measured 120 frames. CPU submit includes ECS mutation, transform calculation, extraction, raster table work and render submission. Elapsed includes the subsequent GPU wait. Graph GPU is the sum of graph pass durations. The static block has the same 60 distant cubes without replacing their entities. All six blocks started and ended below a one-minute load of 2. The desktop indexer accumulated zero CPU seconds over this run. GPU clock was logged and left unchanged by the test. Faster clocks affect the GPU timing columns. CPU submit is separately measured and the original values are retained.
+
+| Block | CPU submit median/p95/worst ms | Elapsed ms | Ray GPU ms | Ray + motion ms | Graph GPU ms | Graphics clock min/med/max MHz | Load start/end (1 min) |
+|---|---:|---:|---:|---:|---:|---|---|
+| 1 static | 2.688/3.128/7.911 | 5.433/5.925/10.673 | 1.730/1.737/1.751 | 1.793/1.800/1.813 | 2.319/2.329/2.355 | 1650/1650/1650 | 1.34/1.31 |
+| 1 churn | 3.010/3.529/8.294 | 5.776/6.278/11.124 | 1.743/1.752/1.757 | 1.805/1.814/1.820 | 2.335/2.351/2.359 | 1650/1650/1650 | 1.31/1.29 |
+| 2 static | 2.793/3.048/7.921 | 5.266/5.850/10.769 | 1.518/1.747/1.754 | 1.580/1.810/1.815 | 2.042/2.343/2.356 | 1650/1950/1950 | 1.29/1.26 |
+| 2 churn | 3.167/3.537/5.553 | 5.702/6.239/8.435 | 1.547/1.747/1.753 | 1.610/1.810/1.817 | 2.085/2.339/2.345 | 1650/1905/1905 | 1.26/1.26 |
+| 3 static | 2.767/3.088/6.170 | 5.529/5.889/8.922 | 1.732/1.742/1.757 | 1.795/1.805/1.820 | 2.320/2.336/2.363 | 1650/1650/1650 | 1.26/1.24 |
+| 3 churn | 2.850/3.373/8.915 | 5.426/6.194/11.728 | 1.491/1.748/1.755 | 1.553/1.811/1.817 | 2.011/2.343/2.352 | 1650/1995/1995 | 1.24/1.22 |
+
+The whole CPU median differences (churn minus static) were +0.322, +0.374 and +0.083 ms. The proposed 0.3 ms CPU increment target is missed in the first two pairs. All 720 elapsed frames stayed below 16.67 ms. Ray and graph GPU p95 times are similar across these pairs. The second timing window measures both ray-enabled and ordinary-map pairs to estimate the incremental ray-cache contribution while retaining the whole-frame target.
+
+The first streamed-model run added 1,000 distinct in-memory model assets, one per paced frame. All 1,000 were admitted. The raster copies arrived one frame after spawn for all 1,000, and ray admission followed raster publication in the same frame 998 times and one frame later twice. The post-stream reclamation check failed because the diagnostic used the public `Assets::remove` method directly, which bypasses the existing asset-removal counter. The raster model cache retained the source buffers, so the weak ray cache still had 1,002 meshes. Finding #1286 records that API trap. The original measurements are retained here as a failed reclamation run, and the corrected experiment uses the normal REQ-ASSET-010 `AssetUses` removal path.
+
+| Failed diagnostic | n | CPU submit median/p95/worst ms | Elapsed ms | Ray GPU ms | Ray + motion ms | Graph GPU ms | >16.67 ms | Graphics clock min/med/max MHz |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Stream, direct removal | 1,001 | 5.116/5.487/9.101 | 10.773/13.471/16.706 | 3.906/6.650/9.020 | 4.000/6.757/9.119 | 5.016/7.596/10.185 | 1 | 540/705/1995 |
+
+The failed stream added exactly 1,000 BLAS builds, retained 1,002 mesh entries and grew the persistent arenas from 69,636 to 233,476 bytes. Its one-minute load was 1.22 before and 1.16 after. The original run is not a cache reclamation pass or a full-scene timing claim.

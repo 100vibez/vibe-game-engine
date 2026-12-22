@@ -66,7 +66,7 @@ The default adaptive filter uses one ray per covered receiver and up to four ray
 
 The first sized lamp that receives ordinary shadow maps uses rays for opaque and cut-out deferred surfaces. Other lamps, forward surfaces and transparent surfaces keep their ordinary maps. `Auto` uses ordinary shadow maps if ray queries cannot be selected and logs the reason. When ray shadows are requested with no lamp maps configured, the renderer enables `High` lamp maps for fallback. `RayPreference::Hardware` requires a device whose startup check passes. The ray interval can see blockers much closer to the source than the lamp maps' near plane.
 
-This initial ray-shadow implementation is intended for scenes with stable object lists and rigid movers. A spawn, despawn, new mesh or change to ray material inputs rebuilds the ray scene and waits for GPU completion. Keep the setting off in games that do those things during play until the asynchronous scene cache is available.
+The renderer caches mesh acceleration structures and texture coverage across changes to the object list. A known mesh can be spawned, moved or despawned while the lamp moves. A new mesh appears in the raster picture as soon as its raster asset is ready and joins the ray shadows after its acceleration structure completes asynchronously. During that brief interval the new piece casts no ray shadow. The current ray-shadow setting stays off by default.
 
 ## Contact shadows
 
