@@ -5,7 +5,8 @@
 //! `scripts/fetch_demo_content.json`: the list that `demo/project/CREDITS.md` is written
 //! from too. The manifest is part of the program, so the credits are the same without the
 //! fetched content and in a build without the repository. Next and Previous turn the pages
-//! only when the player presses them; Main menu returns to the title.
+//! only when the player presses them; Main menu returns to the title. A manifest that cannot
+//! be read gives one page that says so, and the End works as ever.
 
 use vibe_engine::advanced::serde::{Deserialize, Serialize};
 use vibe_engine::ecs::{Entity, EventReader, Without};
@@ -88,10 +89,31 @@ pub fn read_credits(manifest: &str) -> Result<Vec<Credit>, String> {
     Ok(manifest.items)
 }
 
-/// The credits of the content of the demo, from [`MANIFEST`].
+/// The pages of the credits that a manifest gives: the [`pages`] of its items, or else one
+/// page that says why they cannot be shown, when the manifest cannot be read or has no items.
 #[must_use]
-pub fn credits() -> Vec<Credit> {
-    read_credits(MANIFEST).expect("the manifest of the content is read when the demo is tested")
+pub fn manifest_pages(manifest: &str) -> Vec<String> {
+    match read_credits(manifest) {
+        Ok(credits) if !credits.is_empty() => pages(&credits),
+        Ok(_) => vec![unreadable("it lists no content")],
+        Err(error) => vec![unreadable(&error)],
+    }
+}
+
+/// The pages of the credits of the demo, from [`MANIFEST`].
+#[must_use]
+pub fn demo_pages() -> Vec<String> {
+    manifest_pages(MANIFEST)
+}
+
+/// The start of the page that the End shows when it cannot show the credits.
+pub const UNREADABLE: &str = "The authors of the content cannot be listed:";
+
+/// The page that says why the credits cannot be shown, within [`PAGE_LINES`].
+fn unreadable(why: &str) -> String {
+    let text = format!("{UNREADABLE} the list built into the game is damaged ({why}).");
+    let lines = std::iter::once("Credits".to_owned()).chain(wrap(&text));
+    lines.take(PAGE_LINES).collect::<Vec<_>>().join("\n")
 }
 
 /// The pages of the credits: entries in order, a blank line between two, each page under a
@@ -139,14 +161,23 @@ fn wrap(text: &str) -> Vec<String> {
     lines
 }
 
-/// The pages of the credits of the demo, made once.
-#[derive(Debug, Clone)]
-pub(crate) struct CreditPages(Vec<String>);
+/// The pages of the credits that the End shows, made once: those of [`MANIFEST`], unless a
+/// game is given others.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreditPages(pub Vec<String>);
 vibe_engine::resource!(CreditPages);
+
+impl CreditPages {
+    /// The pages of the credits that `manifest` gives ([`manifest_pages`]).
+    #[must_use]
+    pub fn from_manifest(manifest: &str) -> Self {
+        Self(manifest_pages(manifest))
+    }
+}
 
 impl Default for CreditPages {
     fn default() -> Self {
-        Self(pages(&credits()))
+        Self(demo_pages())
     }
 }
 
@@ -218,5 +249,28 @@ pub fn show(menu: &mut Menu, page: &str) {
     });
     if let Some(label) = label {
         page.clone_into(label);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn req_demo_017_credits_of_a_damaged_manifest_say_so() {
+        for manifest in ["{ \"items\": [", "{ \"items\": [] }", "{ \"items\": [{}] }"] {
+            let pages = manifest_pages(manifest);
+            assert_eq!(pages.len(), 1, "{pages:?}");
+            let mut lines = pages[0].lines();
+            assert_eq!(lines.next(), Some("Credits"));
+            assert!(lines
+                .next()
+                .is_some_and(|line| line.starts_with(UNREADABLE)));
+            assert!(pages[0]
+                .lines()
+                .all(|line| line.chars().count() <= LINE_LENGTH));
+            assert!(pages[0].lines().count() <= PAGE_LINES);
+        }
+        assert!(demo_pages()[0].starts_with("Credits 1 of "));
     }
 }
