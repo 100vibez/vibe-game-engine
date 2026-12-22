@@ -48,7 +48,7 @@ jobs:
             # On its own line, so that a failing diff stops the script. Without
             # rename detection, a moved file counts at its old place too.
             files=$(git diff --name-only --no-renames "$BASE...$HEAD")
-            pattern='^(crates/|demo/game/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|\.config/nextest\.toml$|scripts/code_standards)'
+            pattern='^(crates/|demo/game/|demo/project/|assets/|examples/|tools/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|deny\.toml$|\.github/workflows/ci\.yml$|scripts/ci_packages\.sh$|\.config/nextest\.toml$|scripts/code_standards)'
             if grep -Eq '^(\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)' <<< "$files"; then
               dependencies=true
             fi
@@ -140,9 +140,10 @@ jobs:
             python3 scripts/code_standards.py
           fi
 
-  # The basics: the tests of every library and of the editor's interface, in about two
-  # minutes. No graphics driver is installed, so the tests that draw skip themselves.
-  # `full-tests.yml` runs every test on develop every two hours.
+  # The basics: the tests of every library and of the editor's interface, and the tests that
+  # read the repository's scenes and content (demo/project/, assets/). No graphics driver is
+  # installed, so the tests that draw skip themselves. `full-tests.yml` runs every test on
+  # develop every two hours. CONTRIBUTING.md 7.1 has the same command.
   test:
     name: Tests (nextest)
     needs: changes
@@ -179,7 +180,14 @@ jobs:
         env:
           CARGO_PROFILE_DEV_OPT_LEVEL: "0"
           CARGO_PROFILE_TEST_OPT_LEVEL: "0"
-        run: cargo nextest run --all-features --profile pr --lib --test editor
+        run: >-
+          cargo nextest run --all-features --profile pr --lib --test editor
+          --test runtime_spawn --test repository_scenes --test surface_assets
+          --test vsound_assets --test screen_text_scene --test ui_scene --test world_text_scene
+          --test impacts --test voice_limit --test vsound --test fonts
+          --test archive --test ending --test fetched_content --test fixed_view --test levels
+          --test pictures --test pieces --test playthrough --test routes --test start
+          --test tower_route
 
   # REQ-RND-015, criterion 8: draws the smallest generated scenes on Mesa's software
   # driver and compares the work of the renderer (REQ-RND-013) with
